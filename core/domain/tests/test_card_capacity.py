@@ -15,6 +15,7 @@ name = "Cap"
 [[types]]
 id = "work"
 label = "Travail"
+orchestrator = "card-orchestrator"
 
 [[types.artifacts]]
 id = "framing"
@@ -27,7 +28,7 @@ on = ["framing"]
 by = "director"
 options = [{ id = "go", label = "Go", green = true }]
 
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[states]]

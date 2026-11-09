@@ -9,6 +9,7 @@ AUTO = """
 name = "Auto"
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "demo"
 label = "La démo"
@@ -26,7 +27,7 @@ id = "review"
 [[states]]
 id = "delivered"
 when = { decision = "validation" }
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]
 id = "question"

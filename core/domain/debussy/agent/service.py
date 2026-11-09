@@ -56,6 +56,10 @@ class Agents:
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
+    def declared(self) -> list[str]:
+        """The roles the instance declares, a file each in its `roles/` (a read of files: not for a page that polls)."""
+        return sorted(p.stem for p in self._roles.glob("*.toml")) if self._roles is not None else []
+
     def get(self, key: str) -> AgentDetail:
         with self._lock:
             a = self._need(key)

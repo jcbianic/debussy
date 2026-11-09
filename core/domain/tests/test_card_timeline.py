@@ -121,6 +121,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -145,7 +146,7 @@ when = { decision = "framing" }
 id = "question"
 label = "Question au Directeur"
 
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 """
 

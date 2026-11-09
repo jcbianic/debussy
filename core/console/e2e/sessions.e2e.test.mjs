@@ -1180,6 +1180,7 @@ const LIVRAISON = `[board]
 name = "Livraison"
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "questions"
 label = "Questions"
@@ -1206,7 +1207,7 @@ when = { decision = "validation" }
 id = "answer"
 label = "Réponse"
 by = "director"
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 `;
 // A PNG of one pixel: an artifact the card's page draws.
@@ -1337,6 +1338,7 @@ const ECRANS = `[board]
 name = "Écrans"
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "screens"
 label = "Les écrans"
@@ -1344,7 +1346,7 @@ form = "captures"
 [[states]]
 id = "review"
 label = "En revue"
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 `;
 const MANIFEST = `[axes]
@@ -1634,7 +1636,7 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
 
 test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
   writeFileSync(join(instance, "boards", "capacite.toml"),
-    '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\n[types.orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/capacite")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   await page.goto(`${BASE}/boards/capacite`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });

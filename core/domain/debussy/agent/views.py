@@ -112,14 +112,15 @@ class Owned(View):
     agents: list[AgentView] = []
     sessions: list[SessionView] = []
 
-    def agent(self, role: str) -> AgentView | None:
-        """Its agent in `role`: the one not archived first, then the newest."""
-        found = sorted((a for a in self.agents if a.role == role), key=lambda a: a.archived)
+    def agent(self, role: str = "", *, name: str = "") -> AgentView | None:
+        """Its agent in `role`, of `name`, each when given: the one not archived first, then the newest."""
+        mine = (a for a in self.agents if role in ("", a.role) and name in ("", a.name))
+        found = sorted(mine, key=lambda a: a.archived)
         return found[0] if found else None
 
-    def current(self, role: str) -> SessionView | None:
-        """The current session of its agent in `role`."""
-        a = self.agent(role)
+    def current(self, role: str = "", *, name: str = "") -> SessionView | None:
+        """The current session of its agent in `role`, of `name`, each when given."""
+        a = self.agent(role, name=name)
         return a.current if a is not None else None
 
 

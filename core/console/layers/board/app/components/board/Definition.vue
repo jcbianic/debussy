@@ -26,6 +26,7 @@ defineEmits<{ save: []; reset: [] }>();
       <summary>La grammaire d'un board</summary>
       <pre>[board]                       name (requis), description, repository = "owner/name"   (sans : le Product)
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
+                              master = "…"   (le rôle de son master ; sans : board-master, celui du core)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
                               end = "success" ou "failure"   (un état de fin : une carte y a fini, et comment)
@@ -33,11 +34,13 @@ defineEmits<{ save: []; reset: [] }>();
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label, states = ["…"]   (les types de carte et leur chemin ; sans type : aucune carte)
                               from = { état = ["…"] }   (remplace celui du board, pour ses cartes)
+                              orchestrator = "…"   (le rôle de l'agent donné à chacune de ses cartes ; card-orchestrator : celui du core)
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
-[types.orchestrator]          model, instructions         (la session donnée à chacune de ses cartes)
-[master]                      model, instructions         (la session qui veille sur le board)
+[roles.chef]                  instructions, skills, allowed_tools, disallowed_tools, model, effort   (chef : l'id d'un rôle de ses agents ;
+                              il complète, champ à champ, celui de l'instance, roles/chef.toml, et celui du core)
+[roles.chef.persona]          name, face, personality   (qui ses agents disent être ; face : une image du dépôt de l'instance)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
 
 Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte ne

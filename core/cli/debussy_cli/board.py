@@ -24,7 +24,7 @@
     debussy board note --id ID (--file F | TEXT…) [--json]
         a line of the board's journal, signed by who writes it: what its master sees or decides, what the Director notes
     debussy board tell --id ID (--prompt-file F | TEXT…)
-        say TEXT to the board's master, the agent the board owns (`board:<id>`, role board-master); the first message makes it born
+        say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--json]
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
     debussy board capacity --id ID [--value N] [--json]
@@ -55,7 +55,6 @@ from debussy.board import (
     BoardDetail,
     BoardLineView,
     BoardListing,
-    Boards,
     BoardView,
     CardTypeView,
     CloneView,
@@ -134,7 +133,7 @@ def type_lines(t: CardTypeView) -> list[str]:
     for k in t.journal:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
     if t.orchestrator:
-        lines.append("  orchestrator: each card is given one" + (f" ({t.orchestrator.model})" if t.orchestrator.model else ""))
+        lines.append(f"  orchestrator: each card is given one, role {t.orchestrator.role}")
     return lines
 
 
@@ -175,7 +174,8 @@ def check(file: File = None, as_json: Json = False) -> None:
     """Read a file as a board: its name and states, or its first mistake (exit 2)."""
     if file is None:
         raise invalid("FILE", "give --file")
-    output(Boards.check(read_text(file)), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
+    text = read_text(file)
+    output(wiring.debussy().boards.check(text), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
 
 
 @app.command()

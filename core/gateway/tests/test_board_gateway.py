@@ -103,7 +103,7 @@ def test_a_boards_issue_groups_are_set_and_removed(client, world):
 
 
 def test_a_boards_capacity_is_set_read_with_who_waits(client, world):
-    world.define("b", FLOW + '[types.orchestrator]\ninstructions = "go"\n')
+    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n')
     assert client.put("/boards/b/capacity", json={"value": 1}).json() == {"board": "b", "capacity": 1}
     assert client.get("/boards/b").json()["board"]["capacity"] == 1
     for title in ("un", "deux", "trois"):

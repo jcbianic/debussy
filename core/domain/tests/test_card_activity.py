@@ -15,6 +15,7 @@ name = "Act"
 
 [[types]]
 id = "idea"
+orchestrator = "card-orchestrator"
 label = "Idée"
 
 [[types.artifacts]]
@@ -33,7 +34,7 @@ id = "check"
 label = "Vérification"
 options = [{ id = "ok", label = "Vu", green = true }]
 
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[states]]

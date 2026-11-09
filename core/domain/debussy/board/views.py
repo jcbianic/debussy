@@ -173,13 +173,11 @@ class ActivityView(View):
 
 
 class MasterView(View):
-    model: str = ""
-    instructions: str = ""
+    role: str  # the role it names (ADR 0032)
 
 
 class OrchestratorView(View):
-    model: str = ""
-    instructions: str = ""
+    role: str  # the role it names (ADR 0032)
 
 
 class JournalKindView(View):
@@ -239,7 +237,7 @@ class CardTypeView(View):
             artifacts=[ArtifactTypeView.of(a) for a in t.artifacts],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
-            orchestrator=OrchestratorView(model=o.model, instructions=o.instructions) if o else None,
+            orchestrator=OrchestratorView(role=o) if o else None,
         )
 
 
@@ -317,10 +315,13 @@ class Allowed(View):
 
 
 class Orchestration(View):
-    """What a card of the board is given as its orchestrator, from the board's rules alone: its role (the core's, completed by the board),
-    and what it is told first before its card. Where it works is the board's `workdir`."""
+    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, the core's declaration of it and
+    the board's (the instance's comes between, the Agent brick's to read), and what it is told first before its card. Where it works is
+    the board's `workdir`."""
 
-    role: Role
+    role: str
+    default: Role | None = None
+    over: Role | None = None
     brief: str
 
 
@@ -341,7 +342,7 @@ class BoardView(View):
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
-    master: MasterView = MasterView()
+    master: MasterView = MasterView(role=d.MASTER_ROLE)
     activity: ActivityView = ActivityView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
@@ -392,7 +393,7 @@ class BoardView(View):
             types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
             issues=[IssueGroupView.of(g) for g in groups],
             capacity=capacity,
-            master=MasterView(model=x.master.model, instructions=x.master.instructions),
+            master=MasterView(role=x.master),
             activity=ActivityView.of(x.activity),
             repository=x.repository or product,
             product=not x.repository and bool(product),

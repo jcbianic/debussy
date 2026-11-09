@@ -20,6 +20,7 @@ name = "Ask"
 
 [[types]]
 id = "idea"
+orchestrator = "card-orchestrator"
 label = "Idée"
 
 [[types.artifacts]]
@@ -48,7 +49,7 @@ answers = "question"
 id = "phase"
 label = "Phase"
 
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[states]]

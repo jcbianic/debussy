@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import cached_property
 
-from debussy.agent import Role
+from debussy.agent import Role, parse_role
 from debussy.board import model as d
 from debussy.board.views import (
     ActivityView,
@@ -26,7 +26,29 @@ from debussy.board.views import (
     StateView,
     WaitingView,
 )
-from debussy.kernel.errors import invalid, refused
+from debussy.kernel.errors import DomainError, invalid, refused
+
+
+def core_role(id: str) -> Role | None:
+    """The core's declaration of a role of a board's agents, None for a role it does not declare (ADR 0032)."""
+    said = {d.MASTER_ROLE: d.INSTRUCTIONS, d.AUTHOR_ROLE: d.AUTHORING, d.ORCHESTRATOR_ROLE: d.ORCHESTRATION}.get(id)
+    return Role(id, instructions=said) if said else None
+
+
+def declared(x: d.Definition, id: str) -> Role | None:
+    """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
+    table = x.role(id)
+    return parse_role(id, table, f"roles.{id}") if table is not None else None
+
+
+def roles_read(x: d.Definition) -> d.Definition:
+    """`x`, once each role it declares reads by the Agent brick's grammar; else the first mistake, with its place."""
+    for id, _ in x.roles:
+        try:
+            declared(x, id)
+        except DomainError as e:
+            raise invalid("DEFINITION", e.why) from None
+    return x
 
 
 class CycleRules:
@@ -136,10 +158,10 @@ class CycleRules:
         """What a card of this type is given as its orchestrator (its role, its brief), or None when its type gives none. Where it
         works is no rule: the board's `workdir`."""
         t = self._cycle.type_of(d.Facts(type=type))
-        if (o := t.orchestrator) is None:
+        if (role := t.orchestrator) is None:
             return None
-        role = Role(d.ORCHESTRATOR_ROLE, instructions=o.instructions or d.ORCHESTRATION, model=o.model or None)
-        return Orchestration(role=role, brief=d.orchestration(self._board, self._x, t))
+        brief = d.orchestration(self._board, self._x, t)
+        return Orchestration(role=role, default=core_role(role), over=declared(self._x, role), brief=brief)
 
 
 @dataclass(frozen=True)

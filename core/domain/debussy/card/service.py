@@ -66,7 +66,6 @@ from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import (
     DIRECTOR_ONLY,
     FAILED,
-    ORCHESTRATOR_ROLE,
     ArtifactTypeView,
     Boards,
     CardTypeView,
@@ -434,7 +433,7 @@ class Cards:
             direct = self._sessions.find(owner=f"card:{c.id}", archived=None)  # given to it by hand, outside an agent
         owned = self._agents.owned(f"card:{c.id}")
         sessions = sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True)
-        orchestrator = owned.current(ORCHESTRATOR_ROLE)
+        orchestrator = owned.current()  # the agent it owns, of the role its type named at its birth
         facts, rules = self._facts(c, journal), self._boards.rules(c.board) if c.board else None  # read once
         t = rules.cards.type_of(facts) if rules else None
         cycle_rules = rules.cards if rules and c.archived_at is None else None  # its board's, while it is on it (not archived)
@@ -559,7 +558,7 @@ class Cards:
                     c,
                     weighed[c.id],
                     owned[f"card:{c.id}"],
-                    agents[f"card:{c.id}"].current(ORCHESTRATOR_ROLE),
+                    agents[f"card:{c.id}"].current(),
                     rules,
                     rules.cards.type_of(facts[c.id]),
                     awaited[c.id],
@@ -730,7 +729,7 @@ class Cards:
         for c in sorted(cards, key=lambda c: c.id):
             if c.state in ends or not gives.setdefault(c.type, rules.cards.orchestration(c.type) is not None):
                 continue
-            (active if agents[f"card:{c.id}"].current(ORCHESTRATOR_ROLE) is not None else waiting).append(c.id)
+            (active if agents[f"card:{c.id}"].current() is not None else waiting).append(c.id)
         return d.Turns(capacity, tuple(active), tuple(waiting))
 
     @staticmethod
@@ -738,18 +737,19 @@ class Cards:
         """A message to the card's orchestrator, born with it when it has none: its role for the card, its sessions working in `cwd`
         (its board's `workdir`), and its brief, what its board says and its card."""
         birth = Birth(
-            role=ORCHESTRATOR_ROLE,
+            role=o.role,
             owner=f"card:{c.id}",
             title=f"Orchestrateur de la carte {c.id}",
             cwd=cwd,
             brief=d.briefed(c, o.brief),
-            default=o.role,
+            default=o.default,
+            over=o.over,
         )
         return AgentTell(name=d.orchestrator(c.id), text=text, birth=birth)
 
     def _orchestrator(self, card: int) -> AgentView | None:
-        """The card's orchestrator: its agent in the role `card-orchestrator`, the one not archived first."""
-        return self._agents.owned(f"card:{card}").agent(ORCHESTRATOR_ROLE)
+        """The card's orchestrator: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
+        return self._agents.owned(f"card:{card}").agent()
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
