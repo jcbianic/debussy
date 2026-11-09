@@ -104,7 +104,7 @@ def test_a_message_told_while_paused_to_an_existing_session_is_refused_not_kept(
     world.paused = True
     assert kind_of(lambda: tell(world, "a", "y"))[0] == Kind.REFUSED
     assert world.sessions.get("a").session.pending == 0
-    assert [(e.verb, e.outcome) for e in world.sessions.trail("a")][0] == ("tell", "refused")
+    assert next((e.verb, e.outcome) for e in world.sessions.trail("a")) == ("tell", "refused")
 
 
 def test_failed_launch_keeps_the_message_for_the_pass(world):
