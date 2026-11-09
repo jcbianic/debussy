@@ -181,7 +181,7 @@ _Avoid_: Pool, saturation, slots
 
 **Card**:
 A piece of work that will be delivered, as the core holds it: what is asked (a title, a brief), the **board** it sits on (fixed when
-it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
+it is created), its **type** (which framing may change), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
 levels at most), and the sessions whose owner it is (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**. French: *carte*.
@@ -193,18 +193,36 @@ card.
 _Avoid_: Log, history, card log
 
 **State**:
-The one word a card is at, which the core stores without understanding it. Which states exist, which comes first and what it takes
-to enter one are the board's; on no board, any word is a state.
+The one word a card is at, which the core stores without understanding it. Which states exist and what it takes to enter one are
+the board's, and which of them a card goes through is its type's; on no board, any word is a state.
 _Avoid_: Stage, step, column, status (a session's status is another thing)
+
+**Card type**:
+A kind of card a board declares (quick, with design, analysis, external deliverable…): its **path**, what it is for, and in time
+the artifacts its cards carry. A card is born with one, the one named or else the board's first (its **home type**), and framing
+may change it as long as the card's state is on the new type's path. A board without a card type takes no card. French: *type de
+carte*.
+_Avoid_: Kind, category, label, typology, role (a session's)
+
+**Path**:
+The states of its board a card type goes through, in the board's order: a card is born in the first, and enters each from where
+the type, or else the board, allows. French: *chemin*.
+_Avoid_: Workflow, flow, lane
+
+**Outcome**:
+Whether a card has finished, and how: *success* or *failure*, when it is at a state its board declares as such; otherwise it is in
+progress. Finished is not frozen: whether a card may leave that state is still the board's. French: *issue*.
+_Avoid_: Result, resolution, status
 
 ### Boards
 
 **Board**:
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
-Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
-are grouped in **columns**, the types of artifact its cards carry, and its **master**. A board has a **repository**, the one its
+Director edits and which drives Debussy: the states, in order, whence a card may enter each, which ones end a card and how, its
+**card types** and their paths, how the states are grouped in **columns**, the types of artifact its cards carry, and its
+**master**. A board has a **repository**, the one its
 cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
-one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
+one board, fixed when it is created, and enters only a state its board admits for its type. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
@@ -233,8 +251,8 @@ disabled, with its reason.
 _Avoid_: Target, transition
 
 **Stray**:
-A card at a state its board does not declare (or at none), after its board was edited. It may always go back to the state a card is
-born in, whatever that state's `from`.
+A card at a state off its type's path (or its board's states, or at none), after its board was edited, or a card whose type its
+board no longer declares. It may always go back to the state its type is born in, whatever that state's `from`.
 
 **Column**:
 How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means
