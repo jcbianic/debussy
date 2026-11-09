@@ -64,7 +64,7 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
     client.post("/cards", json={"title": "T", "board": "auto"})
     d = client.get("/cards/1").json()
     assert {"card", "journal", "sessions", "orchestrator", "awaited", "groups", "course", "activity", "moves"} <= set(d)
-    assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["lanes"][0]["cards"]] == [1]
+    assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"]] == [1]
 
 
 def test_a_journal_is_read_at_a_scope(client, world):

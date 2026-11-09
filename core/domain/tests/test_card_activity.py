@@ -68,7 +68,7 @@ def new(w, title="Un tableau", board="act"):
 def placed(w, c, board="act"):
     """The card as its board shows it."""
     on = w.cards.on_board(board)
-    return next(p for col in on.columns for lane in col.lanes for p in lane.cards if str(p.card.id) == c)
+    return next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c)
 
 
 def end_run(w, name="card-1", **kw):

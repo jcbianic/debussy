@@ -70,8 +70,8 @@ export const boardCardPath = (board: string, card: number) => `${boardPath(board
 /** A board's cards by state, in the order of its columns: a segment per state it declares, empty ones included (the board decides which
  * states exist; the console only counts). `progress` is the state's place along the flow, 0 for the first, 100 for the last. */
 export function boardPipeline(cards: BoardCards): PipelineSegment[] {
-  const lanes = cards.columns.flatMap((c) => c.lanes);
-  return lanes.map((l, i) => ({ id: l.state, label: l.label, n: l.cards.length, progress: lanes.length > 1 ? Math.round((i / (lanes.length - 1)) * 100) : 0 }));
+  const states = cards.columns.flatMap((c) => c.states);
+  return states.map((s, i) => ({ id: s.state, label: s.label, n: s.cards.length, progress: states.length > 1 ? Math.round((i / (states.length - 1)) * 100) : 0 }));
 }
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its

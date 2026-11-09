@@ -2,7 +2,7 @@
 // The board in columns, as the brick gives them: each column carries its states, each state its cards, each card its moves, judged by its
 // board, and what it is doing (its activity, ADR 0023), drawn by BoardCard. A card is moved by dragging it onto another state, or through
 // its « déplacer vers » menu; a state the board refuses it is greyed out in the menu, and does not take it when it is dragged there: it
-// says why. The lane of the state a card is born in offers the `start` slot, where the page puts its way to create one. The cards whose
+// says why. The state a card is born in offers the `start` slot, where the page puts its way to create one. The cards whose
 // state is not the board's are apart. A card is folded to a line when the page says so (`dense`, or one by one).
 import type { BoardColumn, BoardPlaced } from "../../utils/boards";
 
@@ -29,17 +29,17 @@ function drop(to: string) {
   <div class="board-columns" data-test="board-columns">
     <section v-for="col in columns" :key="col.id" class="board-column" :data-test="`board-column-${col.id}`">
       <header class="board-column__head"><b>{{ col.label }}</b><span class="num">{{ col.count }}</span></header>
-      <div v-for="lane in col.lanes" :key="lane.state" class="board-lane" :data-over="over === lane.state || undefined" :data-refused="refusal(lane.state) ? true : undefined"
-           :data-test="`board-lane-${lane.state}`" @dragover="allow($event, lane.state)" @dragleave="over = ''" @drop.prevent="drop(lane.state)">
-        <div v-if="col.lanes.length > 1 || lane.label !== col.label" class="board-lane__head">
-          <span>{{ lane.label }}</span><small v-if="lane.start">naissance</small>
+      <div v-for="s in col.states" :key="s.state" class="board-state" :data-over="over === s.state || undefined" :data-refused="refusal(s.state) ? true : undefined"
+           :data-test="`board-state-${s.state}`" @dragover="allow($event, s.state)" @dragleave="over = ''" @drop.prevent="drop(s.state)">
+        <div v-if="col.states.length > 1 || s.label !== col.label" class="board-state__head">
+          <span>{{ s.label }}</span><small v-if="s.start">naissance</small>
         </div>
-        <slot v-if="lane.start" name="start" />
-        <p v-if="refusal(lane.state)" class="board-lane__refused" data-test="board-lane-refused">{{ refusal(lane.state) }}</p>
-        <BoardCard v-for="p in lane.cards" :key="p.card.id" :placed="p" :state="lane.label" :now="now" :busy="busy" :folded="isFolded(p)"
+        <slot v-if="s.start" name="start" />
+        <p v-if="refusal(s.state)" class="board-state__refused" data-test="board-state-refused">{{ refusal(s.state) }}</p>
+        <BoardCard v-for="p in s.cards" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p)"
                    draggable="true" @dragstart="drag($event, p)" @dragend="dragged = null"
                    @move="(card, to) => emit('move', card, to)" @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card)" />
-        <p v-if="!lane.cards.length" class="board-lane__empty">—</p>
+        <p v-if="!s.cards.length" class="board-state__empty">—</p>
       </div>
     </section>
   </div>
