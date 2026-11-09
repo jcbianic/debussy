@@ -54,34 +54,34 @@ def find(start: Path) -> Path | None:
 def read(folder: Path) -> Instance:
     path = folder / FILE
     if not path.is_file():
-        raise not_found("NO_INSTANCE", f"{path}: no instance is defined there")
+        raise not_found("NO_INSTANCE", f"{path} : aucune instance n'y est définie")
     try:
         data = tomllib.loads(path.read_text())
     except tomllib.TOMLDecodeError as e:
-        raise invalid("BAD_INSTANCE_FILE", f"{path}: {e}") from None
+        raise invalid("BAD_INSTANCE_FILE", f"{path} : {e}") from None
     section = data.get("instance")
 
     def bad(why: str) -> DomainError:
-        return invalid("BAD_INSTANCE", f"{path}: {why}")
+        return invalid("BAD_INSTANCE", f"{path} : {why}")
 
     if not isinstance(section, dict):
-        raise bad("no [instance] table")
+        raise bad("pas de table [instance]")
     fields = {k: section.get(k) for k in ("id", "name", "version", "icon", "product", "dev")}
     if not isinstance(fields["id"], str) or not ID.fullmatch(fields["id"]):
-        raise bad("id must match [a-z0-9][a-z0-9-]*")
+        raise bad("id : minuscules, chiffres et -, selon [a-z0-9][a-z0-9-]*")
     if not isinstance(fields["name"], str) or not fields["name"].strip():
-        raise bad("name is required")
+        raise bad("name : un texte non vide est attendu")
     if not isinstance(fields["version"], str) or not VERSION.fullmatch(fields["version"]):
-        raise bad("version must be X.Y.Z")
+        raise bad("version : X.Y.Z est attendu")
     icon = fields["icon"]
     if icon is not None and (not isinstance(icon, str) or PurePosixPath(icon).is_absolute() or ".." in PurePosixPath(icon).parts):
-        raise bad("icon must be a relative path inside the instance's folder")
+        raise bad("icon : un chemin relatif, dans le dossier de l'instance")
     product = fields["product"]
     if product is not None and (not isinstance(product, str) or not PRODUCT.fullmatch(product)):
-        raise bad("product must be a repository, owner/name")
+        raise bad("product : un dépôt, owner/name")
     dev = fields["dev"]
     if dev is not None and not isinstance(dev, bool):
-        raise bad("dev must be true or false")
+        raise bad("dev : true ou false")
     return Instance(
         folder=folder, id=fields["id"], name=fields["name"], version=fields["version"], icon=icon, product=product, dev=bool(dev)
     )

@@ -66,7 +66,7 @@ def remote_tags(url: str) -> list[str]:
     except (OSError, subprocess.TimeoutExpired) as e:
         raise not_found("UPSTREAM", f"{url}: {e}") from None
     if r.returncode != 0:
-        raise not_found("UPSTREAM", f"{url}: {(r.stderr.strip().splitlines() or ['git ls-remote failed'])[-1]}")
+        raise not_found("UPSTREAM", f"{url}: {(r.stderr.strip().splitlines() or ['git ls-remote a échoué'])[-1]}")
     return parse_tags(r.stdout)
 
 
@@ -76,7 +76,7 @@ def run_git(checkout: Path, *args: str) -> str:
     except (OSError, subprocess.TimeoutExpired) as e:
         raise not_found("UPSTREAM", f"{checkout}: {e}") from None
     if r.returncode != 0:
-        raise not_found("UPSTREAM", f"{checkout}: {(r.stderr.strip().splitlines() or [f'git {args[0]} failed'])[-1]}")
+        raise not_found("UPSTREAM", f"{checkout}: {(r.stderr.strip().splitlines() or [f'git {args[0]} a échoué'])[-1]}")
     return r.stdout.strip()
 
 
@@ -97,7 +97,9 @@ def commits(checkout: Path | None, *, git: Callable[..., str] = run_git) -> Look
 
     def look(at: str) -> UpdateCheck:
         if checkout is None:
-            raise not_found("NO_CHECKOUT", "a dev instance updates by the commits of Debussy's checkout, and this Debussy is installed")
+            raise not_found(
+                "NO_CHECKOUT", "une instance de dev se met à jour par les commits du checkout de Debussy, et ce Debussy est installé"
+            )
         branch = git(checkout, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
         git(checkout, "fetch", "--quiet")
         behind = git(checkout, "log", "--reverse", "--format=%h", "HEAD..@{upstream}").split()

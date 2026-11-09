@@ -59,8 +59,8 @@ class LedgerState:
     @property
     def what(self) -> str:
         if self.migrated_from == 0:
-            return "created"
-        return "up to date" if self.migrated_from == self.version else f"migrated v{self.migrated_from} -> v{self.version}"
+            return "créé"
+        return "à jour" if self.migrated_from == self.version else f"migré v{self.migrated_from} -> v{self.version}"
 
 
 def init_ledger(settings: Settings | None = None) -> LedgerState:

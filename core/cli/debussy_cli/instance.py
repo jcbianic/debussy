@@ -27,41 +27,42 @@ from debussy.kernel.errors import invalid, not_found
 from debussy_cli import stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="The instance Debussy runs for: its definition (debussy.toml) and the versions.", no_args_is_help=True)
+app = typer.Typer(help="L'instance pour laquelle Debussy tourne : sa définition (debussy.toml) et les versions.", no_args_is_help=True)
 
 
 @app.command()
 @guarded
 def show(as_json: Json = False) -> None:
-    """Which Debussy runs, for which instance, and where its state is."""
+    """Quel Debussy tourne, pour quelle instance, et où est son état."""
     s = wiring.settings()
     a = about(s.instance)
     i = a.instance
     lines = [f"debussy {a.debussy}"]
     if i is None:
-        lines.append("instance - (none: no debussy.toml from here up, and DEBUSSY_INSTANCE is not set)")
+        lines.append("instance - (aucune : pas de debussy.toml d'ici vers le haut, et DEBUSSY_INSTANCE n'est pas défini)")
     else:
         lines += [
             f"instance {i.id} ({i.name}) {i.version}" + (" dev" if i.dev else ""),
             f"product {i.product or '-'}",
-            f"folder {i.folder}",
-            f"icon {i.icon or '-'}",
+            f"dossier {i.folder}",
+            f"icône {i.icon or '-'}",
         ]
-    lines.append(f"state {s.runtime}")
+    lines.append(f"état {s.runtime}")
     output(a, as_json, lambda _: "\n".join(lines))
 
 
 @app.command()
 @guarded
 def init(
-    name: Annotated[str, typer.Option(help="Its name, as the console shows it (default on a terminal: the folder's name).")] = "",
-    product: Annotated[str, typer.Option(help="The Product: the repository it moves forward, owner/name.")] = "",
-    folder: Annotated[Path, typer.Option(help="Where (default: here).")] = Path("."),
+    name: Annotated[str, typer.Option(help="Son nom, tel que la console le montre (par défaut sur un terminal : le nom du dossier).")] = "",
+    product: Annotated[str, typer.Option(help="Le Product : le dépôt qu'elle fait avancer, owner/name.")] = "",
+    folder: Annotated[Path, typer.Option(help="Où (par défaut : ici).")] = Path("."),
     dev: Annotated[
-        bool, typer.Option("--dev", help="A dev instance: run Debussy from this checkout (no tag; `git pull` updates it).")
+        bool,
+        typer.Option("--dev", help="Une instance de dev : faire tourner Debussy depuis ce checkout (sans tag ; `git pull` le met à jour)."),
     ] = False,
 ) -> None:
-    """Create an instance: its debussy.toml, a pyproject.toml that pins this Debussy, and a git repository."""
+    """Créer une instance : son debussy.toml, un pyproject.toml qui épingle ce Debussy, et un dépôt git."""
     said(create(folder.resolve(), name, product, dev=dev or None))
 
 
@@ -70,20 +71,23 @@ def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None 
     `dev`: pin the checkout Debussy runs from rather than its published version (None: asked on a terminal, from a checkout only)."""
     s = wiring.settings()
     if s.home is not None and folder.is_relative_to(s.home.resolve()):
-        raise invalid("IN_CHECKOUT", f"{folder} is in Debussy's checkout, which holds no instance: create it in a folder of its own")
+        raise invalid(
+            "IN_CHECKOUT", f"{folder} est dans le checkout de Debussy, qui ne tient aucune instance : créez-la dans un dossier à elle"
+        )
     if dev and s.home is None:
-        raise not_found("NO_CHECKOUT", "this Debussy is installed, not checked out: a dev instance runs from a checkout")
+        raise not_found("NO_CHECKOUT", "ce Debussy est installé, pas tiré d'un checkout : une instance de dev tourne depuis un checkout")
     if wiring.interactive():
-        name = name or typer.prompt("Name of the instance", default=folder.name)
-        product = product or typer.prompt("Product, the repository it moves forward (owner/name)")
+        name = name or typer.prompt("Nom de l'instance", default=folder.name)
+        product = product or typer.prompt("Product, le dépôt qu'elle fait avancer (owner/name)")
         if dev is None and s.home is not None:
             dev = typer.confirm(
-                f"Run Debussy from this checkout ({s.home})? A dev instance: `git pull` there updates it, no tag", default=False
+                f"Faire tourner Debussy depuis ce checkout ({s.home}) ? Une instance de dev : `git pull` là-bas la met à jour, sans tag",
+                default=False,
             )
     fresh = not entries(folder)
     made = define(folder, name, product, s, dev=bool(dev))
     in_repo = subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True, check=False).returncode == 0
-    ask = f"{folder} holds files already: make it a git repository?"
+    ask = f"{folder} contient déjà des fichiers : en faire un dépôt git ?"
     if not in_repo and (fresh or (wiring.interactive() and typer.confirm(ask, default=False))):
         subprocess.run(["git", "init", "-q", str(folder)], check=True)
         made.files.append(".git")
@@ -97,16 +101,16 @@ def entries(folder: Path) -> int:
 
 def said(made: Created) -> None:
     i = made.instance
-    typer.echo(f"instance {i.id} ({i.name}) created in {i.folder}: {', '.join(made.files)}; product {i.product}")
+    typer.echo(f"instance {i.id} ({i.name}) créée dans {i.folder} : {', '.join(made.files)} ; product {i.product}")
 
 
 @app.command()
 @guarded
 def restart() -> None:
-    """Restart the Debussy that runs for this instance (its gateway and its console), for it to read the definition again."""
+    """Redémarrer le Debussy qui tourne pour cette instance (sa passerelle et sa console), pour qu'il relise la définition."""
     if stack.running(stack.Site.of(wiring.settings())) is None:
-        typer.echo("RESTART: debussy is not running here; `debussy start` starts it", err=True)
+        typer.echo("RESTART: debussy ne tourne pas ici ; `debussy start` le démarre", err=True)
         raise typer.Exit(1)
     d = wiring.debussy()
     asked = d.instance.restart(caller_of(d))
-    typer.echo(f"restart asked at {asked.asked_at}: the gateway and the console come back in a few seconds")
+    typer.echo(f"redémarrage demandé à {asked.asked_at} : la passerelle et la console reviennent dans quelques secondes")

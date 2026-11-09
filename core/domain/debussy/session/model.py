@@ -53,7 +53,7 @@ def parse_owner(text: str) -> Owner:
     kind, _, ref = text.partition(":")
     # the engine is a caller, never an owner; the Director and `external` name no one else
     if KIND.fullmatch(kind) is None or kind == "engine" or (kind in ("director", "external")) != (ref == ""):
-        raise ValueError(f"owner: director, external, session:<name> or <kind>:<ref> from another brick, not {text!r}")
+        raise ValueError(f"owner invalide {text!r} : director, external, session:<nom> ou <kind>:<ref> d'une autre brique")
     return Owner(kind, ref)
 
 

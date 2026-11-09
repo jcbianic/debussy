@@ -736,7 +736,7 @@ test("no error reached the browser's console", () => assert.deepEqual(errors, []
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);
-  assert.match(stop.stdout, /stopped \(pid \d+\)/);
+  assert.match(stop.stdout, /arrêté \(pid \d+\)/);
   await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
   assert.equal(procs[0].exitCode, 0);
   for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));
