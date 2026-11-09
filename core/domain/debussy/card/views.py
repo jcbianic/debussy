@@ -141,6 +141,21 @@ class Written(View):
     why: str = ""
 
 
+class Comment(BaseModel):
+    """A comment on a capture deposited on a card (its line in the journal)."""
+
+    artifact: int
+    text: str = Field(min_length=1)
+
+
+class Commented(View):
+    """A comment written in the journal, and what telling the card's orchestrator came to (as `Answered`)."""
+
+    text: str
+    told: str = ""
+    why: str = ""
+
+
 class Decide(BaseModel):
     """A decision taken on a card: a decision its board declares, one of its options, and a note (that option may ask for one)."""
 
@@ -177,10 +192,19 @@ class QuestionView(View):
     answer: AnswerView | None = None
 
 
+class CommentView(View):
+    """A comment on a capture: its text, when and by whom."""
+
+    text: str
+    at: str
+    actor: str
+    actor_name: str
+
+
 class ArtifactView(View):
     """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
     on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom; a questionnaire's
-    questions, each with its last answer."""
+    questions, each with its last answer; a proof plan (`plan`), or a capture: its key, config, side and ref, and the comments on it."""
 
     id: int
     type: str
@@ -191,6 +215,24 @@ class ArtifactView(View):
     actor: str
     actor_name: str = ""
     questions: list[QuestionView] = []
+    plan: bool = False
+    key: str = ""
+    config: str = ""
+    side: str = ""
+    ref: str = ""
+    comments: list[CommentView] = []
+
+
+class ProofView(View):
+    """What a proof plan asks, for one key in one config, and what a version holds of it: the key's label and what to expect of the
+    capture, its config (`axis=value,…`), the last capture of each side (None: missing)."""
+
+    key: str
+    label: str
+    expect: str
+    config: str = ""
+    before: ArtifactView | None = None
+    after: ArtifactView | None = None
 
 
 class DecisionTaken(View):
@@ -215,6 +257,7 @@ class VersionView(View):
     n: int
     deposits: list[ArtifactView]
     decision: DecisionTaken | None = None
+    proofs: list[ProofView] = []  # captures: what the plan in force asks, each with its two sides (a missing side is None)
 
 
 class ArtifactsOfType(View):

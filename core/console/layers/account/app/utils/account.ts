@@ -62,6 +62,13 @@ export const quotaLabel = (w: AccountQuotaWindow) => WINDOW_LABELS[w.kind] ?? w.
 /** The share used, « 77 % »; a window that started again since it was read is not known: « — ». */
 export const quotaPct = (w: AccountQuotaWindow) => (w.reset ? "—" : `${Math.round(w.used * 100)} %`);
 
+/** Where a window stands against its target, in words (the brick computes the target and the pace); "" when it has none. */
+export function quotaPace(w: AccountQuotaWindow): string {
+  if (w.target == null || w.pace === "unknown") return "";
+  const against = `cible ${Math.round(w.target * 100)} %`;
+  return w.pace === "on" ? `dans la cible (${against})` : `${w.pace === "above" ? "au-dessus" : "en dessous"} de la cible (${against})`;
+}
+
 /** A level of the quota (a window's, or the quota's: the brick judges them) as a tone. */
 export const accountTone = (level: AccountQuota["level"]): Tone => level;
 

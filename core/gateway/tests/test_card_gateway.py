@@ -199,3 +199,31 @@ def test_a_cards_type_changes_through_its_route_and_is_refused_what_its_board_do
     client.post(f"/cards/{made['id']}/state", json={"to": "done"})
     assert client.post(f"/cards/{made['id']}/type", json={"to": "b"}).json()["type"] == "b"
     assert client.get(f"/cards/{made['id']}").json()["outcome"] == "success"
+
+
+def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture_is_404(client, world, tmp_path):
+    world.define(
+        "auto",
+        AUTO.replace(
+            '[[types.artifacts]]\nid = "demo"', '[[types.artifacts]]\nid = "screens"\nform = "captures"\n[[types.artifacts]]\nid = "demo"'
+        ),
+    )
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
+    plan.write_text(
+        "[[keys]]\nid = 'home'\nlabel = 'Accueil'\nexpect = 'Rien ne déborde.'\n"
+        "[[shots]]\nfile = 'a.png'\nkey = 'home'\nside = 'before'\nref = 'v5'\n"
+    )
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    _, shot = world.cards.deposit_set("1", "screens", [plan, png])
+    ok = client.post("/cards/1/comments", json={"artifact": shot.id, "text": "Le bandeau déborde."})
+    assert ok.status_code == 200 and ok.json()["text"] == "Le bandeau déborde."
+    [screens] = [t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens"]
+    [proof] = screens["versions"][0]["proofs"]
+    assert (proof["key"], proof["before"]["ref"], proof["before"]["comments"][0]["actor"], proof["after"]) == (
+        "home",
+        "v5",
+        "director",
+        None,
+    )
+    assert client.post("/cards/1/comments", json={"artifact": 99, "text": "x"}).status_code == 404

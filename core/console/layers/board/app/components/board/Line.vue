@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The cards that wait their turn on a board that is full, the next to start first, each a link to its card. The brick numbered them;
 // they start, in this order, when a place frees up. Presenter: it takes the cards, it draws them.
-import type { BoardPlaced } from "../../utils/boards";
+import type { PlacedCard } from "~/utils/tile";
 
-defineProps<{ cards: BoardPlaced[] }>();
+defineProps<{ cards: PlacedCard[] }>();
 </script>
 
 <template>

@@ -1,4 +1,4 @@
-# ADR 0032 — La capacité d'un board : combien de cartes travaillent en même temps, les autres attendent leur tour
+# ADR 0034 — La capacité d'un board : combien de cartes travaillent en même temps, les autres attendent leur tour
 
 **Statut** : proposé (2026-11-09), en attente de la confirmation du Directeur. Vient de sa demande (carte 11) : « définir pour un board
 une capacité, un nombre de cartes actives en même temps », « l'afficher et la changer depuis le board lui-même », « la v4 avait quelque

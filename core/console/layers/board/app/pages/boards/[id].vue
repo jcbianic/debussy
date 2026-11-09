@@ -18,6 +18,9 @@ const at = ref("");
 const journal = useCardJournal(() => ({ board: id.value, state: at.value }), { poll: true });
 const { who, lines, more, older } = journal;
 const now = useNow();
+// The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
+const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
+const sessionTo = (key: string) => sessionPath({ id: key });
 await Promise.all([b.ready, journal.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
@@ -47,13 +50,13 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseNotice v-if="moving.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-move-error">{{ moving.failure.value }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BoardColumns :columns="columns" :strays="strays" :busy="moving.busy.value || relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
-                    @move="b.move" @relaunch="b.relaunch" @fold="fold">
+      <BaseColumns :columns="columns" :strays="strays" :busy="moving.busy.value || relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
+                   :card-to="cardTo" :session-to="sessionTo" @move="b.move" @relaunch="b.relaunch" @fold="fold">
         <template #start>
           <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
           <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :born="data.board.states.find((s) => s.start)?.label" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
         </template>
-      </BoardColumns>
+      </BaseColumns>
     </template>
     <template #rail>
       <BaseFold v-if="!data.board.problem && (turns.capacity || inLine.length)" title="File d'attente" icon="i-lucide-clock" :count="inLine.length">

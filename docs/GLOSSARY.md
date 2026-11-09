@@ -229,10 +229,19 @@ An agent whose owner is another agent: under the instance's master, one per subj
 _Avoid_: Sub-session (a session's), child, helper
 
 **Role**:
-What an agent is: its instructions, its skills, its permissions, its model and effort, and, if it is given one, a **persona** (a
-name, a face, a personality: a board's orchestrators may all be Ravel). The instance declares its roles in its repository, for all
-its boards; a board declares its own in its file. An agent's role is given at its birth and never changes. French: *rôle*.
-_Avoid_: Kind, type, charter
+What an agent is: its instructions, its skills, its permissions (the tools it has, the tools it never has), its model and effort,
+and, if it is given one, a **persona**. The core gives the roles every instance has (a card's orchestrator, a board's master and
+author, the instance's master and its subjects); the instance declares its own in its repository, one file each, for all its
+boards; a board declares its own in its file. A role declared again with the same name, by the instance or a board, **completes**
+the one below it: each thing it says replaces what was said below, the rest stays (ADR 0032). A card type and a board name the roles
+of their agents. An agent's role is given at its birth and never changes; a changed role reaches its agents' next sessions.
+French: *rôle*.
+_Avoid_: Kind, type, charter, function (what an agent is to its owner: its orchestrator, its master)
+
+**Persona**:
+Who a role's agents present themselves as: a name, a face (an image of the instance's repository) and a personality. Agents of the
+same role share it, never a memory: a board's orchestrators may all be Ravel (ADR 0032). French: *persona*.
+_Avoid_: Identity (an agent's is its name and owner), avatar, character
 
 ### Host
 
@@ -295,6 +304,16 @@ closed) is read on demand and never kept: it would go stale. A link GitHub canno
 French: *lien*.
 _Avoid_: PR (a pull request is one kind of link, not a form of its own)
 
+**Captures**:
+An artifact type whose form is `captures` (ADR 0033): a deposit, one version, is a **manifest** (a TOML) and the images it describes.
+The manifest is the **proof plan** the orchestrator writes with the Director: **axes** (a word and its values, the core knows none),
+**keys** (each with what to expect of its capture, `expect`, and the **configs** it is asked in, one value per axis) and a **shot** per
+image: its key, its config, its **side** (`before` or `after`) and its **ref** (the commit or branch it was taken from). The brick pairs
+the two sides of a (key, config) in each version and says what is missing. A **comment**, a line of the journal of the core's kind
+`comment`, is made on one capture and told to the orchestrator; it moves nothing. French: *captures*, *plan de preuves*, *clé*, *config*,
+*côté*, *commentaire*.
+_Avoid_: Screenshot set, proof, evidence
+
 **Questionnaire**:
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
 the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
@@ -333,9 +352,9 @@ _Avoid_: Result, resolution, status
 _Avoid_: Template, kind (a journal line's), category, label
 
 **Orchestrator**:
-The agent a card owns (`card:<id>`, role `card-orchestrator`) to make it move forward: it delegates the work, deposits the
-artifacts, asks for the decisions, says the card's progress and moves the card. Started when the card is created, if its card type
-declares one (`[types.orchestrator]`); each decision taken and each journal line written by another is told to it. A lane has one
+The agent a card owns (`card:<id>`) to make it move forward, of the role its card type names (the core's: `card-orchestrator`): it
+delegates the work, deposits the artifacts, asks for the decisions, says the card's progress and moves the card. Started when the card
+is created, if its card type names a role for it; each decision taken and each journal line written by another is told to it. A lane has one
 too (`lane:<id>`, role `lane-orchestrator`), declared by its lane type: it also cuts the lane's branch, proposes its cards and merges
 their work into the branch; it is started by the first message told to it (ADR 0024). French: *orchestrateur*.
 _Avoid_: Card session, worker, taskmaster, Lane master (the former engine's word for a lane's)
@@ -355,7 +374,7 @@ _Avoid_: Status (a session's), state, stage, health
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
 orchestrator has a session and it is neither at an end state nor archived; one that awaits the Director keeps its place. A card put on
 a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
-cards at work stops none (ADR 0032). French: *capacité*.
+cards at work stops none (ADR 0034). French: *capacité*.
 _Avoid_: Limit, quota (the account's), WIP
 
 **Line**:
@@ -449,8 +468,8 @@ nothing to a card.
 _Avoid_: Stage, lane, swimlane
 
 **Master**:
-The agent a board owns (`board:<id>`, role `board-master`) to watch over it as a whole, started by the first message told to it,
-with the instructions of the board's file. French: *master du board*.
+The agent a board owns (`board:<id>`) to watch over it as a whole, of the role the board's file names (the core's:
+`board-master`), started by the first message told to it. French: *master du board*.
 _Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
 
 ### Lanes

@@ -343,3 +343,26 @@ def test_type_changes_a_cards_type_and_show_says_its_outcome_and_the_types_it_ma
     assert cli("card", "type", "--id", "1", "--to", "b").output.strip() == "type 1 b"
     assert cli("card", "type", "--id", "1", "--to", "zz").exit_code == 2
     assert "finished: success" in cli("card", "show", "--id", "1").output
+
+
+def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cli):
+    world.define(
+        "auto",
+        AUTO.replace(
+            '[[types.artifacts]]\nid = "demo"', '[[types.artifacts]]\nid = "screens"\nform = "captures"\n[[types.artifacts]]\nid = "demo"'
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
+    plan.write_text(
+        "[[keys]]\nid = 'home'\nlabel = 'Accueil'\nexpect = 'Rien ne déborde.'\n"
+        "[[shots]]\nfile = 'a.png'\nkey = 'home'\nside = 'after'\nref = 'card-16'\n"
+    )
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    r = cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))
+    assert r.exit_code == 0 and r.output.split("\n")[:2] == ["deposited 3 screens « plan.toml »", "deposited 4 screens « a.png »"]
+    assert cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(png)).exit_code == 2  # no manifest
+    r = cli("card", "comment", "--id", "1", "--artifact", "4", "Le bandeau", "déborde.")
+    assert r.exit_code == 0 and r.output.strip() == "commented Le bandeau déborde.  told to the orchestrator (queued)"
+    assert cli("card", "comment", "--id", "1", "--artifact", "3", "x").exit_code == 1  # the manifest is no capture
+    assert cli("card", "comment", "--id", "1", "--artifact", "4").exit_code == 2  # nothing to say
