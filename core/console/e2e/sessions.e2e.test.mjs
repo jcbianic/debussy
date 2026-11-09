@@ -93,8 +93,8 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions, the cards, then the instance; a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Cartes", "Démo"]);
+  // the sessions, the cards, Observabilité, then the instance; a board defined has its own entry too, once the engine's pass has registered it
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Cartes", "Observabilité", "Démo"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
@@ -891,6 +891,27 @@ test("the instance's sessions, one per subject, start from its page and are held
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);   // the newest first, titled by its subject
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*instance/);
+});
+
+test("the header's card opens the machine's measures, and leads to its page", async () => {
+  await page.click("[data-test=host-card]");
+  await page.locator("[data-test=host-pop-cpu] .host-pop__bar").waitFor();
+  await page.click("[data-test=host-pop-link]");
+  await page.waitForURL(/\/observability\/host$/);
+  await page.locator("[data-test=host-pop]").waitFor({ state: "detached" });   // the popover closes once it led there
+});
+
+test("Observabilité opens on its tab Machine: the measures now and their history, which the pass began", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.click("#rail nav a:has-text('Observabilité')");
+  await page.waitForURL(/\/observability\/host$/);   // the page leads to its first tab
+  assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
+  await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
+  assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
+  await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
+  assert.match(await page.locator("[data-test=host-history-status]").innerText(), /toutes les 5 min/);
+  await page.getByRole("button", { name: "7 j" }).click();
+  await page.locator("[data-test=host-history-status]", { hasText: "toutes les 30 min" }).waitFor();
 });
 
 test("a definition changed is announced with its fields, and the restart from the page applies it and is followed", async () => {

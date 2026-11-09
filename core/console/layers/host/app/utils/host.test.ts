@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { hostDetail, hostHistoryStatus, hostSegments, type HostHistoryView, type HostPoint, type HostView } from "./host.ts";
+
+const GIB = 2 ** 30;
+const machine: HostView = {
+  at: "2026-11-09T12:00:00Z", cores: 8, load: 2, cpu_wait: 1.5, mem_total: 32 * GIB, mem_available: 8 * GIB, swap_total: null, swap_used: null,
+  disk_used: 450 * GIB, disk_free: 50 * GIB, measures: [], level: "ok",
+};
+const point = (at: string, cpu: number | null, gap = false): HostPoint => ({ at, cpu, mem: null, swap: null, disk: null, gap });
+
+test("a measure's numbers are said in French, and nothing for what was not read", () => {
+  assert.equal(hostDetail(machine, "cpu"), "charge 2,00 / 8 cœurs · attente 1,5 %");
+  assert.equal(hostDetail({ ...machine, cpu_wait: null }, "cpu"), "charge 2,00 / 8 cœurs");
+  assert.equal(hostDetail(machine, "mem"), "24,0 Gio / 32,0 Gio");
+  assert.equal(hostDetail(machine, "disk"), "50,0 Gio libres");
+  assert.equal(hostDetail(machine, "swap"), "");
+});
+
+test("a line stops at a gap and where the measure was not read", () => {
+  const points = [point("2026-11-09T10:00:00Z", 10), point("2026-11-09T10:05:00Z", 20), point("2026-11-09T10:10:00Z", null),
+    point("2026-11-09T10:15:00Z", 30), point("2026-11-09T10:30:00Z", 40, true)];
+  assert.deepEqual(hostSegments(points, "cpu").map((s) => s.map((p) => p.v)), [[10, 20], [30], [40]]);
+  assert.deepEqual(hostSegments(points, "mem"), []);
+});
+
+test("the history says its step and since when, or that it holds nothing yet", () => {
+  const h: HostHistoryView = { period: "30d", step: 3600, start: "2026-10-10T12:00:00Z", end: "2026-11-09T12:00:00Z", since: "2026-11-09T08:12:00Z",
+    points: [point("2026-11-09T08:00:00Z", 1)] };
+  assert.equal(hostHistoryStatus(h), "Un point toutes les heures, depuis le 9 nov., 08:12 (UTC).");
+  assert.equal(hostHistoryStatus({ ...h, step: 300 }), "Un point toutes les 5 min, depuis le 9 nov., 08:12 (UTC).");
+  assert.match(hostHistoryStatus({ ...h, points: [], since: null }), /^Pas encore de relevé/);
+});

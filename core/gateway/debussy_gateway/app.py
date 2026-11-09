@@ -5,6 +5,7 @@
     /sessions/…     the Session brick (session.py)
     /boards/…       the Board brick (board.py)
     /cards/…        the Card brick (card.py)
+    /host…          the Host brick: the machine now, and its history (host.py)
     GET  /limits    the most a person may type where the console asks it, each brick's (limits.py)
 
 The director is the caller of every route. A refusal (`kernel.errors.DomainError`) becomes HTTP in one place, `STATUS`:
@@ -25,7 +26,7 @@ from fastapi.responses import JSONResponse
 
 from debussy.build import Debussy, build
 from debussy.kernel.errors import DomainError, Kind
-from debussy_gateway import board, card, instance, limits, session
+from debussy_gateway import board, card, host, instance, limits, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
@@ -33,6 +34,7 @@ ROUTERS = (
     session.router,
     board.router,
     card.router,
+    host.router,
     limits.router,
 )  # one per brick, the instance's and the limits': a function of `() -> Debussy` that returns an APIRouter
 

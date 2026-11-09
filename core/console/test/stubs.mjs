@@ -20,6 +20,11 @@ export const UButton = defineComponent({
 });
 export const UFormField = element("UFormField", "label", ["label"], (p) => ({ "data-label": p.label }));
 export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert", textContent: p.title }));
+/** A popover drawn open: its trigger (default slot) then its content. */
+export const UPopover = defineComponent({
+  name: "UPopover", props: ["open", "content"], emits: ["update:open"],
+  setup: (_, { slots }) => () => h("div", { "data-popover": "" }, [slots.default?.(), slots.content?.()]),
+});
 /** A dialog drawn open: its trigger (default slot) then its body. */
 export const UModal = defineComponent({
   name: "UModal", props: ["open", "title"],

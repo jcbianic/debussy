@@ -1,0 +1,3 @@
+// The Host brick in the console: a Nuxt layer. Its page is the orchestrator, its components (components/host/) presenters, its
+// composables the gateway's relay (/host), utils/host.ts its pure model. No CSS here: the look lives in the shell's app/assets/css/.
+export default defineNuxtConfig({});
