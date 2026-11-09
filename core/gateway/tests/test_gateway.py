@@ -1,3 +1,4 @@
+import re
 import time
 
 from fastapi.testclient import TestClient
@@ -282,12 +283,21 @@ def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_o
 
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
-    bare = {"debussy": debussy_version(), "checkout": None, "instance": None, "runtime": "/nonexistent/runtime", "updatable": False}
+    bare = {
+        "debussy": debussy_version(),
+        "checkout": None,
+        "commit": None,
+        "instance": None,
+        "runtime": "/nonexistent/runtime",
+        "updatable": False,
+    }
     assert client(world).get("/instance").json() == bare
     i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0")
-    d = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=i))
+    src = world.remote("jcbianic/debussy")  # Debussy's checkout: a repository with a commit
+    d = world.debussy_for(Settings(home=src, runtime=tmp_path / "state", instance=i))
     j = TestClient(create_app(d, sweep_every=0)).get("/instance").json()
-    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(tmp_path / "src"), str(tmp_path / "state"), True)
+    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(src), str(tmp_path / "state"), True)
+    assert re.fullmatch(r"[0-9a-f]{7,}", j["commit"])  # the commit that runs, its short hash
     assert j["instance"] == {
         "folder": str(tmp_path),
         "id": "acme",

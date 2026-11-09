@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
-// layers/, and its navigation entry below. Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
+// layers/, and its navigation entry below when it has one (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
 // own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance.
-const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useCardNav(), useObservabilityNav()];
+const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useObservabilityNav()];
 const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives one entry, or several (a board defined, an entry)
 
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
@@ -17,7 +17,10 @@ const drawer = useNavDrawer();
 const aside = useAsideDrawer();
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { quota } = useAccountQuota({ look: true });   // the header's card: the account's quota, read again by the probe when it is stale
-const { about, update } = useInstance();   // the header's pill (Debussy behind, which the gateway saw on its own) and the brand
+// The header's pill, on every page: which Debussy runs and whether it lags (the gateway checks on its own), its check and its update;
+// and the brand.
+const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
+const now = useNow();
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${title}` : title ?? "") });
 </script>
@@ -40,7 +43,8 @@ useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${titl
         <template #tools>
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" />
-          <InstanceUpdatePill :update="update" />
+          <InstanceUpdatePill :about="about ?? null" :update="update" :now="now" :checking="checking" :check-error="failure" :applying="applying"
+                              :apply-error="applyFailure" @check="check" @apply="apply" />
         </template>
       </AppHeader>
       <main id="main" class="shell__main"><slot /></main>

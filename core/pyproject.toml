@@ -92,7 +92,8 @@ modules = ["debussy_cli", "debussy_gateway"]
 [[tool.importlinter.contracts]]
 name = "Layers of the domain: the composition root, the ledger's schema, the bricks, the kernel (which names no brick)"
 type = "layers"
-layers = ["debussy.build", "debussy.schema", "debussy.card", "debussy.board", "debussy.session | debussy.host", "debussy.kernel"]
+layers = ["debussy.build", "debussy.schema", "debussy.card", "debussy.board | debussy.account", "debussy.session | debussy.host",
+    "debussy.kernel"]
 
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
@@ -106,11 +107,11 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
     "debussy.card.store", "debussy.card.service", "debussy.card.media",
     "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.clones",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
-    "debussy.account.claude", "debussy.account.service", "debussy.account.quota",
+    "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Outside a brick (or a module: the instance's, the account's), only its package (its interface) is imported, never its files: the edges, the ledger's schema, the composition root"
+name = "Outside a brick (or a module: the instance's), only its package (its interface) is imported, never its files: the edges, the ledger's schema, the composition root"
 type = "forbidden"
 source_modules = ["debussy_cli", "debussy_gateway", "debussy.build", "debussy.schema"]
 forbidden_modules = [
@@ -118,7 +119,7 @@ forbidden_modules = [
     "debussy.session.fake", "debussy.session.service", "debussy.session.views", "debussy.session.trace", "debussy.session.workspace", "debussy.session.tree",
     "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views", "debussy.card.media",
     "debussy.instance.scaffold", "debussy.instance.update", "debussy.instance.upkeep", "debussy.instance.service", "debussy.instance.attention", "debussy.instance.product",
-    "debussy.account.model", "debussy.account.claude", "debussy.account.service", "debussy.account.quota",
+    "debussy.account.model", "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
     "debussy.board.model", "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.views",
     "debussy.board.clones",
     "debussy.host.model", "debussy.host.store", "debussy.host.probe", "debussy.host.service", "debussy.host.views",

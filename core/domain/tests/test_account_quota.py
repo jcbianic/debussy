@@ -1,12 +1,14 @@
 """The account's quota (`Accounts.quota`, `Accounts.probe`): the newest reading, a run's (kept by Session) or the probe's, and the probe
-that reads it again when it is stale and a person looks, at most once per 30 min. Claude Code is played by fake-claude-auth.py."""
+that reads it again when it is stale and a person looks, at most once per 30 min; its history (`Accounts.sample`, `Accounts.history`):
+the newest reading kept by the pass, one per slot of 5 minutes, and the period's series. Claude Code is played by fake-claude-auth.py."""
 
 import json
 
 import pytest
 
-from debussy.account import Quota, wire
-from debussy.account.model import STALE_S, probe_due, quota_of, seconds
+from debussy.account import Quota, QuotaSampled, wire
+from debussy.account.model import STALE_S, Sample, history, probe_due, quota_of, seconds
+from debussy.kernel.errors import DomainError
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy.session.model import RateWindow
@@ -116,7 +118,7 @@ def test_the_newest_reading_wins_a_run_s_or_the_probe_s(world, accounts, clock):
 
 
 def test_a_missing_claude_is_a_problem_not_an_error(world, tmp_path):
-    accounts = wire(Settings(home=None, runtime=tmp_path, env={"DEBUSSY_CLAUDE": str(tmp_path / "nowhere")}), world.sessions)
+    accounts = wire(world.ledger, Settings(home=None, runtime=tmp_path, env={"DEBUSSY_CLAUDE": str(tmp_path / "nowhere")}), world.sessions)
     q = accounts.probe()
     assert q.reading is None and "nowhere" in q.problem
 
@@ -135,3 +137,85 @@ def test_the_rules_of_staleness():
     assert seconds("2026-11-09T09:30:00Z", now) == STALE_S
     assert quota_of([None, None], None, "", now) == Quota()
     assert probe_due(Quota(), now) and not probe_due(Quota(probed_at="2026-11-09T09:45:00Z"), now)
+
+
+# ------------------------------------------------------------------------------------------------------------------ the history
+
+
+def week(used, at="2026-11-12T00:00:00Z"):
+    """What the probe reports: the window of 7 days at `used`, starting again at `at`."""
+    return {"status": "allowed", "rateLimitType": "seven_day", "utilization": used, "resetsAt": seconds("1970-01-01T00:00:00Z", at)}
+
+
+def measured(world, accounts, clock, at, used):
+    """The probe reads the quota at `at`, then the pass runs."""
+    clock.at = at
+    world.claude(quota=week(used))
+    accounts.probe(force=True)
+    return accounts.sample()
+
+
+def points(h, kind="seven_day"):
+    [series] = [s for s in h.series if s.kind == kind]
+    return [(p.at, p.used, p.restarted) for p in series.points]
+
+
+def test_nothing_read_nothing_kept(accounts):
+    assert accounts.sample() == QuotaSampled()
+    h = accounts.history("24h")
+    assert h.series == [] and h.since is None and (h.start, h.end, h.step) == ("2026-11-08T09:00:00Z", "2026-11-09T09:00:00Z", 300)
+
+
+def test_the_pass_keeps_the_newest_reading_once_and_one_per_slot_of_5_minutes(world, accounts, clock):
+    assert measured(world, accounts, clock, "2026-11-09T09:00:00Z", 0.40).at == "2026-11-09T09:00:00Z"
+    assert accounts.sample() == QuotaSampled()  # nothing newer
+    measured(world, accounts, clock, "2026-11-09T09:03:00Z", 0.41)  # the same slot: the newest of the slot replaces it
+    measured(world, accounts, clock, "2026-11-09T09:06:00Z", 0.43)
+    h = accounts.history("24h")
+    assert points(h) == [("2026-11-09T09:03:00Z", 0.41, False), ("2026-11-09T09:06:00Z", 0.43, False)]
+    assert h.since == "2026-11-09T09:03:00Z"
+
+
+def test_the_pass_keeps_what_the_runs_read(world, accounts, clock):
+    run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
+    world.agent.rate_limits(run, RateWindow("five_hour", 0.2, "2026-11-08T14:00:00Z", "allowed"))
+    world.debussy.sweep()  # the world's pass: Session reads the run, the account keeps what it read
+    assert accounts.sample() == QuotaSampled()
+    clock.at = "2026-11-08T11:00:00Z"
+    [series] = accounts.history("24h").series
+    assert series.kind == "five_hour" and [p.used for p in series.points] == [0.2]
+
+
+def test_the_pass_drops_the_samples_older_than_31_days(world, accounts, clock):
+    measured(world, accounts, clock, "2026-10-01T09:00:00Z", 0.1)
+    assert measured(world, accounts, clock, "2026-11-01T08:55:00Z", 0.2).pruned == 0
+    assert measured(world, accounts, clock, "2026-11-01T09:05:00Z", 0.3).pruned == 1
+
+
+def test_an_unknown_period_is_invalid(accounts):
+    with pytest.raises(DomainError) as e:
+        accounts.history("1y")
+    assert e.value.kind == "invalid" and e.value.code == "PERIOD"
+
+
+def test_the_history_s_rules():
+    now = "2026-11-09T12:00:00Z"
+    samples = [
+        Sample("2026-11-02T11:00:00Z", "seven_day", 0.9, "2026-11-03T00:00:00Z"),  # before the period: left out
+        Sample("2026-11-08T09:00:00Z", "five_hour", 0.5, "2026-11-08T10:00:00Z"),
+        Sample("2026-11-08T09:10:00Z", "five_hour", 0.6, "2026-11-08T10:00:00Z"),  # the newest of its bucket of 30 min
+        Sample("2026-11-08T09:10:00Z", "seven_day", 0.3, "2026-11-12T00:00:00Z"),
+        Sample("2026-11-09T11:00:00Z", "five_hour", 0.1, "2026-11-09T15:00:00Z"),  # the window started again since
+        Sample("2026-11-09T11:00:00Z", "seven_day", 0.4, "2026-11-12T00:00:00Z"),
+        Sample("2026-11-09T11:40:00Z", "seven_day", 0.45, ""),
+        Sample("2026-11-09T11:50:00Z", "seven_day", 0.46, "2026-11-12T00:00:00Z"),  # an unknown reset is not a restart
+    ]
+    h = history(samples, "7d", now)
+    assert (h.period, h.step, h.start, h.end, h.since) == ("7d", 1800, "2026-11-02T12:00:00Z", now, "2026-11-08T09:00:00Z")
+    assert [s.kind for s in h.series] == ["five_hour", "seven_day"]
+    assert points(h, "five_hour") == [("2026-11-08T09:10:00Z", 0.6, False), ("2026-11-09T11:00:00Z", 0.1, True)]
+    assert points(h, "seven_day") == [
+        ("2026-11-08T09:10:00Z", 0.3, False),
+        ("2026-11-09T11:00:00Z", 0.4, False),
+        ("2026-11-09T11:50:00Z", 0.46, False),
+    ]

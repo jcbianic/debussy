@@ -1,8 +1,8 @@
 """instance: the instance Debussy runs for, over HTTP (ADR 0015). Not a brick: each route calls `Debussy.instance` (`debussy.instance`)
 and returns its view. The director is the caller.
 
-GET  /instance          {debussy: "0.0.0", checkout, instance: {folder, id, name, version, icon, product, dev} | null, runtime,
-                        updatable: the console may update this Debussy}
+GET  /instance          {debussy: "0.0.0", checkout, commit: the checkout's (its short hash) | null, instance: {folder, id, name,
+                        version, icon, product, dev} | null, runtime, updatable: the console may update this Debussy}
 GET  /instance/icon     the file of the instance's icon (`icon` in its definition); 404 when none is declared or found
 GET  /instance/product  {product, reachable, why, checked_at}: whether the Product answers, checked now (a few seconds: the console
                         reads it when its page opens, not on a tick) and kept for /instance/upkeep; 404 without a Product

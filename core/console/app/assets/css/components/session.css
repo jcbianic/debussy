@@ -198,6 +198,3 @@
 .sess-title__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: min(560px, 100%); }
 .sess-title__input { flex: 1; min-width: 200px; }
 .sess-title__failure { color: var(--sk-bad); font-size: 13px; }
-
-/* The tree, under the conversation: a foldable section. */
-.tree-fold { margin-top: 24px; }

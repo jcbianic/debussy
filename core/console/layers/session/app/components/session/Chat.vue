@@ -6,7 +6,7 @@ import type { Chat } from "../../utils/chat";
 
 const props = defineProps<{ chat: Chat; now: number }>();
 const scroller = ref<HTMLElement>();
-const { atBottom, measure, toBottom, follow } = useStickyScroll(scroller);
+const { atBottom, measure, toBottom, follow, leave } = useStickyScroll(scroller);
 const current = ref(props.chat.runs.length);
 const anchors = () => [...(scroller.value?.querySelectorAll<HTMLElement>("[data-run]") ?? [])].map((el) => ({ n: Number(el.dataset.run), top: el.offsetTop }));
 function onScroll() {
@@ -16,7 +16,9 @@ function onScroll() {
 function jump(n: number) {
   current.value = n;  // right away: a thread too short to scroll would never change it
   const top = anchors().find((a) => a.n === n)?.top;
-  if (top !== undefined) scroller.value?.scrollTo({ top: top - 8, behavior: "smooth" });
+  if (top === undefined) return;
+  if (n !== props.chat.runs.length) leave();  // a read arriving while it scrolls must not pull it back to the bottom
+  scroller.value?.scrollTo({ top: top - 8, behavior: "smooth" });
 }
 // Something new (a read of the gateway): it stays stuck to the bottom if it was there, and the current run
 // follows.

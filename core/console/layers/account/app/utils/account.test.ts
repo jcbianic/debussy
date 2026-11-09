@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountFacts, accountVerdict, quotaLabel, quotaLevel, quotaPct, quotaResets, quotaSeen, quotaShort, quotaTone, type Account, type AccountQuota, type AccountQuotaWindow } from "./account.ts";
+import {
+  accountFacts, accountVerdict, quotaHistoryStatus, quotaLabel, quotaLevel, quotaPct, quotaResets, quotaSeen, quotaSeries, quotaShort, quotaTone,
+  type Account, type AccountQuota, type AccountQuotaHistory, type AccountQuotaWindow,
+} from "./account.ts";
 
 const account = (o: Partial<Account>): Account =>
   ({ logged_in: true, method: "claude.ai", provider: "firstParty", email: "", organization: "", plan: "", expires_at: "", login: null, ...o });
@@ -50,4 +53,28 @@ test("who read it and when, and when a window starts again", () => {
   assert.equal(quotaResets(win({ resets_at: "2026-11-12T08:00:00Z" }), NOW), "repart le 12/11 08:00 (UTC)");
   assert.equal(quotaResets(win({ resets_at: "2026-11-09T09:00:00Z" }), NOW), "est reparti");
   assert.equal(quotaResets(win({}), NOW), "—");
+});
+
+const history = (o: Partial<AccountQuotaHistory>): AccountQuotaHistory =>
+  ({ period: "24h", step: 300, start: "2026-11-08T12:00:00Z", end: "2026-11-09T12:00:00Z", since: null, series: [], ...o });
+
+test("the history draws a line per window, in %, broken where the window started again", () => {
+  const h = history({ since: "2026-11-09T08:00:00Z", series: [
+    { kind: "five_hour", points: [
+      { at: "2026-11-09T08:00:00Z", used: 0.2, restarted: false }, { at: "2026-11-09T09:00:00Z", used: 0.555, restarted: false },
+      { at: "2026-11-09T11:00:00Z", used: 0.05, restarted: true },
+    ] },
+    { kind: "seven_day_galactic", points: [{ at: "2026-11-09T08:00:00Z", used: 0.4, restarted: false }] },
+  ] });
+  const [five, other] = quotaSeries(h);
+  assert.deepEqual([five!.key, five!.label, other!.label], ["five_hour", "5 heures", "seven_day_galactic"]);
+  assert.deepEqual(five!.pieces.map((piece) => piece.map((p) => p.v)), [[20, 55.5], [5]]);
+  assert.equal(five!.pieces[0]![0]!.t, Date.parse("2026-11-09T08:00:00Z"));
+});
+
+test("the history says its step and since when, or that it holds nothing yet", () => {
+  assert.match(quotaHistoryStatus(history({})), /^Pas encore de relevé/);
+  const h = history({ period: "7d", step: 1800, since: "2026-11-09T08:12:00Z", series: [{ kind: "seven_day", points: [] }] });
+  assert.equal(quotaHistoryStatus(h), "Au plus un point toutes les 30 min, depuis le 9 nov., 08:12 (UTC).");
+  assert.match(quotaHistoryStatus({ ...h, step: 3600 }), /toutes les heures/);
 });

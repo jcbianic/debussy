@@ -1,4 +1,4 @@
-"""account: the Claude Code account the sessions run under, over HTTP (`debussy.account`). Not a brick: each route calls
+"""account: the Account brick over HTTP, the Claude Code account the sessions run under (`debussy.account`). Each route calls
 `Debussy.account` and returns its view. The director is the caller.
 
 GET  /account              {logged_in, method, provider, email, organization, plan, expires_at, login: the login under way | null};
@@ -15,7 +15,10 @@ GET  /account/quota        {reading: {seen_at, windows: [{kind, used, resets_at,
                            null, fresh, probed_at, problem}: the ledger and a small file, cheap: the console may read it on a tick
 POST /account/quota/probe {force}
                            a person looks: a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds) at most
-                           once per 30 min; `force`: now"""
+                           once per 30 min; `force`: now
+GET  /account/quota/history?period=24h
+                           {period, step, start, end, since, series: [{kind, points: [{at, used, restarted}]}]}: the quota over the
+                           period (24h, 7d, 30d), as the engine's pass kept it; 422 for another period"""
 
 from __future__ import annotations
 
@@ -24,7 +27,7 @@ from collections.abc import Callable
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from debussy.account import Account, Login, Method, Quota
+from debussy.account import Account, Login, Method, Quota, QuotaHistory
 from debussy.build import Debussy
 
 
@@ -66,5 +69,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/quota/probe", response_model=Quota)
     def probe(body: Probe) -> Quota:
         return bricks().account.probe(body.force)
+
+    @r.get("/quota/history", response_model=QuotaHistory)
+    def quota_history(period: str = "24h") -> QuotaHistory:
+        return bricks().account.history(period)
 
     return r

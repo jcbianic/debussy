@@ -261,9 +261,15 @@ def test_the_brick_makes_the_links_one_per_sub_session_in_the_trees_order(world)
         (impl_a.session, rev.session),
         (lead.session, impl_b.session),
     ]
-    first = t.links[0]  # a brief down, an answer up (pending), and the result of impl-a's run, in order of time
-    assert [(x.message, x.run) for x in first.steps] == [(by["partie A"].id, None), (by["A est prête"].id, None), (None, 1)]
-    assert (first.down, first.up, first.results) == (1, 1, 1)
+    ended = next(m for m in t.messages if m.body.startswith("La sous-session impl-a a fini"))
+    first = t.links[0]  # a brief down, an answer up (pending), the result of impl-a's run, then its end told up, in order of time
+    assert [(x.message, x.run) for x in first.steps] == [
+        (by["partie A"].id, None),
+        (by["A est prête"].id, None),
+        (None, 1),
+        (ended.id, None),
+    ]
+    assert (first.down, first.up, first.results) == (1, 2, 1)
     assert [s.link for s in t.sessions] == [None, 0, 1, 2]
     assert [(m.body, m.link) for m in t.messages] == [
         ("pilote", None),  # the Director: outside any link
@@ -273,6 +279,7 @@ def test_the_brick_makes_the_links_one_per_sub_session_in_the_trees_order(world)
         ("A est prête", 0),
         ("une soeur parle", None),  # a sister: outside any link
         ("du Directeur", None),
+        (ended.body, 0),  # impl-a's end, told to lead by the pass: in their link
     ]
 
 

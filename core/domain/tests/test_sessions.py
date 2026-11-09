@@ -180,6 +180,41 @@ def test_sweep_is_idempotent(world):
     assert (again.settled, again.delivered) == (0, 0) and world.sessions.get("a").session.cost_usd == 0.5
 
 
+def test_the_end_of_a_sub_sessions_run_wakes_its_owner(world):
+    mother = tell(world, "mere", "délègue", START)
+    settle(world, mother)
+    child = tell(world, "fille", "fais-le", Start(owner="session:mere", cwd="/w"), caller=Caller("session", mother.session))
+    world.agent.finish(child.run, result="C'est fait : 3 fichiers.", rc=0)
+    swept = world.sessions.sweep()
+    assert (swept.settled, swept.delivered) == (1, 1)  # the child's end, then the owner woken in the same pass
+    told = world.sessions.get("mere").messages[-1]
+    assert told.sender == child.session and told.state == "delivered"  # the sub-session's last word
+    assert told.body.startswith("La sous-session fille a fini son run 1 : done.")
+    assert "C'est fait : 3 fichiers." in told.body and "`debussy session show --name fille`" in told.body
+
+
+def test_a_session_owned_by_no_session_wakes_no_one_and_a_stopped_run_neither(world):
+    lone = tell(world, "seule", "x", START)
+    settle(world, lone)
+    assert len(world.sessions.get("seule").messages) == 1
+    mother = tell(world, "mere", "délègue", START)
+    settle(world, mother)
+    tell(world, "fille", "x", Start(owner="session:mere", cwd="/w"))
+    world.sessions.stop("fille", reason="plus besoin")  # stopped on purpose: who stopped it knows
+    world.sessions.sweep()
+    assert len(world.sessions.get("mere").messages) == 1
+
+
+def test_a_long_result_is_cut_in_what_the_owner_is_told(world):
+    mother = tell(world, "mere", "délègue", START)
+    settle(world, mother)
+    child = tell(world, "fille", "x", Start(owner="session:mere", cwd="/w"))
+    world.agent.finish(child.run, result="x" * 5000, rc=1, error=True)
+    world.sessions.sweep()
+    body = world.sessions.get("mere").messages[-1].body
+    assert "a fini son run 1 : failed." in body and "…" in body and len(body) < 2500
+
+
 # ---- stop and archive
 
 

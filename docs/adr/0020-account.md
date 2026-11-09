@@ -64,10 +64,22 @@ réglage, sans serveur MCP, dans un dossier vide, rien de gardé ; quelques seco
 fois par 30 min, ou tout de suite sur demande. Sa lecture et son dernier essai sont dans `<runtime>/quota.json`, que le CLI et la
 passerelle lisent tous deux. Lire le quota ne lance rien : la console peut le montrer en permanence.
 
+**D8. Le quota a une mémoire, et le compte devient une brique** (amendement, 2026-11-09). Le quota montré maintenant ne dit pas
+comment il se consomme : il faut garder ses lectures. La passe du moteur (`Debussy.sweep`, toutes les 2 s dans la passerelle) garde
+la lecture la plus récente, d'un run ou de la sonde, quand elle est plus récente que la dernière gardée : une par tranche de 5
+minutes (la plus récente de la tranche remplace celle d'avant), 31 jours, une ligne par fenêtre (`quota_samples` : l'instant, la
+fenêtre, la part utilisée, sa réinitialisation). L'historique d'une période (24 h, 7 j, 30 j) en prend la plus récente de chaque
+intervalle (5 min, 30 min, 1 h), et marque le point où la fenêtre est repartie depuis le précédent (la réinitialisation de celui-ci
+est passée) : une courbe ne les relie pas. Avec une table, le compte est une brique (ADR 0014), au-dessus de Session : D1 tient pour
+le compte lui-même (ni jeton, ni cache de qui est connecté), D2 est remplacé. Servi par `debussy account quota-history`,
+`/account/quota/history` et l'onglet Quota de la page Observabilité, où mène la carte du quota de l'en-tête.
+
 ## Ce qui reste hors de cet ADR
 
 - **Agir sur le quota** (retenir les sessions quand une fenêtre approche de sa limite, comme les portes de la V4) : le quota est
   montré, aucune règle ne s'en sert encore.
+- **Le rythme** (la part utilisée contre la part écoulée de la fenêtre, et où elle arriverait à sa réinitialisation, que la V4
+  montrait) : l'historique le laisse voir, aucune règle ne le calcule encore.
 - **Un compte par instance** (un `CLAUDE_CONFIG_DIR` dans l'état de l'instance, pour que deux instances d'une même machine tournent
   sous deux comptes) : il changerait D1, et demanderait que le runner des sessions le reçoive aussi.
 - **Un « compte attendu »** (refuser de lancer une session sous un autre compte) : la V4 l'annonçait sans le vérifier.

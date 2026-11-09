@@ -1,8 +1,8 @@
 """service: `Keeper`, the instance as Debussy acts on it from its edges. One object for the console, the gateway and the CLI; behind
 it, the instance's versions (`update`) and its upkeep (`upkeep`: its session, its restart).
 
-    about()             which Debussy runs (its version, the checkout it runs from, whether the console may update it), for which
-                        instance (None: bare), its state's folder
+    about()             which Debussy runs (its version, the checkout it runs from and its commit, whether the console may update
+                        it), for which instance (None: bare), its state's folder; read once: what runs does not change under a process
     check()             the versions of Debussy published above the running one, checked now (and kept)
     known()             the last check, or one now when none is known (the gateway checks on its own, at start and every 6 h)
     state()             the instance's sessions, the definition as its file says it now and what a restart would
@@ -24,7 +24,7 @@ from pydantic import BaseModel, computed_field
 
 from debussy.instance.attention import attention
 from debussy.instance.product import ProductCheck, reach, remote_head
-from debussy.instance.update import UpdateCheck, Updates
+from debussy.instance.update import UpdateCheck, Updates, head, run_git
 from debussy.instance.upkeep import Restart, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
@@ -38,6 +38,7 @@ class About(BaseModel):
 
     debussy: str
     checkout: Path | None = None  # Debussy runs from this checkout (a dev instance, or Debussy's own work); None: installed
+    commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     instance: Instance | None
     runtime: Path | None = None  # the instance's state (its Data: the ledger, the runs' files), out of its repository
 
@@ -48,8 +49,10 @@ class About(BaseModel):
         return self.instance is not None and self.checkout is not None
 
 
-def about(instance: Instance | None, checkout: Path | None = None, runtime: Path | None = None) -> About:
-    return About(debussy=debussy_version(), checkout=checkout, instance=instance, runtime=runtime)
+def about(
+    instance: Instance | None, checkout: Path | None = None, runtime: Path | None = None, *, git: Callable[..., str] = run_git
+) -> About:
+    return About(debussy=debussy_version(), checkout=checkout, commit=head(checkout, git=git), instance=instance, runtime=runtime)
 
 
 class Keeper:
@@ -62,14 +65,18 @@ class Keeper:
         *,
         runtime: Path | None = None,
         ls: Callable[[str], str] = remote_head,
+        git: Callable[..., str] = run_git,
         clock: Callable[[], str] = now,
     ):
         self.definition, self._checkout, self._updates, self._upkeep = definition, checkout, updates, upkeep
-        self._runtime, self._ls, self._clock = runtime, ls, clock
+        self._runtime, self._ls, self._git, self._clock = runtime, ls, git, clock
         self._product: ProductCheck | None = None  # the Product's last check
+        self._about: About | None = None  # what runs, read once
 
     def about(self) -> About:
-        return about(self.definition, self._checkout, self._runtime)
+        if self._about is None:
+            self._about = about(self.definition, self._checkout, self._runtime, git=self._git)
+        return self._about
 
     def check(self) -> UpdateCheck:
         return self._updates.check()
