@@ -12,6 +12,17 @@ lignes, dont 116 de script) et ce qui la nourrit : `app/utils/cards.ts` (`tileMe
 
 **Mots** : en v4, l'*étape* (`step`) ; en v5, l'**état** d'une carte, un mot du board (le glossaire écarte « étape » pour la v5).
 
+**Décisions du Directeur** (2026-11-09, ses réponses au § 8), reprises dans l'ADR 0022 et le glossaire (**Activity**, **Progress**,
+**Late**, **Relaunch**, **End state**) :
+
+- l'**état de fin** est déclaré par le board (§ 5.1) ;
+- le **seuil d'attente** et l'**ordre entre « à toi » et « en échec »** sont déclarés par le board (§ 5.1, `[activity]`) ;
+- on **compte toutes les sessions** de la carte, et leurs arbres (§ 5.3) ;
+- **Relancer** contacte l'orchestrateur pour savoir où en est la carte (§ 5.5) ;
+- l'**avancement**, maintenant (§ 5.6, passé de « plus tard » à la marche 3).
+
+Restent à confirmer : les mots de l'activité et le reste de leur ordre (§ 4), `manual` à part de `idle`.
+
 ## 0. En bref
 
 - La tuile v4 tenait sur **huit principes** (§ 1) qui valent toujours : une ligne d'état en tête avec sa durée, ce qui attend le
@@ -27,13 +38,15 @@ lignes, dont 116 de script) et ce qui la nourrit : `app/utils/cards.ts` (`tileMe
   « à l'arrêt », ni « en échec ».
 - **À faire évoluer** (§ 5), dans l'ordre :
   1. **Board** : un état de fin, `end = true` (sans lui, une carte livrée dont l'orchestrateur se repose serait dite « à l'arrêt ») ;
+     le seuil d'attente et l'ordre entre « à toi » et « en échec » (`[activity]`) ;
   2. **Card** : l'heure d'entrée dans l'état, `state_at` (migration `SCHEMA_V4`) ;
   3. **Session** : ce que fait et coûte l'**arbre** d'une session, lu pour plusieurs owners en une fois (l'orchestrateur délègue à
      des sous-sessions que la carte ne possède pas) ;
-  4. **Card** : `PlacedCard` dit l'**activité** de la carte (un mot calculé par la brique), depuis quand, son coût, ses sessions au
-     travail, ses artefacts déposés.
-- **Plus tard**, quand un board le demandera : ce que dit l'orchestrateur (une ligne d'*avancement* au journal), ses questions au
-  Directeur (`question`, `answer`), l'artefact-lien (la PR). Abandonnés : l'atterrissage `bin/land`, la file de tests, cloud/local,
+  4. **Card** : `PlacedCard` dit l'**activité** de la carte (un mot calculé par la brique), depuis quand, si elle est en retard, son
+     coût, ses sessions au travail, ses artefacts déposés, et son dernier **avancement** (une ligne `progress` du journal, que
+     l'orchestrateur écrit).
+- **Plus tard**, quand un board le demandera : les questions de l'orchestrateur au Directeur (`question`, `answer`), l'artefact-lien
+  (la PR). Abandonnés : l'atterrissage `bin/land`, la file de tests, cloud/local,
   le recadrage, la supervision SUP-16, la teinte par étape.
 
 ## 1. Ce que faisait la tuile v4
@@ -117,14 +130,14 @@ Légende : **✅** possible aujourd'hui (console seule) · **🔧** une vue à e
 |---|---|---|---|
 | Bandeau : l'activité | `activityOf`, `needsYou`, `stopCause_`, `rf`, `held` | `activity`, un mot calculé par la carte (§ 4) | 🧱🔧 |
 | Bandeau : « depuis 12 min » | `sinceMin`, `waitMin`, `liveMinutes` | `since`, une heure choisie par la carte selon l'activité | 🧱🔧 |
-| Bandeau : alerte au-delà d'un seuil | 60 min en dur ; `overdue` du cœur | plus tard (un seuil serait une règle : board ou brique) | ✖ |
+| Bandeau : alerte au-delà d'un seuil | 60 min en dur ; `overdue` du cœur | `late`, au-delà du seuil que déclare le board (`[activity] late`) | 🧱🔧 |
 | Titre, lien | `card.title` | `card.title` → page de la carte | ✅ |
 | Message : cause d'un arrêt | `blocked`, `stopped`, `testQueue` | l'orchestrateur en échec ou perdu, lien vers sa session | 🔧 |
 | Message : ce qui attend | `waitingDirector.cta`, `blocker`, `orchestrated.why` | les libellés de `awaited` ; les questions ensuite | ✅ / 🧱 plus tard |
 | Message : réserve | `orchestrated.held`, `why` | l'orchestrateur retenu par une gate souple (la capacité) | 🔧 |
-| Message : ligne vivante | `liveLine` (rôle, durée, +N, agents, coût) | « N session(s) au travail » ; ce que dit l'orchestrateur ensuite | 🔧 / 🧱 plus tard |
+| Message : ligne vivante | `liveLine` (rôle, durée, +N, agents, coût) | le dernier avancement ; « N session(s) au travail » | 🧱🔧 |
 | Squelette : identifiant copiable | `task` | `n° 12`, copiable | ✅ |
-| Squelette : phase | `orchestrated.phase` | le libellé de l'état ; l'avancement ensuite | ✅ / 🧱 plus tard |
+| Squelette : phase | `orchestrated.phase` | le libellé de l'état (l'avancement est dans le message) | ✅ |
 | Squelette : temps total | `total.since`, `total.until` | de `created_at` à l'entrée dans un état de fin | 🧱 |
 | Squelette : coût cumulé | `total.costUsd` | ce qu'ont coûté les sessions de la carte et leurs arbres | 🧱🔧 |
 | Squelette : cloud/local | `where` | tout tourne sur l'hôte | ✖ |
@@ -169,8 +182,9 @@ Disparaissent : `landing` et `landing-soon` (l'atterrissage est un état du boar
 verte réveille l'orchestrateur : `running`).
 
 **Ordre**, le premier qui tient l'emporte : `done` > `awaits` > `failed` > `running` > `queued` > `unstarted` > `idle` > `manual`.
-`awaits` passe avant `failed`, comme en v4 « à toi » passait avant tout sauf l'arrêt : la décision du Directeur est dite à
-l'orchestrateur et le réveille, même en échec (un tell réveille une session au repos). C'est à trancher (§ 8).
+Entre `awaits` et `failed`, c'est le board qui décide (le Directeur ; `[activity] first`, § 5.1). Par défaut `awaits` d'abord, comme
+en v4 « à toi » passait avant tout sauf l'arrêt : la décision du Directeur est dite à l'orchestrateur et le réveille, même en échec
+(un tell réveille une session au repos).
 
 Une décision attendue **sans** `by` (une session peut la prendre) ne rend pas la carte « à toi » : le message dit « attend : … », sans
 ambre ; l'orchestrateur peut la prendre lui-même.
@@ -195,8 +209,18 @@ de fin.
 pas de `from`, donc on y entre de partout, y compris de `delivered`.
 
 **Proposition.** Un drapeau par état, symétrique de `start` : `end = true` (« une carte qui y entre a fini »), zéro, un ou plusieurs
-par board ; `StateView.end` ; dans l'exemple, `delivered` et `closed`. Grammaire dans `board/model.py`, vue dans `board/views.py`, une
-ligne du glossaire (**Fin**, ou *End state*). Le nom (`end`, `final`) est à choisir avec le Directeur.
+par board ; `StateView.end` ; dans l'exemple, `delivered` et `closed`. Grammaire dans `board/model.py`, vue dans `board/views.py`.
+
+**Décidé** (le Directeur) : l'état de fin, le seuil d'attente et l'ordre entre `awaits` et `failed` sont tous trois au board. Les deux
+derniers dans une section facultative :
+
+```toml
+[activity]
+first = "failed"    # quand une carte attend le Directeur et que son orchestrateur a échoué : "awaits" (défaut) ou "failed"
+late = 60           # minutes : une carte qui attend le Directeur depuis plus longtemps est en retard (défaut : jamais)
+```
+
+La brique dit `late` dans la vue (avec son horloge) ; la tuile passe sa durée en alerte. Sans `late`, aucune carte n'est en retard.
 
 ### 5.2 Card : l'heure d'entrée dans l'état
 
@@ -247,17 +271,23 @@ calcule « 12 min » à l'affichage (c'est du rendu), la brique ne change pas de
 ### 5.5 Card : « Relancer » et « Démarrer »
 
 Les deux gestes du pied sont un `tell` à l'orchestrateur (`POST /cards/{id}/orchestrator`), qui existe et démarre l'orchestrateur
-quand la carte n'en a pas. Il manque la phrase : c'est à l'orchestrateur qu'elle parle, elle appartient à la brique (comme `briefed`),
-pas à la console. Proposition : `Cards.tell` accepte un texte vide et dit alors la phrase de la brique (« Reprends ta carte où tu en
-étais : `debussy card show --id 12`. »). Autre voie, plus simple encore : le pied ouvre le composeur de la page de la carte. À trancher
-(§ 8).
+quand la carte n'en a pas. **Décidé** (le Directeur) : Relancer contacte l'orchestrateur pour savoir où en est la carte. Ses mots sont
+ceux de la brique, comme `briefed` : `Cards.tell` sans texte dit « Où en est ta carte 12 « … » ? Relis-la (`debussy card show --id
+12`), dis où elle en est (`debussy card progress --id 12 "…"`), puis reprends où tu en étais. » ; sur une carte sans orchestrateur, il
+le démarre avec son premier message seul (« Démarrer »). Relancer est offert sur une carte `failed` ou `idle`.
 
-### 5.6 Plus tard, quand un board le demandera
+### 5.6 L'avancement, maintenant ; le reste plus tard
 
-- **Ce que dit l'orchestrateur.** La v4 montrait la phase et ce que le moteur disait de la carte (`orchestrated.phase`, `why`). En
-  v5, une ligne de journal écrite par l'orchestrateur (`debussy card progress --id 12 "Plan validé, deux sous-sessions construisent"`)
-  donnerait le message d'une carte `running` et resterait dans son histoire. Le titre de sa session (`annotate`) le ferait sans rien
-  ajouter, mais un titre dit à quoi sert une session, et il s'écrase : on perdrait l'histoire. Le mot (*avancement* ?) est à choisir.
+- **L'avancement** (décidé : maintenant). La v4 montrait la phase et ce que le moteur disait de la carte (`orchestrated.phase`,
+  `why`). En v5, une ligne de journal `progress`, écrite par qui travaille sur la carte, son orchestrateur d'abord : `debussy card
+  progress --id 12 "Plan validé, deux sous-sessions construisent"`. Une ligne, 120 caractères au plus (les règles d'un titre),
+  signée, refusée sur une carte archivée ; la dernière est dans la vue (`progress`, `progress_at`) et fait le message d'une carte au
+  travail ; elle reste dans l'histoire de la carte. Le premier message de l'orchestrateur lui donne la commande, la relance lui en
+  demande une. Le titre de sa session (`annotate`) l'aurait fait sans rien ajouter, mais un titre dit à quoi sert une session et
+  s'écrase : on perdrait l'histoire.
+
+Plus tard, quand un board le demandera :
+
 - **Ses questions au Directeur.** La v4 avait `blocker` et `waitingDirector` (geste « répondre »). En v5, un orchestrateur n'a pour
   attendre le Directeur que les décisions du board ; une question libre (`question`, puis `answer` dite à l'orchestrateur comme une
   décision, ADR 0021 D7) ferait passer la carte en `awaits` avec « Répondre ». Aujourd'hui, une décision à note (« Réviser le cadrage »)
@@ -301,24 +331,32 @@ Repliée :  Le tableau des sessions              ● 1,24 $  ▾
 
 Chaque marche est une pull request sous 800 lignes, contre `v5`, avec ses tests.
 
-1. **Board, l'état de fin ; Card, `state_at`** : la grammaire, `StateView.end`, l'exemple self, `SCHEMA_V4`, le glossaire.
+1. **Board, l'état de fin et `[activity]` ; Card, `state_at`** : la grammaire (`end`, `first`, `late`), `StateView.end`, l'exemple
+   self, `SCHEMA_V4`.
 2. **Session, l'arbre lu par owners** : `owners`, `tree_active`, `tree_cost_usd`, leurs tests.
-3. **Card, l'activité** : le calcul dans `on_board` et `get`, les champs de `PlacedCard` et `CardDetail`, la phrase de relance ; un ADR
-   (0022 : « La carte dit son activité », les mots, leur ordre, l'état de fin) et l'entrée **Activité** du glossaire, après accord du
-   Directeur (`/domain-modeling`).
+3. **Card, l'activité et l'avancement** : le calcul dans `on_board` et `get`, les champs de `PlacedCard` et `CardDetail` (dont
+   `late`), la ligne `progress` (`Cards.progress`, `debussy card progress`), la relance, le premier message de l'orchestrateur. L'ADR
+   0022 et le glossaire sont déjà écrits ; si la marche passe 800 lignes, l'avancement part dans une pull request à lui.
 4. **Console, `BoardCard`** : la tuile, sa table d'activité, son test, son CSS ; `Columns.vue` s'en sert.
-5. **Plus tard** : l'avancement, les questions, l'artefact-lien ; et, pour la colonne plutôt que la tuile, les états de fin repliés aux
-   N plus récentes (« Livré » de la v4 : 12 à plat, le reste en archive).
+5. **Plus tard** : les questions, l'artefact-lien ; et, pour la colonne plutôt que la tuile, les états de fin repliés aux N plus
+   récentes (« Livré » de la v4 : 12 à plat, le reste en archive).
 
 On pourrait commencer par la marche 4 seule, sur ce qui existe (§ 0) ; elle serait refaite à l'arrivée de l'activité. Mieux vaut
 1 → 3, puis 4 d'un coup.
 
 ## 8. Questions pour le Directeur
 
+Ses réponses (2026-11-09) en regard :
+
 1. **Les mots de l'activité et leur ordre** (§ 4) : `awaits` avant `failed` ? `manual` à part, ou confondu avec `idle` ?
+   → L'ordre entre `awaits` et `failed` est déclaré par le board (`[activity] first`). Les mots et `manual` : à confirmer.
 2. **L'état de fin** : `end = true` sur l'état, ou une liste au niveau du board ? Un board peut-il n'en avoir aucun ?
-3. **Le périmètre des sessions comptées** : l'arbre de toutes les sessions que la carte possède (recommandé), ou celui de son seul
-   orchestrateur ?
+   → Déclaré par le board ; proposé : `end = true` sur l'état, zéro, un ou plusieurs.
+3. **Le périmètre des sessions comptées** : l'arbre de toutes les sessions que la carte possède, ou celui de son seul orchestrateur ?
+   → Toutes les sessions.
 4. **Relancer** : un clic (la phrase de la brique), ou le composeur de la page de la carte ?
+   → Relancer contacte l'orchestrateur pour savoir où en est la carte : un clic, les mots de la brique.
 5. **L'avancement et les questions** : maintenant, ou au premier board qui en a besoin ?
-6. **Le seuil d'attente** (« ça commence à être long », P1) : déclaré par le board, une constante de la brique, ou rien pour l'instant ?
+   → L'avancement maintenant ; les questions plus tard.
+6. **Le seuil d'attente** : déclaré par le board, une constante de la brique, ou rien pour l'instant ?
+   → Déclaré par le board (`[activity] late`).

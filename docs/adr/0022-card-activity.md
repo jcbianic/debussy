@@ -1,0 +1,102 @@
+# ADR 0022 — L'activité d'une carte : calculée par la brique, pesée par son board ; l'avancement au journal
+
+**Statut** : proposé (2026-11-09). D2 à D6 sont les réponses du Directeur aux questions de l'étude
+(`docs/research/tuile-de-carte-du-board.md`, § 8) ; les mots de l'activité et le reste de leur ordre (D1) attendent sa confirmation.
+Vient de la demande du Directeur : « Le composant de carte tel que dans le board fonctionnait plutôt bien en v4. Il faudrait en
+reprendre les principes tout en l'adaptant à notre nouveau module de carte. » Amende l'ADR 0017 (deux clés de plus dans la grammaire
+du board) et l'ADR 0021 (un genre de ligne de plus au journal).
+
+## Le contexte
+
+La tuile du board de la v4 (`core/console2/app/components/CardTile.vue` sur `main`) disait d'un coup d'œil ce que faisait une carte :
+un bandeau d'état (à toi, en cours, arrêtée, à l'arrêt…) avec sa durée, un message, un squelette fixe, le geste utile. Mais ses règles
+vivaient dans la console (`activityOf`, `tileMessage`, `tileActions`), sur des étapes écrites en dur (`awaiting-verdict`, `landing`,
+`delivered`…) : exactement ce que la v5 interdit (ADR 0016 ; une règle du domaine est calculée une fois, dans sa brique).
+
+En `v5`, la vue d'une carte sur son board (`PlacedCard`) ne porte que la carte, ses moves et les décisions qu'elle attend : rien ne dit
+si elle avance. Pourtant la brique sait ce qu'il faut : l'état de la carte, ce qu'elle attend (ADR 0021, D6), et les sessions qu'elle
+possède, à commencer par son orchestrateur (ADR 0021, D2), dont le statut est exact.
+
+## Les décisions
+
+**D1. L'activité d'une carte est un mot que la brique Card calcule ; elle n'est jamais gardée.** Elle est rendue dans la vue d'une
+carte sur son board et dans son détail ; la console la dessine, la CLI l'écrit, le master du board la lit. Huit mots :
+
+| Activité | Quand |
+|---|---|
+| `done` | la carte est à un état de fin de son board (D2) |
+| `awaits` | elle attend une décision que le Directeur seul prend (`by = "director"`) |
+| `failed` | son orchestrateur est en échec ou perdu (`failed`, `lost`) |
+| `running` | une de ses sessions, ou une session de leurs arbres, démarre ou tourne |
+| `queued` | son orchestrateur est retenu par une gate souple (`held`) |
+| `unstarted` | son board lui donne un orchestrateur, elle n'en a pas (la pause l'a refusé à sa création) |
+| `idle` | son orchestrateur se repose, rien n'est attendu, elle n'est pas à un état de fin |
+| `manual` | son board ne lui donne pas d'orchestrateur, et rien n'est attendu : elle avance à la main |
+
+Le premier qui tient l'emporte : `done`, puis `awaits` et `failed` dans l'ordre que dit son board (D3), puis `running`, `queued`,
+`unstarted`, `idle`, `manual`. Une décision attendue qu'une session peut prendre ne fait pas `awaits` : l'orchestrateur peut la
+prendre. Aucun nom d'état n'entre dans le calcul : la v5 ne connaît pas les états, elle connaît l'orchestrateur et ce qu'on attend.
+
+**D2. Le board déclare ses états de fin** (le Directeur, 2026-11-09 : « l'état de fin est également défini dans le board »). Un état
+porte `end = true` : une carte qui y entre a fini (`done`), quoi que fassent ses sessions. Zéro, un ou plusieurs par board. On ne le
+déduit pas des `from` : un état sans `from` s'entre de partout, y compris d'un état de fin (`framing` dans `docs/examples/self.toml`).
+
+**D3. Le board déclare le seuil d'attente et l'ordre entre « à toi » et « en échec »** (le Directeur, 2026-11-09 : « le seuil
+d'attente doit être défini dans le board. L'ordre de priorité entre à toi et en échec aussi »). Une section facultative :
+
+    [activity]
+    first = "failed"    # quand une carte attend le Directeur et que son orchestrateur a échoué : "awaits" (défaut) ou "failed"
+    late = 60           # minutes : une carte qui attend le Directeur depuis plus longtemps est en retard (défaut : jamais)
+
+Une carte **en retard** est une carte `awaits` depuis plus de `late` minutes ; la brique le dit dans sa vue (`late`), avec son
+horloge. Sans `late`, une carte n'est jamais en retard : le core ne fixe aucun seuil.
+
+**D4. On compte toutes les sessions de la carte, et leurs arbres** (le Directeur, 2026-11-09 : « On compte toutes les sessions »).
+L'orchestrateur délègue à des sous-sessions qu'il possède, et rien ne le réveille quand l'une finit : sans leurs arbres, une carte au
+travail paraîtrait à l'arrêt et son coût ne compterait que l'orchestrateur. La brique Session lit, pour plusieurs owners en une fois
+(`owners`), les sessions de chacun et, pour chaque session, ce que fait et coûte son arbre (ses sessions dans un run, son coût, elle
+comprise). Elle ne nomme toujours aucune brique au-dessus : un owner reste une clé opaque (ADR 0016). C'est une lecture du registre
+seul : le board la relit à chaque tour.
+
+**D5. Relancer, c'est demander à l'orchestrateur où en est la carte** (le Directeur, 2026-11-09 : « Relancer contacte
+l'orchestrateur pour voir où ça en est »). La console l'offre sur une carte `failed` ou `idle` (« Démarrer », sur une carte
+`unstarted`). C'est un tell à l'orchestrateur dont la brique dit les mots, comme son premier message (`briefed`) : relire la carte,
+dire où elle en est (D6), reprendre où il en était. Un tell sans texte les dit ; sur une carte qui n'a pas d'orchestrateur, il le
+démarre, avec son premier message seul.
+
+**D6. L'avancement, maintenant** (le Directeur, 2026-11-09 : « l'avancement maintenant »). Une ligne du journal, `progress`, où qui
+travaille sur la carte, son orchestrateur d'abord, dit en quelques mots où elle en est : `debussy card progress --id 12 "Plan validé,
+deux sous-sessions construisent"`. Une ligne, 120 caractères au plus (les règles d'un titre, `kernel.text`), signée, refusée sur une
+carte archivée. La dernière est dans la vue de la carte, avec son heure : c'est le message d'une carte au travail. Le premier message
+de l'orchestrateur lui donne la commande, et la relance (D5) lui en demande une.
+
+**D7. La carte garde l'heure de son entrée dans son état** (`state_at`, une migration qui la remplit depuis le journal). « Depuis
+quand » est la durée la plus utile d'une carte, et `updated_at` bouge aussi à l'archivage.
+
+## Ce que la vue d'une carte porte de plus
+
+`activity`, `since` (depuis quand dure cette activité : l'entrée dans l'état pour `done`, `running` et `manual` ; le dernier dépôt des
+artefacts de la décision attendue pour `awaits` ; la fin du dernier run de l'orchestrateur pour `failed` et `idle`), `late`,
+`orchestrator` (son nom), `active` (ses sessions et celles de leurs arbres dans un run), `cost_usd` (ce qu'elles ont coûté),
+`deposited` (les types d'artefact déposés, et combien), `progress` et `progress_at` ; `state_at` sur la carte. Une heure, jamais une
+durée : la console calcule « 12 min » à l'affichage.
+
+## Options écartées
+
+- **Les règles dans la console**, comme en v4 : c'est le domaine qui décide si une carte attend le Directeur ou est à l'arrêt, et la
+  CLI et le master doivent pouvoir le lire.
+- **Une activité gardée** (une colonne de `cards`) : elle change avec les sessions, que la carte ne garde pas ; la garder ferait deux
+  vérités.
+- **L'état de fin déduit des `from`** : faux dès qu'un état s'entre de partout.
+- **Un seuil ou un ordre fixés par le core** : le Directeur les veut au board ; le core n'en fixe aucun.
+- **Un ordre complet des activités déclaré par le board** : seul le choix entre `awaits` et `failed` en est un ; `done` d'abord et
+  `running` avant `idle` ne se discutent pas.
+- **Ne compter que l'orchestrateur** : ses sous-sessions travaillent et coûtent pour la carte.
+- **L'avancement dans le titre de l'orchestrateur** (`annotate`) : un titre dit à quoi sert une session, et il s'écrase ; le journal
+  garde l'histoire.
+
+## Ce qui suit
+
+Les questions de l'orchestrateur au Directeur (`question`, `answer` : une carte `awaits` qui demande une réponse), l'artefact-lien
+(la PR), un retard pour d'autres activités ou par décision, à leur premier besoin ; dans la console, la tuile `BoardCard` qui dessine
+tout cela, et les états de fin repliés aux plus récentes.
