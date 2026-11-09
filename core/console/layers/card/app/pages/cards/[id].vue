@@ -2,7 +2,7 @@
 // Orchestrator: a card with no board (a card is created and seen in its board: one that has a board is led to its page there). What
 // is asked and its journal; in the rail, its facts, its state, its sessions and a way to archive it (or to unarchive it). It alone reads and acts; the
 // components present.
-definePageMeta({ crumbs: [{ label: "Cartes", to: "/cards" }, { param: "id" }] });
+definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, telling, message, tell } = useCard(id);
