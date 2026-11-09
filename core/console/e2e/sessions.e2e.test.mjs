@@ -966,8 +966,8 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
   await page.waitForURL(/\/boards\/flux$/);
   await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
-  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Fait" }).waitFor();
-  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
+  assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
 
 test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", async () => {
@@ -976,7 +976,7 @@ test("on a wide screen the board's three columns share the whole width beside it
   const measure = () => page.evaluate(() => {
     const row = document.querySelector("[data-test=board-columns]");
     const box = row.getBoundingClientRect();
-    const cols = [...row.querySelectorAll(".board-column")].map((c) => c.getBoundingClientRect());
+    const cols = [...row.querySelectorAll(".columns__column")].map((c) => c.getBoundingClientRect());
     return { widths: cols.map((c) => c.width), start: cols[0].left - box.left, end: box.right - cols.at(-1).right, scrolls: row.scrollWidth > row.clientWidth,
       main: document.querySelector(".page__main").getBoundingClientRect().width, row: box.width };
   });
@@ -1035,8 +1035,8 @@ test("the definition is edited on its configuration: a mistake is refused with i
   assert.match(await page.locator("[data-test=board-rules]").innerText(), /depuis todo/);
   await page.click("[data-test=board-open]");
   await page.waitForURL(/\/boards\/flux$/);
-  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Tout" }).waitFor();
-  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Tout" }).waitFor();
+  assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
 });
 
 test("a move the board refuses is not taken when the card is dragged there, and says why; the card stays", async () => {
@@ -1406,7 +1406,7 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
   await page.click("[data-test=board-arm-submit]");
   await boardCard("Le tableau des issues").waitFor();
   assert.equal(await page.locator("[data-test=board-state-framing] [data-test=board-card]").count(), 1);   // born in its board's first state
-  await boardCard("Le tableau des issues").locator("a.board-card__title").click();
+  await boardCard("Le tableau des issues").locator("a.cardtile__title").click();
   await page.waitForURL(/\/boards\/produit\/cards\/\d+$/);
   const card = page.url().split("/").at(-1);
   assert.equal(await page.locator("[data-test=card-issue]").innerText(), "issue acme/demo#12");
