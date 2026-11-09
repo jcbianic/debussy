@@ -198,6 +198,15 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
     assert idea.kind("phase") is idea.journal[2] and idea.kind("x") is None
 
 
+def test_a_journal_kind_may_say_the_kind_it_answers_even_when_it_is_declared_after_it():
+    asked = TYPE + '[[types.journal]]\nid = "answer"\nby = "director"\nanswers = "question"\n[[types.journal]]\nid = "question"\n'
+    t = m.parse(minimal(asked)).cards.types[0]
+    assert [(k.id, k.answers) for k in t.journal] == [("answer", "question"), ("question", "")]
+    brief = m.orchestration("b", m.parse(minimal(asked)), t)
+    assert "- `answer` answer, écrit par le Directeur seul : répond à `question` (`--to` : la place de la ligne)" in brief
+    assert "- `question` question, écrit par le Directeur ou une session : attend une réponse (`answer`)" in brief
+
+
 def test_a_board_may_name_its_repository():
     assert m.parse('[board]\nname = "B"\nrepository = "acme/site.v2"\n[[states]]\nid = "a"\n').repository == "acme/site.v2"
     assert m.checked_repository(" acme/site ") == "acme/site" and m.checked_repository("") == ""
@@ -292,6 +301,19 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal(TYPE + '[[types.journal]]\nid = "state"\n'), "types[0].journal[0].id : state est un genre du core"),
         (minimal(TYPE + '[[types.journal]]\nid = "q"\nby = "engine"\n'), "types[0].journal[0].by : director, session, ou rien"),
         (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "q"\n'), "types[0].journal : q est déclaré deux fois"),
+        (
+            minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "a"\nanswers = "ask"\n'),
+            "types[0].journal[1].answers : 'ask' n'est pas un genre de ce type de carte ([[types.journal]])",
+        ),
+        (
+            minimal(TYPE + '[[types.journal]]\nid = "a"\nanswers = "state"\n'),
+            "types[0].journal[0].answers : state est un genre du core, qui n'attend aucune réponse",
+        ),
+        (
+            minimal(TYPE + '[[types.journal]]\nid = "a"\nanswers = "a"\n'),
+            "types[0].journal[0].answers : a ne peut pas se répondre à lui-même",
+        ),
+        (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "a"\nanswers = 3\n'), "types[0].journal[1].answers : un mot"),
         (minimal("[master]\nmodel = 4\n"), "master.model : un texte est attendu"),
         (minimal('[master]\nprompt = "x"\n'), "master.prompt : clé inconnue"),
         ('master = "x"\n' + minimal(), "master : une table est attendue"),
@@ -539,6 +561,110 @@ def test_a_card_types_journal_takes_the_kinds_it_declares_from_the_authors_it_al
     with pytest.raises(DomainError) as e:
         d.cards.allow_write(Facts(type="fix"), "phase", "session")
     assert e.value.why.endswith(": aucun")
+
+
+ASKING = (
+    TYPE
+    + """
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
+
+[[types.journal]]
+id = "advice"
+label = "Avis d'une session"
+by = "session"
+answers = "question"
+
+[[types.journal]]
+id = "phase"
+"""
+)
+
+
+def asking(*lines):
+    """The card's journal as the board reads it: (place, kind, to) of each line it has of the kinds its type declares."""
+    return Facts("todo", lines=tuple(m.Line(*x) for x in lines))
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code, e.value.why
+
+
+def test_a_line_of_a_kind_that_is_answered_waits_until_a_line_that_answers_it_names_it():
+    d = m.parse(minimal(ASKING))
+    ask = d.cards.waiting
+    assert ask(asking()) == ()
+    [first] = ask(asking((3, "question", 0), (4, "phase", 0)))  # a line of a kind nobody answers waits for nothing
+    assert (first.line, first.kind.id, [k.id for k in first.answering]) == (m.Line(3, "question"), "question", ["answer", "advice"])
+    both = ask(asking((3, "question", 0), (5, "question", 0), (6, "answer", 3)))
+    assert [w.line.id for w in both] == [5]  # the line 3 is answered: no longer awaited, and the answer waits for nothing
+    assert ask(asking((3, "question", 0), (6, "advice", 3), (7, "answer", 3))) == ()  # by either kind that answers it
+    assert [w.line.id for w in ask(asking((3, "question", 0), (6, "answer", 2)))] == [3]  # it names another line: line 3 still waits
+    assert [w.line.id for w in ask(asking((3, "question", 0), (6, "phase", 3)))] == [3]  # only a kind that answers answers
+    assert ask(Facts("todo", type="nope")) == ()
+
+
+def test_who_may_write_the_answer_to_a_waiting_line_says_whether_it_waits_for_the_director():
+    d = m.parse(minimal(ASKING))
+    [w] = d.cards.waiting(asking((3, "question", 0)))
+    assert (w.by, [k.id for k in w.directors]) == ("", ["answer"])  # the Director or a session may write one of the kinds
+    only_session = m.parse(minimal(ASKING.replace('by = "director"\nanswers', 'by = "session"\nanswers')))
+    [w] = only_session.cards.waiting(asking((3, "question", 0)))
+    assert (w.by, w.directors) == ("session", ())  # the Director may write none of them: it does not wait for him
+    only_director = m.parse(minimal(ASKING.replace('by = "session"\nanswers', 'by = "director"\nanswers')))
+    [w] = only_director.cards.waiting(asking((3, "question", 0)))
+    assert (w.by, [k.id for k in w.directors]) == ("director", ["answer", "advice"])
+    either = m.parse(minimal(ASKING.replace('by = "director"\nanswers', "answers")))
+    [w] = either.cards.waiting(asking((3, "question", 0)))
+    assert (w.by, [k.id for k in w.directors]) == ("", ["answer"])
+    assert [(k.id, k.by) for k in d.cards.types[0].answering("question")] == [("answer", "director"), ("advice", "session")]
+
+
+def test_the_kinds_that_take_part_in_an_answer_are_the_ones_a_journal_is_read_for():
+    assert m.parse(minimal(ASKING)).cards.weighed == ("advice", "answer", "question")
+    assert m.parse(minimal(TYPE + '[[types.journal]]\nid = "phase"\n')).cards.weighed == ()
+    assert m.parse(minimal()).cards.weighed == ()
+
+
+def test_an_answer_names_the_waiting_line_it_answers_or_is_refused_with_its_reason():
+    d = m.parse(minimal(ASKING))
+    allow = d.cards.allow_write
+    waiting = asking((3, "question", 0), (4, "phase", 0), (5, "question", 0), (6, "answer", 3))
+    assert allow(waiting, "answer", "director", 5).id == "answer"
+    assert allow(waiting, "advice", "session", 5).id == "advice"
+    assert allow(waiting, "question", "session").id == "question"  # a kind that answers nothing takes no `to`
+    assert refusal(lambda: allow(waiting, "answer", "director")) == (
+        Kind.INVALID,
+        "TO",
+        "une ligne « Réponse du Directeur » répond à une ligne « Question au Directeur » du journal : --to en donne la place (celles qui attendent : 5)",
+    )
+    assert refusal(lambda: allow(waiting, "question", "session", 5))[:2] == (Kind.INVALID, "TO")
+    assert "ne répond à rien" in refusal(lambda: allow(waiting, "phase", "director", 3))[2]
+    kind, code, why = refusal(lambda: allow(waiting, "answer", "director", 4))  # a line, but not of that kind
+    assert (
+        (kind, code) == (Kind.NOT_FOUND, "TO")
+        and "pas de ligne 4 « Question au Directeur »" in why
+        and why.endswith("(celles qui attendent : 5)")
+    )
+    assert refusal(lambda: allow(waiting, "answer", "director", 99))[:2] == (Kind.NOT_FOUND, "TO")
+    assert refusal(lambda: allow(waiting, "answer", "director", 3)) == (
+        Kind.REFUSED,
+        "ANSWERED",
+        "la ligne 3 « Question au Directeur » a déjà sa réponse (celles qui attendent : 5)",
+    )
+    assert refusal(lambda: allow(asking((3, "question", 0), (4, "answer", 3)), "advice", "session", 3))[:2] == (Kind.REFUSED, "ANSWERED")
+    assert "(aucune n'attend)" in refusal(lambda: allow(asking(), "answer", "director", 3))[2]
+    assert refusal(lambda: allow(waiting, "answer", "session", 5))[:2] == (Kind.REFUSED, "NOT_YOURS")  # `by` first, as before
 
 
 def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
