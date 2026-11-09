@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hostDetail, hostHistoryStatus, hostSegments, type HostHistoryView, type HostPoint, type HostView } from "./host.ts";
+import { hostDetail, hostHistoryStatus, hostSeries, type HostHistoryView, type HostPoint, type HostView } from "./host.ts";
 
 const GIB = 2 ** 30;
 const machine: HostView = {
@@ -20,8 +20,10 @@ test("a measure's numbers are said in French, and nothing for what was not read"
 test("a line stops at a gap and where the measure was not read", () => {
   const points = [point("2026-11-09T10:00:00Z", 10), point("2026-11-09T10:05:00Z", 20), point("2026-11-09T10:10:00Z", null),
     point("2026-11-09T10:15:00Z", 30), point("2026-11-09T10:30:00Z", 40, true)];
-  assert.deepEqual(hostSegments(points, "cpu").map((s) => s.map((p) => p.v)), [[10, 20], [30], [40]]);
-  assert.deepEqual(hostSegments(points, "mem"), []);
+  const [cpu, mem] = hostSeries(points);
+  assert.deepEqual([cpu!.key, cpu!.label, mem!.label], ["cpu", "CPU", "Mémoire"]);
+  assert.deepEqual(cpu!.pieces.map((s) => s.map((p) => p.v)), [[10, 20], [30], [40]]);
+  assert.deepEqual(mem!.pieces, []);
 });
 
 test("the history says its step and since when, or that it holds nothing yet", () => {

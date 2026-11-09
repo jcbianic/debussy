@@ -1,5 +1,5 @@
-"""account: the Claude Code account Debussy's sessions run under (`debussy.account`). Not a brick: Claude Code keeps the account,
-these verbs ask it.
+"""account: the Account brick in the CLI, the Claude Code account Debussy's sessions run under (`debussy.account`): Claude Code
+keeps the account, these verbs ask it; Debussy keeps the quota's history.
 
 debussy account show [--json]   logged in or not, how, who, on which plan; 1 when Claude Code does not answer
 debussy account login [--console]
@@ -9,7 +9,9 @@ debussy account login [--console]
 debussy account logout          3 while a session runs, or from a session
 debussy account quota [--fresh] [--json]
     the quota as Debussy last read it, a run's reading or the probe's, and its age; a stale one (30 min) is read again first by the
-    probe, a tiny run of Claude Code, at most once per 30 min; `--fresh`: the probe reads it now"""
+    probe, a tiny run of Claude Code, at most once per 30 min; `--fresh`: the probe reads it now
+debussy account quota-history [--period 24h|7d|30d] [--json]
+    the quota over the period, as the engine's pass kept it: a line per point of each window (`…` where it started again)"""
 
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.account import Account, Quota
+from debussy.account import PERIODS, Account, Quota, QuotaHistory
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -68,6 +70,27 @@ def quota(
 ) -> None:
     """The account's quota: each window's share used and when it resets, and how old the reading is."""
     output(wiring.debussy().account.probe(force=fresh), as_json, quota_said)
+
+
+@app.command("quota-history")
+@guarded
+def quota_history(
+    period: Annotated[str, typer.Option(help=f"The period: {', '.join(PERIODS)}.")] = "24h",
+    as_json: Json = False,
+) -> None:
+    """The quota over the period, each window's share used: at most a point every 5 min (24h), 30 min (7d), an hour (30d), the
+    newest reading of each. `…`: the window started again since the point before."""
+    output(wiring.debussy().account.history(period), as_json, history_said)
+
+
+def history_said(h: QuotaHistory) -> str:
+    if not h.series:
+        return f"{h.period}: no reading kept yet"
+    step = f"{h.step // 60} min" if h.step < 3600 else "hour"
+    lines = [f"{h.period}: a point per {step} at most, since {h.since}"]
+    for s in h.series:
+        lines += [s.kind, *(f"{'…' if p.restarted else ' '} {p.at} {round(p.used * 100):>3}%" for p in s.points)]
+    return "\n".join(lines)
 
 
 def quota_said(q: Quota) -> str:

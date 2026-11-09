@@ -51,7 +51,7 @@ def test_a_claude_that_does_not_answer_is_not_found_without_what_it_printed(worl
 
 
 def test_no_claude_at_all_is_not_found(world, tmp_path):
-    accounts = wire(Settings(home=None, runtime=tmp_path, env={"DEBUSSY_CLAUDE": str(tmp_path / "nowhere")}), world.sessions)
+    accounts = wire(world.ledger, Settings(home=None, runtime=tmp_path, env={"DEBUSSY_CLAUDE": str(tmp_path / "nowhere")}), world.sessions)
     with pytest.raises(DomainError) as e:
         accounts.show()
     assert kind(e) == (Kind.NOT_FOUND, "CLAUDE")

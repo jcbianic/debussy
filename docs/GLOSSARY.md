@@ -71,9 +71,10 @@ _Avoid_: Target, project, codebase
 
 **Account**:
 The Claude Code account Debussy's sessions run under: the one the `claude` of the host is logged in to, one per host. Claude Code
-keeps it; Debussy keeps nothing of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
-rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately) and asks Claude Code to log in or
-out, the Director's act alone. Not a brick: it has no table (ADR 0020).
+keeps it; Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
+rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately), keeps the quota's history (its
+**consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and asks Claude Code to log in or out, the
+Director's act alone. A brick above Session: its table is the quota's history (ADR 0020).
 _Avoid_: User, login, profile
 
 **Data**:

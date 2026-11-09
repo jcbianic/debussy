@@ -107,3 +107,16 @@ def test_quota_from_a_run_never_read_and_a_failed_probe(world, monkeypatch):
     world.sessions.sweep()
     r = account(world, monkeypatch, "quota", "--fresh")
     assert "five_hour 50% (allowed) resets 2026-11-08T09:00:00Z (reset since)" in r.output and "by the session alpha" in r.output
+
+
+def test_quota_history_prints_each_window_s_points(world, monkeypatch):
+    assert account(world, monkeypatch, "quota-history").output == "24h: no reading kept yet\n"
+    run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
+    world.agent.rate_limits(run, RateWindow("five_hour", 0.5, "2026-11-08T12:00:00Z", "allowed"))
+    world.debussy.sweep()
+    r = account(world, monkeypatch, "quota-history", "--period", "7d")
+    lines = r.output.splitlines()
+    assert r.exit_code == 0 and lines[0].startswith("7d: a point per 30 min at most, since 2026-11-08T10:")
+    assert lines[1] == "five_hour" and lines[2].startswith("  2026-11-08T10:") and lines[2].endswith(" 50%")
+    assert json.loads(account(world, monkeypatch, "quota-history", "--json").output)["series"][0]["kind"] == "five_hour"
+    assert account(world, monkeypatch, "quota-history", "--period", "1y").exit_code == 2

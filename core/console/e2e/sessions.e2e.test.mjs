@@ -1086,16 +1086,24 @@ test("the account, reached from the sidebar's foot, is shown, logged out, and lo
   assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
 });
 
-test("the quota the runs reported is in the header, and on the Compte page, where the probe measures it again", async () => {
+test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", async () => {
   await page.goto(`${BASE}/sessions`);
   const card = page.locator("[data-test=quota-card]");
   await card.waitFor();
   assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %/s);
   await card.click();
-  await page.waitForURL(/\/account$/);
+  await page.waitForURL(/\/observability\/quota$/);
+  assert.equal(await page.locator("[data-test=tab-Quota]").getAttribute("aria-current"), "page");
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
+  // The gateway's pass kept what the runs read. Drawn, not « visible »: the fake runs all read 42 %, a flat line has no height.
+  await page.locator("[data-test=quota-history] [data-series=seven_day] :is(polyline, circle)").first().waitFor({ state: "attached" });
+  assert.match(await page.locator("[data-test=quota-history-status]").innerText(), /toutes les 5 min/);
+  await page.getByRole("button", { name: "7 j" }).click();
+  await page.locator("[data-test=quota-history-status]", { hasText: "toutes les 30 min" }).waitFor();
   await page.click("[data-test=quota-measure]");
   await page.locator("[data-test=quota-seen]", { hasText: "par la sonde" }).waitFor();
+  await page.goto(`${BASE}/account`);   // the Compte page shows it too
+  assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
