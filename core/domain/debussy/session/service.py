@@ -9,6 +9,7 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
+  names(ids)                 the names of these sessions, for a brick above that shows them as parties
   rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
   sweep()                    the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits
 
@@ -29,7 +30,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -267,6 +268,12 @@ class Sessions:
             s = self._need(r.session)
         windows = [RateWindowView(**w) for w in json.loads(r.rate_limits)]
         return RateLimits(seen_at=r.rate_limits_at, session=s.id, session_name=s.name, run=r.id, windows=windows)
+
+    def names(self, ids: Iterable[str]) -> dict[str, str]:
+        """The name of each of these session ids, for a brick above that shows a party (`kernel.caller.shown`): a session is read by
+        its name, followed by its id. An id that answers to no session is left out (it is then shown as it is)."""
+        with self._lock:
+            return self._store.names(ids)
 
     def tree(self, key: str) -> Tree:
         """The family of a session: from `key` up through its owners (while an owner is a session) to the root, then the whole tree below

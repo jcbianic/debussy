@@ -9,19 +9,23 @@ export interface NavItem { id: string; to: string; label: string; icon: string; 
 /** A segment of an entry's pipeline: a state, its cards (its width), and how far along the flow it is (0 to 100, its colour). */
 export interface PipelineSegment { id: string; label: string; n: number; progress: number }
 
-/** A crumb declared by a page: a fixed label, or the value of a route parameter; its link may name a parameter in brackets
- * (`/boards/[board]`), replaced by its value. */
+/** The console's brand, at the top of the sidebar: whom it runs for, its logo (null: Debussy's), and the word under the name. */
+export interface Brand { name: string; logo: string | null; by: string }
+
+/** A crumb declared by a page: a fixed label, or the value of a route parameter (or the name the page gives that value: a session's
+ * page is reached by its id, its crumb says its name); its link may name a parameter in brackets (`/boards/[board]`), replaced by its
+ * value. */
 export type CrumbSpec = { label: string; to?: string } | { param: string; to?: string };
 /** A crumb as shown. */
 export interface Crumb { label: string; to?: string }
 
 type Params = Record<string, string | string[] | undefined>;
 
-/** A page's crumbs, the route's parameters replaced by their value. */
-export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: Params): Crumb[] {
+/** A page's crumbs, the route's parameters replaced by their value, or by the name the page gave that value (`names`). */
+export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: Params, names: Readonly<Record<string, string>> = {}): Crumb[] {
   const value = (name: string) => [params[name] ?? ""].flat().join("/");
   return (specs ?? []).map((s) => {
-    const label = "label" in s ? s.label : value(s.param);
+    const label = "label" in s ? s.label : (names[value(s.param)] ?? value(s.param));
     return s.to ? { label, to: s.to.replace(/\[(\w+)\]/g, (_, name: string) => encodeURIComponent(value(name))) } : { label };
   });
 }

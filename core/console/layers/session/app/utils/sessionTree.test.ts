@@ -31,9 +31,9 @@ const tree: Tree = {
     msg({ id: 6, sender: "x1", sender_name: "ailleurs-1", session: "lead", body: "coucou", at: T(11), delivered_at: T(11) }),
   ],
   links: [
-    { owner: "lead", session: "ia", steps: [{ at: T(2), message: 2, run: null }, { at: T(9), message: 5, run: null }, { at: T(10), message: null, run: 1 }], down: 1, up: 1, results: 1 },
-    { owner: "ia", session: "rev", steps: [], down: 0, up: 0, results: 0 },
-    { owner: "lead", session: "ib", steps: [{ at: T(3), message: 3, run: null }], down: 1, up: 0, results: 0 },
+    { owner: "lead", owner_name: "lead", session: "ia", steps: [{ at: T(2), message: 2, run: null }, { at: T(9), message: 5, run: null }, { at: T(10), message: null, run: 1 }], down: 1, up: 1, results: 1 },
+    { owner: "ia", owner_name: "impl-a", session: "rev", steps: [], down: 0, up: 0, results: 0 },
+    { owner: "lead", owner_name: "lead", session: "ib", steps: [{ at: T(3), message: 3, run: null }], down: 1, up: 0, results: 0 },
   ],
 };
 
@@ -199,7 +199,7 @@ test("between two rows a time is placed in proportion", () => {
     ...tree,
     sessions: [node({ id: "lead", name: "lead", runs: [{ n: 1, status: "done", started_at: T(0, 0), ended_at: T(0, 30), cost_usd: 0, result: "" }] }), tree.sessions[1]!],
     messages: [msg({ id: 1, sender: "director", session: "lead", body: "a", at: T(0) }), msg({ id: 2, sender: "director", session: "lead", body: "b", at: T(1) })],
-    links: [{ owner: "lead", session: "ia", steps: [], down: 0, up: 0, results: 0 }],
+    links: [{ owner: "lead", owner_name: "lead", session: "ia", steps: [], down: 0, up: 0, results: 0 }],
   };
   const l = sequence(t, buildPairs(t), NOW);
   const [a, b] = [l.arrows[0]!.y, l.arrows[1]!.y];

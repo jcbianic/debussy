@@ -19,6 +19,11 @@ export type CardDecision = Schemas["DecisionView"];
 export type CardOption = Schemas["OptionView"];
 /** A decision taken on the card, and what telling its orchestrator came to. */
 export type CardDecided = Schemas["Decided"];
+/** A kind of line the card's journal takes, as its type declares it. */
+export type CardJournalKind = Schemas["JournalKindView"];
+/** A line the Director writes to the journal. */
+export type CardLine = { kind: string; text: string };
+export const emptyCardLine = (): CardLine => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
 export type CardChoice = { decision: string; option: string; note: string };
 /** The list of every card, whatever its board: a tab of the Observabilité page. */

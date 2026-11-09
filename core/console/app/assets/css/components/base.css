@@ -7,6 +7,7 @@
 /* BaseNotice: a boxed message (error, information). */
 .notice { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .notice[data-tone="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
+.notice[data-tone="warn"] { border-color: var(--sk-warn); color: var(--sk-warn); }
 
 /* BaseEmpty: nothing to show. */
 .empty { padding: 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }

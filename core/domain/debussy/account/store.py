@@ -1,16 +1,21 @@
-"""store: the account's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`): the quota's samples, a row per
-window of a reading kept, in and out as `model.Sample`. It writes only its own table, `quota_samples`.
+"""store: the account's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`): the quota's samples, a row per
+window of a reading kept, in and out as `model.Sample` (`QuotaStore`); and one row, the account the instance expects and the one
+Claude Code was last seen logged in to (`AccountStore`). It writes only its own tables, `quota_samples` and `account`.
 
     store.last()               the newest reading kept: its instant, or None
     store.since(at)            the samples from `at` on, oldest first
-    store.add(samples); store.drop(at); store.prune(before)"""
+    store.add(samples); store.drop(at); store.prune(before)
+
+    store.expected()           model.Expected, whether they differ computed
+    store.expect(email)        the account to expect ("" none)
+    store.saw(email, at)       who Claude Code was logged in to when it was asked ("" nobody)"""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
 
-from debussy.account.model import Sample
+from debussy.account.model import Expected, Sample, expected_of
 from debussy.kernel.sqlite import Ledger
 
 # The account's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
@@ -18,6 +23,10 @@ from debussy.kernel.sqlite import Ledger
 SCHEMA_V1 = """
     CREATE TABLE quota_samples (
       at TEXT NOT NULL, kind TEXT NOT NULL, used REAL NOT NULL, resets_at TEXT NOT NULL DEFAULT '', PRIMARY KEY (at, kind));
+"""
+SCHEMA_V2 = """
+    CREATE TABLE account (
+      id INTEGER PRIMARY KEY CHECK (id = 1), expected TEXT NOT NULL DEFAULT '', seen TEXT NOT NULL DEFAULT '', seen_at TEXT);
 """
 
 
@@ -47,3 +56,24 @@ class QuotaStore:
 
     def prune(self, before: str) -> int:
         return self._db.execute("DELETE FROM quota_samples WHERE at < ?", (before,)).rowcount
+
+
+class AccountStore:
+    def __init__(self, ledger: Ledger):
+        self._db = ledger.db
+
+    def expected(self) -> Expected:
+        r = self._db.execute("SELECT expected, seen, seen_at FROM account WHERE id = 1").fetchone()
+        return expected_of(r["expected"], r["seen"], r["seen_at"]) if r else Expected()
+
+    def expect(self, email: str) -> None:
+        self._db.execute(
+            "INSERT INTO account (id, expected) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET expected = excluded.expected", (email,)
+        )
+
+    def saw(self, email: str, at: str) -> None:
+        self._db.execute(
+            "INSERT INTO account (id, seen, seen_at) VALUES (1, ?, ?) "
+            "ON CONFLICT (id) DO UPDATE SET seen = excluded.seen, seen_at = excluded.seen_at",
+            (email, at),
+        )

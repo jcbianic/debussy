@@ -81,3 +81,17 @@ export function useMode() {
   const mode = computed<ModeId>({ get: () => modeOr(colorMode.preference), set: (v) => (colorMode.preference = v) });
   return { mode, modes: MODES };
 }
+
+/** The names pages give the values of their route's parameters, which the layout shows in the crumbs (utils/nav.ts). */
+export const useCrumbNames = () => useState<Record<string, string>>("crumb-names", () => ({}));
+
+/** A page names a value of its route for its crumbs: a session's page is reached by its id, and its crumb says its name. In the browser
+ * only: the server has drawn the header before the page names it, so the crumb says the value first, then the name, without a mismatch. */
+export function useCrumbName(value: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string | undefined>) {
+  if (import.meta.server) return;
+  const names = useCrumbNames();
+  watchEffect(() => {
+    const v = toValue(value), n = toValue(name);
+    if (v && n && names.value[v] !== n) names.value = { ...names.value, [v]: n };
+  });
+}

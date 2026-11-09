@@ -1,17 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  accountFacts, accountVerdict, quotaHistoryStatus, quotaLabel, quotaLevel, quotaPct, quotaResets, quotaSeen, quotaSeries, quotaShort, quotaTone,
-  type Account, type AccountQuota, type AccountQuotaHistory, type AccountQuotaWindow,
+  accountExpectedSaid, accountFacts, accountVerdict, quotaHistoryStatus, quotaLabel, quotaLevel, quotaPct, quotaResets, quotaSeen, quotaSeries,
+  quotaShort, quotaTone, type Account, type AccountQuota, type AccountQuotaHistory, type AccountQuotaWindow,
 } from "./account.ts";
 
+const NONE = { email: "", seen: "", seen_at: null, differs: false };
+const OTHER = { email: "jean@example.org", seen: "marie@example.org", seen_at: "2026-11-09T09:00:00Z", differs: true };
 const account = (o: Partial<Account>): Account =>
-  ({ logged_in: true, method: "claude.ai", provider: "firstParty", email: "", organization: "", plan: "", expires_at: "", login: null, ...o });
+  ({ logged_in: true, method: "claude.ai", provider: "firstParty", email: "", organization: "", plan: "", expires_at: "", login: null, expected: NONE, ...o });
 
-test("the verdict says who is logged in, or that no one is", () => {
+test("the verdict says who is logged in, or that no one is, and warns of another account than the expected one", () => {
   assert.deepEqual(accountVerdict(account({ email: "jean@example.org" })), { tone: "ok", text: "Connecté : jean@example.org" });
   assert.deepEqual(accountVerdict(account({})), { tone: "ok", text: "Connecté" });
   assert.equal(accountVerdict(account({ logged_in: false })).tone, "bad");
+  assert.deepEqual(accountVerdict(account({ email: "marie@example.org", expected: OTHER })),
+    { tone: "warn", text: "Connecté : marie@example.org, attendu : jean@example.org" });
+});
+
+test("the warning names both accounts, and says nothing when they do not differ", () => {
+  assert.equal(accountExpectedSaid(OTHER),
+    "Claude Code est connecté à marie@example.org, mais cette instance attend jean@example.org : les sessions consomment le quota de marie@example.org.");
+  assert.equal(accountExpectedSaid({ ...OTHER, seen: "jean@example.org", differs: false }), "");
 });
 
 test("the facts name the plan and the provider, and leave out what Claude Code does not say", () => {
@@ -37,7 +47,8 @@ test("a window is named short and in words, its share and its level", () => {
 });
 
 test("the quota's level is its worst window's", () => {
-  const q = (windows: AccountQuotaWindow[]): AccountQuota => ({ reading: { seen_at: "x", windows, source: "probe", session_name: "" }, fresh: true, probed_at: null, problem: "" });
+  const q = (windows: AccountQuotaWindow[]): AccountQuota =>
+    ({ reading: { seen_at: "x", windows, source: "probe", session_name: "" }, fresh: true, probed_at: null, problem: "", expected: NONE });
   assert.equal(quotaLevel(q([win({ used: 0.2 }), win({ kind: "five_hour", used: 0.8 })])), "warn");
   assert.equal(quotaLevel(q([])), "neutral");
   assert.equal(quotaLevel(null), "neutral");
@@ -45,9 +56,10 @@ test("the quota's level is its worst window's", () => {
 
 test("who read it and when, and when a window starts again", () => {
   const reading = { seen_at: "2026-11-09T09:48:00Z", windows: [], source: "run" as const, session_name: "alpha" };
-  assert.equal(quotaSeen({ reading, fresh: true, probed_at: null, problem: "" }, NOW), "lu il y a 12 min par la session alpha");
-  assert.equal(quotaSeen({ reading: { ...reading, source: "probe" }, fresh: false, probed_at: null, problem: "" }, NOW), "lu il y a 12 min par la sonde (périmé)");
-  assert.match(quotaSeen({ reading: null, fresh: false, probed_at: null, problem: "" }, NOW), /^jamais lu/);
+  const q = { fresh: true, probed_at: null, problem: "", expected: NONE };
+  assert.equal(quotaSeen({ ...q, reading }, NOW), "lu il y a 12 min par la session alpha");
+  assert.equal(quotaSeen({ ...q, reading: { ...reading, source: "probe" }, fresh: false }, NOW), "lu il y a 12 min par la sonde (périmé)");
+  assert.match(quotaSeen({ ...q, reading: null, fresh: false }, NOW), /^jamais lu/);
   assert.equal(quotaResets(win({ resets_at: "2026-11-09T14:00:00Z" }), NOW), "repart dans 4 h");
   assert.equal(quotaResets(win({ resets_at: "2026-11-09T10:20:00Z" }), NOW), "repart dans 20 min");
   assert.equal(quotaResets(win({ resets_at: "2026-11-12T08:00:00Z" }), NOW), "repart le 12/11 08:00 (UTC)");

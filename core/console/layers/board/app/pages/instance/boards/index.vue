@@ -4,7 +4,7 @@
 // file: one goes to watch it work), those being created, and the files of the boards' folder that are no boards (yet), with the reason.
 // It alone speaks to the brick's composables; the board/ components show.
 definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards" }] });
-useHead({ title: "Boards · Debussy" });
+useHead({ title: "Boards" });
 
 const query = ref("");
 const { ready, data, boards, total, unloaded, pending, error } = useBoardList(query);
@@ -14,7 +14,7 @@ await Promise.all([ready, limitsReady]);
 const creation = useBoardCreation();
 async function create() {
   const session = await creation.submit();
-  if (session !== null) await navigateTo(`/sessions/${encodeURIComponent(session)}`);
+  if (session !== null) await navigateTo(sessionPath({ id: session }));
 }
 const configure = (id: string) => navigateTo(boardConfigPath(id));
 </script>
@@ -35,7 +35,7 @@ const configure = (id: string) => navigateTo(boardConfigPath(id));
       <section v-if="pending.length" class="board-unloaded" data-test="board-pending">
         <h2>En création</h2>
         <BaseNotice v-for="p in pending" :key="p.id" tone="info" icon="i-lucide-loader">
-          <code>{{ p.id }}</code> — la session <NuxtLink :to="`/sessions/${encodeURIComponent(p.session)}`" class="board-link">{{ p.session }}</NuxtLink> écrit son fichier ({{ p.status }})
+          <code>{{ p.id }}</code> — la session <NuxtLink :to="sessionPath({ id: p.session })" class="board-link">{{ p.session_name }}</NuxtLink> écrit son fichier ({{ p.status }})
         </BaseNotice>
       </section>
       <section v-if="unloaded.length" class="board-unloaded" data-test="board-unloaded">

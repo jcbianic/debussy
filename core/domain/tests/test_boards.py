@@ -45,13 +45,15 @@ def test_the_author_s_title_is_one_line_cut_to_the_title_s_limit_whatever_the_na
 
 
 def test_a_board_being_created_is_pending_until_the_pass_registers_its_file(world):
-    world.boards.create(NewBoard(id="flux"))
-    assert [(p.id, p.session, p.status) for p in world.boards.list().pending] == [("flux", "author-flux", "starting")]
+    told = world.boards.create(NewBoard(id="flux"))
+    pending = [(p.id, p.session, p.session_name, p.status) for p in world.boards.list().pending]
+    assert pending == [("flux", told.session, "author-flux", "starting")]  # its session by its id, what a link follows, and its name
     world.define("flux", TWO)  # what the author session does
     listed = world.boards.list()
     assert [b.id for b in listed.boards] == ["flux"] and listed.pending == []
     d = world.boards.get("flux")
-    assert d.board.requester == "engine:sweep" and [x.name for x in d.sessions] == ["author-flux"] and d.master is None
+    assert (d.board.requester, d.board.requester_name) == ("engine:sweep", "engine:sweep")
+    assert [x.name for x in d.sessions] == ["author-flux"] and d.master is None
 
 
 def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(world):

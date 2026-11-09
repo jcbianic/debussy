@@ -11,7 +11,7 @@ const board = computed(() => props.detail.board);
 const facts = computed(() => [
   { label: "Id", value: board.value.id, mono: true },
   { label: "Naissance", value: board.value.start, mono: true },
-  { label: "Créé par", value: board.value.requester },
+  { label: "Créé par", value: board.value.requester_name },
   { label: "Définition", value: shortTime(board.value.updated_at) },
 ]);
 const others = computed(() => props.detail.sessions.filter((s) => s.id !== props.detail.master?.id));
@@ -29,7 +29,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
   </BaseFold>
   <BaseFold title="Master" icon="i-lucide-crown">
     <p v-if="detail.master" class="board-master" data-test="board-master">
-      <NuxtLink :to="`/sessions/${encodeURIComponent(detail.master.name)}`" class="board-link">{{ detail.master.name }}</NuxtLink>
+      <SessionLink :session="detail.master" />
       <BasePill>{{ detail.master.status }}</BasePill>
     </p>
     <p v-else class="board-none">Pas encore de master : le premier message le démarre (owner <code>board:{{ board.id }}</code>).</p>
@@ -38,7 +38,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
   <BaseFold v-if="others.length" title="Sessions" icon="i-lucide-radar" :count="others.length">
     <ul class="board-sessions" data-test="board-sessions">
       <li v-for="s in others" :key="s.id">
-        <NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`" class="board-link">{{ s.name }}</NuxtLink>
+        <SessionLink :session="s" />
         <BasePill>{{ s.status }}</BasePill>
       </li>
     </ul>

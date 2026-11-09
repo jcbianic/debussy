@@ -16,7 +16,9 @@ def test_a_board_asked_for_starts_its_author_session_and_is_pending(world):
     c = client(world)
     r = c.post("/boards", json={"id": "livraison", "name": "Livraison", "brief": "Trois états."})
     assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", "author-livraison")
-    assert c.get("/boards").json()["pending"] == [{"id": "livraison", "session": "author-livraison", "status": "starting"}]
+    assert c.get("/boards").json()["pending"] == [
+        {"id": "livraison", "session": r.json()["session"], "session_name": "author-livraison", "status": "starting"}
+    ]
     again = c.post("/boards", json={"id": "livraison"})
     assert again.status_code == 409 and again.json()["code"] == "CREATING"
 

@@ -7,6 +7,12 @@ test("crumbs keep their fixed labels and take a param's value from the route", (
   assert.deepEqual(resolveCrumbs(specs, { name: "demo" }), [{ label: "Sessions", to: "/sessions" }, { label: "demo" }]);
 });
 
+test("a param's crumb says the name its page gives the value, when it gives one (a session's page: its id, its name)", () => {
+  const specs = [{ label: "Sessions", to: "/sessions" }, { param: "key" }];
+  assert.deepEqual(resolveCrumbs(specs, { key: "0b6a" }, { "0b6a": "demo" }), [{ label: "Sessions", to: "/sessions" }, { label: "demo" }]);
+  assert.deepEqual(resolveCrumbs(specs, { key: "1c7f" }, { "0b6a": "demo" })[1], { label: "1c7f" });
+});
+
 test("a crumb's link takes the route's params named in brackets", () => {
   const specs = [{ param: "board", to: "/boards/[board]" }, { param: "id" }];
   assert.deepEqual(resolveCrumbs(specs, { board: "le flux", id: "3" }), [{ label: "le flux", to: "/boards/le%20flux" }, { label: "3" }]);

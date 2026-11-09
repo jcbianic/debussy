@@ -4,13 +4,14 @@ gateway serves them as JSON, the console mirrors them (`core/console/layers/boar
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from debussy.board import model as d
 from debussy.board.store import BoardEntry
-from debussy.kernel.caller import key
+from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
 
@@ -171,6 +172,7 @@ class BoardView(View):
     created_at: str
     updated_at: str
     requester: str = "director"
+    requester_name: str = "director"
     start: str
     states: list[StateView]
     columns: list[ColumnView]
@@ -182,7 +184,8 @@ class BoardView(View):
     color: str = ""  # one of `model.COLORS`; empty: none
 
     @classmethod
-    def of(cls, b: BoardEntry, x: d.Definition, product: str = "") -> BoardView:
+    def of(cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "") -> BoardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's."""
         return cls(
             id=b.id,
             name=x.name,
@@ -190,6 +193,7 @@ class BoardView(View):
             created_at=b.created_at,
             updated_at=b.updated_at,
             requester=key(b.requester),
+            requester_name=shown(b.requester, names),
             start=x.start,
             states=[StateView.of(s, x) for s in x.states],
             columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
@@ -244,7 +248,8 @@ class Pending(View):
     """A board being created: the session writing its file (role `board-author`), until the pass registers it."""
 
     id: str
-    session: str  # the author session's name
+    session: str  # the author session's id, what its page's link follows
+    session_name: str  # its name, for a person
     status: str
 
 

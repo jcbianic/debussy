@@ -5,7 +5,7 @@ Debussy builds a brick.
     debussy = build()        # Debussy(sessions=…, boards=…, cards=…, host=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.instance.about()  # which Debussy runs, for which instance; its versions, its session, its restart (`debussy.instance`)
-    debussy.account.show()    # the Claude Code account the sessions run under; its login, its logout, its quota (`debussy.account`)
+    debussy.account.show()    # the Claude Code account the sessions run under; its login, its logout, its quota, the one expected (`debussy.account`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""

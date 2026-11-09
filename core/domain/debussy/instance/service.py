@@ -10,6 +10,9 @@ it, the instance's versions (`update`) and its upkeep (`upkeep`: its session, it
                         Director (`attention`, computed from all of it and the last update check: nothing here touches the network)
     product()           whether the Product answers, checked now (`git ls-remote`, a few seconds) and kept for `state`
     icon()              the file of the instance's icon (`icon` in its definition), inside its folder
+    favicon()           the favicon drawn from that icon (an SVG: the icon on a white tile)
+    set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
+                        it (or `icon.<kind>` when none is declared) and named in `debussy.toml`, which a restart then applies
     start(text, caller) a new session of the instance, its first message the brief and the text
     restart(caller)     ask the `debussy start` that runs to restart
     update(caller)      ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and restart on the new code; the
@@ -22,6 +25,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, computed_field
 
+from debussy.instance import icon as icons
 from debussy.instance.attention import attention
 from debussy.instance.product import ProductCheck, reach, remote_head
 from debussy.instance.update import UpdateCheck, Updates, head, run_git
@@ -29,7 +33,7 @@ from debussy.instance.upkeep import Restart, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import not_found, refused
-from debussy.kernel.instance import Instance, debussy_version
+from debussy.kernel.instance import FILE, Instance, debussy_version, read
 from debussy.session import Told
 
 
@@ -115,6 +119,23 @@ class Keeper:
         if not path.is_relative_to(folder) or not path.is_file():
             raise not_found("NO_ICON", f"{i.icon}: aucun fichier de ce nom dans le dossier de l'instance")
         return path
+
+    def favicon(self) -> str:
+        return icons.favicon(self.icon().read_bytes())
+
+    def set_icon(self, content: bytes) -> Instance:
+        """The definition as its file says it once the icon is written; INVALID for what is no image, or while the file does not read."""
+        folder = self._need().folder
+        suffix = icons.checked(content)
+        name = icons.target(read(folder).icon, suffix)
+        text = icons.with_icon((folder / FILE).read_text(), name)
+        path = (folder / name).resolve()
+        if not path.is_relative_to(folder.resolve()):
+            raise refused("ICON_OUTSIDE", f"{name} : hors du dossier de l'instance")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        (folder / FILE).write_text(text)
+        return read(folder)
 
     def start(self, text: str = "", caller: Caller = DIRECTOR) -> Told:
         return self._upkeep.start(text, caller)

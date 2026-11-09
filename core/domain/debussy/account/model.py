@@ -1,5 +1,5 @@
-"""model: the account, as `claude auth status --json` reports it, a login under way, its quota as Debussy last read it, and the
-quota's history (pure).
+"""model: the account, as `claude auth status --json` reports it, a login under way, the account the instance expects, its quota as
+Debussy last read it, and the quota's history (pure).
 
 Only what a person needs is kept: whether Claude Code is logged in, how (its method and provider), who (email, organization) and on
 which plan (its subscription). The organization's id, Claude Code's folders and its tokens never cross: nothing here reads them."""
@@ -15,15 +15,42 @@ from typing import Any, Literal
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.views import View
 
-type Method = Literal["claudeai", "console"]  # a Claude subscription (the default), or the Anthropic Console (billed by API usage)
-
 
 class Login(View):
     """A login under way: `claude auth login` waits for the code the page at `url` gives once the person has signed in there."""
 
     url: str
-    method: Method
     started_at: str
+
+
+class Expected(View):
+    """The account this instance expects Claude Code to be logged in to, and the one Claude Code was last seen logged in to: they
+    differ when it is logged in to another. A warning, never a gate: the sessions still run (ADR 0020, D9)."""
+
+    email: str = ""  # the expected account's email; "" none is expected
+    seen: str = ""  # the email Claude Code was last seen logged in to; "" logged out, or never asked
+    seen_at: str | None = None  # when Claude Code was last asked
+    differs: bool = False  # an account is expected, and Claude Code is logged in to another
+
+
+def expected_of(email: str, seen: str, seen_at: str | None) -> Expected:
+    """The expected account against the one seen; an email is compared without its case."""
+    return Expected(email=email, seen=seen, seen_at=seen_at, differs=bool(email and seen) and email.casefold() != seen.casefold())
+
+
+def email_of(said: str) -> str:
+    """The email of an account to expect, trimmed; "" expects none. INVALID when it is not an email."""
+    email = said.strip()
+    if email and (
+        len(email) > 200 or email.count("@") != 1 or any(c.isspace() for c in email) or email.startswith("@") or email.endswith("@")
+    ):
+        raise invalid("EMAIL", f"« {email[:60]} » n'est pas l'email d'un compte")
+    return email
+
+
+def look_due(e: Expected, now: str) -> bool:
+    """An account is expected and Claude Code was not asked who is logged in for STALE_S: ask it again (a process, about a second)."""
+    return bool(e.email) and (e.seen_at is None or seconds(e.seen_at, now) >= STALE_S)
 
 
 class Account(View):
@@ -37,6 +64,7 @@ class Account(View):
     plan: str = ""  # the subscription (`subscriptionType`: pro, max, team…)
     expires_at: str = ""  # when the login ends (`loginExpiresAt`), when it does
     login: Login | None = None  # a login under way, waiting for its code
+    expected: Expected = Expected()  # the account the instance expects, against this one
 
 
 def parse(code: int, out: str) -> Account:
@@ -97,6 +125,7 @@ class Quota(View):
     fresh: bool = False
     probed_at: str | None = None  # when the probe last tried
     problem: str = ""  # why it failed then; "" it read the quota
+    expected: Expected = Expected()  # the account the instance expects, against the one Claude Code was last seen logged in to
 
 
 def quota_of(readings: list[Reading | None], probed_at: str | None, problem: str, now: str) -> Quota:

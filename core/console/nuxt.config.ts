@@ -28,6 +28,7 @@ export default defineNuxtConfig({
       { name: "Newsreader", provider: "google", weights: [400, 500, 600], styles: ["normal", "italic"] },
     ],
   },
-  app: { head: { title: "Debussy", htmlAttrs: { lang: "fr" }, link: [{ rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }] } },
+  // The tab's title and its favicon are the instance's: the layout sets them (its titleTemplate, the favicon under the same key).
+  app: { head: { htmlAttrs: { lang: "fr" }, link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }] } },
   devtools: { enabled: false },
 });

@@ -73,9 +73,16 @@ _Avoid_: Target, project, codebase
 The Claude Code account Debussy's sessions run under: the one the `claude` of the host is logged in to, one per host. Claude Code
 keeps it; Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
 rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately), keeps the quota's history (its
-**consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and asks Claude Code to log in or out, the
-Director's act alone. A brick above Session: its table is the quota's history (ADR 0020).
+**consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and the **expected account**, and asks Claude Code
+to log in or out, the Director's act alone. A brick above Session: its tables are the quota's history and the expected account
+(ADR 0020).
 _Avoid_: User, login, profile
+
+**Expected account**:
+The account an instance's sessions are meant to run under, by its email, chosen by the Director and kept in the instance's ledger
+(local to the host, never in `debussy.toml`). When Claude Code is seen logged in to another, the console warns of it: the sessions
+consume another account's quota. A warning, never a gate (ADR 0020, D9).
+_Avoid_: Default account, required account
 
 **Data**:
 What a running Debussy keeps on its host to go on and to remember: the ledger, the files of its runs. It is never versioned. If it

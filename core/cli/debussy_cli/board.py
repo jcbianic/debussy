@@ -57,7 +57,7 @@ def state_line(s: StateView) -> str:
 
 
 def board_text(b: BoardView) -> str:
-    lines = [f"{b.id}  « {b.name} »  by {b.requester}  updated {b.updated_at}"]
+    lines = [f"{b.id}  « {b.name} »  by {b.requester_name}  updated {b.updated_at}"]
     if b.description:
         lines.append(b.description)
     lines.append(f"icon {b.icon}, " + (f"color {b.color}" if b.color else "no color"))

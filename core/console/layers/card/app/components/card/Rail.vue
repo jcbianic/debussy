@@ -3,18 +3,24 @@
 // refuses greyed out with their reason; without a board, a word), its orchestrator, spoken to from here (when it has none, the first
 // message starts it), the sessions it owns (each leads to its page), and archiving it (in two steps; it is kept with its journal, but
 // its state no longer changes), or, archived, unarchiving it (one step: it only brings it back).
-import type { CardDetail } from "../../utils/cards";
+import type { CardDetail, CardLine } from "../../utils/cards";
 
-const props = withDefaults(defineProps<{ detail: CardDetail; busy: boolean; failure: string; telling?: boolean; told?: string }>(), { telling: false, told: "" });
+const props = withDefaults(
+  defineProps<{ detail: CardDetail; busy: boolean; failure: string; telling?: boolean; told?: string; writing?: boolean; wrote?: string }>(),
+  { telling: false, told: "", writing: false, wrote: "" },
+);
 const message = defineModel<string>("message", { default: "" });
-const emit = defineEmits<{ state: [to: string]; archive: []; unarchive: []; tell: [] }>();
+const line = defineModel<CardLine>("line", { default: () => ({ kind: "", text: "" }) });
+const emit = defineEmits<{ state: [to: string]; archive: []; unarchive: []; tell: []; write: [] }>();
+const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
+function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
 const next = ref("");
 const confirming = ref(false);
 const card = computed(() => props.detail.card);
 const facts = computed(() => [
   { label: "Board", value: card.value.board },
   { label: "État", value: card.value.state, mono: true },
-  { label: "Créée par", value: card.value.requester },
+  { label: "Créée par", value: card.value.requester_name },
   { label: "Créée", value: shortTime(card.value.created_at) },
   { label: "Modifiée", value: shortTime(card.value.updated_at) },
   ...(card.value.archived_at ? [{ label: "Archivée", value: shortTime(card.value.archived_at) }] : []),
@@ -36,18 +42,24 @@ function submit() { if (next.value.trim()) { emit("state", next.value.trim()); n
   </BaseFold>
   <BaseFold v-if="card.board" title="Orchestrateur" icon="i-lucide-route">
     <p v-if="detail.orchestrator" class="card-orchestrator" data-test="card-orchestrator">
-      <NuxtLink :to="`/sessions/${encodeURIComponent(detail.orchestrator.name)}`" class="card-link">{{ detail.orchestrator.name }}</NuxtLink>
+      <SessionLink :session="detail.orchestrator" />
       <BasePill>{{ detail.orchestrator.status }}</BasePill>
     </p>
     <p v-else class="card-none">Pas d'orchestrateur : si son board en donne un, le premier message le démarre.</p>
     <BaseComposer v-model="message" :busy="telling" :failure="told" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
   </BaseFold>
+  <BaseFold v-if="detail.writable.length && !card.archived_at" title="Journal" icon="i-lucide-notebook-pen">
+    <select v-if="detail.writable.length > 1" :value="line.kind || detail.writable[0]!.id" class="card-move" aria-label="Genre de la ligne" data-test="card-line-kind" @change="pickKind">
+      <option v-for="k in detail.writable" :key="k.id" :value="k.id">{{ k.label }}</option>
+    </select>
+    <BaseComposer v-model="lineText" :busy="writing" :failure="wrote" :rows="3" :label="detail.writable.length > 1 ? 'Écrire au journal' : `Écrire : ${detail.writable[0]!.label}`"
+      placeholder="Pour l'orchestrateur, et pour la suite" data-test="card-line" @submit="emit('write')" />
+  </BaseFold>
   <BaseFold title="Sessions" icon="i-lucide-radar" :count="detail.sessions.length">
     <ul v-if="detail.sessions.length" class="card-sessions" data-test="card-sessions">
       <li v-for="s in detail.sessions" :key="s.id">
-        <NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`" class="card-link">{{ s.name }}</NuxtLink>
+        <SessionLink :session="s" />
         <BasePill>{{ s.status }}</BasePill>
-        <small v-if="s.archived">archivée</small>
       </li>
     </ul>
     <p v-else class="card-none">Aucune session ne lui appartient (owner <code>card:{{ card.id }}</code>).</p>

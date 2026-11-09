@@ -5,7 +5,7 @@
 import type { AccountQuotaPeriod } from "../../utils/account";
 
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Quota" }], observability: { label: "Quota", order: 20 } });
-useHead({ title: "Quota · Observabilité · Debussy" });
+useHead({ title: "Quota · Observabilité" });
 const tabs = useObservabilityTabs();
 
 const period = ref<AccountQuotaPeriod>("24h");

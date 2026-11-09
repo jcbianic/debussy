@@ -6,10 +6,10 @@
 // present.
 import type { SessionTab } from "../../utils/sessions";
 
-definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "name" }] });
+definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "key" }] });
 const route = useRoute();
 const router = useRouter();
-const key = computed(() => String(route.params.name));
+const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix
 const tab = computed(() => sessionTab(route.query));
 const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
 const { ready, data, trace, error, now, draft, failure, busy, live, chat, send, stop, archive, annotate } = useSession(key);
@@ -41,7 +41,9 @@ const step = (by: number) => { if (pairs.value.length) { pair.value = ((pair.val
 const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") sheet.value = false; };
 onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
-useHead({ title: computed(() => `${key.value} · Debussy`) });
+const name = computed(() => data.value?.session.name ?? key.value);
+useCrumbName(key, name);   // reached by its id, it is shown by its name
+useHead({ title: computed(() => name.value) });
 </script>
 
 <template>

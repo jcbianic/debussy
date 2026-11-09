@@ -159,6 +159,14 @@ Livré :
     `state`.
   - **L'icône servie** : `Keeper.icon` (le fichier de `icon`, dans le dossier de l'instance, lien symbolique compris), `GET
     /instance/icon`.
+  - **L'icône changée depuis la console, la marque et la favicon** (le Directeur, le 2026-11-09 : « le fichier suffit, mais il faut
+    pouvoir l'éditer depuis la console ; on génère aussi le favicon depuis »). Le fichier reste la vérité : `Keeper.set_icon`
+    (`icon.py`, `PUT /instance/icon`, l'image en corps) reconnaît l'image à ses premiers octets (PNG, JPEG, GIF, WebP, ICO, SVG ;
+    512 Kio au plus), l'écrit sur l'icône déclarée quand elle est du même genre (servie aussitôt), sinon à côté (`icon.<genre>` quand
+    aucune ne l'est), et la nomme dans `debussy.toml`, le reste du fichier tel qu'il était ; un redémarrage l'applique alors, comme
+    toute définition changée. `Keeper.favicon` (`GET /instance/favicon`) en tire la favicon : un SVG, l'icône posée sur une tuile
+    blanche comme celle de Debussy. La console est celle de l'instance : la marque de la barre latérale (son nom, son icône, Debussy
+    dessous), le titre de l'onglet (`<page> · <instance>`) et la favicon ; ceux de Debussy quand il tourne nu ou sans icône.
   - **Le redémarrage tenu** : `debussy start` tient comment il se passe dans un fichier de l'état, `<runtime>/RESTARTED` (`taken`
     quand il prend un redémarrage ou une mise à jour, `failed` quand une étape échoue, `settled` une fois tout relancé ;
     `UpkeepState.last`) ; un échec reste dans ce qui attend jusqu'au suivant qui passe.

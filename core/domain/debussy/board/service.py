@@ -140,7 +140,8 @@ class Boards:
             b = self._need(id)
             if text != b.definition:
                 self._store.adopt(b.id, x.name, text, self._clock())
-            return BoardView.of(self._need(key), x, self._product)
+            b = self._need(key)
+            return BoardView.of(b, x, self._names(b), self._product)
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the session the board owns in the role `board-master`, woken even archived; the first
@@ -227,7 +228,7 @@ class Boards:
             b = self._need(key)
             owned, where, designated = self._owned(b.id), self._clone_path(b.id), bool(self._store.clone(b.id))
         return BoardDetail(
-            board=BoardView.of(b, _parsed(b.definition), self._product),
+            board=BoardView.of(b, _parsed(b.definition), self._names(b), self._product),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=self._master(owned),
@@ -235,10 +236,10 @@ class Boards:
         )
 
     def view(self, key: str) -> BoardView:
-        """A board as its active definition reads, from the ledger alone: what a card asks of its board (no file, no session)."""
+        """A board as its active definition reads, from the ledger alone: what a card asks of its board (no file, nothing started)."""
         with self._lock:
             b = self._need(key)
-        return BoardView.of(b, _parsed(b.definition), self._product)
+        return BoardView.of(b, _parsed(b.definition), self._names(b), self._product)
 
     def file(self, key: str) -> FileView:
         """The board's file beside its active definition, read with the lock released: dearer than `get`, a read of its own."""
@@ -274,12 +275,13 @@ class Boards:
                 self._store.counted(query=query),
             )
             pending = [
-                Pending(id=board, session=s.name, status=s.status)
+                Pending(id=board, session=s.id, session_name=s.name, status=s.status)
                 for s in self._sessions.list(role=d.AUTHOR_ROLE).sessions
                 if (board := s.owner.removeprefix("board:")) not in known
             ]
+        names = self._names(*found)
         return BoardListing(
-            boards=[BoardView.of(b, _parsed(b.definition), self._product) for b in found],
+            boards=[BoardView.of(b, _parsed(b.definition), names, self._product) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
@@ -358,6 +360,10 @@ class Boards:
     def _definition(self, board: str) -> d.Definition:
         with self._lock:
             return _parsed(self._need(board).definition)
+
+    def _names(self, *boards: BoardEntry) -> dict[str, str]:
+        """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""
+        return self._sessions.names(b.requester.ref for b in boards if b.requester.kind == "session")
 
     def _master_of(self, key: str) -> tuple[BoardEntry, SessionView | None]:
         with self._lock:

@@ -9,7 +9,7 @@ const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
 const { data, error, file, draft, dirty, message, editing, telling, path, cloning } = c;
 await c.ready;
-useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration · Debussy`) });
+useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration`) });
 </script>
 
 <template>

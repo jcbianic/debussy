@@ -5,7 +5,7 @@ import { boardAwaitedText, boardCanMove, boardIcon, boardCloneText, boardReposit
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "" });
 const BOARD: BoardView = {
-  id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
+  id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
   types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, icon: "kanban", color: "",
 };
@@ -24,7 +24,7 @@ test("the request is the form, trimmed", () => {
 });
 
 test("a card's moves are drawn as the brick judged them: a refused one is marked and says why", () => {
-  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null, type: "" };
+  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "" };
   const p: BoardPlaced = { card, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }], awaited: [] };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
   assert.deepEqual(p.moves.map(boardMoveText), ["En cours", "Fait (refusé)"]);
@@ -56,7 +56,7 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.equal(boardCardPath("le flux", 3), "/boards/le%20flux/cards/3");
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux" }]);
   assert.deepEqual(boardNavItems([]), []);
-  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "" });
+  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "" });
 });
 
 test("a board's repository and its clone, in words", () => {

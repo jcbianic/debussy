@@ -10,15 +10,15 @@ test("a card is seen in its board, and among the cards when it has none", () => 
 });
 
 test("a journal line says what happened", () => {
-  assert.equal(cardEntryText({ id: 1, at: "", actor: "director", kind: "created", text: "Le tableau", label: "" }), "a créé la carte « Le tableau »");
-  assert.equal(cardEntryText({ id: 2, at: "", actor: "director", kind: "state", text: "on-hold", label: "" }), "a passé l'état à on-hold");
-  assert.equal(cardEntryText({ id: 3, at: "", actor: "director", kind: "archived", text: "", label: "" }), "a archivé la carte");
-  assert.equal(cardEntryText({ id: 4, at: "", actor: "director", kind: "archived", text: "en double", label: "" }), "a archivé la carte : en double");
-  assert.equal(cardEntryText({ id: 5, at: "", actor: "director", kind: "unarchived", text: "", label: "" }), "a désarchivé la carte");
-  assert.equal(cardEntryText({ id: 6, at: "", actor: "director", kind: "unarchived", text: "pas en double", label: "" }), "a désarchivé la carte : pas en double");
-  assert.equal(cardEntryText({ id: 7, at: "", actor: "id-1", kind: "artifact", text: "demo.gif", label: "" }), "a déposé « demo.gif »");
-  assert.equal(cardEntryText({ id: 8, at: "", actor: "director", kind: "decision", text: "Validation : Corriger", label: "" }), "a décidé : Validation : Corriger");
-  assert.equal(cardEntryText({ id: 9, at: "", actor: "id-1", kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");
+  assert.equal(cardEntryText({ id: 1, at: "", actor: "director", actor_name: "director", kind: "created", text: "Le tableau", label: "" }), "a créé la carte « Le tableau »");
+  assert.equal(cardEntryText({ id: 2, at: "", actor: "director", actor_name: "director", kind: "state", text: "on-hold", label: "" }), "a passé l'état à on-hold");
+  assert.equal(cardEntryText({ id: 3, at: "", actor: "director", actor_name: "director", kind: "archived", text: "", label: "" }), "a archivé la carte");
+  assert.equal(cardEntryText({ id: 4, at: "", actor: "director", actor_name: "director", kind: "archived", text: "en double", label: "" }), "a archivé la carte : en double");
+  assert.equal(cardEntryText({ id: 5, at: "", actor: "director", actor_name: "director", kind: "unarchived", text: "", label: "" }), "a désarchivé la carte");
+  assert.equal(cardEntryText({ id: 6, at: "", actor: "director", actor_name: "director", kind: "unarchived", text: "pas en double", label: "" }), "a désarchivé la carte : pas en double");
+  assert.equal(cardEntryText({ id: 7, at: "", actor: "id-1", actor_name: "id-1", kind: "artifact", text: "demo.gif", label: "" }), "a déposé « demo.gif »");
+  assert.equal(cardEntryText({ id: 8, at: "", actor: "director", actor_name: "director", kind: "decision", text: "Validation : Corriger", label: "" }), "a décidé : Validation : Corriger");
+  assert.equal(cardEntryText({ id: 9, at: "", actor: "id-1", actor_name: "id-1", kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");
 });
 
 test("an artifact is served by its line, and shown when it is an image", () => {
