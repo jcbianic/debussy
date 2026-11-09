@@ -94,7 +94,7 @@ def test_a_boards_capacity_is_set_read_with_who_waits_and_previewed_before_it_ch
     assert client.put("/boards/b/capacity", json={"value": 1}).json() == {"board": "b", "capacity": 1}
     assert client.get("/boards/b").json()["board"]["capacity"] == 1
     for title in ("un", "deux", "trois"):
-        r = client.post("/cards", json={"title": title, "board": "b"})
+        client.post("/cards", json={"title": title, "board": "b"})
     on = client.get("/cards/board/b").json()
     assert on["turns"] == {"capacity": 1, "active": [1], "queue": [2, 3]}
     queued = [p for col in on["columns"] for s in col["states"] for p in s["cards"] if p["activity"]["word"] == "queued"]
