@@ -53,7 +53,7 @@ before(async () => {
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
     '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
-    + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
+    + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -876,6 +876,21 @@ test("a card with no board is seen among the cards, and archived leads back to t
   await page.click("[data-test=card-archive]");
   await page.click("[data-test=card-archive-confirm]");
   await page.waitForURL(/\/observability\/cards$/);
+});
+
+test("a pull request deposited on a card is seen on it with its state read from GitHub, opens in another tab, and is read again on demand", async () => {
+  const url = "https://github.com/acme/demo/pull/12";
+  const deposited = debussy("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau des cartes (PR)");
+  assert.equal(deposited.status, 0, deposited.stderr);
+  await page.goto(`${BASE}/boards/self/cards/1?vue=pr`);
+  const row = page.locator("[data-test=card-panel] .card-linkrow");
+  assert.match(await row.locator(".card-linkrow__title").innerText(), /Le tableau des cartes \(PR\)/);
+  await row.locator("[data-test=card-link-state]", { hasText: "Ouverte" }).waitFor();   // read when the page opened
+  const open = row.locator("[data-test=card-link-open]");
+  assert.deepEqual([await open.getAttribute("href"), await open.getAttribute("target")], [url, "_blank"]);
+  writeFileSync(join(tmp, "runtime", "pr-state"), "MERGED");   // GitHub moved on: the page says so only when asked
+  await page.click("[data-test=card-links-refresh]");
+  await row.locator("[data-test=card-link-state]", { hasText: "Fusionnée" }).waitFor();
 });
 
 // ---- the Board brick

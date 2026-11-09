@@ -23,6 +23,7 @@ POST   /cards/{id}/decisions                    {decision, option, note?}  a dec
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}  an answer to a question of a questionnaire on it,
                                                  told to its orchestrator; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline
+GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
 POST   /cards/{id}/relaunch                     its orchestrator asked where the card is, then to go on (started if it has none)
 POST   /cards/{id}/journal                      {kind, text}  a line of a kind its type declares, told to its orchestrator"""
@@ -43,6 +44,7 @@ from debussy.card import (
     ArmableIssues,
     AwaitingCards,
     CardDetail,
+    CardLinks,
     CardListing,
     CardsOnBoard,
     CardView,
@@ -140,6 +142,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def card_artifact(id: str, n: str) -> FileResponse:
         f = bricks().cards.artifact(id, n)
         return FileResponse(f.path, filename=f.name, content_disposition_type="inline")
+
+    @r.get("/{id}/links", response_model=CardLinks)
+    def card_links(id: str) -> CardLinks:
+        return bricks().cards.links(id)
 
     @r.post("/{id}/journal", response_model=Written)
     def write_card_journal(id: str, body: Write) -> Written:

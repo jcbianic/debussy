@@ -19,6 +19,7 @@ from debussy.board import (
     MoveView,
     NewBoard,
     NewType,
+    Pull,
     RetypeView,
     SetCapacity,
     Synced,
@@ -819,6 +820,44 @@ def test_a_gh_that_fails_is_refused_with_what_it_said_and_one_that_cannot_run_is
     with pytest.raises(DomainError) as e:
         Gh(str(tmp_path / "nowhere")).issues("acme/app", group)
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "GITHUB")
+
+
+def test_a_pull_request_of_github_is_told_from_any_other_address(world):
+    assert world.boards.is_pull("https://github.com/acme/app/pull/12/files")
+    assert not any(
+        world.boards.is_pull(u)
+        for u in ("https://github.com/acme/app/issues/12", "https://gitlab.com/a/b/pull/1", "http://github.com/a/b/pull/1")
+    )
+
+
+def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tmp_path):
+    url = "https://github.com/acme/app/pull/12"
+    gh = Gh(fake_gh(tmp_path, '{"state": "MERGED", "title": " Le tableau "}'))
+    assert gh.pull(url) == Pull("merged", "Le tableau")
+    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title"]
+    assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
+    assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
+    assert Gh(fake_gh(tmp_path, '{"state": "DRAFT"}')).pull(url) is None and Gh(fake_gh(tmp_path, "[]")).pull(url) is None
+
+
+def test_gh_is_not_asked_about_an_address_that_is_not_a_pull_request_of_github(tmp_path):
+    gh = Gh(fake_gh(tmp_path, '{"state": "OPEN"}'))
+    for url in ["https://example.org/a/b/pull/1", "https://github.com/acme/app/issues/1", "http://github.com/a/b/pull/1", "-h"]:
+        assert gh.pull(url) is None
+    assert not (tmp_path / "args").exists()
+
+
+def test_a_gh_that_fails_on_a_pull_request_is_refused_and_the_board_says_nothing_of_it(world, tmp_path):
+    url = "https://github.com/acme/app/pull/12"
+    with pytest.raises(DomainError) as e:
+        Gh(fake_gh(tmp_path, said="pas du json")).pull(url)
+    assert (e.value.kind, e.value.why) == (Kind.REFUSED, f"gh pr view {url} : une réponse illisible")
+    with pytest.raises(DomainError):
+        Gh(str(tmp_path / "nowhere")).pull(url)
+    world.on_pulls[url] = Pull("open", "t")
+    assert world.boards.pull(url) == Pull("open", "t")
+    world.github_down = "gh auth login"
+    assert world.boards.pull(url) is None  # a state GitHub cannot give is no error: a link without a state
 
 
 def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):

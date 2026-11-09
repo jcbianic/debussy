@@ -121,17 +121,20 @@ class Boards:
         remote: Callable[[str], str] = clones.github,
         cards: Callable[[str], str] = lambda board: "",
         github: Callable[[str, d.IssueGroup], tuple[d.Issue, ...]] | None = None,
+        pulls: Callable[[str], d.Pull | None] | None = None,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL; `cards`:
         what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition
-        root); `github`: the issues of a group in a repository, read on GitHub (default: `github.Gh().issues`, the `gh` of this machine)."""
+        root); `github`: the issues of a group in a repository, read on GitHub
+        (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`)."""
         self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, agents, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
         self._cards = cards
-        self._github = github or Gh().issues
+        gh = Gh()
+        self._github, self._pulls = github or gh.issues, pulls or gh.pull
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -397,6 +400,19 @@ class Boards:
         return IssueListing(
             board=b.id, group=IssueGroupView.of(g), repository=repository, issues=[IssueView.of(repository, i) for i in found]
         )
+
+    @staticmethod
+    def is_pull(url: str) -> bool:
+        """Whether `url` is a pull request of GitHub (`board.model.is_pull`): a link says it, and the console draws it as one."""
+        return d.is_pull(url)
+
+    def pull(self, url: str) -> d.Pull | None:
+        """The state of the pull request at `url`, read on GitHub now (`pulls`): None when it cannot be said, because `url` is not one
+        of GitHub's, `gh` is not there or not logged in, or the pull request is not visible to it. A link is shown without a state then."""
+        try:
+            return self._pulls(url)
+        except DomainError:
+            return None
 
     def workdir(self, board: str) -> str:
         """Where the board's sessions that work on its cards work: its clone if a git clone is there (looked at with the lock
