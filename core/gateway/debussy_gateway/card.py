@@ -20,6 +20,7 @@ POST   /cards/{id}/type                         {to}  its type becomes `to`, one
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
+POST   /cards/{id}/comments                     {artifact, text}  a comment on a capture of it, told to its orchestrator
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}  an answer to a question of a questionnaire on it,
                                                  told to its orchestrator; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline
@@ -46,6 +47,8 @@ from debussy.card import (
     CardListing,
     CardsOnBoard,
     CardView,
+    Comment,
+    Commented,
     Decide,
     Decided,
     JournalPage,
@@ -135,6 +138,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/answers", response_model=Answered)
     def answer_card(id: str, body: Answer) -> Answered:
         return bricks().cards.answer(id, body, DIRECTOR)
+
+    @r.post("/{id}/comments", response_model=Commented)
+    def comment_card(id: str, body: Comment) -> Commented:
+        return bricks().cards.comment(id, body, DIRECTOR)
 
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:

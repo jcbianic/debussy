@@ -19,6 +19,7 @@ its verbs:
                                 state free to change again; the journal says who and why
   deposit(key, type, file, caller)   a file deposited on the card, of a type its board declares: kept in the media, written in the journal
   decide(key, req, caller)      a decision its board declares taken on the card, written in the journal and told to its orchestrator
+  comment(key, req, caller)     a comment on a capture deposited on the card, written in the journal and told to its orchestrator
   answer(key, req, caller)      an answer to a question of a questionnaire deposited on the card, written in the journal and told to
                                 its orchestrator; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
@@ -54,6 +55,7 @@ from debussy.board import (
     DIRECTOR_ONLY,
     FAILED,
     ORCHESTRATOR_ROLE,
+    ArtifactTypeView,
     Boards,
     CardTypeView,
     DecisionView,
@@ -86,6 +88,8 @@ from debussy.card.views import (
     CardsAtState,
     CardsOnBoard,
     CardView,
+    Comment,
+    Commented,
     Decide,
     Decided,
     DepositCount,
@@ -210,6 +214,7 @@ class Cards:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = self._boards.rules(c.board).cards.artifact(Facts(type=c.type), type)
         asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
+        plans, shots = self._captures(a, files)
         names: list[str] = []
         try:
             for f in files:
@@ -218,7 +223,9 @@ class Cards:
             with self._lock, self._store.transaction():
                 c = self._live(key)
                 lines = [
-                    self._store.write(j.deposit(c.id, self._clock(), caller, f.name, Deposit(a.id, n, q, token), c.state))
+                    self._store.write(
+                        j.deposit(c.id, self._clock(), caller, f.name, Deposit(a.id, n, q, token, plans.get(f), shots.get(f)), c.state)
+                    )
                     for f, n, q in zip(files, names, asked, strict=True)
                 ]
         except BaseException:
@@ -226,6 +233,43 @@ class Cards:
                 self._media.drop(c.id, n)
             raise
         return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
+
+    def _captures(self, a: ArtifactTypeView, files: Sequence[Path]) -> tuple[dict[Path, d.Plan], dict[Path, d.Shot]]:
+        """Of the form captures, a deposit is its manifest (one TOML: the plan and the captures it describes) and those images: each file
+        is told its plan or its capture, and is checked to be an image. Of another form, nothing."""
+        if a.form != "captures":
+            return {}, {}
+        names = [f.name for f in files]
+        if len(set(names)) < len(names):
+            raise invalid("SHOT", "deux fichiers portent le même nom : le manifeste les désigne par leur nom")
+        toml = [f for f in files if f.suffix == ".toml"]
+        if len(toml) != 1:
+            raise invalid(
+                "MANIFEST",
+                f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste (le plan et ses captures), et les images",
+            )
+        m = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+        by = {f.name: f for f in files}
+        shots = {by[n]: s for n, s in m.shots}
+        for f in shots:
+            if not d.is_image(_head(f)):
+                raise invalid("IMAGE", f"{f.name} n'est pas une image (PNG, JPEG, GIF ou WebP)")
+        return {toml[0]: m.plan}, shots
+
+    def comment(self, key: str, req: Comment, caller: Caller = DIRECTOR) -> Commented:
+        """A comment on a capture deposited on the card, written in the journal (the core's kind `comment`); then told to its
+        orchestrator, unless it commented itself. A comment moves nothing."""
+        text = req.text.strip()
+        if len(text) > d.TEXT_MAX:
+            raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            e = self._store.entry(c.id, req.artifact)
+            if e is None or e.kind != "artifact" or j.deposited(e).shot is None:
+                raise not_found("CAPTURE", f"carte {c.id} : pas de capture à la ligne {req.artifact}")
+            self._store.write(j.commented(c.id, self._clock(), caller, text, req.artifact, c.state))
+        told, why = self._tell_orchestrator(c, f"Commentaire sur une capture de ta carte {c.id} « {c.title} » ({e.text}) :\n{text}", caller)
+        return Commented(text=text, told=told, why=why)
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision taken on the card, if its board's rules allow it, written in the journal; then told to its orchestrator, unless it
@@ -658,6 +702,17 @@ class Cards:
 
 
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
+
+
+def _head(file: Path) -> bytes:
+    """The first bytes of a file, to tell an image."""
+    if not file.is_file():
+        raise not_found("FILE", f"pas de fichier {file}")
+    try:
+        with file.open("rb") as f:
+            return f.read(12)
+    except OSError as e:
+        raise invalid("FILE", f"{file} : {e.strerror}") from None
 
 
 def _text(file: Path) -> str:

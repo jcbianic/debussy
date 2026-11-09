@@ -731,3 +731,10 @@ def test_a_board_without_a_type_tells_its_sessions_and_the_master_is_asked_for_o
     assert 'git commit -m "board livraison : le type analyse"' in text
     assert "propose-lui son chemin" in m.type_prompt("b", "analyse", "Analyse", "")
     assert [t.id for t in m.parse(m.starter("B")).cards.types] == ["carte"]
+
+
+def test_captures_are_a_form_whose_grammar_the_session_is_told_and_comment_is_a_core_kind():
+    d = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\nlabel = "Écrans"\nform = "captures"\n'))
+    text = m.orchestration("b", d, d.cards.types[0])
+    assert "`screens` Écrans (des captures)" in text and "plan de preuves" in text and "[[shots]]" in text
+    assert "comment" in m.CORE_KINDS

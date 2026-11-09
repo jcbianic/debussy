@@ -45,7 +45,8 @@ whose grammar is this module's:
     label = "Le changement"
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
     form = "file"                       # optional: file (shown as it is, the default) or questionnaire (a TOML of [[questions]],
-                                        # each answered by the Director: see the Card brick)
+                                        # each answered by the Director) or captures (a proof plan in TOML, then the screenshots it asks for;
+                                        # see the Card brick)
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -122,12 +123,13 @@ CORE_KINDS = (
     "artifact",
     "decision",
     "reply",
+    "comment",
     "progress",
 )  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 
-FORMS = ("file", "questionnaire")  # an artifact type's `form`
+FORMS = ("file", "questionnaire", "captures")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
@@ -201,7 +203,7 @@ class ArtifactType:
     id: str
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
-    form: str = "file"  # FORMS: a file shown as it is, or a questionnaire the Director answers question by question
+    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, or captures (a proof plan, then screenshots)
 
 
 @dataclass(frozen=True)
@@ -957,6 +959,14 @@ QUESTIONNAIRE = (
     " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
 )
 
+CAPTURES = (
+    "Des captures se déposent en un seul dépôt, une version : un fichier TOML, le manifeste, et les images qu'il décrit. Le manifeste est le"
+    " plan de preuves que tu écris avec le Directeur : des `[[keys]]` (`id`, `label`, `expect` : ce qu'on doit voir sur la capture, et"
+    ' `configs` : les combinaisons attendues, `"axe=valeur,…"`), `[axes]` si elles varient (`axe = ["valeur", …]`), et un `[[shots]]` par'
+    " image (`file`, `key`, `config`, `side` : before ou after, `ref` : le commit ou la branche dont elle est tirée). Un dépôt sans `[[shots]]`"
+    " ne pose que le plan : ce qui manque se voit. Le Directeur commente une capture ; chaque commentaire t'est dit par un message."
+)
+
 
 def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...] = ()) -> str:
     """What a board's master is told first: its instructions, the board in a few lines (and its issue groups, which the ledger keeps),
@@ -1016,15 +1026,20 @@ def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
     ]
 
 
+_FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)"}
+
+
 def _typed(t: CardType) -> list[str]:
     """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions and their options, its
     journal's kinds and who writes them."""
     lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
     if t.artifacts:
         lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :"]
-        lines += [f"- `{a.id}` {a.label}" + (" (un questionnaire)" if a.form == "questionnaire" else "") for a in t.artifacts]
+        lines += [f"- `{a.id}` {a.label}" + _FORM_NOTE.get(a.form, "") for a in t.artifacts]
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
+        if any(a.form == "captures" for a in t.artifacts):
+            lines += [CAPTURES]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:
