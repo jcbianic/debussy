@@ -1,6 +1,5 @@
 // The account, for its page: read once when it opens (Claude Code is asked: no polling), then each act answers with the account as
 // it now is, so nothing is read twice.
-import type { AccountMethod } from "../utils/account";
 
 export function useAccount() {
   const api = useAccountApi();
@@ -10,17 +9,20 @@ export function useAccount() {
   const unreadable = computed(() => (error.value ? errorText(error.value) : ""));
 
   const starting = useAct();
-  const login = (method: AccountMethod) => starting.run(async () => {
-    const started = await api.login(method);
+  const login = () => starting.run(async () => {
+    const started = await api.login();
     if (account.value) account.value = { ...account.value, login: started };
   });
   const sending = useAct();
   const send = (code: string) => sending.run(async () => { account.value = await api.code(code); });
   const leaving = useAct();
   const logout = () => leaving.run(async () => { account.value = await api.logout(); });
+  const expecting = useAct();
+  const expect = (email: string) => expecting.run(async () => { account.value = await api.expect(email); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
   return { ready, account, unreadable, reload: refresh, login, starting: starting.busy, send, sending: sending.busy,
-    loginFailure: computed(() => starting.failure.value || sending.failure.value), logout, leaving: leaving.busy, logoutFailure: leaving.failure };
+    loginFailure: computed(() => starting.failure.value || sending.failure.value), logout, leaving: leaving.busy, logoutFailure: leaving.failure,
+    expect, expecting: expecting.busy, expectFailure: expecting.failure };
 }

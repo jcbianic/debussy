@@ -6,7 +6,7 @@ import time
 import pytest
 
 from conftest import LOGGED_IN
-from debussy.account import Account, wire
+from debussy.account import Account, Expected, wire
 from debussy.account.claude import Answer, Claude
 from debussy.account.model import parse
 from debussy.kernel.caller import Caller
@@ -26,7 +26,7 @@ def kind(e: pytest.ExceptionInfo[DomainError]) -> tuple[Kind, str]:
 
 def test_the_account_keeps_who_how_and_on_which_plan_and_nothing_else(world):
     a = world.accounts.show()
-    assert a == Account(
+    assert a.model_copy(update={"expected": Expected()}) == Account(
         logged_in=True,
         method="claude.ai",
         provider="firstParty",
@@ -74,14 +74,10 @@ def test_parse_keeps_texts_only_and_bounds_them():
 def test_a_login_gives_the_address_then_the_code_logs_in(world):
     world.claude(account={"loggedIn": False}, next=SOMEONE_ELSE)
     login = world.accounts.login()
-    assert login.url == "https://claude.example/oauth/authorize?console=0&state=x" and login.method == "claudeai" and login.started_at
+    assert login.url == "https://claude.example/oauth/authorize?state=x" and login.started_at
     assert world.accounts.show().login == login  # under way: the console finds it again after a reload
     a = world.accounts.code("  bon \n")
     assert a.logged_in and a.email == "marie@example.org" and a.plan == "pro" and a.login is None
-
-
-def test_a_console_login_asks_claude_for_the_console(world):
-    assert "console=1" in world.accounts.login("console").url
 
 
 def test_a_refused_code_ends_the_login(world):
@@ -128,7 +124,7 @@ def test_a_login_ended_on_its_own_is_forgotten_by_the_next_read(world):
 
 def test_a_new_login_replaces_the_one_under_way(world):
     first = world.accounts.login()
-    second = world.accounts.login("console")
+    second = world.accounts.login()
     assert world.accounts.show().login == second != first
     assert world.accounts.code("bon").logged_in
 
@@ -192,7 +188,7 @@ def test_a_claude_too_slow_is_not_found(tmp_path):
         Claude(str(slow), timeout=0.2).status()
     assert kind(e) == (Kind.NOT_FOUND, "CLAUDE")
     with pytest.raises(DomainError) as e:
-        Claude(str(slow), timeout=0.2).login("claudeai")
+        Claude(str(slow), timeout=0.2).login()
     assert kind(e) == (Kind.NOT_FOUND, "CLAUDE")
 
 
@@ -200,7 +196,7 @@ def test_a_login_that_never_ends_after_its_code_is_stopped(tmp_path):
     stuck = tmp_path / "claude"
     stuck.write_text("#!/bin/sh\necho 'visit: https://claude.example/x'\nexec sleep 5\n")
     stuck.chmod(0o755)
-    prompt = Claude(str(stuck), timeout=0.3).login("claudeai")
+    prompt = Claude(str(stuck), timeout=0.3).login()
     said = prompt.answer("bon")
     assert said.code != 0 and prompt.ended() is not None
 
