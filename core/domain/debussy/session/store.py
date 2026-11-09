@@ -100,6 +100,13 @@ SCHEMA_V3 = """
     ALTER TABLE messages DROP COLUMN sender;
 """
 
+# 9. what a run saw of the account's rate limit: the windows Claude Code last reported in its stream, and when they were read.
+SCHEMA_V4 = """
+    ALTER TABLE runs ADD COLUMN rate_limits TEXT NOT NULL DEFAULT '';
+    ALTER TABLE runs ADD COLUMN rate_limits_at TEXT;
+    CREATE INDEX runs_rate_limits_at ON runs(rate_limits_at) WHERE rate_limits_at IS NOT NULL;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -333,6 +340,13 @@ class SessionStore:
 
     def count_live_runs(self) -> int:
         return int(self._db.execute(f"SELECT COUNT(*) FROM runs WHERE status IN {_LIVE}").fetchone()[0])
+
+    def last_rate_limits(self) -> Run | None:
+        """The run that read the account's rate limits last, or None when no run has."""
+        row = self._db.execute(
+            "SELECT * FROM runs WHERE rate_limits_at IS NOT NULL ORDER BY rate_limits_at DESC, id DESC LIMIT 1"
+        ).fetchone()
+        return _load(Run, row) if row else None
 
     def save_run(self, r: Run) -> None:
         self._db.execute(*_insert("runs", _row(r), upsert=True))

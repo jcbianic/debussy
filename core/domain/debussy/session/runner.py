@@ -24,10 +24,12 @@ import os
 import signal
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from debussy.session.model import RateWindow
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
 STEP_TEXT_MAX = 2000
@@ -72,6 +74,7 @@ class Summary:
     turns: int | None = None
     error: bool = False
     result: str = ""
+    rate_limits: tuple[RateWindow, ...] = ()  # the last ones the run reported; () none yet
 
 
 @dataclass(frozen=True)
@@ -232,6 +235,7 @@ def parse_stream(lines: list[str]) -> tuple[Summary, list[Step], RunTrace]:
     edits: list[Edit] = []
     where: dict[str, int] = {}  # tool_use id -> index in calls, to attach the tool's result
     init, used, window = Init(), 0, 0
+    limits: tuple[RateWindow, ...] = ()
     for line in lines:
         try:
             ev = json.loads(line)
@@ -276,13 +280,33 @@ def parse_stream(lines: list[str]) -> tuple[Summary, list[Step], RunTrace]:
                 ):
                     c = calls[i]
                     calls[i] = Call(c.name, c.arg, _text(block.get("content"))[:OUTPUT_MAX], not block.get("is_error"), c.skill)
+        elif kind == "rate_limit_event":
+            limits = rate_windows(ev.get("rate_limit_info")) or limits
         elif kind == "result":
             summary = Summary(
                 cost=ev.get("total_cost_usd"), turns=ev.get("num_turns"), error=bool(ev.get("is_error")), result=str(ev.get("result") or "")
             )
             models = ev.get("modelUsage") or {}
             window = max((int(m.get("contextWindow") or 0) for m in models.values() if isinstance(m, dict)), default=0)
+    summary = replace(summary, rate_limits=limits)
     return summary, steps, RunTrace(says=tuple(says), calls=tuple(calls), edits=tuple(edits), init=init, usage=Usage(used, window))
+
+
+def rate_windows(info: Any) -> tuple[RateWindow, ...]:
+    """The windows a `rate_limit_event` reports: every one of `unifiedWindows`, else the one it is about (`rateLimitType`). A window
+    without a share used is left out."""
+    if not isinstance(info, dict):
+        return ()
+    given = info.get("unifiedWindows")
+    if not isinstance(given, dict) or not given:
+        given = {info.get("rateLimitType") or "": info}
+    found = []
+    for kind, w in given.items():
+        if isinstance(w, dict) and isinstance(w.get("utilization"), int | float) and kind:
+            resets = w.get("resetsAt")
+            at = datetime.fromtimestamp(resets, UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if isinstance(resets, int | float) else ""
+            found.append(RateWindow(str(kind), float(w["utilization"]), at, str(w.get("status") or info.get("status") or "")))
+    return tuple(sorted(found, key=lambda w: w.kind))
 
 
 def _arg(name: str, given: dict[str, Any]) -> str:
