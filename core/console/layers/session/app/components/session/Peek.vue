@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Le rail de la liste quand une session est choisie : son aperçu. Son nom et son statut, qui la possède et qui l'a demandée, ce qui la
-// décrit, ce qu'elle a coûté ; ses sous-sessions (listées quand sa ligne est dépliée, sinon un bouton qui la déplie) ; de quoi
-// l'ouvrir. La croix revient à l'état des sessions.
+// The list's rail when a session is chosen: its preview. Its name and its status, who owns it and who asked for it, what describes it,
+// what it cost; its sub-sessions (listed when its row is unfolded, otherwise a button that unfolds it); a way to open it. The cross
+// goes back to the state of the sessions.
 import type { SessionView } from "../../utils/sessions";
 
 const props = defineProps<{ session: SessionView; subSessions?: SessionView[]; now: number }>();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Orchestrateur : l'instance qui tourne (son nom, sa version, celle de Debussy), sa session, qui la met en place et la tient à jour avec
-// le Directeur, le redémarrage qui lui fait relire sa définition, et les mises à jour de Debussy, que le Directeur vérifie ici.
+// Orchestrator: the instance that runs (its name, its version, Debussy's), its session, which sets it up and keeps it up to date with
+// the Director, the restart that makes it read its definition again, and Debussy's updates, which the Director checks here.
 import { aboutFacts, displayName, upkeepNotice } from "../../utils/instance";
 
 definePageMeta({ crumbs: [{ label: "Instance" }] });

@@ -1,4 +1,5 @@
-// Ce qu'une page déclare à la coque par `definePageMeta` : ses miettes (voir app/utils/nav.ts, résolues par le layout).
+// What a page declares to the shell through `definePageMeta`: its crumbs (see app/utils/nav.ts, resolved by the
+// layout).
 import type { CrumbSpec } from "~/utils/nav";
 
 declare module "#app" {

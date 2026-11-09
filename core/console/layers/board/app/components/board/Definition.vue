@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// La définition du board, à éditer : le texte TOML de son fichier, que la passerelle vérifie tout entier à l'enregistrement. Une erreur
-// est refusée avec sa place (« states[2].from : … ») et ne change rien : le board reste sur sa définition active. Présentateur : la page
-// tient le brouillon (v-model) et l'enregistre.
+// The board's definition, to edit: the TOML text of its file, which the gateway checks whole when it is saved. A mistake is refused with
+// its place (« states[2].from : … ») and changes nothing: the board stays on its active definition. Presenter: the page holds the draft
+// (v-model) and saves it.
 import type { BoardFile } from "../../utils/boards";
 
 defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean }>();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Orchestrateur : les cartes. Le tableau des cartes, les plus récentes d'abord, et de quoi en créer une. Elle seule parle aux composables
-// de la brique ; les composants card/ ne font que montrer et émettre.
+// Orchestrator: the cards. The table of cards, newest first, and a way to create one. It alone speaks to the brick's composables; the
+// card/ components only show and emit.
 definePageMeta({ crumbs: [{ label: "Cartes" }] });
 useHead({ title: "Cartes · Debussy" });
 

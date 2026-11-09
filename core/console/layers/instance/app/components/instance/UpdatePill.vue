@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// La pastille de l'en-tête : une version plus récente de Debussy est publiée (ou, instance de dev, des commits sont à tirer) ; elle mène à la page Instance. Rien quand il est à jour.
+// The header's pill: a newer version of Debussy is published (or, for a dev instance, commits are to be pulled); it leads to the Instance page. Nothing when it is up to date.
 import { updateLag, updatePill, type UpdateCheck } from "../../utils/instance";
 
 defineProps<{ update: UpdateCheck | null }>();

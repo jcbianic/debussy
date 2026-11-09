@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Orchestrateur : une carte. Ce qui est demandé et son journal ; dans le rail, ses faits, son état, ses sessions et de quoi l'archiver.
-// Elle seule lit et agit ; les composants présentent.
+// Orchestrator: a card. What is asked and its journal; in the rail, its facts, its state, its sessions and a way to archive it. It
+// alone reads and acts; the components present.
 definePageMeta({ crumbs: [{ label: "Cartes", to: "/cards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));

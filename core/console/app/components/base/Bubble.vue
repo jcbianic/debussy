@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Une bulle de messagerie : `out` ce que l'on dit (à droite), `in` la réponse (à gauche). `wait` : pas encore lu ; `typing` : ça travaille ;
-// `tone` : la teinte d'un état (un échec). Une ligne d'en-tête facultative : qui, quand.
+// A chat bubble: `out` what one says (on the right), `in` the answer (on the left). `wait`: not read yet; `typing`: it is working; `tone`:
+// the tint of a state (a failure). An optional header line: who, when.
 defineProps<{ side: "in" | "out"; head?: string; wait?: boolean; typing?: boolean; tone?: Tone }>();
 </script>
 

@@ -1,5 +1,5 @@
-// Créer une carte depuis la console : le formulaire, la fenêtre ouverte ou non, l'envoi. Rend le numéro de la carte créée, ou null si la
-// passerelle a refusé (l'erreur est dans `failure`).
+// Create a card from the console: the form, the dialog open or not, the sending. Returns the number of the card created, or null if the
+// gateway refused (the error is in `failure`).
 export function useCardCreation() {
   const api = useCardsApi();
   const form = ref(emptyNewCard());

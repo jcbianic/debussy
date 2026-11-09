@@ -1,5 +1,6 @@
-// Une zone qui défile et reste collée à son bas : les plus récents en bas dès l'ouverture, et tant qu'on y est quand du contenu arrive
-// (on ne tire pas quelqu'un qui a remonté lire). `atBottom` dit si on y est ; `follow` est à appeler quand le contenu change.
+// An area that scrolls and sticks to its bottom: the most recent at the bottom from the start, and as long as one is there when
+// content arrives (no one who scrolled up to read is pulled down). `atBottom` says whether one is there; `follow` is to be called when
+// the content changes.
 export function useStickyScroll(scroller: Ref<HTMLElement | undefined>) {
   const atBottom = ref(true);
   const measure = () => {
@@ -8,7 +9,7 @@ export function useStickyScroll(scroller: Ref<HTMLElement | undefined>) {
   };
   const toBottom = (smooth = false) => nextTick(() => scroller.value?.scrollTo({ top: scroller.value.scrollHeight, behavior: smooth ? "smooth" : "auto" }));
   const follow = () => { if (atBottom.value) void toBottom(); };
-  // Une seconde fois un instant plus tard : la mise en page (polices, images) peut allonger la zone après le premier passage.
+  // A second time a moment later: the layout (fonts, images) may lengthen the area after the first pass.
   onMounted(() => { void toBottom(); setTimeout(() => { void toBottom(); measure(); }, 150); });
   return { atBottom, measure, toBottom, follow };
 }

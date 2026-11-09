@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Les permissions d'une session : le mode que Claude Code a annoncé et les outils qu'il a utilisés, avec leur nombre d'usages.
+// A session's permissions: the mode Claude Code announced and the tools it used, with their number of uses.
 import type { AccessView } from "../../utils/sessions";
 
 const props = defineProps<{ access: AccessView }>();

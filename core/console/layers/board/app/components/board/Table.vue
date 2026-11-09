@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Les boards en tableau : id (qui mène au board), nom, ses états dans l'ordre, celui où une carte naît, la dernière définition adoptée.
+// The boards as a table: id (which leads to the board), name, its states in order, the one where a card is born, the last definition
+// adopted.
 import type { BoardView } from "../../utils/boards";
 
 defineProps<{ boards: BoardView[] }>();

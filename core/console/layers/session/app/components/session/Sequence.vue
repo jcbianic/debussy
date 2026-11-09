@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// La séquence d'un arbre : une ligne de vie par session, le temps vers le bas, un message est une flèche, un run une barre.
-// Un clic sur une flèche choisit sa paire et son message ; les flèches des autres paires s'estompent.
+// A tree's sequence: a lifeline per session, time going down, a message is an arrow, a run a bar. A click on an arrow
+// chooses its pair and its message; the other pairs' arrows fade.
 import type { Layout } from "../../utils/sessionTree";
 
 defineProps<{ layout: Layout; pair: number | null; item: string | null }>();

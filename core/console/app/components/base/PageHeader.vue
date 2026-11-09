@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// L'en-tête d'une page : le titre, une ligne de méta dessous, les actions à droite.
+// A page's header: the title, a line of meta below, the actions on the right.
 </script>
 
 <template>

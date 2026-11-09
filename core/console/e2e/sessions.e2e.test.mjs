@@ -1,5 +1,5 @@
-// De bout en bout, les briques Session, Carte et Board : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
-// `claude` et un vrai navigateur, et arrêté par `debussy stop`. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
+// End to end, the Session, Card and Board bricks: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
+// `claude` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -15,48 +15,49 @@ const core = join(consoleDir, "..");
 const GATEWAY = Number(process.env.E2E_GATEWAY_PORT ?? 3161);
 const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
-// La version de Debussy qui tourne, celle de ses paquets (ADR 0015 D4) : les tests ne la codent pas en dur.
+// The version of Debussy that runs, its packages' (ADR 0015 D4): the tests do not hard-code it.
 const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1];
 
 const procs = [];
 let tmp, aside, instance, env, browser, page, errors;
 
 async function until(url, what) {
-  for (let i = 0; i < 600; i++) {   // la première fois, `debussy start` construit la console
-    try { if ((await fetch(url)).ok) return; } catch { /* pas encore */ }
+  for (let i = 0; i < 600; i++) {   // the first time, `debussy start` builds the console
+    try { if ((await fetch(url)).ok) return; } catch { /* not yet */ }
     await new Promise((r) => setTimeout(r, 200));
   }
-  throw new Error(`${what} ne répond pas (${url})`);
+  throw new Error(`${what} does not answer (${url})`);
 }
 
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
-  // Le dossier de travail des sessions est un dépôt (sans commit) : le rail dit son dépôt et sa branche.
+  // The sessions' working folder is a repository (without a commit): the rail says its repository and its
+  // branch.
   execFileSync("git", ["init", "-q", "-b", "e2e-branch"], { cwd: tmp });
   execFileSync("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], { cwd: tmp });
-  // À part : une instance « Démo » (son debussy.toml) et un dépôt de Debussy qui a publié deux versions (ses tags), interrogé par
-  // `update check` à la place du vrai.
+  // Aside: an instance « Démo » (its debussy.toml) and a repository of Debussy that published two versions (its tags), queried
+  // by `update check` in place of the real one.
   aside = mkdtempSync(join(tmpdir(), "debussy-e2e-aside-"));
   instance = join(aside, "demo");
   const upstream = join(aside, "upstream");
   mkdirSync(instance);
   writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
-  // Son board « self », un fichier de l'instance (boards/self.toml) : la passe du moteur l'enregistre au démarrage.
+  // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
     '[board]\nname = "Auto-amélioration"\n[[states]]\nid = "cadrage"\nlabel = "Cadrage"\n[[states]]\nid = "en-revue"\nlabel = "En revue"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
-  for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });   // 99.0.0 : au-dessus de toute version qui tourne
-  // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
+  for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
+  // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
     ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"),
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
   };
   procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
-  await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
-  await until(BASE, "la console");
+  await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
+  await until(BASE, "the console");
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   errors = [];
@@ -66,7 +67,7 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
-  for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // si `debussy stop` n'a pas tout arrêté : Ctrl-C
+  for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // if `debussy stop` did not stop everything: Ctrl-C
   await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
   for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
 });
@@ -88,7 +89,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.locator("#rail").waitFor();
   assert.equal(await page.locator("#rail nav a").count(), 4);   // the Session brick, the Board brick, the Card brick, then the instance
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
-  assert.match(page.url(), /\/sessions$/);   // l'accueil mène à la première brique
+  assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
 

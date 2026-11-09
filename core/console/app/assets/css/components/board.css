@@ -1,20 +1,20 @@
-/* Ce qui n'appartient qu'à la brique Board (layers/board/app/components/board/). Le reste de son aspect vient des composants de base
-   (base.css). Les couleurs viennent des jetons du skin, jamais d'un composant. */
+/* What belongs to the Board brick alone (layers/board/app/components/board/). The rest of its look comes from the base components
+   (base.css). The colours come from the skin's tokens, never from a component. */
 
-/* BoardTable, BoardColumns, BoardRail : un lien vers un board, une carte ou une session. */
+/* BoardTable, BoardColumns, BoardRail: a link to a board, a card or a session. */
 .board-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .board-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .board-states { color: var(--sk-ink2); font-size: 12.5px; }
 .board-description { margin: 14px 0 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
 
-/* La page des boards : les fichiers du dossier qui ne sont pas des boards. */
+/* The boards page: the files of the folder that are no boards. */
 .board-unloaded { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
 .board-unloaded h2, .board-strays h2 { margin: 0 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 
-/* BoardAddCard : poser une carte. */
+/* BoardAddCard: put a card. */
 .board-add { display: flex; gap: 8px; }
 
-/* BoardColumns : les colonnes côte à côte (défilent en largeur au besoin), les états empilés dans leur colonne, les cartes dans leur état. */
+/* BoardColumns: the columns side by side (scrolling sideways when needed), the states stacked in their column, the cards in their state. */
 .board-columns { display: flex; gap: 14px; margin-top: 4px; padding-bottom: 8px; overflow-x: auto; align-items: flex-start; }
 .board-column { display: flex; flex: 0 0 260px; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
 .board-column__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
@@ -33,7 +33,7 @@
 .board-strays { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; max-width: 520px; }
 .board-strays p { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 
-/* BoardDefinition : l'éditeur du fichier, en chasse fixe, et la grammaire repliée dessous. */
+/* BoardDefinition: the file's editor, in a fixed-width font, and the grammar folded below. */
 .board-definition { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
 .board-definition__file { margin: 0; color: var(--sk-ink2); font-size: 13px; overflow-wrap: anywhere; }
 .board-definition__actions { display: flex; gap: 8px; }
@@ -41,7 +41,7 @@
 .board-grammar > summary { cursor: pointer; color: var(--sk-ink2); font-size: 13px; }
 .board-grammar pre { margin: 10px 0 0; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 12px/1.6 var(--sk-font-mono); }
 
-/* BoardRail : les états et leurs règles, le master, les sessions. */
+/* BoardRail: the states and their rules, the master, the sessions. */
 .board-rules { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 18px; font-size: 13px; }
 .board-rules small { display: block; color: var(--sk-ink2); font-size: 12px; }
 .board-master, .board-sessions li { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; }

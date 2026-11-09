@@ -1,5 +1,5 @@
-// L'heure courante pour les durées de ce qui tourne encore : la même au rendu serveur et à l'hydratation (useState la transmet), puis
-// elle avance chaque seconde côté navigateur. À appeler dans une page, à passer en props aux présentateurs.
+// The current time for the durations of what still runs: the same at server rendering and at hydration (useState passes it on), then
+// it moves every second in the browser. Call it in a page, pass it as props to the presenters.
 export function useNow() {
   const now = useState("now", () => Date.now());
   onMounted(() => {

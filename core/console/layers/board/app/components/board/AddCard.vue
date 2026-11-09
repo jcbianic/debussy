@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Poser une carte sur le board : un titre, et elle naît dans son premier état. Présentateur : la page la crée.
+// Put a card on the board: a title, and it is born in its first state. Presenter: the page creates it.
 defineProps<{ busy: boolean }>();
 const title = ref("");
 const emit = defineEmits<{ add: [title: string] }>();

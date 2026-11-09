@@ -1,4 +1,4 @@
-/* La coque : barre latérale + colonne principale ; sous 900 px la barre devient un tiroir. */
+/* The shell: sidebar + main column; under 900 px the sidebar becomes a drawer. */
 .shell { display: grid; grid-template-columns: 304px minmax(0, 1fr); min-height: 100dvh; }
 .shell[data-collapsed] { grid-template-columns: 68px minmax(0, 1fr); }
 .shell__col { display: flex; flex-direction: column; min-width: 0; }

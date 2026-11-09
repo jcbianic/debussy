@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Une étiquette arrondie ; la teinte vient du thème (`data-tone`), pas du composant.
+// A rounded label; the tint comes from the theme (`data-tone`), not from the component.
 defineProps<{ tone?: Tone; outline?: boolean }>();
 </script>
 

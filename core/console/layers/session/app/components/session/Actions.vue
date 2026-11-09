@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Ce qu'on peut faire d'une session : arrêter le run en cours (s'il y en a un), l'archiver (elle reste réveillable). Les actes ne vivent que dans le rail.
+// What can be done with a session: stop the live run (if there is one), archive it (it stays wakeable). The acts live only in the rail.
 import type { SessionView } from "../../utils/sessions";
 
 defineProps<{ session: SessionView; busy: boolean }>();

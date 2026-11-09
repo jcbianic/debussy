@@ -1,5 +1,5 @@
-// Créer une session depuis la console : le formulaire, la fenêtre ouverte ou non, l'envoi. L'owner est le Directeur (la passerelle
-// le dérive). Rend le nom de la session créée, ou null si la passerelle a refusé (l'erreur est dans `failure`).
+// Create a session from the console: the form, the dialog open or not, the sending. The owner is the Director (the gateway derives
+// it). Returns the name of the session created, or null if the gateway refused (the error is in `failure`).
 export function useSessionCreation() {
   const api = useSessionsApi();
   const form = ref(emptyNewSession());

@@ -1,8 +1,8 @@
 <script setup lang="ts" generic="R">
-// Un tableau : des colonnes, une ligne par élément. Chaque cellule se remplit par le slot `cell-<id>` de sa colonne (à défaut, la
-// valeur brute du champ du même nom). `rowAttrs` pose des attributs sur chaque ligne (data-test, un état pour le thème) ; les
-// attributs du composant vont à la <table>. Une colonne qui trie (`sort`) a un en-tête cliquable qui émet `sort`, et montre l'ordre
-// courant (`sort` en prop) ; `selectable` rend les lignes cliquables : un clic émet `select` (un bouton ou un lien d'une cellule arrête le sien).
+// A table: columns, a row per item. Each cell is filled by its column's `cell-<id>` slot (failing that, the raw value of the field of the same
+// name). `rowAttrs` sets attributes on each row (data-test, a state for the theme); the component's attributes go to the <table>. A column that
+// sorts (`sort`) has a clickable header that emits `sort`, and shows the current order (`sort` as a prop); `selectable` makes the rows clickable:
+// a click emits `select` (a button or a link in a cell stops its own).
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
   rows: readonly R[]; columns: readonly TableColumn[]; rowKey: (row: R) => string | number; rowAttrs?: (row: R) => Record<string, unknown>;

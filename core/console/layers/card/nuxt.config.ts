@@ -1,4 +1,4 @@
-// La brique Carte de la console : une couche Nuxt (enregistrée d'elle-même, comme tout dossier de layers/).
-// Ses pages sont les orchestrateurs, ses composants (components/card/) des présentateurs, ses composables les modules profonds qui
-// parlent à la passerelle, utils/cards.ts son modèle pur. Elle ne porte aucun CSS : l'aspect vit dans app/assets/css/ de la coque.
+// The console's Card brick: a Nuxt layer (registered on its own, like every folder of layers/). Its pages are the orchestrators,
+// its components (components/card/) presenters, its composables the deep modules that speak to the gateway, utils/cards.ts its
+// pure model. It carries no CSS: the look lives in the shell's app/assets/css/.
 export default defineNuxtConfig({});

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// La navigation par runs, qui reste simple quel que soit le volume. Jusqu'à FLAT_MAX runs : une bande de segments (numéro, durée, coût).
-// Au-delà : une barre de taille fixe : précédent / suivant, le run courant (« run 14 / 20 ») qui ouvre la liste de tous les runs, et une
-// frise d'un trait par run. Un clic sur un run émet `jump`.
+// The run navigation, which stays simple whatever the volume. Up to FLAT_MAX runs: a strip of segments (number, duration, cost). Beyond:
+// a bar of fixed size: previous / next, the current run (« run 14 / 20 ») which opens the list of every run, and a timeline with a tick
+// per run. A click on a run emits `jump`.
 import type { ChatRun } from "../../utils/chat";
 
 const props = defineProps<{ runs: ChatRun[]; current: number; now: number }>();

@@ -1,5 +1,5 @@
-// L'entrée de la brique Board dans la barre latérale, avec son badge : le nombre de boards. Elle lit la liste sans recherche (useBoardList,
-// même clé que la page quand rien n'est cherché) et la garde fraîche sur toutes les pages, puisque le layout l'appelle.
+// The Board brick's entry in the sidebar, with its badge: the number of boards. It reads the list without a search (useBoardList, the same
+// key as the page when nothing is searched) and keeps it fresh on every page, since the layout calls it.
 export function useBoardNav(): ComputedRef<NavItem> {
   const { total } = useBoardList();
   return computed(() => ({ id: "boards", to: "/boards", match: "/boards", label: "Boards", icon: "i-lucide-kanban", hint: `${total.value} board(s)`, badge: total.value }));

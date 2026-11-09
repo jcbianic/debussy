@@ -12,8 +12,8 @@ const msg = (o: Partial<TreeMessage> & { id: number; sender: string; session: st
   sender_name: o.sender, sender_run: null, run: 1, state: "delivered", delivered_at: o.at, link: null, ...o,
 });
 
-// lead (Directeur) -> impl-a -> rev ; lead -> impl-b ; une sœur parle, le Directeur parle à lead, un inconnu parle à lead. Les liens sont
-// ceux que la brique ferait (core/domain/debussy/session/tree.py) : la console ne les refait pas.
+// lead (Director) -> impl-a -> rev; lead -> impl-b; a sister speaks, the Director speaks to lead, a stranger speaks to lead. The links
+// are those the brick would make (core/domain/debussy/session/tree.py): the console does not make them again.
 const tree: Tree = {
   root: "lead", focus: "rev", partial: false,
   sessions: [

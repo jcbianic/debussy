@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Les cartes en tableau : numéro, titre (qui mène à la carte), état, board, création.
+// The cards as a table: number, title (which leads to the card), state, board, creation.
 import type { CardView } from "../../utils/cards";
 
 defineProps<{ cards: CardView[] }>();

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Écrire et envoyer : une zone de texte, l'erreur du dernier envoi, le bouton. Les attributs du composant vont à la zone de texte.
+// Write and send: a text area, the last send's error, the button. The component's attributes go to the text area.
 defineOptions({ inheritAttrs: false });
 withDefaults(defineProps<{ placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; rows?: number }>(),
   { placeholder: "", busy: false, failure: "", label: "Envoyer", icon: "i-lucide-send", rows: 3 });

@@ -1,9 +1,8 @@
 <script setup lang="ts">
-// Le rail d'une session, tout en haut de la page : les actes (arrêter le run, archiver), puis des sections qui se replient (et « Tout replier »
-// les replie d'un coup) : l'environnement (dépôt, branche, worktree, modèle : celui que Claude Code a servi dès qu'il l'a annoncé, sinon
-// l'alias demandé), le contexte (son remplissage), les métriques, les permissions,
-// les skills, le résultat, les modifications (en diff), les connecteurs. Une section dont la passerelle n'a rien à dire n'est pas là ;
-// ce que les runs ont fait vient de la trace (`trace`, null tant qu'elle n'est pas lue).
+// A session's rail, at the very top of the page: the acts (stop the run, archive), then sections that fold (and « Tout replier » folds them at
+// once): the environment (repository, branch, worktree, model: the one Claude Code served as soon as it announced it, otherwise the alias asked
+// for), the context (how full it is), the metrics, the permissions, the skills, the result, the changes (as a diff), the connectors. A section
+// the gateway has nothing to say about is not there; what the runs did comes from the trace (`trace`, null until it is read).
 import type { Chat } from "../../utils/chat";
 import type { Detail, Trace } from "../../utils/sessions";
 

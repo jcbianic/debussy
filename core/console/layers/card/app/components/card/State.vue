@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// L'état d'une carte : un mot que la console montre tel quel, sans teinte, puisque le core ne lui donne pas de sens. « sans état » s'il
-// n'y en a pas encore.
+// A card's state: a word the console shows as it is, without a tint, since the core gives it no meaning. « sans état » when it has none
+// yet.
 defineProps<{ state: string }>();
 </script>
 

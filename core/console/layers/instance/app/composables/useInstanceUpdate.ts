@@ -1,6 +1,6 @@
-// Les mises à jour de Debussy, telles que la passerelle les connaît : lues dès l'ouverture de la console et relues toutes les 5 min,
-// partagées sous la clé "instance-update" (la pastille de l'en-tête, l'entrée de navigation et la page Instance les lisent toutes
-// trois, un seul minuteur), et une vérification maintenant, à la demande du Directeur. Un dépôt injoignable ne montre rien.
+// Debussy's updates, as the gateway knows them: read as soon as the console opens and read again every 5 min, shared under the key
+// "instance-update" (the header's pill, the navigation entry and the Instance page all three read them, one timer), and a check now,
+// when the Director asks. An unreachable repository shows nothing.
 export function useInstanceUpdate() {
   const api = useInstanceApi();
   const { data: update, refresh } = useAsyncData("instance-update", () => api.update().catch(() => null), { default: () => null });
