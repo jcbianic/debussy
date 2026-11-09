@@ -553,6 +553,13 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     plain = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
     assert "un questionnaire" not in m.orchestration("b", plain, plain.cards.types[0])
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
+
+
+def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_address():
+    d = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'))
+    t = d.cards.types[0]
+    assert [(a.id, a.form) for a in t.artifacts] == [("pr", "link")]
+    assert "`pr` La PR (un lien : `--url`, pas `--file`)" in m.orchestration("b", d, t)
     assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
 
 
