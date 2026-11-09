@@ -20,6 +20,12 @@ export default withNuxt(
     rules: { "debussy/layer-boundary": "error" },
   },
   {
+    name: "debussy/layer-calls",
+    files: ["layers/**/*.{ts,vue}"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/layer-calls": "error" },
+  },
+  {
     name: "debussy/session-link",
     files: ["app/**/*.{ts,vue}", "layers/**/*.{ts,vue}"],
     ignores: [SESSION_PATH_HOME, "**/*.test.ts"],

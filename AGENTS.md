@@ -71,7 +71,9 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   whole width, its header, and its rail, a column on a wide screen (its button folds it into a gutter that keeps that button and
   an icon per section, and unfolds it; remembered for every page) and under 1100 px a panel opened from the header; the page wires none of it (ESLint holds it). A rail is made of `BaseFold` sections, each with its `icon` (`nuxt typecheck`
   holds it): a section declares itself to the rail it is drawn in, and the gutter shows it. A layer's composables and utils are auto-imported into every layer: name them after their brick
-  (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it). ESLint holds the rest (`core/console/lint/debussy.mjs`, each rule proven in `lint/rules.test.mjs`).
+  (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it). A layer calls no other layer's composable
+  or component, which Nuxt would let through without an `import` (ESLint's `debussy/layer-calls` holds it); the session layer's components
+  (`<SessionLink>`) are the exception, any layer may draw them. ESLint holds the rest (`core/console/lint/debussy.mjs`, each rule proven in `lint/rules.test.mjs`).
 - **One keymap** (ADR 0031). The layout binds the console's keyboard once; a brick binds no key (ESLint's `debussy/one-keymap` holds it):
   its sidebar entry carries its default shortcut (`NavItem.keys`), and a page declares its commands in its meta
   (`definePageMeta({ commands })`: an id, a label, its default keys) and gives them their acts while it is shown (`useCommands`). The
