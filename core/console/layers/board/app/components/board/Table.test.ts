@@ -4,10 +4,10 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardView } from "../../utils/boards.ts";
 import Table from "./Table.vue";
 
-const board = (id: string, name: string): BoardView => ({
+const board = (id: string, name: string, problem = ""): BoardView => ({
   id, name, description: "", created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director", requester_name: "director", start: "todo",
-  states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "" }, { id: "done", label: "Fait", start: false, sources: ["todo"], when: "" }],
-  columns: [], types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true,
+  states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "" }, { id: "done", label: "Fait", start: false, sources: ["todo"], when: "" }],
+  columns: [], types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, problem,
 });
 
 test("a board's row shows its states in order, its id links to its configuration, and a click on the row selects it", async () => {
@@ -17,4 +17,12 @@ test("a board's row shows its states in order, its id links to its configuration
   assert.match(first!.textContent!, /Le flux\s*À faire → Fait/);
   (second!.querySelector(".board-states") as HTMLElement).click();
   assert.deepEqual(emitted.select, [["self"]]);
+});
+
+test("a board whose definition no longer reads keeps its row, which says so and still leads to its configuration", async () => {
+  const { findAll, emitted } = await mount(Table, { boards: [board("vieux", "Vieux", "decisions : se déclare dans un type de carte")] });
+  const [row] = findAll("[data-test=board-row]");
+  assert.equal(row!.querySelector("[data-test=board-unreadable]")!.textContent, "définition illisible");
+  (row!.querySelector(".board-states") as HTMLElement).click();
+  assert.deepEqual(emitted.select, [["vieux"]]);
 });

@@ -117,6 +117,18 @@ def test_tell_starts_then_resumes_the_master(world, monkeypatch, tmp_path):
     assert board(world, monkeypatch, "tell", "--id", "b").exit_code == 2  # nothing to say
 
 
+def test_a_board_whose_definition_no_longer_reads_says_why_and_its_cards_are_refused(world, monkeypatch):
+    world.define("flux", FLOW)
+    world.outdate("flux", FLOW + "[orchestrator]\n")  # ADR 0021's board-wide orchestrator, a card type's since
+    shown = board(world, monkeypatch, "show", "--id", "flux").output
+    assert "unreadable: its active definition no longer reads (orchestrator : se déclare dans un type de carte" in shown
+    assert "states" not in shown and "master: none yet" in shown
+    assert "flux                  unreadable  Flux" in board(world, monkeypatch, "list").output
+    r = run.invoke(debussy.app, ["card", "create", "--title", "T", "--board", "flux"])
+    assert r.exit_code == 3 and "UNREADABLE" in r.output
+    assert board(world, monkeypatch, "tell", "--id", "flux", "répare-le").output.strip() == "started master-flux run 1"
+
+
 def test_a_boards_repository_and_its_clone(world, monkeypatch, tmp_path):
     r = board(world, monkeypatch, "create", "--id", "site", "--repository", "acme/site", "--clone", str(tmp_path / "site"))
     assert r.exit_code == 0 and 'repository = "acme/site"' in world.sessions.get("author-site").messages[0].body

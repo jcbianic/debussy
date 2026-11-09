@@ -6,11 +6,11 @@ import Rail from "./Rail.vue";
 
 const session = (id: string, name: string, archived = false) =>
   ({ id, name, status: "done", role: "", archived } as unknown as BoardDetail["sessions"][number]);
-const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"]): BoardDetail => ({
+const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"], problem = ""): BoardDetail => ({
   board: {
-    id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: "todo",
-    states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "" }], columns: [], types: [],
-    master: { model: "", instructions: "" }, repository: "", product: false,
+    id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: problem ? "" : "todo",
+    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "" }], columns: [], types: [],
+    master: { model: "", instructions: "" }, repository: "", product: false, problem,
   },
   definition: "", clone: { path: "", present: false, designated: false }, master, sessions,
 });
@@ -30,4 +30,20 @@ test("without a master, the first message starts it", async () => {
   const { find } = await mount(Rail, { detail: detail(null, []), busy: false, failure: "", message: "" });
   assert.match(find(".board-none")!.textContent!, /premier message le démarre/);
   assert.equal(find("[data-test=board-sessions]"), null);
+});
+
+test("a board's rail shows its states, and its master is told from it", async () => {
+  const { find, emitted } = await mount(Rail, { detail: detail(null, []), busy: false, failure: "", message: "Où en est-on ?" });
+  assert.match(find("[data-test=board-rules]")!.textContent!, /À faire\s*todo/);
+  assert.equal(find("[data-test=board-rules-unreadable]"), null);
+  assert.equal(find("[data-test=board-tell]")!.getAttribute("placeholder"), "Où en est le board ?");
+  find("[data-test=board-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.tell, [[]]);
+});
+
+test("a board whose definition no longer reads has no state to show, and its master is asked to help repair it", async () => {
+  const { find } = await mount(Rail, { detail: detail(null, [], "decisions : se déclare dans un type de carte"), busy: false, failure: "", message: "" });
+  assert.equal(find("[data-test=board-rules]"), null);
+  assert.equal(find("[data-test=board-rules-unreadable]")!.textContent, "Aucun : sa définition ne se lit plus.");
+  assert.equal(find("[data-test=board-tell]")!.getAttribute("placeholder"), "Aide-moi à réparer sa définition.");
 });

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The rail of a board, beside its cards and on its configuration: its facts, its states (whence one enters them, what it takes to
-// enter them), and the sessions that configure it: its master, the session it owns to watch over it, spoken to from here (the first
-// message starts it), then the other sessions it owns (its author, which wrote its file).
+// enter them; none while its definition no longer reads), and the sessions that configure it: its master, the session it owns to
+// watch over it, spoken to from here (the first message starts it; it helps repair a definition that no longer reads), then the other
+// sessions it owns (its author, which wrote its file).
 import type { BoardDetail } from "../../utils/boards";
 
 const props = defineProps<{ detail: BoardDetail; busy: boolean; failure: string }>();
@@ -20,7 +21,8 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
 <template>
   <BaseFold title="Board" icon="i-lucide-kanban"><BaseFacts :facts="facts" data-test="board-facts" /></BaseFold>
   <BaseFold title="États" icon="i-lucide-columns-3" :count="board.states.length">
-    <ol class="board-rules" data-test="board-rules">
+    <p v-if="board.problem" class="board-none" data-test="board-rules-unreadable">Aucun : sa définition ne se lit plus.</p>
+    <ol v-else class="board-rules" data-test="board-rules">
       <li v-for="s in board.states" :key="s.id">
         <b>{{ s.label }}</b> <code>{{ s.id }}</code>
         <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}{{ s.when ? ` · il faut ${s.when}` : "" }}</small>
@@ -33,7 +35,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
       <BasePill>{{ detail.master.status }}</BasePill>
     </p>
     <p v-else class="board-none">Pas encore de master : le premier message le démarre (owner <code>board:{{ board.id }}</code>).</p>
-    <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire au master" placeholder="Où en est le board ?" data-test="board-tell" @submit="$emit('tell')" />
+    <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire au master" :placeholder="board.problem ? 'Aide-moi à réparer sa définition.' : 'Où en est le board ?'" data-test="board-tell" @submit="$emit('tell')" />
   </BaseFold>
   <BaseFold v-if="others.length" title="Sessions" icon="i-lucide-radar" :count="others.length">
     <ul class="board-sessions" data-test="board-sessions">

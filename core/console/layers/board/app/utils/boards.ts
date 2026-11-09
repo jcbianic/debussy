@@ -65,13 +65,19 @@ export function boardPipeline(cards: BoardCards): PipelineSegment[] {
 }
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id). A board whose
- * cards are read (`cards`, by board id) shows how many, and how they are spread. */
+ * cards are read (`cards`, by board id) shows how many, and how they are spread; one whose definition no longer reads says so. */
 export const boardNavItems = (boards: readonly BoardView[], cards: Readonly<Record<string, BoardCards>> = {}): NavItem[] =>
   boards.map((b) => {
     const read = cards[b.id];
-    return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban",
-      hint: read ? `${read.total} carte(s)` : `board ${b.id}`, ...(read && { pipeline: boardPipeline(read) }) };
+    const hint = read ? `${read.total} carte(s)` : b.problem ? "définition illisible" : `board ${b.id}`;
+    return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban", hint,
+      ...(read && { pipeline: boardPipeline(read) }) };
   });
+
+/** Why a board's definition no longer reads (Debussy's grammar changed since it was adopted), as the brick says it, and what to do:
+ * its cards wait for its file to be repaired, which its master helps with. Empty: it reads. */
+export const boardUnreadableText = (b: Pick<BoardView, "problem">): string =>
+  b.problem ? `Sa définition ne se lit plus (${b.problem}). Ses cartes attendent qu'elle soit réparée : corrigez son fichier, ou demandez à son master (panneau Board) de vous y aider.` : "";
 
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
 export interface NewBoardCard { title: string; brief: string; type: string }
@@ -101,7 +107,7 @@ export function boardSources(s: BoardState): string {
 /** The board's file beside its active definition, in words. */
 export function boardFileText(f: BoardFile): string {
   switch (f.status) {
-    case "same": return "à jour : la définition active est celle du fichier";
+    case "same": return f.problem ? "la définition active, qui ne se lit plus : à réparer" : "à jour : la définition active est celle du fichier";
     case "changed": return "modifié à la main : la prochaine passe du moteur l'adopte";
     case "invalid": return "invalide : le board reste sur sa dernière définition valide";
     case "missing": return "absent : le board garde sa dernière définition";
