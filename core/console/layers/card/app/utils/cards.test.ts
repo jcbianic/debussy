@@ -58,7 +58,7 @@ test("the list shows the cards not archived, or the archived ones alone, as the 
 
 const line = (id: number, at: string, more: Partial<CardLine> = {}): CardLine => ({
   id, at, actor: "director", actor_name: "director", kind: "state", text: "x", card: 1, card_title: "T", board: "", state: "x",
-  state_label: "x", artifact: "", label: "", decision: "", option: "", green: false, note: "", ...more,
+  state_label: "x", artifact: "", label: "", decision: "", option: "", green: false, note: "", to: 0, ...more,
 });
 
 test("a journal is read by day, the newest day and the newest line first", () => {

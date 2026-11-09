@@ -249,6 +249,61 @@ def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli
     assert cli("card", "write", "--id", "2", "--kind", "question", "Moi ?").exit_code == 3  # a session's kind
 
 
+QA = """
+[board]
+name = "QA"
+[[states]]
+id = "todo"
+[[types]]
+id = "idea"
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
+[types.orchestrator]
+instructions = "Pose tes questions."
+"""
+
+
+def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
+    world.define("qa", QA)
+    cli("card", "create", "--title", "T", "--board", "qa")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    assert (
+        cli("card", "write", "--id", "1", "--kind", "question", "Une", "page", "?", env=orchestrator).output.strip() == "written 3 question"
+    )
+    shown = cli("card", "show", "--id", "1").output
+    assert "activity awaits since 2026-" in shown
+    assert "waits for an answer to the line 3 « Question au Directeur » from the Director: Une page ?" in shown
+    assert "its journal takes (card write): question (by session), answer (by director, answers question)" in shown
+    r = cli("card", "write", "--id", "1", "--kind", "answer", "--to", "3", "Une seule.")
+    assert r.exit_code == 0 and r.output.strip() == "written 4 answer  told to the orchestrator (queued)"
+    shown = cli("card", "show", "--id", "1").output
+    assert "waits for an answer" not in shown and "activity running since" in shown
+    assert "answer   Réponse du Directeur: Une seule.  (answers line 3)" in shown
+    assert "Une seule.  (answers line 3)" in cli("card", "journal", "--id", "1").output
+
+
+def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
+    world.define("qa", QA)
+    cli("card", "create", "--title", "T", "--board", "qa")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    cli("card", "write", "--id", "1", "--kind", "question", "Une page ?", env=orchestrator)
+    answer = ("card", "write", "--id", "1", "--kind", "answer", "Une seule.")
+    assert cli(*answer).exit_code == 2  # it names no line
+    assert cli("card", "write", "--id", "1", "--kind", "question", "--to", "3", "Et ?", env=orchestrator).exit_code == 2  # answers nothing
+    assert cli(*answer, "--to", "99").exit_code == 1  # no such line
+    assert cli(*answer, "--to", "1").exit_code == 2  # a line, but not a question
+    assert cli(*answer, "--to", "-1").exit_code == 2  # not a place
+    assert cli(*answer, "--to", "3").exit_code == 0
+    assert cli(*answer, "--to", "3").exit_code == 3  # one answer to a line
+
+
 def test_journal_reads_a_card_a_board_a_state_or_every_card(world, cli):
     world.add_board("self", "draft", "on-hold")
     cli("card", "create", "--title", "Le tableau", "--board", "self")
