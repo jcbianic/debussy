@@ -147,12 +147,25 @@ def test_a_card_created_during_the_pause_stays_and_the_first_message_starts_its_
     assert auto.cards.tell(c, "Et ensuite ?").name == "card-1"  # the same session, from then on
 
 
-def test_a_session_of_another_owner_under_the_orchestrators_name_is_refused(auto):
+def test_a_session_of_another_owner_under_the_orchestrators_name_does_not_block_it(auto):
     auto.paused = True
     c = new(auto)
     auto.paused = False
     auto.sessions.tell(Tell(name="card-1", text="x", start=Start()))
-    assert kind_of(lambda: auto.cards.tell(c, "Commence.")) == (Kind.REFUSED, "EXISTS")
+    told = auto.cards.tell(c, "Commence.")
+    assert told.outcome == "started" and told.name != "card-1"  # started under a name the brick chose
+    d = auto.cards.get(c)
+    assert d.orchestrator is not None and d.orchestrator.name == told.name and d.orchestrator.owner == "card:1"
+    assert [m.body for m in auto.sessions.get("card-1").messages] == ["x"]  # the squatter was not told
+
+
+def test_two_messages_in_a_row_start_one_orchestrator(auto):
+    auto.paused = True
+    c = new(auto)
+    auto.paused = False
+    first, second = auto.cards.tell(c, "un"), auto.cards.tell(c, "deux")
+    assert (first.outcome, second.outcome, second.name) == ("started", "queued", "card-1")
+    assert auto.sessions.list(owner="card:1", archived=None).total == 1
 
 
 # ---- artifacts
