@@ -17,7 +17,10 @@ const drawer = useNavDrawer();
 const aside = useAsideDrawer();
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { quota } = useAccountQuota({ look: true });   // the header's card: the account's quota, read again by the probe when it is stale
-const { about, update } = useInstance();   // the header's pill (Debussy behind, which the gateway saw on its own) and the brand
+// The header's pill, on every page: which Debussy runs and whether it lags (the gateway checks on its own), its check and its update;
+// and the brand.
+const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
+const now = useNow();
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${title}` : title ?? "") });
 </script>
@@ -40,7 +43,8 @@ useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${titl
         <template #tools>
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" />
-          <InstanceUpdatePill :update="update" />
+          <InstanceUpdatePill :about="about ?? null" :update="update" :now="now" :checking="checking" :check-error="failure" :applying="applying"
+                              :apply-error="applyFailure" @check="check" @apply="apply" />
         </template>
       </AppHeader>
       <main id="main" class="shell__main"><slot /></main>

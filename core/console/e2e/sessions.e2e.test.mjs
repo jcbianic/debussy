@@ -17,6 +17,8 @@ const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 // The version of Debussy that runs, its packages' (ADR 0015 D4): the tests do not hard-code it.
 const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1];
+// The e2e runs Debussy from its checkout: the console says its version and its commit.
+const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()}`;
 
 const procs = [];
 let tmp, aside, instance, env, browser, page, errors;
@@ -581,12 +583,19 @@ test("the table is paged by the gateway, and the page, the search and the size l
   await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
 });
 
-test("the header says at once that a newer Debussy is published, and leads to the instance's page", async () => {
-  await page.goto(BASE);   // nobody checked: the gateway did, on its own, at start
+test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", async () => {
+  await page.goto(`${BASE}/cards`);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
   await pill.waitFor();
-  assert.match(await pill.innerText(), /Debussy 99\.0\.0 disponible/);
+  assert.equal(await pill.getAttribute("aria-label"), `Debussy ${RUNNING} : Debussy 99.0.0 disponible`);
+  assert.equal(await pill.getAttribute("data-tone"), "warn");
   await pill.click();
+  const pop = page.locator("[data-test=update-pop]");
+  assert.match(await pop.locator("[data-test=update-verdict]").innerText(), /1 version en retard : 99\.0\.0\./);
+  await pop.locator("[data-test=check]").click();
+  await pop.locator(".instance-pop__hint", { hasText: "Vérifié à l'instant" }).waitFor();
+  assert.ok(await pop.locator("[data-test=apply]").isVisible());   // from a checkout, the console may update it; not clicked: it would pull
+  await pop.locator("[data-test=update-pop-link]").click();
   await page.waitForURL(/\/instance$/);
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);   // already known there too
 });
@@ -597,7 +606,7 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   await page.waitForURL(/\/instance$/);
   const identity = await page.locator("[data-test=identity]").innerText();
   assert.match(identity, /instance 0\.3\.0[\s\S]*acme\/demo[\s\S]*Debussy/);
-  assert.ok(identity.includes(`Debussy ${VERSION} · checkout`));   // the e2e runs Debussy from its checkout
+  assert.ok(identity.includes(`Debussy ${RUNNING} · checkout`));   // the e2e runs Debussy from its checkout
   assert.equal(await page.locator("[data-test=product]").getAttribute("href"), "https://github.com/acme/demo");
   assert.match(await page.locator("[data-test=definition]").innerText(), /appliquée[\s\S]*Nom\s+Démo[\s\S]*Product\s+acme\/demo/);
   // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet.
