@@ -22,3 +22,19 @@ test("no tag, no chip", async () => {
   const { find } = await mount(RailLink, { item: { ...item, tag: undefined }, path: "/", collapsed: false });
   assert.equal(find("[data-test=nav-instance-tag]"), null);
 });
+
+test("a pipeline is a bar of segments as wide as their cards, said in words; folded, no bar", async () => {
+  const pipeline = [{ id: "a", label: "Cadrage", n: 2, progress: 0 }, { id: "b", label: "Build", n: 0, progress: 50 }, { id: "c", label: "Fin", n: 1, progress: 100 }];
+  const { find, findAll, set } = await mount(RailLink, { item: { ...item, pipeline }, path: "/", collapsed: false });
+  const bar = find("[data-test=nav-instance-pipeline]")!;
+  assert.equal(bar.getAttribute("aria-label"), "Cartes par état : Cadrage 2, Build 0, Fin 1");
+  assert.equal(findAll("[data-test=nav-instance-pipeline] i").length, 3);
+  assert.equal(findAll("[data-test=nav-instance-pipeline] i[data-empty]").length, 1);
+  await set({ collapsed: true });
+  assert.equal(find("[data-test=nav-instance-pipeline]"), null);
+});
+
+test("no pipeline, no bar", async () => {
+  const { find } = await mount(RailLink, { item, path: "/", collapsed: false });
+  assert.equal(find("[data-test=nav-instance-pipeline]"), null);
+});
