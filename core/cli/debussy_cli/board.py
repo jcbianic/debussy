@@ -1,8 +1,9 @@
 """board: the noun of the Board brick. Each verb parses its options, calls `Boards`, prints the view.
 
-    debussy board create --id ID [--name N] [--brief B | --brief-file F] [--json]
+    debussy board create --id ID [--name N] [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
         a new board asked for, in an instance only: its author session starts in the instance's repository, writes
-        `boards/<id>.toml` from the brief, checks it and commits it; the pass then registers the board. Prints
+        `boards/<id>.toml` from the brief, checks it and commits it; the pass then registers the board. Its repository is the
+        instance's Product unless --repository names another; --clone designates the path of its clone. Prints
         `création de <id> : <outcome> <session> run <n>`
     debussy board check --file F [--json]
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
@@ -16,6 +17,10 @@
         its place, and nothing changes
     debussy board tell --id ID (--prompt-file F | TEXT…)
         say TEXT to the board's master, the session the board owns (`board:<id>`, role board-master); the first message starts it
+    debussy board designate --id ID [--path PATH] [--json]
+        the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
+    debussy board clone --id ID [--json]
+        the board's clone made where it belongs, if no git clone is there: `git clone` of its repository (exit 3 when git fails)
     debussy board sync
         the engine's pass over the boards' folder: a new valid file is registered, a valid edited one adopted
 
@@ -29,13 +34,13 @@ from typing import Annotated
 
 import typer
 
-from debussy.board import BoardDetail, BoardListing, Boards, BoardView, NewBoard, StateView
+from debussy.board import BoardDetail, BoardListing, Boards, BoardView, CloneView, NewBoard, StateView
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(
-    help="Boards : en demander un, vérifier une définition, lire, lister, modifier, parler à son master.", no_args_is_help=True
+    help="Boards : en demander un, vérifier une définition, lire, lister, modifier, parler à son master, son clone.", no_args_is_help=True
 )
 
 Id = Annotated[str, typer.Option("--id", help="Un board : son id, le nom de son fichier.")]
@@ -58,7 +63,14 @@ def board_text(b: BoardView) -> str:
         lines += [f"colonne {c.id} « {c.label} » : {', '.join(c.states)}" for c in b.columns]
     if b.artifacts:
         lines.append("artefacts : " + ", ".join(a.id for a in b.artifacts))
+    lines.append(f"dépôt {b.repository or 'aucun'}" + (" (le Product de l'instance)" if b.product else ""))
     return "\n".join(lines)
+
+
+def clone_text(c: CloneView) -> str:
+    if not c.path:
+        return "clone : nulle part (pas d'instance, pas de chemin désigné)"
+    return f"clone {c.path} ({'désigné' if c.designated else 'celui de Debussy'}) : {'cloné' if c.present else 'pas encore cloné'}"
 
 
 @app.command()
@@ -68,10 +80,13 @@ def create(
     name: Annotated[str, typer.Option(help="Son nom (par défaut : l'id).")] = "",
     brief: Annotated[str, typer.Option(help="À quoi sert le board : ses états, ce qu'il faut pour y entrer…")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Lire le brief dans ce fichier.")] = None,
+    repository: Annotated[str, typer.Option(help="Le dépôt que ses cartes font avancer, owner/name (par défaut : le Product).")] = "",
+    clone: Annotated[str, typer.Option(help="Le chemin de son clone, absolu (par défaut : celui de Debussy, dans le runtime).")] = "",
     as_json: Json = False,
 ) -> None:
     """Demander un board : une session écrit son fichier dans le dépôt de l'instance."""
-    req = NewBoard.model_validate({"id": id, "name": name, "brief": _read(brief_file) if brief_file else brief})
+    brief = _read(brief_file) if brief_file else brief
+    req = NewBoard.model_validate({"id": id, "name": name, "brief": brief, "repository": repository, "clone": clone})
     debussy = wiring.debussy()
     told = debussy.boards.create(req, caller_of(debussy))
     output(told, as_json, lambda t: f"création de {req.id.strip()} : {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
@@ -98,7 +113,8 @@ def show(
     def text(d: BoardDetail) -> str:
         if definition:
             return d.definition.rstrip()
-        lines = [board_text(d.board), f"fichier {d.file.path} : {d.file.status}" + (f" ({d.file.problem})" if d.file.problem else "")]
+        lines = [board_text(d.board), clone_text(d.clone)]
+        lines.append(f"fichier {d.file.path} : {d.file.status}" + (f" ({d.file.problem})" if d.file.problem else ""))
         lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master : pas encore (debussy board tell)")
         return "\n".join(lines)
 
@@ -149,6 +165,26 @@ def tell(
     debussy = wiring.debussy()
     told = debussy.boards.tell(_needed(id), body, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@app.command()
+@guarded
+def designate(
+    id: Id = "",
+    path: Annotated[str, typer.Option(help="Le chemin de son clone, absolu (sans : celui de Debussy, dans le runtime).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Désigner le chemin du clone d'un board sur cette machine."""
+    debussy = wiring.debussy()
+    output(debussy.boards.designate(_needed(id), path, caller_of(debussy)), as_json, clone_text)
+
+
+@app.command("clone")
+@guarded
+def clone_(id: Id = "", as_json: Json = False) -> None:
+    """Faire le clone d'un board là où il doit être, s'il n'y est pas."""
+    debussy = wiring.debussy()
+    output(debussy.boards.clone(_needed(id), caller_of(debussy)), as_json, clone_text)
 
 
 @app.command()

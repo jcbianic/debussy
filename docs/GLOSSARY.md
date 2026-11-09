@@ -202,11 +202,18 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 **Board**:
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
-are grouped in **columns**, the types of artifact its cards carry, and its **master**. A card sits on one board, fixed when it is
-created, and enters only a state its board admits. An instance is a collection
+are grouped in **columns**, the types of artifact its cards carry, and its **master**. A board has a **repository**, the one its
+cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
+one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
+
+**Clone**:
+A git copy of a board's repository on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a path
+of that machine, kept in the ledger, not in the board's file), or made by Debussy in the instance's runtime (`<runtime>/clones/<id>`).
+French: *clone*.
+_Avoid_: Checkout, workspace (a session's), worktree
 
 **Definition**:
 The text of a board's file, read whole and checked whole: a mistake is refused with its place. The ledger keeps the board's **active
