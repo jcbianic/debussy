@@ -85,7 +85,11 @@ after(async () => {
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
 /** Wait for the page of the session named `name`: its link follows its id, never its name (sessionPath), and it is read by its name. */
 async function atSession(name) {
-  const { session } = await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions/${name}`)).json();
+  let session;
+  for (let i = 0; i < 100 && !session; i++) {   // the session may be started a moment after the click that asks for it
+    session = (await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions/${name}`)).json()).session;
+    if (!session) await new Promise((r) => setTimeout(r, 100));
+  }
   await page.waitForURL(`**/sessions/${session.id}`);
   return session.id;
 }

@@ -30,7 +30,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import Field
 
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
@@ -40,6 +40,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title
+from debussy.kernel.views import View
 from debussy.session import Sessions, SessionView, Start, Tell, Told
 
 ROLE = "instance"
@@ -47,19 +48,21 @@ NAME = "instance"  # the name its session is given, when no other session holds 
 SHOWN = 50  # the instance's sessions a state lists, newest first
 
 
-class UpkeepState(BaseModel):
-    sessions: list[SessionView] = []  # the instance's sessions not archived, newest first
+class UpkeepState(View):
+    sessions: list[SessionView] = Field(default_factory=list)  # the instance's sessions not archived, newest first
     defined: Instance | None = None  # the definition as its file says it now; None: no instance, or a file that does not read
     problem: str = ""  # why the file does not read
     changed: bool = False  # the file says something else than the definition Debussy runs with: a restart applies it
-    changes: list[Change] = []  # the fields that differ
-    phase: Phase = Phase()  # where the restart and update cycle is (asked, going, done, failed), and how the last one went
+    changes: list[Change] = Field(default_factory=list)  # the fields that differ
+    phase: Phase = Field(
+        default_factory=Phase
+    )  # where the restart and update cycle is (asked, going, done, failed), and how the last one went
     paused: bool = False  # <runtime>/PAUSE: nothing new starts
     product: ProductCheck | None = None  # the Product's last check (`Keeper.product`)
-    attention: list[Attention] = []  # what waits for the Director, the most pressing first (`Keeper.state`)
+    attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
 
 
-class Restart(BaseModel):
+class Restart(View):
     asked_at: str
 
 

@@ -19,9 +19,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel
-
 from debussy.kernel.instance import FILE, Instance
+from debussy.kernel.views import View
 
 if TYPE_CHECKING:
     from debussy.instance.cycle import Phase
@@ -34,13 +33,13 @@ FIELDS = ("id", "name", "version", "icon", "product", "dev")  # what a person wr
 Act = Literal["", "restart", "update", "start", "open", "check"]
 
 
-class Change(BaseModel):
+class Change(View):
     field: str
     running: str | None  # the value Debussy runs with; None: not set
     defined: str | None  # the value the file says now
 
 
-class Attention(BaseModel):
+class Attention(View):
     kind: Literal["unreadable", "not_restarted", "session_failed", "paused", "unreachable", "no_product", "behind", "changed", "no_session"]
     tone: Literal["bad", "warn", "info"]
     text: str

@@ -26,6 +26,7 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from debussy.kernel.clock import now
+from debussy.kernel.views import View
 
 Kind = Literal["restart", "update"]
 RESTART = "RESTART"  # in the instance's state: a restart asked
@@ -33,7 +34,7 @@ UPDATE = "UPDATE"  # in the instance's state: an update asked
 RESTARTED = "RESTARTED"  # in the instance's state: how the cycle taken goes, written as it goes
 
 
-class Phase(BaseModel):
+class Phase(View):
     """Where the cycle is, with the kind of restart or update it is about (None: nothing yet) and when."""
 
     state: Literal["nothing", "asked", "going", "done", "failed"] = "nothing"
