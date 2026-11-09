@@ -508,3 +508,47 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     assert "un questionnaire" not in m.orchestration("b", plain, plain.types[0])
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
     assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
+
+
+# ---- end states and the activity (ADR 0023)
+
+
+def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
+    d = m.parse(
+        minimal(
+            '[activity]\nfirst = "failed"\nlate = 60\n',
+            states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n[[states]]\nid = "closed"\nend = true\n',
+        )
+    )
+    assert [s.end for s in d.states] == [False, True, True]
+    assert d.activity == m.Activity(first=m.FAILED, late=60)
+    assert m.parse(minimal()).activity == m.Activity(m.AWAITS, 0) and not m.parse(minimal()).states[0].end  # no threshold: never late
+    assert [s.id for s in m.parse(m.starter("B")).states if s.end] == ["done"]
+
+
+@pytest.mark.parametrize(
+    ("text", "where"),
+    [
+        (minimal(states='[[states]]\nid = "a"\nend = "yes"\n'), "states[0].end : true ou false"),
+        ('activity = "x"\n' + minimal(), "activity : une table est attendue"),
+        (minimal("[activity]\nshow = true\n"), "activity.show : clé inconnue"),
+        (minimal('[activity]\nfirst = "running"\n'), "activity.first : awaits ou failed, pas 'running'"),
+        (minimal("[activity]\nlate = 0\n"), "activity.late : des minutes, de 1 à 10080"),
+        (minimal("[activity]\nlate = 10081\n"), "activity.late : des minutes"),
+        (minimal('[activity]\nlate = "1h"\n'), "activity.late : des minutes"),
+        (minimal("[activity]\nlate = true\n"), "activity.late : des minutes"),
+    ],
+)
+def test_an_activity_out_of_the_grammar_is_refused_with_its_place(text, where):
+    assert where in refused(text)
+
+
+def test_the_orchestrator_is_told_which_states_are_end_states():
+    d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n'))
+    text = m.orchestration("b", d, d.types[0])
+    assert "- `done` done (une carte y a fini)" in text and "- `a` a (une carte y naît)\n" in text + "\n"
+
+
+def test_progress_is_a_kind_of_the_core_a_type_may_not_declare():
+    assert "progress" in m.CORE_KINDS
+    assert "progress" in refused(minimal(TYPE + '[[types.journal]]\nid = "progress"\n'))

@@ -18,6 +18,7 @@ POST   /cards/{id}/answers                      {artifact, question, option?, no
                                                  told to its orchestrator; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
+POST   /cards/{id}/relaunch                     its orchestrator asked where the card is, then to go on (started if it has none)
 POST   /cards/{id}/journal                      {kind, text}  a line of a kind its type declares, told to its orchestrator"""
 
 from __future__ import annotations
@@ -122,5 +123,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/orchestrator", response_model=Told)
     def tell_card_orchestrator(id: str, body: CardText) -> Told:
         return bricks().cards.tell(id, body.text, DIRECTOR)
+
+    @r.post("/{id}/relaunch", response_model=Told)
+    def relaunch_card(id: str) -> Told:
+        return bricks().cards.relaunch(id, DIRECTOR)
 
     return r

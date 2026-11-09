@@ -8,7 +8,7 @@ another brick, an extension):
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
-    cards.on_board("self")                         # its cards in its columns, each with the states it may be moved to (and why not)
+    cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
@@ -18,11 +18,13 @@ another brick, an extension):
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
+    cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
+    cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
 
     wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns and
                                         starts its orchestrator) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V5                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V6                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
 folded from it, pure), store.py (its tables), media.py (its artifacts' files), service.py (`Cards`), views.py
@@ -31,14 +33,15 @@ folded from it, pure), store.py (its tables), media.py (its artifacts' files), s
 from __future__ import annotations
 
 from debussy.board import Boards
-from debussy.card.model import ENTRY_KINDS
+from debussy.card.model import ACTIVITIES, ENTRY_KINDS
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
 from debussy.card.views import (
     Answer,
     Answered,
     ArtifactFile,
     ArtifactView,
+    CardActivity,
     CardColumn,
     CardDetail,
     CardLane,
@@ -48,6 +51,7 @@ from debussy.card.views import (
     Decide,
     Decided,
     DecisionTaken,
+    DepositCount,
     JournalLine,
     JournalPage,
     NewCard,
@@ -67,16 +71,19 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, boards: Boards)
 
 
 __all__ = [
+    "ACTIVITIES",
     "ENTRY_KINDS",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
     "SCHEMA_V4",
     "SCHEMA_V5",
+    "SCHEMA_V6",
     "Answer",
     "Answered",
     "ArtifactFile",
     "ArtifactView",
+    "CardActivity",
     "CardColumn",
     "CardDetail",
     "CardLane",
@@ -87,6 +94,7 @@ __all__ = [
     "Decide",
     "Decided",
     "DecisionTaken",
+    "DepositCount",
     "JournalLine",
     "JournalPage",
     "NewCard",

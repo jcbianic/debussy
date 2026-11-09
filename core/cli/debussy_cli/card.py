@@ -3,8 +3,8 @@
     debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--json]
         a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`
     debussy card show --id N [--json]
-        a card: its board, state, brief, where it may go, the decisions it awaits, its artifacts and decisions, its journal, and the
-        sessions it owns (its orchestrator among them)
+        a card: its board, state, what it is doing now (its activity, its last progress), brief, where it may go, the decisions it
+        awaits, its artifacts and decisions, its journal, and the sessions it owns (its orchestrator among them)
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
@@ -25,6 +25,10 @@
         a message to its orchestrator (the first one starts it, if it has none)
     debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
         a journal, its last lines oldest first: a card's, a board's, one of its states' (written while a card was at S), or every card's
+    debussy card relaunch --id N [--json]
+        its orchestrator asked where the card is, then to go on (started if it has none)
+    debussy card progress --id N TEXT… [--json]
+        where the card is, in a few words on one line: a line of its journal, the last one shown with its activity
 
 A card is its number (`--id 12`); the sessions it owns are those told with `--owner card:12`."""
 
@@ -35,7 +39,20 @@ from typing import Annotated
 
 import typer
 
-from debussy.card import Answer, Answered, CardDetail, CardListing, CardView, Decide, Decided, JournalPage, NewCard, Write, Written
+from debussy.card import (
+    Answer,
+    Answered,
+    CardActivity,
+    CardDetail,
+    CardListing,
+    CardView,
+    Decide,
+    Decided,
+    JournalPage,
+    NewCard,
+    Write,
+    Written,
+)
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -43,7 +60,7 @@ from debussy_cli.common import Json, caller_of, guarded, output
 app = typer.Typer(
     help=(
         "Cards: create one, read, list, change its state, archive, unarchive, deposit an artifact, take a decision, answer a question,"
-        " write to its journal, tell its orchestrator, read a journal."
+        " write to its journal, tell or relaunch its orchestrator, say where it is, read a journal."
     ),
     no_args_is_help=True,
 )
@@ -53,6 +70,13 @@ Id = Annotated[str, typer.Option("--id", help="A card: its number.")]
 
 def line(c: CardView) -> str:
     return f"{c.id:>4}  {c.state or '-':<14} {c.board or '-':<12} {c.title}" + ("  archived" if c.archived_at else "")
+
+
+def activity_lines(a: CardActivity) -> list[str]:
+    """What the card is doing now: its activity since when, late or not, its sessions at work and what they cost; its last progress."""
+    working = f"  {a.active} session(s) at work" if a.active else ""
+    lines = [f"activity {a.word} since {a.since}" + ("  late" if a.late else "") + working + f"  {a.cost_usd:.2f} $"]
+    return lines + ([f"progress {a.progress_at}  {a.progress}"] if a.progress else [])
 
 
 @app.command()
@@ -88,6 +112,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         lines = [
             f"{c.id}  « {c.title} »",
             f"board {c.board or '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
+            *activity_lines(d.activity),
         ]
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
@@ -288,6 +313,28 @@ def journal(
 
     page = wiring.debussy().cards.journal(card=id, board=board, state=state, actor=actor, before=before, limit=limit)
     output(page, as_json, text)
+
+
+@app.command()
+@guarded
+def relaunch(id: Id = "", as_json: Json = False) -> None:
+    """Ask the card's orchestrator where the card is, then to go on; when it has none, the orchestrator its type gives is started."""
+    debussy = wiring.debussy()
+    told = debussy.cards.relaunch(_needed(id), caller_of(debussy))
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@app.command()
+@guarded
+def progress(
+    text: Annotated[list[str] | None, typer.Argument(help="Where the card is, in a few words on one line (words joined).")] = None,
+    id: Id = "",
+    as_json: Json = False,
+) -> None:
+    """Say where the card is, in a line of its journal; the last one is shown with its activity, on its board too."""
+    debussy = wiring.debussy()
+    said = debussy.cards.progress(_needed(id), " ".join(text or []), caller_of(debussy))
+    output(said, as_json, lambda e: f"progress {id}: {e.text}")
 
 
 def _read(file: Path) -> str:

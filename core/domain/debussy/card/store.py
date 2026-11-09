@@ -51,9 +51,16 @@ SCHEMA_V4 = """
     ALTER TABLE cards ADD COLUMN type TEXT NOT NULL DEFAULT '';
 """
 
+# When a card entered its state (ADR 0023): `updated_at` moves with archiving too. Filled from the journal's last `state` line.
+SCHEMA_V5 = """
+    ALTER TABLE cards ADD COLUMN state_at TEXT NOT NULL DEFAULT '';
+    UPDATE cards SET state_at = COALESCE(
+      (SELECT at FROM card_journal j WHERE j.card_id = cards.id AND j.kind = 'state' ORDER BY j.id DESC LIMIT 1), '');
+"""
+
 # Each line keeps the state the card was at once it was written (the one a `state` line enters), so a journal is read at any scope,
 # a state's among them; the lines already written get the state of the last `state` line up to them.
-SCHEMA_V5 = """
+SCHEMA_V6 = """
     ALTER TABLE card_journal ADD COLUMN state TEXT NOT NULL DEFAULT '';
     UPDATE card_journal SET state = COALESCE((
       SELECT s.text FROM card_journal AS s
@@ -96,14 +103,14 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, created_at, updated_at, requester_kind, requester_ref, type)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (c.title, c.brief, c.board, c.state, c.created_at, c.updated_at, c.requester.kind, c.requester.ref, c.type),
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (c.title, c.brief, c.board, c.state, c.state_at, c.created_at, c.updated_at, c.requester.kind, c.requester.ref, c.type),
         )
         return replace(c, id=int(cur.lastrowid or 0))
 
     def set_state(self, id: int, state: str, at: str) -> None:
-        self._db.execute("UPDATE cards SET state=?, updated_at=? WHERE id=?", (state, at, id))
+        self._db.execute("UPDATE cards SET state=?, state_at=?, updated_at=? WHERE id=?", (state, at, at, id))
 
     def archive(self, id: int, archived_at: str | None, at: str) -> None:
         """The card archived at `archived_at`, or no longer archived (None)."""
@@ -136,6 +143,18 @@ class CardStore:
     def entry(self, card: int, id: int) -> Entry | None:
         r = self._db.execute("SELECT * FROM card_journal WHERE card_id=? AND id=?", (card, id)).fetchone()
         return _entry(r) if r else None
+
+    def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
+        """The last progress line of each of these cards' journals (a card that has none is left out)."""
+        ids = list(cards)
+        if not ids:
+            return {}
+        marks = ",".join("?" * len(ids))
+        sql = (
+            "SELECT * FROM card_journal WHERE id IN"
+            f" (SELECT MAX(id) FROM card_journal WHERE card_id IN ({marks}) AND kind = 'progress' GROUP BY card_id)"
+        )
+        return {r["card_id"]: _entry(r) for r in self._db.execute(sql, ids)}
 
     def weighed(self, cards: Iterable[int], kinds: Iterable[str]) -> dict[int, list[Entry]]:
         """The lines of these kinds in these cards' journals, in order: what their boards read."""
@@ -195,6 +214,7 @@ def _card(r: sqlite3.Row) -> CardEntry:
         brief=r["brief"],
         board=r["board"],
         state=r["state"],
+        state_at=r["state_at"],
         created_at=r["created_at"],
         updated_at=r["updated_at"],
         requester=Caller(r["requester_kind"], r["requester_ref"]),

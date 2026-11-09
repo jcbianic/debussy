@@ -28,6 +28,7 @@ defineEmits<{ save: []; reset: [] }>();
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
+                              end = true   (un état de fin : une carte qui y est a fini)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label                   (les types de carte ; sans : un seul, qui ne porte rien)
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
@@ -35,6 +36,7 @@ defineEmits<{ save: []; reset: [] }>();
 [[types.journal]]             id, label, by = "director" ou "session"
 [types.orchestrator]          model, instructions         (la session donnée à chacune de ses cartes)
 [master]                      model, instructions         (la session qui veille sur le board)
+[activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
 
 Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte
 hors du board peut aller à n'importe lequel de ses états.</pre>

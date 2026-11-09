@@ -159,6 +159,9 @@ def test_a_card_shows_its_artifacts_and_what_it_awaits_and_the_director_decides(
     assert c.post("/cards/1/state", json={"to": "delivered"}).json()["state"] == "delivered"
     assert c.post("/cards/1/orchestrator", json={"text": "Merci."}).json()["name"] == "card-1"
     assert c.post("/cards/1/orchestrator", json={"text": ""}).status_code == 422
+    assert c.post("/cards/1/relaunch").json()["name"] == "card-1"
+    assert world.sessions.get("card-1").messages[-1].body.startswith("Où en est ta carte 1")
+    assert c.post("/cards/9/relaunch").status_code == 404
 
 
 def test_a_card_of_a_type_and_the_director_writes_to_its_journal(world):
@@ -211,3 +214,14 @@ def test_a_questionnaire_is_answered_and_the_page_reads_its_course_and_groups(wo
     assert [s["status"] for s in d["course"]] == ["current"] and d["since"]
     assert c.post("/cards/1/answers", json={"artifact": a.id, "question": "tri", "option": "z"}).status_code == 422
     assert c.post("/cards/1/answers", json={"artifact": 99, "question": "tri", "option": "a"}).status_code == 404
+
+
+def test_a_board_shows_what_each_of_its_cards_is_doing(world):
+    c = client(world)
+    world.define("auto", AUTO)
+    c.post("/cards", json={"title": "T", "board": "auto"})
+    world.cards.progress("1", "Je commence.")
+    [placed] = c.get("/cards/board/auto").json()["columns"][0]["lanes"][0]["cards"]
+    a = placed["activity"]
+    assert (a["word"], a["orchestrator_name"], a["active"], a["progress"], a["late"]) == ("running", "card-1", 1, "Je commence.", False)
+    assert c.get("/cards/1").json()["activity"]["word"] == "running"
