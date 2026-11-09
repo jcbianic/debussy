@@ -1,6 +1,7 @@
-# ADR 0015 — A sub-session is a module of the Session brick, not a brick
+# ADR 0026 — A sub-session is a module of the Session brick, not a brick
 
 **Status**: accepted (2026-11-08, the Director: « go pour le plan »). Design note: `docs/operating/session-dag.md`.
+*Numbered 0015 until 2026-11-09 (0023 to 0025 were taken meanwhile), a number the instance's ADR carries too.*
 *Amended by ADR 0016*: the links are made by the brick (`Tree.links`), not by each reader; the CLI and the console only show them.
 *Amended on 2026-11-09* (the Director, plan #219: « Session prévient »): when a run of a sub-session ends (done, failed or lost; a run
 stopped on purpose tells no one), the pass tells its owner which run, how it ended and the end of its result, in the sub-session's name (the end of its run is its

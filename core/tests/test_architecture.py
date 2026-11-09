@@ -205,3 +205,95 @@ def test_session_names_no_brick_above_it():
 def test_the_guard_bites():
     assert ABOVE_SESSION.search('owner="card:12"') and ABOVE_SESSION.search("une Carte") and ABOVE_SESSION.search("the Board")
     assert not ABOVE_SESSION.search("dashboard, clipboard, cardinal, discard")
+
+
+# What a reader looks for, and finds: every brick and module is named in the package's docstring, in AGENTS.md's map and in the glossary,
+# and the glossary's Brick entry lists the bricks. A brick added without them fails here, not in a reader's confusion.
+ROOT = CORE.parent
+
+
+def where_a_reader_looks(name: str, *, brick: bool, docstring: str, agents: str, glossary: str, brick_entry: str) -> list[str]:
+    missing = []
+    if f"{name}/" not in docstring:
+        missing.append(f"the docstring of debussy/__init__.py does not name `{name}/`")
+    if f"core/domain/debussy/{name}/" not in agents:
+        missing.append(f"AGENTS.md has no line for `core/domain/debussy/{name}/`")
+    if f"**{name.capitalize()}**:" not in glossary:
+        missing.append(f"docs/GLOSSARY.md has no entry **{name.capitalize()}**")
+    if brick and f"*{name.capitalize()}*" not in brick_entry:
+        missing.append(f"the glossary's entry **Brick** does not name *{name.capitalize()}*")
+    return missing
+
+
+def test_every_brick_and_module_is_named_where_a_reader_looks():
+    docstring = importlib.import_module("debussy").__doc__ or ""
+    agents, glossary = (ROOT / "AGENTS.md").read_text(encoding="utf-8"), (ROOT / "docs" / "GLOSSARY.md").read_text(encoding="utf-8")
+    [brick_entry] = re.findall(r"^\*\*Brick\*\*:\n(.*?)\n\n", glossary, re.DOTALL | re.MULTILINE)
+    missing = [
+        line
+        for name in [*bricks(), *MODULES]
+        for line in where_a_reader_looks(
+            name, brick=name in bricks(), docstring=docstring, agents=agents, glossary=glossary, brick_entry=brick_entry
+        )
+    ]
+    assert not missing, "\n".join(missing)
+
+
+def test_the_reader_guard_bites():
+    full = {
+        "docstring": "    host/  the Host brick",
+        "agents": "core/domain/debussy/host/ ",
+        "glossary": "**Host**:",
+        "brick_entry": "*Host*",
+    }
+    assert where_a_reader_looks("host", brick=True, **full) == []
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "docstring": ""})) == 1
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "agents": ""})) == 1
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "glossary": ""})) == 1
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "brick_entry": "*Session*"})) == 1
+    assert where_a_reader_looks("host", brick=False, **{**full, "brick_entry": ""}) == []  # a module is not listed among the bricks
+
+
+def adr_numbers(names: list[str]) -> list[str]:
+    """The numbers carried by more than one ADR file."""
+    numbers = [n[:4] for n in names]
+    return sorted({n for n in numbers if numbers.count(n) > 1})
+
+
+def test_adr_numbers_are_unique():
+    assert not adr_numbers([p.name for p in (ROOT / "docs" / "adr").glob("*.md")]), "two ADRs carry the same number"
+
+
+def test_the_number_guard_bites():
+    assert adr_numbers(["0015-instance.md", "0015-sub-session.md", "0016-x.md"]) == ["0015"]
+    assert adr_numbers(["0015-instance.md", "0016-x.md"]) == []
+
+
+SKIPPED_FOLDERS = {"node_modules", ".venv", ".nuxt", ".output", "dist", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+SKIPPED_FILES = {"uv.lock", "pnpm-lock.yaml"}
+
+
+def names_of_instances_in(text: str, names: list[str]) -> list[str]:
+    """The instances' names that `text` says, as words, in any case."""
+    return [n for n in names if re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE)]
+
+
+def test_the_core_names_no_instance():
+    # ADR 0015: an instance is a repository of its own; Debussy knows it only through its `debussy.toml`.
+    instances = sorted(p.name for p in (ROOT / "instance").iterdir() if p.is_dir())
+    assert instances, "instance/ holds no instance: the guard would hold nothing"
+    found = []
+    for path in CORE.rglob("*"):
+        if not path.is_file() or path.name in SKIPPED_FILES or SKIPPED_FOLDERS & set(path.relative_to(CORE).parts):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # a binary file
+        found += [f"{path.relative_to(CORE)}: {n}" for n in names_of_instances_in(text, instances)]
+    assert not found, "the core names an instance:\n" + "\n".join(found)
+
+
+def test_the_instance_guard_bites():
+    assert names_of_instances_in("the Acme's brief, GLOBEX", ["acme", "globex"]) == ["acme", "globex"]
+    assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []

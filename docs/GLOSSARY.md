@@ -22,7 +22,7 @@ _Avoid_: Backend, business layer
 
 **Brick**:
 A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session*,
-*Board*, *Card* and *Lane*. Every instance has every brick. French: *brique*.
+*Board*, *Card*, *Lane*, *Host* and *Account*. Every instance has every brick. French: *brique*.
 _Avoid_: Module, feature, plugin, domain (one brick is not the whole domain)
 
 **Edge**:
@@ -74,7 +74,7 @@ The Claude Code account Debussy's sessions run under: the one the `claude` of th
 keeps it; Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
 rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately), keeps the quota's history (its
 **consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and the **expected account**, and asks Claude Code
-to log in or out, the Director's act alone. A brick above Session: its tables are the quota's history and the expected account
+to log in or out, the Director's act alone. A brick, beside Board and above Session: its tables are the quota's history and the expected account
 (ADR 0020).
 _Avoid_: User, login, profile
 
