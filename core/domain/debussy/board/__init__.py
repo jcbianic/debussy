@@ -17,11 +17,16 @@ another brick, an extension):
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
-    boards.view("livraison"); boards.first("livraison"); boards.admit("livraison", Facts(state="todo"), "doing")    # what the Card brick asks
-    boards.moves("livraison", facts)             # each other state, and why the card may not enter it now (empty: it may)
-    boards.card_type("livraison", "idea"); boards.artifact("livraison", facts, "diff")    # a card type; a type of artifact of the card's
-    boards.allow("livraison", facts, "framing", "go", "", director=True); boards.write("livraison", facts, "question", "session")
-    boards.awaited("livraison", facts); boards.orchestration("livraison", "idea")    # the decisions a card awaits; its orchestrator
+    rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
+    rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
+    rules.activity                               # how the board weighs its cards' activity (`first`, `late`): the board's, no cycle's
+    rules.cards.admit(Facts(state="todo"), "doing")    # a card with these facts may enter `doing`, or the refusal says why
+    rules.cards.moves(facts); rules.cards.awaited(facts)    # each other state and why it may not enter it now; the decisions it awaits
+    rules.cards.type("idea"); rules.cards.type_of(facts)    # a card type ("" the first); a card's (its board's first once undeclared)
+    rules.cards.artifact(facts, "diff")          # a type of artifact the card's type declares, or refused
+    rules.cards.allow(facts, "framing", "go", "", director=True); rules.cards.allow_write(facts, "question", "session")
+    rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # what its journal takes; its orchestrator, briefed
+    boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
@@ -31,8 +36,9 @@ another brick, an extension):
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
     SCHEMA_V1, SCHEMA_V2                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
-Behind it, the brick's own files: model.py (the grammar and the rules, pure), store.py (its tables), files.py (the definitions' files),
-clones.py (its clone, a git clone of its repository), service.py (`Boards`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), store.py (its tables), files.py (the
+definitions' files), clones.py (its clone, a git clone of its repository), service.py (`Boards`), rules.py (`Rules`, the rules a
+definition read once judges by), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
@@ -54,6 +60,7 @@ from debussy.board.model import (
     checked_id,
     checked_state,
 )
+from debussy.board.rules import CycleRules, Rules
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2
 from debussy.board.views import (
@@ -133,6 +140,7 @@ __all__ = [
     "Checked",
     "CloneView",
     "ColumnView",
+    "CycleRules",
     "DecisionView",
     "Designate",
     "Facts",
@@ -145,6 +153,7 @@ __all__ = [
     "Orchestration",
     "OrchestratorView",
     "Pending",
+    "Rules",
     "StateView",
     "Synced",
     "Unloaded",

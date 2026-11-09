@@ -5,8 +5,8 @@
                             registers the board once its file is there. In an instance only.
   check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
-  get(key)                  a board: its active definition, its clone, the sessions of its agents (and those it owns directly) and
-                            its master's current session among them; what the console polls, so it reads no file
+  get(key)                  a board: its active definition, its clone, its agents' sessions and its master's among them; what the
+                            console polls, so it reads no file
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
                             a verb of its own, read when it is shown rather than on every tick
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
@@ -15,20 +15,11 @@
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
 
-and, for the Card brick, which asks its card's board before it writes a state, a deposit or a decision, from the ledger alone (no
-file, no session; `facts`: what the card gathered from its journal, `model.Facts`), but for what its orchestrator is given:
+and, for the Card brick, which asks its card's board before it writes a state, a deposit or a decision:
 
-  view(board)               the board as its active definition reads: its states, its columns (`Cards.on_board` places cards by it)
-  first(board)              the state a card of the board is born in
-  admit(board, facts, to)   a card with these facts may enter `to`, or the refusal says why (`model.admit`)
-  moves(board, facts)       each other state of the board, and why the card may not enter it now (empty: it may), by `admit`
-  card_type(board, type)    a card type of the board ("" the first), or refused: what a new card is
-  artifact(board, facts, a) a type of artifact the card's type declares, or refused
-  write(board, facts, kind, author)   a kind of line the card's journal takes from that author, or refused (`model.allow_write`)
-  writable(board, facts, author)      the kinds of line an author of that kind may write to it
-  allow(board, facts, decision, option, note, director)   a decision the card may be given, or refused (`model.allow`)
-  awaited(board, facts)     the decisions the card awaits (`model.awaited`)
-  orchestration(board, type)  what a card's orchestrator is given (None: its type gives none)
+  rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
+                            card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
+  workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
@@ -38,7 +29,7 @@ An active definition may no longer read once Debussy's grammar changes: the boar
 refused (UNREADABLE) until its file reads again and is adopted.
 Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE).
 
-The ledger's lock guards its connection, nothing else: the folder is read and written, and `Agents.tell` called (it launches a
+The ledger's lock guards its connection, nothing else: the folder is read and written, and `Sessions.tell` called (it launches a
 process once its own transaction is committed), with the lock released. A file is read before the transaction that decides on it,
 and the ledger it is compared with is read inside; a file is written before the transaction that adopts it, so a ledger that failed
 to adopt it is caught up by the pass."""
@@ -54,22 +45,16 @@ from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
+from debussy.board.rules import Rules
 from debussy.board.store import BoardEntry, BoardStore
 from debussy.board.views import (
-    Allowed,
-    ArtifactTypeView,
     BoardDetail,
     BoardListing,
     BoardView,
-    CardTypeView,
     Checked,
     CloneView,
-    DecisionView,
     FileView,
-    JournalKindView,
-    MoveView,
     NewBoard,
-    Orchestration,
     Pending,
     Synced,
     Unloaded,
@@ -157,7 +142,7 @@ class Boards:
     @staticmethod
     def check(text: str) -> Checked:
         x = d.parse(text)
-        return Checked(name=x.name, start=x.start, states=[s.id for s in x.states])
+        return Checked(name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states])
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         del caller  # who edits is kept by the instance's repository, which versions the file
@@ -269,13 +254,6 @@ class Boards:
             sessions=sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True),
         )
 
-    def view(self, key: str) -> BoardView:
-        """A board as its active definition reads, from the ledger alone: what a card asks of its board (no file, nothing started);
-        refused when that definition no longer reads."""
-        with self._lock:
-            b = self._need(key)
-        return BoardView.of(b, _read(b), self._names(b), self._product)
-
     def file(self, key: str) -> FileView:
         """The board's file beside its active definition, read with the lock released: dearer than `get`, a read of its own."""
         with self._lock:
@@ -324,67 +302,22 @@ class Boards:
             pending=pending,
         )
 
-    def first(self, board: str) -> str:
-        """The state a card of `board` is born in; a board still being written by its author session is not there yet, and says so."""
+    def rules(self, board: str) -> Rules:
+        """The board's rules, its active definition read once from the ledger alone (no file, nothing started): `cards` judges a card
+        on its facts. A board still being written by its author session is not there yet, and says so; refused when its definition
+        no longer reads."""
         with self._lock:
-            b = self._store.board(d.key(board))
-            if b is None and (authors := self._authors(board)):
+            if self._store.board(d.key(board)) is None and (authors := self._authors(board)):
                 raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {authors[0].name}) : pas encore de carte")
-            return _read(self._need(board)).start
-
-    def admit(self, board: str, facts: d.Facts, to: str) -> None:
-        d.admit(self._definition(board), facts, to)
-
-    def moves(self, board: str, facts: d.Facts) -> builtins.list[MoveView]:
-        """Each state of `board` but the card's, with why the card may not enter it now (`refused`; empty: it may): what the console
-        offers is what `admit` then lets through."""
-        return [MoveView(state=s.id, label=s.label, refused=why) for s, why in d.moves(self._definition(board), facts)]
-
-    def card_type(self, board: str, type: str = "") -> CardTypeView:
-        """A card type of `board` ("" its first, the default), or refused: what a new card of it is, and what it carries."""
-        x = self._definition(board)
-        t = x.type(type)
-        if t is None:
-            raise invalid("TYPE", f"le board « {x.name} » n'a pas de type de carte {type!r} : {', '.join(y.id for y in x.types)}")
-        return CardTypeView.of(t)
-
-    def artifact(self, board: str, facts: d.Facts, artifact: str) -> ArtifactTypeView:
-        """A type of artifact the card's type declares, or refused."""
-        t = self._definition(board).type_of(facts)
-        a = t.artifact(artifact)
-        if a is None:
-            known = ", ".join(y.id for y in t.artifacts) or "aucun"
-            raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {artifact!r} : {known}")
-        return ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form)
-
-    def write(self, board: str, facts: d.Facts, kind: str, author: str) -> JournalKindView:
-        """A kind of line the card's journal takes from an author of this kind, or refused (`model.allow_write`)."""
-        k = d.allow_write(self._definition(board), facts, kind, author)
-        return JournalKindView(id=k.id, label=k.label, by=k.by)
-
-    def writable(self, board: str, facts: d.Facts, author: str) -> builtins.list[JournalKindView]:
-        """The kinds of line an author of this kind may write to the card's journal."""
-        found = d.writable(self._definition(board), facts, author)
-        return [JournalKindView(id=k.id, label=k.label, by=k.by) for k in found]
-
-    def allow(self, board: str, facts: d.Facts, decision: str, option: str, note: str, director: bool) -> Allowed:
-        x, o = d.allow(self._definition(board), facts, decision, option, note, director)
-        return Allowed(decision=x.id, label=x.label, option=o.id, option_label=o.label, green=o.green)
-
-    def awaited(self, board: str, facts: d.Facts) -> builtins.list[DecisionView]:
-        return [DecisionView.of(x) for x in d.awaited(self._definition(board), facts)]
-
-    def orchestration(self, board: str, type: str = "") -> Orchestration | None:
-        """What a card of `board` and of this type is given as its orchestrator, or None when its type gives none. It works in the
-        board's clone if a git clone is there (checked with the lock released), else in the instance's repository."""
-        with self._lock:
             b = self._need(board)
-            x, where = _read(b), self._clone_path(b.id)
-        t = x.type_of(d.Facts(type=type))
-        if t.orchestrator is None:
-            return None
-        cwd = str(where) if where is not None and clones.present(where) else self._cwd
-        return Orchestration(model=t.orchestrator.model, brief=d.orchestration(b.id, x, t), cwd=cwd)
+        return Rules.of(b.id, _read(b))
+
+    def workdir(self, board: str) -> str:
+        """Where the board's sessions that work on its cards work: its clone if a git clone is there (looked at with the lock
+        released), else the instance's repository."""
+        with self._lock:
+            where = self._clone_path(self._need(board).id)
+        return str(where) if where is not None and clones.present(where) else self._cwd
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
@@ -393,10 +326,6 @@ class Boards:
         if b is None:
             raise not_found("UNKNOWN", f"pas de board {key!r}")
         return b
-
-    def _definition(self, board: str) -> d.Definition:
-        with self._lock:
-            return _read(self._need(board))
 
     def _view(self, b: BoardEntry, names: Mapping[str, str]) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`)."""

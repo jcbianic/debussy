@@ -1,6 +1,5 @@
 """`Boards` through its interface, on an in-memory ledger shared with `Sessions` and a folder of files: create, edit, get, file,
-list, tell (its master), sync (the engine's pass over the files), and what the Card brick asks (view, first, admit, moves, artifact,
-allow, awaited, orchestration)."""
+list, tell (its master), sync (the engine's pass over the files), and what the Card brick asks (rules, workdir)."""
 
 import pytest
 
@@ -83,7 +82,7 @@ def test_without_an_instance_no_board_is_created_or_edited(world):
     assert bare.sync() == Synced() and bare.list().unloaded == []
     world.define("b", TWO)  # a board the ledger holds, read by Debussy running for no instance: no file beside it
     bare_on_the_ledger = Boards(world.store._ledger, world.sessions, world.agents, None)
-    assert bare_on_the_ledger.file("b").status == "missing" and bare_on_the_ledger.first("b") == "todo"
+    assert bare_on_the_ledger.file("b").status == "missing" and bare_on_the_ledger.rules("b").cards.start == "todo"
     assert kind_of(lambda: bare_on_the_ledger.edit("b", TWO)) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
 
@@ -132,7 +131,7 @@ def test_a_file_edited_by_hand_is_shown_beside_the_active_definition_until_the_p
 
 def test_a_board_is_found_by_its_id_only(world):
     for key in ("x", "Self", ""):
-        for read in (world.boards.get, world.boards.view, world.boards.file):
+        for read in (world.boards.get, world.boards.rules, world.boards.file):
             assert kind_of(lambda k=key, r=read: r(k))[0] == Kind.NOT_FOUND
 
 
@@ -189,24 +188,46 @@ def test_an_empty_folder_has_no_boards(world):
     assert world.boards.list().unloaded == [] and world.boards.sync().registered == []
 
 
-# ---- what the Card brick asks
+# ---- what the Card brick asks: its board's rules, the active definition read once
+
+
+def test_a_boards_rules_judge_by_the_definition_they_read_once(world):
+    world.define("b", TWO)
+    rules = world.boards.rules("b")
+    world.boards.edit("b", TWO.replace('from = ["todo"]', "from = []"))  # `done` is entered from nowhere now
+    rules.cards.admit(Facts("todo"), "done")  # asked for before the edit: they judge by what they read
+    assert kind_of(lambda: world.boards.rules("b").cards.admit(Facts("todo"), "done")) == (Kind.REFUSED, "FROM")
+
+
+def test_a_boards_rules_say_where_a_card_is_born_its_states_and_how_the_console_groups_them(world):
+    world.define(
+        "b",
+        TWO.replace('id = "done"', 'id = "done"\nstart = true\nlabel = "Fait"')
+        + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "done"]\n',
+    )
+    rules = world.boards.rules("b")
+    assert rules.cards.start == "done"
+    assert [(s.id, s.label, s.start, s.sources) for s in rules.cards.states] == [
+        ("todo", "todo", False, None),
+        ("done", "Fait", True, ["todo"]),
+    ]
+    assert [(c.id, c.label, c.states) for c in rules.columns] == [("all", "Tout", ["todo", "done"])]
 
 
 def test_a_board_says_where_a_card_is_born_and_which_state_it_may_enter(world):
     world.define("b", TWO)
-    assert world.boards.first("b") == "todo"
-    world.boards.admit("b", Facts("todo"), "done")
-    assert kind_of(lambda: world.boards.admit("b", Facts("done"), "nowhere")) == (Kind.INVALID, "STATE")
-    assert kind_of(lambda: world.boards.first("z")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert world.boards.rules("b").cards.start == "todo"
+    world.boards.rules("b").cards.admit(Facts("todo"), "done")
+    assert kind_of(lambda: world.boards.rules("b").cards.admit(Facts("done"), "nowhere")) == (Kind.INVALID, "STATE")
+    assert kind_of(lambda: world.boards.rules("z")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_the_moves_a_card_is_offered_are_what_its_board_admits(world):
     world.define("b", TWO + '[[states]]\nid = "late"\nlabel = "En retard"\nfrom = ["done"]\n')
-    assert world.boards.moves("b", Facts("todo")) == [
+    assert world.boards.rules("b").cards.moves(Facts("todo")) == [
         MoveView(state="done", label="done"),
         MoveView(state="late", label="En retard", refused="on n'entre dans late que depuis done, pas depuis todo"),
     ]
-    assert kind_of(lambda: world.boards.moves("z", Facts("todo"))) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 GATED = """
@@ -238,7 +259,18 @@ def test_a_board_shows_its_end_states_and_how_it_weighs_its_cards_activity(world
     b = world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = true\n[activity]\nlate = 30\n')
     assert [(s.id, s.end) for s in b.states] == [("a", False), ("z", True)]
     assert (b.activity.first, b.activity.late) == ("awaits", 30)
-    assert (world.define("b", TWO).activity.first, world.boards.view("b").activity.late) == ("awaits", 0)
+    assert (world.define("b", TWO).activity.first, world.boards.get("b").board.activity.late) == ("awaits", 0)
+
+
+def test_a_boards_rules_carry_its_end_states_and_how_it_weighs_its_cards_activity(world):
+    world.define(
+        "fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = true\n[activity]\nfirst = "failed"\nlate = 30\n'
+    )
+    rules = world.boards.rules("fin")
+    assert [(s.id, s.end) for s in rules.cards.states] == [("a", False), ("z", True)]  # the card cycle's
+    assert (rules.activity.first, rules.activity.late) == ("failed", 30)  # the board's, for each of its cycles
+    world.define("b", TWO)
+    assert (world.boards.rules("b").activity.first, world.boards.rules("b").activity.late) == ("awaits", 0)
 
 
 def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
@@ -260,35 +292,45 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
 
 def test_a_board_judges_a_cards_artifacts_and_decisions(world):
     world.define("auto", GATED)
-    assert world.boards.artifact("auto", Facts(), "framing").label == "Le cadrage"
-    assert kind_of(lambda: world.boards.artifact("auto", Facts(), "demo")) == (Kind.INVALID, "ARTIFACT")
-    assert world.boards.card_type("auto").id == "work" and world.boards.card_type("auto", "work").label == "work"
-    assert kind_of(lambda: world.boards.card_type("auto", "bug")) == (Kind.INVALID, "TYPE")
+    cards = world.boards.rules("auto").cards
+    assert cards.artifact(Facts(), "framing").label == "Le cadrage"
+    assert kind_of(lambda: cards.artifact(Facts(), "demo")) == (Kind.INVALID, "ARTIFACT")
+    assert cards.type().id == "work" and cards.type("work").label == "work"
+    assert kind_of(lambda: cards.type("bug")) == (Kind.INVALID, "TYPE")
     framed = Facts("framing", {"framing": 2})
-    assert [x.id for x in world.boards.awaited("auto", framed)] == ["framing"]
-    ok = world.boards.allow("auto", framed, "framing", "go", "", director=True)
+    assert [x.id for x in cards.awaited(framed)] == ["framing"]
+    ok = cards.allow(framed, "framing", "go", "", director=True)
     assert (ok.decision, ok.label, ok.option, ok.option_label, ok.green) == ("framing", "Verdict de cadrage", "go", "Go", True)
-    assert kind_of(lambda: world.boards.allow("auto", framed, "framing", "go", "", director=False)) == (Kind.REFUSED, "DIRECTOR_ONLY")
-    world.boards.admit("auto", Facts("framing", {"framing": 2}, {"framing": ("go", 3)}), "build")
+    assert kind_of(lambda: cards.allow(framed, "framing", "go", "", director=False)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    cards.admit(Facts("framing", {"framing": 2}, {"framing": ("go", 3)}), "build")
+
+
+def test_a_cards_type_is_its_own_or_its_boards_first_once_the_board_no_longer_declares_it(world):
+    world.define("b", TWO + '[[types]]\nid = "idea"\n[[types]]\nid = "fix"\nlabel = "Correction"\n')
+    cards = world.boards.rules("b").cards
+    assert [cards.type_of(Facts(type=t)).id for t in ("fix", "", "gone")] == ["fix", "idea", "idea"]
+    assert cards.type_of(Facts(type="fix")).label == "Correction"
 
 
 def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
-    o = world.boards.orchestration("auto")
-    assert o is not None and (o.model, o.cwd) == ("sonnet", str(world.folder.parent)) and o.brief.startswith("Fais avancer la carte.")
+    o = world.boards.rules("auto").cards.orchestration()
+    assert o is not None and o.model == "sonnet" and o.brief.startswith("Fais avancer la carte.")
+    assert world.boards.workdir("auto") == str(world.folder.parent)  # the instance's repository, until its clone is there
     world.remote("acme/produit")
     where = world.boards.clone("auto").path
-    assert world.boards.orchestration("auto").cwd == where
-    assert world.define("b", TWO) and world.boards.orchestration("b") is None
+    assert world.boards.workdir("auto") == where
+    assert world.define("b", TWO) and world.boards.rules("b").cards.orchestration() is None
+    assert kind_of(lambda: world.boards.workdir("z")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_a_board_still_being_created_says_so_to_a_card(world):
     world.boards.create(NewBoard(id="flux"))
     with pytest.raises(DomainError) as e:
-        world.boards.first("flux")
+        world.boards.rules("flux")
     assert e.value.kind == Kind.NOT_FOUND and "encore en création (agent author-flux)" in e.value.why
     world.define("flux", TWO)  # its author session wrote it
-    assert world.boards.first("flux") == "todo"
+    assert world.boards.rules("flux").cards.start == "todo"
 
 
 # ---- its master
@@ -329,7 +371,7 @@ def test_the_next_messages_go_to_the_same_master_even_archived(world):
 def test_a_blank_message_to_the_master_is_refused_even_when_the_board_adds_its_own_words(world):
     assert kind_of(lambda: world.boards.tell("b", "")) == (Kind.INVALID, "TEXT")
     assert kind_of(lambda: world.boards.tell("b", "  \n ")) == (Kind.INVALID, "TEXT")
-    assert world.sessions.list(owner="board:b", archived=None).total == 0
+    assert world.agents.owned("board:b").agents == []
 
 
 def test_a_master_is_told_only_for_a_board(world):
@@ -376,23 +418,17 @@ def test_a_board_whose_definition_no_longer_reads_is_still_shown_with_why(world)
 def test_a_card_is_refused_on_a_board_that_no_longer_reads_until_its_file_is_repaired(world):
     world.define("b", TWO)
     world.outdate("b", OLD)
-    for ask in (
-        lambda: world.boards.view("b"),
-        lambda: world.boards.first("b"),
-        lambda: world.boards.moves("b", Facts("todo")),
-        lambda: world.boards.card_type("b"),
-        lambda: world.boards.orchestration("b"),
-        lambda: world.boards.clone("b"),
-    ):
+    for ask in (lambda: world.boards.rules("b"), lambda: world.boards.clone("b")):
         assert kind_of(ask) == (Kind.REFUSED, "UNREADABLE")
     with pytest.raises(DomainError) as e:
-        world.boards.first("b")
+        world.boards.rules("b")
     assert e.value.why.startswith("le board b ne se lit plus (decisions : ") and "boards/b.toml" in e.value.why and "master" in e.value.why
     (world.folder / "b.toml").write_text(TWO.replace("Deux", "Deux réparé"))  # the Director, or its master, repairs the file
     assert world.boards.file("b").status == "changed" and world.boards.sync().adopted == ["b"]
-    assert world.boards.get("b").board.problem == "" and world.boards.first("b") == "todo"
+    assert world.boards.get("b").board.problem == "" and world.boards.rules("b").cards.start == "todo"
     world.outdate("b", OLD)
-    assert world.boards.edit("b", TWO).states and world.boards.view("b").problem == ""  # an edit repairs it too
+    assert world.boards.edit("b", TWO).states and world.boards.get("b").board.problem == ""  # an edit repairs it too
+    assert world.boards.rules("b").cards.start == "todo"
 
 
 def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_told_why_until_it_reads(world):
@@ -492,9 +528,10 @@ def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world
     boards = Boards(world.store._ledger, world.sessions, world.agents, files, product="acme/p", clock=world.clock)
     world.define("b", TWO)
     files.reads = 0
-    assert boards.get("b").board == boards.view("b") and boards.view("b").repository == "acme/p"
-    assert boards.first("b") == "todo" and [m.state for m in boards.moves("b", Facts("todo"))] == ["done"]
-    boards.admit("b", Facts("todo"), "done")
+    assert boards.get("b").board.repository == "acme/p"
+    rules = boards.rules("b")
+    assert rules.cards.start == "todo" and [m.state for m in rules.cards.moves(Facts("todo"))] == ["done"]
+    rules.cards.admit(Facts("todo"), "done")
     assert files.reads == 0  # what the console polls, and what a card asks, comes from the ledger alone
     assert boards.file("b").status == "same" and files.reads == 1  # the file is a read of its own
 
@@ -538,7 +575,7 @@ def test_wire_without_an_instance_has_no_folder(world, tmp_path):
 def test_a_board_shows_the_look_its_file_declares_or_the_default_one(world):
     b = world.define("b", TWO.replace('name = "Deux"', 'name = "Deux"\nicon = "rocket"\ncolor = "teal"'))
     assert (b.icon, b.color) == ("rocket", "teal")
-    assert (world.boards.list().boards[0].icon, world.boards.view("b").color) == ("rocket", "teal")
+    assert (world.boards.list().boards[0].icon, world.boards.get("b").board.color) == ("rocket", "teal")
     b = world.define("c", TWO)
     assert (b.icon, b.color) == ("kanban", "")
 

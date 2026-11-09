@@ -45,13 +45,13 @@ class StateView(View):
     end: bool = False  # an end state: a card there is done
 
     @classmethod
-    def of(cls, s: d.State, x: d.Definition) -> StateView:
+    def of(cls, s: d.State, x: d.Cycle) -> StateView:
         return cls(
             id=s.id,
             label=s.label,
             start=s.id == x.start,
             sources=list(s.sources) if s.sources is not None else None,
-            when=" et ".join(d.describe(x, c) for c in s.when),
+            when=" et ".join(x.describe(c) for c in s.when),
             end=s.end,
         )
 
@@ -70,12 +70,20 @@ class ColumnView(View):
     label: str
     states: list[str]
 
+    @classmethod
+    def of(cls, c: d.Column) -> ColumnView:
+        return cls(id=c.id, label=c.label, states=list(c.states))
+
 
 class ArtifactTypeView(View):
     id: str
     label: str
     group: str = ""  # the category the console files it under; empty: none
     form: str = "file"  # file, or questionnaire
+
+    @classmethod
+    def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
+        return cls(id=a.id, label=a.label, group=a.group, form=a.form)
 
 
 class OptionView(View):
@@ -113,6 +121,10 @@ class ActivityView(View):
     first: str = d.AWAITS
     late: int = 0
 
+    @classmethod
+    def of(cls, a: d.Activity) -> ActivityView:
+        return cls(first=a.first, late=a.late)
+
 
 class MasterView(View):
     model: str = ""
@@ -130,6 +142,10 @@ class JournalKindView(View):
     id: str
     label: str
     by: str = ""
+
+    @classmethod
+    def of(cls, k: d.JournalKind) -> JournalKindView:
+        return cls(id=k.id, label=k.label, by=k.by)
 
 
 class CardTypeView(View):
@@ -149,9 +165,9 @@ class CardTypeView(View):
         return cls(
             id=t.id,
             label=t.label,
-            artifacts=[ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form) for a in t.artifacts],
+            artifacts=[ArtifactTypeView.of(a) for a in t.artifacts],
             decisions=[DecisionView.of(y) for y in t.decisions],
-            journal=[JournalKindView(id=k.id, label=k.label, by=k.by) for k in t.journal],
+            journal=[JournalKindView.of(k) for k in t.journal],
             orchestrator=OrchestratorView(model=o.model, instructions=o.instructions) if o else None,
         )
 
@@ -167,12 +183,11 @@ class Allowed(View):
 
 
 class Orchestration(View):
-    """What a card of the board is given as its orchestrator: its model, what it is told first before its card, where it works (the
-    board's clone if it is there, else the instance's repository)."""
+    """What a card of the board is given as its orchestrator, from the board's rules alone: its model, and what it is told first before
+    its card. Where it works is the board's `workdir`."""
 
     model: str = ""
     brief: str
-    cwd: str = ""
 
 
 class BoardView(View):
@@ -225,12 +240,12 @@ class BoardView(View):
             updated_at=b.updated_at,
             requester=key(b.requester),
             requester_name=shown(b.requester, names),
-            start=x.start,
-            states=[StateView.of(s, x) for s in x.states],
-            columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
-            types=[CardTypeView.of(y) for y in x.types],
+            start=x.cards.start,
+            states=[StateView.of(s, x.cards) for s in x.cards.states],
+            columns=[ColumnView.of(c) for c in x.columns],
+            types=[CardTypeView.of(y) for y in x.cards.types],
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
-            activity=ActivityView(first=x.activity.first, late=x.activity.late),
+            activity=ActivityView.of(x.activity),
             repository=x.repository or product,
             product=not x.repository and bool(product),
             icon=x.icon,

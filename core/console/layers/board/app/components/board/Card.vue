@@ -4,7 +4,7 @@
 // gives its number, its time, what its sessions cost and how many are at work, its type's artifacts say what was deposited, and its
 // foot offers the one useful gesture (decide, relaunch, start or open) beside its moves. Folded: one line. It decides nothing: the
 // activity arrives computed, its words come from utils/boards.ts; it emits a move, a relaunch, a fold. A stray (at a state its board
-// does not declare) shows its state, which no lane names.
+// does not declare) shows its state, which no column names.
 import type { BoardPlaced } from "../../utils/boards";
 
 const props = withDefaults(defineProps<{ placed: BoardPlaced; state: string; now: number; busy: boolean; folded: boolean; stray?: boolean }>(), { stray: false });
