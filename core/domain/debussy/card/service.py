@@ -17,7 +17,10 @@ its verbs:
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
   write(key, req, caller)       a line of a kind its type declares written to its journal, told to its orchestrator
   tell(key, text, caller)       a message to its orchestrator, started on it if it has none (and its type gives one)
+  relaunch(key, caller)         its orchestrator asked, in the brick's words, where the card is; started if it has none
+  progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
+                                and what it is doing now (its activity, ADR 0023)
 
 The core gives a state no meaning (`model`): a card's board does. A card on a board is born in the board's first state and enters
 another only when its board admits it (`Boards.admit`: a state it declares, from where the card is, what it takes to enter holding on
@@ -27,10 +30,23 @@ bricks wired on the same ledger."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections import Counter
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
-from debussy.board import ORCHESTRATOR_ROLE, Boards, Facts, Orchestration, checked_id, checked_state
+from debussy.board import (
+    DIRECTOR_ONLY,
+    FAILED,
+    ORCHESTRATOR_ROLE,
+    Boards,
+    BoardView,
+    CardTypeView,
+    DecisionView,
+    Facts,
+    Orchestration,
+    checked_id,
+    checked_state,
+)
 from debussy.card import model as d
 from debussy.card.media import Media
 from debussy.card.model import CardEntry, Entry
@@ -38,6 +54,7 @@ from debussy.card.store import CardStore
 from debussy.card.views import (
     ArtifactFile,
     ArtifactView,
+    CardActivity,
     CardColumn,
     CardDetail,
     CardLane,
@@ -47,6 +64,7 @@ from debussy.card.views import (
     Decide,
     Decided,
     DecisionTaken,
+    DepositCount,
     EntryView,
     NewCard,
     PlacedCard,
@@ -87,7 +105,17 @@ class Cards:
                 state, type = first, self._boards.card_type(board, req.type.strip()).id
             at = self._clock()
             c = self._store.add_card(
-                CardEntry(title, at, brief=req.brief.strip(), board=board, state=state, updated_at=at, requester=caller, type=type)
+                CardEntry(
+                    title,
+                    at,
+                    brief=req.brief.strip(),
+                    board=board,
+                    state=state,
+                    updated_at=at,
+                    requester=caller,
+                    type=type,
+                    state_at=at if state else "",
+                )
             )
             self._store.write(Entry(c.id, at, caller, "created", title))
             if state:
@@ -187,18 +215,30 @@ class Cards:
         first, if its board gives one."""
         with self._lock:
             c = self._need(key)
-            orchestrator = self._orchestrator(c.id)
-        if orchestrator is None:
-            o = self._boards.orchestration(c.board, c.type) if c.board else None
-            if o is None:
-                where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
-                raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
-            try:
-                return self._sessions.tell(self._first(c, o, text), caller)
-            except DomainError as e:  # EXISTS: another message started it between the lookup and the start
-                if e.code != "EXISTS" or (orchestrator := self._orchestrator(c.id)) is None:
-                    raise
-        return self._sessions.tell(Tell(name=orchestrator.id, text=text), caller)
+        o = self._boards.orchestration(c.board, c.type) if c.board else None
+        if o is None:
+            if (held := self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)) is not None:  # one it has, whatever its board says now
+                return self._sessions.tell(Tell(name=held.id, text=text), caller)
+            where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
+            raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
+        return self._sessions.tell(self._address(c, o, text), caller)
+
+    def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
+        """The card's orchestrator asked, in the brick's words, where the card is, then to go on (ADR 0023); when the card has none,
+        the orchestrator its type gives is started, told what it is told first."""
+        with self._lock:
+            c = self._need(key)
+        orchestrator = self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)
+        return self.tell(key, d.relaunched(c) if orchestrator is not None else "", caller)
+
+    def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> EntryView:
+        """Where the card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with its
+        activity. Refused on an archived card."""
+        said = d.checked_progress(text)
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            e = self._store.write(Entry(c.id, self._clock(), caller, "progress", said))
+        return EntryView.of(e, self._names([caller]))
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
@@ -207,22 +247,28 @@ class Cards:
             c = self._need(key)
             journal = self._store.journal(c.id)
             sessions = self._sessions.find(owner=f"card:{c.id}", archived=None)
+            orchestrator = self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)
         facts, on = self._facts(c, journal), c.board and c.archived_at is None
         t = self._boards.card_type(c.board, c.type if self._known(c) else "") if c.board else None
         kinds = {k.id: k.label for k in t.journal} if t else {}
         artifacts = {a.id: a.label for a in t.artifacts} if t else {}
         names = self._names([c.requester, *(e.actor for e in journal)])
+        awaited = self._boards.awaited(c.board, facts) if on else []
+        said = [e for e in journal if e.kind == "progress"]
+        board = self._boards.view(c.board) if c.board else None
+        doing = self._activity(c, journal, sessions, orchestrator, board, t, awaited, said[-1] if said else None, self._clock())
         return CardDetail(
             card=CardView.of(c, names),
+            activity=doing,
             journal=[EntryView.of(e, names, kinds.get(e.kind, "")) for e in journal],
             sessions=sessions,
-            orchestrator=_orchestrator_of(sessions),
+            orchestrator=orchestrator,
             type=t,
             writable=self._boards.writable(c.board, facts, "director") if on else [],
             artifacts=[ArtifactView.of(e, artifacts.get(e.data["type"], e.data["type"]), names) for e in journal if e.kind == "artifact"],
             decisions=[DecisionTaken.of(e, names) for e in journal if e.kind == "decision"],
             moves=self._boards.moves(c.board, facts) if on else [],
-            awaited=self._boards.awaited(c.board, facts) if on else [],
+            awaited=awaited,
         )
 
     def artifact(self, key: str, n: str) -> ArtifactFile:
@@ -261,11 +307,30 @@ class Cards:
             found = self._store.listed(board=b.id, limit=500)
             total = self._store.counted(board=b.id)
             weighed = self._store.weighed(c.id for c in found)
+            said = self._store.progress(c.id for c in found)
             names = self._names(c.requester for c in found)
+            owners = [f"card:{c.id}" for c in found]
+            sessions = self._sessions.find(owners=owners, archived=None) if owners else []
+        now, owned = self._clock(), {o: [s for s in sessions if s.owner == o] for o in owners}
+        types = {x.id: x for x in b.types}
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
+        awaited = {c.id: self._boards.awaited(b.id, facts[c.id]) for c in found}
         placed = {
             c.id: PlacedCard(
-                card=CardView.of(c, names), moves=self._boards.moves(b.id, facts[c.id]), awaited=self._boards.awaited(b.id, facts[c.id])
+                card=CardView.of(c, names),
+                activity=self._activity(
+                    c,
+                    weighed[c.id],
+                    owned[f"card:{c.id}"],
+                    _held(owned[f"card:{c.id}"]),
+                    b,
+                    types.get(c.type) or b.types[0],
+                    awaited[c.id],
+                    said.get(c.id),
+                    now,
+                ),
+                moves=self._boards.moves(b.id, facts[c.id]),
+                awaited=awaited[c.id],
             )
             for c in found
         }
@@ -294,20 +359,16 @@ class Cards:
         if o is None:
             return
         try:
-            self._sessions.tell(self._first(c, o), caller)
+            self._sessions.tell(self._address(c, o), caller)
         except DomainError:
             return
 
     @staticmethod
-    def _first(c: CardEntry, o: Orchestration, text: str = "") -> Tell:
-        """The message that starts a card's orchestrator: what its board says, its card, then `text`."""
-        first = d.briefed(c, o.brief) + (f"\n\n---\n\n{text}" if text else "")
-        start = Start(owner=f"card:{c.id}", role=ORCHESTRATOR_ROLE, title=f"Orchestrateur de la carte {c.id}", model=o.model, cwd=o.cwd)
-        return Tell(name=d.orchestrator(c.id), text=first, start=start)
-
-    def _orchestrator(self, card: int) -> SessionView | None:
-        with self._lock:
-            return _orchestrator_of(self._sessions.find(owner=f"card:{card}", archived=None))
+    def _address(c: CardEntry, o: Orchestration, text: str = "") -> Tell:
+        """A tell to the card's orchestrator, the session the card holds in its role: started by it, with what its board says and its
+        card as instructions, if it has none."""
+        start = Start(title=f"Orchestrateur de la carte {c.id}", model=o.model, cwd=o.cwd, instructions=d.briefed(c, o.brief))
+        return Tell(owner=f"card:{c.id}", role=ORCHESTRATOR_ROLE, name=d.orchestrator(c.id), text=text, start=start)
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
@@ -315,6 +376,52 @@ class Cards:
 
     def _view(self, c: CardEntry) -> CardView:
         return CardView.of(c, self._names([c.requester]))
+
+    @staticmethod
+    def _activity(
+        c: CardEntry,
+        journal: Sequence[Entry],
+        owned: Sequence[SessionView],
+        orchestrator: SessionView | None,
+        board: BoardView | None,
+        type: CardTypeView | None,
+        awaited: Sequence[DecisionView],
+        said: Entry | None,
+        now: str,
+    ) -> CardActivity:
+        """What the card is doing now (ADR 0023), from its state and its board's end states, the decisions it awaits that the Director
+        alone takes, its type's orchestrator, the sessions it owns and their trees, and its journal (its deposits, its last progress):
+        `journal` holds at least its deposits and its decisions."""
+        active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
+        ends = {s.id for s in board.states if s.end} if board is not None else set()
+        mine = [x for x in awaited if x.by == DIRECTOR_ONLY]
+        entered = c.state_at or c.created_at
+        deposits, _ = d.fold(journal)
+        counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
+        awaiting = d.awaiting_since([x.on for x in mine], deposits, {e.id: e.at for e in journal if e.id is not None}, entered)
+        word = d.activity(
+            end=c.state in ends,
+            awaits=bool(mine),
+            failed_first=board is not None and board.activity.first == FAILED,
+            orchestrated=type is not None and type.orchestrator is not None,
+            orchestrator=orchestrator.status if orchestrator is not None else "",
+            active=active,
+        )
+        rested = (orchestrator.ended_at or orchestrator.started_at) if orchestrator is not None else ""
+        since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": orchestrator.started_at if orchestrator else ""}
+        threshold = board.activity.late if board is not None else 0
+        return CardActivity(
+            word=word,
+            since=since.get(word) or entered,
+            late=bool(mine) and bool(threshold) and d.minutes(awaiting, now) >= threshold,
+            orchestrator=orchestrator.id if orchestrator is not None else "",
+            orchestrator_name=orchestrator.name if orchestrator is not None else "",
+            active=active,
+            cost_usd=round(sum(s.tree_cost_usd for s in owned), 6),
+            deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
+            progress=said.text if said is not None else "",
+            progress_at=said.at if said is not None else "",
+        )
 
     def _facts(self, c: CardEntry, journal: Iterable[Entry]) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal."""
@@ -332,7 +439,7 @@ class Cards:
     def _tell_orchestrator(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
         """`text` told to the card's orchestrator, with how to read the card again, unless it is the caller or there is none: what the
         telling came to (`Told.outcome`, empty: not told) and why (a refusal, a hold). The journal stays the truth."""
-        orchestrator = self._orchestrator(c.id)
+        orchestrator = self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)
         if orchestrator is None or (caller.kind == "session" and caller.ref == orchestrator.id):
             return "", ""
         try:
@@ -354,7 +461,8 @@ class Cards:
         return c
 
 
-def _orchestrator_of(sessions: list[SessionView]) -> SessionView | None:
-    """A card's orchestrator among the sessions it owns: the one in the role `card-orchestrator`, the one not archived first."""
-    found = sorted((s for s in sessions if s.role == ORCHESTRATOR_ROLE), key=lambda s: s.archived)
-    return found[0] if found else None
+def _held(owned: Sequence[SessionView]) -> SessionView | None:
+    """The card's orchestrator among the sessions it owns (newest started first), the pick `Sessions.held` makes: the one in the role
+    `card-orchestrator` not archived, else the newest archived. Applied to the sessions a board's page has already read."""
+    held = [s for s in owned if s.role == ORCHESTRATOR_ROLE]
+    return next((s for s in held if not s.archived), held[0] if held else None)

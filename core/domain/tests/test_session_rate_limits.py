@@ -5,12 +5,12 @@ import json
 
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS
-from debussy.session import Start, Tell, rate_windows_of
+from debussy.session import RateWindowView, Start, Tell, rate_windows_of
 from debussy.session.model import RateWindow
-from debussy.session.runner import parse_stream
+from debussy.session.stream import parse_stream
 
-WEEK = RateWindow("seven_day", 0.76, "2026-11-12T12:00:00Z", "allowed_warning")
-FIVE = RateWindow("five_hour", 0.2, "2026-11-08T15:00:00Z", "allowed")
+WEEK = RateWindowView(kind="seven_day", used=0.76, resets_at="2026-11-12T12:00:00Z", status="allowed_warning")
+FIVE = RateWindowView(kind="five_hour", used=0.2, resets_at="2026-11-08T15:00:00Z", status="allowed")
 
 
 def event(info):
@@ -67,7 +67,7 @@ def test_the_last_reading_wins_whatever_session_saw_it(world):
     b = world.sessions.tell(Tell(name="beta", text="x", start=Start(cwd="."))).run
     world.agent.rate_limits(a, WEEK)
     world.sessions.sweep()
-    world.agent.rate_limits(b, RateWindow("seven_day", 0.8, WEEK.resets_at, "allowed_warning"))
+    world.agent.rate_limits(b, RateWindowView(kind="seven_day", used=0.8, resets_at=WEEK.resets_at, status="allowed_warning"))
     world.sessions.sweep()
     seen = world.sessions.rate_limits()
     assert seen is not None and seen.session_name == "beta" and seen.windows[0].used == 0.8

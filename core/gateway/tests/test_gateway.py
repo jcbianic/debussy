@@ -202,7 +202,10 @@ def test_the_detail_is_light_and_the_trace_is_its_own_route(world):
     t = c.get("/sessions/alpha/trace").json()
     assert t["runs"][0]["tools"][0]["name"] == "Read" and t["runs"][0]["tools"][0]["output"] == "42 lignes"
     assert t["changes"][0]["path"] == "/w/a.py" and (t["changes"][0]["added"], t["changes"][0]["removed"]) == (1, 1)
-    assert t["context"] == {"used": 1000, "window": 200_000, "model": "claude-sonnet-x"} and t["workspace"]["cwd"] == "/w"
+    assert (
+        t["context"] == {"used": 1000, "window": 200_000, "model": "claude-sonnet-x", "share": 0.005, "level": "ok"}
+        and t["workspace"]["cwd"] == "/w"
+    )
     assert c.get("/sessions/ghost/trace").status_code == 404
 
 
@@ -342,9 +345,7 @@ def test_the_console_starts_sessions_of_the_instance_one_per_subject(world, tmp_
         "problem": "",
         "changed": False,
         "changes": [],
-        "restarting": False,
-        "updating": False,
-        "last": None,
+        "phase": {"state": "nothing", "kind": None, "asked_at": "", "done_at": None, "why": "", "debussy": ""},
         "paused": False,
         "product": None,
         "attention": st["attention"],
@@ -361,7 +362,7 @@ def test_the_console_starts_sessions_of_the_instance_one_per_subject(world, tmp_
 def test_the_console_asks_a_restart_and_sees_it_asked(world, tmp_path):
     c = kept_client(world, tmp_path)
     r = c.post("/instance/restart")
-    assert r.status_code == 202 and r.json()["asked_at"] and c.get("/instance/upkeep").json()["restarting"] is True
+    assert r.status_code == 202 and r.json()["asked_at"] and c.get("/instance/upkeep").json()["phase"]["state"] == "asked"
     (tmp_path / "demo" / "debussy.toml").write_text("[instance]\n")
     assert c.post("/instance/restart").status_code == 422 and c.get("/instance/upkeep").json()["problem"]
 
@@ -417,10 +418,44 @@ def test_bare_there_is_no_icon_to_send(world):
     assert client(world).put("/instance/icon", content=b"x", headers={"content-type": "image/png"}).status_code == 404
 
 
-def test_the_openapi_says_every_field_of_a_view_is_there():
-    schemas = openapi.document()["components"]["schemas"]
-    for view in ("SessionView", "Tree", "Trace", "CardView", "Limits", "SessionLimits"):
-        assert set(schemas[view]["required"]) == set(schemas[view]["properties"]), view  # the console never guesses a missing field
+def refs(node):
+    """The schemas a piece of the OpenAPI document names (`$ref`), at any depth."""
+    if isinstance(node, dict):
+        if "$ref" in node:
+            yield node["$ref"].rsplit("/", 1)[-1]
+        for v in node.values():
+            yield from refs(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from refs(v)
+
+
+def answered(doc):
+    """Every schema the gateway answers with (a success's body, and all it holds), by name."""
+    todo = [
+        r
+        for path in doc["paths"].values()
+        for op in path.values()
+        for code, res in op["responses"].items()
+        if code[0] == "2"
+        for r in refs(res)
+    ]
+    seen: set[str] = set()
+    while todo:
+        if (name := todo.pop()) not in seen:
+            seen.add(name)
+            todo += refs(doc["components"]["schemas"][name])
+    return seen
+
+
+def test_every_view_the_gateway_answers_with_says_every_field_is_there():
+    # A view derives from `kernel.views.View`: its OpenAPI schema requires every field, so the console's generated types never make
+    # optional a field that is always there (ADR 0016). Every model a route answers with, at any depth, not a sample of them.
+    doc = openapi.document()
+    schemas = doc["components"]["schemas"]
+    partial = sorted(n for n in answered(doc) if set(schemas[n].get("required", [])) != set(schemas[n].get("properties", {})))
+    assert not partial, f"answered with a model that is no View (some fields optional in the console's types): {partial}"
+    assert {"SessionView", "Tree", "CardView", "UpkeepState", "Instance"} <= answered(doc)
     assert "owner" not in schemas["Start"].get("required", [])  # a request's defaults stay optional
 
 
@@ -458,7 +493,19 @@ def test_the_console_asks_an_update_of_a_debussy_run_from_its_checkout(world, tm
     checkout = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=defined))
     c = TestClient(create_app(checkout, sweep_every=0))
     r = c.post("/instance/update")
-    assert r.status_code == 202 and r.json()["asked_at"] and c.get("/instance/upkeep").json()["updating"] is True
+    assert (
+        r.status_code == 202
+        and r.json()["asked_at"]
+        and c.get("/instance/upkeep").json()["phase"] | {"asked_at": ""}
+        == {
+            "state": "asked",
+            "kind": "update",
+            "asked_at": "",
+            "done_at": None,
+            "why": "",
+            "debussy": "",
+        }
+    )
     installed = world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=defined))
     r = TestClient(create_app(installed, sweep_every=0)).post("/instance/update")
     assert r.status_code == 409 and r.json()["code"] == "INSTALLED"

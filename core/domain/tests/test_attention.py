@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from debussy.instance.attention import attention
+from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import remote_head, url
 from debussy.instance.update import UpdateCheck
-from debussy.instance.upkeep import Restarted, failed, settled, taken
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.settings import Settings
@@ -76,17 +76,20 @@ def test_an_installed_debussy_behind_is_said_without_an_act(world, demo, tmp_pat
 def test_a_dev_instance_is_behind_by_commits():
     u = UpdateCheck(by="commit", running="a1", latest="c3", behind=["b2", "c3"], source="origin/v5", checked_at="t")
     i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r", dev=True)
-    [a] = attention(instance=i, updatable=True, problem="", changed=[], sessions=[], last=None, paused=False, update=u, product=None)[:1]
+    [a] = attention(instance=i, updatable=True, problem="", changed=[], sessions=[], cycle=Phase(), paused=False, update=u, product=None)[
+        :1
+    ]
     assert (a.kind, a.text, a.detail, a.act) == ("behind", "2 commits de Debussy à tirer sur origin/v5", "dernier : c3", "update")
 
 
 def test_a_failed_restart_or_update_waits_until_the_next_one_goes_through(world, demo, tmp_path):
     k = keeper(world, demo, tmp_path)
     k.start("")
-    rt = tmp_path / "state"
-    taken(rt, "update")
-    failed(rt, "not a fast-forward")
-    settled(rt, "0.1.0")
+    cycle = Cycle(tmp_path / "state")
+    cycle.ask("update")
+    cycle.take()
+    cycle.fail("not a fast-forward")
+    cycle.settle("0.1.0")
     [a] = k.state().attention
     assert (a.kind, a.tone, a.text, a.detail) == (
         "not_restarted",
@@ -94,12 +97,15 @@ def test_a_failed_restart_or_update_waits_until_the_next_one_goes_through(world,
         "La dernière mise à jour a échoué",
         "not a fast-forward ; Debussy tourne toujours sur l'ancien code",
     )
-    taken(rt, "restart")
-    failed(rt, "")
+    cycle.ask("restart")
+    cycle.take()
+    cycle.fail("")
+    cycle.settle("0.1.0")
     assert k.state().attention[0].text == "Le dernier redémarrage a échoué"
     assert k.state().attention[0].detail == "Debussy est reparti sur l'ancienne définition"
-    taken(rt, "restart")
-    settled(rt, "0.1.0")
+    cycle.ask("restart")
+    cycle.take()
+    cycle.settle("0.1.0")
     assert kinds(k) == []
 
 
@@ -115,6 +121,7 @@ def test_a_failed_or_lost_session_of_the_instance_waits(world, demo, tmp_path):
         f"La session de l'instance {told.name} s'est arrêtée en erreur",
         "L'instance Démo",
     )
+    assert (a.session, a.session_name) == (told.session, told.name)
     again = world.sessions.tell(Tell(name=told.session, text="encore"))
     world.agent.vanish(again.run)
     world.sessions.sweep()
@@ -183,11 +190,6 @@ def test_about_says_whether_the_console_may_update_debussy(world, demo, tmp_path
     a = keeper(world, demo, tmp_path).about()
     assert a.updatable is False and a.runtime == tmp_path / "state"  # installed
     assert world.instance.about().updatable is False  # bare
-
-
-def test_restarted_needs_a_kind():
-    with pytest.raises(ValueError, match="kind"):
-        Restarted.model_validate({"kind": "reboot", "asked_at": "t"})
 
 
 def test_the_product_answers_when_its_repository_has_a_head(tmp_path, monkeypatch):

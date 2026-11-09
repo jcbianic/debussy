@@ -3,11 +3,8 @@
 import type { Tone } from "~/utils/tone";
 import type { ChangeView, ContextView } from "./sessions.ts";
 
-/** How full the context is, from 0 to 1 (beyond the window: 1). */
-export const contextShare = (c: ContextView) => (c.window > 0 ? Math.min(1, c.used / c.window) : 0);
-
-/** The tint of how full it is: calm up to 70 %, to watch up to 85 %, beyond it will have to compact or finish. */
-export const contextTone = (share: number): Tone => (share >= 0.85 ? "bad" : share >= 0.7 ? "warn" : "ok");
+/** The tint of how full the context is: the brick judges it (`level`), this only maps it to a tone. */
+export const contextTone = (level: ContextView["level"]): Tone => level;
 
 /** What the runs changed, in all: the files, the lines added, the lines removed. */
 export const changeTotals = (changes: readonly ChangeView[]) => ({

@@ -19,7 +19,7 @@ def test_the_script_is_what_observe_says():
     a = FakeAgent()
     r = a.launch(launch())
     a.say("r1", "un")
-    a.say("r1", "deux", kind="tool")
+    a.say("r1", "deux")
     assert [s.text for s in a.observe(r, steps=1).steps] == ["deux"] and a.observe(r).steps == ()
     a.finish("r1", result="ok", cost=0.4, turns=2)
     ev = a.observe(r)
@@ -60,6 +60,6 @@ def test_the_script_can_trace_a_run_the_way_claude_reports_it():
     a.edit("r1", "/w/a.py", "x\n", "y\n")
     a.usage("r1", used=1000, window=200_000)
     t = a.observe(r).trace
-    assert [(c.name, c.output, c.skill) for c in t.calls] == [("Read", "42 lignes", ""), ("Skill", "", "tdd")]
+    assert [(c.name, c.output, c.skill) for c in t.calls] == [("Read", "42 lignes", ""), ("Skill", "", "tdd"), ("Edit", "", "")]
     assert t.edits == (Edit("/w/a.py", "x\n", "y\n"),)
     assert (t.init.mode, t.init.servers, t.usage.used, t.usage.window) == ("bypassPermissions", (("github", "connected"),), 1000, 200_000)

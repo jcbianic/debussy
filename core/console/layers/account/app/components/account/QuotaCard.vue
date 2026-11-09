@@ -9,11 +9,11 @@ defineProps<{ quota: AccountQuota | null }>();
 
 <template>
   <NuxtLink v-if="quota?.reading?.windows.length || quota?.expected.differs" :to="quota.expected.differs ? '/account' : '/observability/quota'"
-            class="quota-card" :data-tone="quotaLevel(quota)" :data-stale="!quota.fresh || undefined"
+            class="quota-card" :data-tone="accountTone(quota.level)" :data-stale="!quota.fresh || undefined"
             :title="accountExpectedSaid(quota.expected) || `Quota du compte : ${quotaSeen(quota)}`" data-test="quota-card">
     <UIcon name="i-lucide-gauge" class="icon-s" />
     <span class="quota-card__dot" aria-hidden="true" />
-    <span v-for="w in quota.reading?.windows" :key="w.kind" class="quota-card__value num" :data-tone="quotaTone(w)">
+    <span v-for="w in quota.reading?.windows" :key="w.kind" class="quota-card__value num" :data-tone="accountTone(w.level)">
       <small>{{ quotaShort(w) }}</small>{{ quotaPct(w) }}
     </span>
     <span v-if="quota.expected.differs" class="quota-card__other" data-test="quota-card-other">

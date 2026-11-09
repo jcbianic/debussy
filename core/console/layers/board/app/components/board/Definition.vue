@@ -2,7 +2,7 @@
 // The board's definition, to edit: the TOML text of its file, which the gateway checks whole when it is saved. A mistake is refused with
 // its place (« states[2].from : … ») and changes nothing: the board stays on its active definition. Why the file does not read, unless
 // it is the active definition (then it is the board's own problem, which the page says). Presenter: the page holds the draft (v-model)
-// and saves it.
+// and saves it. Its hint sums up the grammar of core/domain/debussy/board/model.py in French; Definition.test.ts holds it to it.
 import type { BoardFile } from "../../utils/boards";
 
 defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean }>();
@@ -28,6 +28,7 @@ defineEmits<{ save: []; reset: [] }>();
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
+                              end = true   (un état de fin : une carte qui y est a fini)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label                   (les types de carte ; sans : un seul, qui ne porte rien)
 [[types.artifacts]]           id, label                   (les types d'artefact de ses cartes)
@@ -35,6 +36,7 @@ defineEmits<{ save: []; reset: [] }>();
 [[types.journal]]             id, label, by = "director" ou "session"
 [types.orchestrator]          model, instructions         (la session donnée à chacune de ses cartes)
 [master]                      model, instructions         (la session qui veille sur le board)
+[activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
 
 Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte
 hors du board peut aller à n'importe lequel de ses états.</pre>

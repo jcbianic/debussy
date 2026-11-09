@@ -231,6 +231,13 @@ instructions = "Fais avancer la carte."
 """
 
 
+def test_a_board_shows_its_end_states_and_how_it_weighs_its_cards_activity(world):
+    b = world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = true\n[activity]\nlate = 30\n')
+    assert [(s.id, s.end) for s in b.states] == [("a", False), ("z", True)]
+    assert (b.activity.first, b.activity.late) == ("awaits", 30)
+    assert (world.define("b", TWO).activity.first, world.boards.view("b").activity.late) == ("awaits", 0)
+
+
 def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
     b = world.define("auto", GATED)
     assert [(s.id, s.when) for s in b.states] == [("framing", ""), ("build", "une décision verte « Verdict de cadrage »")]
@@ -317,28 +324,23 @@ def test_a_master_is_told_only_for_a_board(world):
     assert kind_of(lambda: world.boards.tell("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-def test_a_master_started_by_another_message_meanwhile_is_told_not_started_twice(world, monkeypatch):
+def test_two_messages_in_a_row_start_one_master_and_the_second_is_queued(world):
     world.define("b", starter("b"))
-    owned, asked, first = world.boards._owned, [False], []
-
-    def late(id):  # another message to the board starts its master between this one's lookup and its start
-        found = owned(id)
-        if not asked[0]:
-            asked[0] = True
-            first.append(world.boards.tell("b", "un"))
-        return found
-
-    monkeypatch.setattr(world.boards, "_owned", late)
-    told = world.boards.tell("b", "deux")
-    assert (first[0].outcome, told.outcome, told.name) == ("started", "queued", "master-b")
+    first, second = world.boards.tell("b", "un"), world.boards.tell("b", "deux")
+    assert (first.outcome, second.outcome, second.name) == ("started", "queued", "master-b")
     assert world.sessions.list(owner="board:b", archived=None).total == 1
     assert world.sessions.get("master-b").messages[-1].body == "deux"
 
 
-def test_a_session_named_like_the_master_but_not_the_boards_is_not_told(world):
+def test_a_session_named_like_the_master_but_not_the_boards_does_not_block_it(world):
     world.define("b", starter("b"))
-    world.sessions.tell(Tell(name="master-b", text="x", start=Start()))
-    assert kind_of(lambda: world.boards.tell("b", "x")) == (Kind.REFUSED, "EXISTS")
+    squatter = world.sessions.tell(Tell(name="master-b", text="x", start=Start()))
+    told = world.boards.tell("b", "Bonjour")
+    assert told.outcome == "started" and told.name != "master-b"  # the brick named it: the name was taken
+    d = world.boards.get("b")
+    assert d.master is not None and d.master.name == told.name and d.master.owner == "board:b"
+    assert [m.body for m in world.sessions.get("master-b").messages] == ["x"]  # the squatter was not told
+    assert world.sessions.get(squatter.session).session.owner == "director"
 
 
 # ---- a board whose active definition no longer reads (Debussy's grammar changed since it was adopted)

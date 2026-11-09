@@ -2,7 +2,7 @@
 // What can be done with a session: stop the live run (if there is one), archive it (it stays wakeable). The acts live only in the rail.
 import type { SessionView } from "../../utils/sessions";
 
-defineProps<{ session: SessionView; busy: boolean }>();
+defineProps<{ session: SessionView; busy: boolean; failure: string }>();
 defineEmits<{ stop: []; archive: [] }>();
 </script>
 
@@ -11,5 +11,6 @@ defineEmits<{ stop: []; archive: [] }>();
     <UButton v-if="isRunning(session.status)" color="error" variant="outline" size="sm" label="Arrêter" icon="i-lucide-square" :loading="busy" @click="$emit('stop')" />
     <UButton v-if="!session.archived" color="neutral" variant="outline" size="sm" label="Archiver" icon="i-lucide-archive" :loading="busy" @click="$emit('archive')" />
     <BasePill v-else>archivée</BasePill>
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="session-act-failure">{{ failure }}</BaseNotice>
   </div>
 </template>

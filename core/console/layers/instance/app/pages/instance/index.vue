@@ -7,9 +7,9 @@
 import type { AttentionAct } from "../../utils/instance";
 
 definePageMeta({ crumbs: [{ label: "Instance" }] });
-const { ready, about, error, update, check, checking, failure } = useInstance();
+const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
-const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, applying, applyFailure, checkingProduct, productFailure, settingIcon, iconFailure } = upkept;
+const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, checkingProduct, productFailure, settingIcon, iconFailure } = upkept;
 await Promise.all([ready, upkept.ready]);
 const now = useNow();
 const stamp = useInstanceIconStamp();
@@ -20,11 +20,11 @@ const busyAct = computed<AttentionAct | "">(() =>
   restarting.value ? "restart" : applying.value ? "update" : starting.value ? "start" : checkingProduct.value ? "check" : "");
 
 async function act(a: AttentionAct) {
-  const broken = upkeep.value?.sessions?.find((s) => s.status === "failed" || s.status === "lost");
+  const opened = upkeep.value?.attention?.find((x) => x.act === "open")?.session;
   if (a === "restart") await upkept.restart();
-  else if (a === "update") await upkept.apply();
+  else if (a === "update") await apply();
   else if (a === "start") await upkept.start();
-  else if (a === "open" && broken) await navigateTo(sessionPath(broken));
+  else if (a === "open" && opened) await navigateTo(sessionPath({ id: opened }));
   else if (a === "check") await upkept.checkProduct();
 }
 </script>
@@ -48,7 +48,7 @@ async function act(a: AttentionAct) {
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="about">
       <div class="instance-page">
-        <InstanceTransition v-if="transition" :transition="transition" :last="upkeep?.last ?? null" :now="now" @dismiss="upkept.dismiss" />
+        <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :now="now" @dismiss="upkept.dismiss" />
         <BaseNotice v-if="!about.instance" icon="i-lucide-info">Aucune instance : Debussy tourne nu (pas de <code>debussy.toml</code>).</BaseNotice>
         <template v-else>
           <BaseNotice v-for="f in [restartFailure, productFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
@@ -56,11 +56,11 @@ async function act(a: AttentionAct) {
         </template>
         <div class="instance-panels">
           <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes ?? []"
-                                   :problem="upkeep?.problem ?? ''" :busy="restarting" :restarting="!!upkeep?.restarting" :sending="settingIcon"
+                                   :problem="upkeep?.problem ?? ''" :busy="restarting" :restarting="instanceBusy(upkeep, 'restart')" :sending="settingIcon"
                                    @restart="upkept.restart" @icon="upkept.setIcon" />
-          <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :last="upkeep?.last ?? null" :now="now"
-                                :updatable="about.updatable" :applying="applying" :updating="!!upkeep?.updating" :apply-error="applyFailure"
-                                @check="check" @apply="upkept.apply" />
+          <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :phase="upkeep?.phase ?? null" :now="now"
+                                :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" :apply-error="applyFailure"
+                                @check="check" @apply="apply" />
           <InstanceSessions v-if="about.instance" v-model="draft" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
                             @start="upkept.start" />
           <InstanceBoards v-if="about.instance" />
