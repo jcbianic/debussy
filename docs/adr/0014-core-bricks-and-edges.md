@@ -73,8 +73,10 @@ navigation.
 4. `core/gateway/debussy_gateway/<brique>.py` et sa ligne dans `app.ROUTERS` ; puis `pnpm gen:gateway` dans `core/console`, d'où la couche tire ses types (ADR 0016).
 5. `core/console/layers/<brique>/` (pages, `components/<brique>/`, composables, utils) et son entrée de navigation dans le layout ; ses classes dans `app/assets/css/components/<brique>.css`.
 
-6. Son nom dans les contrats d'import (`core/pyproject.toml`) : une couche dans « Layers of the domain », ses fichiers dans les
-   listes « pure rules » et « Outside a brick ».
+6. Son nom dans les contrats d'import (`core/pyproject.toml`) : une couche dans « Layers of the domain », ses fichiers purs dans la
+   liste « pure rules », et son contrat `protected` (`debussy.<brique>.*`, importés de l'intérieur de la brique seulement). *Le
+   2026-11-09* : un contrat par brique, par joker, remplace la liste « Outside a brick », qui ne tenait que les bords, `build` et
+   `schema` : une autre brique et le module de l'instance sont tenus aussi, et un fichier ajouté à une brique l'est dès qu'il existe.
 
 `test_architecture.py` vérifie qu'une brique a bien ses quatre endroits, ses migrations dans `schema.py`, et qu'elle est sous les contrats.
 
