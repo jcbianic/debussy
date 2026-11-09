@@ -8,8 +8,10 @@
     debussy board check --file F [--json]
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition] [--json]
-        a board: its states (where a card is born, whence each is entered, what it takes), its columns, its file beside its active
-        definition, its master; --definition prints the active definition's text
+        a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its master;
+        --definition prints the active definition's text
+    debussy board file --id ID [--json]
+        its file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
         the boards, by id, then the files of the folder that are no board yet, and why
     debussy board edit --id ID --file F [--json]
@@ -34,7 +36,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.board import BoardDetail, BoardListing, Boards, BoardView, CloneView, NewBoard, StateView
+from debussy.board import BoardDetail, BoardListing, Boards, BoardView, CloneView, FileView, NewBoard, StateView
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -108,17 +110,27 @@ def show(
     definition: Annotated[bool, typer.Option("--definition", help="Afficher le texte de la définition active.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Un board : ses états, ses colonnes, son fichier et son master."""
+    """Un board : ses états, ses colonnes, son clone et son master."""
 
     def text(d: BoardDetail) -> str:
         if definition:
             return d.definition.rstrip()
         lines = [board_text(d.board), clone_text(d.clone)]
-        lines.append(f"fichier {d.file.path} : {d.file.status}" + (f" ({d.file.problem})" if d.file.problem else ""))
         lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master : pas encore (debussy board tell)")
         return "\n".join(lines)
 
     output(wiring.debussy().boards.get(_needed(id)), as_json, text)
+
+
+@app.command("file")
+@guarded
+def file_(id: Id = "", as_json: Json = False) -> None:
+    """A board's file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing."""
+
+    def text(f: FileView) -> str:
+        return f"file {f.path or '-'}: {f.status}" + (f" ({f.problem})" if f.problem else "")
+
+    output(wiring.debussy().boards.file(_needed(id)), as_json, text)
 
 
 @app.command("list")

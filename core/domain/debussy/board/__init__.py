@@ -11,11 +11,12 @@ another brick, an extension):
     from debussy.board import Boards, NewBoard
     boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author session writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, or its first mistake
-    boards.get("livraison"); boards.list(query="livr")
+    boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
+    boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
-    boards.first("livraison"); boards.admit("livraison", "todo", "doing")    # what the Card brick asks
+    boards.view("livraison"); boards.first("livraison"); boards.admit("livraison", "todo", "doing")    # what the Card brick asks
     boards.moves("livraison", "todo")            # each other state, and why a card at todo may not enter it now (empty: it may)
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
     boards.sync()                                # the engine's pass over the boards' folder

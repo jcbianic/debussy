@@ -58,7 +58,9 @@ def test_show_list_edit(world, monkeypatch, tmp_path):
     world.define("livraison", starter("Livraison"))
     shown = board(world, monkeypatch, "show", "--id", "livraison").output
     assert "livraison  « Livraison »  par engine:sweep" in shown and "  * todo" in shown and "← doing" in shown
-    assert "fichier " in shown and ": same" in shown and "master : pas encore" in shown
+    assert "master : pas encore" in shown and ": same" not in shown  # its file is a verb of its own
+    assert board(world, monkeypatch, "file", "--id", "livraison").output.strip() == f"file {world.folder / 'livraison.toml'}: same"
+    assert json.loads(board(world, monkeypatch, "file", "--id", "livraison", "--json").output)["status"] == "same"
     assert board(world, monkeypatch, "show", "--id", "livraison", "--definition").output.startswith("# Un board de Debussy")
     f = tmp_path / "flux.toml"
     f.write_text(FLOW)
@@ -82,6 +84,7 @@ def test_a_mistaken_edit_is_exit_2_and_refusals_have_their_codes(world, monkeypa
     assert board(world, monkeypatch, "edit", "--id", "flux").exit_code == 2  # no --file
     assert board(world, monkeypatch, "show").exit_code == 2  # no --id
     assert board(world, monkeypatch, "show", "--id", "absent").exit_code == 1
+    assert board(world, monkeypatch, "file", "--id", "absent").exit_code == 1
 
 
 def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_ones(world, monkeypatch):
@@ -93,7 +96,11 @@ def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_one
     assert board(world, monkeypatch, "sync").output.strip() == "enregistrés flux ; adoptés -"
     assert board(world, monkeypatch, "sync").output.strip() == "enregistrés - ; adoptés -"
     (world.folder / "flux.toml").write_text(FLOW + "\n# édité\n")
-    assert "edited" not in (out := board(world, monkeypatch, "show", "--id", "flux").output) and ": changed" in out
+    assert "edited" not in board(world, monkeypatch, "show", "--id", "flux").output
+    assert board(world, monkeypatch, "file", "--id", "flux").output.strip().endswith(": changed")
+    (world.folder / "flux.toml").write_text("[board]\n")
+    assert "invalid (" in board(world, monkeypatch, "file", "--id", "flux").output
+    (world.folder / "flux.toml").write_text(FLOW + "\n# édité\n")
     assert board(world, monkeypatch, "sync").output.strip() == "enregistrés - ; adoptés flux"
 
 

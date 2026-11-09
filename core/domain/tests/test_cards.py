@@ -4,8 +4,8 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import card as card_brick
-from debussy.board import NewBoard
-from debussy.card import NewCard
+from debussy.board import BoardFiles, Boards, NewBoard
+from debussy.card import Cards, NewCard
 from debussy.card.store import CardStore
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -220,6 +220,26 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
     on = world.cards.on_board("flux")  # back on a state of the board: its `from` holds again
     assert on.strays == [] and offered(on.columns[2].lanes[0].cards[0]) == (["todo"], ["review"])
     assert kind_of(lambda: world.cards.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+class Unread(BoardFiles):
+    """The boards' folder, which no read may touch."""
+
+    def read(self, id):
+        raise AssertionError(f"{id}: the file was read")
+
+    def ids(self):
+        raise AssertionError("the folder was listed")
+
+
+def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
+    world.add_board("self", "todo", "done")
+    c = card(world, board="self")
+    cards = Cards(world.store._ledger, world.sessions, Boards(world.store._ledger, world.sessions, Unread(world.folder)), clock=world.clock)
+    on = cards.on_board("self")  # what the board's page polls: its file is no part of it
+    assert [p.card.id for p in on.columns[0].lanes[0].cards] == [c.id] and [m.state for m in cards.get(str(c.id)).moves] == ["done"]
+    assert cards.create(NewCard(title="Une autre", board="self")).state == "todo"
+    assert cards.set_state(str(c.id), "done").state == "done"
 
 
 def test_a_state_is_a_word_and_a_card_must_exist(world):

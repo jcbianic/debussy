@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { BoardDetail, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import type { BoardPlaced, BoardState, BoardView } from "./boards.ts";
+import { boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources });
 const BOARD: BoardView = {
@@ -40,10 +40,14 @@ test("whence a state is entered, and the file beside the definition, in words", 
 });
 
 test("the draft is the file's text, or the active definition when there is no file", () => {
-  const d = (status: "same" | "missing"): BoardDetail => ({ board: BOARD, definition: "ACTIVE", file: { path: "", status, problem: "", text: status === "same" ? "FILE" : "" },
-    clone: { path: "", designated: false, present: false }, master: null, sessions: [] });
-  assert.equal(boardDraft(d("same")), "FILE");
-  assert.equal(boardDraft(d("missing")), "ACTIVE");
+  assert.equal(boardDraft("ACTIVE", { path: "", status: "same", problem: "", text: "FILE" }), "FILE");
+  assert.equal(boardDraft("ACTIVE", { path: "", status: "missing", problem: "", text: "" }), "ACTIVE");
+});
+
+test("a file read again replaces a draft left as it was read, and keeps a draft being edited", () => {
+  assert.equal(boardNextDraft("", null, "FILE"), "FILE");   // the first read
+  assert.equal(boardNextDraft("FILE", "FILE", "FILE v2"), "FILE v2");   // not edited: it follows the file
+  assert.equal(boardNextDraft("EDITED", "FILE", "FILE v2"), "EDITED");   // being edited: kept
 });
 
 test("a board has its page and its configuration, each board defined its entry in the sidebar, and its cards are seen in it", () => {

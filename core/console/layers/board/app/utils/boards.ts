@@ -91,4 +91,8 @@ export function boardFileText(f: BoardFile): string {
 }
 
 /** The text to edit: the file's when it exists (the Director's draft), otherwise the active definition. */
-export const boardDraft = (d: BoardDetail): string => (d.file.status === "missing" ? d.definition : d.file.text);
+export const boardDraft = (definition: string, f: BoardFile): string => (f.status === "missing" ? definition : f.text);
+
+/** The draft once the text to edit is read again (`before`: the text read until then, null at the first read): a draft left as it was
+ * read follows the new text, a draft being edited is kept. */
+export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);

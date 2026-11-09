@@ -1,5 +1,6 @@
-// An open board, on its cards: its read and its cards in its columns (read again and again), the form of a new card, and its acts (put
-// a card on it, move one). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig.
+// An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
+// the form of a new card, and its acts (put a card on it, move one). The board's cards page speaks to the gateway only through here;
+// its configuration, through useBoardConfig.
 export function useBoard(id: Ref<string>) {
   const api = useBoardsApi();
   const detail = useAsyncData(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });

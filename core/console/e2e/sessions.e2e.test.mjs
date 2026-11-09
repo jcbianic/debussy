@@ -830,6 +830,20 @@ test("a board's repository is the instance's Product by default, and a path is d
   expected(422);
 });
 
+test("a board's file is read when its configuration is shown, and again when the Director asks, not on every tick", async () => {
+  const flux = join(instance, "boards", "flux.toml");
+  const saved = readFileSync(flux, "utf8");
+  assert.equal(await page.locator("[data-test=board-file-status]").count(), 0);
+  writeFileSync(flux, "[board]\nname = 'cassé'\n");   // edited by hand into a mistake: the page says nothing until it reads it again
+  await page.click("[data-test=board-file-reread]");
+  await page.locator("[data-test=board-file-status]", { hasText: "fichier invalide" }).waitFor();
+  await page.locator("[data-test=board-file-problem]", { hasText: "au moins un état" }).waitFor();
+  assert.match(await page.locator("[data-test=board-editor]").inputValue(), /cassé/);   // a draft left as it was follows the file
+  writeFileSync(flux, saved);
+  await page.click("[data-test=board-file-reread]");
+  await page.locator("[data-test=board-file-status]").waitFor({ state: "detached" });
+});
+
 test("an unknown board says so, on its cards and on its configuration", async () => {
   await page.goto(`${BASE}/boards/absent`);
   await page.getByText("Board introuvable : absent").waitFor();

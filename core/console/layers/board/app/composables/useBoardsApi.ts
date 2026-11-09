@@ -2,14 +2,17 @@
 // through the card's routes (/cards): the layer imports nothing from the Card layer. Only the brick's other composables call
 // it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardCards, BoardClone, BoardDetail, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
+import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = () => ({
   /** The boards, by id, and the files of the folder that are no boards (yet). */
   list: (q = "") => $fetch<BoardListing>("/api/boards", { query: { q, limit: 200 } }),
+  /** A board as the ledger keeps it, with its clone and its sessions: cheap, read again and again. */
   detail: (id: string) => $fetch<BoardDetail>(at(id)),
+  /** Its file beside its active definition: a read of the folder, done when it is shown, not on every tick. */
+  file: (id: string) => $fetch<BoardFile>(`${at(id)}/file`),
   /** A board asked for: its author session starts in the instance's repository and writes its file. */
   create: (body: Schemas["NewBoard"]) => $fetch<BoardTold>("/api/boards", { method: "POST", body }),
   /** The whole definition replaced: checked, written to its file and adopted; a mistake changes nothing. */
