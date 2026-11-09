@@ -235,7 +235,13 @@ class Unread(BoardFiles):
 def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
     world.add_board("self", "todo", "done")
     c = card(world, board="self")
-    cards = Cards(world.store._ledger, world.sessions, Boards(world.store._ledger, world.sessions, Unread(world.folder)), clock=world.clock)
+    cards = Cards(
+        world.store._ledger,
+        world.sessions,
+        Boards(world.store._ledger, world.sessions, Unread(world.folder)),
+        media=world.media,
+        clock=world.clock,
+    )
     on = cards.on_board("self")  # what the board's page polls: its file is no part of it
     assert [p.card.id for p in on.columns[0].lanes[0].cards] == [c.id] and [m.state for m in cards.get(str(c.id)).moves] == ["done"]
     assert cards.create(NewCard(title="Une autre", board="self")).state == "todo"

@@ -12,12 +12,17 @@ another brick, an extension):
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
+    cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
+    cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
+    cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
 
-    wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns) and
-                                        the Board brick (a card's board says which state it may enter)
-    SCHEMA_V1, SCHEMA_V2                its tables, entries of the one ledger's migrations (`debussy.schema`)
+    wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns and
+                                        starts its orchestrator) and the Board brick (a card's board says which state it may enter,
+                                        which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
+    SCHEMA_V1, SCHEMA_V2, SCHEMA_V3     its tables, entries of the one ledger's migrations (`debussy.schema`)
 
-Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its tables), service.py (`Cards`), views.py
+Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its tables), media.py (its artifacts' files),
+service.py (`Cards`), views.py
 (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
@@ -25,14 +30,19 @@ from __future__ import annotations
 from debussy.board import Boards
 from debussy.card.model import ENTRY_KINDS
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.card.views import (
+    ArtifactFile,
+    ArtifactView,
     CardColumn,
     CardDetail,
     CardLane,
     CardListing,
     CardsOnBoard,
     CardView,
+    Decide,
+    Decided,
+    DecisionTaken,
     EntryView,
     NewCard,
     PlacedCard,
@@ -43,16 +53,18 @@ from debussy.session import Sessions
 
 
 def wire(ledger: Ledger, settings: Settings, sessions: Sessions, boards: Boards) -> Cards:
-    """The brick on the ledger, reading the sessions it owns through the Session brick and its boards' rules through the Board brick.
-    It reads no variable of its own yet."""
-    del settings
-    return Cards(ledger, sessions, boards)
+    """The brick on the ledger, reading the sessions it owns through the Session brick and its boards' rules through the Board brick,
+    its artifacts kept in the runtime. It reads no variable of its own yet."""
+    return Cards(ledger, sessions, boards, media=settings.runtime / "media" / "cards")
 
 
 __all__ = [
     "ENTRY_KINDS",
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "SCHEMA_V3",
+    "ArtifactFile",
+    "ArtifactView",
     "CardColumn",
     "CardDetail",
     "CardLane",
@@ -60,6 +72,9 @@ __all__ = [
     "CardView",
     "Cards",
     "CardsOnBoard",
+    "Decide",
+    "Decided",
+    "DecisionTaken",
     "EntryView",
     "NewCard",
     "PlacedCard",
