@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardActivity, BoardCards, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "" });
 const BOARD: BoardView = {
@@ -173,4 +173,9 @@ test("an issue group's form starts on open issues assigned to @me, is filled fro
   const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", criteria: "ouvertes ou fermées · milestone « v5 »" };
   assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5" });
   assert.deepEqual(["open", "closed", "all", "odd"].map(boardIssueStateText), ["ouvertes", "fermées", "ouvertes ou fermées", "odd"]);
+});
+
+test("a type asked of the board needs an id and is sent trimmed", () => {
+  assert.equal(canAskBoardType(emptyNewBoardType()), false);
+  assert.deepEqual(toBoardTypeRequest({ id: " analyse ", label: " Analyse ", brief: " Une question. " }), { id: "analyse", label: "Analyse", brief: "Une question." });
 });

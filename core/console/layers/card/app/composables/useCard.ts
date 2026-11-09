@@ -1,4 +1,4 @@
-// An open card: its read (read again and again) and its acts (change its state, archive it, unarchive it, decide, answer a question,
+// An open card: its read (read again and again) and its acts (change its state or its type, archive it, unarchive it, decide, answer a question,
 // write to its journal, tell its orchestrator). The detail page speaks to the gateway only through here.
 import type { CardAnswer, CardChoice } from "../utils/cards";
 import { emptyCardWrite } from "../utils/cards";
@@ -10,6 +10,8 @@ export function useCard(id: Ref<string>) {
   const { busy, failure, run } = useAct();
   /** Returns true when the state is changed. */
   const setState = (to: string) => run(async () => { await api.setState(id.value, to); await refresh(); });
+  /** Returns true when the type is changed; otherwise its board's refusal is in `failure`. */
+  const setType = (to: string) => run(async () => { await api.setType(id.value, to); await refresh(); });
   /** Archived, the page leads back to where the card is seen: its board, or the cards. */
   const archive = () => run(async () => { const home = data.value ? cardHome(data.value.card) : CARDS_LIST; await api.archive(id.value); await navigateTo(home); });
   /** Unarchived, the card stays on its page, which shows it back: its state may change again. */
@@ -32,5 +34,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write };
+  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write };
 }

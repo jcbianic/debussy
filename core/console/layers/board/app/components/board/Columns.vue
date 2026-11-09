@@ -42,8 +42,8 @@ function drop(to: string) {
     </section>
   </div>
   <section v-if="strays.length" class="board-strays" data-test="board-strays">
-    <h2>Hors du board</h2>
-    <p>Ces cartes sont à un état que le board ne déclare pas (ou à aucun) : renvoyez-les vers celui de ses états que vous voulez.</p>
+    <h2>Hors de leur chemin</h2>
+    <p>Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le master du board les replace ; renvoyez-les vers un état de leur chemin, ou changez leur type depuis leur page.</p>
     <BoardCard v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || 'sans état'" stray :now="now" :busy="busy" :folded="isFolded(p)"
                draggable="true" @dragstart="drag($event, p)" @dragend="dragged = null"
                @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card)" />
