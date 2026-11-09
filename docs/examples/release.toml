@@ -1,6 +1,7 @@
 # Un board de livraison à releases (ADR 0023) : des cartes « à la self » (cadrage, construction, démo, validation, PR), groupées en
 # lanes, une release ou une feature qui atterrit dans une release, chacune menée par son orchestrateur. Le Directeur garde le
-# périmètre, les verdicts et la fusion sur le tronc. La section `lanes` arrive avec la brique Lane ; un test lit ce fichier.
+# périmètre, les verdicts et la fusion sur le tronc. La section `lanes` et la clé `answers` arrivent avec la brique Lane (ADR 0023) ;
+# un test lit ce fichier.
 [board]
 name = "Livraison"
 description = "Des cartes qui deviennent des PR, groupées en releases qui atterrissent d'un bloc sur le tronc."
@@ -92,6 +93,17 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
+
 [types.orchestrator]
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
@@ -104,6 +116,7 @@ Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionné
    sessions : tu es réveillé quand l'une d'elles finit un run. Termine ton propre run en attendant.
 3. Démo. Dépose un GIF ou des captures (artefact `demo`) et passe la carte en `validation` : le Directeur prend la « Validation ».
    Sur « Corriger », ramène-la en `build`, corrige, redépose une démo et repasse en `validation`.
+   Une question au Directeur s'écrit au journal de la carte (`debussy card write --kind question`) ; sa réponse te réveille.
 4. Validée, passe-la en `landing` et ouvre la PR. Hors lane, elle vise la branche par défaut du dépôt et le Directeur la fusionne à
    la main : fusionnée, passe la carte en `delivered`. Dans une lane, elle vise la branche de la lane et c'est l'orchestrateur de la
    lane qui la fusionne : quand il te le dit, passe la carte en `integrated` ; quand il te dit que la lane a atterri, en `delivered`.
@@ -128,6 +141,17 @@ options = [
   { id = "ok", label = "Validé", green = true },
   { id = "fix", label = "Corriger", note = true },
 ]
+
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
 
 [types.orchestrator]
 instructions = """
@@ -207,6 +231,7 @@ by = "session"
 id = "answer"
 label = "Réponse du Directeur"
 by = "director"
+answers = "question"
 
 [[lanes.types.journal]]
 id = "merge"

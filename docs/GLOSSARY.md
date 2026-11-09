@@ -220,7 +220,9 @@ _Avoid_: Ticket, task, issue, proposal
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
 card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, state,
 archived, unarchived, artifact, decision), written by its verbs, and those its card type declares (a phase, a question…), written
-through one verb, by the authors the type allows (ADR 0022). A lane has one of the same shape, its kinds declared by its lane type.
+through one verb, by the authors the type allows (ADR 0022). A kind may **answer** another (`answers`): a line of the kind it answers
+waits, among what waits for whoever may answer it, until a line answering it names it (ADR 0023). A lane has a journal of the same
+shape, its kinds declared by its lane type.
 _Avoid_: Log, history, card log
 
 **State**:
