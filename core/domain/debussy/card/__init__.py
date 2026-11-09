@@ -11,6 +11,7 @@ another brick, an extension):
     cards.on_board("self")                         # its cards in its columns, each with the states it may be moved to (and why not)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
+    cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
 
     wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns) and
                                         the Board brick (a card's board says which state it may enter)

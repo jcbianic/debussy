@@ -25,5 +25,23 @@ export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} �
 export function cardEntryText(e: EntryView): string {
   if (e.kind === "created") return `a créé la carte « ${e.text} »`;
   if (e.kind === "archived") return e.text ? `a archivé la carte : ${e.text}` : "a archivé la carte";
+  if (e.kind === "unarchived") return e.text ? `a désarchivé la carte : ${e.text}` : "a désarchivé la carte";
   return `a passé l'état à ${e.text}`;
 }
+
+/** Which cards the list shows: those not archived (the default), or the archived ones. It lives in the URL (`?archived=1`). */
+export type CardsShown = "current" | "archived";
+type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
+
+/** What the URL asks the list to show; an odd value is the default. */
+export function cardsShown(query: RouteQuery): CardsShown {
+  const v = Array.isArray(query.archived) ? query.archived[0] : query.archived;
+  return v === "1" || v === "true" ? "archived" : "current";
+}
+
+/** What goes into the URL: nothing for the default, so that a plain list has a plain address. */
+export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (shown === "archived" ? { archived: "1" } : {});
+
+/** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
+export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
+  shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };

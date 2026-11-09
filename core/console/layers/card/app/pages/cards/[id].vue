@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Orchestrator: a card with no board (a card is created and seen in its board: one that has a board is led to its page there). What
-// is asked and its journal; in the rail, its facts, its state, its sessions and a way to archive it. It alone reads and acts; the
+// is asked and its journal; in the rail, its facts, its state, its sessions and a way to archive it (or to unarchive it). It alone reads and acts; the
 // components present.
 definePageMeta({ crumbs: [{ label: "Cartes", to: "/cards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
-const { ready, data, error, busy, failure, setState, archive } = useCard(id);
+const { ready, data, error, busy, failure, setState, archive, unarchive } = useCard(id);
 await ready;
 if (data.value?.card.board) await navigateTo(cardPath(data.value.card), { replace: true });
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debussy`) });
@@ -25,7 +25,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
     <template #actions><CardState :state="data.card.state" /></template>
     <CardBody :detail="data" />
     <template #rail>
-      <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @archive="archive" />
+      <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @archive="archive" @unarchive="unarchive" />
     </template>
   </AppPage>
   <AppPage v-else>

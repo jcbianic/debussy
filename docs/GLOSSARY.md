@@ -158,7 +158,9 @@ _Avoid_: Kill, interrupt, close
 Taking a session out of the default lists and freeing its name. It is not an end: a tell on the session's id wakes it, with the
 same context and the same owner. A card is archived too, never deleted: it leaves the default lists and its board, keeps its journal,
 whose line says who archived it and why, and its state no longer changes; its number still answers, and its sessions stay its own.
-_Avoid_: Close, delete, remove
+**Unarchiving** a card brings it back: in the default lists and on its board, at the state it was archived at (a stray if its board
+no longer declares it), its state free to change again; a line of its journal says who brought it back and why. French: *désarchiver*.
+_Avoid_: Close, delete, remove; restore, reopen (for unarchiving)
 
 **Annotate**:
 Changing a session's title, by the Director, its owner or the session itself; it never wakes the session.
@@ -184,7 +186,7 @@ A piece of work that will be delivered, as the core holds it: what is asked (a t
 it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
 levels at most), and the sessions whose owner it is (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
-It is never destroyed: it is **archived**. French: *carte*.
+It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
 
 **Journal**:
