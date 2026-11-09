@@ -674,6 +674,23 @@ test("the list shows the cards, each opening in its board; a card is archived in
   assert.equal(await page.locator("[data-test=card-archive]").count(), 0);
 });
 
+test("the archived cards are listed apart; one is unarchived from its page and is back on its board", async () => {
+  await page.goto(`${BASE}/cards`);
+  await page.locator("[data-test=card-filters] button", { hasText: "Archivées" }).click();
+  await page.waitForURL("**/cards?archived=1");
+  await cardRow("Une carte de trop").waitFor();
+  assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s) archivée(s)");
+  assert.equal(await cardRow("Le tableau des cartes").count(), 0);
+  await cardRow("Une carte de trop").locator("a").click();
+  await page.waitForURL("**/boards/self/cards/2");
+  await page.click("[data-test=card-unarchive]");
+  await page.locator("[data-test=card-archive]").waitFor();   // back: it may be archived again, and its state changes again
+  assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
+  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a désarchivé la carte/);
+  await page.goto(`${BASE}/boards/self`);
+  await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
+});
+
 test("a card with no board is seen among the cards, and archived leads back to them", async () => {
   const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte sans board" }),

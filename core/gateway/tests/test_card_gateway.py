@@ -36,6 +36,27 @@ def test_create_list_detail_state_archive(world):
     assert c.post("/cards/1/archive").status_code == 200  # no reason needed, and once is enough
 
 
+def test_unarchive_brings_a_card_back_and_the_archived_ones_are_listed_alone(world):
+    c = client(world)
+    for title in ("Gardée", "Rangée"):
+        c.post("/cards", json={"title": title})
+    c.post("/cards/2/archive")
+    assert [x["title"] for x in c.get("/cards", params={"archived": True}).json()["cards"]] == ["Rangée"]
+    assert c.get("/cards", params={"archived": True, "all": True}).json()["total"] == 2  # all: every card, whatever `archived`
+    back = c.post("/cards/2/unarchive", json={"reason": "pas en double"}).json()
+    assert back["id"] == 2 and back["archived_at"] is None
+    assert c.get("/cards/2").json()["journal"][-1] | {"at": ""} == {
+        "id": 4,
+        "at": "",
+        "actor": "director",
+        "kind": "unarchived",
+        "text": "pas en double",
+    }
+    assert c.get("/cards").json()["total"] == 2 and c.get("/cards", params={"archived": True}).json()["total"] == 0
+    assert c.post("/cards/2/unarchive").status_code == 200  # no reason needed, and a card not archived stays as it is
+    assert c.post("/cards/7/unarchive").status_code == 404
+
+
 def test_the_list_narrows_and_pages(world):
     c = client(world)
     world.add_board("self", "todo")

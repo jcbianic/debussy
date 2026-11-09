@@ -81,8 +81,9 @@ class CardStore:
     def set_state(self, id: int, state: str, at: str) -> None:
         self._db.execute("UPDATE cards SET state=?, updated_at=? WHERE id=?", (state, at, id))
 
-    def archive(self, id: int, at: str) -> None:
-        self._db.execute("UPDATE cards SET archived_at=?, updated_at=? WHERE id=?", (at, at, id))
+    def archive(self, id: int, archived_at: str | None, at: str) -> None:
+        """The card archived at `archived_at`, or no longer archived (None)."""
+        self._db.execute("UPDATE cards SET archived_at=?, updated_at=? WHERE id=?", (archived_at, at, id))
 
     def listed(
         self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False, limit: int = 0, offset: int = 0

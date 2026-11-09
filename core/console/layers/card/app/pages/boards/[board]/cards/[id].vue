@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Orchestrator: a card, in its board (it is created and seen there; the board's entry stays the sidebar's current page). What is asked
-// and its journal; in the rail, its facts, its state, its sessions and a way to archive it. A card that is not this board's is led to
+// and its journal; in the rail, its facts, its state, its sessions and a way to archive it (or to unarchive it). A card that is not this board's is led to
 // its page. It alone reads and acts; the components present.
 definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
-const { ready, data, error, busy, failure, setState, archive } = useCard(id);
+const { ready, data, error, busy, failure, setState, archive, unarchive } = useCard(id);
 await ready;
 if (data.value && data.value.card.board !== route.params.board) await navigateTo(cardPath(data.value.card), { replace: true });
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debussy`) });
@@ -25,7 +25,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
     <template #actions><CardState :state="data.card.state" /></template>
     <CardBody :detail="data" />
     <template #rail>
-      <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @archive="archive" />
+      <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @archive="archive" @unarchive="unarchive" />
     </template>
   </AppPage>
   <AppPage v-else>

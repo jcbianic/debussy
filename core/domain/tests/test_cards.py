@@ -1,4 +1,4 @@
-"""`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, archive."""
+"""`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, archive, unarchive."""
 
 import pytest
 from pydantic import ValidationError
@@ -299,6 +299,61 @@ def test_a_card_that_owns_sessions_is_archived_and_still_shows_them(world):
     world.cards.archive(str(c.id))  # nothing is destroyed: `card:1` still answers, and nothing is stopped
     assert [s.name for s in world.cards.get(str(c.id)).sessions] == ["orch"] and not world.agent.stopped
     assert kind_of(lambda: world.cards.archive("9")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+# ---- unarchive
+
+
+def test_an_unarchived_card_is_back_and_its_journal_says_who_brought_it_back_and_why(world):
+    c = str(card(world, state="cadrage").id)
+    world.cards.archive(c, reason="en double")
+    u = world.cards.unarchive(c, Caller("session", "id-0007"), reason="  pas en double  ")
+    assert u.archived_at is None and u.state == "cadrage"
+    assert [(e.kind, e.actor, e.text) for e in world.cards.get(c).journal][-2:] == [
+        ("archived", "director", "en double"),
+        ("unarchived", "id-0007", "pas en double"),
+    ]
+    assert [x.id for x in world.cards.list().cards] == [int(c)] and world.cards.list(archived=True).total == 0
+
+
+def test_an_unarchived_card_is_back_on_its_board_at_its_state_and_moves_again(world):
+    world.add_board("self", "cadrage", "livree")
+    c = str(card(world, board="self").id)
+    world.cards.archive(c)
+    assert world.cards.get(c).moves == []
+    world.cards.unarchive(c)
+    on = world.cards.on_board("self")
+    assert on.total == 1 and [p.card.id for p in on.columns[0].lanes[0].cards] == [int(c)]
+    assert [m.state for m in world.cards.get(c).moves] == ["livree"]
+    assert world.cards.set_state(c, "livree").state == "livree"
+
+
+def test_an_unarchived_card_whose_state_its_board_no_longer_declares_is_a_stray(world):
+    world.add_board("self", "cadrage", "livree")
+    c = str(card(world, board="self").id)
+    world.cards.set_state(c, "livree")
+    world.cards.archive(c)
+    world.add_board("self", "cadrage")  # the instance drops the state while the card is archived
+    world.cards.unarchive(c)
+    on = world.cards.on_board("self")
+    assert [p.card.id for p in on.strays] == [int(c)] and on.columns[0].count == 0
+
+
+def test_unarchiving_a_card_that_is_not_archived_changes_nothing(world):
+    c = str(card(world).id)
+    before = world.cards.get(c)
+    assert world.cards.unarchive(c, reason="rien") == before.card
+    assert world.cards.get(c).journal == before.journal
+    assert kind_of(lambda: world.cards.unarchive("9")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_card_may_be_archived_again_once_unarchived(world):
+    c = str(card(world).id)
+    world.cards.archive(c, reason="un")
+    world.cards.unarchive(c)
+    world.cards.archive(c, reason="deux")
+    assert [(e.kind, e.text) for e in world.cards.get(c).journal][1:] == [("archived", "un"), ("unarchived", ""), ("archived", "deux")]
+    assert world.cards.get(c).card.archived_at
 
 
 def test_the_migration_that_brings_archiving_keeps_every_card_and_archives_none(tmp_path):

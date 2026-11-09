@@ -1,4 +1,4 @@
-// An open card: its read (read again and again) and its acts (change its state, archive it). The detail page speaks to the
+// An open card: its read (read again and again) and its acts (change its state, archive it, unarchive it). The detail page speaks to the
 // gateway only through here.
 export function useCard(id: Ref<string>) {
   const api = useCardsApi();
@@ -11,8 +11,10 @@ export function useCard(id: Ref<string>) {
   const setState = (to: string) => run(async () => { await api.setState(id.value, to); await refresh(); });
   /** Archived, the page leads back to where the card is seen: its board, or the cards. */
   const archive = () => run(async () => { const home = data.value ? cardHome(data.value.card) : "/cards"; await api.archive(id.value); await navigateTo(home); });
+  /** Unarchived, the card stays on its page, which shows it back: its state may change again. */
+  const unarchive = () => run(async () => { await api.unarchive(id.value); await refresh(); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
-  return { ready, data, error, busy, failure, setState, archive };
+  return { ready, data, error, busy, failure, setState, archive, unarchive };
 }

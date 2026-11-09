@@ -10,6 +10,8 @@
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card archive --id N [--reason R] [--json]
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
+    debussy card unarchive --id N [--reason R] [--json]
+        back in the lists and on its board, at its state, which may change again; the journal says who and why
 
 A card is its number (`--id 12`); the sessions it owns are those told with `--owner card:12`."""
 
@@ -25,7 +27,7 @@ from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="Cartes : en créer une, lire, lister, changer son état, archiver.", no_args_is_help=True)
+app = typer.Typer(help="Cartes : en créer une, lire, lister, changer son état, archiver, désarchiver.", no_args_is_help=True)
 
 Id = Annotated[str, typer.Option("--id", help="Une carte : son numéro.")]
 
@@ -113,6 +115,14 @@ def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Pourquoi, pou
     """Archiver une carte : hors des listes par défaut et de son board, gardée avec son journal, qui dit qui et pourquoi."""
     debussy = wiring.debussy()
     output(debussy.cards.archive(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"archivée {c.id} « {c.title} »")
+
+
+@app.command()
+@guarded
+def unarchive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
+    """Unarchive a card: back in the lists and on its board, at its state, which may change again; the journal says who and why."""
+    debussy = wiring.debussy()
+    output(debussy.cards.unarchive(_needed(id), caller_of(debussy), reason), as_json, lambda c: f'unarchived {c.id} "{c.title}"')
 
 
 def _needed(id: str) -> str:

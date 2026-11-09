@@ -38,6 +38,18 @@ def test_create_show_list_state_archive(world, monkeypatch):
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "cadrage").exit_code == 3  # an archived card no longer moves
 
 
+def test_unarchive_brings_a_card_back(world, monkeypatch):
+    card(world, monkeypatch, "create", "--title", "Le tableau", "--state", "cadrage")
+    card(world, monkeypatch, "archive", "--id", "1")
+    r = card(world, monkeypatch, "unarchive", "--id", "1", "--reason", "not a duplicate")
+    assert r.exit_code == 0 and r.output.strip() == 'unarchived 1 "Le tableau"'
+    assert "unarchived not a duplicate" in card(world, monkeypatch, "show", "--id", "1").output  # who and why in the journal
+    assert "Le tableau" in card(world, monkeypatch, "list").output
+    assert json.loads(card(world, monkeypatch, "unarchive", "--id", "1", "--json").output)["archived_at"] is None  # once is enough
+    assert card(world, monkeypatch, "unarchive").exit_code == 2  # no --id
+    assert card(world, monkeypatch, "unarchive", "--id", "7").exit_code == 1
+
+
 def test_list_narrows_and_pages(world, monkeypatch):
     world.add_board("self", "cadrage")
     world.add_board("inklyne", "cadrage")

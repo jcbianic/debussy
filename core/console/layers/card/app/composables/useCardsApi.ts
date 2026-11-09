@@ -14,4 +14,6 @@ export const useCardsApi = () => ({
   setState: (id: string, to: string) => $fetch<CardView>(`${at(id)}/state`, { method: "POST", body: { to } }),
   /** Out of the lists and off its board, kept with its journal, which says who archived it and why. */
   archive: (id: string, reason = "") => $fetch<CardView>(`${at(id)}/archive`, { method: "POST", body: { reason } }),
+  /** Back in the lists and on its board, at its state; the journal says who brought it back and why. */
+  unarchive: (id: string, reason = "") => $fetch<CardView>(`${at(id)}/unarchive`, { method: "POST", body: { reason } }),
 });
