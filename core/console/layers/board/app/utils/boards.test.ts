@@ -27,7 +27,7 @@ test("the request is the form, trimmed", () => {
 test("a board says why it refuses a card a state, and nothing for a state it admits or the card already holds", () => {
   const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "" };
   const activity: BoardPlaced["activity"] = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" };
-  const p: BoardPlaced = { card, activity, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }], awaited: [] };
+  const p: BoardPlaced = { card, activity, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }], awaited: [], outcome: "" };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
 });
 
@@ -110,7 +110,7 @@ const QUIET: BoardActivity = { word: "manual", since: "", late: false, orchestra
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<BoardActivity>, awaited: BoardPlaced["awaited"] = []): BoardPlaced => ({
   card: { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "" },
-  activity: { ...QUIET, ...activity }, moves: [], awaited,
+  activity: { ...QUIET, ...activity }, moves: [], awaited, outcome: "",
 });
 
 test("each activity has its band's words and the one gesture the tile offers", () => {

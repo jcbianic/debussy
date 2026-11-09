@@ -156,3 +156,19 @@ def test_a_groups_issues_are_read_and_one_arms_a_card(client, world):
     assert client.get("/cards/board/zz/issues").status_code == 404
     world.github_down = "gh auth login"
     assert client.get("/cards/board/p/issues").status_code == 409
+
+
+def test_a_cards_type_changes_through_its_route_and_is_refused_what_its_board_does_not_allow(client, world):
+    world.define(
+        "flux",
+        '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n'
+        '[[types]]\nid = "a"\n[[types]]\nid = "b"\nstates = ["done"]\n',
+    )
+    made = client.post("/cards", json={"title": "T", "board": "flux"}).json()
+    detail = client.get(f"/cards/{made['id']}").json()
+    assert (detail["outcome"], detail["stray"], [(t["type"], bool(t["refused"])) for t in detail["retypes"]]) == ("", False, [("b", True)])
+    refused = client.post(f"/cards/{made['id']}/type", json={"to": "b"})
+    assert refused.status_code == 409 and refused.json()["code"] == "PATH"
+    client.post(f"/cards/{made['id']}/state", json={"to": "done"})
+    assert client.post(f"/cards/{made['id']}/type", json={"to": "b"}).json()["type"] == "b"
+    assert client.get(f"/cards/{made['id']}").json()["outcome"] == "success"

@@ -13,6 +13,8 @@
         the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
+    debussy card type --id N --to T [--json]
+        the card's type becomes T, one its board declares whose path holds the card's state (exit 3 otherwise); the journal says so
     debussy card archive --id N [--reason R] [--json]
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
     debussy card unarchive --id N [--reason R] [--json]
@@ -160,7 +162,12 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"armed from {c.issue}  {c.issue_url}")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
+        if d.outcome:
+            lines.append(f"finished: {d.outcome}")
+        if d.stray:
+            lines.append("stray: off its type's path; its board's master puts it back")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
+        lines += [f"may not become {t.type}: {t.refused}" if t.refused else f"may become {t.type}" for t in d.retypes]
         lines.append("course " + "  ".join(f"{s.state}{'*' if s.status == 'current' else ''} {len(s.visits)}x" for s in d.course))
         for x in d.awaited:
             options = ", ".join(f"{o.id} ({o.label})" + (" with a note" if o.note else "") for o in x.options)
@@ -214,6 +221,16 @@ def state(id: Id = "", to: Annotated[str, typer.Option("--to", help="The new sta
     """Change a card's state; the journal says who and when."""
     debussy = wiring.debussy()
     output(debussy.cards.set_state(_needed(id), to, caller_of(debussy)), as_json, lambda c: f"state {c.id} {c.state}")
+
+
+@app.command("type")
+@guarded
+def type_(
+    id: Id = "", to: Annotated[str, typer.Option("--to", help="The new type, one of its board's.")] = "", as_json: Json = False
+) -> None:
+    """Change a card's type: one of its board's whose path holds its state; the journal says who and when."""
+    debussy = wiring.debussy()
+    output(debussy.cards.set_type(_needed(id), to, caller_of(debussy)), as_json, lambda c: f"type {c.id} {c.type}")
 
 
 @app.command()
