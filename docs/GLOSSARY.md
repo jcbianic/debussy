@@ -118,11 +118,6 @@ Who asked for a session or one of its runs (the Director, a session, the engine)
 owner.
 _Avoid_: Owner, author
 
-**Role**:
-What a session does, given when it is created, for example the orchestrator of a card. The *Agent* brick, to come, will define it
-as a role over a scope.
-_Avoid_: Kind, type, persona
-
 **Title**:
 What a session is for, in a few words, for a human to recognise it; it can change, unlike the role.
 _Avoid_: Label, description, name (the name is the handle callers use)
@@ -194,6 +189,22 @@ _Avoid_: Freeze, maintenance mode
 **Capacity**:
 The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
 _Avoid_: Pool, saturation, slots
+
+### Agents
+
+**Agent**:
+A role held for an owner, played by sessions: a card's orchestrator, a board's master, the instance's master. Every session is an
+agent's. An agent works for one owner, given at its birth, and carries nothing from one owner to another: the orchestrators of
+card 12 and of card 15 share a role, never a memory. One of its sessions is its **current session**, the one that hears what is
+said to the agent; seeing that session's context fill, the agent may start a new one to go on. What it cost is what its sessions
+cost. It keeps no journal of its own. French: *agent*.
+_Avoid_: Session (one of its sessions), subagent (Claude Code's), worker, bot
+
+**Role**:
+What an agent is: its instructions, its skills, its permissions, its model and effort, and, if it is given one, a **persona** (a
+name, a face, a personality: a board's orchestrators may all be Ravel). The instance declares its roles in its repository, for all
+its boards or for one. An agent's role is given at its birth and never changes. French: *rôle*.
+_Avoid_: Kind, type, charter
 
 ### Host
 
