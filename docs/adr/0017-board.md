@@ -3,7 +3,7 @@
 **Statut** : accepté (2026-11-08, le Directeur : « Je confirme l'ADR 0017 et le glossaire ») ; son premier amendement (A1 à A4), confirmé (2026-11-09, le Directeur). Première livraison : la brique Board, ses quatre endroits, la grammaire
 de son fichier, les déplacements d'une carte jugés par son board, son master. *Amendé le 2026-11-08* (voir « Amendement ») : pas
 encore de condition d'entrée (`when`), les déplacements offerts à une carte sont ceux que son board admet, une carte hors du board
-revient toujours à l'état où une carte naît.
+peut aller à n'importe lequel de ses états.
 
 La carte est une coquille (ADR 0014, ticket #136) : son état est un mot que le core garde sans le comprendre. Le **board** lui donne
 son sens. Les décisions déjà prises (#76, #134, #136) : une instance est une collection de boards ; un board est **un seul fichier
@@ -103,10 +103,10 @@ une carte seule), le CLI l'écrit (`debussy card show`), la console grise un dé
 glisser une carte sur un état refusé. La règle est calculée une fois, dans la brique (ADR 0016). La carte ne rassemble plus de
 faits : le board ne lit que son état (`Boards.admit(board, état, vers)`).
 
-**A3. Une carte hors du board revient à l'état où une carte naît.** Un board édité peut retirer l'état où sont des cartes (elles
+**A3. Une carte hors du board va à n'importe lequel de ses états.** Un board édité peut retirer l'état où sont des cartes (elles
 sont alors « hors du board ») ; si tous ses états ont un `from`, aucune ne pouvait plus bouger. Une carte à un état que son board ne
-déclare pas (ou à aucun) peut donc toujours entrer dans son état de naissance, quel que soit son `from` ; les autres états gardent
-leur `from`, et le refus le dit (`… ; hors du board, une carte revient d'abord à todo`).
+déclare pas (ou à aucun) peut donc entrer dans n'importe lequel de ses états, quel que soit leur `from` ; une fois sur un état du
+board, son `from` s'applique de nouveau (le Directeur, 2026-11-09 : non plus seulement l'état où une carte naît).
 
 **A4. Une carte posée sur un board encore en création** est refusée en le disant (la session d'auteur qui l'écrit), et non par un
 simple « pas de board ».

@@ -165,8 +165,6 @@ def test_a_card_enters_a_declared_state_from_where_the_board_allows():
     [
         ("todo", "shipped", "STATE", "le board « Livraison » n'a pas d'état 'shipped' : todo, doing, review, done"),
         ("todo", "review", "FROM", "on n'entre dans review que depuis doing, pas depuis todo"),
-        ("", "review", "FROM", "pas depuis sans état ; hors du board, une carte revient d'abord à doing"),
-        ("gone", "done", "FROM", "pas depuis gone ; hors du board, une carte revient d'abord à doing"),
     ],
 )
 def test_a_card_is_refused_with_the_reason(state, to, code, why):
@@ -175,12 +173,16 @@ def test_a_card_is_refused_with_the_reason(state, to, code, why):
     assert e.value.kind == (Kind.INVALID if code == "STATE" else Kind.REFUSED) and e.value.code == code and why in e.value.why
 
 
-def test_a_stray_card_may_always_go_back_to_where_a_card_is_born():
-    d = m.parse(FULL)  # `doing`, where a card is born, is entered only from todo or review
-    m.admit(d, "gone", "doing")
-    m.admit(d, "", "doing")
-    with pytest.raises(DomainError):
-        m.admit(d, "done", "doing")  # a state of the board: its `from` holds
+def test_a_stray_card_may_move_to_any_state_of_its_board_whatever_its_from():
+    d = m.parse(FULL)  # `review` is entered only from doing, `done` only from review
+    m.admit(d, "gone", "review")
+    m.admit(d, "", "done")
+    with pytest.raises(DomainError) as e:
+        m.admit(d, "todo", "done")  # a state of the board: its `from` holds
+    assert e.value.why == "on n'entre dans done que depuis review, pas depuis todo"
+    with pytest.raises(DomainError) as e:
+        m.admit(d, "gone", "shipped")  # but only to a state of its board
+    assert e.value.code == "STATE"
 
 
 def test_a_state_entered_from_nowhere_says_so():
@@ -197,7 +199,7 @@ def test_the_moves_are_every_other_state_with_admits_refusal():
         ("review", ""),
         ("done", "on n'entre dans done que depuis review, pas depuis doing"),
     ]
-    assert [(s.id, why) for s, why in m.moves(d, "gone")][:2] == [("todo", ""), ("doing", "")]  # a stray goes back where cards are born
+    assert [(s.id, why) for s, why in m.moves(d, "gone")] == [("todo", ""), ("doing", ""), ("review", ""), ("done", "")]  # a stray
 
 
 def test_an_id_is_a_word_for_a_file_and_an_owner():

@@ -51,7 +51,7 @@ function pick(e: Event, p: BoardPlaced) {
   </div>
   <section v-if="strays.length" class="board-strays" data-test="board-strays">
     <h2>Hors du board</h2>
-    <p>Ces cartes sont à un état que le board ne déclare pas (ou à aucun) : renvoyez-les vers un de ses états, au moins celui où une carte naît.</p>
+    <p>Ces cartes sont à un état que le board ne déclare pas (ou à aucun) : renvoyez-les vers celui de ses états que vous voulez.</p>
     <article v-for="p in strays" :key="p.card.id" class="board-card" draggable="true" @dragstart="drag($event, p)" @dragend="dragged = null">
       <NuxtLink :to="boardCardPath(p.card.board, p.card.id)" class="board-link">{{ p.card.title }}</NuxtLink>
       <div class="board-card__foot">
