@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The board in columns, as the brick gives them: each column carries its states, each state its cards, each card its moves, judged by its
 // board, and what it awaits (the decisions its board names). A card is moved by dragging it onto another state, or through its « déplacer vers » menu; a state the board refuses it is greyed
-// out in the menu, and does not take it when it is dragged there: it says why. The cards whose state is not the board's are apart.
+// out in the menu, and does not take it when it is dragged there: it says why. The lane of the state a card is born in offers the `start` slot, where the page puts its way to create one.
+// The cards whose state is not the board's are apart.
 import type { BoardColumn, BoardPlaced } from "../../utils/boards";
 
 defineProps<{ columns: BoardColumn[]; strays: BoardPlaced[]; busy: boolean }>();
@@ -34,6 +35,7 @@ function pick(e: Event, p: BoardPlaced) {
         <div v-if="col.lanes.length > 1 || lane.label !== col.label" class="board-lane__head">
           <span>{{ lane.label }}</span><small v-if="lane.start">naissance</small>
         </div>
+        <slot v-if="lane.start" name="start" />
         <p v-if="refusal(lane.state)" class="board-lane__refused" data-test="board-lane-refused">{{ refusal(lane.state) }}</p>
         <article v-for="p in lane.cards" :key="p.card.id" class="board-card" draggable="true" data-test="board-card" @dragstart="drag($event, p)" @dragend="dragged = null">
           <NuxtLink :to="boardCardPath(p.card.board, p.card.id)" class="board-link">{{ p.card.title }}</NuxtLink>
