@@ -891,21 +891,27 @@ class Reexec(Exception):
     """What the tests' `wiring.reexec` raises instead of replacing the process."""
 
 
-def test_an_update_asked_stops_everything_pulls_syncs_then_runs_the_new_code(monkeypatch, tmp_path):
+def test_an_update_pulls_syncs_and_builds_the_console_aside_while_up_then_switches_and_runs_the_new_code(monkeypatch, tmp_path):
     def reexec():
         raise Reexec
 
     monkeypatch.setattr(wiring, "reexec", reexec)
+    switched = []
+    monkeypatch.setattr(stack, "switch_console", lambda s: switched.append(s.console_dir))
     fake = FakeStack(waits=[asked_update(tmp_path)])
     r = start_cmd(monkeypatch, tmp_path, fake)
     assert isinstance(r.exception, Reexec), r.output
-    assert [c[0] for c in fake.calls] == ["run", "up", "wait", "down", "run, to the terminal"] and fake.calls[-1][1] == ["pull", "sync"]
-    assert "mise à jour : le checkout de Debussy est tiré et synchronisé, puis Debussy repart sur le nouveau code" in r.output
+    # everything that takes time runs while Debussy is up; then it stops, the console built aside takes over, the new code runs
+    assert [c[0] for c in fake.calls] == ["run", "up", "wait", "run, to the terminal", "run, to the terminal", "down"]
+    assert (fake.calls[3][1], fake.calls[4][1]) == (["pull", "sync"], ["install", "build"])
+    assert switched == [tmp_path / "core" / "console"]
+    assert "la console est construite à côté pendant que Debussy tourne" in r.output
     assert not (tmp_path / "runtime" / "UPDATE").exists()  # taken: the new code does not take it again
 
 
-def test_an_update_that_fails_restarts_on_the_former_code(monkeypatch, tmp_path):
+def test_an_update_that_fails_stops_nothing_and_debussy_keeps_running(monkeypatch, tmp_path):
     monkeypatch.setattr(wiring, "reexec", lambda: pytest.fail("no new code to run"))
+    monkeypatch.setattr(stack, "switch_console", lambda s: pytest.fail("nothing to switch to"))
     fake = FakeStack(waits=[asked_update(tmp_path), lambda until: None])
     runs = []
 
@@ -917,8 +923,18 @@ def test_an_update_that_fails_restarts_on_the_former_code(monkeypatch, tmp_path)
     fake.run = run  # type: ignore[method-assign]
     r = start_cmd(monkeypatch, tmp_path, fake)
     assert r.exit_code == 0, r.output
-    assert "UPDATE: pull a échoué (exit 1) ; redémarrage sur l'ancien code" in r.output and r.output.count("debussy tourne") == 2
+    assert "UPDATE: pull a échoué (exit 1) ; Debussy continue de tourner tel qu'il était" in r.output
+    assert r.output.count("debussy tourne") == 1  # never stopped: it waited again, until Ctrl-C
     assert ["pull", "sync"] in runs and not (tmp_path / "runtime" / "UPDATE").exists()
+
+
+def test_in_dev_mode_an_update_builds_no_console_aside(monkeypatch, tmp_path):
+    monkeypatch.setattr(wiring, "reexec", lambda: (_ for _ in ()).throw(Reexec()))
+    monkeypatch.setattr(stack, "switch_console", lambda s: None)
+    fake = FakeStack(waits=[asked_update(tmp_path)])
+    r = start_cmd(monkeypatch, tmp_path, fake, "--dev")
+    assert isinstance(r.exception, Reexec), r.output
+    assert [c[1] for c in fake.calls if c[0] == "run, to the terminal"] == [["pull", "sync"]]  # nuxt dev serves the sources
 
 
 def test_update_apply_while_debussy_runs_asks_the_start_that_runs(world, monkeypatch, tmp_path):

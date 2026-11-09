@@ -4,6 +4,7 @@ import socket
 import subprocess
 import sys
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -459,3 +460,32 @@ def test_wait_stops_for_a_restart_asked(tmp_path):
     f.stack.up([svc("gateway", "http://g/")])
     asked = iter([False, False, True])
     assert f.stack.wait(until=lambda: next(asked)) == stack.RESTART
+
+
+# ---- blue-green: the next console built aside while the current one serves, then switched in
+
+
+def test_the_next_console_is_built_aside_only_when_its_sources_changed(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    s = settings(tmp_path)
+    assert stack.next_console_steps(s) == []  # the console that serves is the sources' already
+    (c / "app" / "app.vue").write_text("<template>v2</template>")  # a pull changed it
+    [build] = stack.next_console_steps(s)
+    assert build.env["CONSOLE_OUTPUT_DIR"] == str(c / stack.NEXT) and build.marker == (c / stack.NEXT / stack.MARKER, stack.built_for(s))
+    (c / "pnpm-lock.yaml").write_text("lock v2")  # and its dependencies
+    assert [x.name for x in stack.next_console_steps(s)] == ["install", "build"]
+
+
+def test_switching_puts_the_console_built_aside_in_place_of_the_one_that_served(tmp_path):
+    c = console(tmp_path, built_for="http://127.0.0.1:3151")
+    s = settings(tmp_path)
+    stack.switch_console(s)  # nothing built aside: nothing moves
+    assert (c / ".output" / "server" / "index.mjs").is_file()
+    (c / stack.NEXT / "server").mkdir(parents=True)
+    (c / stack.NEXT / "server" / "index.mjs").write_text("next")
+    stack.switch_console(s)
+    assert (c / ".output" / "server" / "index.mjs").read_text() == "next" and not (c / stack.NEXT).exists()
+
+
+def test_nuxt_builds_where_it_is_told():
+    assert "process.env.CONSOLE_OUTPUT_DIR" in (Path(stack.__file__).resolve().parents[2] / "console" / "nuxt.config.ts").read_text()

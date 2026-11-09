@@ -128,10 +128,13 @@ Livré :
 - **`update apply` sur une instance qui tourne** (Debussy tiré d'un checkout : une instance de dev) : il ne s'arrête plus à « debussy
   stop first ». Il demande la mise à jour au `debussy start` qui tourne (`<runtime>/UPDATE`, `Keeper.update`, le Directeur seul : refusé
   à toute session, celle de l'instance comprise), comme le bouton « Mettre à jour Debussy » de la page Instance (`POST
-  /instance/update`). Ce `start` arrête la passerelle et la console, tire le checkout (`git pull --ff-only`), resynchronise le projet
-  dont l'environnement le fait tourner (le `core/` du checkout, `--locked`, ou le dossier de l'instance de dev), puis se relance sur le
-  nouveau code, dans le même processus (`os.execv`) : le nouveau code migre le registre et reconstruit la console si ses sources ont
-  changé. Une étape qui échoue (un pull qui n'est pas une avance rapide) redémarre sur l'ancien code et dit pourquoi. Les sessions qui
+  /instance/update`). Ce `start`, pendant que tout tourne, tire le checkout (`git pull --ff-only`), resynchronise le projet dont
+  l'environnement le fait tourner (le `core/` du checkout, `--locked`, ou le dossier de l'instance de dev) et, si les sources de la
+  console ont changé, construit la prochaine console à côté de celle qui sert (`.output-next`, par `CONSOLE_OUTPUT_DIR` : du
+  blue-green) ; puis il arrête la passerelle et la console, met la nouvelle console à la place de l'ancienne et se relance sur le
+  nouveau code, dans le même processus (`os.execv`), qui migre le registre et trouve sa console déjà construite : une seconde
+  d'interruption environ, au lieu d'une vingtaine quand la console était reconstruite à l'arrêt. Une étape qui échoue (un pull qui
+  n'est pas une avance rapide, un build qui casse) n'arrête rien : Debussy continue de tourner tel qu'il était et dit pourquoi. Les sessions qui
   tournent continuent, comme pour un redémarrage. Arrêté, `update apply` fait tout lui-même, comme avant.
 
 À suivre, dans l'ordre :

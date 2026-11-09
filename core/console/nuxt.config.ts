@@ -12,6 +12,9 @@ export default defineNuxtConfig({
   css: ["~/assets/css/main.css"],
   colorMode: { preference: "system", fallback: "light", classSuffix: "" },
   routeRules: { "/api/**": { proxy: `${core}/**` } },
+  // Où le build est écrit : .output par défaut ; à côté (.output-next) quand une mise à jour construit la prochaine console pendant que
+  // celle-ci sert, puis la met à sa place (core/cli/debussy_cli/stack.py, next_console_steps et switch_console).
+  nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" } },
   icon: {
     // Not under /api: all of /api/** is relayed to the gateway, which serves no icons.
     localApiEndpoint: "/_nuxt_icon",
