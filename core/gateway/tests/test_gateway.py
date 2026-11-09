@@ -200,13 +200,33 @@ def test_the_detail_is_light_and_the_trace_is_its_own_route(world):
     light = c.get("/sessions/alpha").json()
     assert set(light) == {"session", "runs", "messages", "steps"} and "tools" not in light["runs"][0]
     t = c.get("/sessions/alpha/trace").json()
-    assert t["runs"][0]["tools"][0]["name"] == "Read" and t["runs"][0]["tools"][0]["output"] == "42 lignes"
+    assert t["runs"][0]["steps"] == [
+        {"say": "", "tool": {"name": "Read", "arg": "/w/a.py", "output": "42 lignes", "ok": True}},
+        {"say": "", "tool": {"name": "Edit", "arg": "/w/a.py", "output": "", "ok": True}},
+    ]
     assert t["changes"][0]["path"] == "/w/a.py" and (t["changes"][0]["added"], t["changes"][0]["removed"]) == (1, 1)
     assert (
         t["context"] == {"used": 1000, "window": 200_000, "model": "claude-sonnet-x", "share": 0.005, "level": "ok"}
         and t["workspace"]["cwd"] == "/w"
     )
     assert c.get("/sessions/ghost/trace").status_code == 404
+
+
+def test_a_blank_text_to_a_tell_route_is_refused_by_the_brick(world):
+    c = client(world)
+    c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}})
+    r = c.post("/sessions/alpha/messages", json={"text": "   "})
+    assert r.status_code == 422 and r.json()["code"] == "TEXT" and "vide" in r.json()["detail"]
+    assert c.post("/sessions/alpha/messages", json={"text": ""}).json()["code"] == "TEXT"
+
+
+def test_a_request_a_brick_builds_and_pydantic_rejects_is_a_422_shaped_like_a_refusal(world, monkeypatch):
+    def malformed(*_a, **_k):
+        Tell.model_validate({"name": 5})
+
+    monkeypatch.setattr(world.debussy.sessions, "get", malformed)
+    r = client(world).get("/sessions/alpha")
+    assert r.status_code == 422 and r.json()["code"] == "INVALID" and r.json()["detail"].startswith("name: ")
 
 
 def test_the_tree_of_a_session_is_its_family_from_the_root(world):

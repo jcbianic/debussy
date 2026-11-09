@@ -66,6 +66,14 @@ def test_tell_reads_a_prompt_file(world, monkeypatch, tmp_path):
     assert r.exit_code == 1 and "FILE" in r.output
 
 
+def test_a_blank_text_is_refused_by_the_brick_and_a_file_that_is_not_text_is_invalid(world, monkeypatch, tmp_path):
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create", "   ").exit_code == 2
+    f = tmp_path / "bin.md"
+    f.write_bytes(b"\xff\xfe\x00")
+    r = invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create", "--prompt-file", str(f))
+    assert r.exit_code == 2 and str(f) in r.output
+
+
 def test_tell_with_a_thread_and_a_role_and_list_shows_id_owner_role_and_thread(world, monkeypatch):
     args = ("session", "tell", "--name", "alpha", "x", "--thread", "fil-1", "--role", "checker", "--owner", "ticket:12")
     assert invoke(world, monkeypatch, *args).exit_code == 0
@@ -366,7 +374,7 @@ def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, monk
     assert "workspace - - /w" in out and "run 1 Skill" in out and "/w/a.py" in out and "+2 -1" in out and "tdd" in out
     assert "connector github connected x0" in out and "access bypassPermissions  Skillx1" in out and "context 100000/200000 (50%) ok" in out
     as_json = json.loads(invoke(world, monkeypatch, "session", "trace", "--name", "alpha", "--json").output)
-    assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["tools"][0]["name"] == "Skill"
+    assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["steps"][0]["tool"]["name"] == "Skill"
     declared = invoke(world, monkeypatch, "session", "trace", env={"DEBUSSY_SESSION_ID": t.session})
     assert declared.exit_code == 0 and "/w/a.py" in declared.output
     assert invoke(world, monkeypatch, "session", "trace").exit_code == 2  # no session to speak of

@@ -27,7 +27,7 @@ from typing import Annotated
 import typer
 
 from debussy.build import init_ledger
-from debussy.instance import Cycle
+from debussy.instance import Cycle, entries, inside_checkout
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -126,13 +126,13 @@ def _an_instance(settings: Settings) -> Settings:
             err=True,
         )
         raise typer.Exit(1)
-    if settings.home is not None and here.is_relative_to(settings.home.resolve()):
+    if inside_checkout(here, settings):
         typer.echo(
             "START: no instance here, and Debussy's checkout holds none: `debussy instance init --folder <a folder of its own>`, then start there",
             err=True,
         )
         raise typer.Exit(1)
-    n = instance.entries(here)
+    n = entries(here)
     ask = (
         f"No instance in {here}, which holds {n} entries already. Create one here anyway?"
         if n

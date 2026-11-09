@@ -84,7 +84,7 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_title
+from debussy.kernel.text import checked_text, checked_title
 from debussy.session import Sessions, SessionView, Start, Tell, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
@@ -249,6 +249,10 @@ class Cards:
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the card's orchestrator, woken even archived; when it has none, the message starts it, after what it is told
         first, if its board gives one."""
+        return self._tell(key, checked_text(text), caller)
+
+    def _tell(self, key: str, text: str, caller: Caller) -> Told:
+        """`tell` without the text rule: `relaunch` starts an orchestrator with nothing to add to what it is told first."""
         with self._lock:
             c = self._need(key)
         o = self._boards.orchestration(c.board, c.type) if c.board else None
@@ -265,7 +269,7 @@ class Cards:
         with self._lock:
             c = self._need(key)
         orchestrator = self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)
-        return self.tell(key, d.relaunched(c) if orchestrator is not None else "", caller)
+        return self._tell(key, d.relaunched(c) if orchestrator is not None else "", caller)
 
     def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> JournalLine:
         """Where the card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with its

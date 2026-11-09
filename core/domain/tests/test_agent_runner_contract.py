@@ -40,6 +40,7 @@ TRACE = RunTrace(
     edits=(Edit("/w/a.py", "x", "y"),),
     init=Init("plan", "sonnet-x", ("Read",), (("github", "connected"),)),
     usage=Usage(1000, 200_000),
+    order="tts",  # the two calls, then what it said: as the stream gave them
 )
 FIVE_HOUR = RateWindowView(kind="five_hour", used=0.2, resets_at="2026-11-09T15:00:00Z", status="allowed")
 

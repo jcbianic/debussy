@@ -53,9 +53,9 @@ from debussy.card import (
     Write,
     Written,
 )
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, output
+from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
     help=(
@@ -92,10 +92,7 @@ def create(
 ) -> None:
     """Create a card."""
     if brief_file is not None:
-        try:
-            brief = brief_file.read_text(encoding="utf-8", errors="replace")
-        except OSError as e:
-            raise not_found("FILE", f"{brief_file}: {e.strerror}") from None
+        brief = read_text(brief_file)
     req = NewCard.model_validate({"title": title, "brief": brief, "board": board, "state": state, "type": type})
     debussy = wiring.debussy()
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"created {c.id} « {c.title} »")
@@ -237,7 +234,7 @@ def write(
     as_json: Json = False,
 ) -> None:
     """Write a line to a card's journal, of a kind its type declares; it is told to its orchestrator."""
-    body = _read(file) if file else " ".join(text or [])
+    body = read_text(file) if file else " ".join(text or [])
     if not kind:
         raise invalid("KIND", "give --kind")
     req = Write.model_validate({"kind": kind, "text": body})
@@ -282,9 +279,7 @@ def tell(
     as_json: Json = False,
 ) -> None:
     """Say something to the card's orchestrator; when it has none, the message starts it."""
-    body = _read(prompt_file) if prompt_file else " ".join(text or [])
-    if not body.strip():
-        raise invalid("TEXT", "say something: TEXT… or --prompt-file")
+    body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.cards.tell(_needed(id), body, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
@@ -335,13 +330,6 @@ def progress(
     debussy = wiring.debussy()
     said = debussy.cards.progress(_needed(id), " ".join(text or []), caller_of(debussy))
     output(said, as_json, lambda e: f"progress {id}: {e.text}")
-
-
-def _read(file: Path) -> str:
-    try:
-        return file.read_text(encoding="utf-8")
-    except OSError as e:
-        raise not_found("FILE", f"{file}: {e.strerror}") from None
 
 
 def _needed(id: str) -> str:

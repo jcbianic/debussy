@@ -85,6 +85,13 @@ def test_a_card_shows_its_sessions(world):
     assert [s["name"] for s in c.get("/cards/1").json()["sessions"]] == ["orch"]
 
 
+def test_a_blank_text_to_the_orchestrator_is_refused_by_the_brick(world):
+    c = client(world)
+    c.post("/cards", json={"title": "T"})
+    r = c.post("/cards/1/orchestrator", json={"text": " "})
+    assert r.status_code == 422 and r.json()["code"] == "TEXT"
+
+
 def test_errors_map_to_http(world):
     c = client(world)
     assert c.get("/cards/7").status_code == 404

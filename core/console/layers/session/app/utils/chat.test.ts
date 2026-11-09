@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FLAT_MAX, buildChat, currentRun, isCompact, toolIcon, toolSummary } from "./chat.ts";
+import { FLAT_MAX, buildChat, currentRun, isCompact, runWork, toolIcon, toolName, toolSummary } from "./chat.ts";
 import type { Detail, MessageView, RunView, SessionView, ToolView, Trace, TracedRun } from "./sessions.ts";
 
 const session = { id: "81b7ec4a", name: "alpha", status: "running" } as SessionView;
@@ -31,20 +31,35 @@ test("a run that is starting or running is live, the others are not", () => {
   assert.equal(chat.runs[1]?.end, null);
 });
 
-test("every run keeps its own tools, their outputs and what it said on the way, from the trace", () => {
-  const trace = traced([
-    { id: "r1", n: 1, says: ["je lis"], tools: [tool("Read", "/w/a.py", "42 lignes"), tool("Bash", "ls", "boom", false)] },
-    { id: "r2", n: 2, says: [], tools: [tool("Edit", "/w/a.py")] },
-  ]);
+const say = (text: string) => ({ say: text, tool: null });
+const call = (t: ToolView) => ({ say: "", tool: t });
+
+test("every run keeps its own steps from the trace: what it said and the tools it called, in order", () => {
+  const read = tool("Read", "/w/a.py", "42 lignes");
+  const trace = traced([{ id: "r1", n: 1, steps: [say("je lis"), call(read), say("je corrige")] }, { id: "r2", n: 2, steps: [call(tool("Edit"))] }]);
   const chat = buildChat(detail([run(1), run(2)], []), trace);
-  assert.deepEqual(chat.runs[0]?.tools.map((t) => [t.name, t.output, t.ok]), [["Read", "42 lignes", true], ["Bash", "boom", false]]);
-  assert.deepEqual(chat.runs[0]?.says, ["je lis"]);
-  assert.deepEqual(chat.runs[1]?.tools.map((t) => t.name), ["Edit"]);
+  assert.deepEqual(chat.runs[0]?.steps, [say("je lis"), call(read), say("je corrige")]);
+  assert.deepEqual(chat.runs[1]?.steps.map((s) => s.tool?.name), ["Edit"]);
 });
 
-test("before the trace is read, a run has said nothing and called nothing yet", () => {
-  const chat = buildChat(detail([run(1)], []));
-  assert.deepEqual([chat.runs[0]?.says, chat.runs[0]?.tools], [[], []]);
+test("before the trace is read, a run has no step yet", () => {
+  assert.deepEqual(buildChat(detail([run(1)], [])).runs[0]?.steps, []);
+});
+
+test("a run that failed or was lost failed; a stopped one did not", () => {
+  const chat = buildChat(detail([run(1, { status: "failed" }), run(2, { status: "lost" }), run(3, { status: "stopped" }), run(4)], []));
+  assert.deepEqual(chat.runs.map((r) => r.failed), [true, true, false, false]);
+});
+
+test("what a run did on the way is counted, its tools summed up, and the last thing it said kept", () => {
+  const steps = [say("je lis"), call(tool("Read")), call(tool("Bash", "", "", false)), say("je corrige"), call(tool("Read"))];
+  assert.deepEqual(runWork(steps), { count: "2 remarques · 3 outils · 1 échec", tools: "Read ×2, Bash", latest: "je corrige" });
+  assert.deepEqual(runWork([call(tool("mcp__github__get_me"))]), { count: "1 outil", tools: "github · get_me", latest: "" });
+});
+
+test("a connector's tool is named under its connector; the others keep their name", () => {
+  assert.equal(toolName("mcp__github__create_pull_request"), "github · create_pull_request");
+  assert.equal(toolName("Read"), "Read");
 });
 
 test("a run stopped without a result answers with the stop and its reason", () => {

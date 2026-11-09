@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import os
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Annotated
 
 import pydantic
@@ -18,7 +19,7 @@ from pydantic import BaseModel
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.errors import DomainError, Kind, invalid, not_found
 
 EXIT = {Kind.NOT_FOUND: 1, Kind.INVALID: 2, Kind.REFUSED: 3}
 
@@ -55,6 +56,16 @@ def guarded[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
             raise typer.Exit(2) from None
 
     return wrapper
+
+
+def read_text(file: Path) -> str:
+    """A text file, read one way for every verb: not there (or unreadable) is not found, not UTF-8 text is invalid (2), with its path."""
+    try:
+        return file.read_text(encoding="utf-8")
+    except OSError as e:
+        raise not_found("FILE", f"{file}: {e.strerror}") from None
+    except UnicodeDecodeError:
+        raise invalid("FILE", f"{file}: not a UTF-8 text file") from None
 
 
 def output[V: BaseModel](out: V, as_json: bool, text: Callable[[V], str]) -> None:
