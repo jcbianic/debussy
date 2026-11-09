@@ -2,22 +2,22 @@
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
 import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf } from "../app/utils/cards.ts";
 
-const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", ...more });
+const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", comments: [], ...more });
 
 export const FRAMING: CardShelf = {
   type: "framing", label: "Le cadrage", form: "file", count: 2, awaited: false, open: 0,
   versions: [
-    { n: 1, deposits: [deposit(3, "framing", "cadrage.md")], decision: { id: 4, decision: "framing", option: "revise", text: "Verdict de cadrage : Réviser", green: false, note: "Garde le tri actuel.", at: "", actor: "director", actor_name: "director" } },
-    { n: 2, deposits: [deposit(5, "framing", "cadrage.md")], decision: { id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "", actor: "director", actor_name: "director" } },
+    { n: 1, proofs: [], deposits: [deposit(3, "framing", "cadrage.md")], decision: { id: 4, decision: "framing", option: "revise", text: "Verdict de cadrage : Réviser", green: false, note: "Garde le tri actuel.", at: "", actor: "director", actor_name: "director" } },
+    { n: 2, proofs: [], deposits: [deposit(5, "framing", "cadrage.md")], decision: { id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "", actor: "director", actor_name: "director" } },
   ],
 };
 export const DEMO: CardShelf = {
   type: "demo", label: "La démo", form: "file", count: 2, awaited: true, open: 0,
-  versions: [{ n: 1, deposits: [deposit(8, "demo", "avant.png"), deposit(9, "demo", "apres.png")], decision: null }],
+  versions: [{ n: 1, proofs: [], deposits: [deposit(8, "demo", "avant.png"), deposit(9, "demo", "apres.png")], decision: null }],
 };
 export const QUESTIONS: CardShelf = {
   type: "questions", label: "Questions", form: "questionnaire", count: 1, awaited: false, open: 1,
-  versions: [{ n: 1, decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
+  versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
     { id: "mobile", text: "Garder la colonne ?", context: "Elle prend 30 %.", recommend: "keep", why: "Elle sert à trier.",
       options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }],
       answer: { option: "drop", label: "La retirer", note: "Trop large.", at: "", actor: "director", actor_name: "director" } },
@@ -27,7 +27,7 @@ export const QUESTIONS: CardShelf = {
 export const PR_URL = "https://github.com/acme/produit/pull/12";
 export const PR: CardShelf = {
   type: "pr", label: "La PR", form: "link", count: 2, awaited: false, open: 0,
-  versions: [{ n: 1, deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL }), deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null }],
+  versions: [{ n: 1, proofs: [], deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL }), deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null }],
 };
 export const GROUPS: CardGroup[] = [{ label: "Cadrage", types: [FRAMING, QUESTIONS] }, { label: "Revue", types: [DEMO] }];
 export const AWAITED: CardAwaited = {
