@@ -25,6 +25,7 @@ class _Script:
     edits: list[Edit] = field(default_factory=list)
     init: Init = field(default_factory=Init)
     usage: Usage = field(default_factory=Usage)
+    order: str = ""
 
 
 class FakeAgent:
@@ -51,6 +52,7 @@ class FakeAgent:
             edits=tuple(run.edits),
             init=run.init,
             usage=run.usage,
+            order=run.order,
         )
         return Events(alive=run.alive, exit_code=run.rc, summary=run.summary, steps=tuple(run.steps[-steps:]) if steps else (), trace=trace)
 
@@ -63,6 +65,8 @@ class FakeAgent:
 
     def say(self, run: str, text: str, kind: str = "say") -> None:
         self._runs[run].steps.append(Step(kind, text))
+        if kind == "say":
+            self._runs[run].order += "s"
 
     def init(
         self, run: str, *, mode: str = "", model: str = "", tools: tuple[str, ...] = (), servers: tuple[tuple[str, str], ...] = ()
@@ -71,6 +75,7 @@ class FakeAgent:
 
     def call(self, run: str, name: str, arg: str, *, output: str = "", ok: bool = True, skill: str = "") -> None:
         self._runs[run].calls.append(Call(name, arg, output, ok, skill))
+        self._runs[run].order += "t"
 
     def edit(self, run: str, path: str, old: str, new: str) -> None:
         self._runs[run].edits.append(Edit(path, old, new))

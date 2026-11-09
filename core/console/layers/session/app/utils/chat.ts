@@ -5,7 +5,7 @@ import { isRunning, type Detail, type MessageView, type RunStatus, type RunView,
 
 export interface ChatRun {
   n: number; id: string; status: RunStatus; live: boolean; start: string; end: string | null; cost: number | null; turns: number | null;
-  asked: MessageView[]; says: string[]; tools: ToolView[]; result: string;
+  asked: MessageView[]; says: string[]; tools: ToolView[]; order: string; result: string;
 }
 export interface Chat { runs: ChatRun[]; queue: MessageView[]; last: ChatRun | null }
 
@@ -28,7 +28,7 @@ export function buildChat(d: Detail, trace: Trace | null = null): Chat {
   const traced = new Map((trace?.runs ?? []).map((r) => [r.id, r]));
   const runs = d.runs.map((r): ChatRun => ({
     n: r.n, id: r.id, status: r.status, live: isRunning(r.status), start: r.started_at, end: r.ended_at, cost: r.cost_usd, turns: r.turns,
-    asked: d.messages.filter((m) => m.run === r.id), says: traced.get(r.id)?.says ?? [], tools: traced.get(r.id)?.tools ?? [], result: outcome(r),
+    asked: d.messages.filter((m) => m.run === r.id), says: traced.get(r.id)?.says ?? [], tools: traced.get(r.id)?.tools ?? [], order: traced.get(r.id)?.order ?? "", result: outcome(r),
   }));
   return { runs, queue: d.messages.filter((m) => m.state === "pending"), last: runs[runs.length - 1] ?? null };
 }

@@ -496,6 +496,7 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
     d = world.sessions.trace("alpha")
     assert d.session == t1.session and [r.n for r in d.runs] == [1, 2]
     assert [(c.name, c.output) for c in d.runs[0].tools] == [("Skill", ""), ("Read", "42 lignes")] and d.runs[0].says == ["je lis"]
+    assert d.runs[0].order == "stt"  # what it said, then its two calls, as they happened
     assert [c.name for c in d.runs[1].tools] == ["mcp__github__get_me"]
     assert {c.path: (c.kind, c.added, c.removed, c.run) for c in d.changes} == {
         "/w/a.py": ("edit", 1, 1, 1),

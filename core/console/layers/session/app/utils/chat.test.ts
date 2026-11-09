@@ -33,8 +33,8 @@ test("a run that is starting or running is live, the others are not", () => {
 
 test("every run keeps its own tools, their outputs and what it said on the way, from the trace", () => {
   const trace = traced([
-    { id: "r1", n: 1, says: ["je lis"], tools: [tool("Read", "/w/a.py", "42 lignes"), tool("Bash", "ls", "boom", false)] },
-    { id: "r2", n: 2, says: [], tools: [tool("Edit", "/w/a.py")] },
+    { id: "r1", n: 1, says: ["je lis"], tools: [tool("Read", "/w/a.py", "42 lignes"), tool("Bash", "ls", "boom", false)], order: "stt" },
+    { id: "r2", n: 2, says: [], tools: [tool("Edit", "/w/a.py")], order: "t" },
   ]);
   const chat = buildChat(detail([run(1), run(2)], []), trace);
   assert.deepEqual(chat.runs[0]?.tools.map((t) => [t.name, t.output, t.ok]), [["Read", "42 lignes", true], ["Bash", "boom", false]]);

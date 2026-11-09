@@ -73,11 +73,14 @@ class Usage:
 
 @dataclass(frozen=True)
 class RunTrace:
+    """What one run did. `order` interleaves `says` and `calls` as the stream did: a letter each, `s` the next say, `t` the next call."""
+
     says: tuple[str, ...] = ()
     calls: tuple[Call, ...] = ()
     edits: tuple[Edit, ...] = ()
     init: Init = field(default_factory=Init)
     usage: Usage = field(default_factory=Usage)
+    order: str = ""
 
 
 @dataclass
@@ -132,7 +135,10 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
     window = window or DEFAULT_WINDOW
     return Trace(
         session=session,
-        runs=[TracedRun(id=r.id, n=r.n, says=list(t.says), tools=[ToolView.model_validate(c) for c in t.calls]) for r, t in runs],
+        runs=[
+            TracedRun(id=r.id, n=r.n, says=list(t.says), tools=[ToolView.model_validate(c) for c in t.calls], order=t.order)
+            for r, t in runs
+        ],
         workspace=workspace,
         changes=[ChangeView(path=p, kind=f.kind, added=f.add, removed=f.dele, run=f.run, diff=_cut(f.diff)) for p, f in files.items()],
         skills=[SkillView(name=name, count=len(ns), runs=list(dict.fromkeys(ns))) for name, ns in skills.items()],

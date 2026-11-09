@@ -206,12 +206,14 @@ class ContextView(View):
 
 
 class TracedRun(View):
-    """What one run did on the way: what it said, and the tools it called (with what they answered)."""
+    """What one run did on the way: what it said, and the tools it called (with what they answered). `order` interleaves them as they
+    happened: a letter each, `s` the next of `says`, `t` the next of `tools`."""
 
     id: str
     n: int
     says: list[str]
     tools: list[ToolView]
+    order: str = ""
 
 
 class Trace(View):

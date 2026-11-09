@@ -232,6 +232,7 @@ def parse_stream(lines: list[str]) -> tuple[Summary, list[Step], RunTrace]:
     summary, steps = Summary(), list[Step]()
     says: list[str] = []
     calls: list[Call] = []
+    order: list[str] = []  # `s` a say, `t` a call, as the stream gives them
     edits: list[Edit] = []
     where: dict[str, int] = {}  # tool_use id -> index in calls, to attach the tool's result
     init, used, window = Init(), 0, 0
@@ -259,11 +260,13 @@ def parse_stream(lines: list[str]) -> tuple[Summary, list[Step], RunTrace]:
                     text = block["text"].strip()
                     steps.append(Step("say", text[:STEP_TEXT_MAX]))
                     says.append(text[:STEP_TEXT_MAX])
+                    order.append("s")
                 elif block.get("type") == "tool_use":
                     name, given = str(block.get("name", "?")), block.get("input") or {}
                     steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"[:ARG_MAX]))
                     where[str(block.get("id", ""))] = len(calls)
                     calls.append(Call(name, _arg(name, given), skill=str(given.get("skill", "")) if name == "Skill" else ""))
+                    order.append("t")
                     edits += _edits(name, given)
             usage = message.get("usage") or {}
             if usage:
@@ -289,7 +292,11 @@ def parse_stream(lines: list[str]) -> tuple[Summary, list[Step], RunTrace]:
             models = ev.get("modelUsage") or {}
             window = max((int(m.get("contextWindow") or 0) for m in models.values() if isinstance(m, dict)), default=0)
     summary = replace(summary, rate_limits=limits)
-    return summary, steps, RunTrace(says=tuple(says), calls=tuple(calls), edits=tuple(edits), init=init, usage=Usage(used, window))
+    return (
+        summary,
+        steps,
+        RunTrace(says=tuple(says), calls=tuple(calls), edits=tuple(edits), init=init, usage=Usage(used, window), order="".join(order)),
+    )
 
 
 def rate_windows(info: Any) -> tuple[RateWindow, ...]:
