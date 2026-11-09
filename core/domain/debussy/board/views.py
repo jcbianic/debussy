@@ -40,10 +40,17 @@ class StateView(View):
     label: str
     start: bool = False  # where a card of the board is born
     sources: list[str] | None = None  # `from`: the states a card may come from; None: any
+    when: str = ""  # what it takes to enter, in words; empty: nothing
 
     @classmethod
-    def of(cls, s: d.State, start: str) -> StateView:
-        return cls(id=s.id, label=s.label, start=s.id == start, sources=list(s.sources) if s.sources is not None else None)
+    def of(cls, s: d.State, x: d.Definition) -> StateView:
+        return cls(
+            id=s.id,
+            label=s.label,
+            start=s.id == x.start,
+            sources=list(s.sources) if s.sources is not None else None,
+            when=" et ".join(d.describe(x, c) for c in s.when),
+        )
 
 
 class MoveView(View):
@@ -66,9 +73,61 @@ class ArtifactTypeView(View):
     label: str
 
 
+class OptionView(View):
+    id: str
+    label: str
+    green: bool = False  # it opens the condition on its decision
+    note: bool = False  # it is taken with a note
+
+
+class DecisionView(View):
+    """A decision the board declares: its name, the artifacts it is taken on, who takes it (`director`: the Director only; empty: the
+    Director or a session), its options."""
+
+    id: str
+    label: str
+    on: list[str] = []
+    by: str = ""
+    options: list[OptionView]
+
+    @classmethod
+    def of(cls, x: d.Decision) -> DecisionView:
+        return cls(
+            id=x.id,
+            label=x.label,
+            on=list(x.on),
+            by=x.by,
+            options=[OptionView(id=o.id, label=o.label, green=o.green, note=o.note) for o in x.options],
+        )
+
+
 class MasterView(View):
     model: str = ""
     instructions: str = ""
+
+
+class OrchestratorView(View):
+    model: str = ""
+    instructions: str = ""
+
+
+class Allowed(View):
+    """A decision a card may be given, as its board names it: the decision and the option, their labels, whether the option is green."""
+
+    decision: str
+    label: str
+    option: str
+    option_label: str
+    green: bool = False
+
+
+class Orchestration(View):
+    """What a card of the board is given as its orchestrator: its model, what it is told first before its card, where it works (the
+    board's clone if it is there, else the instance's repository)."""
+
+    model: str = ""
+    brief: str
+    cwd: str = ""
 
 
 class BoardView(View):
@@ -84,6 +143,8 @@ class BoardView(View):
     states: list[StateView]
     columns: list[ColumnView]
     artifacts: list[ArtifactTypeView] = []
+    decisions: list[DecisionView] = []
+    orchestrator: OrchestratorView | None = None  # None: its cards are given none
     master: MasterView = MasterView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
@@ -98,9 +159,11 @@ class BoardView(View):
             updated_at=b.updated_at,
             requester=key(b.requester),
             start=x.start,
-            states=[StateView.of(s, x.start) for s in x.states],
+            states=[StateView.of(s, x) for s in x.states],
             columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
             artifacts=[ArtifactTypeView(id=a.id, label=a.label) for a in x.artifacts],
+            decisions=[DecisionView.of(y) for y in x.decisions],
+            orchestrator=OrchestratorView(model=x.orchestrator.model, instructions=x.orchestrator.instructions) if x.orchestrator else None,
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
             repository=x.repository or product,
             product=not x.repository and bool(product),

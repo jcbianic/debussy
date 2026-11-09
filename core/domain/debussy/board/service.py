@@ -12,11 +12,16 @@
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
 
-and, for the Card brick, which asks its card's board before it writes a state:
+and, for the Card brick, which asks its card's board before it writes a state, a deposit or a decision (`facts`: what the card
+gathered from its journal, `model.Facts`):
 
   first(board)              the state a card of the board is born in
-  admit(board, state, to)   a card at `state` may enter `to`, or the refusal says why (`model.admit`)
-  moves(board, state)       each other state of the board, and why a card at `state` may not enter it now (empty: it may), by `admit`
+  admit(board, facts, to)   a card with these facts may enter `to`, or the refusal says why (`model.admit`)
+  moves(board, facts)       each other state of the board, and why the card may not enter it now (empty: it may), by `admit`
+  artifact(board, type)     a type of artifact the board declares, or refused
+  allow(board, facts, decision, option, note, director)   a decision the card may be given, or refused (`model.allow`)
+  awaited(board, facts)     the decisions the card awaits (`model.awaited`)
+  orchestration(board)      what a card's orchestrator is given (None: the board gives none)
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
@@ -40,14 +45,18 @@ from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.store import BoardEntry, BoardStore
 from debussy.board.views import (
+    Allowed,
+    ArtifactTypeView,
     BoardDetail,
     BoardListing,
     BoardView,
     Checked,
     CloneView,
+    DecisionView,
     FileView,
     MoveView,
     NewBoard,
+    Orchestration,
     Pending,
     Synced,
     Unloaded,
@@ -241,16 +250,39 @@ class Boards:
                 raise not_found("UNKNOWN", f"le board {board} est encore en création (session {authors[0].name}) : pas encore de carte")
             return _parsed(self._need(board).definition).start
 
-    def admit(self, board: str, state: str, to: str) -> None:
-        with self._lock:
-            d.admit(_parsed(self._need(board).definition), state, to)
+    def admit(self, board: str, facts: d.Facts, to: str) -> None:
+        d.admit(self._definition(board), facts, to)
 
-    def moves(self, board: str, state: str) -> builtins.list[MoveView]:
-        """Each state of `board` but `state`, with why a card at `state` may not enter it now (`refused`; empty: it may): what the
-        console offers is what `admit` then lets through."""
+    def moves(self, board: str, facts: d.Facts) -> builtins.list[MoveView]:
+        """Each state of `board` but the card's, with why the card may not enter it now (`refused`; empty: it may): what the console
+        offers is what `admit` then lets through."""
+        return [MoveView(state=s.id, label=s.label, refused=why) for s, why in d.moves(self._definition(board), facts)]
+
+    def artifact(self, board: str, type: str) -> ArtifactTypeView:
+        x = self._definition(board)
+        a = x.artifact(type)
+        if a is None:
+            known = ", ".join(y.id for y in x.artifacts) or "aucun"
+            raise invalid("ARTIFACT", f"le board « {x.name} » n'a pas de type d'artefact {type!r} : {known}")
+        return ArtifactTypeView(id=a.id, label=a.label)
+
+    def allow(self, board: str, facts: d.Facts, decision: str, option: str, note: str, director: bool) -> Allowed:
+        x, o = d.allow(self._definition(board), facts, decision, option, note, director)
+        return Allowed(decision=x.id, label=x.label, option=o.id, option_label=o.label, green=o.green)
+
+    def awaited(self, board: str, facts: d.Facts) -> builtins.list[DecisionView]:
+        return [DecisionView.of(x) for x in d.awaited(self._definition(board), facts)]
+
+    def orchestration(self, board: str) -> Orchestration | None:
+        """What a card of `board` is given as its orchestrator, or None when the board gives none. It works in the board's clone if a
+        git clone is there (checked with the lock released), else in the instance's repository."""
         with self._lock:
-            x = _parsed(self._need(board).definition)
-        return [MoveView(state=s.id, label=s.label, refused=why) for s, why in d.moves(x, state)]
+            b = self._need(board)
+            x, where = _parsed(b.definition), self._clone_path(b.id)
+        if x.orchestrator is None:
+            return None
+        cwd = str(where) if where is not None and clones.present(where) else self._cwd
+        return Orchestration(model=x.orchestrator.model, brief=d.orchestration(b.id, x), cwd=cwd)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
@@ -259,6 +291,10 @@ class Boards:
         if b is None:
             raise not_found("UNKNOWN", f"pas de board {key!r}")
         return b
+
+    def _definition(self, board: str) -> d.Definition:
+        with self._lock:
+            return _parsed(self._need(board).definition)
 
     def _master_of(self, key: str) -> tuple[BoardEntry, SessionView | None]:
         with self._lock:

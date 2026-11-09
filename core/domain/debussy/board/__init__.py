@@ -1,5 +1,6 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
-may enter each, its columns, its types of artifact, the repository its cards move forward (the instance's Product by default), and its
+may enter each and what it takes (its conditions), its columns, its types of artifact, its decisions, the orchestrator each of its
+cards is given, the repository its cards move forward (the instance's Product by default), and its
 master, the session it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `model`'s): a session writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, and the path designated for its **clone**, a git clone of its repository on
@@ -8,15 +9,17 @@ this machine (Debussy's, in the instance's runtime, when none is). Boards live i
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
 
-    from debussy.board import Boards, NewBoard
+    from debussy.board import Boards, Facts, NewBoard
     boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author session writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, or its first mistake
     boards.get("livraison"); boards.list(query="livr")
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
-    boards.first("livraison"); boards.admit("livraison", "todo", "doing")    # what the Card brick asks
-    boards.moves("livraison", "todo")            # each other state, and why a card at todo may not enter it now (empty: it may)
+    boards.first("livraison"); boards.admit("livraison", Facts(state="todo"), "doing")    # what the Card brick asks
+    boards.moves("livraison", facts)             # each other state, and why the card may not enter it now (empty: it may)
+    boards.artifact("livraison", "diff"); boards.allow("livraison", facts, "framing", "go", "", director=True)
+    boards.awaited("livraison", facts); boards.orchestration("livraison")    # the decisions a card awaits; what its orchestrator is given
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
     boards.sync()                                # the engine's pass over the boards' folder
 
@@ -29,10 +32,11 @@ clones.py (its clone, a git clone of its repository), service.py (`Boards`), vie
 from __future__ import annotations
 
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.model import AUTHOR_ROLE, MASTER_ROLE, checked_id, checked_state
+from debussy.board.model import AUTHOR_ROLE, MASTER_ROLE, ORCHESTRATOR_ROLE, Facts, checked_id, checked_state
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2
 from debussy.board.views import (
+    Allowed,
     ArtifactTypeView,
     BoardDetail,
     BoardListing,
@@ -40,11 +44,15 @@ from debussy.board.views import (
     Checked,
     CloneView,
     ColumnView,
+    DecisionView,
     Designate,
     FileView,
     MasterView,
     MoveView,
     NewBoard,
+    OptionView,
+    Orchestration,
+    OrchestratorView,
     Pending,
     StateView,
     Synced,
@@ -75,8 +83,10 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Boards:
 __all__ = [
     "AUTHOR_ROLE",
     "MASTER_ROLE",
+    "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "Allowed",
     "ArtifactTypeView",
     "BoardDetail",
     "BoardFiles",
@@ -86,11 +96,16 @@ __all__ = [
     "Checked",
     "CloneView",
     "ColumnView",
+    "DecisionView",
     "Designate",
+    "Facts",
     "FileView",
     "MasterView",
     "MoveView",
     "NewBoard",
+    "OptionView",
+    "Orchestration",
+    "OrchestratorView",
     "Pending",
     "StateView",
     "Synced",

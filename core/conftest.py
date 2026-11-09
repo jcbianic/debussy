@@ -61,7 +61,8 @@ class World:
             remote=lambda repo: str(self.remotes / repo),
             clock=clock,
         )
-        self.cards = Cards(ledger, self.sessions, self.boards, clock=clock)
+        self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
+        self.cards = Cards(ledger, self.sessions, self.boards, media=self.media, clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.product_down = ""  # why the instance's Product does not answer ("" : it does)
