@@ -1,0 +1,51 @@
+"""/account through HTTP, on a played Claude Code (`world.claude`): each route calls `Accounts` and returns its view; refusals become
+statuses."""
+
+from fastapi.testclient import TestClient
+
+from debussy.session import Start, Tell
+from debussy_gateway.app import create_app
+
+
+def client(world):
+    return TestClient(create_app(world.debussy, sweep_every=0, update_every=0))
+
+
+def test_the_account_and_nothing_of_claude_s_secrets(world):
+    r = client(world).get("/account")
+    assert r.status_code == 200 and r.json() == {
+        "logged_in": True,
+        "method": "claude.ai",
+        "provider": "firstParty",
+        "email": "jean.dupont@example.org",
+        "organization": "Atelier Dupont",
+        "plan": "max",
+        "expires_at": "",
+        "login": None,
+    }
+
+
+def test_a_claude_that_does_not_answer_is_404(world):
+    world.claude(broken=True)
+    assert client(world).get("/account").status_code == 404
+
+
+def test_a_login_from_the_console_address_then_code(world):
+    c = client(world)
+    world.claude(account={"loggedIn": False}, next={"loggedIn": True, "email": "marie@example.org"})
+    started = c.post("/account/login", json={"method": "console"}).json()
+    assert "console=1" in started["url"] and started["method"] == "console"
+    assert c.get("/account").json()["login"] == started
+    assert c.post("/account/login/code", json={"code": ""}).status_code == 422  # awaited, not given
+    done = c.post("/account/login/code", json={"code": "bon"}).json()
+    assert done["logged_in"] and done["email"] == "marie@example.org" and done["login"] is None
+    assert c.post("/account/login/code", json={"code": "bon"}).status_code == 404  # none under way
+    assert c.post("/account/login", json={"method": "elsewhere"}).status_code == 422
+
+
+def test_a_logout_is_refused_while_a_session_runs(world):
+    c = client(world)
+    world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=".")))
+    assert c.post("/account/logout").status_code == 409
+    world.sessions.stop("alpha")
+    assert c.post("/account/logout").json()["logged_in"] is False
