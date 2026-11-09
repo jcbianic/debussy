@@ -232,6 +232,18 @@ def test_journal_reads_a_card_a_board_a_state_or_every_card(world, cli):
     assert cli("card", "journal", "--limit", "0").exit_code == 2
 
 
+def test_awaiting_lists_the_cards_that_await_the_director(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "Le tableau", "--board", "auto")
+    assert cli("card", "awaiting").output.strip() == "-- 0 card(s) await the Director"
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
+    out = cli("card", "awaiting").output
+    assert "Le tableau" in out and "since " in out and out.rstrip().endswith("-- 1 card(s) await the Director")
+    assert [a["card"]["id"] for a in json.loads(cli("card", "awaiting", "--json").output)["cards"]] == [1]
+
+
 ASK = """
 [board]
 name = "Ask"

@@ -6,7 +6,7 @@ definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { l
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write, journal, tab, setTab, focus, setFocus, texts } = page;
+const { data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write, journal, others, tab, setTab, focus, setFocus, texts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -26,6 +26,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
       </BaseMeta>
     </template>
     <template #actions>
+      <CardAwaiting :others="others" />
       <CardState :state="data.card.state" />
       <BasePill v-if="data.since" outline data-test="card-since">depuis {{ cardDuration(cardAge(data.since, now)) }}</BasePill>
     </template>
