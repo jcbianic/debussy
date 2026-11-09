@@ -7,7 +7,7 @@ import pytest
 
 from debussy import card as card_brick
 from debussy.board import ORCHESTRATOR_ROLE
-from debussy.card import Decide, NewCard
+from debussy.card import Decide, NewCard, Write
 from debussy.card.store import CardStore
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -19,22 +19,24 @@ AUTO = """
 [board]
 name = "Auto"
 
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
 
-[[artifacts]]
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
 
-[[decisions]]
+[[types.decisions]]
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
 by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser le cadrage", note = true }]
 
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -58,9 +60,23 @@ id = "delivered"
 from = ["review"]
 when = { decision = "validation" }
 
-[orchestrator]
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
+
+[types.orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
+
+[[types]]
+id = "fix"
+label = "Correction"
 """
 
 ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
@@ -333,3 +349,59 @@ def test_the_migration_that_brings_the_journals_data_keeps_every_line(tmp_path):
     del old
     [e] = CardStore(open_ledger(path)).journal(1)
     assert (e.kind, e.text, e.data) == ("created", "Ancienne", {})
+
+
+# ---- the card's type and its journal (ADR 0022)
+
+
+def test_a_card_has_its_boards_first_type_or_the_one_it_is_given_and_is_carried_as_it_says(auto, tmp_path):
+    c, fix = new(auto), str(auto.cards.create(NewCard(title="Un bug", board="auto", type="fix")).id)
+    assert auto.cards.get(c).card.type == "work" and auto.cards.get(fix).card.type == "fix"
+    d = auto.cards.get(fix)
+    assert d.type is not None and (d.type.id, d.type.label) == ("fix", "Correction") and d.orchestrator is None  # its type gives none
+    assert kind_of(lambda: deposit(auto, fix, "demo", tmp_path)) == (Kind.INVALID, "ARTIFACT")
+    assert auto.cards.set_state(fix, "build").state == "build"  # the framing decision is not a correction's: it does not concern it
+    assert kind_of(lambda: auto.cards.create(NewCard(title="T", board="auto", type="bug"))) == (Kind.INVALID, "TYPE")
+    assert kind_of(lambda: auto.cards.create(NewCard(title="T", type="fix"))) == (Kind.INVALID, "TYPE")  # on no board, no type
+    assert auto.cards.get(new(auto, board="")).type is None
+
+
+def test_a_line_of_a_kind_its_type_declares_is_written_by_whom_it_allows_and_told_to_the_orchestrator(auto):
+    c = new(auto)
+    asked = auto.cards.write(c, Write(kind="question", text="  Une page ou deux ?  "), ORCHESTRATOR)
+    assert (asked.entry.kind, asked.entry.label, asked.entry.text, asked.told) == (
+        "question",
+        "Question au Directeur",
+        "Une page ou deux ?",
+        "",
+    )
+    answered = auto.cards.write(c, Write(kind="answer", text="Une seule."))
+    assert answered.told == "queued" and auto.sessions.get("card-1").messages[-1].body.startswith(
+        "Au journal de ta carte 1 « Un tableau », Réponse :\nUne seule."
+    )
+    d = auto.cards.get(c)
+    assert [(e.kind, e.label) for e in d.journal][-2:] == [("question", "Question au Directeur"), ("answer", "Réponse")]
+    assert [k.id for k in d.writable] == ["answer"]  # what the Director may write, for the console
+    assert kind_of(lambda: auto.cards.write(c, Write(kind="question", text="x"))) == (Kind.REFUSED, "NOT_YOURS")
+    assert kind_of(lambda: auto.cards.write(c, Write(kind="state", text="build"))) == (Kind.INVALID, "KIND")
+    assert kind_of(lambda: auto.cards.write(c, Write(kind="answer", text=" "))) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: auto.cards.write(c, Write(kind="answer", text="x" * 4001))) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: auto.cards.write(new(auto, board=""), Write(kind="answer", text="x"))) == (Kind.INVALID, "NO_BOARD")
+    auto.cards.archive(c)
+    assert kind_of(lambda: auto.cards.write(c, Write(kind="answer", text="x"))) == (Kind.REFUSED, "ARCHIVED")
+
+
+def test_a_card_whose_type_its_board_no_longer_declares_reads_as_the_first(auto):
+    fix = str(auto.cards.create(NewCard(title="Un bug", board="auto", type="fix")).id)
+    auto.define("auto", AUTO.split('[[types]]\nid = "fix"')[0])
+    d = auto.cards.get(fix)
+    assert d.card.type == "fix" and d.type is not None and d.type.id == "work"
+
+
+def test_the_migration_that_brings_the_cards_type_keeps_every_card_with_none(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V4)])
+    old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Ancienne', 't', 't', 'director')")
+    del old
+    [c] = CardStore(open_ledger(path)).listed()
+    assert (c.title, c.type) == ("Ancienne", "")

@@ -97,9 +97,11 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it; the instance's link is at the foot
+  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it
   assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité"]);
-  assert.equal(await page.locator("#rail .rail__foot [data-test=nav-instance] b").innerText(), "Démo");
+  // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
+  await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
+  assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.equal(await page.locator("[data-test=brand-name]").textContent(), "Démo");   // the brand is the instance's
   assert.equal(await page.title(), "Sessions · Démo");
@@ -951,10 +953,12 @@ test("an unknown card says so", async () => {
 
 const LIVRAISON = `[board]
 name = "Livraison"
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -967,7 +971,7 @@ label = "En revue"
 id = "delivered"
 label = "Livrée"
 when = { decision = "validation" }
-[orchestrator]
+[types.orchestrator]
 instructions = "Fais avancer la carte."
 `;
 // A PNG of one pixel: an artifact the card's page draws.

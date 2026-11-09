@@ -206,10 +206,12 @@ def test_the_moves_a_card_is_offered_are_what_its_board_admits(world):
 GATED = """
 [board]
 name = "Auto"
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
-[[decisions]]
+[[types.decisions]]
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
@@ -220,7 +222,7 @@ id = "framing"
 [[states]]
 id = "build"
 when = { decision = "framing" }
-[orchestrator]
+[types.orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
 """
@@ -229,7 +231,8 @@ instructions = "Fais avancer la carte."
 def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
     b = world.define("auto", GATED)
     assert [(s.id, s.when) for s in b.states] == [("framing", ""), ("build", "une décision verte « Verdict de cadrage »")]
-    [x] = b.decisions
+    [t] = b.types
+    [x] = t.decisions
     assert (x.id, x.label, x.on, x.by, [(o.id, o.label, o.green, o.note) for o in x.options]) == (
         "framing",
         "Verdict de cadrage",
@@ -237,14 +240,17 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
         "director",
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
-    assert b.orchestrator is not None and (b.orchestrator.model, b.orchestrator.instructions) == ("sonnet", "Fais avancer la carte.")
-    assert world.define("b", TWO).orchestrator is None
+    assert t.orchestrator is not None and (t.orchestrator.model, t.orchestrator.instructions) == ("sonnet", "Fais avancer la carte.")
+    plain = world.define("b", TWO).types
+    assert [(y.id, y.label, y.orchestrator) for y in plain] == [("card", "Carte", None)]  # no type declared: the implicit one
 
 
 def test_a_board_judges_a_cards_artifacts_and_decisions(world):
     world.define("auto", GATED)
-    assert world.boards.artifact("auto", "framing").label == "Le cadrage"
-    assert kind_of(lambda: world.boards.artifact("auto", "demo")) == (Kind.INVALID, "ARTIFACT")
+    assert world.boards.artifact("auto", Facts(), "framing").label == "Le cadrage"
+    assert kind_of(lambda: world.boards.artifact("auto", Facts(), "demo")) == (Kind.INVALID, "ARTIFACT")
+    assert world.boards.card_type("auto").id == "work" and world.boards.card_type("auto", "work").label == "work"
+    assert kind_of(lambda: world.boards.card_type("auto", "bug")) == (Kind.INVALID, "TYPE")
     framed = Facts("framing", {"framing": 2})
     assert [x.id for x in world.boards.awaited("auto", framed)] == ["framing"]
     ok = world.boards.allow("auto", framed, "framing", "go", "", director=True)

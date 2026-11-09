@@ -109,10 +109,12 @@ def test_refusals_are_exit_codes(world, monkeypatch):
 AUTO = """
 [board]
 name = "Auto"
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -123,7 +125,7 @@ id = "review"
 [[states]]
 id = "delivered"
 when = { decision = "validation" }
-[orchestrator]
+[types.orchestrator]
 instructions = "Fais avancer la carte."
 """
 

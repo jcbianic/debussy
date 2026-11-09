@@ -2,8 +2,11 @@
 // (`definePageMeta({ crumbs })`, resolved by the layout). Tested by `pnpm test`.
 
 /** A brick's entry in the sidebar. `match`: the start of the paths where it is the current page; `image`: an image in place of the
- * icon (the instance's icon), the icon coming back when it does not load; `tag`: a word on the entry (« dev »), `badge`: a count. */
-export interface NavItem { id: string; to: string; label: string; icon: string; image?: string; hint?: string; badge?: number; tag?: string; match: string }
+ * icon (the instance's icon), the icon coming back when it does not load; `tag`: a word on the entry (« dev »), `badge`: a count; `pipeline`: its cards by state, drawn as a bar. */
+export interface NavItem { id: string; to: string; label: string; icon: string; image?: string; hint?: string; badge?: number; tag?: string; match: string; pipeline?: PipelineSegment[] }
+
+/** A segment of an entry's pipeline: a state, its cards (its width), and how far along the flow it is (0 to 100, its colour). */
+export interface PipelineSegment { id: string; label: string; n: number; progress: number }
 
 /** The console's brand, at the top of the sidebar: whom it runs for, its logo (null: Debussy's), and the word under the name. */
 export interface Brand { name: string; logo: string | null; by: string }

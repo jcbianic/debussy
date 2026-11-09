@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardAwaitedText, boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import type { BoardCards, BoardPlaced, BoardState, BoardView } from "./boards.ts";
+import { boardAwaitedText, boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "" });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  artifacts: [], decisions: [], orchestrator: null, master: { model: "", instructions: "" }, repository: "acme/p", product: true,
+  types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true,
 };
 
 test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
@@ -24,7 +24,7 @@ test("the request is the form, trimmed", () => {
 });
 
 test("a card's moves are drawn as the brick judged them: a refused one is marked and says why", () => {
-  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null };
+  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null, type: "" };
   const p: BoardPlaced = { card, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }], awaited: [] };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
   assert.deepEqual(p.moves.map(boardMoveText), ["En cours", "Fait (refusé)"]);
@@ -72,4 +72,22 @@ test("what a card awaits reads as its decisions' labels, and nothing when it awa
   const x = (label: string) => ({ id: label, label, on: [], by: "", options: [] });
   assert.equal(boardAwaitedText({ awaited: [] }), "");
   assert.equal(boardAwaitedText({ awaited: [x("Verdict de cadrage"), x("Validation")] }), "attend : Verdict de cadrage, Validation");
+});
+
+const lane = (state: string, n: number) => ({ state, label: state.toUpperCase(), start: false, cards: Array.from({ length: n }, () => ({}) as BoardPlaced) });
+const CARDS: BoardCards = { board: "flux", total: 3, strays: [], columns: [
+  { id: "x", label: "X", count: 2, lanes: [lane("todo", 2), lane("doing", 0)] }, { id: "y", label: "Y", count: 1, lanes: [lane("done", 1)] }] };
+
+test("a board's cards are spread by state in its columns' order, empty states included, each placed along the flow", () => {
+  assert.deepEqual(boardPipeline(CARDS), [
+    { id: "todo", label: "TODO", n: 2, progress: 0 }, { id: "doing", label: "DOING", n: 0, progress: 50 }, { id: "done", label: "DONE", n: 1, progress: 100 }]);
+  assert.deepEqual(boardPipeline({ ...CARDS, columns: [] }), []);
+  assert.deepEqual(boardPipeline({ ...CARDS, columns: [{ id: "x", label: "X", count: 0, lanes: [lane("only", 0)] }] }), [{ id: "only", label: "ONLY", n: 0, progress: 0 }]);
+});
+
+test("a board whose cards are read shows how many and how they are spread; the others keep a plain entry", () => {
+  const [flux] = boardNavItems([BOARD], { flux: CARDS });
+  assert.equal(flux!.hint, "3 carte(s)");
+  assert.equal(flux!.pipeline!.length, 3);
+  assert.equal(boardNavItems([BOARD], { other: CARDS })[0]!.pipeline, undefined);
 });
