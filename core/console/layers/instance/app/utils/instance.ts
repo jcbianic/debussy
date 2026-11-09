@@ -133,8 +133,14 @@ export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] 
     { label: "Product", value: i.product ?? "", mono: true, changed: changed.has("product") },
     { label: "Icône", value: i.icon ?? "", mono: true, changed: changed.has("icon") },
     { label: "Instance de dev", value: i.dev ? "oui" : "non", changed: changed.has("dev") },
+    { label: "Raccourcis", value: instanceShortcutsText(i), mono: true, changed: changed.has("shortcuts") },
   ];
 }
+
+/** The shortcuts the instance chooses (`[shortcuts]`), by command: « go.sessions g s · palette aucun »; "" when it chooses none (the
+ * console's own then act). */
+export const instanceShortcutsText = (i: Pick<Instance, "shortcuts">): string =>
+  Object.entries(i.shortcuts ?? {}).map(([id, keys]) => `${id} ${keys.join(" | ") || "aucun"}`).join(" · ");
 
 /** How the last restart or update went, in a line; null: none yet. `ago` says since when (utils/format.ts, at the page's time). */
 export function instanceLastRestart(r: Restarted | null | undefined, ago: (iso: string) => string): { tone: Tone; text: string } | null {

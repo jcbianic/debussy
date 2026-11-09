@@ -11,6 +11,7 @@ const { listing, rows, total, bounds, error, state, text, open, subs, selected }
 await table.ready;
 const now = useNow();
 const tree = computed(() => isTree(state.value));
+useCommands(() => sessionPageCommands(bounds.value.page, bounds.value.pages, table.setPage));   // n, p: the next page, the previous one (ADR 0024)
 
 const creation = useSessionCreation();
 async function create() {

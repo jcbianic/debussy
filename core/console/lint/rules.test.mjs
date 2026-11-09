@@ -52,6 +52,15 @@ test("a brick's page draws itself in <AppPage>, never in its own frame", async (
   assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>x</template><p>y</p><template #rail><p>z</p></template></AppPage>\n  <AppPage v-else />')), []);
 });
 
+test("a brick binds no key of its own: it declares its commands, the layout binds the one keymap", async () => {
+  const binds = "defineShortcuts({ c: () => undefined });";
+  for (const path of ["layers/session/app/pages/sessions/bad.vue", "layers/session/app/components/session/Bad.vue", "app/components/app/Bad.vue"]) {
+    assert.ok((await eslintRules(path, vue(binds))).includes("no-restricted-syntax"), path);
+  }
+  assert.ok((await eslintRules("layers/session/app/composables/useBad.ts", `export const useBad = () => ${binds}\n`)).includes("no-restricted-syntax"));
+  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>x</p></AppPage>")), []);
+});
+
 test("the shell names no brick, except the layout", async () => {
   assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => useSessionList();\n")).includes("no-restricted-syntax"));
   assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useSessionNav()];", "<div><p>{{ bricks }}</p><slot /></div>")), []);

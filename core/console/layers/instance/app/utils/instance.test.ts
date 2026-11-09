@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
-  instanceHint, instanceLastRestart, instanceTitle,
+  instanceHint, instanceLastRestart, instanceShortcutsText, instanceTitle,
   nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Restarted, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
@@ -101,10 +101,18 @@ test("where Debussy runs from, in a word, and the Product's page", () => {
 
 test("the definition's facts mark the fields a restart would change", () => {
   const facts = instanceDefinitionFacts({ ...demo, name: "Démo II" }, [{ field: "name", running: "Démo", defined: "Démo II" }]);
-  assert.deepEqual(facts.map((f) => f.label), ["Nom", "Id", "Version", "Product", "Icône", "Instance de dev"]);
+  assert.deepEqual(facts.map((f) => f.label), ["Nom", "Id", "Version", "Product", "Icône", "Instance de dev", "Raccourcis"]);
   assert.deepEqual(facts.filter((f) => f.changed).map((f) => f.value), ["Démo II"]);
   assert.equal(facts[4]!.value, "");   // no icon: BaseFacts shows « — »
   assert.equal(instanceDefinitionFacts({ ...demo, dev: true })[5]!.value, "oui");
+});
+
+test("the shortcuts the instance chooses are said by command, none when it chooses none, and marked when a restart would change them", () => {
+  assert.equal(instanceShortcutsText(demo), "");
+  const chosen = { ...demo, shortcuts: { "go.sessions": ["g s"], palette: ["meta+k", "?"], "go.account": [] } };
+  assert.equal(instanceShortcutsText(chosen), "go.sessions g s · palette meta+k | ? · go.account aucun");
+  const [shortcuts] = instanceDefinitionFacts(chosen, [{ field: "shortcuts", running: null, defined: "…" }]).slice(-1);
+  assert.deepEqual(shortcuts, { label: "Raccourcis", value: "go.sessions g s · palette meta+k | ? · go.account aucun", mono: true, changed: true });
 });
 
 test("the last restart or update, in a line", () => {

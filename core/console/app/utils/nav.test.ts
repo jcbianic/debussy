@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCurrent, resolveCrumbs } from "./nav.ts";
+import { isCurrent, parentPath, resolveCrumbs } from "./nav.ts";
 
 test("crumbs keep their fixed labels and take a param's value from the route", () => {
   const specs = [{ label: "Sessions", to: "/sessions" }, { param: "name" }];
@@ -30,4 +30,12 @@ test("an entry is current on its path and below it, not on a mere prefix", () =>
   assert.equal(isCurrent(sessions, "/sessions/demo"), true);
   assert.equal(isCurrent(sessions, "/sessionsx"), false);
   assert.equal(isCurrent(sessions, "/cards"), false);
+});
+
+test("up leads to the nearest crumb above the page that is a link, and nowhere from a page without one", () => {
+  assert.equal(parentPath([{ label: "Sessions", to: "/sessions" }, { label: "demo" }]), "/sessions");
+  assert.equal(parentPath([{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { label: "flux", to: "/x" }]), "/instance/boards");
+  assert.equal(parentPath([{ label: "Observabilité" }, { label: "Machine" }]), null);
+  assert.equal(parentPath([{ label: "flux" }]), null);
+  assert.equal(parentPath([]), null);
 });

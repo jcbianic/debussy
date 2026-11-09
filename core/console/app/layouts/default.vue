@@ -2,7 +2,10 @@
 // The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below when it has one (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
-// own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance.
+// own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance. And the keyboard
+// (ADR 0024): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
+// commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml), bound here once for the whole console; the
+// palette (⌘K, ?) lists them.
 const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useObservabilityNav()];
 const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives one entry, or several (a board defined, an entry)
 
@@ -27,15 +30,31 @@ const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));
 useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon }] });
+
+const palette = usePalette();
+const go = (to: string) => void navigateTo(to);
+const observability = useObservabilityTabs().map((t) => ({ to: t.to, label: `Observabilité · ${t.label}`, icon: OBSERVABILITY_NAV.icon }));
+const parent = computed(() => parentPath(crumbs.value));
+const bound = useKeymap(() => [
+  ...[...nav.value, ...observability, instanceLink.value, BOARDS_PAGE, ACCOUNT_PAGE].map((d) => goCommand(d, go)),
+  ...consoleCommands({
+    palette: () => (palette.value = true),
+    search: () => document.querySelector<HTMLElement>("#main [data-search]")?.focus(),
+    up: parent.value ? () => go(parent.value!) : undefined,
+    sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
+    rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : (aside.folded.value = !aside.folded.value)) : undefined,
+  }),
+], () => about.value?.instance?.shortcuts);
+const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
 </script>
 
 <template>
   <div class="shell" :data-collapsed="collapsed || undefined">
     <a href="#main" class="shell__skip">Aller au contenu</a>
-    <AppSidebar :items="nav" :brand="brand" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
-                @toggle="toggle" @close="drawer.open.value = false">
+    <AppSidebar :items="navWithKeys(nav, bound)" :brand="brand" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
+                :fold-keys="commandKbds(bound, 'sidebar')" @toggle="toggle" @close="drawer.open.value = false">
       <template #foot>
-        <AppRailLink :item="instanceLink" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
         <AppAppearance v-model:skin="skin" v-model:mode="mode" :skins="skins" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
       </template>
@@ -53,5 +72,6 @@ useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ 
       </AppHeader>
       <main id="main" class="shell__main"><slot /></main>
     </div>
+    <AppPalette v-model:open="palette" :commands="bound" @run="run" />
   </div>
 </template>

@@ -41,6 +41,8 @@ const step = (by: number) => { if (pairs.value.length) { pair.value = ((pair.val
 const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") sheet.value = false; };
 onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+// Its commands, on the keyboard and in the palette (ADR 0024): a tab each, and in the tree the next and the previous link.
+useCommands(() => sessionCommands(tabs.value, showTab, tab.value === "tree" && pairs.value.length > 1 ? step : undefined));
 const name = computed(() => data.value?.session.name ?? key.value);
 useCrumbName(key, name);   // reached by its id, it is shown by its name
 useHead({ title: computed(() => name.value) });
