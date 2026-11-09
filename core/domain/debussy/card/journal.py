@@ -72,6 +72,8 @@ class Words:
 def deposit(card: int, at: str, actor: Caller, name: str, d: Deposit, state: str) -> Entry:
     """The line of a file deposited on a card as an artifact: `name`, the name it was deposited with; a questionnaire's questions."""
     data = {"type": d.type, "file": d.file}
+    if d.set:
+        data["set"] = d.set
     if d.questions:
         data["questions"] = json.dumps([_question_data(q) for q in d.questions], ensure_ascii=False)
     return Entry(card, at, actor, "artifact", name, data=data, state=state)
@@ -91,7 +93,7 @@ def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -
 
 def deposited(e: Entry) -> Deposit:
     questions = tuple(_question_of(q) for q in json.loads(e.data.get("questions", "[]")))
-    return Deposit(type=e.data["type"], file=e.data["file"], questions=questions)
+    return Deposit(type=e.data["type"], file=e.data["file"], questions=questions, set=e.data.get("set", ""))
 
 
 def chosen(e: Entry) -> Choice:
@@ -241,12 +243,13 @@ def _versions(
     type: str, lines: Sequence[Entry], words: Words, names: Mapping[str, str], replies: Mapping[tuple[int, str], AnswerView]
 ) -> list[VersionView]:
     out: list[VersionView] = []
-    closed = True
+    closed, last = True, ""
     for e in lines:
-        if e.kind == "artifact" and deposited(e).type == type:
-            if closed:
+        if e.kind == "artifact" and (d := deposited(e)).type == type:
+            if closed or (d.set and d.set != last):
                 out.append(VersionView(n=len(out) + 1, deposits=[]))
                 closed = False
+            last = d.set
             out[-1].deposits.append(_artifact(e, words, names, replies))
         elif e.kind == "decision" and out and type in words.decisions.get(chosen(e).decision, ()):
             out[-1] = out[-1].model_copy(update={"decision": taken(e, names)})

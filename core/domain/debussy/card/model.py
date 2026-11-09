@@ -97,11 +97,13 @@ class Question:
 @dataclass(frozen=True)
 class Deposit:
     """What an artifact's line holds: its type (one its board declares), the name of its file where Debussy keeps it, and, when its
-    type is a questionnaire, its questions (read from the file once, at the deposit)."""
+    type is a questionnaire, its questions (read from the file once, at the deposit), and `set`, the token the files of one deposit
+    share (empty on a line from before: it joins the version open, as it always did)."""
 
     type: str
     file: str
     questions: tuple[Question, ...] = ()
+    set: str = ""
 
 
 @dataclass(frozen=True)

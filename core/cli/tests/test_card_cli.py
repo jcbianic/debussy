@@ -140,6 +140,11 @@ def test_an_artifact_a_decision_and_the_orchestrator(world, tmp_path, cli):
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=orchestrator)
     assert r.exit_code == 0 and r.output.strip() == "deposited 3 demo « demo.gif »"
+    g = tmp_path / "capture.png"
+    g.write_text("png")
+    r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), "--file", str(g), env=orchestrator)
+    assert r.exit_code == 0 and r.output.splitlines() == ["deposited 4 demo « demo.gif »", "deposited 5 demo « capture.png »"]
+    assert [v.n for v in next(t for g in world.cards.get("1").groups for t in g.types if t.type == "demo").versions] == [1, 2]
     shown = cli("card", "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
     assert "artifact 3  La démo: demo.gif  by card-1" in shown and "orchestrator card-1 " in shown

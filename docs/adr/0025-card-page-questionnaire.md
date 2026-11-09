@@ -35,8 +35,8 @@ gate un état reste une décision du board.
 
 **D4. La brique calcule ce que la page dessine.** La carte rend, dans sa vue : son **parcours** (chaque état de son board, dans
 l'ordre, avec ses passages lus dans les lignes `state`, le temps passé, et s'il est l'état courant, traversé ou jamais atteint) et
-depuis quand elle est où elle est ; ses **artefacts par catégorie puis par type**, chaque type avec ses **versions** (les dépôts depuis
-la dernière décision prise sur ce type : la décision ferme la version, le dépôt suivant ouvre la suivante) et le nombre de questions
+depuis quand elle est où elle est ; ses **artefacts par catégorie puis par type**, chaque type avec ses **versions** (un dépôt = une version,
+ses fichiers ensemble ; une décision prise sur ce type la clôt, le dépôt suivant ouvre la suivante, décision ou non entre les deux) et le nombre de questions
 ouvertes ; chaque **décision attendue** avec les dépôts sur lesquels elle porte et depuis quand ; le temps que le Directeur a pris pour
 les décisions prises. La console ne fait que les dessiner.
 

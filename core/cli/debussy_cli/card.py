@@ -19,7 +19,7 @@
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
-    debussy card artifact --id N --type T --file F [--json]
+    debussy card artifact --id N --type T --file F [--file F2 …] [--json]
         the file F deposited on the card as an artifact of type T (its board declares it): kept by Debussy, written in the journal
     debussy card decide --id N --decision D --option O [--note TEXT] [--json]
         a decision its board declares taken on the card; told to its orchestrator
@@ -254,18 +254,17 @@ def unarchive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for th
 def artifact(
     id: Id = "",
     type: Annotated[str, typer.Option("--type", help="Its type, which the card's board declares.")] = "",
-    file: Annotated[Path | None, typer.Option("--file", help="The file to deposit (Debussy keeps a copy).")] = None,
+    file: Annotated[
+        list[Path] | None, typer.Option("--file", help="The file to deposit (Debussy keeps a copy); repeat it: the files make one version.")
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """Deposit a file on a card, as an artifact of a type its board declares."""
-    if not type or file is None:
+    """Deposit files on a card, as one version of an artifact type its board declares."""
+    if not type or not file:
         raise invalid("ARTIFACT", "give --type and --file")
     debussy = wiring.debussy()
-    output(
-        debussy.cards.deposit(_needed(id), type, file, caller_of(debussy)),
-        as_json,
-        lambda a: f"deposited {a.id} {a.type} « {a.name} »",
-    )
+    for a in debussy.cards.deposit_set(_needed(id), type, file, caller_of(debussy)):
+        output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
 
 
 @app.command()

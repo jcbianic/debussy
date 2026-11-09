@@ -47,6 +47,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
+from uuid import uuid4
 
 from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import (
@@ -192,24 +193,37 @@ class Cards:
             return self._view(self._need(key))
 
     def deposit(self, key: str, type: str, file: Path, caller: Caller = DIRECTOR) -> ArtifactView:
-        """`file` deposited on the card as an artifact of `type`, which its board declares: copied into the media (with the lock
-        released), then written in the journal. A deposit replaces nothing; the last of a type dates it. A questionnaire is read and
-        checked first: its questions go into its line."""
+        """One file deposited: a version of its type (see `deposit_set`)."""
+        return self.deposit_set(key, type, [file], caller)[0]
+
+    def deposit_set(self, key: str, type: str, files: Sequence[Path], caller: Caller = DIRECTOR) -> list[ArtifactView]:
+        """`files` deposited together on the card as artifacts of `type`, which its board declares: one version of that type. Each is
+        copied into the media (with the lock released), then all are written in the journal, or none. A deposit replaces nothing; the
+        last version of a type is the one the card shows. A questionnaire is read and checked first: its questions go into its line."""
+        if not files:
+            raise invalid("FILE", "aucun fichier à déposer")
         with self._lock:
             c = self._live(key)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = self._boards.rules(c.board).cards.artifact(Facts(type=c.type), type)
-        questions = d.questionnaire(_text(file)) if a.form == "questionnaire" else ()
-        name = self._media.keep(c.id, file)
+        asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
+        names: list[str] = []
         try:
+            for f in files:
+                names.append(self._media.keep(c.id, f))
+            token = uuid4().hex[:8]
             with self._lock, self._store.transaction():
                 c = self._live(key)
-                e = self._store.write(j.deposit(c.id, self._clock(), caller, file.name, Deposit(a.id, name, questions), c.state))
+                lines = [
+                    self._store.write(j.deposit(c.id, self._clock(), caller, f.name, Deposit(a.id, n, q, token), c.state))
+                    for f, n, q in zip(files, names, asked, strict=True)
+                ]
         except BaseException:
-            self._media.drop(c.id, name)
+            for n in names:
+                self._media.drop(c.id, n)
             raise
-        return j.artifacts([e], Words(types=(a,)), self._names([caller]))[0]
+        return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision taken on the card, if its board's rules allow it, written in the journal; then told to its orchestrator, unless it
