@@ -1,30 +1,35 @@
 """fake: an AgentRunner that runs nothing, for tests (the brick's, the edges', an extension's).
 
 `launch` and `send` only register the run (kept in `launches`, with the session each one resumes); the test then plays what the
-agent does: `say` adds a step, `finish` ends the run with a result, a cost and an exit code, `vanish` makes the process disappear
-with no exit code (a lost run), `spend` sets what the run cost so far, `rate_limits` what it reports of the account's rate limits; `init`, `call`, `edit` and `usage` script the trace a run leaves
-(its set-up, the tools it called, the edits it made, how full its context is). `observe` answers from that script; `kill` is recorded in
-`stopped`. `refuse`, when set, makes the next launches and sends raise LaunchError."""
+agent does, and the fake writes it down as the stream-json Claude Code would write (`say` an assistant text, `call` a `tool_use` and
+its `tool_result`, `edit` an Edit call, `init` the system event, `usage` an assistant message's usage, `rate_limits` a
+`rate_limit_event`, `spend` and `finish` the `result`). `observe` reads that stream with the parse `ClaudeLocal` uses
+(`stream.parse_stream`), so the two adapters say the same of the same run. `vanish` makes the process disappear with no exit code
+(a lost run); `transcript` says where Claude Code kept the session's transcript, which `observe` gives once the run has ended.
+`kill` is recorded in `stopped`. `refuse`, when set, makes the next launches and sends raise LaunchError.
+
+`spend` and `usage` write a `result` event too (the last one wins), so a run's cost and context window show before it ends."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+import json
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
 
-from debussy.session.model import RateWindow
-from debussy.session.runner import Events, Launch, LaunchError, Ref, Step, Summary
-from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
+from debussy.session.runner import Events, Launch, LaunchError, Ref
+from debussy.session.stream import parse_stream
+from debussy.session.views import RateWindowView
 
 
 @dataclass
 class _Script:
     alive: bool = True
     rc: int | None = None
-    summary: Summary = field(default_factory=Summary)
-    steps: list[Step] = field(default_factory=list)
-    calls: list[Call] = field(default_factory=list)
-    edits: list[Edit] = field(default_factory=list)
-    init: Init = field(default_factory=Init)
-    usage: Usage = field(default_factory=Usage)
+    stream: list[str] = field(default_factory=list)  # the stream-json events the run wrote, one JSON line each
+    result: dict[str, Any] = field(default_factory=dict)  # what the run's `result` event says, so far
+    window: int = 0
+    transcript: str | None = None
 
 
 class FakeAgent:
@@ -45,14 +50,15 @@ class FakeAgent:
         run = self._runs.get(ref.run)
         if run is None:  # a run this fake never started: a process of an earlier life, gone
             return Events(alive=False)
-        trace = RunTrace(
-            says=tuple(s.text for s in run.steps if s.kind == "say"),
-            calls=tuple(run.calls),
-            edits=tuple(run.edits),
-            init=run.init,
-            usage=run.usage,
+        summary, all_steps, trace = parse_stream(run.stream)
+        return Events(
+            alive=run.alive,
+            exit_code=run.rc,
+            summary=summary,
+            steps=tuple(all_steps[-steps:]) if steps else (),
+            transcript=None if run.alive else run.transcript,
+            trace=trace,
         )
-        return Events(alive=run.alive, exit_code=run.rc, summary=run.summary, steps=tuple(run.steps[-steps:]) if steps else (), trace=trace)
 
     def kill(self, ref: Ref) -> None:
         self.stopped.append(ref)
@@ -61,37 +67,77 @@ class FakeAgent:
 
     # ------------------------------------------------------------ the test's script
 
-    def say(self, run: str, text: str, kind: str = "say") -> None:
-        self._runs[run].steps.append(Step(kind, text))
+    def say(self, run: str, text: str) -> None:
+        self._write(run, {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}})
 
     def init(
         self, run: str, *, mode: str = "", model: str = "", tools: tuple[str, ...] = (), servers: tuple[tuple[str, str], ...] = ()
     ) -> None:
-        self._runs[run].init = Init(mode, model, tools, servers)
+        self._write(
+            run,
+            {
+                "type": "system",
+                "subtype": "init",
+                "permissionMode": mode,
+                "model": model,
+                "tools": list(tools),
+                "mcp_servers": [{"name": name, "status": status} for name, status in servers],
+            },
+        )
 
     def call(self, run: str, name: str, arg: str, *, output: str = "", ok: bool = True, skill: str = "") -> None:
-        self._runs[run].calls.append(Call(name, arg, output, ok, skill))
+        """A tool call and its result. `arg` is given as the tool's `file_path`, which the parse shows as the call's line."""
+        given: dict[str, Any] = {**({"file_path": arg} if arg else {}), **({"skill": skill} if skill else {})}
+        self._tool(run, name, given, output, ok)
 
     def edit(self, run: str, path: str, old: str, new: str) -> None:
-        self._runs[run].edits.append(Edit(path, old, new))
+        """An `Edit` call on `path`: a call and a step like any other, and the edit it made."""
+        self._tool(run, "Edit", {"file_path": path, "old_string": old, "new_string": new}, "", True)
 
     def usage(self, run: str, *, used: int, window: int = 0) -> None:
-        self._runs[run].usage = Usage(used, window)
+        self._write(run, {"type": "assistant", "message": {"content": [], "usage": {"input_tokens": used}}})
+        if window:
+            self._runs[run].window = window
+            self._result(run)
 
-    def rate_limits(self, run: str, *windows: RateWindow) -> None:
-        """What the run reports of the account's rate limits, so far."""
-        self._runs[run].summary = replace(self._runs[run].summary, rate_limits=windows)
+    def rate_limits(self, run: str, *windows: RateWindowView) -> None:
+        """What the run reports of the account's rate limits, so far: one `rate_limit_event` with all these windows."""
+        given: dict[str, Any] = {}
+        for w in windows:
+            at = {"resetsAt": datetime.fromisoformat(w.resets_at).timestamp()} if w.resets_at else {}
+            given[w.kind] = {"utilization": w.used, "status": w.status, **at}
+        self._write(run, {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": given}})
 
     def spend(self, run: str, cost: float) -> None:
-        self._runs[run].summary = replace(self._runs[run].summary, cost=cost)
+        self._result(run, total_cost_usd=cost)
 
     def finish(self, run: str, *, result: str = "", cost: float = 0.0, turns: int = 1, rc: int = 0, error: bool = False) -> None:
         r = self._runs[run]
         r.alive, r.rc = False, rc
-        r.summary = Summary(cost=cost, turns=turns, error=error, result=result, rate_limits=r.summary.rate_limits)
+        self._result(run, total_cost_usd=cost, num_turns=turns, is_error=error, result=result)
 
     def vanish(self, run: str) -> None:
         self._runs[run].alive, self._runs[run].rc = False, None
+
+    def transcript(self, run: str, path: str) -> None:
+        """Where Claude Code kept the session's transcript: `observe` gives it once the run has ended."""
+        self._runs[run].transcript = path
+
+    def _write(self, run: str, event: dict[str, Any]) -> None:
+        self._runs[run].stream.append(json.dumps(event))
+
+    def _tool(self, run: str, name: str, given: dict[str, Any], output: str, ok: bool) -> None:
+        n = f"toolu_{len(self._runs[run].stream)}"
+        self._write(run, {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": n, "name": name, "input": given}]}})
+        block = {"type": "tool_result", "tool_use_id": n, "content": output, "is_error": not ok}
+        self._write(run, {"type": "user", "message": {"content": [block]}})
+
+    def _result(self, run: str, **fields: Any) -> None:
+        """The run's `result` event again, with what it says so far (the parse keeps the last)."""
+        r = self._runs[run]
+        r.result.update(fields)
+        window = {"modelUsage": {"fake": {"contextWindow": r.window}}} if r.window else {}
+        self._write(run, {"type": "result", **r.result, **window})
 
     def _register(self, launch: Launch, resumes: str | None) -> Ref:
         if self.refuse:

@@ -530,8 +530,10 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
 
     d = world.sessions.trace("alpha")
     assert d.session == t1.session and [r.n for r in d.runs] == [1, 2]
-    assert [(c.name, c.output) for c in d.runs[0].tools] == [("Skill", ""), ("Read", "42 lignes")] and d.runs[0].says == ["je lis"]
-    assert [c.name for c in d.runs[1].tools] == ["mcp__github__get_me"]
+    assert [(c.name, c.output) for c in d.runs[0].tools] == [("Skill", ""), ("Read", "42 lignes"), ("Edit", "")] and d.runs[0].says == [
+        "je lis"
+    ]
+    assert [c.name for c in d.runs[1].tools] == ["mcp__github__get_me", "Edit"]
     assert {c.path: (c.kind, c.added, c.removed, c.run) for c in d.changes} == {
         "/w/a.py": ("edit", 1, 1, 1),
         "/w/new.py": ("write", 2, 0, 2),
@@ -541,7 +543,7 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
     assert (
         d.access is not None
         and d.access.mode == "bypassPermissions"
-        and {t.name: t.uses for t in d.access.tools} == {"Skill": 1, "Read": 1, "mcp__github__get_me": 1}
+        and {t.name: t.uses for t in d.access.tools} == {"Skill": 1, "Read": 1, "Edit": 2, "mcp__github__get_me": 1}
     )
     assert d.context is not None and (d.context.used, d.context.window) == (80_000, 200_000)
 
