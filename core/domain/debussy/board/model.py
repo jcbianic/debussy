@@ -973,6 +973,12 @@ class _Reader:
 INSTRUCTIONS = "Tu es le master de ce board : tu veilles sur lui tout entier, où en sont ses cartes et ce qui les retient, et tu en rends compte au Directeur."
 
 
+AUTHORING = (
+    "Tu es l'auteur d'un board de Debussy : tu écris son fichier dans le dépôt de l'instance, selon la grammaire d'un board, tu le"
+    " vérifies et tu le commites, sans toucher à rien d'autre."
+)
+
+
 ORCHESTRATION = (
     "Tu es l'orchestrateur de cette carte : tu fais le travail qu'elle demande, en le déléguant à des sessions s'il le faut, tu déposes"
     " ses artefacts, tu demandes les décisions qu'il lui faut et tu la fais avancer d'état en état."
@@ -995,12 +1001,11 @@ CAPTURES = (
 
 
 def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...] = ()) -> str:
-    """What a board's master is told first: its instructions, the board in a few lines (and its issue groups, which the ledger keeps),
-    how it reads and moves the cards (`cards`, in the Card brick's words: the board names no card command), and how it reads the board."""
+    """What a board's master is told first, its role saying what it is (ADR 0032): the board in a few lines (and its issue groups, which
+    the ledger keeps), how it reads and moves the cards (`cards`, in the Card brick's words: the board names no card command), and how it
+    reads the board."""
     return "\n".join(
         [
-            d.master.instructions or INSTRUCTIONS,
-            "",
             *_described(id, d),
             *_grouped(groups),
             "",
@@ -1012,10 +1017,9 @@ def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...
 
 
 def orchestration(id: str, d: Definition, t: CardType) -> str:
-    """What the orchestrator of a card of type `t` is told first, before its card: its instructions, the board in a few lines, and its
-    type: what its card carries and what its journal takes."""
-    instructions = t.orchestrator.instructions if t.orchestrator else ""
-    return "\n".join([instructions or ORCHESTRATION, "", *_described(id, d), "", *_typed(t)])
+    """What the orchestrator of a card of type `t` is told first, before its card, its role saying what it is (ADR 0032): the board in a
+    few lines, and its type: what its card carries and what its journal takes."""
+    return "\n".join([*_described(id, d), "", *_typed(t)])
 
 
 def _described(id: str, d: Definition) -> list[str]:
@@ -1099,12 +1103,10 @@ def unreadable(id: str, problem: str) -> str:
 def repair(id: str, problem: str) -> str:
     """What the master of a board whose definition no longer reads is told first, in place of its brief: why, the grammar (this
     module's), and how to repair the file with the Director, check it and commit it. Its file's instructions no longer read either:
-    it has the default ones."""
+    its role is the core's."""
     path = f"boards/{id}.toml"
     return "\n".join(
         [
-            INSTRUCTIONS,
-            "",
             unreadable(id, problem),
             "",
             "## La grammaire d'un board (TOML)",

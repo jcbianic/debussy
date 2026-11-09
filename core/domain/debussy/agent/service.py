@@ -16,11 +16,15 @@ role, which picks its current session or starts it (two first messages at once e
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import cast
 
 from debussy.agent import model as d
+from debussy.agent import roles
 from debussy.agent.model import AgentEntry, Listed
+from debussy.agent.roles import Role
 from debussy.agent.store import AgentStore
 from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth, Owned
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -31,20 +35,23 @@ from debussy.session import Effort, Sessions, SessionView, Start, Tell, Told
 
 
 class Agents:
-    def __init__(self, ledger: Ledger, sessions: Sessions, *, clock: Callable[[], str] = now):
-        self._store, self._sessions, self._clock = AgentStore(ledger), sessions, clock
+    def __init__(self, ledger: Ledger, sessions: Sessions, *, roles: Path | None = None, clock: Callable[[], str] = now):
+        """`roles`: the instance's `roles/` folder, where it declares its roles (None: Debussy runs bare, no instance declares any)."""
+        self._store, self._sessions, self._roles, self._clock = AgentStore(ledger), sessions, roles, clock
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def tell(self, req: AgentTell, caller: Caller = DIRECTOR) -> Told:
+        role = self._declared(req.birth)
         with self._lock, self._store.transaction():
-            a = self._resolve(req.name.strip(), req.birth, caller)
+            a = self._resolve(req.name.strip(), req.birth, role, caller)
         return self._speak(a, req.text.strip(), caller)
 
     def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AgentView:
+        role = self._declared(birth)
         with self._lock, self._store.transaction():
-            a = self._resolve(name.strip(), birth, caller)
+            a = self._resolve(name.strip(), birth, role, caller)
             return self._view(a)
 
     # ------------------------------------------------------------------------------------------------------------------- reads
@@ -92,14 +99,22 @@ class Agents:
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
-    def _resolve(self, name: str, birth: Birth | None, caller: Caller) -> Listed:
-        """Inside a transaction: the agent a request names, or the one it makes born (`model.target`)."""
+    def _declared(self, birth: Birth | None) -> Role | None:
+        """The role a birth gives, read before the lock (a file): the core's declaration completed by the instance's, then by the brick
+        above's. A role declared nowhere is a bare one: Claude Code's defaults."""
+        if birth is None:
+            return None
+        instance = roles.read(self._roles, birth.role) if self._roles is not None else None
+        return (birth.default or Role(birth.role)).over(instance).over(birth.over)
+
+    def _resolve(self, name: str, birth: Birth | None, role: Role | None, caller: Caller) -> Listed:
+        """Inside a transaction: the agent a request names, or the one it makes born (`model.target`) with its declared `role`."""
         found = self._store.agent(name) if name else None
         owner = self._owner(birth.owner) if birth is not None else None
         a = d.target(name, found, birth.role if birth else "", owner)
         if a is not None:
             return a
-        assert birth is not None and owner is not None
+        assert birth is not None and owner is not None and role is not None
         entry = AgentEntry(
             name=name or self._store.free_name(birth.role),
             born_at=self._clock(),
@@ -107,10 +122,11 @@ class Agents:
             owner=owner,
             requester=caller,
             title=birth.title,
-            model=birth.model,
-            effort=birth.effort,
+            model=role.model or "",
+            effort=role.effort or "",
             cwd=birth.cwd,
             brief=birth.brief.strip(),
+            args=json.dumps(role.args(), ensure_ascii=False),
         )
         return Listed(self._store.add(entry))
 
@@ -118,7 +134,14 @@ class Agents:
         """`text` told to the agent's current session, the one it holds in its role (`Sessions.held`); while it has none, Session starts
         it in the same transaction, bearing the agent's name when it is free, its brief told before the text."""
         e = a.entry
-        start = Start(title=e.title, model=e.model, effort=cast(Effort, e.effort), cwd=e.cwd, instructions=e.brief)
+        start = Start(
+            title=e.title,
+            model=e.model,
+            effort=cast(Effort, e.effort),
+            cwd=e.cwd,
+            instructions=e.brief,
+            args=json.loads(e.args) if e.args else [],
+        )
         return self._sessions.tell(Tell(owner=_own(a), role=e.role, name=e.name, text=text, start=start), caller)
 
     def _owner(self, text: str) -> d.Owner:
