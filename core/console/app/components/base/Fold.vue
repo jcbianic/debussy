@@ -1,14 +1,18 @@
 <script setup lang="ts">
-// A foldable section of a rail: its title (and a count or a state on the right), its content that folds. Open by default.
-defineProps<{ title: string; count?: string | number }>();
+// A foldable section: its icon and its title (and a count or a state on the right), its content that folds. Open by default. Inside a
+// page's rail it declares itself to it: the rail folded into a gutter shows its icon, which unfolds the rail and opens the section.
+const props = defineProps<{ title: string; icon: string; count?: string | number }>();
 const open = defineModel<boolean>("open", { default: true });
+const el = useTemplateRef<HTMLElement>("el");
+useRailSection({ get icon() { return props.icon; }, get title() { return props.title; }, open, el });
 </script>
 
 <template>
-  <section class="fold" :data-open="open || undefined">
+  <section ref="el" class="fold" :data-open="open || undefined">
     <button type="button" class="fold__head" :aria-expanded="open" @click="open = !open">
       <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" />
-      <span>{{ title }}</span><b v-if="count !== undefined" class="num">{{ count }}</b>
+      <UIcon :name="icon" class="icon-s fold__icon" />
+      <span class="fold__title">{{ title }}</span><b v-if="count !== undefined" class="num">{{ count }}</b>
     </button>
     <div v-show="open" class="fold__body"><slot /></div>
   </section>

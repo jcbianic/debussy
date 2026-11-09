@@ -50,7 +50,7 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
         <SessionComposer v-model="draft" :live="live" :busy="busy" :failure="failure" @submit="send" />
       </template>
     </SessionChat>
-    <BaseFold v-if="shown && layout" v-model:open="treeOpen" class="tree-fold" title="Arbre" :count="`${tree?.sessions.length} sessions`">
+    <BaseFold v-if="shown && layout" v-model:open="treeOpen" class="tree-fold" title="Arbre" icon="i-lucide-network" :count="`${tree?.sessions.length} sessions`">
       <div ref="treeEl" class="tree" :data-narrow="narrow || undefined" :data-open="sheet || undefined" data-test="tree">
         <SessionSequence :layout="layout" :pair="pair" :item="item" @select="select" />
         <SessionLinkPanel v-if="panel" :view="panel" :item="item" @step="step" @close="sheet = false" />

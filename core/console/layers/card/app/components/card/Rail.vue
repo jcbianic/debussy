@@ -21,8 +21,8 @@ function submit() { if (next.value.trim()) { emit("state", next.value.trim()); n
 </script>
 
 <template>
-  <BaseFold title="Carte"><BaseFacts :facts="facts" data-test="card-facts" /></BaseFold>
-  <BaseFold v-if="!card.archived_at" title="État">
+  <BaseFold title="Carte" icon="i-lucide-square-kanban"><BaseFacts :facts="facts" data-test="card-facts" /></BaseFold>
+  <BaseFold v-if="!card.archived_at" title="État" icon="i-lucide-milestone">
     <form class="card-state-form" @submit.prevent="submit">
       <select v-if="card.board" v-model="next" class="card-move" aria-label="Nouvel état" data-test="card-move">
         <option value="">déplacer vers…</option>
@@ -32,7 +32,7 @@ function submit() { if (next.value.trim()) { emit("state", next.value.trim()); n
       <UButton type="submit" size="sm" color="neutral" variant="outline" label="Changer" :loading="busy" :disabled="!next.trim()" />
     </form>
   </BaseFold>
-  <BaseFold title="Sessions" :count="detail.sessions.length">
+  <BaseFold title="Sessions" icon="i-lucide-radar" :count="detail.sessions.length">
     <ul v-if="detail.sessions.length" class="card-sessions" data-test="card-sessions">
       <li v-for="s in detail.sessions" :key="s.id">
         <NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`" class="card-link">{{ s.name }}</NuxtLink>

@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { defineComponent, h, type ComputedRef } from "vue";
+import { mount } from "../../../test/mount.ts";
+import { provideRailSections, type RailSection } from "../../utils/rail.ts";
+import Fold from "./Fold.vue";
+
+test("a section draws its icon, its title and its count, open; its head folds it", async () => {
+  const { find } = await mount(Fold, { title: "Métriques", icon: "i-lucide-chart-column", count: 3 });
+  assert.equal(find(".fold__icon")!.getAttribute("data-icon"), "i-lucide-chart-column");
+  assert.equal(find(".fold__title")!.textContent, "Métriques");
+  assert.equal(find(".fold__head .num")!.textContent, "3");
+  const head = find(".fold__head") as HTMLButtonElement;
+  assert.equal(head.getAttribute("aria-expanded"), "true");
+  head.click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(head.getAttribute("aria-expanded"), "false");
+  assert.equal((find(".fold__body") as HTMLElement).style.display, "none");
+});
+
+// A rail of three sections, the middle one drawn only when `middle` is set.
+let sections: ComputedRef<RailSection[]>;
+const Rail = defineComponent({
+  props: { middle: Boolean },
+  setup(p) {
+    sections = provideRailSections();
+    return () => h("div", [
+      h(Fold, { title: "Environnement", icon: "i-env" }),
+      p.middle ? h(Fold, { title: "Contexte", icon: "i-ctx" }) : null,
+      h(Fold, { title: "Métriques", icon: "i-metrics" }),
+    ]);
+  },
+});
+const titles = () => sections.value.map((s) => `${s.icon} ${s.title}`);
+
+test("inside a rail each section declares itself, in the order it is drawn, and leaves when it goes", async () => {
+  const { set } = await mount(Rail);
+  assert.deepEqual(titles(), ["i-env Environnement", "i-metrics Métriques"]);
+  await set({ middle: true });   // drawn later, declared last: still in its place
+  assert.deepEqual(titles(), ["i-env Environnement", "i-ctx Contexte", "i-metrics Métriques"]);
+  await set({ middle: false });
+  assert.deepEqual(titles(), ["i-env Environnement", "i-metrics Métriques"]);
+});
+
+test("the rail opens a section through what it declared, and reaches its element", async () => {
+  const { findAll } = await mount(Rail);
+  const metrics = sections.value[1]!;
+  metrics.open.value = false;
+  await new Promise((r) => setTimeout(r));
+  assert.equal(findAll(".fold__head")[1]!.getAttribute("aria-expanded"), "false");
+  metrics.open.value = true;
+  await new Promise((r) => setTimeout(r));
+  assert.equal(findAll(".fold__head")[1]!.getAttribute("aria-expanded"), "true");
+  assert.equal(metrics.el.value, findAll(".fold")[1]);
+});

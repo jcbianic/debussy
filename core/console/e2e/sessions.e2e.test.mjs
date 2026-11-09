@@ -320,6 +320,62 @@ test("the sidebar folds and remembers it", async () => {
   await page.getByRole("button", { name: "Déplier la barre" }).click();
 });
 
+test("above 1100 px the rail folds into a gutter: its button, and an icon per section that unfolds it on that section; every page remembers it", async () => {
+  const rail = page.locator("[data-test=page-rail]");
+  const fold = page.locator("[data-test=aside-fold]");
+  const gutter = page.locator("[data-test=rail-gutter] button");
+  const width = (sel) => page.evaluate((s) => document.querySelector(s).getBoundingClientRect().width, sel);
+  // Nothing covers a button of the rail, nothing of the rail spills on the content or under the header.
+  const clear = () => page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const rail = box("[data-test=page-rail]");
+    const buttons = [...document.querySelectorAll("[data-test=aside-fold], [data-test=rail-gutter] button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width);
+    const shown = (r) => { const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!top?.closest("#page-rail button"); };
+    return { onTop: buttons.every(shown), inRail: buttons.every((r) => r.left >= rail.left && r.right <= rail.right && r.bottom <= rail.bottom),
+      apart: buttons.every((r, i) => buttons.every((o, j) => i === j || !meet(r, o))), content: meet(rail, box(".page__main")), header: meet(rail, box(".topbar")) };
+  });
+  const CLEAR = { onTop: true, inRail: true, apart: true, content: false, header: false };
+  try {
+    for (const w of [1120, 1280, 1600]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      await page.goto(`${BASE}/sessions/demo`);
+      await page.locator("[data-test=chat]").waitFor();
+      await rail.getByText("Environnement").waitFor();
+      assert.equal(await page.locator("[data-test=aside-open]").count(), 0);   // no button in the header: the rail keeps its own
+      assert.equal(await gutter.first().isVisible(), false);   // unfolded, no gutter
+      assert.deepEqual(await clear(), CLEAR, `${w} px, unfolded`);
+      await rail.getByRole("button", { name: "Métriques" }).click();   // a section folded inside the rail...
+      await page.locator("[data-test=metrics]").waitFor({ state: "hidden" });
+      const before = await width(".page__main");
+      await fold.click();
+      await rail.getByText("Environnement").waitFor({ state: "hidden" });
+      assert.ok(await width(".page__main") > before + 250);   // the content takes the rail's width, less the gutter
+      assert.equal(await fold.getAttribute("aria-label"), "Déplier le panneau");
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.test), "aside-fold");   // the focus stays on it
+      // One icon per section, in their order.
+      assert.deepEqual(await gutter.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label"))),
+        await rail.locator(".fold__title").evaluateAll((ss) => ss.map((s) => s.textContent)));
+      assert.ok((await gutter.count()) >= 3);
+      assert.deepEqual(await clear(), CLEAR, `${w} px, folded`);
+      await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Métriques" }).click();   // ...is reached from its icon: unfolded, open, focused
+      await page.locator("[data-test=metrics]").waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Métriques");
+      await fold.click();
+      await page.goto(`${BASE}/sessions`);   // another page with a rail: folded too, with its own sections, and after a reload
+      await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Capacité" }).waitFor();
+      await page.reload();
+      await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Capacité" }).waitFor();
+      await rail.locator("[data-test=capacity]").waitFor({ state: "hidden" });
+      assert.deepEqual(await clear(), CLEAR, `${w} px, index folded`);
+      await page.getByRole("button", { name: "Déplier le panneau" }).click();
+      await rail.locator("[data-test=capacity]").waitFor();
+    }
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
 test("on a wide screen the page takes the whole main column, beside the sidebar and with its rail", async () => {
   await page.setViewportSize({ width: 2400, height: 900 });
   const gap = () => page.evaluate(() => {

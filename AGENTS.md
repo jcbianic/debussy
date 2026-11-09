@@ -58,8 +58,9 @@ is at the bottom.
 - **Orchestrators and presenters in the console.** Only pages call composables with effects (read, poll, act, navigate); a component
   takes props and emits events. What two bricks would both draw is a `components/base/` component. A brick's page draws itself in
   `<AppPage>` and fills its slots (`title`, `meta`, `actions`, its content, an optional `rail` with `rail-label`): the shell gives it the
-  whole width, its header, and its rail, a column on a wide screen and under 1100 px a panel opened from the header; the page wires none
-  of it (ESLint holds it). A layer's composables and utils are auto-imported into every layer: name them after their brick
+  whole width, its header, and its rail, a column on a wide screen (its button folds it into a gutter that keeps that button and
+  an icon per section, and unfolds it; remembered for every page) and under 1100 px a panel opened from the header; the page wires none of it (ESLint holds it). A rail is made of `BaseFold` sections, each with its `icon` (`nuxt typecheck`
+  holds it): a section declares itself to the rail it is drawn in, and the gutter shows it. A layer's composables and utils are auto-imported into every layer: name them after their brick
   (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it).
 - **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file, none in a layer: the look lives in `core/console/app/assets/css/` (`theme/` for the skins and tokens, `components/` for the classes). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components.
 - **A brick names only the bricks below it** (ADR 0016). Session names none: something of another brick is an opaque `<kind>:<ref>`
