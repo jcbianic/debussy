@@ -1,9 +1,13 @@
 """instance: the instance Debussy runs for, over HTTP (ADR 0015). Not a brick: each route calls `Debussy.instance` (`debussy.instance`)
 and returns its view. The director is the caller.
 
-GET  /instance          {debussy: "0.0.0", checkout, instance: {folder, id, name, version, icon, product, dev} | null, runtime,
-                        updatable: the console may update this Debussy}
+GET  /instance          {debussy: "0.0.0", checkout, commit: the checkout's (its short hash) | null, instance: {folder, id, name,
+                        version, icon, product, dev} | null, runtime, updatable: the console may update this Debussy}
 GET  /instance/icon     the file of the instance's icon (`icon` in its definition); 404 when none is declared or found
+PUT  /instance/icon     the image as the body: the Director's new icon, written in the instance's folder and named in its
+                        `debussy.toml` (a restart applies it when its name changed); the definition as the file says it now; 422 for
+                        what is no image (PNG, JPEG, GIF, WebP, ICO, SVG) or weighs more than 512 Kio, 404 when Debussy runs bare
+GET  /instance/favicon  the console's favicon, drawn from that icon (an SVG); 404 as the icon
 GET  /instance/product  {product, reachable, why, checked_at}: whether the Product answers, checked now (a few seconds: the console
                         reads it when its page opens, not on a tick) and kept for /instance/upkeep; 404 without a Product
 GET  /instance/update?fresh=
@@ -25,13 +29,17 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from fastapi import APIRouter, Query
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Body, Query
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from debussy.build import Debussy
 from debussy.instance import About, ProductCheck, Restart, UpdateCheck, UpkeepState
+from debussy.kernel.instance import Instance
 from debussy.session import Told
+
+# An icon is shown, never run: opened on its own, an SVG of the instance's folder runs no script in the console's origin.
+SHOWN = {"Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"}
 
 
 class Say(BaseModel):
@@ -47,7 +55,15 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/icon", response_class=FileResponse, responses={200: {"content": {"image/*": {}}}})
     def icon() -> FileResponse:
-        return FileResponse(bricks().instance.icon(), headers={"Cache-Control": "no-cache"})
+        return FileResponse(bricks().instance.icon(), headers=SHOWN)
+
+    @r.put("/icon", response_model=Instance)
+    def set_icon(content: bytes = Body(media_type="image/*")) -> Instance:
+        return bricks().instance.set_icon(content)
+
+    @r.get("/favicon", response_class=Response, responses={200: {"content": {"image/svg+xml": {}}}})
+    def favicon() -> Response:
+        return Response(bricks().instance.favicon(), media_type="image/svg+xml", headers=SHOWN)
 
     @r.get("/product", response_model=ProductCheck)
     def product() -> ProductCheck:

@@ -1,20 +1,21 @@
 <script setup lang="ts">
 // Orchestrator: the Instance page, a control room. At the top, the instance (its icon, name, version, Product, the Debussy that runs
-// it); then what waits for the Director, each thing with its act (computed by the domain); then its panels: the definition (and the
-// restart), Debussy (its versions, its update), its boards (a page apart), its sessions, one per subject, each held on its own
-// session page, and the journal of its cards (every card's lines); the rail keeps the repository, the engine and the state. A restart or
-// an update is followed on the page.
+// it); then what waits for the Director, each thing with its act (computed by the domain); then its panels: the definition (its icon,
+// changed from here, and the restart), Debussy (its versions, its update), its boards (a page apart), its sessions, one per subject,
+// each held on its own session page, and the journal of its cards (every card's lines); the rail keeps the repository, the engine and the state. A restart or an update is
+// followed on the page.
 import type { AttentionAct } from "../../utils/instance";
 
 definePageMeta({ crumbs: [{ label: "Instance" }] });
 const { ready, about, error, update, check, checking, failure } = useInstance();
 const upkept = useInstanceUpkeep();
-const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, applying, applyFailure, checkingProduct, productFailure } = upkept;
+const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, applying, applyFailure, checkingProduct, productFailure, settingIcon, iconFailure } = upkept;
 const journal = useCardJournal(() => ({}), { poll: true });
 const { who, lines, more, older } = journal;
 await Promise.all([ready, upkept.ready, journal.ready]);
 const now = useNow();
-useHead({ title: () => `${displayName(about.value)} · Debussy` });
+const stamp = useInstanceIconStamp();
+useHead({ title: "Instance" });
 onMounted(() => { if (about.value?.instance?.product) void upkept.checkProduct(); });   // once as it opens: it touches the network
 
 const busyAct = computed<AttentionAct | "">(() =>
@@ -25,7 +26,7 @@ async function act(a: AttentionAct) {
   if (a === "restart") await upkept.restart();
   else if (a === "update") await upkept.apply();
   else if (a === "start") await upkept.start();
-  else if (a === "open" && broken) await navigateTo(instanceSessionPath(broken.name));
+  else if (a === "open" && broken) await navigateTo(sessionPath(broken));
   else if (a === "check") await upkept.checkProduct();
 }
 </script>
@@ -33,7 +34,7 @@ async function act(a: AttentionAct) {
 <template>
   <AppPage rail-label="Instance">
     <template #title>
-      <span class="instance-title"><InstanceLogo :src="instanceIconUrl(about?.instance)" :initial="instanceInitial(about)" />{{ displayName(about) }}</span>
+      <span class="instance-title"><InstanceLogo :src="instanceIconUrl(about?.instance, stamp)" :initial="instanceInitial(about)" />{{ displayName(about) }}</span>
     </template>
     <template v-if="about" #meta>
       <BaseMeta data-test="identity">
@@ -41,7 +42,7 @@ async function act(a: AttentionAct) {
         <a v-if="about.instance?.product" :href="instanceProductUrl(about.instance.product)" target="_blank" rel="noopener" class="instance-link mono" data-test="product">
           {{ about.instance.product }} <UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
-        <span>Debussy <span class="mono">{{ about.debussy }}</span> · {{ instanceEngine(about) }}</span>
+        <span>Debussy <span class="mono">{{ debussyVersion(about) }}</span> · {{ instanceEngine(about) }}</span>
         <BasePill v-if="about.instance?.dev" tone="active" data-test="dev">instance de dev</BasePill>
       </BaseMeta>
     </template>
@@ -52,12 +53,13 @@ async function act(a: AttentionAct) {
         <InstanceTransition v-if="transition" :transition="transition" :last="upkeep?.last ?? null" :now="now" @dismiss="upkept.dismiss" />
         <BaseNotice v-if="!about.instance" icon="i-lucide-info">Aucune instance : Debussy tourne nu (pas de <code>debussy.toml</code>).</BaseNotice>
         <template v-else>
-          <BaseNotice v-for="f in [restartFailure, productFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
+          <BaseNotice v-for="f in [restartFailure, productFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
           <InstanceAttention :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" />
         </template>
         <div class="instance-panels">
           <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes ?? []"
-                                   :problem="upkeep?.problem ?? ''" :busy="restarting" :restarting="!!upkeep?.restarting" @restart="upkept.restart" />
+                                   :problem="upkeep?.problem ?? ''" :busy="restarting" :restarting="!!upkeep?.restarting" :sending="settingIcon"
+                                   @restart="upkept.restart" @icon="upkept.setIcon" />
           <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :last="upkeep?.last ?? null" :now="now"
                                 :updatable="about.updatable" :applying="applying" :updating="!!upkeep?.updating" :apply-error="applyFailure"
                                 @check="check" @apply="upkept.apply" />

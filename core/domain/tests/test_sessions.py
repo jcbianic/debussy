@@ -180,6 +180,41 @@ def test_sweep_is_idempotent(world):
     assert (again.settled, again.delivered) == (0, 0) and world.sessions.get("a").session.cost_usd == 0.5
 
 
+def test_the_end_of_a_sub_sessions_run_wakes_its_owner(world):
+    mother = tell(world, "mere", "délègue", START)
+    settle(world, mother)
+    child = tell(world, "fille", "fais-le", Start(owner="session:mere", cwd="/w"), caller=Caller("session", mother.session))
+    world.agent.finish(child.run, result="C'est fait : 3 fichiers.", rc=0)
+    swept = world.sessions.sweep()
+    assert (swept.settled, swept.delivered) == (1, 1)  # the child's end, then the owner woken in the same pass
+    told = world.sessions.get("mere").messages[-1]
+    assert told.sender == child.session and told.state == "delivered"  # the sub-session's last word
+    assert told.body.startswith("La sous-session fille a fini son run 1 : done.")
+    assert "C'est fait : 3 fichiers." in told.body and "`debussy session show --name fille`" in told.body
+
+
+def test_a_session_owned_by_no_session_wakes_no_one_and_a_stopped_run_neither(world):
+    lone = tell(world, "seule", "x", START)
+    settle(world, lone)
+    assert len(world.sessions.get("seule").messages) == 1
+    mother = tell(world, "mere", "délègue", START)
+    settle(world, mother)
+    tell(world, "fille", "x", Start(owner="session:mere", cwd="/w"))
+    world.sessions.stop("fille", reason="plus besoin")  # stopped on purpose: who stopped it knows
+    world.sessions.sweep()
+    assert len(world.sessions.get("mere").messages) == 1
+
+
+def test_a_long_result_is_cut_in_what_the_owner_is_told(world):
+    mother = tell(world, "mere", "délègue", START)
+    settle(world, mother)
+    child = tell(world, "fille", "x", Start(owner="session:mere", cwd="/w"))
+    world.agent.finish(child.run, result="x" * 5000, rc=1, error=True)
+    world.sessions.sweep()
+    body = world.sessions.get("mere").messages[-1].body
+    assert "a fini son run 1 : failed." in body and "…" in body and len(body) < 2500
+
+
 # ---- stop and archive
 
 
@@ -210,6 +245,13 @@ def test_archive_takes_it_out_of_the_lists_and_frees_its_name(world):
     assert [x.name for x in world.sessions.list(archived=True).sessions] == ["alpha"]
     new = tell(world, "alpha", "neuf", START)  # the name is free: a new session
     assert new.outcome == "started" and new.session != t.session
+
+
+def test_names_reads_sessions_by_their_ids_for_a_brick_that_shows_them(world):
+    a, b = tell(world, "alpha", "x", START), tell(world, "beta", "x", START)
+    world.sessions.archive("alpha")  # archived, it is still read by its name
+    assert world.sessions.names([a.session, b.session, "id-gone"]) == {a.session: "alpha", b.session: "beta"}
+    assert world.sessions.names([]) == {}
 
 
 def test_an_archived_session_can_always_be_woken(world):
@@ -332,6 +374,37 @@ def test_list_counts_runs_pending_and_capacity(world):
     assert (s.runs, s.pending) == (1, 1)
     c = world.sessions.list().capacity
     assert (c.running, c.cap, c.waiting, c.paused) == (1, 4, 1, False)
+
+
+def test_capacity_alone_is_the_lists_capacity(world):
+    tell(world, "a", "x", START)
+    tell(world, "a", "y")
+    assert world.sessions.capacity() == world.sessions.list().capacity
+
+
+def test_find_gives_a_brick_above_the_sessions_it_asks_for_and_nothing_else(world):
+    tell(world, "lead", "x", Start(owner="ticket:12", role="lead"))
+    tell(world, "help", "x", Start(owner="ticket:12"))
+    tell(world, "other", "x", Start(owner="ticket:13", role="lead"))
+    tell(world, "old", "x", Start(owner="ticket:12", role="lead"))
+    world.sessions.archive("old")
+    assert [s.name for s in world.sessions.find(owner="ticket:12")] == ["help", "lead"]  # newest first, not archived
+    assert [s.name for s in world.sessions.find(owner="ticket:12", archived=None)] == ["old", "help", "lead"]
+    assert [s.name for s in world.sessions.find(role="lead")] == ["other", "lead"]
+    assert [s.name for s in world.sessions.find(owner="ticket:12", role="lead", archived=None, limit=1)] == ["old"]
+    assert [s.name for s in world.sessions.find(owner="session:lead")] == []
+    assert kind_of(lambda: world.sessions.find(limit=-1)) == (Kind.INVALID, "PAGE")
+    assert kind_of(lambda: world.sessions.find(owner="engine:x")) == (Kind.INVALID, "OWNER")
+
+
+def test_sessions_started_in_the_same_second_are_listed_newest_first(world):
+    ids = (f"id-{n}" for n in range(900, 0, -1))  # ids that go down while the sessions are created, as uuids follow no order
+    world.sessions._new_id = lambda: next(ids)
+    world.sessions._clock = lambda: "2026-11-08T11:00:00Z"
+    for name in ("first", "second", "third"):
+        tell(world, name, "x", Start(owner="ticket:12"))
+    assert [s.name for s in world.sessions.find(owner="ticket:12")] == ["third", "second", "first"]
+    assert [s.name for s in world.sessions.list().sessions] == ["third", "second", "first"]
 
 
 def test_the_trail_records_what_happened(world):

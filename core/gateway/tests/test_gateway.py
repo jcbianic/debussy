@@ -1,3 +1,4 @@
+import re
 import time
 
 from fastapi.testclient import TestClient
@@ -229,6 +230,7 @@ def test_the_tree_of_a_session_is_its_family_from_the_root(world):
     assert t["links"] == [
         {
             "owner": mother["session"],
+            "owner_name": "lead",
             "session": kid.session,
             "steps": [{"at": brief["at"], "message": brief["id"], "run": None}],
             "down": 1,
@@ -282,12 +284,21 @@ def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_o
 
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
-    bare = {"debussy": debussy_version(), "checkout": None, "instance": None, "runtime": "/nonexistent/runtime", "updatable": False}
+    bare = {
+        "debussy": debussy_version(),
+        "checkout": None,
+        "commit": None,
+        "instance": None,
+        "runtime": "/nonexistent/runtime",
+        "updatable": False,
+    }
     assert client(world).get("/instance").json() == bare
     i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0")
-    d = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=i))
+    src = world.remote("jcbianic/debussy")  # Debussy's checkout: a repository with a commit
+    d = world.debussy_for(Settings(home=src, runtime=tmp_path / "state", instance=i))
     j = TestClient(create_app(d, sweep_every=0)).get("/instance").json()
-    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(tmp_path / "src"), str(tmp_path / "state"), True)
+    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(src), str(tmp_path / "state"), True)
+    assert re.fullmatch(r"[0-9a-f]{7,}", j["commit"])  # the commit that runs, its short hash
     assert j["instance"] == {
         "folder": str(tmp_path),
         "id": "acme",
@@ -384,6 +395,26 @@ def test_the_instance_s_icon_is_served_from_its_folder(world, tmp_path):
     d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
     r = TestClient(create_app(d, sweep_every=0)).get("/instance/icon")
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg") and r.text.startswith("<svg")
+    assert "sandbox" in r.headers["content-security-policy"]  # opened on its own, it runs nothing
+
+
+def test_the_console_sends_a_new_icon_and_the_favicon_is_drawn_from_it(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    assert c.get("/instance/favicon").json()["code"] == "NO_ICON"
+    svg = b"<svg xmlns='http://www.w3.org/2000/svg'/>"
+    r = c.put("/instance/icon", content=svg, headers={"content-type": "image/svg+xml"})
+    assert r.status_code == 200 and r.json()["icon"] == "icon.svg"
+    assert (tmp_path / "demo" / "icon.svg").read_bytes() == svg
+    assert c.get("/instance/upkeep").json()["changes"] == [{"field": "icon", "running": None, "defined": "icon.svg"}]
+    bad = c.put("/instance/icon", content=b"plain", headers={"content-type": "image/png"})
+    assert bad.status_code == 422 and bad.json()["code"] == "BAD_ICON"
+    d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
+    f = TestClient(create_app(d, sweep_every=0)).get("/instance/favicon")  # restarted: the definition names it
+    assert f.status_code == 200 and f.headers["content-type"].startswith("image/svg+xml") and "data:image/svg+xml;base64," in f.text
+
+
+def test_bare_there_is_no_icon_to_send(world):
+    assert client(world).put("/instance/icon", content=b"x", headers={"content-type": "image/png"}).status_code == 404
 
 
 def test_the_openapi_says_every_field_of_a_view_is_there():

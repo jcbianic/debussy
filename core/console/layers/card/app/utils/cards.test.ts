@@ -7,7 +7,7 @@ test("a card is seen in its board, and among the cards when it has none", () => 
   assert.equal(cardPath({ id: 3, board: "le flux" }), "/boards/le%20flux/cards/3");
   assert.equal(cardHome({ board: "le flux" }), "/boards/le%20flux");
   assert.equal(cardPath({ id: 4, board: "" }), "/cards/4");
-  assert.equal(cardHome({ board: "" }), "/cards");
+  assert.equal(cardHome({ board: "" }), "/observability/cards");
 });
 
 test("a journal line says what happened", () => {
@@ -20,6 +20,9 @@ test("a journal line says what happened", () => {
   assert.equal(cardLineText({ kind: "unarchived", text: "pas en double" }), "a désarchivé la carte : pas en double");
   assert.equal(cardLineText({ kind: "artifact", text: "demo.gif" }), "a déposé « demo.gif »");
   assert.equal(cardLineText({ kind: "decision", text: "Validation : Corriger" }), "a décidé : Validation : Corriger");
+  assert.equal(cardLineText({ kind: "reply", text: "Quel tri ? : Activité" }), "a répondu : Quel tri ? : Activité");
+  assert.equal(cardLineText({ kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");   // a kind its type declares
+  assert.equal(cardLineText({ kind: "phase", text: "On code." }), "phase : On code.");
 });
 
 test("an artifact is served by its line, and shown when it is an image", () => {

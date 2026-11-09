@@ -1,30 +1,34 @@
-// The account's pure model in the console: the shapes the gateway returns (GET /account, POST /account/login) and what is said of
-// them. Without Vue or Nuxt; tested by `pnpm test`.
+// The account's pure model in the console: the shapes the gateway returns (GET /account, POST /account/login, the quota and its
+// history) and what is said of them. The quota's history, its buckets and where a window started again are the brick's; this only
+// words and draws them. Without Vue or Nuxt; tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
-import { ago, shortTime } from "../../../../app/utils/format.ts";
+import { ago, dayTime, shortTime } from "../../../../app/utils/format.ts";
 
 /** The Claude Code account the sessions run under; `login`: a login under way, waiting for its code. */
 export type Account = Schemas["Account"];
-/** A login under way: the address where the person signs in, and how (a Claude subscription, or the Anthropic Console). */
+/** A login under way: the address where the person signs in. */
 export type AccountLogin = Schemas["Login"];
-export type AccountMethod = AccountLogin["method"];
-
-/** The two ways to log Claude Code in, in the order they are offered. */
-export const ACCOUNT_METHODS: readonly { id: AccountMethod; label: string; hint: string }[] = [
-  { id: "claudeai", label: "Abonnement Claude", hint: "Pro, Max, Team… : les sessions consomment le quota de l'abonnement" },
-  { id: "console", label: "Console Anthropic", hint: "Facturée à l'usage de l'API" },
-];
+/** The account the instance expects, against the one Claude Code was last seen logged in to (`differs`: another one). */
+export type AccountExpected = Schemas["Expected"];
 
 const PLANS: Record<string, string> = { pro: "Claude Pro", max: "Claude Max", team: "Claude Team", enterprise: "Claude Enterprise" };
 const PROVIDERS: Record<string, string> = { firstParty: "Anthropic", bedrock: "Amazon Bedrock", vertex: "Google Vertex AI", foundry: "Microsoft Foundry" };
 
 export interface Fact { label: string; value: string; mono?: boolean }
 
-/** What the account says in one pill: logged in (as whom), or not, which stops the sessions. */
+/** What the account says in one pill: logged in (as whom), or not, which stops the sessions; to another account than the one the
+ * instance expects, a warning. */
 export function accountVerdict(a: Account): { tone: Tone; text: string } {
   if (!a.logged_in) return { tone: "bad", text: "Non connecté" };
+  if (a.expected.differs) return { tone: "warn", text: `Connecté : ${a.email}, attendu : ${a.expected.email}` };
   return { tone: "ok", text: a.email ? `Connecté : ${a.email}` : "Connecté" };
+}
+
+/** The warning, in words, when Claude Code is logged in to another account than the one the instance expects; "" when it is not. */
+export function accountExpectedSaid(e: AccountExpected): string {
+  if (!e.differs) return "";
+  return `Claude Code est connecté à ${e.seen}, mais cette instance attend ${e.email} : les sessions consomment le quota de ${e.seen}.`;
 }
 
 /** The facts of a logged-in account, in the order they are read; what Claude Code does not say is left out. */
@@ -85,4 +89,34 @@ export function quotaResets(w: AccountQuotaWindow, now: number = Date.now()): st
   if (t <= now) return "est reparti";
   const h = (t - now) / 3_600_000;
   return h < 24 ? `repart dans ${h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h)} h`}` : `repart le ${shortTime(w.resets_at)} (UTC)`;
+}
+
+/** The quota over a period (GET /account/quota/history): a series per window, at most a point per `step` seconds. */
+export type AccountQuotaHistory = Schemas["QuotaHistory"];
+export type AccountQuotaPeriod = AccountQuotaHistory["period"];
+
+export const QUOTA_PERIODS: readonly { id: AccountQuotaPeriod; label: string }[] = [
+  { id: "24h", label: "24 h" },
+  { id: "7d", label: "7 j" },
+  { id: "30d", label: "30 j" },
+];
+
+/** The history as the chart draws it: a series per window, in % used, in pieces as (t in ms, %): a piece stops where the window started
+ * again, never drawn through it. */
+export function quotaSeries(h: AccountQuotaHistory): { key: string; label: string; pieces: { t: number; v: number }[][] }[] {
+  return h.series.map((s) => {
+    const pieces: { t: number; v: number }[][] = [];
+    for (const p of s.points) {
+      if (p.restarted || !pieces.length) pieces.push([]);
+      pieces.at(-1)!.push({ t: Date.parse(p.at), v: Math.round(p.used * 1000) / 10 });
+    }
+    return { key: s.kind, label: WINDOW_LABELS[s.kind] ?? s.kind, pieces };
+  });
+}
+
+/** What the history says of itself: its step, since when it holds readings, or that it holds none yet. */
+export function quotaHistoryStatus(h: AccountQuotaHistory): string {
+  if (!h.series.length || !h.since) return "Pas encore de relevé : chaque session qui tourne lit le quota, et la sonde quand on le regarde.";
+  const step = h.step < 3600 ? `toutes les ${h.step / 60} min` : "toutes les heures";
+  return `Au plus un point ${step}, depuis le ${dayTime(h.since)} (UTC).`;
 }

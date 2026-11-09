@@ -12,9 +12,10 @@ const day: HostHistoryView = {
 
 test("a line per measure read, broken at a gap; a lone point is a dot", async () => {
   const { find, findAll } = await mount(Chart, { history: day, modelValue: "24h" });
-  assert.equal(findAll("[data-measure=cpu] polyline").length, 1);
-  assert.equal(findAll("[data-measure=cpu] circle").length, 1);
-  assert.equal(findAll("[data-measure=swap] polyline, [data-measure=swap] circle").length, 0);
+  assert.equal(findAll("[data-series=cpu] polyline").length, 1);
+  assert.equal(findAll("[data-series=cpu] circle").length, 1);
+  assert.equal(findAll("[data-series=swap] polyline, [data-series=swap] circle").length, 0);
+  assert.deepEqual(findAll(".line-chart__legend li").map((li) => li.textContent), ["CPU", "Mémoire", "Swap", "Disque", "de 0 à 100 % utilisé"]);
   assert.match(find("[data-test=host-history-status]")!.textContent!, /toutes les 5 min/);
 });
 

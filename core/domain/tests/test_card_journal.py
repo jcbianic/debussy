@@ -19,11 +19,14 @@ SHIP = """
 [board]
 name = "Livraison"
 
-[[artifacts]]
+[[types]]
+id = "work"
+
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
 
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -203,10 +206,13 @@ def test_what_a_board_reads_is_the_last_deposit_of_each_type_and_the_last_decisi
 
 
 def test_a_line_read_names_its_card_and_its_words():
-    card = CardEntry("Le tableau", "t", id=1, board="ship", state="build")
+    card = CardEntry("Le tableau", "t", id=1, board="ship", state="build", type="idea")
     e = Entry(1, "t", BOB, "state", "build", id=7, state="build")
-    [line] = j.read([e], {1: card}, {"id-0001": "bob"}, {"ship": j.Words(states={"build": "Construction"})})
+    phase = Entry(1, "t", BOB, "phase", "On code.", id=8, state="build")
+    words = {("ship", "idea"): j.Words(states={"build": "Construction"}, kinds={"phase": "Phase"})}
+    line, said = j.read([e, phase], {1: card}, {"id-0001": "bob"}, words)
     assert (line.card_title, line.actor_name, line.state_label) == ("Le tableau", "bob", "Construction")
+    assert (said.kind, said.label, said.text) == ("phase", "Phase", "On code.")  # a kind its type declares, with its label
     [line] = j.read([e], {1: card}, {}, {})
     assert (line.actor_name, line.state_label) == ("id-0001", "build")  # a name not known, a board gone: shown as they are
 

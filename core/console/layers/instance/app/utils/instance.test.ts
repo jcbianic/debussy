@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  instanceActButton, instanceDefinitionFacts, displayName, instanceEngine, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag, instanceHint, instanceLastRestart,
+  debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
+  instanceHint, instanceLastRestart, instanceTitle,
   nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Restarted, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
@@ -28,11 +29,16 @@ test("a dev instance is behind by the commits of its checkout's branch", () => {
   assert.equal(updatePill(commits([])), null);
 });
 
-test("the header's pill speaks only when Debussy lags", () => {
+test("the header's pill says a lag only when Debussy lags", () => {
   assert.equal(updatePill(null), null);
   assert.equal(updatePill(check({})), null);
   assert.equal(updatePill(check({ latest: null })), null);
   assert.equal(updatePill(check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false })), "Debussy 0.3.0 disponible");
+});
+
+test("the version of Debussy that runs: its package's, and from a checkout its commit", () => {
+  assert.equal(debussyVersion(about()), "0.1.0");
+  assert.equal(debussyVersion(about({ checkout: "/src/debussy", commit: "4853a38" })), "0.1.0+4853a38");
 });
 
 test("the track of versions: the running one, then those above, the middle ones counted past three", () => {
@@ -58,10 +64,32 @@ test("the name shown is the instance's, else Debussy, and its initial stands for
   assert.equal(instanceInitial(null), "D");
 });
 
-test("the icon is served by the gateway, its address moving with the definition", () => {
+test("the icon is served by the gateway, its address moving with the definition, and with each icon the console writes over it", () => {
   assert.equal(instanceIconUrl(demo), null);
   assert.equal(instanceIconUrl(null), null);
   assert.equal(instanceIconUrl({ ...demo, icon: "imagery/logo.svg" }), "/api/instance/icon?v=imagery%2Flogo.svg%400.3.0");
+  assert.equal(instanceIconUrl({ ...demo, icon: "imagery/logo.svg" }, 2), "/api/instance/icon?v=imagery%2Flogo.svg%400.3.0&t=2");
+});
+
+test("the favicon is drawn from the icon by the gateway, else it is Debussy's", () => {
+  assert.equal(instanceFaviconUrl({ ...demo, icon: "logo.png" }, 1), "/api/instance/favicon?v=logo.png%400.3.0&t=1");
+  assert.equal(instanceFaviconUrl(demo), "/debussy.svg");
+  assert.equal(instanceFaviconUrl(null), "/debussy.svg");
+});
+
+test("the brand is the instance's, its name over Debussy's; Debussy's console when it runs bare", () => {
+  assert.deepEqual(instanceBrand(about({ instance: { ...demo, icon: "logo.png" } })), { name: "Démo", logo: "/api/instance/icon?v=logo.png%400.3.0", by: "Debussy" });
+  assert.deepEqual(instanceBrand(about()), { name: "Démo", logo: null, by: "Debussy" });   // no icon: Debussy's logo stands for it
+  assert.deepEqual(instanceBrand(about({ instance: null })), { name: "Debussy", logo: null, by: "console" });
+  assert.deepEqual(instanceBrand(null), { name: "Debussy", logo: null, by: "console" });
+});
+
+test("the tab's title is the page's then the instance's, tagged for a dev instance", () => {
+  assert.equal(instanceTitle("Sessions", about()), "Sessions · Démo");
+  assert.equal(instanceTitle(undefined, about()), "Démo");
+  assert.equal(instanceTitle("Démo", about()), "Démo");   // a page named as the instance is not named twice
+  assert.equal(instanceTitle("Sessions", about({ instance: { ...demo, dev: true } })), "[dev] Sessions · Démo");
+  assert.equal(instanceTitle("Sessions", null), "Sessions · Debussy");
 });
 
 test("where Debussy runs from, in a word, and the Product's page", () => {
@@ -125,18 +153,13 @@ test("the steps of a transition, and its title", () => {
   assert.equal(instanceTransitionTitle({ kind: "restart", phase: "back" }), "Debussy est revenu");
 });
 
-test("the instance's session is reached by its page", () => {
-  assert.equal(instanceSessionPath("instance"), "/sessions/instance");
-  assert.equal(instanceSessionPath("a b"), "/sessions/a%20b");
-});
-
 test("the instance's link says the commit of a dev instance, the version of the others, the lag when behind", () => {
-  const dev = about({ instance: { ...demo, dev: true }, checkout: "/c" });
+  const dev = about({ instance: { ...demo, dev: true }, checkout: "/c", commit: "h0" });
   assert.equal(instanceHint(dev, commits([])), "h0");
-  assert.equal(instanceHint(dev, null), "");
-  assert.equal(instanceHint(dev, check({})), "");
+  assert.equal(instanceHint(dev, null), "h0");   // the commit that runs is known before any check
+  assert.equal(instanceHint({ ...dev, commit: null }, null), "");   // git did not answer: no made-up number
   assert.equal(instanceHint(dev, commits(["a1", "b2"])), "2 commits de Debussy en retard");
   assert.equal(instanceHint(about(), check({})), "Debussy 0.1.0");
-  assert.equal(instanceHint(about(), null), "Debussy 0.1.0");
+  assert.equal(instanceHint(about({ checkout: "/c", commit: "h0" }), null), "Debussy 0.1.0+h0");
   assert.equal(instanceHint(null, null), "Debussy");
 });

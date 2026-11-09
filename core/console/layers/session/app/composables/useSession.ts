@@ -5,7 +5,7 @@ export function useSession(key: Ref<string>) {
   const api = useSessionsApi();
   const asyncData = useAsyncData(() => `session-${key.value}`, () => api.detail(key.value), { watch: [key] });
   const { data, refresh, error } = asyncData;
-  usePolling(refresh);
+  usePolling(() => (isNotFound(error.value) ? Promise.resolve() : refresh()));   // what does not exist is not asked for again
 
   const now = useNow();
   const draft = ref("");

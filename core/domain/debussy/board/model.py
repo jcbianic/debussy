@@ -1,16 +1,19 @@
 """model: the words and the pure rules of the Board brick. Nothing here touches a file, a process or the ledger.
 
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
-enter each and what must hold for it to enter, how the console groups them in columns, which types of artifact its cards carry,
-which **decisions** are taken on them, the **orchestrator** each of its cards is given (the session that makes it move forward), the
-**repository** its cards move forward (the instance's Product unless it names another), and the instructions of its **master**, the
-session it owns that watches over it as a whole. The core keeps no meaning of its own: a board
-is declared by the instance, in a file of its repository (`boards/<id>.toml`), whose grammar is this module's:
+enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
+carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **orchestrator** it is given, the session
+that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look (an
+icon and a colour, to tell it apart at a glance), and the instructions of its **master**, the session it owns that watches over it as a
+whole. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
+whose grammar is this module's:
 
     [board]
     name = "Livraison"                  # required: what the console shows
     description = "…"                   # optional
     repository = "acme/livraison"       # optional: the repository its cards move forward, owner/name (default: the instance's Product)
+    icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
+    color = "teal"                      # optional: its colour, one of COLORS (default: none)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -26,14 +29,18 @@ is declared by the instance, in a file of its repository (`boards/<id>.toml`), w
     label = "Travail"
     states = ["doing", "review"]
 
-    [[artifacts]]                       # optional: the types of artifact a card of the board may carry (files deposited on it)
+    [[types]]                           # optional: the board's card types; a card has one, the first by default (none declared: one
+    id = "idea"                         # implicit type `card`, which carries nothing)
+    label = "Idée"                      # optional (default: the id)
+
+    [[types.artifacts]]                 # optional: the types of artifact a card of this type may carry (files deposited on it)
     id = "diff"
     label = "Le changement"
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
     form = "file"                       # optional: file (shown as it is, the default) or questionnaire (a TOML of [[questions]],
                                         # each answered by the Director: see the Card brick)
 
-    [[decisions]]                       # optional: the decisions taken on a card of the board
+    [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
     label = "Verdict de cadrage"        # optional (default: the id)
     on = ["diff"]                       # optional: the artifacts it is taken on (each deposited before it may be taken)
@@ -43,7 +50,12 @@ is declared by the instance, in a file of its repository (`boards/<id>.toml`), w
       { id = "revise", label = "Réviser", note = true },       # note: it is taken with a note, for the orchestrator
     ]
 
-    [orchestrator]                      # optional: each card of the board is given one, a session it owns, started with the card
+    [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
+    id = "question"                     # a word, none of the core's (created, state, archived, unarchived, artifact, decision, reply)
+    label = "Question au Directeur"     # optional (default: the id)
+    by = "session"                      # optional: director | session (default: either)
+
+    [types.orchestrator]                # optional: each card of this type is given one, a session it owns, started with the card
     model = "sonnet"
     instructions = "…"
 
@@ -54,10 +66,11 @@ is declared by the instance, in a file of its repository (`boards/<id>.toml`), w
 Every key is known: an unknown one is a mistake, refused. A card at a state the board does not declare (a **stray**, after the
 board was edited) may move to any state of its board, whatever its `from`; once there, the board's `from` holds again.
 
-A condition (`when`) is one of two forms: `{ artifact = "<type>" }` an artifact of a declared type was deposited on the card;
+A condition (`when`) is one of two forms, naming what at least one card type declares, and concerning only the cards whose type
+declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
 `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after the last deposit of
 each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator reads it and
-moves the card (ADR 0021)."""
+moves the card (ADR 0021, 0022)."""
 
 from __future__ import annotations
 
@@ -77,8 +90,25 @@ LABEL_MAX = 60
 MASTER_ROLE = "board-master"
 AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
-DIRECTOR_ONLY = "director"  # a decision's `by`: the Director only
+DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
+SESSION_ONLY = "session"  # a journal kind's `by`: a session only
+CORE_KINDS = ("created", "state", "archived", "unarchived", "artifact", "decision", "reply")  # the kinds the Card brick writes itself
+
 FORMS = ("file", "questionnaire")  # an artifact type's `form`
+
+# A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
+# skin of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
+ICONS = (
+    *("kanban", "rocket", "package", "truck", "ship", "target", "flag", "trophy", "zap"),
+    *("lightbulb", "sparkles", "puzzle", "gem"),
+    *("code", "bug", "wrench", "hammer", "git-pull-request", "server", "database", "cloud", "layers", "shield", "lock"),
+    *("flask-conical", "microscope", "search", "compass", "map", "globe"),
+    *("book-open", "file-text", "feather", "pen-tool", "palette", "image"),
+    *("users", "heart", "star", "megaphone", "message-circle", "headphones", "inbox"),
+    *("calendar", "chart-line", "coins", "briefcase", "scale", "leaf", "music"),
+)
+DEFAULT_ICON = ICONS[0]
+COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "violet", "pink")
 
 
 # ------------------------------------------------------------------------------------------------------------------ conditions
@@ -103,12 +133,13 @@ type Condition = Deposited | Decided
 
 @dataclass(frozen=True)
 class Facts:
-    """What a board reads of a card, gathered by the card from its journal: where it is, the place in the journal of the last deposit
+    """What a board reads of a card, gathered by the card from its journal: where it is, its type, the place in the journal of the last deposit
     of each type of artifact, and the last decision taken of each (its option, its place). The journal's order, not the clock's."""
 
     state: str = ""
     deposits: dict[str, int] = field(default_factory=dict)
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
+    type: str = ""  # its card type; empty: the board's first
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board
@@ -170,28 +201,62 @@ class Orchestrator:
 
 
 @dataclass(frozen=True)
-class Definition:
-    """A board as its file declares it, checked whole. `columns` is always filled (a column per state when the file gives none)."""
+class JournalKind:
+    id: str
+    label: str
+    by: str = ""  # DIRECTOR_ONLY, SESSION_ONLY, or "": either
 
-    name: str
-    states: tuple[State, ...]
-    start: str
-    columns: tuple[Column, ...]
-    description: str = ""
+
+@dataclass(frozen=True)
+class CardType:
+    """What a card of this type carries: its types of artifact, its decisions, the kinds of line of its journal, its orchestrator."""
+
+    id: str
+    label: str
     artifacts: tuple[ArtifactType, ...] = ()
-    master: Master = field(default_factory=Master)
-    repository: str = ""  # owner/name; empty: the instance's Product
     decisions: tuple[Decision, ...] = ()
+    journal: tuple[JournalKind, ...] = ()
     orchestrator: Orchestrator | None = None  # None: its cards are given none
-
-    def state(self, id: str) -> State | None:
-        return next((s for s in self.states if s.id == id), None)
 
     def artifact(self, id: str) -> ArtifactType | None:
         return next((a for a in self.artifacts if a.id == id), None)
 
     def decision(self, id: str) -> Decision | None:
         return next((x for x in self.decisions if x.id == id), None)
+
+    def kind(self, id: str) -> JournalKind | None:
+        return next((k for k in self.journal if k.id == id), None)
+
+
+IMPLICIT = CardType("card", "Carte")  # the type of a board that declares none: it carries nothing
+
+
+@dataclass(frozen=True)
+class Definition:
+    """A board as its file declares it, checked whole. `columns` is always filled (a column per state when the file gives none), and
+    `types` (the implicit one when the file gives none)."""
+
+    name: str
+    states: tuple[State, ...]
+    start: str
+    columns: tuple[Column, ...]
+    description: str = ""
+    master: Master = field(default_factory=Master)
+    repository: str = ""  # owner/name; empty: the instance's Product
+    types: tuple[CardType, ...] = (IMPLICIT,)
+    icon: str = DEFAULT_ICON
+    color: str = ""  # empty: none
+
+    def state(self, id: str) -> State | None:
+        return next((s for s in self.states if s.id == id), None)
+
+    def type(self, id: str) -> CardType | None:
+        """A card type by its id; "" is the first, the default."""
+        return self.types[0] if not id else next((t for t in self.types if t.id == id), None)
+
+    def type_of(self, f: Facts) -> CardType:
+        """A card's type: its own, or the board's first when its board no longer declares it."""
+        return self.type(f.type) or self.types[0]
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
@@ -228,33 +293,35 @@ def checked_repository(text: str) -> str:
     return text
 
 
-def green(d: Definition, decision: str, f: Facts) -> bool:
-    """The decision is green and fresh: its last option taken is green on the board, and it was taken after the last deposit of each
-    artifact it is on."""
-    x, last = d.decision(decision), f.decisions.get(decision)
-    if x is None or last is None:
+def green(x: Decision, f: Facts) -> bool:
+    """The decision is green and fresh: its last option taken is green, and it was taken after the last deposit of each artifact it is
+    on."""
+    last = f.decisions.get(x.id)
+    if last is None:
         return False
     option, at = last
     o = x.option(option)
     return o is not None and o.green and all(f.deposits.get(a, 0) < at for a in x.on)
 
 
-def holds(d: Definition, c: Condition, f: Facts) -> bool:
+def holds(t: CardType, c: Condition, f: Facts) -> bool:
+    """A condition on a card of type `t`; one that reads what `t` does not declare does not concern it, and holds."""
     match c:
-        case Deposited(type=t):
-            return t in f.deposits
+        case Deposited(type=a):
+            return t.artifact(a) is None or a in f.deposits
         case Decided(decision=x):
-            return green(d, x, f)
+            dx = t.decision(x)
+            return dx is None or green(dx, f)
 
 
 def describe(d: Definition, c: Condition) -> str:
     """A condition in words, for a person (and for the orchestrator): `un artefact « Le cadrage »`."""
     match c:
-        case Deposited(type=t):
-            a = d.artifact(t)
-            return f"un artefact « {a.label if a else t} »"
+        case Deposited(type=a):
+            found = next((x for t in d.types if (x := t.artifact(a))), None)
+            return f"un artefact « {found.label if found else a} »"
         case Decided(decision=x):
-            dx = d.decision(x)
+            dx = next((y for t in d.types if (y := t.decision(x))), None)
             return f"une décision verte « {dx.label if dx else x} »"
 
 
@@ -266,7 +333,8 @@ def admit(d: Definition, f: Facts, to: str) -> None:
         raise invalid("STATE", f"le board « {d.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in d.states)}")
     if why := _whence(d, f.state, s):
         raise refused("FROM", why)
-    if missing := [describe(d, c) for c in s.when if not holds(d, c, f)]:
+    t = d.type_of(f)
+    if missing := [describe(d, c) for c in s.when if not holds(t, c, f)]:
         raise refused("CONDITION", f"pour entrer dans {to}, il faut {' et '.join(missing)}")
 
 
@@ -294,11 +362,11 @@ def moves(d: Definition, f: Facts) -> tuple[tuple[State, str], ...]:
 
 
 def awaited(d: Definition, f: Facts) -> tuple[Decision, ...]:
-    """The decisions a card awaits: asked by a condition of a state it may come to (by `from`), the artifacts they are on deposited,
-    and none taken since their last deposit. In the order the board declares them."""
+    """The decisions a card awaits: of its type, asked by a condition of a state it may come to (by `from`), the artifacts they are on
+    deposited, and none taken since their last deposit. In the order its type declares them."""
     asked = {c.decision for s in d.states if s.id != f.state and not _whence(d, f.state, s) for c in s.when if isinstance(c, Decided)}
     found: list[Decision] = []
-    for x in d.decisions:
+    for x in d.type_of(f).decisions:
         if x.id not in asked or any(a not in f.deposits for a in x.on):
             continue
         last = f.decisions.get(x.id)
@@ -308,12 +376,13 @@ def awaited(d: Definition, f: Facts) -> tuple[Decision, ...]:
 
 
 def allow(d: Definition, f: Facts, decision: str, option: str, note: str, director: bool) -> tuple[Decision, Option]:
-    """A decision the card may be given, or the refusal says why: the board declares it and the option, the note it asks for is there,
+    """A decision the card may be given, or the refusal says why: its type declares it and the option, the note it asks for is there,
     the artifacts it is on were deposited, and `by = "director"` is taken by the Director (`director`: the caller is)."""
-    x = d.decision(decision)
+    t = d.type_of(f)
+    x = t.decision(decision)
     if x is None:
-        known = ", ".join(y.id for y in d.decisions) or "aucune"
-        raise invalid("DECISION", f"le board « {d.name} » n'a pas de décision {decision!r} : {known}")
+        known = ", ".join(y.id for y in t.decisions) or "aucune"
+        raise invalid("DECISION", f"le type « {t.label} » n'a pas de décision {decision!r} : {known}")
     o = x.option(option)
     if o is None:
         raise invalid("OPTION", f"la décision « {x.label} » n'a pas d'option {option!r} : {', '.join(y.id for y in x.options)}")
@@ -322,9 +391,33 @@ def allow(d: Definition, f: Facts, decision: str, option: str, note: str, direct
     if x.by == DIRECTOR_ONLY and not director:
         raise refused("DIRECTOR_ONLY", f"la décision « {x.label} » est prise par le Directeur seul")
     if missing := [a for a in x.on if a not in f.deposits]:
-        labels = ", ".join(f"« {a.label} »" for a in d.artifacts if a.id in missing)
+        labels = ", ".join(f"« {a.label} »" for a in t.artifacts if a.id in missing)
         raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")
     return x, o
+
+
+def may_write(k: JournalKind, author: str) -> bool:
+    """Whether a caller of this kind (director, session, engine) may write a line of `k`."""
+    return not k.by or k.by == author
+
+
+def writable(d: Definition, f: Facts, author: str) -> tuple[JournalKind, ...]:
+    """The kinds of line a caller of this kind may write to the card's journal, in the order its type declares them."""
+    return tuple(k for k in d.type_of(f).journal if may_write(k, author))
+
+
+def allow_write(d: Definition, f: Facts, kind: str, author: str) -> JournalKind:
+    """A kind of line the card's journal takes from this author, or the refusal says why: its type declares it (the core's own kinds
+    are its verbs'), and its `by` lets this author write it."""
+    t = d.type_of(f)
+    k = t.kind(kind)
+    if k is None:
+        known = ", ".join(x.id for x in t.journal) or "aucun"
+        raise invalid("KIND", f"le journal d'une carte « {t.label} » ne prend pas de ligne {kind!r} : {known}")
+    if not may_write(k, author):
+        who = "le Directeur" if k.by == DIRECTOR_ONLY else "une session"
+        raise refused("NOT_YOURS", f"une ligne « {k.label} » s'écrit par {who} seulement")
+    return k
 
 
 def parse(text: str) -> Definition:
@@ -344,6 +437,9 @@ def starter(name: str) -> str:
 [board]
 name = {q(name)}
 description = ""
+# Son allure, pour le repérer d'un coup d'œil : une icône et une couleur, chacune parmi celles que Debussy connaît.
+icon = "kanban"
+color = "blue"
 
 # Les états d'une carte, dans l'ordre ; une carte naît dans le premier (ou celui qui porte `start = true`).
 # `from` : les états d'où l'on peut venir (sans : de partout).
@@ -380,20 +476,28 @@ class _Reader:
         self.decision_ids: set[str] = set()
 
     def board(self, data: dict[str, Any]) -> Definition:
-        self.keys(data, "", {"board", "states", "columns", "artifacts", "decisions", "orchestrator", "master"})
+        for moved in ("artifacts", "decisions", "orchestrator"):  # ADR 0021's board-wide keys: a card type's now (ADR 0022)
+            if moved in data:
+                raise self.bad(
+                    moved,
+                    f"se déclare dans un type de carte : [[types]] puis [[types.{moved}]]"
+                    if moved != "orchestrator"
+                    else "se déclare dans un type de carte : [[types]] puis [types.orchestrator]",
+                )
+        self.keys(data, "", {"board", "states", "columns", "types", "master"})
         head = self.table(data.get("board"), "board")
-        self.keys(head, "board", {"name", "description", "repository"})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         repository = self.text(head.get("repository", ""), "board.repository")
         if repository and not REPOSITORY.fullmatch(repository):
             raise self.bad("board.repository", f"un dépôt, owner/name, pas {repository!r}")
-        artifacts = tuple(self.artifact(a, f"artifacts[{i}]") for i, a in enumerate(self.tables(data.get("artifacts", []), "artifacts")))
-        self.unique([a.id for a in artifacts], "artifacts")
-        self.artifact_ids = {a.id for a in artifacts}
-        decisions = tuple(self.decision(x, f"decisions[{i}]") for i, x in enumerate(self.tables(data.get("decisions", []), "decisions")))
-        self.unique([x.id for x in decisions], "decisions")
-        self.decision_ids = {x.id for x in decisions}
+        icon = self.among(head.get("icon", DEFAULT_ICON), "board.icon", ICONS, "une icône")
+        color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
+        types = tuple(self.card_type(x, f"types[{i}]") for i, x in enumerate(self.tables(data.get("types", []), "types"))) or (IMPLICIT,)
+        self.unique([x.id for x in types], "types")
+        self.artifact_ids = {a.id for x in types for a in x.artifacts}
+        self.decision_ids = {y.id for x in types for y in x.decisions}
         raw = self.tables(data.get("states", []), "states")
         if not raw:
             raise self.bad("states", "un board déclare au moins un état ([[states]])")
@@ -410,9 +514,35 @@ class _Reader:
             raise self.bad("states", f"un seul état porte start = true, pas {', '.join(marked)}")
         columns = self.columns(data.get("columns"), states)
         master = self.master(data.get("master", {}))
-        orchestrator = self.orchestrator(data["orchestrator"]) if "orchestrator" in data else None
         start = marked[0] if marked else ids[0]
-        return Definition(name, states, start, columns, description, artifacts, master, repository, decisions, orchestrator)
+        return Definition(name, states, start, columns, description, master, repository, types, icon, color)
+
+    def card_type(self, x: dict[str, Any], at: str) -> CardType:
+        self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator"})
+        id = self.word(x.get("id"), f"{at}.id")
+        artifacts = tuple(
+            self.artifact(a, f"{at}.artifacts[{i}]") for i, a in enumerate(self.tables(x.get("artifacts", []), f"{at}.artifacts"))
+        )
+        self.unique([a.id for a in artifacts], f"{at}.artifacts")
+        own = {a.id for a in artifacts}
+        decisions = tuple(
+            self.decision(y, f"{at}.decisions[{i}]", own) for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
+        )
+        self.unique([y.id for y in decisions], f"{at}.decisions")
+        journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
+        self.unique([k.id for k in journal], f"{at}.journal")
+        orchestrator = self.orchestrator(x["orchestrator"], f"{at}.orchestrator") if "orchestrator" in x else None
+        return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator)
+
+    def kind(self, k: dict[str, Any], at: str) -> JournalKind:
+        self.keys(k, at, {"id", "label", "by"})
+        id = self.word(k.get("id"), f"{at}.id")
+        if id in CORE_KINDS:
+            raise self.bad(f"{at}.id", f"{id} est un genre du core ({', '.join(CORE_KINDS)}) : choisissez-en un autre")
+        by = k.get("by", "")
+        if by not in ("", DIRECTOR_ONLY, SESSION_ONLY):
+            raise self.bad(f"{at}.by", f"director, session, ou rien (l'un et l'autre), pas {by!r}")
+        return JournalKind(id, self.label(k.get("label"), id, f"{at}.label"), by)
 
     def state(self, s: dict[str, Any], at: str) -> State:
         self.keys(s, at, {"id", "label", "from", "when", "start"})
@@ -436,14 +566,18 @@ class _Reader:
         if len(c) != 1 or not {"artifact", "decision"} & c.keys():
             raise self.bad(at, 'une condition est { artifact = "<type>" } ou { decision = "<id>" }')
         if "artifact" in c:
-            return Deposited(self.ref(c["artifact"], f"{at}.artifact", self.artifact_ids, "un type d'artefact du board ([[artifacts]])"))
-        return Decided(self.ref(c["decision"], f"{at}.decision", self.decision_ids, "une décision du board ([[decisions]])"))
+            return Deposited(
+                self.ref(c["artifact"], f"{at}.artifact", self.artifact_ids, "un type d'artefact d'un type de carte ([[types.artifacts]])")
+            )
+        return Decided(
+            self.ref(c["decision"], f"{at}.decision", self.decision_ids, "une décision d'un type de carte ([[types.decisions]])")
+        )
 
-    def decision(self, x: dict[str, Any], at: str) -> Decision:
+    def decision(self, x: dict[str, Any], at: str, artifacts: set[str]) -> Decision:
         self.keys(x, at, {"id", "label", "on", "by", "options"})
         id = self.word(x.get("id"), f"{at}.id")
         on = tuple(
-            self.ref(a, f"{at}.on", self.artifact_ids, "un type d'artefact du board ([[artifacts]])")
+            self.ref(a, f"{at}.on", artifacts, "un type d'artefact de ce type de carte ([[types.artifacts]])")
             for a in self.items(x.get("on", []), f"{at}.on")
         )
         by = x.get("by", "")
@@ -461,12 +595,11 @@ class _Reader:
         id = self.word(o.get("id"), f"{at}.id")
         return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
 
-    def orchestrator(self, value: Any) -> Orchestrator:
-        o = self.table(value, "orchestrator")
-        self.keys(o, "orchestrator", {"model", "instructions"})
+    def orchestrator(self, value: Any, at: str) -> Orchestrator:
+        o = self.table(value, at)
+        self.keys(o, at, {"model", "instructions"})
         return Orchestrator(
-            self.text(o.get("model", ""), "orchestrator.model"),
-            self.text(o.get("instructions", ""), "orchestrator.instructions", one_line=False),
+            self.text(o.get("model", ""), f"{at}.model"), self.text(o.get("instructions", ""), f"{at}.instructions", one_line=False)
         )
 
     def columns(self, value: Any, states: tuple[State, ...]) -> tuple[Column, ...]:
@@ -552,6 +685,11 @@ class _Reader:
             raise self.bad(at, f"{LABEL_MAX} caractères au plus")
         return label
 
+    def among(self, value: Any, at: str, known: tuple[str, ...], what: str) -> str:
+        if value not in known:
+            raise self.bad(at, f"{what} parmi {', '.join(known)}, pas {value!r}")
+        return str(value)
+
     def word(self, value: Any, at: str) -> str:
         if not isinstance(value, str) or not WORD.fullmatch(value):
             raise self.bad(at, f"un mot est attendu (minuscules, chiffres, _ -, 40 au plus), pas {value!r}")
@@ -599,14 +737,15 @@ def brief(id: str, d: Definition) -> str:
     )
 
 
-def orchestration(id: str, d: Definition) -> str:
-    """What the orchestrator of a card of the board is told first, before its card: its instructions and the board in a few lines."""
-    instructions = d.orchestrator.instructions if d.orchestrator else ""
-    return "\n".join([instructions or ORCHESTRATION, "", *_described(id, d)])
+def orchestration(id: str, d: Definition, t: CardType) -> str:
+    """What the orchestrator of a card of type `t` is told first, before its card: its instructions, the board in a few lines, and its
+    type: what its card carries and what its journal takes."""
+    instructions = t.orchestrator.instructions if t.orchestrator else ""
+    return "\n".join([instructions or ORCHESTRATION, "", *_described(id, d), "", *_typed(t)])
 
 
 def _described(id: str, d: Definition) -> list[str]:
-    """The board for a session: its states (whence, what it takes to enter), its artifacts, its decisions and their options."""
+    """The board for a session: its states (whence, what it takes to enter), and its card types."""
     lines = [f"## Le board « {d.name} » (`{id}`)"]
     if d.description:
         lines += [d.description]
@@ -618,29 +757,81 @@ def _described(id: str, d: Definition) -> list[str]:
         if s.when:
             line += f" ; il faut {' et '.join(describe(d, c) for c in s.when)}"
         lines.append(line)
-    if d.artifacts:
+    if d.types != (IMPLICIT,):
+        lines += ["", "Ses types de carte : " + ", ".join(f"`{x.id}` {x.label}" for x in d.types)]
+    return lines
+
+
+def _typed(t: CardType) -> list[str]:
+    """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions and their options, its
+    journal's kinds and who writes them."""
+    lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
+    if t.artifacts:
         lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :"]
-        lines += [f"- `{a.id}` {a.label}" + (" (un questionnaire)" if a.form == "questionnaire" else "") for a in d.artifacts]
-        if any(a.form == "questionnaire" for a in d.artifacts):
+        lines += [f"- `{a.id}` {a.label}" + (" (un questionnaire)" if a.form == "questionnaire" else "") for a in t.artifacts]
+        if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
-    if d.decisions:
+    if t.decisions:
         lines += ["", "Ses décisions :"]
-        for x in d.decisions:
-            on = ", ".join(a.label for a in d.artifacts if a.id in x.on)
+        for x in t.decisions:
+            on = ", ".join(a.label for a in t.artifacts if a.id in x.on)
             who = "le Directeur seul" if x.by == DIRECTOR_ONLY else "le Directeur ou une session"
             options = ", ".join(
                 f"`{o.id}` {o.label}" + (" (verte)" if o.green else "") + (" (avec une note)" if o.note else "") for o in x.options
             )
             lines.append(f"- `{x.id}` {x.label}" + (f", sur {on}" if on else "") + f", prise par {who} : {options}")
+    if t.journal:
+        lines += ["", "Ce que son journal prend (`debussy card write`) :"]
+        for k in t.journal:
+            who = {DIRECTOR_ONLY: "le Directeur seul", SESSION_ONLY: "une session seule"}.get(k.by, "le Directeur ou une session")
+            lines.append(f"- `{k.id}` {k.label}, écrit par {who}")
     return lines
+
+
+def unreadable(id: str, problem: str) -> str:
+    """Why a board's active definition no longer reads, and how to see and check it: what its master is told before each message
+    while it does not read."""
+    path = f"boards/{id}.toml"
+    return (
+        f"Le board `{id}` ne se lit plus : sa définition active ne suit plus la grammaire de Debussy ({problem}). Ses cartes attendent"
+        f" qu'il soit réparé. Sa définition : `debussy board show --id {id} --definition` ; son fichier, `{path}`, se vérifie par"
+        f" `debussy board check --file {path}`, et Debussy l'adopte à sa prochaine passe dès qu'il se lit."
+    )
+
+
+def repair(id: str, problem: str) -> str:
+    """What the master of a board whose definition no longer reads is told first, in place of its brief: why, the grammar (this
+    module's), and how to repair the file with the Director, check it and commit it. Its file's instructions no longer read either:
+    it has the default ones."""
+    path = f"boards/{id}.toml"
+    return "\n".join(
+        [
+            INSTRUCTIONS,
+            "",
+            unreadable(id, problem),
+            "",
+            "## La grammaire d'un board (TOML)",
+            _grammar(),
+            "",
+            "## Comment le réparer",
+            f"1. Lis `{path}` et dis au Directeur, en quelques lignes, ce qui ne se lit plus et ce que tu proposes d'y changer.",
+            f"2. Une fois d'accord, corrige `{path}` et vérifie-le : `debussy board check --file {path}` ; jusqu'à ce qu'il passe.",
+            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition réparée"`.',
+            "Ne touche à aucun autre fichier.",
+        ]
+    )
+
+
+def _grammar() -> str:
+    """The grammar of a board's file as this module's docstring writes it, for a session that writes one."""
+    return "\n".join(line.removeprefix("    ") for line in (__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines())
 
 
 def author_prompt(id: str, name: str, brief: str, instance: str, repository: str = "") -> str:
     """What the session that creates a board is told: the file to write in the instance's repository, what the Director wants (its
-    repository, when it is not the instance's Product), the grammar (this module's) with the starter as an example, how to check the
-    file, and to commit it."""
+    repository, when it is not the instance's Product), its look to choose, the grammar (this module's) with the starter as an example,
+    how to check the file, and to commit it."""
     path = f"boards/{id}.toml"
-    grammar = "\n".join(line.removeprefix("    ") for line in (__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines())
     return "\n".join(
         [
             f"Tu crées le board `{id}` (« {name} ») de l'instance {instance} : son fichier `{path}`, dans ce dépôt (ton dossier de travail).",
@@ -652,8 +843,13 @@ def author_prompt(id: str, name: str, brief: str, instance: str, repository: str
             if repository
             else "Son dépôt est le Product de l'instance : n'écris pas `repository`.",
             "",
+            "Donne-lui une allure dans `[board]`, une icône (`icon`) et une couleur (`color`) qui disent ce qu'il fait et le distinguent des"
+            " autres boards de l'instance (les fichiers de `boards/`) : le Directeur le repère d'un coup d'œil dans la console.",
+            f"Les icônes : {', '.join(ICONS)}.",
+            f"Les couleurs : {', '.join(COLORS)}.",
+            "",
             "## La grammaire d'un board (TOML)",
-            grammar,
+            _grammar(),
             "",
             "## Un exemple (la définition de départ)",
             starter(name).rstrip(),

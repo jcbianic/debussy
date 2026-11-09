@@ -17,7 +17,8 @@ POST   /cards/{id}/decisions                    {decision, option, note?}  a dec
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}  an answer to a question of a questionnaire on it,
                                                  told to its orchestrator; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline
-POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none"""
+POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
+POST   /cards/{id}/journal                      {kind, text}  a line of a kind its type declares, told to its orchestrator"""
 
 from __future__ import annotations
 
@@ -28,7 +29,20 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.card import Answer, Answered, CardDetail, CardListing, CardsOnBoard, CardView, Decide, Decided, JournalPage, NewCard
+from debussy.card import (
+    Answer,
+    Answered,
+    CardDetail,
+    CardListing,
+    CardsOnBoard,
+    CardView,
+    Decide,
+    Decided,
+    JournalPage,
+    NewCard,
+    Write,
+    Written,
+)
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 
@@ -100,6 +114,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def card_artifact(id: str, n: str) -> FileResponse:
         f = bricks().cards.artifact(id, n)
         return FileResponse(f.path, filename=f.name, content_disposition_type="inline")
+
+    @r.post("/{id}/journal", response_model=Written)
+    def write_card_journal(id: str, body: Write) -> Written:
+        return bricks().cards.write(id, body, DIRECTOR)
 
     @r.post("/{id}/orchestrator", response_model=Told)
     def tell_card_orchestrator(id: str, body: CardText) -> Told:

@@ -1,4 +1,5 @@
-"""model: the account, as `claude auth status --json` reports it, a login under way, and its quota as Debussy last read it (pure).
+"""model: the account, as `claude auth status --json` reports it, a login under way, the account the instance expects, its quota as
+Debussy last read it, and the quota's history (pure).
 
 Only what a person needs is kept: whether Claude Code is logged in, how (its method and provider), who (email, organization) and on
 which plan (its subscription). The organization's id, Claude Code's folders and its tokens never cross: nothing here reads them."""
@@ -6,21 +7,50 @@ which plan (its subscription). The organization's id, Claude Code's folders and 
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from debussy.kernel.errors import not_found
+from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.views import View
-
-type Method = Literal["claudeai", "console"]  # a Claude subscription (the default), or the Anthropic Console (billed by API usage)
 
 
 class Login(View):
     """A login under way: `claude auth login` waits for the code the page at `url` gives once the person has signed in there."""
 
     url: str
-    method: Method
     started_at: str
+
+
+class Expected(View):
+    """The account this instance expects Claude Code to be logged in to, and the one Claude Code was last seen logged in to: they
+    differ when it is logged in to another. A warning, never a gate: the sessions still run (ADR 0020, D9)."""
+
+    email: str = ""  # the expected account's email; "" none is expected
+    seen: str = ""  # the email Claude Code was last seen logged in to; "" logged out, or never asked
+    seen_at: str | None = None  # when Claude Code was last asked
+    differs: bool = False  # an account is expected, and Claude Code is logged in to another
+
+
+def expected_of(email: str, seen: str, seen_at: str | None) -> Expected:
+    """The expected account against the one seen; an email is compared without its case."""
+    return Expected(email=email, seen=seen, seen_at=seen_at, differs=bool(email and seen) and email.casefold() != seen.casefold())
+
+
+def email_of(said: str) -> str:
+    """The email of an account to expect, trimmed; "" expects none. INVALID when it is not an email."""
+    email = said.strip()
+    if email and (
+        len(email) > 200 or email.count("@") != 1 or any(c.isspace() for c in email) or email.startswith("@") or email.endswith("@")
+    ):
+        raise invalid("EMAIL", f"« {email[:60]} » n'est pas l'email d'un compte")
+    return email
+
+
+def look_due(e: Expected, now: str) -> bool:
+    """An account is expected and Claude Code was not asked who is logged in for STALE_S: ask it again (a process, about a second)."""
+    return bool(e.email) and (e.seen_at is None or seconds(e.seen_at, now) >= STALE_S)
 
 
 class Account(View):
@@ -34,6 +64,7 @@ class Account(View):
     plan: str = ""  # the subscription (`subscriptionType`: pro, max, team…)
     expires_at: str = ""  # when the login ends (`loginExpiresAt`), when it does
     login: Login | None = None  # a login under way, waiting for its code
+    expected: Expected = Expected()  # the account the instance expects, against this one
 
 
 def parse(code: int, out: str) -> Account:
@@ -94,6 +125,7 @@ class Quota(View):
     fresh: bool = False
     probed_at: str | None = None  # when the probe last tried
     problem: str = ""  # why it failed then; "" it read the quota
+    expected: Expected = Expected()  # the account the instance expects, against the one Claude Code was last seen logged in to
 
 
 def quota_of(readings: list[Reading | None], probed_at: str | None, problem: str, now: str) -> Quota:
@@ -118,3 +150,93 @@ def seconds(since: str, now: str) -> float:
 
 def _at(stamp: str) -> datetime:
     return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+
+
+# ----------------------------------------------------------------------------------------------------------------------- history
+
+type Period = Literal["24h", "7d", "30d"]
+
+PERIODS: tuple[Period, ...] = ("24h", "7d", "30d")
+STEP = 300  # seconds: the pass keeps one reading per slot of STEP seconds, the newest of the slot
+KEEP_S = 31 * 86400  # a sample older is dropped
+SPAN_S: dict[Period, int] = {"24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
+BUCKET_S: dict[Period, int] = {"24h": STEP, "7d": 1800, "30d": 3600}  # seconds a point of the period gathers
+
+
+@dataclass(frozen=True)
+class Sample:
+    """A window as a reading saw it, kept for the history: when it was read, which window, its share used, when it starts again."""
+
+    at: str
+    kind: str
+    used: float
+    resets_at: str
+
+
+class QuotaPoint(View):
+    """A window at one point of the history: the newest reading of its bucket. `restarted`: the window started again since the point
+    before (that one's reset has passed), so a line does not join them."""
+
+    at: str
+    used: float
+    restarted: bool = False
+
+
+class QuotaSeries(View):
+    kind: str
+    points: list[QuotaPoint]
+
+
+class QuotaHistory(View):
+    """The quota over a period, from `start` to `end` (now): a series per window, at most a point per `step` seconds; `since`, the
+    oldest reading kept in it (None: none yet)."""
+
+    period: Period
+    step: int
+    start: str
+    end: str
+    since: str | None
+    series: list[QuotaSeries]
+
+
+class QuotaSampled(View):
+    """What the pass did: a reading kept, read at `at` (empty: none newer than the last kept), and how many old samples it dropped."""
+
+    at: str = ""
+    pruned: int = 0
+
+
+def checked_period(period: str) -> Period:
+    for p in PERIODS:
+        if p == period:
+            return p
+    raise invalid("PERIOD", f"période inconnue : {period} (attendu : {', '.join(PERIODS)})")
+
+
+def slot(at: str, width: int = STEP) -> int:
+    """The slot of `width` seconds `at` falls in: the pass keeps one reading per slot of STEP seconds; a point of the history is
+    a bucket of BUCKET_S[period]."""
+    return int(_at(at).timestamp()) // width
+
+
+def before(now: str, s: int) -> str:
+    """The time stamp `s` seconds before `now`."""
+    return (_at(now) - timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def history(samples: Sequence[Sample], period: Period, now: str) -> QuotaHistory:
+    """The samples of the period before `now`, a series per window (by kind), each the newest reading of each bucket of
+    BUCKET_S[period] seconds, oldest first."""
+    width, start = BUCKET_S[period], before(now, SPAN_S[period])
+    kept = sorted((s for s in samples if start <= s.at <= now), key=lambda s: s.at)
+    newest = {(s.kind, slot(s.at, width)): s for s in kept}  # the newest of a bucket wins
+    series = []
+    for kind in sorted({k for k, _ in newest}):
+        points, prior = [], None
+        for b in sorted(b for k, b in newest if k == kind):
+            s = newest[kind, b]
+            restarted = prior is not None and prior.resets_at != "" and prior.resets_at <= s.at
+            points.append(QuotaPoint(at=s.at, used=s.used, restarted=restarted))
+            prior = s
+        series.append(QuotaSeries(kind=kind, points=points))
+    return QuotaHistory(period=period, step=width, start=start, end=now, since=kept[0].at if kept else None, series=series)

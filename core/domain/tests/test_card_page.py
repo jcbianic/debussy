@@ -13,30 +13,33 @@ SELF = """
 [board]
 name = "Auto"
 
-[[artifacts]]
+[[types]]
+id = "work"
+
+[[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
 group = "Cadrage"
 
-[[artifacts]]
+[[types.artifacts]]
 id = "questions"
 label = "Questions"
 group = "Cadrage"
 form = "questionnaire"
 
-[[artifacts]]
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
 group = "Revue"
 
-[[decisions]]
+[[types.decisions]]
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
 by = "director"
 options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
 
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -65,7 +68,7 @@ label = "Livrée"
 from = ["validation"]
 when = { decision = "validation" }
 
-[orchestrator]
+[types.orchestrator]
 instructions = "Fais avancer la carte."
 """
 
@@ -209,7 +212,7 @@ def test_a_questionnaire_is_read_at_its_deposit_and_its_questions_are_answered(a
     )
     assert (default.answer.option, default.answer.note) == ("", "Celui de la page d'avant.") and shelf.open == 0
     line = auto.cards.get("1").journal[-1]
-    assert (line.kind, line.text, line.note) == ("answer", "Quel tri par défaut ? : Celui de la page d'avant.", "Celui de la page d'avant.")
+    assert (line.kind, line.text, line.note) == ("reply", "Quel tri par défaut ? : Celui de la page d'avant.", "Celui de la page d'avant.")
 
 
 def test_an_answer_the_orchestrator_gives_itself_is_not_told_to_it(auto, tmp_path):
@@ -231,7 +234,7 @@ def test_an_answer_is_refused_with_why(auto, tmp_path):
 
 
 def test_an_answer_with_no_orchestrator_to_tell_is_only_written(world, tmp_path):
-    world.define("self", SELF.replace('[orchestrator]\ninstructions = "Fais avancer la carte."\n', ""))
+    world.define("self", SELF.replace('[types.orchestrator]\ninstructions = "Fais avancer la carte."\n', ""))
     world.cards.create(NewCard(title="Le tri", board="self"))
     q = deposit(world, "questions", tmp_path, "questions.toml", QUESTIONS)
     assert world.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR).told == ""
@@ -241,7 +244,7 @@ def test_an_answer_whose_telling_is_refused_stays_written(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     auto.paused = True
     told = auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
-    assert told.told == "" and told.why and auto.cards.get("1").journal[-1].kind == "answer"
+    assert told.told == "" and told.why and auto.cards.get("1").journal[-1].kind == "reply"
 
 
 def test_a_malformed_questionnaire_is_refused_and_nothing_is_kept(auto, tmp_path):

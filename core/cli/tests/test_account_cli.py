@@ -42,7 +42,7 @@ def test_show_logged_out_and_a_login_under_way(world, monkeypatch):
     assert r.output.splitlines() == [
         "logged out",
         "method none",
-        "login under way https://claude.example/oauth/authorize?console=0&state=x",
+        "login under way https://claude.example/oauth/authorize?state=x",
     ]
 
 
@@ -54,9 +54,9 @@ def test_show_is_1_when_claude_does_not_answer(world, monkeypatch):
 
 def test_login_prints_the_address_then_takes_the_code(world, monkeypatch):
     world.claude(account={"loggedIn": False}, next={**MARIE, "loginExpiresAt": "2027-01-01T00:00:00Z"})
-    r = account(world, monkeypatch, "login", "--console", said="bon\n")
+    r = account(world, monkeypatch, "login", said="bon\n")
     assert r.exit_code == 0, r.output
-    assert "https://claude.example/oauth/authorize?console=1&state=x" in r.output
+    assert "https://claude.example/oauth/authorize?state=x" in r.output
     assert r.output.rstrip().endswith(
         "logged in marie@example.org\norganization -\nplan pro\nmethod claude.ai (-)\nexpires 2027-01-01T00:00:00Z"
     )
@@ -107,3 +107,41 @@ def test_quota_from_a_run_never_read_and_a_failed_probe(world, monkeypatch):
     world.sessions.sweep()
     r = account(world, monkeypatch, "quota", "--fresh")
     assert "five_hour 50% (allowed) resets 2026-11-08T09:00:00Z (reset since)" in r.output and "by the session alpha" in r.output
+
+
+def test_quota_history_prints_each_window_s_points(world, monkeypatch):
+    assert account(world, monkeypatch, "quota-history").output == "24h: no reading kept yet\n"
+    run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
+    world.agent.rate_limits(run, RateWindow("five_hour", 0.5, "2026-11-08T12:00:00Z", "allowed"))
+    world.debussy.sweep()
+    r = account(world, monkeypatch, "quota-history", "--period", "7d")
+    lines = r.output.splitlines()
+    assert r.exit_code == 0 and lines[0].startswith("7d: a point per 30 min at most, since 2026-11-08T10:")
+    assert lines[1] == "five_hour" and lines[2].startswith("  2026-11-08T10:") and lines[2].endswith(" 50%")
+    assert json.loads(account(world, monkeypatch, "quota-history", "--json").output)["series"][0]["kind"] == "five_hour"
+    assert account(world, monkeypatch, "quota-history", "--period", "1y").exit_code == 2
+
+
+def test_expect_an_account_then_warned_when_another_is_logged_in(world, monkeypatch):
+    r = account(world, monkeypatch, "expect", "--email", "jean.dupont@example.org")
+    assert r.exit_code == 0 and r.output.splitlines()[-1] == "expected jean.dupont@example.org"
+    world.claude(account=MARIE)
+    r = account(world, monkeypatch, "show")
+    assert r.output.splitlines()[-1].startswith("expected jean.dupont@example.org, but Claude Code was seen logged in to marie@example.org")
+    assert "but Claude Code was seen logged in to marie@example.org" in account(world, monkeypatch, "quota").output
+    r = account(world, monkeypatch, "expect", "--none")
+    assert r.exit_code == 0 and "expected" not in r.output
+
+
+def test_expect_needs_one_option_and_an_email(world, monkeypatch):
+    for args in ([], ["--email", "a@b.c", "--none"]):
+        r = account(world, monkeypatch, "expect", *args)
+        assert r.exit_code == 2 and "EXPECT" in r.output
+    r = account(world, monkeypatch, "expect", "--email", "jean")
+    assert r.exit_code == 2 and "EMAIL" in r.output
+
+
+def test_expect_from_a_session_is_3(world, monkeypatch):
+    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
+    r = account(world, monkeypatch, "expect", "--none", env={"DEBUSSY_SESSION_ID": sid})
+    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output

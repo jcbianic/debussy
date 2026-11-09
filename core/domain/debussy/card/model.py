@@ -24,10 +24,10 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found
 
 type EntryKind = Literal[
-    "created", "state", "archived", "unarchived", "artifact", "decision", "answer"
-]  # what the core writes; the rest is #165's
+    "created", "state", "archived", "unarchived", "artifact", "decision", "reply"
+]  # what the core writes, by its verbs
 
-ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)
+ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
 
 
 @dataclass(frozen=True)
@@ -44,19 +44,20 @@ class CardEntry:
     updated_at: str = ""
     requester: Caller = DIRECTOR
     archived_at: str | None = None
+    type: str = ""  # its card type on its board, fixed at creation; empty: the board's first (a card of before types, or on no board)
 
 
 @dataclass(frozen=True)
 class Entry:
     """One line of a card's journal: when, who (declared, never proven), what kind, its text (a state's word, a title, a file's name, a
-    decision in words, a reason), its data as kept (`journal` writes and reads it: an artifact's type and file, a decision's option and
-    note), and the state the card was at once it was written (`state`: the one a `state` line enters). `id` is its place in the journal,
-    the order a board reads."""
+    decision in words, a reason, a line of a kind its type declares), its data as kept (`journal` writes and reads it: an artifact's
+    type and file, a decision's option and note), and the state the card was at once it was written (`state`: the one a `state` line
+    enters). `id` is its place in the journal, the order a board reads."""
 
     card: int
     at: str
     actor: Caller
-    kind: EntryKind
+    kind: str  # one of ENTRY_KINDS, or a kind the card's type declares
     text: str = ""
     id: int | None = None
     data: dict[str, str] = field(default_factory=dict)
@@ -204,6 +205,7 @@ def briefed(c: CardEntry, board: str) -> str:
             f"- La lire, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
             f"- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier) : `debussy card artifact --id {n} --type <type> --file <chemin>`.",
             f"- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id {n} --decision <id> --option <id> [--note …]`.",
+            f'- Écrire à son journal, d\'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id {n} --kind <genre> "…"`.',
             "- Poser des questions au Directeur : déposer un artefact d'un type questionnaire ; chaque réponse t'est dite par un message.",
             f"- La déplacer : `debussy card state --id {n} --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.",
             "Une décision que prend quelqu'un d'autre t'est dite par un message ; une option qui n'est pas verte ne déplace rien : lis sa note,"

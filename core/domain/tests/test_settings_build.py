@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy import board, build, host, session
+from debussy import account, board, build, host, session
 from debussy.kernel import settings
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -68,6 +68,7 @@ def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
     assert (tmp_path / "runtime" / "debussy.sqlite").exists()
     assert (swept["sessions"], swept["boards"]) == (session.Swept(), board.Synced())
     assert swept["host"] != host.Sampled()  # the machine sampled, the first in its slot of 5 minutes
+    assert swept["quota"] == account.QuotaSampled()  # no quota read yet: nothing kept
 
 
 def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):

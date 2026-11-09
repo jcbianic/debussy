@@ -1,14 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardAwaitedText, boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import type { BoardCards, BoardPlaced, BoardState, BoardView } from "./boards.ts";
+import { boardAwaitedText, boardCanMove, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "" });
 const BOARD: BoardView = {
-  id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
+  id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  artifacts: [], decisions: [], orchestrator: null, master: { model: "", instructions: "" }, repository: "acme/p", product: true,
+  types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "",
 };
+const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
 test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
   assert.deepEqual(emptyNewBoard(), { id: "", name: "", brief: "", repository: "", clone: "" });
@@ -24,7 +25,7 @@ test("the request is the form, trimmed", () => {
 });
 
 test("a card's moves are drawn as the brick judged them: a refused one is marked and says why", () => {
-  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null };
+  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "" };
   const p: BoardPlaced = { card, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }], awaited: [] };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
   assert.deepEqual(p.moves.map(boardMoveText), ["En cours", "Fait (refusé)"]);
@@ -37,6 +38,14 @@ test("whence a state is entered, and the file beside the definition, in words", 
   assert.equal(boardSources(state("a", ["b", "c"])), "depuis b, c");
   assert.equal(boardSources(state("a", [])), "depuis aucun état");
   for (const status of ["same", "changed", "invalid", "missing"] as const) assert.ok(boardFileText({ path: "", status, problem: "", text: "" }).length > 10);
+  assert.match(boardFileText({ path: "", status: "same", problem: "decisions : …", text: "" }), /ne se lit plus/);   // the active definition no longer reads
+});
+
+test("a board whose definition no longer reads says why and what to do, and its entry in the sidebar says so", () => {
+  assert.equal(boardUnreadableText(BOARD), "");
+  assert.match(boardUnreadableText(UNREADABLE), /^Sa définition ne se lit plus \(decisions : se déclare dans un type de carte\)\. Ses cartes attendent .* master/);
+  assert.equal(boardNavItems([UNREADABLE])[0]!.hint, "définition illisible");
+  assert.equal(boardNavItems([UNREADABLE])[0]!.to, "/boards/flux");   // it still opens
 });
 
 test("the draft is the file's text, or the active definition when there is no file", () => {
@@ -56,7 +65,7 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.equal(boardCardPath("le flux", 3), "/boards/le%20flux/cards/3");
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux" }]);
   assert.deepEqual(boardNavItems([]), []);
-  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "" });
+  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "" });
 });
 
 test("a board's repository and its clone, in words", () => {
@@ -72,4 +81,29 @@ test("what a card awaits reads as its decisions' labels, and nothing when it awa
   const x = (label: string) => ({ id: label, label, on: [], by: "", options: [] });
   assert.equal(boardAwaitedText({ awaited: [] }), "");
   assert.equal(boardAwaitedText({ awaited: [x("Verdict de cadrage"), x("Validation")] }), "attend : Verdict de cadrage, Validation");
+});
+
+const lane = (state: string, n: number) => ({ state, label: state.toUpperCase(), start: false, cards: Array.from({ length: n }, () => ({}) as BoardPlaced) });
+const CARDS: BoardCards = { board: "flux", total: 3, strays: [], columns: [
+  { id: "x", label: "X", count: 2, lanes: [lane("todo", 2), lane("doing", 0)] }, { id: "y", label: "Y", count: 1, lanes: [lane("done", 1)] }] };
+
+test("a board's cards are spread by state in its columns' order, empty states included, each placed along the flow", () => {
+  assert.deepEqual(boardPipeline(CARDS), [
+    { id: "todo", label: "TODO", n: 2, progress: 0 }, { id: "doing", label: "DOING", n: 0, progress: 50 }, { id: "done", label: "DONE", n: 1, progress: 100 }]);
+  assert.deepEqual(boardPipeline({ ...CARDS, columns: [] }), []);
+  assert.deepEqual(boardPipeline({ ...CARDS, columns: [{ id: "x", label: "X", count: 0, lanes: [lane("only", 0)] }] }), [{ id: "only", label: "ONLY", n: 0, progress: 0 }]);
+});
+
+test("a board whose cards are read shows how many and how they are spread; the others keep a plain entry", () => {
+  const [flux] = boardNavItems([BOARD], { flux: CARDS });
+  assert.equal(flux!.hint, "3 carte(s)");
+  assert.equal(flux!.pipeline!.length, 3);
+  assert.equal(boardNavItems([BOARD], { other: CARDS })[0]!.pipeline, undefined);
+});
+
+test("a board's look is its icon, Lucide's, on a tile of its colour in its entry when it has one", () => {
+  assert.equal(boardIcon({ icon: "rocket" }), "i-lucide-rocket");
+  const [tinted] = boardNavItems([{ ...BOARD, icon: "rocket", color: "teal" }]);
+  assert.deepEqual([tinted!.icon, tinted!.tint], ["i-lucide-rocket", "teal"]);
+  assert.equal(boardNavItems([BOARD])[0]!.tint, undefined);   // no colour: the icon alone
 });

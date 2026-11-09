@@ -14,7 +14,8 @@ the instance's (every card's line). Lines always come in the journal's order.
     groups(lines, words, names, awaited)           its artifacts by category and type, each type with its versions
     course(lines, words, state, now) / since(lines)    its course on its board's states, and when it entered the one it is at
     awaiting(found, lines, words, names, now) / waited(lines, words)   what it awaits since when; how long the Director took
-    read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it
+    read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
+                                                   a declared kind's label
     WEIGHED                                        the kinds of line a board reads
 
 A **version** of a type of artifact is its deposits since the last decision taken on that type (a decision whose `on` holds it): the
@@ -51,13 +52,14 @@ WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision")
 
 @dataclass(frozen=True)
 class Words:
-    """What a board declares now, as the journal reads it: its states (in order, with their labels), its types of artifact (in order,
-    with their label, group and form), and what each of its decisions is taken on. A word it does not declare (any more) is shown as
-    it is."""
+    """What a card's board and its type declare now, as the journal reads it: the board's states (in order, with their labels), the
+    type's types of artifact (in order, with their label, group and form), what each of its decisions is taken on, and the kinds of line
+    its journal takes (ADR 0022), by their labels. A word they do not declare (any more) is shown as it is."""
 
     states: Mapping[str, str] = field(default_factory=dict)
     types: Sequence[ArtifactTypeView] = ()
     decisions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    kinds: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def artifacts(self) -> dict[str, str]:
@@ -82,9 +84,9 @@ def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str
 
 
 def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -> Entry:
-    """The line of a question answered: `text`, the question and the answer in words."""
+    """The line of a question answered (its kind: `reply`): `text`, the question and the answer in words."""
     data = {"artifact": str(r.artifact), "question": r.question, "option": r.option, "note": r.note}
-    return Entry(card, at, actor, "answer", text, data=data, state=state)
+    return Entry(card, at, actor, "reply", text, data=data, state=state)
 
 
 def deposited(e: Entry) -> Deposit:
@@ -121,9 +123,9 @@ def _question_of(x: dict[str, Any]) -> Question:
 # ---------------------------------------------------------------------------------------------------------------- the reads
 
 
-def facts(state: str, lines: Iterable[Entry]) -> Facts:
-    """What a board reads of a card: where it is, the place of the last deposit of each type of artifact, and the last decision of each
-    (its option, its place), by the journal's order."""
+def facts(state: str, lines: Iterable[Entry], type: str = "") -> Facts:
+    """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, and the last
+    decision of each (its option, its place), by the journal's order."""
     deposits: dict[str, int] = {}
     decisions: dict[str, tuple[str, int]] = {}
     for e in lines:
@@ -134,7 +136,7 @@ def facts(state: str, lines: Iterable[Entry]) -> Facts:
         elif e.kind == "decision":
             c = chosen(e)
             decisions[c.decision] = (c.option, e.id)
-    return Facts(state=state, deposits=deposits, decisions=decisions)
+    return Facts(state=state, type=type, deposits=deposits, decisions=decisions)
 
 
 def artifacts(lines: Iterable[Entry], words: Words, names: Mapping[str, str] | None = None) -> list[ArtifactView]:
@@ -173,7 +175,7 @@ def _replies(lines: Iterable[Entry], names: Mapping[str, str]) -> dict[tuple[int
     for e in lines:
         if e.kind == "artifact" and e.id is not None:
             asked[e.id] = deposited(e).questions
-        elif e.kind == "answer":
+        elif e.kind == "reply":
             r = replied(e)
             q = next((x for x in asked.get(r.artifact, ()) if x.id == r.question), None)
             label = (q.option(r.option) if q else None) or r.option
@@ -301,13 +303,16 @@ def waited(lines: Iterable[Entry], words: Words) -> int:
     return total
 
 
-def read(lines: Iterable[Entry], cards: Mapping[int, CardEntry], names: Mapping[str, str], words: Mapping[str, Words]) -> list[JournalLine]:
+def read(
+    lines: Iterable[Entry], cards: Mapping[int, CardEntry], names: Mapping[str, str], words: Mapping[tuple[str, str], Words]
+) -> list[JournalLine]:
     """The lines as a person reads them, in the order given: each with its card (from `cards`, by number), the state the card was at,
-    as its board names it (`words`, by board), who wrote it (a session by its name, from `names`), and its data."""
+    as its board names it (`words`, by board and card type), who wrote it (a session by its name, from `names`), and its data; a line
+    of a kind its card's type declares, with that kind's label."""
     out: list[JournalLine] = []
     for e in lines:
         c = cards[e.card]
-        w = words.get(c.board, Words())
+        w = words.get((c.board, c.type), Words())
         line = JournalLine(
             id=e.id or 0,
             at=e.at,
@@ -327,9 +332,11 @@ def read(lines: Iterable[Entry], cards: Mapping[int, CardEntry], names: Mapping[
         elif e.kind == "decision":
             x = chosen(e)
             line = line.model_copy(update={"decision": x.decision, "option": x.option, "green": x.green, "note": x.note})
-        elif e.kind == "answer":
+        elif e.kind == "reply":
             r = replied(e)
             line = line.model_copy(update={"option": r.option, "note": r.note})
+        elif e.kind in w.kinds:
+            line = line.model_copy(update={"label": w.kinds[e.kind]})
         out.append(line)
     return out
 

@@ -4,13 +4,14 @@ gateway serves them as JSON, the console mirrors them (`core/console/layers/boar
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from debussy.board import model as d
 from debussy.board.store import BoardEntry
-from debussy.kernel.caller import key
+from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
 
@@ -113,6 +114,38 @@ class OrchestratorView(View):
     instructions: str = ""
 
 
+class JournalKindView(View):
+    """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either)."""
+
+    id: str
+    label: str
+    by: str = ""
+
+
+class CardTypeView(View):
+    """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal) and
+    the orchestrator it is given (None: none)."""
+
+    id: str
+    label: str
+    artifacts: list[ArtifactTypeView] = []
+    decisions: list[DecisionView] = []
+    journal: list[JournalKindView] = []
+    orchestrator: OrchestratorView | None = None
+
+    @classmethod
+    def of(cls, t: d.CardType) -> CardTypeView:
+        o = t.orchestrator
+        return cls(
+            id=t.id,
+            label=t.label,
+            artifacts=[ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form) for a in t.artifacts],
+            decisions=[DecisionView.of(y) for y in t.decisions],
+            journal=[JournalKindView(id=k.id, label=k.label, by=k.by) for k in t.journal],
+            orchestrator=OrchestratorView(model=o.model, instructions=o.instructions) if o else None,
+        )
+
+
 class Allowed(View):
     """A decision a card may be given, as its board names it: the decision and the option, their labels, whether the option is green."""
 
@@ -133,7 +166,9 @@ class Orchestration(View):
 
 
 class BoardView(View):
-    """A board: who made it and when, and its active definition as the core reads it."""
+    """A board: who made it and when, and its active definition as the core reads it, its look (its icon and its colour) included; or,
+    when that definition no longer reads (Debussy's grammar changed since it was adopted), why (`problem`), with nothing of it but its
+    name: no state, no column, no type, the default look, until its file is repaired."""
 
     id: str
     name: str
@@ -141,18 +176,36 @@ class BoardView(View):
     created_at: str
     updated_at: str
     requester: str = "director"
+    requester_name: str = "director"
     start: str
     states: list[StateView]
     columns: list[ColumnView]
-    artifacts: list[ArtifactTypeView] = []
-    decisions: list[DecisionView] = []
-    orchestrator: OrchestratorView | None = None  # None: its cards are given none
+    types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     master: MasterView = MasterView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
+    icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
+    color: str = ""  # one of `model.COLORS`; empty: none
+    problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
-    def of(cls, b: BoardEntry, x: d.Definition, product: str = "") -> BoardView:
+    def unreadable(cls, b: BoardEntry, problem: str, names: Mapping[str, str]) -> BoardView:
+        return cls(
+            id=b.id,
+            name=b.name,
+            created_at=b.created_at,
+            updated_at=b.updated_at,
+            requester=key(b.requester),
+            requester_name=shown(b.requester, names),
+            start="",
+            states=[],
+            columns=[],
+            problem=problem,
+        )
+
+    @classmethod
+    def of(cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "") -> BoardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's."""
         return cls(
             id=b.id,
             name=x.name,
@@ -160,15 +213,16 @@ class BoardView(View):
             created_at=b.created_at,
             updated_at=b.updated_at,
             requester=key(b.requester),
+            requester_name=shown(b.requester, names),
             start=x.start,
             states=[StateView.of(s, x) for s in x.states],
             columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
-            artifacts=[ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form) for a in x.artifacts],
-            decisions=[DecisionView.of(y) for y in x.decisions],
-            orchestrator=OrchestratorView(model=x.orchestrator.model, instructions=x.orchestrator.instructions) if x.orchestrator else None,
+            types=[CardTypeView.of(y) for y in x.types],
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
             repository=x.repository or product,
             product=not x.repository and bool(product),
+            icon=x.icon,
+            color=x.color,
         )
 
 
@@ -182,8 +236,8 @@ class CloneView(View):
 
 
 class FileView(View):
-    """The board's file beside its active definition: `same`, `changed` (valid, adopted at the engine's next pass), `invalid` (the
-    board stays on its active definition; `problem` says why), `missing`."""
+    """The board's file beside its active definition: `same` (with a `problem` when that definition no longer reads), `changed`
+    (valid, adopted at the engine's next pass), `invalid` (the board stays on its active definition; `problem` says why), `missing`."""
 
     path: str
     status: FileStatus
@@ -214,7 +268,8 @@ class Pending(View):
     """A board being created: the session writing its file (role `board-author`), until the pass registers it."""
 
     id: str
-    session: str  # the author session's name
+    session: str  # the author session's id, what its page's link follows
+    session_name: str  # its name, for a person
     status: str
 
 

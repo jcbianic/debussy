@@ -15,18 +15,18 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
     core/domain/debussy/card/           the Card brick, above Board and Session (a card asks its board which state it may enter): model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions, boards)`)
     core/domain/debussy/host/           the Host brick, beside Session (names no brick; ADR 0019): model.py (pure: the measures, their limits, the history's buckets) · probe.py (the machine read: /proc, `os`, `shutil`; `sysctl` and `vm_stat` on macOS) · store.py · service.py (`Host`) · views.py · __init__.py (`wire(ledger, settings)`)
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
-    core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; a module, not a brick: no table), behind one interface (`Keeper`, `wire`, `create`, `about`): scaffold.py (a new instance's files), update.py (the versions published), product.py (its Product answers or not), upkeep.py (its sessions, role `instance`, one per subject, and its restart, `<runtime>/RESTART` watched by `debussy start`, how it went in `<runtime>/RESTARTED`), attention.py (what waits for the Director, pure), service.py (`Keeper`); its definition stays in kernel/instance.py, read by `Settings`
-    core/domain/debussy/account/        the Claude Code account the sessions run under (ADR 0020; a module, not a brick: no table), behind one interface (`Accounts`, `wire`): model.py (pure: the account, a login under way, the quota and when to probe it) · claude.py (`claude auth status|login|logout`, the probe) · quota.py (the readings: the runs', the probe's in `<runtime>/quota.json`) · service.py (`Accounts`)
-    core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks, `instance` and `account`), `init_ledger`
+    core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; a module, not a brick: no table), behind one interface (`Keeper`, `wire`, `create`, `about`): scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), update.py (the versions published), product.py (its Product answers or not), upkeep.py (its sessions, role `instance`, one per subject, and its restart, `<runtime>/RESTART` watched by `debussy start`, how it went in `<runtime>/RESTARTED`), attention.py (what waits for the Director, pure), service.py (`Keeper`); its definition stays in kernel/instance.py, read by `Settings`
+    core/domain/debussy/account/        the Account brick, above Session (ADR 0020): the Claude Code account the sessions run under, its quota's history, and the account the instance expects: model.py (pure: the account, a login under way, the expected account, the quota, when to probe it, its history's buckets) · claude.py (`claude auth status|login|logout`, the probe) · quota.py (the readings: the runs', the probe's in `<runtime>/quota.json`; those the pass keeps) · store.py (its tables: the quota's samples; the expected account and the last one seen) · service.py (`Accounts`) · __init__.py (`wire(ledger, settings, sessions)`)
+    core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks and `instance`), `init_ledger`
     core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, board.py, card.py, host.py, instance.py, account.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
-    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py, host.py (a router each), instance.py, account.py, limits.py (the input limits the console reads once), app.py (errors → HTTP, the pass), openapi.py (its contract)
+    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py, host.py, account.py (a router each), instance.py, limits.py (the input limits the console reads once), app.py (errors → HTTP, the pass), openapi.py (its contract)
     core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), the page Observabilité (a tab per layer page that declares `observability` in its meta: utils/observability.ts), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
     core/console/layers/board/          the Board brick's Nuxt layer, the same shape (components/board/); a board's cards through the gateway's /cards
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
     core/console/layers/host/           the Host brick's Nuxt layer, the same shape (components/host/): the tab Machine of the page Observabilité (`pages/observability/host.vue`), its measures now and their history; the header's card (HostCard) and its popover
     core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (a control room: what waits for the Director, its definition, Debussy's versions and update, its sessions, its boards, the restart), its nav entry
-    core/console/layers/account/        the account's layer, the same shape: its page (who, which plan; login, logout), its link at the sidebar's foot
+    core/console/layers/account/        the Account brick's Nuxt layer, the same shape (components/account/): the Compte page (who, which plan, the expected account; login, logout; the quota), its link at the sidebar's foot; the tab Quota of the page Observabilité (`pages/observability/quota.vue`), the quota now and its consumption; the header's card (QuotaCard, which warns of another account than the expected one)
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,
@@ -34,7 +34,7 @@ another brick, an extension, `build.py`, `schema.py`) only its package is import
 never its files; the brick wires its own adapters (`wire(ledger, settings)`, reading its variables from `settings.env`), and `build.py`
 calls it. The CLI and the gateway are thin: they parse, call the brick, print. The console holds no rule: it
 relays the gateway; its pages orchestrate, its components present. Bricks stack: a brick names only the bricks below it, and Session
-is at the bottom, with Host beside it (each names no other).
+is at the bottom, with Host beside it (each names no other); Board and Account above Session, Card above Board.
 
 ## How to design
 
@@ -67,21 +67,24 @@ is at the bottom, with Host beside it (each names no other).
   an icon per section, and unfolds it; remembered for every page) and under 1100 px a panel opened from the header; the page wires none of it (ESLint holds it). A rail is made of `BaseFold` sections, each with its `icon` (`nuxt typecheck`
   holds it): a section declares itself to the rail it is drawn in, and the gutter shows it. A layer's composables and utils are auto-imported into every layer: name them after their brick
   (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it).
-- **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file, none in a layer: the look lives in `core/console/app/assets/css/` (`theme/` for the skins and tokens, `components/` for the classes). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components.
+- **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file, none in a layer: the look lives in `core/console/app/assets/css/` (`theme/` for the skins and tokens, `components/` for the classes). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components (another brick's layer draws `<SessionLink>`), and its page is
+  `sessionPath(session)`, by its id, never its name, which archiving frees (ESLint's `debussy/session-link` holds it).
 - **A brick names only the bricks below it** (ADR 0016). Session names none: something of another brick is an opaque `<kind>:<ref>`
   it keeps and never reads (its tests use a made-up kind, `ticket:12`). A brick above learns what happened below by reading the lower
   brick's interface in its own pass; the lower brick calls no one up. `test_session_names_no_brick_above_it` holds it.
 - **A domain rule is computed once, in its brick; the edges show it.** When a word of the glossary needs computing (a link, the
   order of what was said, a count), the brick returns it in its view, and the CLI and the console print and draw that view. An edge
   that filters, groups or orders by a rule of the domain is a rule in the wrong place: move it into the brick, test it there.
-- **One rendering per thing.** A party (owner, requester, sender) crosses every view as `x`, its key, and `x_name`, what a person
-  reads (`kernel.caller.key`, `shown`); a new view reuses them.
+- **One rendering per thing.** A party (owner, requester, sender, a journal line's actor) crosses every view as `x`, its key, and
+  `x_name`, what a person reads (`kernel.caller.key`, `shown`; a brick above Session reads the names with `Sessions.names`); a new
+  view reuses them, and the edges show `x_name`. `test_a_party_is_shown_by_its_key_and_its_name_in_every_view` holds it.
 - **The console's shapes are generated, never written.** A layer takes its types from `app/utils/gateway.gen.ts`
   (`type X = Schemas["X"]`), generated from the gateway's OpenAPI and never committed: `pnpm typecheck` regenerates it before it
   checks, `pnpm gen:gateway` alone serves the editor.
 - **What the console polls is cheap.** A read that touches files, streams, processes or `git` is a verb of its own (`trace`, not a
   flag on `get`), done with the brick's lock released (the lock guards the connection, nothing else), and the console reads it when
-  something changed rather than on every tick.
+  something changed rather than on every tick. A brick above Session reads it through the reads made for it (`find`, `capacity`,
+  `names`), never through `list`, the console's page (counts, capacity, summary): `test_a_brick_above_session_never_reads_the_consoles_page_of_sessions`.
 - **Exit codes** of the CLI: 0 done (a held message too); 1 not found: what the request names does not exist (or what it needs is not
   there: the instance, the checkout), and `debussy start|stop` failing; 2 invalid: the request is malformed or incomplete, fixing it
   fixes it; 3 refused: a well-formed request that the current state or the caller's rights forbid (a hard gate, a right, a conflict
@@ -121,7 +124,7 @@ debussy instance init --dev`, then `uv sync && uv run debussy start` there, and 
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card's page: its course, its artifacts by category and version, the questionnaire), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the card's page: its course, its artifacts by category and version, the questionnaire), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 

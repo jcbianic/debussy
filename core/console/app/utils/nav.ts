@@ -2,22 +2,30 @@
 // (`definePageMeta({ crumbs })`, resolved by the layout). Tested by `pnpm test`.
 
 /** A brick's entry in the sidebar. `match`: the start of the paths where it is the current page; `image`: an image in place of the
- * icon (the instance's icon), the icon coming back when it does not load; `tag`: a word on the entry (« dev »), `badge`: a count. */
-export interface NavItem { id: string; to: string; label: string; icon: string; image?: string; hint?: string; badge?: number; tag?: string; match: string }
+ * icon (the instance's icon), the icon coming back when it does not load; `tint`: a colour of the skin's palette, the icon drawn on a
+ * tile of it (a board's look); `tag`: a word on the entry (« dev »), `badge`: a count; `pipeline`: its cards by state, drawn as a bar. */
+export interface NavItem { id: string; to: string; label: string; icon: string; image?: string; tint?: string; hint?: string; badge?: number; tag?: string; match: string; pipeline?: PipelineSegment[] }
 
-/** A crumb declared by a page: a fixed label, or the value of a route parameter; its link may name a parameter in brackets
- * (`/boards/[board]`), replaced by its value. */
+/** A segment of an entry's pipeline: a state, its cards (its width), and how far along the flow it is (0 to 100, its colour). */
+export interface PipelineSegment { id: string; label: string; n: number; progress: number }
+
+/** The console's brand, at the top of the sidebar: whom it runs for, its logo (null: Debussy's), and the word under the name. */
+export interface Brand { name: string; logo: string | null; by: string }
+
+/** A crumb declared by a page: a fixed label, or the value of a route parameter (or the name the page gives that value: a session's
+ * page is reached by its id, its crumb says its name); its link may name a parameter in brackets (`/boards/[board]`), replaced by its
+ * value. */
 export type CrumbSpec = { label: string; to?: string } | { param: string; to?: string };
 /** A crumb as shown. */
 export interface Crumb { label: string; to?: string }
 
 type Params = Record<string, string | string[] | undefined>;
 
-/** A page's crumbs, the route's parameters replaced by their value. */
-export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: Params): Crumb[] {
+/** A page's crumbs, the route's parameters replaced by their value, or by the name the page gave that value (`names`). */
+export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: Params, names: Readonly<Record<string, string>> = {}): Crumb[] {
   const value = (name: string) => [params[name] ?? ""].flat().join("/");
   return (specs ?? []).map((s) => {
-    const label = "label" in s ? s.label : value(s.param);
+    const label = "label" in s ? s.label : (names[value(s.param)] ?? value(s.param));
     return s.to ? { label, to: s.to.replace(/\[(\w+)\]/g, (_, name: string) => encodeURIComponent(value(name))) } : { label };
   });
 }

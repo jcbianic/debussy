@@ -46,9 +46,14 @@ SCHEMA_V3 = """
     ALTER TABLE card_journal ADD COLUMN data TEXT NOT NULL DEFAULT '{}';
 """
 
+# A card's type on its board, fixed at creation (ADR 0022); empty for a card of before, which takes its board's first.
+SCHEMA_V4 = """
+    ALTER TABLE cards ADD COLUMN type TEXT NOT NULL DEFAULT '';
+"""
+
 # Each line keeps the state the card was at once it was written (the one a `state` line enters), so a journal is read at any scope,
 # a lane's among them; the lines already written get the state of the last `state` line up to them.
-SCHEMA_V4 = """
+SCHEMA_V5 = """
     ALTER TABLE card_journal ADD COLUMN state TEXT NOT NULL DEFAULT '';
     UPDATE card_journal SET state = COALESCE((
       SELECT s.text FROM card_journal AS s
@@ -91,9 +96,9 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, created_at, updated_at, requester_kind, requester_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (c.title, c.brief, c.board, c.state, c.created_at, c.updated_at, c.requester.kind, c.requester.ref),
+            "INSERT INTO cards (title, brief, board, state, created_at, updated_at, requester_kind, requester_ref, type)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (c.title, c.brief, c.board, c.state, c.created_at, c.updated_at, c.requester.kind, c.requester.ref, c.type),
         )
         return replace(c, id=int(cur.lastrowid or 0))
 
@@ -194,4 +199,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         updated_at=r["updated_at"],
         requester=Caller(r["requester_kind"], r["requester_ref"]),
         archived_at=r["archived_at"],
+        type=r["type"],
     )

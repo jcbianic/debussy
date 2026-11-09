@@ -4,7 +4,7 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
 
     from debussy.instance import Keeper, wire, create
     keeper = wire(settings, sessions)         # `Debussy.instance`, wired by `debussy.build`
-    keeper.about()                            # which Debussy runs, for which instance
+    keeper.about()                            # which Debussy runs (its version; from a checkout, its commit), for which instance
     keeper.check()                            # the versions of Debussy above the running one: its published tags, or, for a dev
                                               # instance (`dev = true`), the commits its checkout's branch holds and it does not
     keeper.known()                            # the last check (the gateway checks at start and every 6 h), or one now
@@ -13,6 +13,8 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
                                               # the state also says what waits for the Director (`attention`)
     keeper.product()                          # whether the Product answers, checked now
     keeper.icon()                             # the file of the instance's icon
+    keeper.favicon()                          # the favicon drawn from it (an SVG)
+    keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
     taken(runtime, kind); failed(runtime, why); settled(runtime, debussy)
                                               # `debussy start` records how a restart or an update goes (`<runtime>/RESTARTED`),
     last_restart(runtime)                     # which the state reads
@@ -23,7 +25,7 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
     keeper.update(caller)                     # the Director asks the `debussy start` that runs to update Debussy and restart
     update_file(runtime)                      # the file `debussy start` watches to update (pull, sync), then run the new code
 
-Behind it: scaffold.py (a new instance's files), update.py (the versions: tags of Debussy's repository, or commits of its
+Behind it: scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), update.py (the versions: tags of Debussy's repository, or commits of its
 checkout), product.py (the Product answers or not), upkeep.py (the instance's sessions and its restart), attention.py (what waits for the
 Director, pure), service.py (`Keeper`).
 
@@ -74,17 +76,16 @@ def wire(
     running: str = "",
 ) -> Keeper:
     """The instance's module on the settings: its definition, Debussy's repository (`tags` reads its versions: `git ls-remote` here,
-    any list in the tests; for a dev instance, `git` reads the commits of Debussy's checkout; `ls` asks the Product for its head), the
-    instance's sessions. `running`: the
-    version updates are counted from (default: Debussy's own, its package's; the tests fix one, so that they do not move with each
-    version)."""
+    any list in the tests; `git` reads Debussy's checkout: the commit that runs, and for a dev instance the commits to take; `ls` asks
+    the Product for its head), the instance's sessions. `running`: the version updates are counted from (default: Debussy's own, its
+    package's; the tests fix one, so that they do not move with each version)."""
     if settings.instance is not None and settings.instance.dev:
         look = commits(settings.home, git=git)
     else:
         look = releases(upstream(settings), running=running or debussy_version(), tags=tags)
     updates = Updates(look, clock=clock)
     upkeep = Upkeep(sessions, settings.instance, settings.runtime, clock=clock, paused=settings.paused)
-    return Keeper(settings.instance, settings.home, updates, upkeep, runtime=settings.runtime, ls=ls, clock=clock)
+    return Keeper(settings.instance, settings.home, updates, upkeep, runtime=settings.runtime, ls=ls, git=git, clock=clock)
 
 
 def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False) -> Created:

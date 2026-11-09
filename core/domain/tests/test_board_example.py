@@ -16,7 +16,7 @@ ORCHESTRATOR = Caller("session", "id-0001")  # the first card's orchestrator, th
 def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_path):
     b = world.define("self", EXAMPLE.read_text())
     assert [s.id for s in b.states] == ["framing", "build", "validation", "landing", "delivered", "closed"]
-    assert b.orchestrator is not None and [x.id for x in b.decisions] == ["framing", "validation"]
+    assert b.types[0].orchestrator is not None and [x.id for x in b.types[0].decisions] == ["framing", "validation"]
     c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
     assert world.cards.get(c).orchestrator is not None
 

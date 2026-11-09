@@ -1,8 +1,8 @@
 """service: `Keeper`, the instance as Debussy acts on it from its edges. One object for the console, the gateway and the CLI; behind
 it, the instance's versions (`update`) and its upkeep (`upkeep`: its session, its restart).
 
-    about()             which Debussy runs (its version, the checkout it runs from, whether the console may update it), for which
-                        instance (None: bare), its state's folder
+    about()             which Debussy runs (its version, the checkout it runs from and its commit, whether the console may update
+                        it), for which instance (None: bare), its state's folder; read once: what runs does not change under a process
     check()             the versions of Debussy published above the running one, checked now (and kept)
     known()             the last check, or one now when none is known (the gateway checks on its own, at start and every 6 h)
     state()             the instance's sessions, the definition as its file says it now and what a restart would
@@ -10,6 +10,9 @@ it, the instance's versions (`update`) and its upkeep (`upkeep`: its session, it
                         Director (`attention`, computed from all of it and the last update check: nothing here touches the network)
     product()           whether the Product answers, checked now (`git ls-remote`, a few seconds) and kept for `state`
     icon()              the file of the instance's icon (`icon` in its definition), inside its folder
+    favicon()           the favicon drawn from that icon (an SVG: the icon on a white tile)
+    set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
+                        it (or `icon.<kind>` when none is declared) and named in `debussy.toml`, which a restart then applies
     start(text, caller) a new session of the instance, its first message the brief and the text
     restart(caller)     ask the `debussy start` that runs to restart
     update(caller)      ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and restart on the new code; the
@@ -22,14 +25,15 @@ from pathlib import Path
 
 from pydantic import BaseModel, computed_field
 
+from debussy.instance import icon as icons
 from debussy.instance.attention import attention
 from debussy.instance.product import ProductCheck, reach, remote_head
-from debussy.instance.update import UpdateCheck, Updates
+from debussy.instance.update import UpdateCheck, Updates, head, run_git
 from debussy.instance.upkeep import Restart, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import not_found, refused
-from debussy.kernel.instance import Instance, debussy_version
+from debussy.kernel.instance import FILE, Instance, debussy_version, read
 from debussy.session import Told
 
 
@@ -38,6 +42,7 @@ class About(BaseModel):
 
     debussy: str
     checkout: Path | None = None  # Debussy runs from this checkout (a dev instance, or Debussy's own work); None: installed
+    commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     instance: Instance | None
     runtime: Path | None = None  # the instance's state (its Data: the ledger, the runs' files), out of its repository
 
@@ -48,8 +53,10 @@ class About(BaseModel):
         return self.instance is not None and self.checkout is not None
 
 
-def about(instance: Instance | None, checkout: Path | None = None, runtime: Path | None = None) -> About:
-    return About(debussy=debussy_version(), checkout=checkout, instance=instance, runtime=runtime)
+def about(
+    instance: Instance | None, checkout: Path | None = None, runtime: Path | None = None, *, git: Callable[..., str] = run_git
+) -> About:
+    return About(debussy=debussy_version(), checkout=checkout, commit=head(checkout, git=git), instance=instance, runtime=runtime)
 
 
 class Keeper:
@@ -62,14 +69,18 @@ class Keeper:
         *,
         runtime: Path | None = None,
         ls: Callable[[str], str] = remote_head,
+        git: Callable[..., str] = run_git,
         clock: Callable[[], str] = now,
     ):
         self.definition, self._checkout, self._updates, self._upkeep = definition, checkout, updates, upkeep
-        self._runtime, self._ls, self._clock = runtime, ls, clock
+        self._runtime, self._ls, self._git, self._clock = runtime, ls, git, clock
         self._product: ProductCheck | None = None  # the Product's last check
+        self._about: About | None = None  # what runs, read once
 
     def about(self) -> About:
-        return about(self.definition, self._checkout, self._runtime)
+        if self._about is None:
+            self._about = about(self.definition, self._checkout, self._runtime, git=self._git)
+        return self._about
 
     def check(self) -> UpdateCheck:
         return self._updates.check()
@@ -108,6 +119,23 @@ class Keeper:
         if not path.is_relative_to(folder) or not path.is_file():
             raise not_found("NO_ICON", f"{i.icon}: aucun fichier de ce nom dans le dossier de l'instance")
         return path
+
+    def favicon(self) -> str:
+        return icons.favicon(self.icon().read_bytes())
+
+    def set_icon(self, content: bytes) -> Instance:
+        """The definition as its file says it once the icon is written; INVALID for what is no image, or while the file does not read."""
+        folder = self._need().folder
+        suffix = icons.checked(content)
+        name = icons.target(read(folder).icon, suffix)
+        text = icons.with_icon((folder / FILE).read_text(), name)
+        path = (folder / name).resolve()
+        if not path.is_relative_to(folder.resolve()):
+            raise refused("ICON_OUTSIDE", f"{name} : hors du dossier de l'instance")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        (folder / FILE).write_text(text)
+        return read(folder)
 
     def start(self, text: str = "", caller: Caller = DIRECTOR) -> Told:
         return self._upkeep.start(text, caller)

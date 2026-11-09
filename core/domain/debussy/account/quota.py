@@ -1,11 +1,14 @@
-"""quota: the account's quota as Debussy reads it, behind `Accounts.quota` and `Accounts.probe`. No token is read and no endpoint is
-called: Claude Code itself reports the quota in the stream of every run (`rate_limit_event`).
+"""quota: the account's quota as Debussy reads it and remembers it, behind `Accounts.quota`, `probe`, `history` and `sample`. No
+token is read and no endpoint is called: Claude Code itself reports the quota in the stream of every run (`rate_limit_event`).
 
-    quotas = Quotas(claude, sessions, runtime, clock=now)
+    quotas = Quotas(claude, sessions, runtime, ledger, clock=now)
     quotas.read()            Quota: the newest reading, a run's (kept by Session) or the probe's, and how the probe last went. Cheap:
                              the ledger and one small file
     quotas.probe(force)      when the reading is stale and the probe has not tried for a while (or `force`), the smallest run of
                              Claude Code reports the quota (it spends a little of it); then `read()`
+    quotas.sample()          the engine's pass: the newest reading kept in the ledger, one per slot of 5 minutes (the newest of the
+                             slot), those older than 31 days dropped
+    quotas.history(period)   QuotaHistory: what was kept over the period (24h, 7d, 30d), a series per window
 
 A probe's reading, and how it went, is kept in `<runtime>/quota.json`: the CLI and the gateway are two processes, and both see it."""
 
@@ -16,18 +19,22 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
+from debussy.account import model as d
 from debussy.account.claude import Claude
-from debussy.account.model import Quota, QuotaWindow, Reading, probe_due, quota_of
+from debussy.account.model import Quota, QuotaHistory, QuotaSampled, QuotaWindow, Reading, Sample, probe_due, quota_of
+from debussy.account.store import QuotaStore
 from debussy.kernel.errors import DomainError
+from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions, rate_windows_of
 
 FILE = "quota.json"
 
 
 class Quotas:
-    def __init__(self, claude: Claude, sessions: Sessions, runtime: Path, *, clock: Callable[[], str]):
+    def __init__(self, claude: Claude, sessions: Sessions, runtime: Path, ledger: Ledger, *, clock: Callable[[], str]):
         self._claude, self._sessions, self._runtime, self._clock = claude, sessions, runtime, clock
-        self._lock = threading.Lock()  # one probe at a time in this process
+        self._store, self._lock = QuotaStore(ledger), ledger.lock
+        self._probing = threading.Lock()  # one probe at a time in this process
 
     def read(self) -> Quota:
         kept = self._kept()
@@ -39,10 +46,34 @@ class Quotas:
         return quota_of([self._run_reading(), probed], at if isinstance(at, str) else None, str(kept.get("problem", "")), self._clock())
 
     def probe(self, force: bool = False) -> Quota:
-        with self._lock:
+        with self._probing:
             if force or probe_due(self.read(), self._clock()):
                 self._probe()
         return self.read()
+
+    def sample(self) -> QuotaSampled:
+        """The newest reading, kept when it is newer than the last kept; in the same slot of STEP seconds, it replaces that one. Most
+        passes find nothing newer: they read, and write nothing; the last kept is read again in the transaction that writes."""
+        r = self.read().reading
+        with self._lock:
+            last = self._store.last()
+        if r is None or (last is not None and r.seen_at <= last):
+            return QuotaSampled()
+        with self._lock, self._store.transaction():
+            last = self._store.last()
+            if last is not None and r.seen_at <= last:
+                return QuotaSampled()
+            if last is not None and d.slot(last) == d.slot(r.seen_at):
+                self._store.drop(last)
+            self._store.add(Sample(r.seen_at, w.kind, w.used, w.resets_at) for w in r.windows)
+            pruned = self._store.prune(d.before(self._clock(), d.KEEP_S))
+        return QuotaSampled(at=r.seen_at, pruned=pruned)
+
+    def history(self, period: str) -> QuotaHistory:
+        p, now = d.checked_period(period), self._clock()
+        with self._lock:
+            samples = self._store.since(d.before(now, d.SPAN_S[p]))
+        return d.history(samples, p, now)
 
     def _probe(self) -> None:
         kept, at = self._kept(), self._clock()

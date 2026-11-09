@@ -1,7 +1,7 @@
 """instance: the instance Debussy runs for (ADR 0015; `debussy.instance`). Not a brick: `show` and `init` open no ledger.
 
-debussy instance show [--json]   which Debussy runs, the instance (its id, name, version, `dev` for a dev instance, Product, folder,
-                                 icon), where its state is
+debussy instance show [--json]   which Debussy runs (its version; from a checkout, its commit), the instance (its id, name,
+                                 version, `dev` for a dev instance, Product, folder, icon), where its state is
 debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
     a new instance in D (default: here): its debussy.toml, a pyproject.toml that pins this Debussy (unless one is there): its
     published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, a dev instance
@@ -35,9 +35,9 @@ app = typer.Typer(help="The instance Debussy runs for: its definition (debussy.t
 def show(as_json: Json = False) -> None:
     """Which Debussy runs, for which instance, and where its state is."""
     s = wiring.settings()
-    a = about(s.instance)
+    a = about(s.instance, s.home)
     i = a.instance
-    lines = [f"debussy {a.debussy}"]
+    lines = [f"debussy {a.debussy}" + (f" (commit {a.commit})" if a.commit else "")]
     if i is None:
         lines.append("instance - (none: no debussy.toml from here up, and DEBUSSY_INSTANCE is not set)")
     else:

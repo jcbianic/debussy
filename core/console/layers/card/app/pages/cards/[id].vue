@@ -2,16 +2,16 @@
 // Orchestrator: a card with no board (a card is created and seen in its board: one that has a board is led to its page there). Its
 // dashboard (what is asked, its course on the words it went through, its journal) and, in the rail, its facts, its state, its sessions
 // and a way to archive it (or to unarchive it). It alone reads and acts (useCardPage); the components present.
-definePageMeta({ crumbs: [{ label: "Cartes", to: "/cards" }, { param: "id" }] });
+definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, journal, tab, setTab, focus, setFocus, texts } = page;
+const { data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write, journal, tab, setTab, focus, setFocus, texts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
 if (data.value?.card.board) await navigateTo(cardPath(data.value.card), { replace: true });
-useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debussy`) });
+useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
 </script>
 
 <template>
@@ -21,7 +21,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
       <BaseMeta class="num" data-test="card-meta">
         <span>n° {{ data.card.id }}</span>
         <span>sans board</span>
-        <span>créée par {{ data.card.requester }}</span>
+        <span>créée par {{ data.card.requester_name }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>
     </template>
@@ -37,8 +37,8 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
     />
     <template #rail>
       <CardRail
-        v-model:message="message" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value"
-        @state="setState" @archive="archive" @unarchive="unarchive" @tell="tell"
+        v-model:message="message" v-model:line="line" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value"
+        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @archive="archive" @unarchive="unarchive" @tell="tell" @write="write"
       />
     </template>
   </AppPage>

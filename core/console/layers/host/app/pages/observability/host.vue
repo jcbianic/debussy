@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Orchestrator: the Observabilité page's tab Machine, the machine Debussy runs on. Its measures now (read again every 10 s), its level, and their history over the chosen
 // period (read when the period changes, and every 5 min). It alone speaks to the brick's composables; the host/ components show.
-import { hostLevelWords, hostTone, hostWhen, type HostPeriod } from "../../utils/host";
+import { hostLevelWords, hostTone, type HostPeriod } from "../../utils/host";
 
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Machine" }], observability: { label: "Machine", order: 10 } });
-useHead({ title: "Machine · Observabilité · Debussy" });
+useHead({ title: "Machine · Observabilité" });
 const tabs = useObservabilityTabs();
 
 const period = ref<HostPeriod>("24h");
@@ -23,7 +23,7 @@ const { history } = past;
     <template v-else-if="host">
       <BaseMeta class="host-level">
         <BasePill :tone="hostTone(host.level)" data-test="host-level">{{ hostLevelWords(host.level) }}</BasePill>
-        <span>relevé le {{ hostWhen(host.at) }} (UTC)</span>
+        <span>relevé le {{ dayTime(host.at) }} (UTC)</span>
       </BaseMeta>
       <HostMeasures :host="host" />
       <HostChart v-if="history" v-model="period" :history="history" />

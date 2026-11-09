@@ -20,8 +20,16 @@ export type CardDecision = Schemas["DecisionView"];
 export type CardOption = Schemas["OptionView"];
 /** A decision taken on the card, and what telling its orchestrator came to. */
 export type CardDecided = Schemas["Decided"];
+/** A kind of line the card's journal takes, as its type declares it. */
+export type CardJournalKind = Schemas["JournalKindView"];
+/** A line the Director writes to the journal. */
+export type CardWrite = { kind: string; text: string };
+export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
 export type CardChoice = { decision: string; option: string; note: string };
+/** The list of every card, whatever its board: a tab of the Observabilité page. */
+export const CARDS_LIST = "/observability/cards";
+
 /** A decision the card awaits, since when, and the deposits it is taken on. */
 export type CardAwaited = Schemas["AwaitedView"];
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
@@ -72,7 +80,7 @@ export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
   return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
 }
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
-export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : "/cards");
+export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : CARDS_LIST);
 
 /** A card's page: in its board, or among the cards when it has none. */
 export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
@@ -102,19 +110,20 @@ export function cardJournalQuery(scope: CardJournalScope, who: CardJournalWho, l
 }
 
 /** A line in words, after who wrote it: « a passé la carte à Construction ». */
-export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<CardLine, "state_label">>): string {
+export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<CardLine, "state_label" | "label">>): string {
   if (l.kind === "created") return `a créé la carte « ${l.text} »`;
   if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
   if (l.kind === "artifact") return `a déposé « ${l.text} »`;
   if (l.kind === "decision") return `a décidé : ${l.text}`;
-  if (l.kind === "answer") return `a répondu : ${l.text}`;
-  return `a passé la carte à ${l.state_label || l.text}`;
+  if (l.kind === "reply") return `a répondu : ${l.text}`;
+  if (l.kind === "state") return `a passé la carte à ${l.state_label || l.text}`;
+  return `${l.label || l.kind} : ${l.text}`;   // a kind its card type declares, as it names it
 }
 
 const LINE_ICONS: Record<CardLine["kind"], string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
-  archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", answer: "i-lucide-message-circle-reply",
+  archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply",
 };
 /** A line's icon, by its kind. */
 export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";

@@ -4,6 +4,8 @@
 [board]
 name = "Auto-amélioration"
 description = "Une idée devient une PR fusionnée : cadrage, verdict du Directeur, construction, démo, validation, livraison."
+icon = "sparkles"
+color = "violet"
 
 [[states]]
 id = "framing"
@@ -52,23 +54,25 @@ id = "ship"
 label = "Livraison"
 states = ["landing", "delivered", "closed"]
 
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
 group = "Cadrage"
 
-[[artifacts]]
+[[types.artifacts]]
 id = "questions"
 label = "Questions"
 group = "Cadrage"
 form = "questionnaire"
 
-[[artifacts]]
+[[types.artifacts]]
 id = "demo"
 label = "La démo (GIF, captures)"
 group = "Revue"
 
-[[decisions]]
+[[types.decisions]]
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
@@ -79,7 +83,7 @@ options = [
   { id = "drop", label = "Abandonner", note = true },
 ]
 
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -89,7 +93,7 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
-[orchestrator]
+[types.orchestrator]
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
@@ -101,8 +105,8 @@ Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionné
    - « Réviser le cadrage » : lis sa note, réécris le cadrage, redépose-le ; la décision est de nouveau attendue.
    - « Abandonner » : passe la carte en `closed`.
 3. Construction. Travaille sur une branche du clone du board, nommée d'après la carte. Délègue ce qui peut l'être à des sessions
-   (`debussy session tell --create --name … "…"`) : elles t'appartiennent. Vérifie où elles en sont (`debussy session list`) avant
-   de conclure.
+   (`debussy session tell --create --name … "…"`) : elles t'appartiennent, et tu es réveillé chaque fois que l'une d'elles finit un
+   run, avec son résultat. Termine ton propre run en attendant : ne surveille pas.
 4. Démo. Montre le changement : un GIF ou des captures avant et après. Dépose chaque fichier (artefact `demo`) et passe la carte en
    `validation` ; le Directeur prend la « Validation ».
 5. Selon sa décision :

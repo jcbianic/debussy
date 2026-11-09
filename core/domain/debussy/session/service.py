@@ -4,14 +4,16 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   tell(req, caller)          one act: start, resume, queue or hold, as the session's state asks
   get(key, steps=, wait_s=)  a session: its runs, its messages, its latest steps; cheap, read again and again by the console
   trace(key)                 what its runs did, read from their streams and its folder: dearer, asked for when it is shown
-  list(status=, owner=, …)   the sessions, with the capacity (live runs, the cap, what waits)
+  list(status=, owner=, …)   a page of sessions for the console: with their count, the capacity and the summary
+  find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
+  capacity()                 the runs going, the cap, what waits, the pause
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
-  names(ids)                 the name of each session, by id: how a brick above shows a session among the parties it shows
+  names(ids)                 the names of these sessions, for a brick above that shows them as parties
   rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
-  sweep()                    the pass: settle runs whose process ended, deliver what waits
+  sweep()                    the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
 message is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a
@@ -28,6 +30,7 @@ and a verb called under it could not release it before its launch or its kill.""
 
 from __future__ import annotations
 
+import builtins
 import json
 import time
 from collections.abc import Callable, Iterable
@@ -227,7 +230,7 @@ class Sessions:
         session says how many sub-sessions it has: they are listed with `owner="session:<name>"`). By default the ones not archived; `archived=None` for all. `sort` orders
         by `started`, `cost`, `status` (what runs first) or `name`, descending unless `asc`. A page: `limit` sessions (0: all) after
         `offset` skipped some; `total` says how many match, whatever the page; `summary` is the state of all the sessions."""
-        paused = self._paused()
+        capacity = self.capacity()
         with self._lock:
             groups = d.STATUS_GROUPS
             if status and status not in d.SESSION_STATUSES and status not in groups:
@@ -250,7 +253,7 @@ class Sessions:
             at = self._clock()
             return Listing(
                 sessions=[SessionView.of(x) for x in found],
-                capacity=Capacity(running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=paused),
+                capacity=capacity,
                 total=self._store.counted(**narrowed),
                 summary=Summary(
                     statuses=self._store.by_status(),
@@ -258,6 +261,23 @@ class Sessions:
                     spent_week=self._store.spent(_before(at, 7)),
                 ),
             )
+
+    def find(self, *, owner: str = "", role: str = "", archived: bool | None = False, limit: int = 0) -> builtins.list[SessionView]:
+        """The sessions a brick above asks for, newest first: those `owner` names (`<kind>:<ref>`, `session:<name>`), in `role`, not
+        archived by default (`archived=None`: all), `limit` of them (0: all). The sessions alone: no count, no capacity, no summary,
+        which are the console's page (`list`)."""
+        if limit < 0:
+            raise invalid("PAGE", f"page invalide : limit compte des sessions, pas {limit}")
+        with self._lock:
+            narrowed = self._owner(owner) if owner else None
+            return [SessionView.of(x) for x in self._store.listed(owner=narrowed, role=role, archived=archived, limit=limit)]
+
+    def capacity(self) -> Capacity:
+        """The runs going on this host, the most that may, the messages that wait for a place, and the pause (PAUSE, read before the
+        lock: a file)."""
+        paused = self._paused()
+        with self._lock:
+            return Capacity(running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=paused)
 
     def rate_limits(self) -> RateLimits | None:
         """What the last run that read them saw of the account's rate limits; None when no run has. A read of the ledger: cheap."""
@@ -270,8 +290,8 @@ class Sessions:
         return RateLimits(seen_at=r.rate_limits_at, session=s.id, session_name=s.name, run=r.id, windows=windows)
 
     def names(self, ids: Iterable[str]) -> dict[str, str]:
-        """The name of each of these sessions (by id) that exists, the others left out: what a brick above passes to `shown` for a
-        session among its parties. A read of the ledger: cheap."""
+        """The name of each of these session ids, for a brick above that shows a party (`kernel.caller.shown`): a session is read by
+        its name, followed by its id. An id that answers to no session is left out (it is then shown as it is)."""
         with self._lock:
             return self._store.names(ids)
 
@@ -404,7 +424,19 @@ class Sessions:
             self._store.save_run(ended)
             self._refresh(r.session)
             self._store.log(Event(self._clock(), engine("sweep"), "settle", r.session, r.id, outcome=status))
+            self._tell_owner(ended)
         return 1
+
+    def _tell_owner(self, ended: Run) -> None:
+        """Inside the transaction that settles a run: the owner of a sub-session is told that one of its runs ended, so that a session
+        that delegated is woken to go on (the pass delivers it). Its sender is the sub-session: the end of its run is its last word, and
+        the message belongs to the link between them. A run stopped on purpose tells no one: who stopped it knows."""
+        s = self._store.session(ended.session)
+        if s is None or s.owner.kind != "session":
+            return
+        at = self._clock()
+        self._store.add_message(Message(s.owner.ref, at, d.ended_note(s.name, ended), by=Caller("session", s.id)))
+        self._store.log(Event(at, engine("sweep"), "tell", s.owner.ref, detail=f"fin du run {ended.n} de {s.name}"))
 
     def _need(self, key: str) -> SessionEntry:
         s = self._store.session(key)

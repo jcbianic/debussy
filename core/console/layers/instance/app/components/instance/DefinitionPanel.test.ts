@@ -5,7 +5,7 @@ import type { Instance } from "../../utils/instance.ts";
 import DefinitionPanel from "./DefinitionPanel.vue";
 
 const running: Instance = { folder: "/d", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", dev: false };
-const props = (o: Record<string, unknown> = {}) => ({ running, defined: running, changes: [], problem: "", busy: false, restarting: false, ...o });
+const props = (o: Record<string, unknown> = {}) => ({ running, defined: running, changes: [], problem: "", busy: false, restarting: false, sending: false, ...o });
 const changedValues = (findAll: (s: string) => Element[]) => findAll("dd[data-changed]").map((d) => d.textContent);
 
 test("as it runs: the file applied, nothing marked", async () => {
@@ -24,11 +24,27 @@ test("a changed file: its fields shown as they are now, those a restart would ch
   assert.deepEqual(changedValues(findAll), ["Démo II", "logo.svg"]);
 });
 
-test("a file that does not read: what runs is shown, and said", async () => {
+test("a file that does not read: what runs is shown, and said; no icon is written in it", async () => {
   const { find, findAll } = await mount(DefinitionPanel, props({ defined: null, problem: "BAD_INSTANCE: x" }));
   assert.equal(find("[data-test=definition-state]")!.textContent, "illisible");
   assert.equal(findAll("dd")[0]!.textContent, "Démo");
   assert.match(find(".instance-panel__hint")!.textContent!, /ne se lit pas/);
+  assert.ok((find("[data-test=instance-icon-change]") as HTMLButtonElement).disabled);
+});
+
+test("an image picked is emitted as the new icon, and the picker emptied for the next one", async () => {
+  const { find, emitted, set } = await mount(DefinitionPanel, props());
+  const input = find("[data-test=instance-icon-file]") as HTMLInputElement;
+  assert.match(input.accept, /image\/png/);
+  const image = new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" });
+  Object.defineProperty(input, "files", { value: [image], configurable: true });
+  input.dispatchEvent(new Event("change"));
+  assert.deepEqual(emitted.icon, [[image]]);
+  Object.defineProperty(input, "files", { value: [], configurable: true });
+  input.dispatchEvent(new Event("change"));   // nothing picked: nothing sent
+  assert.equal(emitted.icon!.length, 1);
+  await set({ sending: true });
+  assert.ok((find("[data-test=instance-icon-change]") as HTMLButtonElement).disabled);   // UButton's loading
 });
 
 test("the restart is confirmed, then asked", async () => {

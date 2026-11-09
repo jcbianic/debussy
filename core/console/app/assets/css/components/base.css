@@ -7,6 +7,7 @@
 /* BaseNotice: a boxed message (error, information). */
 .notice { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .notice[data-tone="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
+.notice[data-tone="warn"] { border-color: var(--sk-warn); color: var(--sk-warn); }
 
 /* BaseEmpty: nothing to show. */
 .empty { padding: 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
@@ -25,6 +26,22 @@
 .pill[data-tone="bad"] { color: var(--sk-bad); }
 .pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
 .pill[data-outline][data-tone="active"] { color: var(--sk-accent); }   /* without its fill, the accent is the ink, not its contrast */
+
+/* BaseMark: an icon on a tile, of its tint (`data-tint`, a colour of the skin's palette: --sk-tint-<colour>, --sk-tint-on drawn on it)
+   or of the neutral without one; `data-size` s, as big as an icon in a line, or l, beside a page's title. */
+.mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; background: var(--sk-sunk); color: var(--sk-ink2); vertical-align: middle; }
+.mark__icon { width: 12px; height: 12px; }
+.mark[data-size="l"] { width: 32px; height: 32px; margin-right: 12px; border-radius: max(5px, var(--sk-radius)); vertical-align: -5px; }
+.mark[data-size="l"] .mark__icon { width: 19px; height: 19px; }
+.mark[data-tint] { color: var(--sk-tint-on); }
+.mark[data-tint="red"] { background: var(--sk-tint-red); }
+.mark[data-tint="orange"] { background: var(--sk-tint-orange); }
+.mark[data-tint="yellow"] { background: var(--sk-tint-yellow); }
+.mark[data-tint="green"] { background: var(--sk-tint-green); }
+.mark[data-tint="teal"] { background: var(--sk-tint-teal); }
+.mark[data-tint="blue"] { background: var(--sk-tint-blue); }
+.mark[data-tint="violet"] { background: var(--sk-tint-violet); }
+.mark[data-tint="pink"] { background: var(--sk-tint-pink); }
 
 /* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }
@@ -113,6 +130,17 @@
 .gauge__center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .gauge__center b { font: 600 30px/1 var(--sk-font-display); }
 .gauge__center small { margin-top: 4px; font-size: 11.5px; color: var(--sk-ink2); }
+
+/* BaseLineChart: a history, a line per series in the hue its brick gives `--sk-series` (through `data-series`), its axis, its legend. */
+.line-chart { display: grid; gap: 10px; min-width: 0; }
+.line-chart__plot { display: block; width: 100%; height: 180px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.line-chart__grid { stroke: var(--sk-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.line-chart__line { fill: none; stroke: var(--sk-series); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.line-chart__dot { fill: var(--sk-series); }
+.line-chart__axis { display: flex; justify-content: space-between; color: var(--sk-ink3); font-size: 11.5px; }
+.line-chart__legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; color: var(--sk-ink2); font-size: 12.5px; }
+.line-chart__legend li[data-series] { display: inline-flex; align-items: center; gap: 6px; }
+.line-chart__legend li[data-series]::before { width: 14px; height: 3px; border-radius: 2px; background: var(--sk-series); content: ""; }
 
 /* BaseDiff: a diff, line by line, tinted by `data-kind`. */
 .diff { margin: 4px 0 8px; padding: 8px 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 11.5px; line-height: 1.5; overflow-x: auto; }

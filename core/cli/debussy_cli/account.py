@@ -1,15 +1,20 @@
-"""account: the Claude Code account Debussy's sessions run under (`debussy.account`). Not a brick: Claude Code keeps the account,
-these verbs ask it.
+"""account: the Account brick in the CLI, the Claude Code account Debussy's sessions run under (`debussy.account`): Claude Code
+keeps the account, these verbs ask it; Debussy keeps the quota's history.
 
 debussy account show [--json]   logged in or not, how, who, on which plan; 1 when Claude Code does not answer
-debussy account login [--console]
+debussy account login
     on a terminal: the address where to sign in, then the code that page gives (Enter alone when the browser of this machine has
-    finished the sign-in); `--console`: the Anthropic Console (billed by API usage) rather than a Claude subscription. 2 without a
-    terminal or for a code Claude Code refuses, 3 from a session
+    finished the sign-in). 2 without a terminal or for a code Claude Code refuses, 3 from a session
 debussy account logout          3 while a session runs, or from a session
+debussy account expect --email E | --none
+    the account this instance expects Claude Code to be logged in to (kept in the ledger): `show`, `quota` and the console warn
+    when it is logged in to another; `--none`: expect none. 2 for an email that is not one, or both or neither option; 3 from a
+    session
 debussy account quota [--fresh] [--json]
     the quota as Debussy last read it, a run's reading or the probe's, and its age; a stale one (30 min) is read again first by the
-    probe, a tiny run of Claude Code, at most once per 30 min; `--fresh`: the probe reads it now"""
+    probe, a tiny run of Claude Code, at most once per 30 min; `--fresh`: the probe reads it now
+debussy account quota-history [--period 24h|7d|30d] [--json]
+    the quota over the period, as the engine's pass kept it: a line per point of each window (`…` where it started again)"""
 
 from __future__ import annotations
 
@@ -17,12 +22,12 @@ from typing import Annotated
 
 import typer
 
-from debussy.account import Account, Quota
+from debussy.account import PERIODS, Account, Expected, Quota, QuotaHistory
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="The Claude Code account the sessions run under: see it, log in, log out.", no_args_is_help=True)
+app = typer.Typer(help="The Claude Code account the sessions run under: see it, log in, log out, expect one.", no_args_is_help=True)
 
 
 @app.command()
@@ -34,11 +39,7 @@ def show(as_json: Json = False) -> None:
 
 @app.command()
 @guarded
-def login(
-    console: Annotated[
-        bool, typer.Option("--console", help="The Anthropic Console (billed by API usage) rather than a Claude subscription.")
-    ] = False,
-) -> None:
+def login() -> None:
     """Log Claude Code in: the address where to sign in, then the code its page gives."""
     if not wiring.interactive():
         raise invalid(
@@ -46,7 +47,7 @@ def login(
         )
     d = wiring.debussy()
     caller = caller_of(d)
-    started = d.account.login("console" if console else "claudeai", caller)
+    started = d.account.login(caller)
     typer.echo(f"Sign in at this address:\n\n  {started.url}\n")
     code = typer.prompt("The code the page gives (Enter alone if the browser finished the sign-in)", default="", show_default=False)
     typer.echo(said(d.account.code(code, caller)))
@@ -62,12 +63,46 @@ def logout() -> None:
 
 @app.command()
 @guarded
+def expect(
+    email: Annotated[str | None, typer.Option("--email", help="The email of the account this instance expects.")] = None,
+    none: Annotated[bool, typer.Option("--none", help="Expect no account: no warning.")] = False,
+) -> None:
+    """Set the account this instance expects Claude Code to be logged in to: a warning when it is logged in to another."""
+    if (email is not None) == none:
+        raise invalid("EXPECT", "donnez --email ou --none, l'un des deux")
+    d = wiring.debussy()
+    typer.echo(said(d.account.expect(email or "", caller_of(d))))
+
+
+@app.command()
+@guarded
 def quota(
     fresh: Annotated[bool, typer.Option("--fresh", help="Have the probe read it now (it spends a little of the quota).")] = False,
     as_json: Json = False,
 ) -> None:
     """The account's quota: each window's share used and when it resets, and how old the reading is."""
     output(wiring.debussy().account.probe(force=fresh), as_json, quota_said)
+
+
+@app.command("quota-history")
+@guarded
+def quota_history(
+    period: Annotated[str, typer.Option(help=f"The period: {', '.join(PERIODS)}.")] = "24h",
+    as_json: Json = False,
+) -> None:
+    """The quota over the period, each window's share used: at most a point every 5 min (24h), 30 min (7d), an hour (30d), the
+    newest reading of each. `…`: the window started again since the point before."""
+    output(wiring.debussy().account.history(period), as_json, history_said)
+
+
+def history_said(h: QuotaHistory) -> str:
+    if not h.series:
+        return f"{h.period}: no reading kept yet"
+    step = f"{h.step // 60} min" if h.step < 3600 else "hour"
+    lines = [f"{h.period}: a point per {step} at most, since {h.since}"]
+    for s in h.series:
+        lines += [s.kind, *(f"{'…' if p.restarted else ' '} {p.at} {round(p.used * 100):>3}%" for p in s.points)]
+    return "\n".join(lines)
 
 
 def quota_said(q: Quota) -> str:
@@ -82,7 +117,7 @@ def quota_said(q: Quota) -> str:
         by = f"the session {r.session_name}" if r.source == "run" else "the probe"
         lines.append(f"read {r.seen_at} by {by}" + ("" if q.fresh else " (stale)"))
     lines += [f"probe failed {q.probed_at}: {q.problem}"] if q.problem else []
-    return "\n".join(lines)
+    return "\n".join([*lines, *expected_said(q.expected)])
 
 
 def said(a: Account) -> str:
@@ -97,4 +132,12 @@ def said(a: Account) -> str:
         ]
         lines += [f"expires {a.expires_at}"] if a.expires_at else []
     lines += [f"login under way {a.login.url}"] if a.login else []
-    return "\n".join(lines)
+    return "\n".join([*lines, *expected_said(a.expected)])
+
+
+def expected_said(e: Expected) -> list[str]:
+    if not e.email:
+        return []
+    if e.differs:
+        return [f"expected {e.email}, but Claude Code was seen logged in to {e.seen} ({e.seen_at})"]
+    return [f"expected {e.email}"]

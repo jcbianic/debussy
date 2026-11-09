@@ -30,8 +30,8 @@ export const AWAITED: CardAwaited = {
   options: [{ id: "ok", label: "Validé", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }],
 };
 export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
-  card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", board: "self", requester: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null },
-  journal: [], sessions: [], moves: [], orchestrator: null, artifacts: [], decisions: [], awaited: [AWAITED],
+  card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", board: "self", requester: "director", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work" },
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, writable: [], artifacts: [], decisions: [], awaited: [AWAITED],
   course: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }, { state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }],
   since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940,
   ...more,

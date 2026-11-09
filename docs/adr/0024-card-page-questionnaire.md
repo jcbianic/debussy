@@ -1,10 +1,10 @@
-# ADR 0022 — La page d'une carte : son parcours, ses artefacts par catégorie et par version, le questionnaire
+# ADR 0024 — La page d'une carte : son parcours, ses artefacts par catégorie et par version, le questionnaire
 
-**Statut** : proposé (2026-11-09). Vient du Directeur, devant la page de carte de la v5 : « je ne vois pas de navigation d'étape,
+**Statut** : accepté (2026-11-09, le Directeur : « ok on squash-merge »). Vient du Directeur, devant la page de carte de la v5 : « je ne vois pas de navigation d'étape,
 pas d'onglet pour naviguer entre les artefacts (regroupé par catégorie), je ne vois pas le footer de verdict, je ne vois pas non
 plus d'artefact de type questionnaire », après avoir choisi, sur un prototype, la variante « Tableau de bord » (le portage de la
-page de carte de la v4) et le fil comme seconde vue. Amende l'ADR 0021 (le board déclare la forme et la catégorie d'un type
-d'artefact ; la réponse rejoint le journal).
+page de carte de la v4) et le fil comme seconde vue. Amende l'ADR 0022 (un type d'artefact d'un type de carte déclare sa forme et
+sa catégorie ; `reply` rejoint les genres de ligne du core).
 
 ## Le contexte
 
@@ -16,7 +16,7 @@ se calcule dans la brique (ADR 0016).
 
 ## Les décisions
 
-**D1. Un type d'artefact déclare sa catégorie et sa forme.** `[[artifacts]]` prend deux clés facultatives : `group`, la catégorie
+**D1. Un type d'artefact déclare sa catégorie et sa forme.** `[[types.artifacts]]` (ADR 0022) prend deux clés facultatives : `group`, la catégorie
 sous laquelle la console range ses onglets (« Cadrage », « Revue » ; sans elle, aucune) ; `form`, `file` (par défaut : un fichier
 montré tel qu'il est) ou `questionnaire`. La catégorie ne veut rien dire pour la carte, comme une colonne.
 
@@ -26,8 +26,10 @@ et `why`. La carte le lit et le vérifie au dépôt (une erreur est refusée ave
 dépôt : la page les lit dans le registre, sans relire le fichier.
 
 **D3. Le Directeur répond question par question, et une réponse ne déplace rien.** `debussy card answer --id N --artifact L
---question Q [--option O] [--note …]` (la console : un bouton par option, une note) écrit une ligne `answer` au journal, signée, et
-la transmet à l'orchestrateur, comme une décision (ADR 0021, D7). La dernière réponse à une question compte. Une réponse n'ouvre
+--question Q [--option O] [--note …]` (`POST /cards/{id}/answers` ; la console : un bouton par option, une note) écrit une ligne
+`reply` au journal, signée, et la transmet à l'orchestrateur, comme une décision (ADR 0021, D7). `reply` est un genre du core : un type
+de carte ne peut pas le déclarer (ADR 0022, D4), et reste libre de déclarer ses propres genres, une question en texte libre par
+exemple. La dernière réponse à une question compte. Une réponse n'ouvre
 aucune condition : c'est un avis que l'orchestrateur lit, comme les questions de la v4 (« un go reste possible »). Une question qui
 gate un état reste une décision du board.
 
@@ -42,11 +44,12 @@ les décisions prises. La console ne fait que les dessiner.
 
 - **Une question comme décision dynamique** (une décision dont l'orchestrateur donne les options) : la décision reste ce que le board
   déclare et ce qui ouvre une condition ; la question est un avis, portée par un artefact.
+- **Le questionnaire comme genre de ligne déclaré** (ADR 0022) : une ligne n'a qu'un texte ; un questionnaire pose plusieurs questions,
+  chacune avec ses options et une recommandation, et la réponse doit dire laquelle.
 - **Des catégories tirées des colonnes** : une colonne range des états, pas des artefacts ; un cadrage peut servir à plusieurs états.
 - **Relire le fichier d'un questionnaire à chaque lecture de la carte** : la page relit la carte souvent ; ce qui touche un fichier est
   un verbe à part. Les questions sont lues une fois, au dépôt.
 
 ## Ce qui suit
 
-Le fil (le journal mêlé à la conversation de l'orchestrateur), seconde vue de la page ; les genres de ligne qu'un board déclare
-(#165) ; un artefact lien (une PR).
+Le fil (le journal mêlé à la conversation de l'orchestrateur), seconde vue de la page ; un artefact lien (une PR).
