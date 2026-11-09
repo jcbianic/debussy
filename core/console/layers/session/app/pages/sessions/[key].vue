@@ -12,7 +12,10 @@ const router = useRouter();
 const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix
 const tab = computed(() => sessionTab(route.query));
 const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
-const { ready, data, trace, error, now, draft, failure, busy, live, chat, send, stop, archive, annotate } = useSession(key);
+const { ready, data, trace, error, now, draft, live, chat, sending, stopping, archiving, annotating, send, stop, archive, annotate } = useSession(key);
+// The rail's acts are two (stop, archive): it shows whichever is going, or the one that failed.
+const railBusy = computed(() => stopping.busy.value || archiving.busy.value);
+const railFailure = computed(() => stopping.failure.value || archiving.failure.value);
 // The tree's width, measured: the sequence's columns narrow to it, and under BESIDE_MIN the panel becomes a bottom sheet.
 const treeEl = ref<HTMLElement | null>(null);
 const treeWidth = ref(0);
@@ -50,7 +53,7 @@ useHead({ title: computed(() => name.value) });
   <AppPage v-if="data && chat" rail-label="Session">
     <template #title>{{ data.session.name }}</template>
     <template #meta>
-      <SessionTitle :title="data.session.title" :busy="busy" :failure="failure" :max="limits?.session.title" @save="retitle" />
+      <SessionTitle :title="data.session.title" :busy="annotating.busy.value" :failure="annotating.failure.value" :max="limits?.session.title" @save="retitle" />
       <SessionMeta :session="data.session" />
     </template>
     <template #actions>
@@ -59,7 +62,7 @@ useHead({ title: computed(() => name.value) });
     </template>
     <SessionChat v-if="tab === 'chat'" :chat="chat" :now="now">
       <template #footer>
-        <SessionComposer v-model="draft" :live="live" :busy="busy" :failure="failure" @submit="send" />
+        <SessionComposer v-model="draft" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="send" />
       </template>
     </SessionChat>
     <div v-else-if="shown && layout" ref="treeEl" class="tree" :data-narrow="narrow || undefined" :data-open="sheet || undefined" data-test="tree">
@@ -68,7 +71,7 @@ useHead({ title: computed(() => name.value) });
     </div>
     <BaseEmpty v-else data-test="tree-empty">Pas encore de sous-session : l'arbre se dessine dès que cette session en lance une.</BaseEmpty>
     <template #rail>
-      <SessionRail :detail="data" :trace="trace" :chat="chat" :now="now" :busy="busy" @stop="stop" @archive="archive" />
+      <SessionRail :detail="data" :trace="trace" :chat="chat" :now="now" :busy="railBusy" :failure="railFailure" @stop="stop" @archive="archive" />
     </template>
   </AppPage>
   <AppPage v-else>

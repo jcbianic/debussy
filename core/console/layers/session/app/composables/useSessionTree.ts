@@ -3,10 +3,11 @@
 // before it is measured), narrows the columns so that the diagram fits beside the panel.
 export function useSessionTree(key: Ref<string>, now: Ref<number>, width: Ref<number>) {
   const api = useSessionsApi();
-  const asyncData = useAsyncData(() => `session-tree-${key.value}`, () => api.tree(key.value), { watch: [key] });
-  const { data: tree, refresh } = asyncData;
-  const running = computed(() => !!tree.value && tree.value.sessions.some((s) => isRunning(s.status)));
-  usePolling(() => (running.value ? refresh() : Promise.resolve()));
+  // Read again while a run of the tree goes.
+  const { ready, data: tree, refresh } = usePolledRead(() => `session-tree-${key.value}`, () => api.tree(key.value), {
+    watch: [key],
+    when: (t) => !!t && t.sessions.some((s) => isRunning(s.status)),
+  });
 
   const pairs = computed(() => (tree.value ? buildPairs(tree.value) : []));
   const layout = computed(() => (tree.value ? sequence(tree.value, pairs.value, now.value, sequenceWidth(width.value) || undefined) : null));
@@ -16,6 +17,5 @@ export function useSessionTree(key: Ref<string>, now: Ref<number>, width: Ref<nu
   const shown = computed(() => !!tree.value && tree.value.sessions.length > 1);
   const view = (index: number) => (tree.value ? pairView(tree.value, pairs.value, index, now.value) : null);
 
-  const ready = asyncData.then(() => undefined);
   return { ready, tree, refresh, pairs, layout, shown, narrow, view };
 }
