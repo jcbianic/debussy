@@ -1,8 +1,6 @@
 <script setup lang="ts">
 // The board in columns, as the brick gives them: each column carries its states, each state its cards, each card its moves, judged by its
-// board, and what it is doing (its activity, ADR 0023), drawn by BoardCard. A card is moved by dragging it onto another state, or through
-// its « déplacer vers » menu; a state the board refuses it is greyed out in the menu, and does not take it when it is dragged there: it
-// says why. The state a card is born in offers the `start` slot, where the page puts its way to create one. The cards whose
+// board, and what it is doing (its activity, ADR 0023), drawn by BoardCard. A card is moved by dragging it onto another state; a state the board refuses it does not take it, and says why. The state a card is born in offers the `start` slot, where the page puts its way to create one. The cards whose
 // state is not the board's are apart. A card is folded to a line when the page says so (`dense`, or one by one).
 import type { BoardColumn, BoardPlaced } from "../../utils/boards";
 
@@ -38,7 +36,7 @@ function drop(to: string) {
         <p v-if="refusal(s.state)" class="board-state__refused" data-test="board-state-refused">{{ refusal(s.state) }}</p>
         <BoardCard v-for="p in s.cards" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p)"
                    draggable="true" @dragstart="drag($event, p)" @dragend="dragged = null"
-                   @move="(card, to) => emit('move', card, to)" @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card)" />
+                   @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card)" />
         <p v-if="!s.cards.length" class="board-state__empty">—</p>
       </div>
     </section>
@@ -48,6 +46,6 @@ function drop(to: string) {
     <p>Ces cartes sont à un état que le board ne déclare pas (ou à aucun) : renvoyez-les vers celui de ses états que vous voulez.</p>
     <BoardCard v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || 'sans état'" stray :now="now" :busy="busy" :folded="isFolded(p)"
                draggable="true" @dragstart="drag($event, p)" @dragend="dragged = null"
-               @move="(card, to) => emit('move', card, to)" @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card)" />
+               @relaunch="(card) => emit('relaunch', card)" @fold="(card) => emit('fold', card)" />
   </section>
 </template>

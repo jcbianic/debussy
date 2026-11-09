@@ -130,12 +130,6 @@ export function boardIssueFacts(i: BoardIssue): string {
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
 
-/** Does the card have at least one move its board admits? */
-export const boardCanMove = (p: BoardPlaced): boolean => p.moves.some((m) => !m.refused);
-
-/** A move in the « déplacer vers » menu: its label, marked when the board refuses it. */
-export const boardMoveText = (m: BoardMove): string => (m.refused ? `${m.label} (refusé)` : m.label);
-
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, as the brick computed them. */
 export const boardAwaitedText = (p: Pick<BoardPlaced, "awaited">): string =>
   p.awaited.length ? `attend : ${p.awaited.map((x) => x.label).join(", ")}` : "";

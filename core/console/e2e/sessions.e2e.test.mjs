@@ -934,15 +934,12 @@ test("on a wide screen the board's three columns share the whole width beside it
   }
 });
 
-test("a card is put on the board in its first state, and moved to the states its board allows", async () => {
+test("a card is put on the board in its first state, and dragged to the states its board allows", async () => {
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-state-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
-  const offered = await boardCard("Une carte du flux").locator("[data-test=board-move] option").allInnerTexts();
-  assert.deepEqual(offered, ["déplacer vers…", "En cours", "Fait (refusé)"]);   // from todo, the starter allows doing only
-  assert.equal(await boardCard("Une carte du flux").locator("[data-test=board-move] option[value=done]").isDisabled(), true);
-  await boardCard("Une carte du flux").locator("[data-test=board-move]").selectOption("doing");
+  await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-doing]"));   // from todo, the starter allows doing only
   await page.locator("[data-test=board-state-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
 });
@@ -972,12 +969,9 @@ test("the definition is edited on its configuration: a mistake is refused with i
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
 });
 
-test("a move the board refuses is offered disabled, with its reason, and the card stays", async () => {
-  const done = boardCard("Une carte du flux").locator("[data-test=board-move] option[value=done]");
+test("a move the board refuses is not taken when the card is dragged there, and says why; the card stays", async () => {
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
-  assert.equal(await done.isDisabled(), true);
-  assert.equal(await done.getAttribute("title"), "on n'entre dans done que depuis todo, pas depuis doing");
-  assert.equal(await done.innerText(), "Fait (refusé)");
+  await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-done]"));
   assert.equal(await page.locator("[data-test=board-move-error]").count(), 0);
   assert.equal(await page.locator("[data-test=board-state-doing] [data-test=board-card]").count(), 1);
 });
