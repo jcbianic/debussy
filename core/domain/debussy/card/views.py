@@ -327,8 +327,8 @@ class PlacedCard(View):
     awaited: list[DecisionView] = []
 
 
-class CardLane(View):
-    """A state of the board and the cards at it, newest first."""
+class ColumnState(View):
+    """A state of the board, in its column, and the cards at it, newest first."""
 
     state: str
     label: str
@@ -339,8 +339,8 @@ class CardLane(View):
 class CardColumn(View):
     id: str
     label: str
-    lanes: list[CardLane]
-    count: int = 0  # the cards in its lanes
+    states: list[ColumnState]
+    count: int = 0  # the cards at its states
 
 
 class CardsOnBoard(View):

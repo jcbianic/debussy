@@ -14,10 +14,10 @@ const placed = (id: number, at: string, moves: BoardMove[], awaited: BoardPlaced
   activity: { ...quiet, ...activity }, moves, awaited,
 });
 const COLUMNS: BoardColumn[] = [
-  { id: "todo", label: "À faire", count: 1, lanes: [
+  { id: "todo", label: "À faire", count: 1, states: [
     { state: "todo", label: "À faire", start: true, cards: [placed(1, "todo", [move("doing"), move("review", "pas depuis todo")])] },
   ] },
-  { id: "work", label: "Travail", count: 1, lanes: [
+  { id: "work", label: "Travail", count: 1, states: [
     { state: "doing", label: "En cours", start: false, cards: [placed(2, "doing", [move("todo"), move("review")])] },
     { state: "review", label: "En revue", start: false, cards: [] },
   ] },
@@ -26,13 +26,13 @@ const props = (more = {}) => ({ columns: COLUMNS, strays: [], busy: false, ...mo
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 const fire = (el: Element, type: string) => el.dispatchEvent(new Event(type, { cancelable: true }));
 
-test("each column shows its count, and its lanes only when it has several or they are named apart", async () => {
+test("each column shows its count, and the heads of its states only when it has several or they are named apart", async () => {
   const { find } = await mount(Columns, props());
   assert.equal(text(find("[data-test=board-column-todo] header b")), "À faire");
   assert.equal(text(find("[data-test=board-column-work] header .num")), "1");
-  assert.equal(find("[data-test=board-lane-todo] .board-lane__head"), null);
-  assert.equal(text(find("[data-test=board-lane-doing] .board-lane__head")), "En cours");
-  assert.equal(text(find("[data-test=board-lane-review] .board-lane__empty")), "—");
+  assert.equal(find("[data-test=board-state-todo] .board-state__head"), null);
+  assert.equal(text(find("[data-test=board-state-doing] .board-state__head")), "En cours");
+  assert.equal(text(find("[data-test=board-state-review] .board-state__empty")), "—");
 });
 
 test("a card links to its page in its board, and offers every other state, a refused one off and marked, with its reason", async () => {
@@ -60,22 +60,22 @@ test("dropping a card on another state asks to move it; on its own state, or one
   const { find, findAll, emitted } = await mount(Columns, props());
   const [first, second] = findAll("[data-test=board-card]");
   fire(second!, "dragstart");
-  fire(find("[data-test=board-lane-doing]")!, "drop");
+  fire(find("[data-test=board-state-doing]")!, "drop");
   assert.equal(emitted.move, undefined);
   fire(second!, "dragstart");
-  fire(find("[data-test=board-lane-review]")!, "drop");
+  fire(find("[data-test=board-state-review]")!, "drop");
   assert.deepEqual(emitted.move, [[2, "review"]]);
   fire(first!, "dragstart");
-  fire(find("[data-test=board-lane-review]")!, "drop");
+  fire(find("[data-test=board-state-review]")!, "drop");
   assert.deepEqual(emitted.move, [[2, "review"]]);
 });
 
-test("while a card is dragged, a lane its board refuses says why", async () => {
+test("while a card is dragged, a state its board refuses says why", async () => {
   const { find, findAll, set } = await mount(Columns, props());
   fire(findAll("[data-test=board-card]")[0]!, "dragstart");
   await set({});
-  assert.equal(text(find("[data-test=board-lane-review] [data-test=board-lane-refused]")), "pas depuis todo");
-  assert.equal(find("[data-test=board-lane-doing] [data-test=board-lane-refused]"), null);
+  assert.equal(text(find("[data-test=board-state-review] [data-test=board-state-refused]")), "pas depuis todo");
+  assert.equal(find("[data-test=board-state-doing] [data-test=board-state-refused]"), null);
 });
 
 test("while the board is busy, and for a card its board lets go nowhere, the menu is off", async () => {
@@ -83,7 +83,7 @@ test("while the board is busy, and for a card its board lets go nowhere, the men
   assert.deepEqual(await menus(), [false, false]);
   assert.deepEqual(await menus({ busy: true }), [true, true]);
   const stuck = placed(1, "todo", [move("doing", "non"), move("review", "non")]);
-  assert.deepEqual(await menus({ columns: [{ ...COLUMNS[0]!, lanes: [{ ...COLUMNS[0]!.lanes[0]!, cards: [stuck] }] }] }), [true]);
+  assert.deepEqual(await menus({ columns: [{ ...COLUMNS[0]!, states: [{ ...COLUMNS[0]!.states[0]!, cards: [stuck] }] }] }), [true]);
 });
 
 test("cards at a state the board does not declare are set apart, with their state or none", async () => {
@@ -96,7 +96,7 @@ test("cards at a state the board does not declare are set apart, with their stat
 
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], by: "director", options: [{ id: "ok", label: "Validé", green: true, note: false }] };
-  const columns: BoardColumn[] = [{ id: "review", label: "En revue", count: 2, lanes: [
+  const columns: BoardColumn[] = [{ id: "review", label: "En revue", count: 2, states: [
     { state: "review", label: "En revue", start: true, cards: [placed(1, "review", [], [validation], { word: "awaits" }), placed(2, "review", [])] },
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
@@ -105,7 +105,7 @@ test("a card shows what it awaits, as its board names it, and nothing when it aw
 
 test("each card is drawn as it is doing, and its relaunch is the page's to do", async () => {
   const failed = placed(2, "doing", [move("todo")], [], { word: "failed", orchestrator: "id-2", orchestrator_name: "card-2" });
-  const columns: BoardColumn[] = [{ ...COLUMNS[1]!, lanes: [{ ...COLUMNS[1]!.lanes[0]!, cards: [failed] }] }];
+  const columns: BoardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, cards: [failed] }] }];
   const { find, emitted } = await mount(Columns, props({ columns }));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "failed");
   (find("[data-test=board-relaunch]") as HTMLButtonElement).click();
@@ -123,17 +123,17 @@ test("the cards are folded to a line when the page says so, all at once or one b
   assert.deepEqual(emitted.fold, [[1]]);
 });
 
-test("the way to create a card is offered in the lane of the start state only", async () => {
+test("the way to create a card is offered at the start state only", async () => {
   const wrapper = defineComponent({ render: () => h(Columns, props(), { start: () => h("button", { "data-test": "new" }, "Nouvelle carte") }) });
   const { findAll, find } = await mount(wrapper);
   assert.equal(findAll("[data-test=new]").length, 1);
-  assert.ok(find("[data-test=board-lane-todo] [data-test=new]"));
+  assert.ok(find("[data-test=board-state-todo] [data-test=new]"));
 });
 
 test("it follows the start mark onto another column", async () => {
-  const moved = COLUMNS.map((c) => ({ ...c, lanes: c.lanes.map((l) => ({ ...l, start: l.state === "review" })) }));
+  const moved = COLUMNS.map((c) => ({ ...c, states: c.states.map((s) => ({ ...s, start: s.state === "review" })) }));
   const wrapper = defineComponent({ render: () => h(Columns, props({ columns: moved }), { start: () => h("button", { "data-test": "new" }) }) });
   const { find } = await mount(wrapper);
-  assert.ok(find("[data-test=board-column-work] [data-test=board-lane-review] [data-test=new]"));
-  assert.equal(find("[data-test=board-lane-todo] [data-test=new]"), null);
+  assert.ok(find("[data-test=board-column-work] [data-test=board-state-review] [data-test=new]"));
+  assert.equal(find("[data-test=board-state-todo] [data-test=new]"), null);
 });

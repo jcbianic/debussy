@@ -66,10 +66,10 @@ from debussy.card.views import (
     CardActivity,
     CardColumn,
     CardDetail,
-    CardLane,
     CardListing,
     CardsOnBoard,
     CardView,
+    ColumnState,
     Decide,
     Decided,
     DepositCount,
@@ -386,7 +386,7 @@ class Cards:
             CardColumn(
                 id=col.id,
                 label=col.label,
-                lanes=[CardLane(state=s, label=states[s].label, start=states[s].start, cards=at.get(s, [])) for s in col.states],
+                states=[ColumnState(state=s, label=states[s].label, start=states[s].start, cards=at.get(s, [])) for s in col.states],
                 count=sum(len(at.get(s, [])) for s in col.states),
             )
             for col in b.columns
