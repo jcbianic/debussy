@@ -276,14 +276,22 @@ The ordered, append-only list of what happened to a card, each line typed and si
 card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, state,
 archived, unarchived, artifact, decision, reply, progress), written by its verbs, and those its card type declares (a phase, a question…),
 written through one verb, by the authors the type allows (ADR 0022, 0023, 0025). A kind may **answer** another (`answers`): a line of the
-kind it answers waits, among what waits for whoever may answer it, until a line answering it names it (ADR 0024). A lane has a journal
-of the same shape, its kinds declared by its lane type.
+kind it answers is a **waiting line**, until a line of a kind that answers it names it by its place in the journal (ADR 0024). A lane has
+a journal of the same shape, its kinds declared by its lane type.
 A card's journal keeps, on each line, the state the card was at once it was written, and is also read wider, its lines always in
 the journal's order: a **board's** is the lines of its cards (archived ones too), a **state's** the lines written while a card was at
 that state of the board, the **instance's** every card's line. A board has lines of its own too (ADR 0017, A11), the only memory
 its agents share (ADR 0028): it registered, each definition adopted (the states it gained and lost), each message told to its master,
 and the **notes** its master or the Director write in it.
 _Avoid_: Log, history, card log
+
+**Waiting line**:
+A line of a card's journal of a kind another kind answers (`answers`), until a line of the kind that answers it names it by its place
+(`to`; one answer to a line). The card says the lines that wait: the one the Director may answer, by the `by` of the answering kind,
+counts among what the card awaits from him and makes its activity *awaits*; one that only a session may answer does not. The core knows
+only this form, never what a line asks, and a line opens no condition. It is not a questionnaire's question, which an answer of the
+core's kind `reply` settles, an avis (ADR 0025). French: *ligne qui attend*.
+_Avoid_: Question (what a type may call its kind), pending, open (said of a questionnaire's questions)
 
 **State**:
 The one word a card is at, which the core stores without understanding it. Which states exist and what it takes to enter one are the
@@ -375,8 +383,9 @@ the card is; the last one is what is shown of a card at work. French: *avancemen
 _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
-What a card is doing now, in one word the core computes from its state, the decisions it awaits and its agents' sessions: *done*,
-*awaits* (the Director), *failed*, *running*, *queued* (a gate holds its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+What a card is doing now, in one word the core computes from its state, what it awaits (the decisions the Director alone takes, the
+waiting lines he may answer) and its agents' sessions: *done*, *awaits* (the Director), *failed*, *running*, *queued* (a gate holds
+its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 

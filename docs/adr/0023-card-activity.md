@@ -106,6 +106,6 @@ Une heure, jamais une durée : la console calcule « 12 min » à l'affichage.
 ## Ce qui suit
 
 Une question de l'orchestrateur au Directeur, genre qu'un type peut déclarer (ADR 0022), ne rend pas encore la carte `awaits` : à
-son premier besoin, le type dira quels genres attendent une réponse. Puis l'artefact-lien
+son premier besoin, le type dira quels genres attendent une réponse (livré : ADR 0024, D13, `answers`). Puis l'artefact-lien
 (la PR), un retard pour d'autres activités ou par décision, à leur premier besoin ; dans la console, la tuile `BoardCard` qui dessine
 tout cela, et les états de fin repliés aux plus récentes.
