@@ -27,6 +27,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V4,  # 9. runs.rate_limits and rate_limits_at: what a run saw of the account's rate limits
     card.SCHEMA_V3,  # 10. card_journal.data: a deposit's type and file, a decision's option and note
     account.SCHEMA_V1,  # 11. quota_samples: the quota's history
+    card.SCHEMA_V4,  # 12. cards.type: a card's type on its board
 )
 
 

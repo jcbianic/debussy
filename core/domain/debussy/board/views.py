@@ -111,6 +111,38 @@ class OrchestratorView(View):
     instructions: str = ""
 
 
+class JournalKindView(View):
+    """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either)."""
+
+    id: str
+    label: str
+    by: str = ""
+
+
+class CardTypeView(View):
+    """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal) and
+    the orchestrator it is given (None: none)."""
+
+    id: str
+    label: str
+    artifacts: list[ArtifactTypeView] = []
+    decisions: list[DecisionView] = []
+    journal: list[JournalKindView] = []
+    orchestrator: OrchestratorView | None = None
+
+    @classmethod
+    def of(cls, t: d.CardType) -> CardTypeView:
+        o = t.orchestrator
+        return cls(
+            id=t.id,
+            label=t.label,
+            artifacts=[ArtifactTypeView(id=a.id, label=a.label) for a in t.artifacts],
+            decisions=[DecisionView.of(y) for y in t.decisions],
+            journal=[JournalKindView(id=k.id, label=k.label, by=k.by) for k in t.journal],
+            orchestrator=OrchestratorView(model=o.model, instructions=o.instructions) if o else None,
+        )
+
+
 class Allowed(View):
     """A decision a card may be given, as its board names it: the decision and the option, their labels, whether the option is green."""
 
@@ -142,9 +174,7 @@ class BoardView(View):
     start: str
     states: list[StateView]
     columns: list[ColumnView]
-    artifacts: list[ArtifactTypeView] = []
-    decisions: list[DecisionView] = []
-    orchestrator: OrchestratorView | None = None  # None: its cards are given none
+    types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     master: MasterView = MasterView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
@@ -161,9 +191,7 @@ class BoardView(View):
             start=x.start,
             states=[StateView.of(s, x) for s in x.states],
             columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
-            artifacts=[ArtifactTypeView(id=a.id, label=a.label) for a in x.artifacts],
-            decisions=[DecisionView.of(y) for y in x.decisions],
-            orchestrator=OrchestratorView(model=x.orchestrator.model, instructions=x.orchestrator.instructions) if x.orchestrator else None,
+            types=[CardTypeView.of(y) for y in x.types],
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
             repository=x.repository or product,
             product=not x.repository and bool(product),

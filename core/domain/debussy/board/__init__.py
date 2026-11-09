@@ -1,6 +1,6 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
-may enter each and what it takes (its conditions), its columns, its types of artifact, its decisions, the orchestrator each of its
-cards is given, the repository its cards move forward (the instance's Product by default), and its
+may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
+kinds, an orchestrator), the repository its cards move forward (the instance's Product by default), and its
 master, the session it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `model`'s): a session writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, and the path designated for its **clone**, a git clone of its repository on
@@ -19,8 +19,9 @@ another brick, an extension):
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
     boards.view("livraison"); boards.first("livraison"); boards.admit("livraison", Facts(state="todo"), "doing")    # what the Card brick asks
     boards.moves("livraison", facts)             # each other state, and why the card may not enter it now (empty: it may)
-    boards.artifact("livraison", "diff"); boards.allow("livraison", facts, "framing", "go", "", director=True)
-    boards.awaited("livraison", facts); boards.orchestration("livraison")    # the decisions a card awaits; what its orchestrator is given
+    boards.card_type("livraison", "idea"); boards.artifact("livraison", facts, "diff")    # a card type; a type of artifact of the card's
+    boards.allow("livraison", facts, "framing", "go", "", director=True); boards.write("livraison", facts, "question", "session")
+    boards.awaited("livraison", facts); boards.orchestration("livraison", "idea")    # the decisions a card awaits; its orchestrator
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
@@ -34,7 +35,7 @@ clones.py (its clone, a git clone of its repository), service.py (`Boards`), vie
 from __future__ import annotations
 
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.model import AUTHOR_ROLE, MASTER_ROLE, ORCHESTRATOR_ROLE, Facts, checked_id, checked_state
+from debussy.board.model import AUTHOR_ROLE, CORE_KINDS, MASTER_ROLE, ORCHESTRATOR_ROLE, Facts, checked_id, checked_state
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2
 from debussy.board.views import (
@@ -44,12 +45,14 @@ from debussy.board.views import (
     BoardLimits,
     BoardListing,
     BoardView,
+    CardTypeView,
     Checked,
     CloneView,
     ColumnView,
     DecisionView,
     Designate,
     FileView,
+    JournalKindView,
     MasterView,
     MoveView,
     NewBoard,
@@ -85,6 +88,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Boards:
 
 __all__ = [
     "AUTHOR_ROLE",
+    "CORE_KINDS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
@@ -97,6 +101,7 @@ __all__ = [
     "BoardListing",
     "BoardView",
     "Boards",
+    "CardTypeView",
     "Checked",
     "CloneView",
     "ColumnView",
@@ -104,6 +109,7 @@ __all__ = [
     "Designate",
     "Facts",
     "FileView",
+    "JournalKindView",
     "MasterView",
     "MoveView",
     "NewBoard",

@@ -3,7 +3,7 @@
 // board's columns, each with its moves (the board's other states, and why the board refuses some), which the brick computes by the very
 // rule that judges the move; the console greys out a refused move and says why.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { NavItem } from "~/utils/nav";
+import type { NavItem, PipelineSegment } from "~/utils/nav";
 
 
 export type BoardState = Schemas["StateView"];
@@ -57,9 +57,21 @@ export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComp
 /** A card's page on its board: a card is created and seen there. */
 export const boardCardPath = (board: string, card: number) => `${boardPath(board)}/cards/${card}`;
 
-/** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id). */
-export const boardNavItems = (boards: readonly BoardView[]): NavItem[] =>
-  boards.map((b) => ({ id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban", hint: `board ${b.id}` }));
+/** A board's cards by state, in the order of its columns: a segment per state it declares, empty ones included (the board decides which
+ * states exist; the console only counts). `progress` is the state's place along the flow, 0 for the first, 100 for the last. */
+export function boardPipeline(cards: BoardCards): PipelineSegment[] {
+  const lanes = cards.columns.flatMap((c) => c.lanes);
+  return lanes.map((l, i) => ({ id: l.state, label: l.label, n: l.cards.length, progress: lanes.length > 1 ? Math.round((i / (lanes.length - 1)) * 100) : 0 }));
+}
+
+/** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id). A board whose
+ * cards are read (`cards`, by board id) shows how many, and how they are spread. */
+export const boardNavItems = (boards: readonly BoardView[], cards: Readonly<Record<string, BoardCards>> = {}): NavItem[] =>
+  boards.map((b) => {
+    const read = cards[b.id];
+    return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban",
+      hint: read ? `${read.total} carte(s)` : `board ${b.id}`, ...(read && { pipeline: boardPipeline(read) }) };
+  });
 
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
 export interface NewBoardCard { title: string; brief: string }

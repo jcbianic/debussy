@@ -6,21 +6,22 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from debussy.board import DecisionView, MoveView
-from debussy.card.model import CardEntry, Entry, EntryKind
+from debussy.board import CardTypeView, DecisionView, JournalKindView, MoveView
+from debussy.card.model import CardEntry, Entry
 from debussy.kernel.caller import key
 from debussy.kernel.views import View
 from debussy.session import SessionView
 
 
 class NewCard(BaseModel):
-    """What a card is created with. Its board is fixed then, and a card on a board is born in its first state; on no board, its state
-    may be given (a word), or left for later."""
+    """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
+    no board, its state may be given (a word), or left for later, and it has no type."""
 
     title: str = Field(min_length=1)
     brief: str = ""  # what is asked, in free text
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
+    type: str = ""  # its card type, one its board declares; default: the board's first
 
 
 class CardView(View):
@@ -33,6 +34,7 @@ class CardView(View):
     updated_at: str
     requester: str = "director"
     archived_at: str | None = None  # set: archived, out of the default lists and off its board; its journal says by whom and why
+    type: str = ""  # its card type on its board; empty on no board
 
     @classmethod
     def of(cls, c: CardEntry) -> CardView:
@@ -46,19 +48,38 @@ class CardView(View):
             updated_at=c.updated_at,
             requester=key(c.requester),
             archived_at=c.archived_at,
+            type=c.type,
         )
 
 
 class EntryView(View):
+    """A line of the journal; `label`: a kind the card's type declares, as it names it (empty for the core's kinds)."""
+
     id: int | None
     at: str
     actor: str
-    kind: EntryKind
+    kind: str
     text: str = ""
+    label: str = ""
 
     @classmethod
-    def of(cls, e: Entry) -> EntryView:
-        return cls(id=e.id, at=e.at, actor=key(e.actor), kind=e.kind, text=e.text)
+    def of(cls, e: Entry, label: str = "") -> EntryView:
+        return cls(id=e.id, at=e.at, actor=key(e.actor), kind=e.kind, text=e.text, label=label)
+
+
+class Write(BaseModel):
+    """A line written to a card's journal: a kind its type declares, and its text."""
+
+    kind: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+
+
+class Written(View):
+    """A line written, and what telling the card's orchestrator came to (as for a decision, `Decided`)."""
+
+    entry: EntryView
+    told: str = ""
+    why: str = ""
 
 
 class Decide(BaseModel):
@@ -138,6 +159,8 @@ class CardDetail(View):
     journal: list[EntryView]
     sessions: list[SessionView]
     orchestrator: SessionView | None = None
+    type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
+    writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
