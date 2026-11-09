@@ -81,15 +81,15 @@ def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):
 def test_init_ledger_creates_then_finds_it_up_to_date_and_keeps_its_sessions(tmp_path):
     s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
     first = build.init_ledger(s)
-    assert (first.what, first.version, first.path) == ("créé", len(MIGRATIONS), s.ledger) and s.ledger.exists()
+    assert (first.what, first.version, first.path) == ("created", len(MIGRATIONS), s.ledger) and s.ledger.exists()
     build.build(s).sessions.tell(Tell(name="alpha", text="x", start=Start()))
-    assert build.init_ledger(s).what == "à jour"
+    assert build.init_ledger(s).what == "up to date"
     assert [x.name for x in build.build(s).sessions.list().sessions] == ["alpha"]
 
 
 def test_ledger_says_what_a_migration_did():
     L = build.LedgerState
-    assert (L(Path("l"), 3, 1).what, L(Path("l"), 3, 3).what, L(Path("l"), 3, 0).what) == ("migré v1 -> v3", "à jour", "créé")
+    assert (L(Path("l"), 3, 1).what, L(Path("l"), 3, 3).what, L(Path("l"), 3, 0).what) == ("migrated v1 -> v3", "up to date", "created")
 
 
 def test_every_brick_lives_in_the_one_ledger():
