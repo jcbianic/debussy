@@ -4,7 +4,7 @@ gateway serves them as JSON, the console mirrors them (`core/console/layers/boar
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -30,6 +30,26 @@ class NewBoard(BaseModel):
     clone: str = ""  # an absolute path; default: Debussy clones the repository in the instance's runtime (<runtime>/clones/<id>)
 
 
+class GroupIssues(BaseModel):
+    """An issue group of a board, set: its id (a word), its label (default: the id), and its filters: the issues' state (open, closed,
+    all), whom they are assigned to (a GitHub login, @me by default; empty: anyone), their milestone (its title; empty: any)."""
+
+    id: str = Field(min_length=1)
+    label: str = ""
+    state: str = "open"
+    assignee: str = "@me"
+    milestone: str = ""
+
+
+class NewType(BaseModel):
+    """A card type the Director asks of a board: its id (a word), its label, and in free text what it is for (its path, when to choose
+    it). The board's master writes it in the board's file from that."""
+
+    id: str = Field(min_length=1)
+    label: str = ""  # default: the id
+    brief: str = ""
+
+
 class Designate(BaseModel):
     """The path designated for a board's clone, absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
 
@@ -42,7 +62,8 @@ class StateView(View):
     start: bool = False  # where a card of the board is born
     sources: list[str] | None = None  # `from`: the states a card may come from; None: any
     when: str = ""  # what it takes to enter, in words; empty: nothing
-    end: bool = False  # an end state: a card there is done
+    end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
+    fold: bool = False  # the console shows its cards folded to a line by default
 
     @classmethod
     def of(cls, s: d.State, x: d.Cycle) -> StateView:
@@ -52,7 +73,8 @@ class StateView(View):
             start=s.id == x.start,
             sources=list(s.sources) if s.sources is not None else None,
             when=" et ".join(x.describe(c) for c in s.when),
-            end=s.end,
+            end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
+            fold=s.fold,
         )
 
 
@@ -61,6 +83,15 @@ class MoveView(View):
     board judges it once (`model.admit`); the card carries it, the console draws a refused move disabled with its reason."""
 
     state: str
+    label: str
+    refused: str = ""
+
+
+class RetypeView(View):
+    """A type a card may be given on its board, and why its board refuses it now (`refused`, in words; empty: admitted), judged once
+    (`model.Cycle.retype`); the console offers a refused one disabled, with its reason."""
+
+    type: str
     label: str
     refused: str = ""
 
@@ -149,27 +180,97 @@ class JournalKindView(View):
 
 
 class CardTypeView(View):
-    """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal) and
-    the orchestrator it is given (None: none)."""
+    """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal), the
+    orchestrator it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
+    gives some of them in place of the board's."""
 
     id: str
     label: str
+    states: list[str] = []
+    birth: str = ""
+    sources: dict[str, list[str]] = {}
     artifacts: list[ArtifactTypeView] = []
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
     orchestrator: OrchestratorView | None = None
 
     @classmethod
-    def of(cls, t: d.CardType) -> CardTypeView:
+    def of(cls, t: d.CardType, x: d.Cycle) -> CardTypeView:
         o = t.orchestrator
         return cls(
             id=t.id,
             label=t.label,
+            states=list(t.states) or [s.id for s in x.states],
+            birth=x.birth(t),
+            sources={s: list(w) for s, w in t.sources},
             artifacts=[ArtifactTypeView.of(a) for a in t.artifacts],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
             orchestrator=OrchestratorView(model=o.model, instructions=o.instructions) if o else None,
         )
+
+
+class IssueGroupView(View):
+    """An issue group of the board, as the ledger keeps it: its filters (`state`: open, closed, all; `assignee`: a login or @me, empty:
+    anyone; `milestone`: a title, empty: any), and those filters in words (`criteria`), computed once, here."""
+
+    id: str
+    label: str
+    state: str = "open"
+    assignee: str = ""
+    milestone: str = ""
+    criteria: str = ""
+
+    @classmethod
+    def of(cls, g: d.IssueGroup) -> IssueGroupView:
+        return cls(id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, criteria=d.criteria(g))
+
+
+class IssueGroups(View):
+    """A board's issue groups, in the order they were first set (the first is the default), once one was set or removed."""
+
+    board: str
+    groups: list[IssueGroupView]
+
+
+class IssueView(View):
+    """An issue of the board's repository as GitHub told it when it was read: `ref` (`owner/name#12`) is what a card armed from it
+    keeps."""
+
+    ref: str
+    number: int
+    title: str
+    url: str = ""
+    body: str = ""
+    state: str = "open"
+    assignees: list[str] = []
+    milestone: str = ""
+    labels: list[str] = []
+    updated_at: str = ""
+
+    @classmethod
+    def of(cls, repository: str, i: d.Issue) -> IssueView:
+        return cls(
+            ref=d.issue_ref(repository, i.number),
+            number=i.number,
+            title=i.title,
+            url=i.url,
+            body=i.body,
+            state=i.state,
+            assignees=list(i.assignees),
+            milestone=i.milestone,
+            labels=list(i.labels),
+            updated_at=i.updated_at,
+        )
+
+
+class IssueListing(View):
+    """The issues of one of the board's groups, read on GitHub now, in the board's repository, the newest first."""
+
+    board: str
+    group: IssueGroupView
+    repository: str
+    issues: list[IssueView]
 
 
 class Allowed(View):
@@ -206,6 +307,7 @@ class BoardView(View):
     states: list[StateView]
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
+    issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
     master: MasterView = MasterView()
     activity: ActivityView = ActivityView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
@@ -230,8 +332,11 @@ class BoardView(View):
         )
 
     @classmethod
-    def of(cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "") -> BoardView:
-        """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's."""
+    def of(
+        cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "", groups: Sequence[d.IssueGroup] = ()
+    ) -> BoardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
+        groups, which the ledger keeps."""
         return cls(
             id=b.id,
             name=x.name,
@@ -243,7 +348,8 @@ class BoardView(View):
             start=x.cards.start,
             states=[StateView.of(s, x.cards) for s in x.cards.states],
             columns=[ColumnView.of(c) for c in x.columns],
-            types=[CardTypeView.of(y) for y in x.cards.types],
+            types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
+            issues=[IssueGroupView.of(g) for g in groups],
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
             activity=ActivityView.of(x.activity),
             repository=x.repository or product,
@@ -273,8 +379,8 @@ class FileView(View):
 
 
 class BoardDetail(View):
-    """A board, the text of its active definition, its clone, and the sessions it owns (newest first, archived ones too), its master
-    among them. Its file is no part of it (`Boards.file`): the console polls it."""
+    """A board, the text of its active definition, its clone, and the sessions of its agents (newest first, archived ones too, with
+    those it owns directly), its master's current session among them. Its file is no part of it (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
@@ -292,11 +398,11 @@ class Unloaded(View):
 
 
 class Pending(View):
-    """A board being created: the session writing its file (role `board-author`), until the pass registers it."""
+    """A board being created: the agent writing its file (role `board-author`), until the pass registers it."""
 
     id: str
-    session: str  # the author session's id, what its page's link follows
-    session_name: str  # its name, for a person
+    session: str  # the author's current session's id, what its page's link follows ("" while it has none)
+    session_name: str  # its name, for a person (the author's own while it has none)
     status: str
 
 

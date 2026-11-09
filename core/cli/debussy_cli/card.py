@@ -2,18 +2,24 @@
 
     debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--json]
         a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`
+    debussy card issues --board B [--group G] [--json]
+        the issues of one of the board's groups (default: its first), read on GitHub now, each with the card armed from it
+    debussy card arm --board B --issue N [--group G] [--type T] [--json]
+        a card armed from the issue N of one of the board's groups: its title and text the issue's, which it keeps
     debussy card show --id N [--json]
         a card: its board, state, what it is doing now (its activity, its last progress), brief, where it may go, the decisions it
-        awaits, its artifacts and decisions, its journal, and the sessions it owns (its orchestrator among them)
+        awaits, its artifacts and decisions, its journal, and its agents' sessions (its orchestrator's among them)
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
+    debussy card type --id N --to T [--json]
+        the card's type becomes T, one its board declares whose path holds the card's state (exit 3 otherwise); the journal says so
     debussy card archive --id N [--reason R] [--json]
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
-    debussy card artifact --id N --type T --file F [--json]
+    debussy card artifact --id N --type T --file F [--file F2 …] [--json]
         the file F deposited on the card as an artifact of type T (its board declares it): kept by Debussy, written in the journal
     debussy card decide --id N --decision D --option O [--note TEXT] [--json]
         a decision its board declares taken on the card; told to its orchestrator
@@ -22,15 +28,15 @@
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--json]
         an answer to a question of the questionnaire deposited at line L of its journal; told to its orchestrator, it moves nothing
     debussy card tell --id N TEXT… | --prompt-file F [--json]
-        a message to its orchestrator (the first one starts it, if it has none)
+        a message to its orchestrator (the first one makes it born, if it has none)
     debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
         a journal, its last lines oldest first: a card's, a board's, one of its states' (written while a card was at S), or every card's
     debussy card relaunch --id N [--json]
-        its orchestrator asked where the card is, then to go on (started if it has none)
+        its orchestrator asked where the card is, then to go on (born if it has none)
     debussy card progress --id N TEXT… [--json]
         where the card is, in a few words on one line: a line of its journal, the last one shown with its activity
 
-A card is its number (`--id 12`); the sessions it owns are those told with `--owner card:12`."""
+A card is its number (`--id 12`); its orchestrator is an agent it owns (`debussy agent list --owner card:12`)."""
 
 from __future__ import annotations
 
@@ -42,6 +48,9 @@ import typer
 from debussy.card import (
     Answer,
     Answered,
+    Arm,
+    ArmableIssue,
+    ArmableIssues,
     CardActivity,
     CardDetail,
     CardListing,
@@ -59,8 +68,8 @@ from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
     help=(
-        "Cards: create one, read, list, change its state, archive, unarchive, deposit an artifact, take a decision, answer a question,"
-        " write to its journal, tell or relaunch its orchestrator, say where it is, read a journal."
+        "Cards: create one or arm one from an issue, read, list, change its state, archive, unarchive, deposit an artifact, take a"
+        " decision, answer a question, write to its journal, tell or relaunch its orchestrator, say where it is, read a journal."
     ),
     no_args_is_help=True,
 )
@@ -98,10 +107,48 @@ def create(
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"created {c.id} « {c.title} »")
 
 
+Board = Annotated[str, typer.Option("--board", help="The board, by id.")]
+Group = Annotated[str, typer.Option("--group", help="One of the board's issue groups (default: its first).")]
+
+
+@app.command()
+@guarded
+def issues(board: Board = "", group: Group = "", as_json: Json = False) -> None:
+    """The issues of one of a board's groups, read on GitHub now, each with the card armed from it (a card may be armed from the others)."""
+    if not board:
+        raise invalid("BOARD", "give --board")
+
+    def row(a: ArmableIssue) -> str:
+        card = f"card {a.card}" if a.card else "-"
+        labels = f"  [{', '.join(a.issue.labels)}]" if a.issue.labels else ""
+        return f"#{a.issue.number:<5} {card:<10} {a.issue.title}{labels}"
+
+    def text(x: ArmableIssues) -> str:
+        head = f"group {x.group.id} « {x.group.label} » of {x.repository}: {x.group.criteria}"
+        return "\n".join([head, *(row(a) for a in x.issues), f"-- {len(x.issues)} issue(s)"])
+
+    output(wiring.debussy().cards.armable(board, group), as_json, text)
+
+
+@app.command()
+@guarded
+def arm(
+    board: Board = "",
+    issue: Annotated[int, typer.Option("--issue", help="The issue's number in the board's repository.")] = 0,
+    group: Group = "",
+    type: Annotated[str, typer.Option("--type", help="Its card type, one its board declares (default: the board's first).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Arm a card from an issue of one of its board's groups: its title and text become the card's, which keeps the issue."""
+    req = Arm.model_validate({"board": board, "group": group, "issue": issue, "type": type})
+    debussy = wiring.debussy()
+    output(debussy.cards.arm(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.issue}")
+
+
 @app.command()
 @guarded
 def show(id: Id = "", as_json: Json = False) -> None:
-    """A card: its board, state, brief, journal, the sessions it owns, and on a board where it may move (and why not)."""
+    """A card: its board, state, brief, journal, its agents' sessions, and on a board where it may move (and why not)."""
 
     def text(d: CardDetail) -> str:
         c = d.card
@@ -111,9 +158,16 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"board {c.board or '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
             *activity_lines(d.activity),
         ]
+        if c.issue:
+            lines.append(f"armed from {c.issue}  {c.issue_url}")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
+        if d.outcome:
+            lines.append(f"finished: {d.outcome}")
+        if d.stray:
+            lines.append("stray: off its type's path; its board's master puts it back")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
+        lines += [f"may not become {t.type}: {t.refused}" if t.refused else f"may become {t.type}" for t in d.retypes]
         lines.append("course " + "  ".join(f"{s.state}{'*' if s.status == 'current' else ''} {len(s.visits)}x" for s in d.course))
         for x in d.awaited:
             options = ", ".join(f"{o.id} ({o.label})" + (" with a note" if o.note else "") for o in x.options)
@@ -169,6 +223,16 @@ def state(id: Id = "", to: Annotated[str, typer.Option("--to", help="The new sta
     output(debussy.cards.set_state(_needed(id), to, caller_of(debussy)), as_json, lambda c: f"state {c.id} {c.state}")
 
 
+@app.command("type")
+@guarded
+def type_(
+    id: Id = "", to: Annotated[str, typer.Option("--to", help="The new type, one of its board's.")] = "", as_json: Json = False
+) -> None:
+    """Change a card's type: one of its board's whose path holds its state; the journal says who and when."""
+    debussy = wiring.debussy()
+    output(debussy.cards.set_type(_needed(id), to, caller_of(debussy)), as_json, lambda c: f"type {c.id} {c.type}")
+
+
 @app.command()
 @guarded
 def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
@@ -190,18 +254,17 @@ def unarchive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for th
 def artifact(
     id: Id = "",
     type: Annotated[str, typer.Option("--type", help="Its type, which the card's board declares.")] = "",
-    file: Annotated[Path | None, typer.Option("--file", help="The file to deposit (Debussy keeps a copy).")] = None,
+    file: Annotated[
+        list[Path] | None, typer.Option("--file", help="The file to deposit (Debussy keeps a copy); repeat it: the files make one version.")
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """Deposit a file on a card, as an artifact of a type its board declares."""
-    if not type or file is None:
+    """Deposit files on a card, as one version of an artifact type its board declares."""
+    if not type or not file:
         raise invalid("ARTIFACT", "give --type and --file")
     debussy = wiring.debussy()
-    output(
-        debussy.cards.deposit(_needed(id), type, file, caller_of(debussy)),
-        as_json,
-        lambda a: f"deposited {a.id} {a.type} « {a.name} »",
-    )
+    for a in debussy.cards.deposit_set(_needed(id), type, file, caller_of(debussy)):
+        output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
 
 
 @app.command()
@@ -278,7 +341,7 @@ def tell(
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Say something to the card's orchestrator; when it has none, the message starts it."""
+    """Say something to the card's orchestrator; when it has none, the message makes it born, an agent the card owns."""
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.cards.tell(_needed(id), body, caller_of(debussy))

@@ -197,7 +197,7 @@ export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null
   return prev && prev.phase !== "back" ? { ...prev, phase: "back" } : prev;
 }
 
-/** The Raccourcis page: the console's commands, their keys, and the instance's choice, edited (ADR 0028). */
+/** The Raccourcis page: the console's commands, their keys, and the instance's choice, edited (ADR 0031). */
 export const SHORTCUTS_PAGE = { to: "/instance/shortcuts", label: "Raccourcis clavier", icon: "i-lucide-keyboard" } as const satisfies Destination;
 
 /** The Raccourcis page's own command: save what its fields say (⌘S, even in a field). */

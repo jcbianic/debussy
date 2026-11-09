@@ -28,9 +28,11 @@ defineEmits<{ save: []; reset: [] }>();
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
-                              end = true   (un état de fin : une carte qui y est a fini)
+                              end = "success" ou "failure"   (un état de fin : une carte y a fini, et comment)
+                              fold = true   (ses cartes s'affichent repliées sur une ligne par défaut)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
-[[types]]                     id, label                   (les types de carte ; sans : un seul, qui ne porte rien)
+[[types]]                     id, label, states = ["…"]   (les types de carte et leur chemin ; sans type : aucune carte)
+                              from = { état = ["…"] }   (remplace celui du board, pour ses cartes)
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session"
@@ -38,8 +40,8 @@ defineEmits<{ save: []; reset: [] }>();
 [master]                      model, instructions         (la session qui veille sur le board)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
 
-Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte
-hors du board peut aller à n'importe lequel de ses états.</pre>
+Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte ne
+passe que par le chemin de son type ; hors de son chemin, elle peut aller n'importe où sur lui.</pre>
     </details>
   </section>
 </template>

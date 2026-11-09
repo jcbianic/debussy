@@ -4,13 +4,18 @@ GET    /cards?board=&state=&q=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
                                                  newest first (limit: 50, at most 200), and how many match
 POST   /cards                                   {title, brief?, board?, state?}  create (201)
+POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
+                                                 (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
                                                  why refused
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
                                                  a journal, its last lines oldest first (limit: 100): a card's, a board's, one of its states'
                                                  (board and state), or every card's; actor: only the lines that party wrote
+GET    /cards/board/{board}/issues?group=       the issues of one of its groups, read on GitHub now (a read of its own, never polled),
+                                                 each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
+POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
@@ -33,6 +38,8 @@ from debussy.build import Debussy
 from debussy.card import (
     Answer,
     Answered,
+    Arm,
+    ArmableIssues,
     CardDetail,
     CardListing,
     CardsOnBoard,
@@ -79,6 +86,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def create_card(body: NewCard) -> CardView:
         return bricks().cards.create(body, DIRECTOR)
 
+    @r.post("/arm", response_model=CardView, status_code=201)
+    def arm_card(body: Arm) -> CardView:
+        return bricks().cards.arm(body, DIRECTOR)
+
     @r.get("/board/{board}", response_model=CardsOnBoard)
     def cards_on_board(board: str) -> CardsOnBoard:
         return bricks().cards.on_board(board)
@@ -87,6 +98,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def card_journal(card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100) -> JournalPage:
         return bricks().cards.journal(card=card, board=board, state=state, actor=actor, before=before, limit=limit)
 
+    @r.get("/board/{board}/issues", response_model=ArmableIssues)
+    def armable_issues(board: str, group: str = "") -> ArmableIssues:
+        return bricks().cards.armable(board, group)
+
     @r.get("/{id}", response_model=CardDetail)
     def get_card(id: str) -> CardDetail:
         return bricks().cards.get(id)
@@ -94,6 +109,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/state", response_model=CardView)
     def set_card_state(id: str, body: To) -> CardView:
         return bricks().cards.set_state(id, body.to, DIRECTOR)
+
+    @r.post("/{id}/type", response_model=CardView)
+    def set_card_type(id: str, body: To) -> CardView:
+        return bricks().cards.set_type(id, body.to, DIRECTOR)
 
     @r.post("/{id}/archive", response_model=CardView)
     def archive_card(id: str, body: CardWhy | None = None) -> CardView:

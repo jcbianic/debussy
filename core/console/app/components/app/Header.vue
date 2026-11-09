@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The header stuck at the top: the drawer's button at narrow width, the breadcrumbs (the crumbs the page declared), the palette's button
-// with its shortcut (`paletteKeys`, as the keymap binds it: ADR 0028), the tools on the right (slot `tools`), and at the far right the
+// with its shortcut (`paletteKeys`, as the keymap binds it: ADR 0031), the tools on the right (slot `tools`), and at the far right the
 // panel's button when the page has a rail folded into a panel (`aside`). Presenter: it knows nothing of the pages or the bricks.
 defineProps<{ crumbs: Crumb[]; narrow: boolean; open: boolean; aside: boolean; asideOpen: boolean; paletteKeys?: string[] }>();
 defineEmits<{ open: []; aside: []; palette: [] }>();

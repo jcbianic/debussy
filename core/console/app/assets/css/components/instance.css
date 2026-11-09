@@ -99,7 +99,7 @@
 .instance-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .instance-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* The Raccourcis page (ADR 0028): a section per kind of command, a row each: what it is, the keys that act, the instance's field, its two
+/* The Raccourcis page (ADR 0031): a section per kind of command, a row each: what it is, the keys that act, the instance's field, its two
    gestures (none, its own). */
 .shortcuts { display: grid; gap: 24px; }
 .shortcuts__title { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--sk-ink2); text-transform: uppercase; letter-spacing: .04em; }

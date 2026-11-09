@@ -1,0 +1,110 @@
+"""model: the words and the pure rules of the Agent brick. Nothing here touches a file, a process or the ledger.
+
+An **agent** is a role held for an owner, played by sessions (ADR 0028). Its **owner** is who it works for, given at its birth and never
+changed: the Director, another agent (it is then a **sub-agent**), or something of a brick above, which Agent keeps as an opaque
+`<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `agent:<id>`; the one it holds in its role
+(`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
+when all its sessions are."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Protocol
+
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import invalid, not_found, refused
+
+KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
+NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # a session's: the agent's current session bears its name
+NOT_OWNERS = ("engine", "session", "external")  # a caller; one of an agent's own sessions; a session outside Debussy's model
+
+
+@dataclass(frozen=True)
+class Owner:
+    """Who an agent works for: the Director (`ref` empty), an agent (`ref` its id), or something of a brick above, as it was given."""
+
+    kind: str = "director"
+    ref: str = ""
+
+
+def parse_owner(text: str) -> Owner:
+    """`director`, `agent:<id>`, or `<kind>:<ref>` of a brick above (`ticket:12`)."""
+    kind, _, ref = text.strip().partition(":")
+    if KIND.fullmatch(kind) is None or kind in NOT_OWNERS or (kind == "director") != (ref == ""):
+        raise invalid("OWNER", f"owner invalide {text!r} : director, agent:<id> ou <kind>:<ref> d'une autre brique")
+    return Owner(kind, ref)
+
+
+def checked_role(role: str) -> str:
+    if KIND.fullmatch(role) is None:
+        raise invalid("ROLE", f"rôle invalide {role!r} : un mot en minuscules (lead)")
+    return role
+
+
+@dataclass(frozen=True)
+class AgentEntry:
+    """An agent as the ledger holds it: what it was born with. Its sessions say the rest (`Listed`)."""
+
+    name: str
+    born_at: str
+    role: str
+    owner: Owner = Owner()
+    requester: Caller = DIRECTOR
+    title: str = ""
+    model: str = ""
+    effort: str = ""
+    cwd: str = ""
+    brief: str = ""  # what its first session is told before the first message: its instructions, what it works for
+    id: int | None = None  # the ledger's, None before it is added
+
+
+@dataclass(frozen=True)
+class Listed:
+    """An agent as a read shows it: what it was born with, and what its sessions say of it."""
+
+    entry: AgentEntry
+    sessions: int = 0
+    live: int = 0  # its sessions not archived
+    cost_usd: float = 0.0
+    owner_name: str = ""  # an agent owner's name
+
+    @property
+    def archived(self) -> bool:
+        return self.sessions > 0 and self.live == 0
+
+
+def target(name: str, found: Listed | None, role: str, owner: Owner | None) -> Listed | None:
+    """The agent a `tell` speaks to: `found` (by name or key), or None for an agent to be born. Without a birth (`owner` None) the agent
+    must exist, archived or not (a message wakes it). With one, the agent of that name not archived is told if it holds that role for
+    that owner, and refused if it holds another; an archived one frees its name, as a session does."""
+    if owner is None:
+        if not name:
+            raise invalid("NAME", "donnez le nom d'un agent, ou de quoi le faire naître")
+        if found is None:
+            raise not_found("UNKNOWN", f"pas d'agent {name!r}")
+        return found
+    if found is not None and not found.archived and found.entry.name == name:
+        if (found.entry.role, found.entry.owner) != (role, owner):
+            raise refused("EXISTS", f"l'agent {name!r} existe déjà, pour un autre rôle ou un autre owner")
+        return found
+    if name and NAME.fullmatch(name) is None:
+        raise invalid("NAME", f"nom invalide {name!r} : minuscules, chiffres, . _ - (64 au plus)")
+    return None
+
+
+class Played(Protocol):
+    """A session as an agent's pick reads it: its role, whether it is archived."""
+
+    @property
+    def role(self) -> str: ...
+    @property
+    def archived(self) -> bool: ...
+
+
+def held[S: Played](sessions: Sequence[S], role: str) -> S | None:
+    """An agent's current session among its sessions read newest first: the pick `Sessions.held` makes (the one in its role not
+    archived, else the newest archived), for a page that has already read them."""
+    mine = [s for s in sessions if s.role == role]
+    return next((s for s in mine if not s.archived), mine[0] if mine else None)

@@ -8,7 +8,7 @@ definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { param: "i
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write, journal, tab, setTab, focus, setFocus, texts } = page;
+const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write, journal, tab, setTab, focus, setFocus, texts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -24,6 +24,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
         <span>n° {{ data.card.id }}</span>
         <span>board {{ data.card.board }}</span>
         <span v-if="data.type" data-test="card-type">{{ data.type.label }}</span>
+        <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">issue {{ data.card.issue }}</a>
         <span>créée par {{ data.card.requester_name }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>
@@ -41,7 +42,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     <template #rail>
       <CardRail
         v-model:message="message" v-model:line="line" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value"
-        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @archive="archive" @unarchive="unarchive" @tell="tell" @write="write"
+        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @tell="tell" @write="write"
       />
     </template>
   </AppPage>

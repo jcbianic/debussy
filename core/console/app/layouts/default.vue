@@ -3,7 +3,7 @@
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below when it has one (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
 // own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance. And the keyboard
-// (ADR 0028): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
+// (ADR 0031): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
 const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useObservabilityNav()];
@@ -20,7 +20,9 @@ const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
-const { quota } = useAccountQuota({ look: true });   // the header's card: the account's quota, read again by the probe when it is stale
+const { quota, reload: reloadQuota } = useAccountQuota({ look: true });
+const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });   // read when the quota's popover opens
+const leave = () => logout().then(() => reloadQuota());   // the header's card: the account's quota, read again by the probe when it is stale
 // The header's pill, on every page: which Debussy runs and whether it lags (the gateway checks on its own), its check and its update;
 // and whom the console runs for: the brand, the tab's title and its favicon are the instance's (Debussy's when it runs bare).
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
@@ -66,7 +68,7 @@ const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
                  :palette-keys="commandKbds(bound, 'palette')" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools>
           <HostCard :host="host ?? null" />
-          <AccountQuotaCard :quota="quota" />
+          <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
           <InstanceUpdatePill :about="about ?? null" :update="update" :now="now" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" />
         </template>

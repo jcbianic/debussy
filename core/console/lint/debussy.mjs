@@ -5,7 +5,7 @@
 //   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
 //   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
-//   - the keyboard is one keymap, bound by the layout (ADR 0028): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
+//   - the keyboard is one keymap, bound by the layout (ADR 0031): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
 // The bricks are read from layers/: a new layer is covered without touching this file.
 import { readdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
@@ -26,9 +26,9 @@ const EFFECT_CALL = `CallExpression[callee.name=/^(${EFFECTS.map((e) => e.replac
 const PRESENT = "a component presents: props in, events out; the page orchestrates (reads, acts, navigation)";
 const SHELL = "the shell names no brick: only app/layouts/default.vue composes their entries";
 
-/** The keyboard is one keymap, which the layout binds (ADR 0028): a brick declares its commands, it binds no key of its own. */
+/** The keyboard is one keymap, which the layout binds (ADR 0031): a brick declares its commands, it binds no key of its own. */
 export const keymapSyntax = [{ selector: "CallExpression[callee.name='defineShortcuts']",
-  message: "the keyboard is one keymap, bound by the layout (ADR 0028): declare a command (definePageMeta({ commands }) and useCommands, or NavItem.keys), bind no key" }];
+  message: "the keyboard is one keymap, bound by the layout (ADR 0031): declare a command (definePageMeta({ commands }) and useCommands, or NavItem.keys), bind no key" }];
 
 export const presenterSyntax = [
   { selector: EFFECT_CALL, message: PRESENT },

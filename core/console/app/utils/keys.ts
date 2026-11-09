@@ -1,4 +1,4 @@
-// The console's keyboard (ADR 0028), without Vue or Nuxt: its commands, the keys bound to each (its own, or those the instance chooses in
+// The console's keyboard (ADR 0031), without Vue or Nuxt: its commands, the keys bound to each (its own, or those the instance chooses in
 // its debussy.toml, `[shortcuts]`, read and normalized by the domain at each ask), and what Nuxt UI's defineShortcuts and UKbd read. One
 // keymap for the whole console: the layout resolves it and binds it once (useKeymap); the palette lists it, the Raccourcis page lists
 // every command of every page (`keyCatalogue`). Tested by `pnpm test`.

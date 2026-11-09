@@ -1,19 +1,20 @@
 """upkeep: the instance kept from the console (ADR 0015), behind `Keeper.state`, `start` and `restart`. It acts on the instance through
-the Session brick's interface and the instance's state, and owns no table.
+the Agent and Session bricks' interfaces and the instance's state, and owns no table.
 
 Three acts, one read:
 
-    upkeep = Upkeep(sessions, definition, runtime, paused=settings.paused)
+    upkeep = Upkeep(sessions, agents, definition, runtime, paused=settings.paused)
     upkeep.state()              UpkeepState: the instance's sessions (newest first), the definition as its `debussy.toml` says it now
                                 (`defined`, or `problem` when it does not read), whether it differs from the one Debussy runs with
                                 (`changed`) and in which fields (`changes`), where the restart and update cycle is (`phase`, cycle.py),
                                 and whether Debussy is paused (`paused`). `Keeper.state` adds the
                                 Product's last check and what waits for the Director (`attention`)
     upkeep.start(text, caller, subject=, topic=)
-                                a new session of the instance: in its folder, role `instance`, owned by the Director, its first message the
-                                brief (`brief`: what the instance is made of, what to set up, how to restart), then its subject when it
-                                has one (its shortcuts: shortcuts.py), then the text, which may be empty. One conversation per subject:
-                                the Director then speaks to it on its session page
+                                a new subject: a sub-agent of the instance's master (ADR 0028), role `instance`, in its folder, its first
+                                session told the brief (`brief`: what the instance is made of, what to set up, how to restart), then what
+                                the subject is about when the caller says it (its shortcuts: shortcuts.py), followed by the text, which may
+                                be empty. One agent per subject: the Director then speaks to it on its session page. The master,
+                                `instance:<id>` its owner, is born with the first subject, with no session of its own yet
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
                                 definition again: asked through the cycle (cycle.py), which `debussy start` watches. Refused to a
                                 session other than the instance's; invalid while the definition does not read (the restart would
@@ -24,7 +25,7 @@ Three acts, one read:
 
 How the cycle goes, and the files it is made of, is cycle.py's.
 
-The instance's sessions are the sessions not archived whose role is `instance`: the right to restart goes with the role. They may edit
+The instance's sessions are the sessions not archived whose role is `instance`, its subjects': the right to restart goes with the role. They may edit
 the instance's repository (the instance "may edit itself", docs/GLOSSARY.md), never its state, which changes only through Debussy."""
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from pathlib import Path
 
 from pydantic import Field
 
+from debussy.agent import Agents, AgentTell, Birth
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck
@@ -43,10 +45,10 @@ from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title
 from debussy.kernel.views import View
-from debussy.session import Sessions, SessionView, Start, Tell, Told
+from debussy.session import Sessions, SessionView, Told
 
-ROLE = "instance"
-NAME = "instance"  # the name its session is given, when no other session holds it
+ROLE = "instance"  # a subject's: a sub-agent of the instance's master
+MASTER = "instance-master"  # the role of the instance's master, and its name
 SHOWN = 50  # the instance's sessions a state lists, newest first
 
 
@@ -100,13 +102,14 @@ class Upkeep:
     def __init__(
         self,
         sessions: Sessions,
+        agents: Agents,
         instance: Instance | None,
         runtime: Path,
         *,
         clock: Callable[[], str] = now,
         paused: Callable[[], bool] = lambda: False,
     ):
-        self._sessions, self._instance, self._runtime, self._paused = sessions, instance, runtime, paused
+        self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, agents, instance, runtime, paused
         self._cycle = Cycle(runtime, clock=clock)
 
     def state(self) -> UpkeepState:
@@ -124,17 +127,14 @@ class Upkeep:
         return st.model_copy(update={"defined": defined, "changed": defined != self._instance, "changes": changes(self._instance, defined)})
 
     def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "") -> Told:
-        """A new session of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
+        """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
         `topic`, its title when the text says none."""
         i, text = self._need(), text.strip()
-        first = "\n\n---\n\n".join(part for part in (brief(i, self._runtime), subject, text) if part)
-        start = Start(cwd=str(i.folder), role=ROLE, title=title(i, text, topic), owner="director")
-        try:
-            return self._sessions.tell(Tell(name=NAME, text=first, start=start), caller)
-        except DomainError as e:  # EXISTS: a session not archived holds the name, the brick names the new one
-            if e.code != "EXISTS":
-                raise
-        return self._sessions.tell(Tell(text=first, start=start), caller)
+        master = Birth(role=MASTER, owner=f"instance:{i.id}", title=clipped_title(f"Master de l'instance {i.name}"), cwd=str(i.folder))
+        owner = self._agents.birth(MASTER, master, caller).key
+        told = "\n\n---\n\n".join(part for part in (brief(i, self._runtime), subject) if part)
+        born = Birth(role=ROLE, owner=owner, title=title(i, text, topic), cwd=str(i.folder), brief=told)
+        return self._agents.tell(AgentTell(text=text, birth=born), caller)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         i = self._need()

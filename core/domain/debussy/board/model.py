@@ -26,16 +26,19 @@ whose grammar is this module's:
 
     [[states]]
     id = "done"
-    end = true                          # optional: an end state: a card there is done, whatever its sessions do (none, one or several)
+    end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
+    fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
     label = "Travail"
     states = ["doing", "review"]
 
-    [[types]]                           # optional: the board's card types; a card has one, the first by default (none declared: one
-    id = "idea"                         # implicit type `card`, which carries nothing)
+    [[types]]                           # the board's card types (none: the board takes no card); a card has one, the first by default,
+    id = "idea"                         # which framing may change while the card's state is on the new type's path
     label = "Idée"                      # optional (default: the id)
+    states = ["todo", "review", "done"] # optional: its path, the states its cards go through, in the board's order (default: all)
+    from = { done = ["review"] }        # optional: replaces the board's `from` for these states, for its cards
 
     [[types.artifacts]]                 # optional: the types of artifact a card of this type may carry (files deposited on it)
     id = "diff"
@@ -72,21 +75,28 @@ whose grammar is this module's:
                                         # and its orchestrator failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
-Every key is known: an unknown one is a mistake, refused. A card at a state the board does not declare (a **stray**, after the
-board was edited) may move to any state of its board, whatever its `from`; once there, the board's `from` holds again.
+Every key is known: an unknown one is a mistake, refused. A card goes only through its type's path: it is born at the board's first
+state if that is on its path, at its path's first otherwise, and enters a state from where its type, or else the board (kept to the
+path), allows. A path follows the board's order and is reached whole from its birth. A card at a state off its type's path, or that the
+board does not declare (a **stray**, after the board was edited or its type changed), may move to any state of its path, whatever its
+`from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
+alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
 
 A condition (`when`) is one of two forms, naming what at least one card type declares, and concerning only the cards whose type
 declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
 `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after the last deposit of
 each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator reads it and
-moves the card (ADR 0021, 0022)."""
+moves the card (ADR 0021, 0022).
+
+A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
+the board's repository on GitHub by their filters (`IssueGroup`, checked by `checked_group`); a card is **armed** from one of them."""
 
 from __future__ import annotations
 
 import json
 import re
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -94,6 +104,8 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 ID_MAX = 40
 ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # a board: its file's name, `board:<id>` as an owner
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")  # a board's repository, owner/name (like the instance's Product)
+LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's assignee: a GitHub login, or the one gh runs as
+ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}  # an issue group's state, in words
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LABEL_MAX = 60
 MASTER_ROLE = "board-master"
@@ -103,6 +115,7 @@ DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Directo
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
 CORE_KINDS = (
     "created",
+    "type",
     "state",
     "archived",
     "unarchived",
@@ -115,6 +128,7 @@ AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board pu
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 
 FORMS = ("file", "questionnaire")  # an artifact type's `form`
+OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
 # skin of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
@@ -171,7 +185,8 @@ class State:
     label: str
     sources: tuple[str, ...] | None = None  # `from`: the states a card may come from; None: any
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
-    end: bool = False  # an end state: a card there is done
+    end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
+    fold: bool = False  # the console shows its cards folded to a line by default
 
 
 @dataclass(frozen=True)
@@ -230,7 +245,8 @@ class JournalKind:
 
 @dataclass(frozen=True)
 class CardType:
-    """What a card of this type carries: its types of artifact, its decisions, the kinds of line of its journal, its orchestrator."""
+    """What a card of this type carries (its types of artifact, its decisions, the kinds of line of its journal, its orchestrator) and
+    where it goes: its path among the board's states, in their order, and the `from` it gives some of them in place of the board's."""
 
     id: str
     label: str
@@ -238,6 +254,8 @@ class CardType:
     decisions: tuple[Decision, ...] = ()
     journal: tuple[JournalKind, ...] = ()
     orchestrator: Orchestrator | None = None  # None: its cards are given none
+    states: tuple[str, ...] = ()  # its path; empty: every state (a card off its type, moved by the board alone)
+    sources: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (state, from) its own; the others keep the board's, kept to its path
 
     def artifact(self, id: str) -> ArtifactType | None:
         return next((a for a in self.artifacts if a.id == id), None)
@@ -249,7 +267,36 @@ class CardType:
         return next((k for k in self.journal if k.id == id), None)
 
 
-IMPLICIT = CardType("card", "Carte")  # the type of a board that declares none: it carries nothing
+OFF = CardType("", "hors type")  # the type of a card whose board no longer declares its own: it carries nothing, moves by the board alone
+
+
+@dataclass(frozen=True)
+class IssueGroup:
+    """Issues of the board's repository a card may be armed from, by their filters: their state (`ISSUE_STATES`), whom they are
+    assigned to (a login, or `@me`; empty: anyone) and their milestone (its title; empty: any). Kept by the ledger, never by the board's
+    file; GitHub reads the issues, the core keeps none."""
+
+    id: str
+    label: str
+    state: str = "open"
+    assignee: str = ""
+    milestone: str = ""
+
+
+@dataclass(frozen=True)
+class Issue:
+    """An issue as GitHub tells it, when it is read: its number in its repository, its title and text, its address, whether it is open,
+    whom it is assigned to, its milestone and labels, when it last changed."""
+
+    number: int
+    title: str
+    url: str = ""
+    body: str = ""
+    state: str = "open"  # open | closed
+    assignees: tuple[str, ...] = ()
+    milestone: str = ""
+    labels: tuple[str, ...] = ()
+    updated_at: str = ""
 
 
 @dataclass(frozen=True)
@@ -264,26 +311,43 @@ class Activity:
 @dataclass(frozen=True)
 class Cycle:
     """The life cycle of a board's cards (`Definition.cards`): its states, in order, the one a card is born in, those where it is done
-    (its end states, `State.end`), and its card types (what a card of each carries; the implicit one when none is declared). Its rules
-    judge a card on its facts: which state it may enter (`admit`, `moves`; a stray, at a state the board does not declare, may enter
-    any), the decisions it awaits and may be given (`awaited`, `allow`), the kinds of line its journal takes (`writable`,
-    `allow_write`)."""
+    (its end states, `State.end`), and its card types (what a card of each carries, and its path; none: the board takes no card). Its
+    rules judge a card on its facts: where a new card of a type is born (`birth`), which state it may enter (`admit`, `moves`; a stray,
+    off its type's path, may enter any of it), which type it may take (`retype`, `retypes`), the decisions it awaits and may be given
+    (`awaited`, `allow`), the kinds of line its journal takes (`writable`, `allow_write`)."""
 
     name: str  # the board's name, which its refusals name
     states: tuple[State, ...]
     start: str
-    types: tuple[CardType, ...] = (IMPLICIT,)
+    types: tuple[CardType, ...] = ()
 
     def state(self, id: str) -> State | None:
         return next((s for s in self.states if s.id == id), None)
 
     def type(self, id: str) -> CardType | None:
-        """A card type by its id; "" is the first, the default."""
-        return self.types[0] if not id else next((t for t in self.types if t.id == id), None)
+        """A card type by its id; "" is the first, the default (None when the board declares none)."""
+        if not id:
+            return self.types[0] if self.types else None
+        return next((t for t in self.types if t.id == id), None)
 
     def type_of(self, f: Facts) -> CardType:
-        """A card's type: its own, or the board's first when the board no longer declares it."""
-        return self.type(f.type) or self.types[0]
+        """A card's type: its own, or `OFF` when the board no longer declares it (the card moves by the board alone)."""
+        return self.type(f.type) or OFF
+
+    def birth(self, t: CardType) -> str:
+        """Where a new card of type `t` is born: the board's first state if it is on its path, its path's first otherwise."""
+        return self.start if not t.states or self.start in t.states else t.states[0]
+
+    def on_path(self, t: CardType, state: str) -> bool:
+        """Whether `state` is a state of the board on the path of `t` (every state, for a card off its type)."""
+        return self.state(state) is not None and (not t.states or state in t.states)
+
+    def sources(self, t: CardType, s: State) -> tuple[str, ...] | None:
+        """Whence a card of type `t` may enter `s`: its type's `from` for it, else the board's kept to its path; None: from anywhere."""
+        own = dict(t.sources)
+        if s.id in own:
+            return own[s.id]
+        return None if s.sources is None else tuple(x for x in s.sources if not t.states or x in t.states)
 
     def describe(self, c: Condition) -> str:
         """A condition in words, for a person (and for the orchestrator): `un artefact « Le cadrage »`."""
@@ -301,18 +365,56 @@ class Cycle:
         s = self.state(to)
         if s is None:
             raise invalid("STATE", f"le board « {self.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in self.states)}")
-        if why := self._whence(f.state, s):
-            raise refused("FROM", why)
         t = self.type_of(f)
+        if not self.on_path(t, to):
+            raise refused("PATH", f"une carte « {t.label} » ne passe pas par {to} : son chemin est {' → '.join(t.states)}")
+        if why := self._whence(t, f.state, s):
+            raise refused("FROM", why)
         if missing := [self.describe(c) for c in s.when if not holds(t, c, f)]:
             raise refused("CONDITION", f"pour entrer dans {to}, il faut {' et '.join(missing)}")
 
-    def _whence(self, state: str, s: State) -> str:
-        """Why a card at `state` may not come to `s` by its `from` (empty: it may). A stray (at a state the board does not declare, or
-        none) may enter any state of its board: `from` holds only for a card at one of its states."""
-        if s.sources is None or state in s.sources or self.state(state) is None:
+    def _whence(self, t: CardType, state: str, s: State) -> str:
+        """Why a card of type `t` at `state` may not come to `s` by its `from` (empty: it may). A stray (at a state off its type's path,
+        or that the board does not declare, or none) may enter any state of its path: `from` holds only for a card on its path."""
+        sources = self.sources(t, s)
+        if sources is None or state in sources or not self.on_path(t, state):
             return ""
-        return f"on n'entre dans {s.id} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {state}"
+        return f"on n'entre dans {s.id} que depuis {', '.join(sources) or 'aucun état'}, pas depuis {state}"
+
+    def retype(self, f: Facts, to: str) -> CardType:
+        """The type a card with these facts may take, or the refusal says why: the board declares `to`, and its path holds the card's
+        state. A card off its type (its own no longer declared) may take any."""
+        t = self.type(to) if to else None
+        if t is None:
+            raise invalid(
+                "TYPE", f"le board « {self.name} » n'a pas de type de carte {to!r} : {', '.join(x.id for x in self.types) or 'aucun'}"
+            )
+        if self.type_of(f) is not OFF and not (t.states == () or f.state in t.states):
+            able = [x.id for x in self.types if (not x.states or f.state in x.states) and x.id != f.type]
+            raise refused(
+                "PATH",
+                f"une carte « {t.label} » ne passe pas par {f.state} : depuis {f.state}, une carte peut devenir {', '.join(able) or 'aucun autre type'}",
+            )
+        return t
+
+    def retypes(self, f: Facts) -> tuple[tuple[CardType, str], ...]:
+        """Each type of the board but the card's, with why the card may not take it now (empty: it may): `retype`, asked of each."""
+        found: list[tuple[CardType, str]] = []
+        for t in self.types:
+            if t.id == self.type_of(f).id:
+                continue
+            try:
+                self.retype(f, t.id)
+            except DomainError as e:
+                found.append((t, e.why))
+            else:
+                found.append((t, ""))
+        return tuple(found)
+
+    def outcome(self, state: str) -> str:
+        """How a card at `state` has finished, as its board says: "success", "failure", or "" (in progress)."""
+        s = self.state(state)
+        return s.end if s is not None else ""
 
     def moves(self, f: Facts) -> tuple[tuple[State, str], ...]:
         """Each state of the board but the card's, with why the card may not enter it now (empty: it may): `admit`, asked of each."""
@@ -331,11 +433,16 @@ class Cycle:
     def awaited(self, f: Facts) -> tuple[Decision, ...]:
         """The decisions a card awaits: of its type, asked by a condition of a state it may come to (by `from`), the artifacts they are
         on deposited, and none taken since their last deposit. In the order its type declares them."""
+        t = self.type_of(f)
         asked = {
-            c.decision for s in self.states if s.id != f.state and not self._whence(f.state, s) for c in s.when if isinstance(c, Decided)
+            c.decision
+            for s in self.states
+            if s.id != f.state and self.on_path(t, s.id) and not self._whence(t, f.state, s)
+            for c in s.when
+            if isinstance(c, Decided)
         }
         found: list[Decision] = []
-        for x in self.type_of(f).decisions:
+        for x in t.decisions:
             if x.id not in asked or any(a not in f.deposits for a in x.on):
                 continue
             last = f.decisions.get(x.id)
@@ -432,6 +539,34 @@ def checked_repository(text: str) -> str:
     return text
 
 
+def checked_group(id: str, label: str = "", state: str = "open", assignee: str = "", milestone: str = "") -> IssueGroup:
+    """An issue group as a caller set it, trimmed, or refused: its id a word, its label one line (default: the id), its state one of
+    `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any)."""
+    id, label, assignee, milestone = id.strip(), label.strip() or id.strip(), assignee.strip(), milestone.strip()
+    if not WORD.fullmatch(id):
+        raise invalid("GROUP", f"id de groupe invalide {id!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
+    if len(label) > LABEL_MAX or "\n" in label:
+        raise invalid("LABEL", f"le libellé d'un groupe : une ligne, {LABEL_MAX} caractères au plus")
+    if state not in ISSUE_STATES:
+        raise invalid("STATE", f"l'état des issues d'un groupe : {', '.join(ISSUE_STATES)}, pas {state!r}")
+    if assignee and not LOGIN.fullmatch(assignee):
+        raise invalid("ASSIGNEE", f"un login GitHub, ou @me (vide : n'importe qui), pas {assignee!r}")
+    if len(milestone) > LABEL_MAX * 2 or "\n" in milestone:
+        raise invalid("MILESTONE", f"le titre d'un milestone : une ligne, {LABEL_MAX * 2} caractères au plus")
+    return IssueGroup(id, label, state, assignee, milestone)
+
+
+def criteria(g: IssueGroup) -> str:
+    """An issue group's criteria in words, for a person: `ouvertes · assignées à octocat · milestone « v5 »`."""
+    who = {"": "", "@me": "assignées à vous (@me)"}.get(g.assignee, f"assignées à {g.assignee}")
+    return " · ".join(x for x in (ISSUE_STATES[g.state], who, f"milestone « {g.milestone} »" if g.milestone else "") if x)
+
+
+def issue_ref(repository: str, number: int) -> str:
+    """An issue's reference, what a card armed from it keeps: `owner/name#12`."""
+    return f"{repository}#{number}"
+
+
 def green(x: Decision, f: Facts) -> bool:
     """The decision is green and fresh: its last option taken is green, and it was taken after the last deposit of each artifact it is
     on."""
@@ -468,8 +603,8 @@ def parse(text: str) -> Definition:
 
 
 def starter(name: str) -> str:
-    """The definition a new board starts from when none is given: three states, a card going forward or back one step, then a column
-    each. Meant to be edited."""
+    """The definition a new board starts from when none is given: three states, a card going forward or back one step, the last a
+    success, a column each, and one card type through them all. Meant to be edited."""
     q = json.dumps  # a TOML basic string
     return f"""# Un board de Debussy : ce que veulent dire les états de ses cartes. Son id est le nom de ce fichier.
 [board]
@@ -480,7 +615,7 @@ icon = "kanban"
 color = "blue"
 
 # Les états d'une carte, dans l'ordre ; une carte naît dans le premier (ou celui qui porte `start = true`).
-# `from` : les états d'où l'on peut venir (sans : de partout).
+# `from` : les états d'où l'on peut venir (sans : de partout). `end` : une carte y a fini, "success" ou "failure".
 [[states]]
 id = "todo"
 label = "À faire"
@@ -495,7 +630,14 @@ from = ["todo", "done"]
 id = "done"
 label = "Fait"
 from = ["doing"]
-end = true  # un état de fin : une carte qui y est a fini
+end = "success"  # un état de fin : une carte qui y est a fini, réussie
+fold = true  # ses cartes s'affichent repliées sur une ligne par défaut (le lecteur peut en déplier une)
+
+# Les types de carte : ce qu'une carte porte et son chemin parmi les états (sans `states` : tous). Le premier est
+# celui d'une carte qui n'en nomme pas ; le cadrage peut changer le type d'une carte. Sans type, le board ne prend aucune carte.
+[[types]]
+id = "carte"
+label = "Carte"
 
 # Le master du board : une session que le board possède, qui veille sur lui tout entier.
 [master]
@@ -513,6 +655,7 @@ class _Reader:
         self.state_ids: set[str] = set()
         self.artifact_ids: set[str] = set()
         self.decision_ids: set[str] = set()
+        self.paths: dict[str, tuple[Any, Any, str]] = {}  # a type's raw `states` and `from`, and its place, read once the states are
 
     def board(self, data: dict[str, Any]) -> Definition:
         for moved in ("artifacts", "decisions", "orchestrator"):  # ADR 0021's board-wide keys: a card type's now (ADR 0022)
@@ -533,7 +676,7 @@ class _Reader:
             raise self.bad("board.repository", f"un dépôt, owner/name, pas {repository!r}")
         icon = self.among(head.get("icon", DEFAULT_ICON), "board.icon", ICONS, "une icône")
         color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
-        types = tuple(self.card_type(x, f"types[{i}]") for i, x in enumerate(self.tables(data.get("types", []), "types"))) or (IMPLICIT,)
+        types = tuple(self.card_type(x, f"types[{i}]") for i, x in enumerate(self.tables(data.get("types", []), "types")))
         self.unique([x.id for x in types], "types")
         self.artifact_ids = {a.id for x in types for a in x.artifacts}
         self.decision_ids = {y.id for x in types for y in x.decisions}
@@ -555,12 +698,14 @@ class _Reader:
         master = self.master(data.get("master", {}))
         start = marked[0] if marked else ids[0]
         activity = self.activity(data.get("activity", {}))
-        cards = Cycle(name, states, start, types)
+        cards = Cycle(name, states, start)
+        cards = Cycle(name, states, start, tuple(self.path(t, cards) for t in types))
         return Definition(name, cards, columns, description, master, repository, icon, color, activity)
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
-        self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator"})
+        self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator", "states", "from"})
         id = self.word(x.get("id"), f"{at}.id")
+        self.paths[id] = (x.get("states"), x.get("from", {}), at)
         artifacts = tuple(
             self.artifact(a, f"{at}.artifacts[{i}]") for i, a in enumerate(self.tables(x.get("artifacts", []), f"{at}.artifacts"))
         )
@@ -575,6 +720,42 @@ class _Reader:
         orchestrator = self.orchestrator(x["orchestrator"], f"{at}.orchestrator") if "orchestrator" in x else None
         return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator)
 
+    def path(self, t: CardType, cycle: Cycle) -> CardType:
+        """A type's path read against its board's states: in their order (all of them when it names none), its own `from` taken from
+        it, reached whole from its birth."""
+        raw, own, at = self.paths[t.id]
+        order = [s.id for s in cycle.states]
+        if raw is None:
+            path = order
+        else:
+            path = [self.ref(x, f"{at}.states", self.state_ids, "un état du board") for x in self.items(raw, f"{at}.states")]
+            if not path:
+                raise self.bad(f"{at}.states", "un type passe par au moins un état : son chemin (sans states : tous)")
+            self.unique(path, f"{at}.states")
+            if path != sorted(path, key=order.index):
+                raise self.bad(f"{at}.states", f"un chemin suit l'ordre du board : {', '.join(sorted(path, key=order.index))}")
+        pairs = []
+        for state, whence in self.table(own, f"{at}.from").items():
+            where = f"{at}.from.{state}"
+            self.ref(state, where, set(path), "un état de son chemin")
+            pairs.append((state, tuple(self.ref(w, where, set(path), "un état de son chemin") for w in self.items(whence, where))))
+        x = replace(t, states=tuple(path), sources=tuple(pairs))
+        born = cycle.birth(x)
+        reached, grew = {born}, True
+        while grew:
+            grew = False
+            for st in cycle.states:
+                whence = cycle.sources(x, st)
+                if st.id in path and st.id not in reached and (whence is None or reached & set(whence)):
+                    reached.add(st.id)
+                    grew = True
+        if lost := [p for p in path if p not in reached]:
+            gone = cycle.state(lost[0])
+            empty = gone is not None and cycle.sources(x, gone) == ()
+            why = "le from du board, réduit au chemin, est vide : donnez-lui un from dans le type" if empty else "rien n'y mène"
+            raise self.bad(f"{at}.states", f"{lost[0]} est inatteignable depuis {born}, où naît une carte « {x.label} » : {why}")
+        return x
+
     def kind(self, k: dict[str, Any], at: str) -> JournalKind:
         self.keys(k, at, {"id", "label", "by"})
         id = self.word(k.get("id"), f"{at}.id")
@@ -586,13 +767,16 @@ class _Reader:
         return JournalKind(id, self.label(k.get("label"), id, f"{at}.label"), by)
 
     def state(self, s: dict[str, Any], at: str) -> State:
-        self.keys(s, at, {"id", "label", "from", "when", "start", "end"})
+        self.keys(s, at, {"id", "label", "from", "when", "start", "end", "fold"})
         id = s["id"]
         sources = None
         if "from" in s:
             sources = tuple(self.ref(x, f"{at}.from", self.state_ids, "un état du board") for x in self.items(s["from"], f"{at}.from"))
         when = self.when(s["when"], f"{at}.when") if "when" in s else ()
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, self.flag(s, "end", at))
+        end = s.get("end", "")
+        if "end" in s and end not in OUTCOMES:
+            raise self.bad(f"{at}.end", f'comment une carte y finit : "success" ou "failure", pas {end!r}')
+        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at))
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
         """A condition, or a list of them (all of them)."""
@@ -774,14 +958,15 @@ QUESTIONNAIRE = (
 )
 
 
-def brief(id: str, d: Definition, cards: str = "") -> str:
-    """What a board's master is told first: its instructions, the board in a few lines, how it reads and moves the cards (`cards`, in
-    the Card brick's words: the board names no card command), and how it reads the board."""
+def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...] = ()) -> str:
+    """What a board's master is told first: its instructions, the board in a few lines (and its issue groups, which the ledger keeps),
+    how it reads and moves the cards (`cards`, in the Card brick's words: the board names no card command), and how it reads the board."""
     return "\n".join(
         [
             d.master.instructions or INSTRUCTIONS,
             "",
             *_described(id, d),
+            *_grouped(groups),
             "",
             *([cards] if cards else []),
             f"Le board lui-même : `debussy board show --id {id}`.",
@@ -804,15 +989,31 @@ def _described(id: str, d: Definition) -> list[str]:
     lines += ["", "Ses états, dans l'ordre :"]
     for s in d.cards.states:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
-        line += " (une carte y a fini)" if s.end else ""
+        line += {"success": " (une carte y a fini, réussie)", "failure": " (une carte y a fini, échouée)"}.get(s.end, "")
+        line += " (ses cartes s'affichent repliées)" if s.fold else ""
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:
             line += f" ; il faut {' et '.join(d.cards.describe(c) for c in s.when)}"
         lines.append(line)
-    if d.cards.types != (IMPLICIT,):
-        lines += ["", "Ses types de carte : " + ", ".join(f"`{x.id}` {x.label}" for x in d.cards.types)]
+    if not d.cards.types:
+        return [*lines, "", "Pas encore de type de carte : aucune carte ne s'y pose (`debussy board type` en demande un)."]
+    lines += ["", "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :"]
+    for x in d.cards.types:
+        own = "".join(f" ; {st} depuis {', '.join(w) or 'aucun état'}" for st, w in x.sources)
+        lines.append(f"- `{x.id}` {x.label} : {' → '.join(x.states)}{own}")
     return lines
+
+
+def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
+    """A board's issue groups for its master: each with its filters in words."""
+    if not groups:
+        return []
+    return [
+        "",
+        "Ses groupes d'issues (une carte s'arme depuis l'une d'elles) :",
+        *(f"- `{g.id}` {g.label} : {criteria(g)}" for g in groups),
+    ]
 
 
 def _typed(t: CardType) -> list[str]:
@@ -875,6 +1076,31 @@ def repair(id: str, problem: str) -> str:
     )
 
 
+def type_prompt(id: str, type: str, label: str, wanted: str) -> str:
+    """What a board's master is told when the Director asks for a card type: the entry to write in the board's file (the first type is
+    the home type, and stays so), what the Director wants, the grammar, how to check the file and to commit it."""
+    path = f"boards/{id}.toml"
+    return "\n".join(
+        [
+            f"Le Directeur demande un type de carte pour ce board : `{type}` (« {label} »). Écris-le dans `{path}`, avec lui si besoin.",
+            "",
+            "## Ce qu'il veut",
+            wanted.strip() or f"Un type « {label} » : propose-lui son chemin parmi les états du board et ce qu'une carte de ce type porte.",
+            "",
+            "## La grammaire d'un board (TOML)",
+            _grammar(),
+            "",
+            "## Comment faire",
+            f"1. Ajoute une entrée `[[types]]` à la fin de `{path}`, `id = \"{type}\"` : le premier type reste celui d'une carte qui n'en"
+            " nomme pas. Si son chemin demande un état que le board n'a pas, dis-le au Directeur avant de l'ajouter.",
+            f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
+            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : le type {type}"`.',
+            "4. Debussy l'adopte à sa prochaine passe. Réponds en quelques lignes : son chemin, et ce qu'une carte de ce type porte.",
+            "Ne touche à aucun autre fichier.",
+        ]
+    )
+
+
 def _grammar() -> str:
     """The grammar of a board's file as this module's docstring writes it, for a session that writes one."""
     return "\n".join(line.removeprefix("    ") for line in (__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines())
@@ -908,7 +1134,7 @@ def author_prompt(id: str, name: str, brief: str, instance: str, repository: str
             starter(name).rstrip(),
             "",
             "## Comment faire",
-            f"1. Écris `{path}` : son id est le nom du fichier, ne le change pas.",
+            f"1. Écris `{path}` : son id est le nom du fichier, ne le change pas. Il a au moins un type de carte (`[[types]]`).",
             f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
             f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition"`.',
             "4. Debussy l'enregistre de lui-même à sa prochaine passe. Réponds en quelques lignes : les états, d'où l'on entre dans chacun.",

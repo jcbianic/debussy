@@ -97,17 +97,49 @@ export const boardUnreadableText = (b: Pick<BoardView, "problem">): string =>
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
 export interface NewBoardCard { title: string; brief: string; type: string }
 export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "" });
+
+/** The form of a card type asked of a board (POST /boards/{id}/types): its master writes it in the board's file (ADR 0030). */
+export interface NewBoardType { id: string; label: string; brief: string }
+export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief: "" });
+/** An id is enough; its shape is a rule of the board, which the gateway judges. */
+export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
+export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
 /** A card type of the board, as a new card's form offers it. */
 export type BoardCardType = Schemas["CardTypeView"];
 
+/** An issue group of the board: its criteria, and those criteria in words (`criteria`), computed by the brick. */
+export type BoardIssueGroup = Schemas["IssueGroupView"];
+/** An issue group as its form sets it (PUT /boards/{id}/groups): open issues assigned to @me by default. */
+export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string }
+export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "" });
+/** The states a group may filter on, in words. */
+export const BOARD_ISSUE_STATES = [{ value: "open", label: "ouvertes" }, { value: "closed", label: "fermées" }, { value: "all", label: "ouvertes ou fermées" }];
+export const boardIssueStateText = (state: string): string => BOARD_ISSUE_STATES.find((s) => s.value === state)?.label ?? state;
+/** A group's form filled from the group, to change its label or filters. */
+export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone });
+/** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
+export type BoardArmable = Schemas["ArmableIssues"];
+export type BoardIssue = Schemas["IssueView"];
+/** The form of a card armed from an issue: the group ("" the board's first) and the issue chosen (0: none yet). One issue at a time; the
+ * card takes the board's first type. */
+export interface BoardArming { group: string; issue: number }
+export const emptyBoardArming = (): BoardArming => ({ group: "", issue: 0 });
+/** What the gateway receives (POST /cards/arm). */
+export const toBoardArmRequest = (board: string, f: BoardArming): Schemas["Arm"] => ({ board, group: f.group, issue: f.issue });
+/** The issue the form chose, among those read (null: none chosen, or not read). */
+export const boardChosenIssue = (armable: BoardArmable | null, f: BoardArming): BoardIssue | null =>
+  armable?.issues.find((x) => x.issue.number === f.issue)?.issue ?? null;
+/** The form's group: the one it names, or the board's first. */
+export const boardArmingGroup = (groups: readonly BoardIssueGroup[], f: BoardArming): BoardIssueGroup | undefined =>
+  groups.find((g) => g.id === f.group) ?? groups[0];
+/** What an issue says besides its title, in a line: its labels, whom it is assigned to, its milestone, and whether it is closed. */
+export function boardIssueFacts(i: BoardIssue): string {
+  return [i.state === "closed" ? "fermée" : "", i.labels.join(", "), i.assignees.map((a) => `@${a}`).join(" "), i.milestone && `milestone ${i.milestone}`]
+    .filter(Boolean).join(" · ");
+}
+
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
-
-/** Does the card have at least one move its board admits? */
-export const boardCanMove = (p: BoardPlaced): boolean => p.moves.some((m) => !m.refused);
-
-/** A move in the « déplacer vers » menu: its label, marked when the board refuses it. */
-export const boardMoveText = (m: BoardMove): string => (m.refused ? `${m.label} (refusé)` : m.label);
 
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, as the brick computed them. */
 export const boardAwaitedText = (p: Pick<BoardPlaced, "awaited">): string =>

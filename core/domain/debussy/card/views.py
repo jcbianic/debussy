@@ -9,8 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.board import CardTypeView, DecisionView, JournalKindView, MoveView
-from debussy.card.model import Activity, CardEntry
+from debussy.board import CardTypeView, DecisionView, IssueGroupView, IssueView, JournalKindView, MoveView, RetypeView
+from debussy.card.model import Activity, CardEntry, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -27,6 +27,16 @@ class NewCard(BaseModel):
     type: str = ""  # its card type, one its board declares; default: the board's first
 
 
+class Arm(BaseModel):
+    """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
+    repository, and its card type (default: the board's first)."""
+
+    board: str = Field(min_length=1)
+    group: str = ""
+    issue: int = Field(ge=1)
+    type: str = ""
+
+
 class CardView(View):
     id: int
     title: str
@@ -40,6 +50,8 @@ class CardView(View):
     requester_name: str = "director"
     archived_at: str | None = None  # set: archived, out of the default lists and off its board; its journal says by whom and why
     type: str = ""  # its card type on its board; empty on no board
+    issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
+    issue_url: str = ""  # where that issue is read on GitHub
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -57,7 +69,26 @@ class CardView(View):
             requester_name=shown(c.requester, names),
             archived_at=c.archived_at,
             type=c.type,
+            issue=c.issue,
+            issue_url=issue_url(c.issue),
         )
+
+
+class ArmableIssue(View):
+    """An issue of a board's group, and the card not archived armed from it (None: none yet, it may be armed)."""
+
+    issue: IssueView
+    card: int | None = None
+
+
+class ArmableIssues(View):
+    """The issues of one of a board's groups, read on GitHub now in the board's repository, the newest first, each with the card armed
+    from it: what a card is armed from."""
+
+    board: str
+    group: IssueGroupView
+    repository: str
+    issues: list[ArmableIssue]
 
 
 class JournalLine(View):
@@ -289,8 +320,8 @@ class CardActivity(View):
 
 
 class CardDetail(View):
-    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too) and its orchestrator among them, its
-    artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
+    """A card, its journal (oldest first), its agents' sessions (newest first, archived ones too, with those it owns directly) and its
+    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
     (empty on no board: any word is a state) and the decisions it awaits (since when, on which deposits). What its page draws: its course
     on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
@@ -301,6 +332,9 @@ class CardDetail(View):
     sessions: list[SessionView]
     orchestrator: SessionView | None = None
     type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
+    outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
+    stray: bool = False  # off its type's path (or its type no longer declared): its board's master puts it back
+    retypes: list[RetypeView] = []  # each other type of its board, and why it may not take it now (empty: it may)
     writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
@@ -325,6 +359,7 @@ class PlacedCard(View):
     activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
+    outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
 
 
 class CardsAtState(View):
@@ -333,6 +368,7 @@ class CardsAtState(View):
     state: str
     label: str
     start: bool = False
+    fold: bool = False  # its board shows its cards folded to a line by default
     cards: list[PlacedCard]
 
 

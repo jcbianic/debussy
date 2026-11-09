@@ -1,4 +1,4 @@
-"""shortcuts: the console's shortcuts the instance chooses (ADR 0028), tables of its `debussy.toml` that are not its definition: they
+"""shortcuts: the console's shortcuts the instance chooses (ADR 0031), tables of its `debussy.toml` that are not its definition: they
 are read at each ask, so that a change applies at once, without a restart, and a table that does not read leaves the console's own keys
 acting, rather than stopping Debussy.
 

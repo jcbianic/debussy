@@ -1,4 +1,4 @@
-// The console's keyboard (ADR 0028; app/utils/keys.ts): the acts a page gives the commands its meta declares, while it is shown
+// The console's keyboard (ADR 0031; app/utils/keys.ts): the acts a page gives the commands its meta declares, while it is shown
 // (useCommands), and the keymap the layout alone resolves and binds, once for the whole console (useKeymap): no other defineShortcuts binds
 // a command. It gives the pages the keymap and the catalogue of every command (useKeyboard: the Raccourcis page lists them). Escape stays
 // what closes what is open (a drawer, a panel, a dialog): no command, and not chosen by the instance.

@@ -1,4 +1,4 @@
-# ADR 0028 — Le clavier : un seul keymap, une palette, et l'instance qui choisit ses touches
+# ADR 0031 — Le clavier : un seul keymap, une palette, et l'instance qui choisit ses touches
 
 **Statut** : proposé (2026-11-09), en attente du Directeur. Vient de ses demandes : « un système de raccourcis clavier complet,
 centralisé et personnalisable au niveau de l'instance pour assurer toute la navigation dans l'application », puis « une page qui montre et
@@ -82,11 +82,11 @@ par défaut (que le champ montre tant qu'il est vide). « Enregistrer » (`⌘S`
 `[shortcuts]` à la fin du fichier et garde le reste tel quel ; il refuse d'écrire quand le fichier choisit ses raccourcis ailleurs que dans
 ces tables (une clé pointée en tête, `SHORTCUTS_ELSEWHERE`), plutôt que d'y laisser deux vérités.
 
-**D8. Demander à l'instance.** Le panneau de la page Raccourcis ouvre une session de l'instance (`POST /instance/shortcuts/sessions`),
-comme celles de la page Instance (rôle `instance`, une par sujet, dans le dossier de l'instance), mais sur ce sujet : son premier message
-est la consigne de l'instance, puis la grammaire, le catalogue que la console lui passe (id, libellé, page, touches par défaut, celles que
-l'instance choisit) et comment vérifier (`debussy instance show`), puis ce qu'écrit le Directeur. Elle édite `debussy.toml` et le
-committe ; la console relit les tables à la navigation suivante.
+**D8. Demander à l'instance.** Le panneau de la page Raccourcis ouvre un sujet de l'instance (`POST /instance/shortcuts/sessions`),
+comme ceux de la page Instance (un sous-agent de son master, ADR 0028, rôle `instance`, dans le dossier de l'instance), mais sur ce
+sujet : sa consigne est celle de l'instance, puis la grammaire, le catalogue que la console lui passe (id, libellé, page, touches par
+défaut, celles que l'instance choisit) et comment vérifier (`debussy instance show`) ; son premier message, ce qu'écrit le Directeur. Elle
+édite `debussy.toml` et le committe ; la console relit les tables à la navigation suivante.
 
 **D9. Les touches par défaut**, mnémoniques en français, sans chiffre ni crochet seuls (qui demandent Maj ou AltGr sur un clavier
 AZERTY) :

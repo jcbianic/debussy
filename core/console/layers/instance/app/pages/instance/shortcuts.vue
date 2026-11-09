@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the Raccourcis page (ADR 0028). Every command of the console, section by section, with the keys that act and a field
+// Orchestrator: the Raccourcis page (ADR 0031). Every command of the console, section by section, with the keys that act and a field
 // for the instance's choice; « Enregistrer » (⌘S) writes it in debussy.toml, where it applies at once, without a restart. In its rail,
 // a session of the instance asked to edit them (told the console's commands, which the layout gathers: useKeyboard), and how a shortcut
 // is written. It alone reads and acts; the components present.

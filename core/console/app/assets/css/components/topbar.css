@@ -4,7 +4,7 @@
 .topbar__menu:hover { background: var(--sk-sunk); }
 .topbar__menu--end { margin: 0 -10px 0 0; }
 .topbar__tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
-/* The palette's button: its icon and its shortcut, a key cap each (ADR 0028). */
+/* The palette's button: its icon and its shortcut, a key cap each (ADR 0031). */
 .topbar__keys { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); cursor: pointer; }
 .topbar__keys:hover { background: var(--sk-sunk); color: var(--sk-ink); }
 .topbar__kbds { display: flex; gap: 2px; }

@@ -1,4 +1,4 @@
-"""The console's shortcuts the instance chooses (ADR 0028; shortcuts.py, behind `Keeper.shortcuts`, `set_shortcuts`, `start_shortcuts`):
+"""The console's shortcuts the instance chooses (ADR 0031; shortcuts.py, behind `Keeper.shortcuts`, `set_shortcuts`, `start_shortcuts`):
 their grammar, their tables in `debussy.toml` read at each ask, written by the Director, and the session of the instance told how to
 edit them."""
 
@@ -169,7 +169,9 @@ def test_a_session_of_the_instance_on_its_shortcuts_is_told_their_grammar_the_co
     ]
     told = keeper(world, demo, tmp_path).start_shortcuts("Mets g p pour le board produit", commands)
     s = world.sessions.get(told.session).session
-    assert (s.role, s.title, s.owner) == (ROLE, "Mets g p pour le board produit", "director")
+    assert (s.role, s.title) == (ROLE, "Mets g p pour le board produit") and s.owner.startswith(
+        "agent:"
+    )  # a subject of the instance's master
     [launch, _] = world.agent.launches[0]
     brief, subject, text = launch.prompt.split("\n\n---\n\n")
     assert "Tu es la session de l'instance « Démo »" in brief and "[shortcuts]" in brief

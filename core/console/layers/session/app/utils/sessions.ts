@@ -120,7 +120,7 @@ export const sessionTabs = (sessions: number): { id: SessionTab; label: string; 
   { id: "tree", label: sessions > 1 ? `Arbre · ${sessions}` : "Arbre", hint: "la session, ses sous-sessions et ce qu'elles se sont dit" },
 ];
 
-/** A session page's commands (ADR 0028): a tab each (c, the conversation; a, the tree) and, in the tree, the next and the previous link
+/** A session page's commands (ADR 0031): a tab each (c, the conversation; a, the tree) and, in the tree, the next and the previous link
  * (j, k). The page declares them in its meta and gives them their acts (`sessionActs`). */
 export const SESSION_COMMANDS: PageCommands = { page: "Session", list: [
   { id: "session.chat", label: "Conversation", icon: "i-lucide-messages-square", keys: ["c"] },

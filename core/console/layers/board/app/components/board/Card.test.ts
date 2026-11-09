@@ -13,10 +13,11 @@ const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], b
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
 const placed = (activity: Partial<BoardActivity> = {}, more: Partial<BoardPlaced> = {}): BoardPlaced => ({
   card: { id: 12, title: "Le tableau des sessions", state: "framing", state_at: "2026-11-09T11:48:00Z", board: "self", brief: "", requester: "director",
-    requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea" },
+    requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "" },
   activity: { ...quiet, ...activity },
   moves: [{ state: "build", label: "Construction", refused: "il faut une décision verte" }, { state: "closed", label: "Fermée", refused: "" }],
   awaited: [],
+  outcome: "",
   ...more,
 });
 const props = (p: BoardPlaced, more = {}) => ({ placed: p, state: "Cadrage", now: NOW, busy: false, folded: false, ...more });
@@ -34,7 +35,7 @@ test("a card that awaits the Director says it in its band, since when, late or n
   assert.equal(find("[data-test=board-decide]")!.getAttribute("href"), "/boards/self/cards/12");
   assert.equal(find("[data-test=board-relaunch]"), null);
   const cells = findAll(".board-card__cell");
-  assert.deepEqual([cells.length, cells[0]!.getAttribute("data-test"), text(cells[1]!)], [2, "board-move", "Trancher"]);
+  assert.deepEqual([cells.length, text(cells[0]!)], [1, "Trancher"]);
 });
 
 test("a card whose orchestrator failed points to its session and offers to relaunch it; one without, to start it", async () => {
@@ -82,15 +83,6 @@ test("a card shows its type's artifacts, deposited or not, and how many", async 
   const chips = findAll("[data-test=board-card-deposits] .board-card__deposit");
   assert.deepEqual(chips.map(text), ["Le cadrage —", "La démo · 3"]);
   assert.deepEqual(chips.map((c) => c.hasAttribute("data-none")), [true, false]);
-});
-
-test("picking a state in the menu asks to move the card there", async () => {
-  const { find, emitted } = await mount(Card, props(placed()));
-  const menu = find("[data-test=board-move]") as HTMLSelectElement;
-  menu.value = "closed";
-  menu.dispatchEvent(new Event("change"));
-  assert.deepEqual(emitted.move, [[12, "closed"]]);
-  assert.equal(menu.value, "");
 });
 
 test("folded, a card is one line: its title and its signals; it unfolds, and folds back, on its button", async () => {

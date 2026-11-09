@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A search field, named for screen readers by `label`. The component's attributes go to the field. The page's first is the one the
-// keyboard's « / » puts the focus on (`data-search`, ADR 0028).
+// keyboard's « / » puts the focus on (`data-search`, ADR 0031).
 defineOptions({ inheritAttrs: false });
 defineProps<{ label: string; placeholder?: string }>();
 const query = defineModel<string>({ required: true });

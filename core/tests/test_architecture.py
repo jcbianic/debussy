@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+import pytest
 from pydantic import BaseModel
 
 from debussy.kernel.views import View
@@ -176,30 +177,40 @@ def test_the_command_guard_bites():
     assert commands_named("card", "`debussy card show` ; `debussy board show`") == []
 
 
-# Session is the brick every other one stands on (ADR 0016): it names none of them, in its code, its SQL, its help, its routes, its
-# screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`; the tests use a made-up kind (`ticket:12`).
+# Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
+# it, in its code, its SQL, its help, its routes, its screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`;
+# the tests use made-up kinds (`ticket:12`).
 ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?)\b", re.IGNORECASE)
+BELOW_THE_BOARD = ["session", "agent"]
 
 
-def session_files() -> list[Path]:
-    """Every file of the Session brick, in its four places, with its own tests (the edges' test files test every brick and the
-    composition root together: they are not Session's)."""
-    found = [*(DOMAIN / "session").rglob("*.py"), CLI / "session.py", GATEWAY / "session.py"]
-    found += [p for p in (CORE / "console" / "layers" / "session").rglob("*") if p.is_file()]
-    found += [*(CORE / "domain" / "tests").glob("test_session*.py"), CORE / "domain" / "tests" / "test_agent_runner_contract.py"]
-    return [p for p in found if "__pycache__" not in p.parts]
+def brick_files(brick: str) -> list[Path]:
+    """Every file of a brick, in its four places, with its own tests (the edges' test files test every brick and the composition root
+    together: they are not one brick's)."""
+    found = [*(DOMAIN / brick).rglob("*.py"), CLI / f"{brick}.py", GATEWAY / f"{brick}.py"]
+    found += [p for p in (CORE / "console" / "layers" / brick).rglob("*") if p.is_file()]
+    found += [*(CORE / "domain" / "tests").glob(f"test_{brick}s.py"), *(CORE / "domain" / "tests").glob(f"test_{brick}_*.py")]
+    if brick == "session":
+        found.append(CORE / "domain" / "tests" / "test_agent_runner_contract.py")  # Session's runner, whose seam is AgentRunner
+    return [p for p in found if "__pycache__" not in p.parts and p.is_file()]
 
 
-def test_session_names_no_brick_above_it():
-    # A migration already shipped is history, never edited (AGENTS.md): the first one named them, the third undoes it.
+@pytest.mark.parametrize("brick", BELOW_THE_BOARD)
+def test_session_and_agent_name_no_brick_above_them(brick):
+    # A migration already shipped is history, never edited (AGENTS.md): Session's first one named them, its third undoes it.
     shipped = set(importlib.import_module("debussy.session").SCHEMA_V1.splitlines())
     named = [
         f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
-        for p in session_files()
+        for p in brick_files(brick)
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if (m := ABOVE_SESSION.search(line)) and line not in shipped
     ]
-    assert not named, "Session names a brick above it (ADR 0016):\n" + "\n".join(named)
+    assert not named, f"{brick} names a brick above it (ADR 0016, 0028):\n" + "\n".join(named)
+
+
+def test_the_guard_reads_every_file_of_both():
+    assert {p.name for p in brick_files("agent")} >= {"model.py", "store.py", "service.py", "test_agents.py", "agent.py"}
+    assert {p.name for p in brick_files("session")} >= {"test_sessions.py", "test_session_store.py", "test_agent_runner_contract.py"}
 
 
 def test_the_guard_bites():
