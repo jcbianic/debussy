@@ -7,18 +7,23 @@ GET    /cards/board/{board}                     a board's cards not archived in 
                                                  why refused
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
-POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal"""
+POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
+POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
+GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline
+POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none"""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.card import CardDetail, CardListing, CardsOnBoard, CardView, NewCard
+from debussy.card import CardDetail, CardListing, CardsOnBoard, CardView, Decide, Decided, NewCard
 from debussy.kernel.caller import DIRECTOR
+from debussy.session import Told
 
 
 class To(BaseModel):
@@ -27,6 +32,10 @@ class To(BaseModel):
 
 class CardWhy(BaseModel):
     reason: str = ""
+
+
+class CardText(BaseModel):
+    text: str = Field(min_length=1)
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -62,5 +71,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/archive", response_model=CardView)
     def archive_card(id: str, body: CardWhy | None = None) -> CardView:
         return bricks().cards.archive(id, DIRECTOR, body.reason if body else "")
+
+    @r.post("/{id}/decisions", response_model=Decided)
+    def decide_card(id: str, body: Decide) -> Decided:
+        return bricks().cards.decide(id, body, DIRECTOR)
+
+    @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
+    def card_artifact(id: str, n: str) -> FileResponse:
+        f = bricks().cards.artifact(id, n)
+        return FileResponse(f.path, filename=f.name, content_disposition_type="inline")
+
+    @r.post("/{id}/orchestrator", response_model=Told)
+    def tell_card_orchestrator(id: str, body: CardText) -> Told:
+        return bricks().cards.tell(id, body.text, DIRECTOR)
 
     return r

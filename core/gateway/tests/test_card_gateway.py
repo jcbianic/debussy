@@ -63,3 +63,54 @@ def test_errors_map_to_http(world):
     assert c.post("/cards", json={"title": "T", "state": "deux mots"}).status_code == 422
     assert c.post("/cards/1/state", json={"to": "x"}).status_code == 404
     assert c.post("/cards/7/archive").status_code == 404
+
+
+AUTO = """
+[board]
+name = "Auto"
+[[artifacts]]
+id = "demo"
+label = "La démo"
+[[decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+[[states]]
+id = "review"
+[[states]]
+id = "delivered"
+when = { decision = "validation" }
+[orchestrator]
+instructions = "Fais avancer la carte."
+"""
+
+
+def test_a_card_shows_its_artifacts_and_what_it_awaits_and_the_director_decides(world, tmp_path):
+    c = client(world)
+    world.define("auto", AUTO)
+    c.post("/cards", json={"title": "T", "board": "auto"})
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    a = world.cards.deposit("1", "demo", f)
+    d = c.get("/cards/1").json()
+    assert d["orchestrator"]["name"] == "card-1" and [x["id"] for x in d["awaited"]] == ["validation"]
+    assert d["artifacts"][0] | {"at": ""} == {
+        "id": a.id,
+        "type": "demo",
+        "label": "La démo",
+        "name": "demo.gif",
+        "at": "",
+        "actor": "director",
+    }
+    got = c.get(f"/cards/1/artifacts/{a.id}")
+    assert got.status_code == 200 and got.content == b"GIF89a" and got.headers["content-type"] == "image/gif"
+    assert got.headers["content-disposition"].startswith("inline")
+    assert c.get("/cards/1/artifacts/99").status_code == 404
+    assert c.post("/cards/1/decisions", json={"decision": "validation", "option": "fix"}).status_code == 422  # a note is asked for
+    decided = c.post("/cards/1/decisions", json={"decision": "validation", "option": "fix", "note": "Trop lent."}).json()
+    assert decided["taken"]["text"] == "Validation : Corriger" and decided["told"] == "queued"
+    assert c.post("/cards/1/decisions", json={"decision": "validation", "option": "ok"}).json()["taken"]["green"] is True
+    assert c.post("/cards/1/state", json={"to": "delivered"}).json()["state"] == "delivered"
+    assert c.post("/cards/1/orchestrator", json={"text": "Merci."}).json()["name"] == "card-1"
+    assert c.post("/cards/1/orchestrator", json={"text": ""}).status_code == 422
