@@ -5,9 +5,7 @@ import { emptyCardWrite } from "../utils/cards";
 
 export function useCard(id: Ref<string>) {
   const api = useCardsApi();
-  const asyncData = useAsyncData(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  const { data, refresh, error } = asyncData;
-  usePolling(() => (isNotFound(error.value) ? Promise.resolve() : refresh()));   // what does not exist is not asked for again
+  const { ready, data, refresh, error } = usePolledRead(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id] });
 
   const { busy, failure, run } = useAct();
   /** Returns true when the state is changed. */
@@ -34,7 +32,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = asyncData.then(() => undefined);
   return { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write };
 }
