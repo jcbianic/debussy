@@ -112,6 +112,15 @@ RUNS = [
         ],
         "answer": ANSWER_4, "error": False, "cost": 0.08, "turns": 2,
     },
+    {  # a run that goes on for a while: the page shows a run under way, and a message sent meanwhile waits for the next one
+        "steps": [
+            ("say", "Je relis le diff de la PR, fichier par fichier."),
+            ("tool", "mcp__github__get_pull_request_files", {"owner": "jcbianic", "repo": "debussy", "pullNumber": 251}, "2 fichiers", True),
+            ("say", "Le test couvre l'import dans le désordre ; je regarde s'il couvre aussi deux cartes créées à la même seconde."),
+        ],
+        "answer": "Relu : il manque le cas de deux cartes créées à la même seconde ; `id DESC` les départage, je l'ajoute au test.",
+        "error": False, "cost": 0.12, "turns": 4, "wait": 1800,
+    },
 ]
 run = RUNS[min(n, len(RUNS) - 1)]
 usage = {"input_tokens": 1000, "cache_read_input_tokens": 40_000 + 9_000 * n, "cache_creation_input_tokens": 0, "output_tokens": 500}
@@ -125,6 +134,7 @@ for i, step in enumerate(run["steps"]):
         emit({"type": "assistant", "message": {"usage": usage, "content": [{"type": "tool_use", "id": f"t{i}", "name": name, "input": given}]}})
         emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{i}", "content": output, "is_error": not ok}]}})
     time.sleep(0.3)
+time.sleep(run.get("wait", 0))
 emit({"type": "result", "total_cost_usd": run["cost"], "num_turns": run["turns"], "is_error": run["error"], "result": run["answer"],
       "modelUsage": {"claude-opus-5-5": {"contextWindow": 200000}}})
 sys.exit(1 if run["error"] else 0)

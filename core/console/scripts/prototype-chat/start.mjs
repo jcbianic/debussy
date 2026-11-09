@@ -1,6 +1,7 @@
 // PROTOTYPE (throwaway): `pnpm prototype:chat` starts Debussy (console in dev mode) for a throwaway instance whose `claude` is
-// scripts/prototype-chat/claude.py, plays a four-run conversation in a session named « cartes », and prints the URL of its page with
-// each variant (`?variant=`). Ctrl-C stops everything and removes the throwaway folders.
+// scripts/prototype-chat/claude.py, plays a five-run conversation in a session named « cartes » (the last run goes on for half an
+// hour, and a message told meanwhile waits for the next), and prints the URL of its page with each variant (`?variant=`). Ctrl-C stops
+// everything and removes the throwaway folders.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,6 +47,15 @@ for (const text of ["Vas-y, applique-le, et lance toute la suite.", "Ouvre la PR
   cli("session", "tell", "--name", "cartes", text);
   await settled("cartes");
 }
+// A fifth run that goes on for half an hour (the fake's last script), and a message told meanwhile: it waits for the next run.
+cli("session", "tell", "--name", "cartes", "Pendant que la CI tourne, relis la PR : il manque un test ?");
+for (;;) {
+  const { runs } = await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions/cartes`)).json();
+  if (runs.length === 5 && runs.at(-1).status === "running") break;
+  await sleep(500);
+}
+await sleep(1500);
+cli("session", "tell", "--name", "cartes", "Et ajoute une ligne au CHANGELOG.");
 const { session } = await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions/cartes`)).json();
 await until(`http://127.0.0.1:${CONSOLE}/`);
 console.log(`\nPROTOTYPE: the conversation is played. Its page, a variant each (← → in the page, or the bar at the bottom):`);

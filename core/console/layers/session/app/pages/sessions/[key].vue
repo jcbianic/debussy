@@ -75,6 +75,9 @@ useHead({ title: computed(() => name.value) });
         <SessionProtoRunC v-else-if="variant === 'C'" :run="run" :now="now" />
         <SessionProtoRunD v-else-if="variant === 'D'" :run="run" :now="now" />
       </template>
+      <template v-if="variant === 'A'" #queue="{ queue }">
+        <SessionProtoQueueA :queue="queue" :live="live" />
+      </template>
       <template #footer>
         <SessionComposer v-model="draft" :live="live" :busy="busy" :failure="failure" @submit="send" />
       </template>

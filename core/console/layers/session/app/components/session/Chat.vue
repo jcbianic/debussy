@@ -46,7 +46,10 @@ const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length
           </BaseBubble>
         </slot>
       </div>
-      <BaseBubble v-for="m in chat.queue" :key="m.id ?? m.at" side="out" wait :head="head(m.sender_name, m.at, ' · lu par le prochain run')" data-test="bubble">{{ m.body }}</BaseBubble>
+      <!-- PROTOTYPE: the `queue` slot lets a variant draw the messages no run has read yet. -->
+      <slot name="queue" :queue="chat.queue">
+        <BaseBubble v-for="m in chat.queue" :key="m.id ?? m.at" side="out" wait :head="head(m.sender_name, m.at, ' · lu par le prochain run')" data-test="bubble">{{ m.body }}</BaseBubble>
+      </slot>
     </div>
     <UButton v-if="!atBottom" class="chat__down" size="sm" variant="outline" color="neutral" icon="i-lucide-arrow-down" label="Plus récent" @click="toBottom(true)" />
     <div class="chat__footer"><slot name="footer" /></div>

@@ -44,23 +44,40 @@
 .proto-tool__bad { flex: none; color: var(--sk-bad); font-size: 11.5px; font-weight: 600; }
 .proto-tool__more { padding: 2px 0 4px 28px; }
 
-/* A « Lecture »: the answer is a text, unboxed; the work folded into one line above it. */
-.pa-run { display: flex; flex-direction: column; gap: 14px; padding: 16px 0 12px; }
+/* A « Lecture », second round: a run is a stretch held by a vertical line (its label stuck at the top, its tint the run's state); what
+   was asked on the right, filled once a run read it, outlined while it waits; the agent's answer in a bubble at a reading measure. */
+.pa-run { position: relative; display: flex; flex-direction: column; gap: 12px; margin: 12px 0 4px 6px; padding: 0 0 8px 20px; border-left: 2px solid var(--sk-line2); }
+.pa-run[data-state="live"] { border-left-color: var(--sk-accent); }
+.pa-run[data-state="bad"] { border-left-color: color-mix(in oklab, var(--sk-bad) 70%, var(--sk-line)); }
+.pa-run[data-state="next"] { border-left-style: dashed; border-left-color: var(--sk-line2); }
+.pa-run__label { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-left: -20px; padding: 4px 0 4px 20px; background: linear-gradient(var(--sk-ground) 75%, transparent); color: var(--sk-ink3); font-family: var(--sk-font-mono); font-size: 11.5px; }
+.pa-run__label::before { content: ""; position: absolute; top: 50%; left: -6px; width: 12px; height: 12px; margin-left: -1px; transform: translateY(-50%); border: 2px solid var(--sk-ground); border-radius: 50%; background: var(--sk-ink3); }
+.pa-run[data-state="live"] .pa-run__label::before { background: var(--sk-accent); animation: bubble-blink 1.6s infinite; }
+.pa-run[data-state="bad"] .pa-run__label::before { background: var(--sk-bad); }
+.pa-run[data-state="next"] .pa-run__label::before { border-color: var(--sk-ground); background: var(--sk-ground); box-shadow: inset 0 0 0 2px var(--sk-line2); }
+.pa-run__label b { color: var(--sk-ink); font-weight: 600; }
+
 .pa-ask { display: flex; flex-direction: column; align-self: flex-end; align-items: flex-end; gap: 4px; max-width: min(560px, 82%); }
-.pa-ask__body { padding: 9px 14px; border-radius: 16px 16px 4px; background: var(--sk-sunk); color: var(--sk-ink); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.pa-ask__who { color: var(--sk-ink3); font-size: 11px; }
-.pa-answer { display: flex; flex-direction: column; gap: 10px; max-width: 76ch; }
-.pa-answer[data-failed] { padding-left: 14px; border-left: 3px solid var(--sk-bad); }
-.pa-answer__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--sk-ink3); font-size: 12px; }
-.pa-answer__head b { color: var(--sk-ink); font-size: 13px; font-weight: 600; }
-.pa-answer__mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sk-accent); color: var(--sk-on-accent); }
-.pa-work { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; padding: 5px 12px 5px 9px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-surface); color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.pa-ask__body { padding: 9px 14px; border: 1px solid transparent; border-radius: 16px 16px 4px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pa-ask[data-state="read"] .pa-ask__body { background: var(--sk-accent); color: var(--sk-on-accent); }
+.pa-ask[data-state="pending"] .pa-ask__body { border: 1.5px dashed var(--sk-accent); background: transparent; color: var(--sk-ink); }
+.pa-ask__who { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ink3); font-size: 11px; }
+.pa-ask[data-state="read"] .pa-ask__who svg { color: var(--sk-ok); }
+.pa-ask[data-state="pending"] .pa-ask__who { color: var(--sk-accent); font-weight: 500; }
+
+.pa-agent { display: flex; flex-direction: column; gap: 8px; max-width: min(80ch, 100%); }
+.pa-agent__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--sk-ink3); font-size: 12px; }
+.pa-agent__head b { color: var(--sk-ink); font-size: 13px; font-weight: 600; }
+.pa-agent__mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sk-ink); color: var(--sk-ground); }
+.pa-work { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 3px 11px 3px 8px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-surface); color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
 .pa-work:hover { border-color: var(--sk-line2); color: var(--sk-ink); }
 .pa-work > span { flex: none; white-space: nowrap; }
 .pa-work__label { color: var(--sk-ink); font-weight: 600; }
-.pa-work > .pa-work__hint { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--sk-ink3); font-family: var(--sk-font-mono); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
-.pa-steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 2px 0 4px 14px; border-left: 2px solid var(--sk-line); list-style: none; }
+.pa-work > .pa-work__hint { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--sk-ink3); font-family: var(--sk-font-mono); font-size: 11px; text-overflow: ellipsis; }
+.pa-steps { display: flex; flex-direction: column; gap: 6px; margin: 0 0 2px 10px; padding: 2px 0 4px 14px; border-left: 1px dotted var(--sk-line2); list-style: none; }
 .pa-steps p { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
+.pa-bubble { align-self: flex-start; max-width: 100%; padding: 12px 16px; border: 1px solid var(--sk-line); border-radius: 4px 16px 16px; background: var(--sk-raised); box-shadow: 0 1px 2px color-mix(in oklab, var(--sk-shadow) 20%, transparent); }
+.pa-bubble[data-failed] { border-color: color-mix(in oklab, var(--sk-bad) 60%, var(--sk-line)); background: color-mix(in oklab, var(--sk-bad) 5%, var(--sk-raised)); }
 .pa-empty { margin: 0; color: var(--sk-ink3); }
 
 /* B « Fiche »: a sheet per run, question and answer, three tabs. */
