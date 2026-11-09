@@ -1,5 +1,6 @@
 """store: the Card brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own tables: `cards` and `card_journal` (the append-only journal of each card). The file's
+brick's dataclasses. It writes only its own tables: `cards` and `card_journal` (the append-only journal of each card, each line with its
+data in JSON: an artifact's type and file, a decision's option and note). The file's
 machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`.
 
     store.card(12)                         # by its number, or None
@@ -7,7 +8,9 @@ machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's
 
 from __future__ import annotations
 
+import json
 import sqlite3
+from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
@@ -35,6 +38,11 @@ SCHEMA_V1 = """
 # A card is archived, never deleted: set, `archived_at` takes it out of the default lists and off its board.
 SCHEMA_V2 = """
     ALTER TABLE cards ADD COLUMN archived_at TEXT;
+"""
+
+# A deposit and a decision are lines of the journal, with their data (ADR 0021): no table beside the journal to keep in step with it.
+SCHEMA_V3 = """
+    ALTER TABLE card_journal ADD COLUMN data TEXT NOT NULL DEFAULT '{}';
 """
 
 # What a search looks into: the title and the brief.
@@ -101,14 +109,32 @@ class CardStore:
 
     def write(self, e: Entry) -> Entry:
         cur = self._db.execute(
-            "INSERT INTO card_journal (card_id, at, actor_kind, actor_ref, kind, text) VALUES (?, ?, ?, ?, ?, ?)",
-            (e.card, e.at, e.actor.kind, e.actor.ref, e.kind, e.text),
+            "INSERT INTO card_journal (card_id, at, actor_kind, actor_ref, kind, text, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (e.card, e.at, e.actor.kind, e.actor.ref, e.kind, e.text, json.dumps(e.data, ensure_ascii=False)),
         )
         return replace(e, id=int(cur.lastrowid or 0))
 
     def journal(self, card: int) -> list[Entry]:
-        rows = self._db.execute("SELECT * FROM card_journal WHERE card_id=? ORDER BY id", (card,))
-        return [Entry(r["card_id"], r["at"], Caller(r["actor_kind"], r["actor_ref"]), r["kind"], r["text"], r["id"]) for r in rows]
+        return [_entry(r) for r in self._db.execute("SELECT * FROM card_journal WHERE card_id=? ORDER BY id", (card,))]
+
+    def entry(self, card: int, id: int) -> Entry | None:
+        r = self._db.execute("SELECT * FROM card_journal WHERE card_id=? AND id=?", (card, id)).fetchone()
+        return _entry(r) if r else None
+
+    def weighed(self, cards: Iterable[int]) -> dict[int, list[Entry]]:
+        """The deposits and the decisions of these cards' journals, in order: what their boards read."""
+        ids = list(cards)
+        found: dict[int, list[Entry]] = {c: [] for c in ids}
+        if ids:
+            marks = ",".join("?" * len(ids))
+            sql = f"SELECT * FROM card_journal WHERE card_id IN ({marks}) AND kind IN ('artifact', 'decision') ORDER BY id"
+            for r in self._db.execute(sql, ids):
+                found[r["card_id"]].append(_entry(r))
+        return found
+
+
+def _entry(r: sqlite3.Row) -> Entry:
+    return Entry(r["card_id"], r["at"], Caller(r["actor_kind"], r["actor_ref"]), r["kind"], r["text"], r["id"], json.loads(r["data"]))
 
 
 def _card(r: sqlite3.Row) -> CardEntry:

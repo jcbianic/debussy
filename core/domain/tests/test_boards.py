@@ -1,9 +1,10 @@
 """`Boards` through its interface, on an in-memory ledger shared with `Sessions` and a folder of files: create, edit, get, file,
-list, tell (its master), sync (the engine's pass over the files), and what the Card brick asks (view, first, admit, moves)."""
+list, tell (its master), sync (the engine's pass over the files), and what the Card brick asks (view, first, admit, moves, artifact,
+allow, awaited, orchestration)."""
 
 import pytest
 
-from debussy.board import AUTHOR_ROLE, MASTER_ROLE, BoardFiles, BoardLimits, Boards, MoveView, NewBoard, Synced, wire
+from debussy.board import AUTHOR_ROLE, MASTER_ROLE, BoardFiles, BoardLimits, Boards, Facts, MoveView, NewBoard, Synced, wire
 from debussy.board.model import starter
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -188,18 +189,78 @@ def test_an_empty_folder_has_no_boards(world):
 def test_a_board_says_where_a_card_is_born_and_which_state_it_may_enter(world):
     world.define("b", TWO)
     assert world.boards.first("b") == "todo"
-    world.boards.admit("b", "todo", "done")
-    assert kind_of(lambda: world.boards.admit("b", "done", "nowhere")) == (Kind.INVALID, "STATE")
+    world.boards.admit("b", Facts("todo"), "done")
+    assert kind_of(lambda: world.boards.admit("b", Facts("done"), "nowhere")) == (Kind.INVALID, "STATE")
     assert kind_of(lambda: world.boards.first("z")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_the_moves_a_card_is_offered_are_what_its_board_admits(world):
     world.define("b", TWO + '[[states]]\nid = "late"\nlabel = "En retard"\nfrom = ["done"]\n')
-    assert world.boards.moves("b", "todo") == [
+    assert world.boards.moves("b", Facts("todo")) == [
         MoveView(state="done", label="done"),
         MoveView(state="late", label="En retard", refused="on n'entre dans late que depuis done, pas depuis todo"),
     ]
-    assert kind_of(lambda: world.boards.moves("z", "todo")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.moves("z", Facts("todo"))) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+GATED = """
+[board]
+name = "Auto"
+[[artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+by = "director"
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+[[states]]
+id = "framing"
+[[states]]
+id = "build"
+when = { decision = "framing" }
+[orchestrator]
+model = "sonnet"
+instructions = "Fais avancer la carte."
+"""
+
+
+def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
+    b = world.define("auto", GATED)
+    assert [(s.id, s.when) for s in b.states] == [("framing", ""), ("build", "une décision verte « Verdict de cadrage »")]
+    [x] = b.decisions
+    assert (x.id, x.label, x.on, x.by, [(o.id, o.label, o.green, o.note) for o in x.options]) == (
+        "framing",
+        "Verdict de cadrage",
+        ["framing"],
+        "director",
+        [("go", "Go", True, False), ("revise", "Réviser", False, True)],
+    )
+    assert b.orchestrator is not None and (b.orchestrator.model, b.orchestrator.instructions) == ("sonnet", "Fais avancer la carte.")
+    assert world.define("b", TWO).orchestrator is None
+
+
+def test_a_board_judges_a_cards_artifacts_and_decisions(world):
+    world.define("auto", GATED)
+    assert world.boards.artifact("auto", "framing").label == "Le cadrage"
+    assert kind_of(lambda: world.boards.artifact("auto", "demo")) == (Kind.INVALID, "ARTIFACT")
+    framed = Facts("framing", {"framing": 2})
+    assert [x.id for x in world.boards.awaited("auto", framed)] == ["framing"]
+    ok = world.boards.allow("auto", framed, "framing", "go", "", director=True)
+    assert (ok.decision, ok.label, ok.option, ok.option_label, ok.green) == ("framing", "Verdict de cadrage", "go", "Go", True)
+    assert kind_of(lambda: world.boards.allow("auto", framed, "framing", "go", "", director=False)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    world.boards.admit("auto", Facts("framing", {"framing": 2}, {"framing": ("go", 3)}), "build")
+
+
+def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
+    world.define("auto", GATED)
+    o = world.boards.orchestration("auto")
+    assert o is not None and (o.model, o.cwd) == ("sonnet", str(world.folder.parent)) and o.brief.startswith("Fais avancer la carte.")
+    world.remote("acme/produit")
+    where = world.boards.clone("auto").path
+    assert world.boards.orchestration("auto").cwd == where
+    assert world.define("b", TWO) and world.boards.orchestration("b") is None
 
 
 def test_a_board_still_being_created_says_so_to_a_card(world):
@@ -342,8 +403,8 @@ def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world
     world.define("b", TWO)
     files.reads = 0
     assert boards.get("b").board == boards.view("b") and boards.view("b").repository == "acme/p"
-    assert boards.first("b") == "todo" and [m.state for m in boards.moves("b", "todo")] == ["done"]
-    boards.admit("b", "todo", "done")
+    assert boards.first("b") == "todo" and [m.state for m in boards.moves("b", Facts("todo"))] == ["done"]
+    boards.admit("b", Facts("todo"), "done")
     assert files.reads == 0  # what the console polls, and what a card asks, comes from the ledger alone
     assert boards.file("b").status == "same" and files.reads == 1  # the file is a read of its own
 

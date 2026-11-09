@@ -5,7 +5,7 @@
 definePageMeta({ crumbs: [{ label: "Cartes", to: "/cards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
-const { ready, data, error, busy, failure, setState, archive, unarchive } = useCard(id);
+const { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, telling, message, tell } = useCard(id);
 await ready;
 if (data.value?.card.board) await navigateTo(cardPath(data.value.card), { replace: true });
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debussy`) });
@@ -23,9 +23,12 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
       </BaseMeta>
     </template>
     <template #actions><CardState :state="data.card.state" /></template>
-    <CardBody :detail="data" />
+    <CardBody :detail="data" :busy="deciding.busy.value" :failure="deciding.failure.value" @decide="decide" />
     <template #rail>
-      <CardRail :detail="data" :busy="busy" :failure="failure" @state="setState" @archive="archive" @unarchive="unarchive" />
+      <CardRail
+        v-model:message="message" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value"
+        @state="setState" @archive="archive" @unarchive="unarchive" @tell="tell"
+      />
     </template>
   </AppPage>
   <AppPage v-else>
