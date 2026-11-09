@@ -127,3 +127,7 @@
 
 /* CardRail: its orchestrator. */
 .card-orchestrator { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; }
+
+/* CardAwaiting: the header's link to the next card that awaits the Director. */
+.card-awaiting { text-decoration: none; }
+.card-awaiting:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
