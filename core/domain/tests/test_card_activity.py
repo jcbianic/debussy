@@ -191,6 +191,18 @@ def test_a_card_whose_orchestrator_a_soft_gate_holds_is_queued(act):
     assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.started_at)
 
 
+def test_a_failed_orchestrator_relaunched_while_the_capacity_is_full_is_queued(act):
+    c = new(act)
+    end_run(act, rc=1, error=True)
+    assert act.cards.get(c).activity.word == "failed"
+    for name in "abcd":  # the capacity is full
+        act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    assert act.cards.relaunch(c).outcome == "held"
+    d = act.cards.get(c)
+    assert d.orchestrator is not None and d.orchestrator.status == "failed"  # its runs say so; the message waits
+    assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.ended_at)
+
+
 def test_a_card_whose_orchestrator_the_pause_refused_is_unstarted_and_relaunching_starts_it(act):
     act.paused = True
     c = new(act)
