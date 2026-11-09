@@ -1,7 +1,7 @@
 # Un board de livraison à releases (ADR 0024) : des cartes « à la self » (cadrage, construction, démo, validation, PR), groupées en
 # lanes, une release ou une feature qui atterrit dans une release, chacune menée par son orchestrateur. Le Directeur garde le
-# périmètre, les verdicts et la fusion sur le tronc. La section `lanes` et la clé `answers` arrivent avec la brique Lane (ADR 0024) ;
-# un test lit ce fichier.
+# périmètre, les verdicts et la fusion sur le tronc. La clé `answers` (une question qui attend sa réponse) est lue pour les cartes
+# (ADR 0024, D13) ; la section `lanes` arrive avec la brique Lane. Un test lit la partie des cartes, avant la section `lanes`.
 [board]
 name = "Livraison"
 description = "Des cartes qui deviennent des PR, groupées en releases qui atterrissent d'un bloc sur le tronc."

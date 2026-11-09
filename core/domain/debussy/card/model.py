@@ -441,10 +441,14 @@ def activity(*, end: bool, awaits: bool, failed_first: bool, orchestrated: bool,
     return "unstarted" if orchestrated else "manual"
 
 
-def awaiting_since(on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str) -> str:
-    """Since when a card awaits the Director: for each decision it awaits, the last deposit of the artifacts it is taken on (`default`,
-    the card's entry in its state, for a decision on none); the earliest of them. `deposits` are journal places, `at` their stamps."""
-    return min((max((at[deposits[a]] for a in x), default=default) for x in on), default="")
+def awaiting_since(
+    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, lines: Iterable[int] = ()
+) -> str:
+    """Since when a card awaits the Director, the earliest of what it awaits (empty: nothing): for each decision, the last deposit of
+    the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none); for each waiting line (`lines`),
+    when it was written. `deposits` and `lines` are journal places, `at` their stamps; a line `at` does not hold is left out."""
+    since = [max((at[deposits[a]] for a in x), default=default) for x in on]
+    return min([*since, *(at[n] for n in lines if n in at)], default="")
 
 
 def minutes(since: str, now: str) -> float:
@@ -490,7 +494,8 @@ def briefed(c: CardEntry, board: str) -> str:
             f"- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier : `--file <chemin>` ; un lien, une PR : `--url <https://…> [--title …]`) : `debussy card artifact --id {n} --type <type>`.",
             f"- Déposer des captures (un seul dépôt : le manifeste TOML et ses images, une version) : `debussy card artifact --id {n} --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image).",
             f"- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id {n} --decision <id> --option <id> [--note …]`.",
-            f'- Écrire à son journal, d\'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id {n} --kind <genre> "…"`.',
+            f'- Écrire à son journal, d\'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id {n} --kind <genre> [--to <n>] "…"` ;'
+            " un genre qui en répond un autre nomme, par `--to`, la place de la ligne à laquelle il répond (`card show` dit celles qui attendent).",
             "- Poser des questions au Directeur : déposer un artefact d'un type questionnaire ; chaque réponse t'est dite par un message.",
             f"- La déplacer : `debussy card state --id {n} --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.",
             f'- Dire où elle en est, en une ligne, à chaque pas : `debussy card progress --id {n} "…"` ; le Directeur le lit sur le board.',

@@ -37,7 +37,7 @@ defineEmits<{ save: []; reset: [] }>();
                               orchestrator = "…"   (le rôle de l'agent donné à chacune de ses cartes ; card-orchestrator : celui du core)
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
-[[types.journal]]             id, label, by = "director" ou "session"
+[[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
 [roles.chef]                  instructions, skills, allowed_tools, disallowed_tools, model, effort   (chef : l'id d'un rôle de ses agents ;
                               il complète, champ à champ, celui de l'instance, roles/chef.toml, et celui du core)
 [roles.chef.persona]          name, face, personality   (qui ses agents disent être ; face : une image du dépôt de l'instance)

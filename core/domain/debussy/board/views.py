@@ -181,15 +181,33 @@ class OrchestratorView(View):
 
 
 class JournalKindView(View):
-    """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either)."""
+    """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either), and
+    the kind it answers (`answers`; empty: none): a line of it names the line it answers (ADR 0024, D13)."""
 
     id: str
     label: str
     by: str = ""
+    answers: str = ""
 
     @classmethod
     def of(cls, k: d.JournalKind) -> JournalKindView:
-        return cls(id=k.id, label=k.label, by=k.by)
+        return cls(id=k.id, label=k.label, by=k.by, answers=k.answers)
+
+
+class WaitingView(View):
+    """A line of a card's journal that waits for its answer (ADR 0024, D13), as its board's rules read it: its place (`id`), its kind
+    and the kind's label, who may write the answer (`by`: `director`, `session`, empty: either), and the kinds the Director may write
+    to answer it (`answerable`; empty: he cannot, and the line does not wait for him)."""
+
+    id: int
+    kind: str
+    label: str
+    by: str = ""
+    answerable: list[JournalKindView] = []
+
+    @classmethod
+    def of(cls, w: d.Waiting) -> WaitingView:
+        return cls(id=w.line.id, kind=w.kind.id, label=w.kind.label, by=w.by, answerable=[JournalKindView.of(k) for k in w.directors])
 
 
 class CardTypeView(View):

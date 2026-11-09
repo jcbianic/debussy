@@ -8,7 +8,8 @@
         a card armed from the issue N of one of the board's groups: its title and text the issue's, which it keeps
     debussy card show --id N [--json]
         a card: its board, state, what it is doing now (its activity, its last progress), brief, where it may go, the decisions it
-        awaits, its artifacts and decisions, its journal, and its agents' sessions (its orchestrator's among them)
+        awaits and the lines of its journal that wait for an answer, its artifacts and decisions, its journal, and its agents' sessions
+        (its orchestrator's among them)
     debussy card timeline --id N [--json]
         its journal told as time: a phase per state it went through, its time as work (its sessions' runs), the Director's wait (a
         decision only he takes, awaited) and system (the rest), what its runs cost, and what happened in each phase
@@ -29,8 +30,9 @@
         what GitHub says now of the links deposited on the card (open, merged, closed; none when it cannot say): read on demand
     debussy card decide --id N --decision D --option O [--note TEXT] [--json]
         a decision its board declares taken on the card; told to its orchestrator
-    debussy card write --id N --kind K TEXT… | --file F [--json]
-        a line of a kind its type declares written to its journal; told to its orchestrator
+    debussy card write --id N --kind K [--to L] TEXT… | --file F [--json]
+        a line of a kind its type declares written to its journal; told to its orchestrator. A kind that answers another (card show
+        lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--json]
         an answer to a question of the questionnaire deposited at line L of its journal; told to its orchestrator, it moves nothing
     debussy card tell --id N TEXT… | --prompt-file F [--json]
@@ -185,10 +187,21 @@ def show(id: Id = "", as_json: Json = False) -> None:
         for x in d.awaited:
             options = ", ".join(f"{o.id} ({o.label})" + (" with a note" if o.note else "") for o in x.options)
             lines.append(f"awaits the decision {x.id} « {x.label} »" + (" of the Director" if x.by else "") + f": {options}")
+        for w in d.waiting:
+            who = {"director": "the Director", "session": "a session"}.get(w.by, "the Director or a session")
+            lines.append(f"waits for an answer to the line {w.id} « {w.label} » from {who}: {w.text}")
         if d.orchestrator:
             lines.append(f"orchestrator {d.orchestrator.name} {d.orchestrator.status}")
         if d.type and d.type.journal:
-            kinds = ", ".join(k.id + (f" (by {k.by})" if k.by else "") for k in d.type.journal)
+            kinds = ", ".join(
+                k.id
+                + (
+                    f" ({', '.join(x for x in (f'by {k.by}' if k.by else '', f'answers {k.answers}' if k.answers else '') if x)})"
+                    if k.by or k.answers
+                    else ""
+                )
+                for k in d.type.journal
+            )
             lines.append(f"its journal takes (card write): {kinds}")
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
@@ -200,7 +213,13 @@ def show(id: Id = "", as_json: Json = False) -> None:
                 answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
                 lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
-        lines += [f"{e.at}  {e.actor_name:<20} {e.kind:<8} " + (f"{e.label}: " if e.label else "") + e.text for e in d.journal]
+        lines += [
+            f"{e.at}  {e.actor_name:<20} {e.kind:<8} "
+            + (f"{e.label}: " if e.label else "")
+            + e.text
+            + (f"  (answers line {e.to})" if e.to else "")
+            for e in d.journal
+        ]
         lines += [f"session {s.name} {s.status}" + ("  archived" if s.archived else "") for s in d.sessions]
         return "\n".join(lines)
 
@@ -379,14 +398,17 @@ def write(
     text: Annotated[list[str] | None, typer.Argument(help="What to write (words joined); or --file.")] = None,
     id: Id = "",
     kind: Annotated[str, typer.Option("--kind", help="Its kind, one the card's type declares (card show lists them).")] = "",
+    to: Annotated[
+        int, typer.Option("--to", min=0, help="The line it answers, by its place in the journal (a kind that answers another needs it).")
+    ] = 0,
     file: Annotated[Path | None, typer.Option("--file", help="Read what to write from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Write a line to a card's journal, of a kind its type declares; it is told to its orchestrator."""
+    """Write a line to a card's journal, of a kind its type declares; it is told to its orchestrator. An answer names its line (--to)."""
     body = read_text(file) if file else " ".join(text or [])
     if not kind:
         raise invalid("KIND", "give --kind")
-    req = Write.model_validate({"kind": kind, "text": body})
+    req = Write.model_validate({"kind": kind, "text": body, "to": to})
     debussy = wiring.debussy()
 
     def shown(w: Written) -> str:
@@ -470,6 +492,7 @@ def journal(
         rows = [
             f"{x.id:>5}  {x.at}  card {x.card:<4} {x.state or '-':<12} {x.actor_name:<20} {x.kind:<10} {x.text}".rstrip()
             + (f": {x.note}" if x.note else "")
+            + (f"  (answers line {x.to})" if x.to else "")
             for x in page.lines
         ]
         return "\n".join([*rows, f"-- older lines: --before {page.lines[0].id}" if page.more else f"-- {len(rows)} line(s)"])

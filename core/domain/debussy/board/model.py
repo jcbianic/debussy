@@ -66,6 +66,14 @@ whose grammar is this module's:
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 
+    [[types.journal]]
+    id = "answer"
+    label = "Réponse du Directeur"
+    by = "director"
+    answers = "question"                # optional: the kind of this type it answers. A line of that kind waits, and the card awaits the
+                                        # Director when he may write the answer (`by`), until a line of this kind names it by its place
+                                        # in the journal (its author says which line it answers). Never itself, nor a core kind.
+
     [roles.chef]                        # optional: a role for its agents, declared, or completing the instance's (roles/<id>.toml) or the
     model = "sonnet"                    # core's of the same id, field by field: the grammar of a role is the Agent brick's (ADR 0032)
     instructions = "…"
@@ -176,14 +184,26 @@ type Condition = Deposited | Decided
 
 
 @dataclass(frozen=True)
+class Line:
+    """A line of a card's journal as the board reads it: its place in the journal, its kind and, for a line that answers another, the
+    place of the line it names (`to`; 0: none)."""
+
+    id: int
+    kind: str
+    to: int = 0
+
+
+@dataclass(frozen=True)
 class Facts:
     """What a board reads of a card, gathered by the card from its journal: where it is, its type, the place in the journal of the last deposit
-    of each type of artifact, and the last decision taken of each (its option, its place). The journal's order, not the clock's."""
+    of each type of artifact, the last decision taken of each (its option, its place), and the lines it was given, in order (the whole
+    journal when a card is read, the kinds a board reads on its page: `weighed`). The journal's order, not the clock's."""
 
     state: str = ""
     deposits: dict[str, int] = field(default_factory=dict)
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
     type: str = ""  # its card type; empty: the board's first
+    lines: tuple[Line, ...] = ()
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board
@@ -239,6 +259,7 @@ class JournalKind:
     id: str
     label: str
     by: str = ""  # DIRECTOR_ONLY, SESSION_ONLY, or "": either
+    answers: str = ""  # the kind of its type it answers (ADR 0024, D13): its lines name the line they answer; empty: it answers none
 
 
 @dataclass(frozen=True)
@@ -263,6 +284,14 @@ class CardType:
 
     def kind(self, id: str) -> JournalKind | None:
         return next((k for k in self.journal if k.id == id), None)
+
+    def answering(self, id: str) -> tuple[JournalKind, ...]:
+        """The kinds that answer the kind `id`, in the order the type declares them."""
+        return tuple(k for k in self.journal if k.answers == id)
+
+    def answered(self, f: Facts) -> set[tuple[int, str]]:
+        """The lines of the card already answered, each as (its place, its kind): those a line of a kind that answers it names (`to`)."""
+        return {(x.to, k.answers) for x in f.lines if x.to and (k := self.kind(x.kind)) is not None and k.answers}
 
 
 OFF = CardType("", "hors type")  # the type of a card whose board no longer declares its own: it carries nothing, moves by the board alone
@@ -314,6 +343,26 @@ class Pull:
 
 
 @dataclass(frozen=True)
+class Waiting:
+    """A line of a card's journal that waits for its answer (ADR 0024, D13): the line, its kind, and the kinds that answer it."""
+
+    line: Line
+    kind: JournalKind
+    answering: tuple[JournalKind, ...]
+
+    @property
+    def directors(self) -> tuple[JournalKind, ...]:
+        """The kinds the Director may write to answer it: when there is one, the line waits for him."""
+        return tuple(k for k in self.answering if may_write(k, "director"))
+
+    @property
+    def by(self) -> str:
+        """Who may write the answer: `DIRECTOR_ONLY`, `SESSION_ONLY`, or "" (the Director or a session)."""
+        kinds = {k.by for k in self.answering}
+        return kinds.pop() if len(kinds) == 1 else ""
+
+
+@dataclass(frozen=True)
 class Activity:
     """How the board weighs its cards' activity (ADR 0023): which comes `first` when a card awaits the Director and its orchestrator
     failed (`AWAITS` or `FAILED`), and after how many minutes a card awaiting the Director is `late` (0: never)."""
@@ -328,7 +377,8 @@ class Cycle:
     (its end states, `State.end`), and its card types (what a card of each carries, and its path; none: the board takes no card). Its
     rules judge a card on its facts: where a new card of a type is born (`birth`), which state it may enter (`admit`, `moves`; a stray,
     off its type's path, may enter any of it), which type it may take (`retype`, `retypes`), the decisions it awaits and may be given
-    (`awaited`, `allow`), the kinds of line its journal takes (`writable`, `allow_write`)."""
+    (`awaited`, `allow`), the kinds of line its journal takes (`writable`, `allow_write`) and the lines of it that wait for an answer
+    (`waiting`)."""
 
     name: str  # the board's name, which its refusals name
     states: tuple[State, ...]
@@ -485,12 +535,15 @@ class Cycle:
         return x, o
 
     def writable(self, f: Facts, author: str) -> tuple[JournalKind, ...]:
-        """The kinds of line a caller of this kind may write to the card's journal, in the order its type declares them."""
-        return tuple(k for k in self.type_of(f).journal if may_write(k, author))
+        """The kinds of line a caller of this kind may write to the card's journal on its own, in the order its type declares them: a
+        kind that answers another names the line it answers (`waiting` says which, and with what the Director may answer it)."""
+        return tuple(k for k in self.type_of(f).journal if may_write(k, author) and not k.answers)
 
-    def allow_write(self, f: Facts, kind: str, author: str) -> JournalKind:
+    def allow_write(self, f: Facts, kind: str, author: str, to: int = 0) -> JournalKind:
         """A kind of line the card's journal takes from this author, or the refusal says why: its type declares it (the core's own
-        kinds are its verbs'), and its `by` lets this author write it."""
+        kinds are its verbs'), its `by` lets this author write it, and `to` (the place of a line) is given when the kind answers one,
+        names a line of the journal (else not found) of the kind it answers (else invalid) that is not yet answered (else refused), and
+        is given for no other kind."""
         t = self.type_of(f)
         k = t.kind(kind)
         if k is None:
@@ -499,7 +552,41 @@ class Cycle:
         if not may_write(k, author):
             who = "le Directeur" if k.by == DIRECTOR_ONLY else "une session"
             raise refused("NOT_YOURS", f"une ligne « {k.label} » s'écrit par {who} seulement")
+        asked = t.kind(k.answers)
+        if asked is None:
+            if to:
+                raise invalid("TO", f"une ligne « {k.label} » ne répond à rien : pas de --to")
+            return k
+        places = ", ".join(str(w.line.id) for w in self.waiting(f) if w.kind.id == asked.id)
+        waits = f" (celles qui attendent : {places})" if places else " (aucune n'attend)"
+        if not to:
+            raise invalid("TO", f"une ligne « {k.label} » répond à une ligne « {asked.label} » du journal : --to en donne la place{waits}")
+        line = next((x for x in f.lines if x.id == to), None)
+        if line is None:
+            raise not_found("TO", f"le journal n'a pas de ligne {to}{waits}")
+        if line.kind != asked.id:
+            raise invalid("TO", f"la ligne {to} n'est pas une ligne « {asked.label} »{waits}")
+        if (to, asked.id) in t.answered(f):
+            raise refused("ANSWERED", f"la ligne {to} « {asked.label} » a déjà sa réponse{waits}")
         return k
+
+    def waiting(self, f: Facts) -> tuple[Waiting, ...]:
+        """The lines of the card's journal that wait for an answer (ADR 0024, D13): those of a kind that another kind of its type answers,
+        until a line of such a kind names them. In the journal's order. The core knows only this form, never what a line asks."""
+        t = self.type_of(f)
+        done = t.answered(f)
+        found: list[Waiting] = []
+        for x in f.lines:
+            k = t.kind(x.kind)
+            if k is not None and (x.id, k.id) not in done and (answering := t.answering(k.id)):
+                found.append(Waiting(x, k, answering))
+        return tuple(found)
+
+    @property
+    def weighed(self) -> tuple[str, ...]:
+        """The kinds of line of its types that take part in an answer, whether they answer or are answered, sorted: what a card's
+        journal is read for, besides the core's own kinds, to know what waits."""
+        return tuple(sorted({x for t in self.types for k in t.journal if k.answers for x in (k.id, k.answers)}))
 
 
 @dataclass(frozen=True)
@@ -762,6 +849,7 @@ class _Reader:
         self.unique([y.id for y in decisions], f"{at}.decisions")
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
         self.unique([k.id for k in journal], f"{at}.journal")
+        self.answering(journal, f"{at}.journal")
         orchestrator = self.role_named(x["orchestrator"], f"{at}.orchestrator") if "orchestrator" in x else None
         return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator)
 
@@ -802,14 +890,28 @@ class _Reader:
         return x
 
     def kind(self, k: dict[str, Any], at: str) -> JournalKind:
-        self.keys(k, at, {"id", "label", "by"})
+        self.keys(k, at, {"id", "label", "by", "answers"})
         id = self.word(k.get("id"), f"{at}.id")
         if id in CORE_KINDS:
             raise self.bad(f"{at}.id", f"{id} est un genre du core ({', '.join(CORE_KINDS)}) : choisissez-en un autre")
         by = k.get("by", "")
         if by not in ("", DIRECTOR_ONLY, SESSION_ONLY):
             raise self.bad(f"{at}.by", f"director, session, ou rien (l'un et l'autre), pas {by!r}")
-        return JournalKind(id, self.label(k.get("label"), id, f"{at}.label"), by)
+        answers = self.word(k["answers"], f"{at}.answers") if "answers" in k else ""
+        return JournalKind(id, self.label(k.get("label"), id, f"{at}.label"), by, answers)
+
+    def answering(self, journal: tuple[JournalKind, ...], at: str) -> None:
+        """What a kind answers is a kind of its own type (a core kind waits for nothing, and a kind never answers itself)."""
+        for i, k in enumerate(journal):
+            where = f"{at}[{i}].answers"
+            if not k.answers:
+                continue
+            if k.answers in CORE_KINDS:
+                raise self.bad(where, f"{k.answers} est un genre du core, qui n'attend aucune réponse")
+            if k.answers == k.id:
+                raise self.bad(where, f"{k.id} ne peut pas se répondre à lui-même")
+            if k.answers not in {x.id for x in journal}:
+                raise self.bad(where, f"{k.answers!r} n'est pas un genre de ce type de carte ([[types.journal]])")
 
     def state(self, s: dict[str, Any], at: str) -> State:
         self.keys(s, at, {"id", "label", "from", "when", "start", "end", "fold"})
@@ -1104,7 +1206,12 @@ def _typed(t: CardType) -> list[str]:
         lines += ["", "Ce que son journal prend :"]
         for k in t.journal:
             who = {DIRECTOR_ONLY: "le Directeur seul", SESSION_ONLY: "une session seule"}.get(k.by, "le Directeur ou une session")
-            lines.append(f"- `{k.id}` {k.label}, écrit par {who}")
+            line = f"- `{k.id}` {k.label}, écrit par {who}"
+            if k.answers:
+                line += f" : répond à `{k.answers}` (`--to` : la place de la ligne)"
+            if answered := t.answering(k.id):
+                line += (" : " if not k.answers else " ; ") + "attend une réponse (" + ", ".join(f"`{a.id}`" for a in answered) + ")"
+            lines.append(line)
     return lines
 
 

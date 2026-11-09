@@ -24,6 +24,7 @@ from debussy.board.views import (
     Orchestration,
     RetypeView,
     StateView,
+    WaitingView,
 )
 from debussy.kernel.errors import DomainError, invalid, refused
 
@@ -90,12 +91,23 @@ class CycleRules:
         x, o = self._cycle.allow(facts, decision, option, note, director)
         return Allowed(decision=x.id, label=x.label, option=o.id, option_label=o.label, green=o.green)
 
-    def allow_write(self, facts: d.Facts, kind: str, author: str) -> JournalKindView:
-        """A kind of line the card's journal takes from an author of this kind, or refused (`model.Cycle.allow_write`)."""
-        return JournalKindView.of(self._cycle.allow_write(facts, kind, author))
+    def allow_write(self, facts: d.Facts, kind: str, author: str, to: int = 0) -> JournalKindView:
+        """A kind of line the card's journal takes from an author of this kind, naming the line it answers (`to`), or refused
+        (`model.Cycle.allow_write`)."""
+        return JournalKindView.of(self._cycle.allow_write(facts, kind, author, to))
+
+    def waiting(self, facts: d.Facts) -> list[WaitingView]:
+        """The lines of the card's journal that wait for an answer (`model.Cycle.waiting`), in the journal's order."""
+        return [WaitingView.of(w) for w in self._cycle.waiting(facts)]
+
+    @property
+    def weighed(self) -> tuple[str, ...]:
+        """The kinds of line, besides the core's, that a card's journal is read for to know what waits (`model.Cycle.weighed`)."""
+        return self._cycle.weighed
 
     def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
-        """The kinds of line an author of this kind may write to the card's journal."""
+        """The kinds of line an author of this kind may write to the card's journal on its own: not those that answer another, which
+        name the line they answer (`waiting` says which lines, and with what the Director may answer them)."""
         return [JournalKindView.of(k) for k in self._cycle.writable(facts, author)]
 
     def type(self, type: str = "") -> CardTypeView:

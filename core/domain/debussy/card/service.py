@@ -25,7 +25,8 @@ its verbs:
   answer(key, req, caller)      an answer to a question of a questionnaire deposited on the card, written in the journal and told to
                                 its orchestrator; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
-  write(key, req, caller)       a line of a kind its type declares written to its journal, told to its orchestrator
+  write(key, req, caller)       a line of a kind its type declares written to its journal, told to its orchestrator; a line of a kind
+                                that answers another names the line it answers (`to`, ADR 0024 D13)
   tell(key, text, caller)       a message to its orchestrator, started on it if it has none (and its type gives one)
   relaunch(key, caller)         its orchestrator asked, in the brick's words, where the card is; started if it has none
   progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
@@ -72,6 +73,7 @@ from debussy.board import (
     Facts,
     Orchestration,
     Rules,
+    WaitingView,
     checked_id,
     checked_state,
 )
@@ -351,9 +353,10 @@ class Cards:
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
             rules = self._boards.rules(c.board)
-            k = rules.cards.allow_write(Facts(state=c.state, type=c.type), req.kind, caller.kind)
-            e = self._store.write(Entry(c.id, self._clock(), caller, k.id, text, state=c.state))
-        told, why = self._tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label} :\n{text}", caller)
+            k = rules.cards.allow_write(self._facts(c, self._store.journal(c.id)), req.kind, caller.kind, req.to)
+            e = self._store.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state))
+        to = f" (à la ligne {req.to})" if req.to else ""
+        told, why = self._tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}", caller)
         words = self._words([c], {c.board: rules})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
@@ -438,9 +441,10 @@ class Cards:
         words, now = self._words([c], {c.board: rules} if rules else {}), self._clock()
         w = words.get((c.board, c.type), Words())
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
+        asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
         turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
-        doing = self._activity(c, journal, sessions, orchestrator, rules, t, awaited, said[-1] if said else None, now, turn)
+        doing = self._activity(c, journal, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn)
         return CardDetail(
             card=CardView.of(c, names),
             activity=doing,
@@ -456,6 +460,7 @@ class Cards:
             decisions=j.decisions(journal, names),
             moves=cycle_rules.moves(facts) if cycle_rules else [],
             awaited=j.awaiting(awaited, journal, w, names, now),
+            waiting=j.waiting(asked, journal, names),
             course=j.course(journal, w, c.state, now),
             since=j.since(journal),
             groups=j.groups(journal, w, names, awaited),
@@ -532,7 +537,7 @@ class Cards:
         with self._lock:
             found = self._store.listed(board=board, limit=500)
             total = self._store.counted(board=board)
-            weighed = self._store.weighed((c.id for c in found), j.WEIGHED)
+            weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
             said = self._store.progress(c.id for c in found)
             names = self._names(c.requester for c in found)
             owners = [f"card:{c.id}" for c in found]
@@ -545,6 +550,7 @@ class Cards:
         turns = self._turns(capacity, rules, found, agents)
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
+        asked = {c.id: rules.cards.waiting(facts[c.id]) for c in found}
         placed = {
             c.id: PlacedCard(
                 card=CardView.of(c, names),
@@ -556,6 +562,7 @@ class Cards:
                     rules,
                     rules.cards.type_of(facts[c.id]),
                     awaited[c.id],
+                    asked[c.id],
                     said.get(c.id),
                     now,
                     turns.rank(c.id),
@@ -760,24 +767,28 @@ class Cards:
         rules: Rules | None,
         type: CardTypeView | None,
         awaited: Sequence[DecisionView],
+        asked: Sequence[WaitingView],
         said: Entry | None,
         now: str,
         turn: int = 0,
     ) -> CardActivity:
-        """What the card is doing now (ADR 0023), from its state and its board's end states, the decisions it awaits that the Director
-        alone takes, its type's orchestrator, its agents' sessions and their trees, and its journal (its deposits, its last progress):
-        `journal` holds at least its deposits and its decisions. `rules`: its board's (None: on no board), which also say how the board
-        weighs its cards' activity."""
+        """What the card is doing now (ADR 0023), from its state and its board's end states, what it awaits from the Director (the
+        decisions he alone takes, the lines of its journal that wait for an answer he may write: ADR 0024, D13), its type's
+        orchestrator, its agents' sessions and their trees, and its journal (its deposits, its last progress): `journal` holds at
+        least its deposits, its decisions and the lines that wait. `rules`: its board's (None: on no board), which also say how the
+        board weighs its cards' activity."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
         ends = {s.id for s in rules.cards.states if s.end} if rules is not None else set()
         mine = [x for x in awaited if x.by == DIRECTOR_ONLY]
+        lines = [w.id for w in asked if w.answerable]  # the lines that wait for him
+        waits = bool(mine or lines)
         entered = c.state_at or c.created_at
         deposits, _ = d.fold(journal)
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
-        awaiting = d.awaiting_since([x.on for x in mine], deposits, {e.id: e.at for e in journal if e.id is not None}, entered)
+        awaiting = d.awaiting_since([x.on for x in mine], deposits, {e.id: e.at for e in journal if e.id is not None}, entered, lines)
         word = d.activity(
             end=c.state in ends,
-            awaits=bool(mine),
+            awaits=waits,
             failed_first=rules is not None and rules.activity.first == FAILED,
             orchestrated=type is not None and type.orchestrator is not None,
             orchestrator=orchestrator.status if orchestrator is not None else "",
@@ -790,7 +801,7 @@ class Cards:
         return CardActivity(
             word=word,
             since=since.get(word) or entered,
-            late=bool(mine) and bool(threshold) and d.minutes(awaiting, now) >= threshold,
+            late=waits and bool(threshold) and d.minutes(awaiting, now) >= threshold,
             orchestrator=orchestrator.id if orchestrator is not None else "",
             orchestrator_name=orchestrator.name if orchestrator is not None else "",
             active=active,

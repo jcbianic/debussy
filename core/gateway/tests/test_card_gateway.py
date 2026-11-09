@@ -1,6 +1,8 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
 from debussy.board import Issue, Pull
+from debussy.card import Write
+from debussy.kernel.caller import Caller
 
 AUTO = """
 [board]
@@ -104,6 +106,28 @@ def test_the_orchestrator_the_journal_and_the_relaunch_are_told_as_the_director(
     assert (written["entry"]["kind"], written["entry"]["actor"]) == ("answer", "director")
     assert client.post("/cards/1/relaunch").json()["name"] == "card-1"
     assert {m.sender for m in world.sessions.get("card-1").messages} == {"director"}
+
+
+def test_a_line_that_waits_is_answered_by_naming_it_as_the_director(client, world):
+    world.define("auto", AUTO.replace('label = "Réponse"\nby = "director"', 'label = "Réponse"\nby = "director"\nanswers = "question"'))
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    orchestrator = world.cards.get("1").orchestrator
+    assert orchestrator is not None
+    asked = world.cards.write("1", Write(kind="question", text="Une page ?"), Caller("session", orchestrator.id)).entry
+    d = client.get("/cards/1").json()
+    [waiting] = d["waiting"]
+    assert (waiting["id"], waiting["kind"], waiting["text"], waiting["by"]) == (asked.id, "question", "Une page ?", "director")
+    assert [k["id"] for k in waiting["answerable"]] == ["answer"] and d["activity"]["word"] == "awaits"
+    assert client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"][0]["activity"]["word"] == "awaits"
+    post = lambda **body: client.post("/cards/1/journal", json={"kind": "answer", "text": "Une seule.", **body})  # noqa: E731
+    assert post().status_code == 422  # it names no line
+    assert post(to=-1).status_code == 422  # not a place
+    assert post(to=1).status_code == 422  # a line, but not a question
+    assert post(to=99).status_code == 404  # no such line
+    answered = post(to=asked.id)
+    assert answered.status_code == 200 and (answered.json()["entry"]["to"], answered.json()["entry"]["actor"]) == (asked.id, "director")
+    assert post(to=asked.id).status_code == 409  # one answer to a line
+    assert client.get("/cards/1").json()["waiting"] == [] and client.get("/cards/1").json()["activity"]["word"] == "running"
 
 
 def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_path):
