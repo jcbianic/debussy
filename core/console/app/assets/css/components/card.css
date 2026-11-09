@@ -67,6 +67,7 @@
 .card-file img { display: block; max-width: 100%; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
 .card-file figcaption { font-size: 12.5px; }
 .card-doc { max-height: 480px; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 13px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-doc--md { font: inherit; white-space: normal; }
 
 /* CardQuestionnaire: its questions, each with its options (the recommended one said), its last answer and the Director's note. */
 .card-questionnaire { display: flex; flex-direction: column; gap: 14px; }
