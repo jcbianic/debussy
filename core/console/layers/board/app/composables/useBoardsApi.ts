@@ -1,8 +1,8 @@
 // The gateway's relay for the Board brick: a function per route, no rule. The shapes are in utils/boards.ts. A board's cards go
-// through the card's routes (/cards): the layer imports nothing from the Card layer. Only the brick's other composables call
-// it; the pages go through them.
+// through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
+// another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
+import type { BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -21,6 +21,12 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   tell: (id: string, text: string) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text } }),
   /** A card type asked of the board: its master is told to write it in the board's file. */
   askType: (id: string, body: Schemas["NewType"]) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body }),
+  /** A note in the board's journal, signed by the Director. */
+  note: (id: string, text: string) => gateway<BoardLine>(`${at(id)}/journal`, { method: "POST", body: { text } }),
+  /** The board's master, by its session's id: its runs and its messages (light, read again while its panel is open). */
+  master: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
+  /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
+  masterTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
   /** The path of the board's clone on this machine, absolute; empty: Debussy's, in the instance's runtime. */
   designate: (id: string, path: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path } }),
   /** The board's clone made where it belongs, if it is not there (`git clone` of its repository). */

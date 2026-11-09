@@ -27,6 +27,7 @@ another brick, an extension):
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
+    cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
 
     wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
@@ -34,8 +35,8 @@ another brick, an extension):
     SCHEMA_V1…SCHEMA_V7                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
-folded from it, pure), store.py (its tables), media.py (its artifacts' files), service.py (`Cards`), views.py
-(what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables), media.py (its artifacts' files),
+service.py (`Cards`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
@@ -76,6 +77,11 @@ from debussy.card.views import (
     NewCard,
     PlacedCard,
     Released,
+    Timeline,
+    TimelineFriction,
+    TimelinePhase,
+    TimelineRow,
+    TimeSplit,
     TurnsView,
     Write,
     Written,
@@ -133,6 +139,11 @@ __all__ = [
     "NewCard",
     "PlacedCard",
     "Released",
+    "TimeSplit",
+    "Timeline",
+    "TimelineFriction",
+    "TimelinePhase",
+    "TimelineRow",
     "TurnsView",
     "Write",
     "Written",

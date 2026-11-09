@@ -9,7 +9,8 @@
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition] [--json]
         a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its master, or
-        why its active definition no longer reads; --definition prints the active definition's text
+        why its active definition no longer reads, and its journal (what happened to it, oldest first, each line signed);
+        --definition prints the active definition's text
     debussy board file --id ID [--json]
         its file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
@@ -20,6 +21,8 @@
         its place, and nothing changes
     debussy board type --id ID --type T [--label L] [--brief B | --brief-file F] [--json]
         a card type asked of the board: its master is told to write it in the board's file, which the pass then adopts
+    debussy board note --id ID (--file F | TEXT…) [--json]
+        a line of the board's journal, signed by who writes it: what its master sees or decides, what the Director notes
     debussy board tell --id ID (--prompt-file F | TEXT…)
         say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--json]
@@ -50,6 +53,7 @@ import typer
 from debussy.board import (
     AWAITS,
     BoardDetail,
+    BoardLineView,
     BoardListing,
     BoardView,
     CardTypeView,
@@ -68,7 +72,7 @@ from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
-    help="Boards: ask for one, check a definition, read, list, edit, tell its master, its clone, its issue groups, its capacity.",
+    help="Boards: ask for one, check a definition, read, list, edit, tell its master, note its journal, its clone, its issue groups, its capacity.",
     no_args_is_help=True,
 )
 
@@ -133,6 +137,11 @@ def type_lines(t: CardTypeView) -> list[str]:
     return lines
 
 
+def line_text(x: BoardLineView) -> str:
+    """A line of the journal on one line: a text written on several is joined."""
+    return f"{x.at}  {x.actor_name:<20} {x.kind:<8} {' '.join(x.text.split())}".rstrip()
+
+
 def clone_text(c: CloneView) -> str:
     if not c.path:
         return "clone: nowhere (no instance, no path designated)"
@@ -176,13 +185,14 @@ def show(
     definition: Annotated[bool, typer.Option("--definition", help="Print the active definition's text.")] = False,
     as_json: Json = False,
 ) -> None:
-    """A board: its states, columns, clone and master."""
+    """A board: its states, columns, clone, master and journal."""
 
     def text(d: BoardDetail) -> str:
         if definition:
             return d.definition.rstrip()
         lines = [board_text(d.board), clone_text(d.clone)]
         lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+        lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
         return "\n".join(lines)
 
     output(wiring.debussy().boards.get(_needed(id)), as_json, text)
@@ -262,6 +272,20 @@ def tell(
     debussy = wiring.debussy()
     told = debussy.boards.tell(_needed(id), body, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@app.command()
+@guarded
+def note(
+    text: Annotated[list[str] | None, typer.Argument(help="What to note (words joined); or --file.")] = None,
+    id: Id = "",
+    file: Annotated[Path | None, typer.Option("--file", help="Read the note from this file.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Write a line in the board's journal, signed by who writes it."""
+    body = read_text(file) if file else " ".join(text or [])
+    debussy = wiring.debussy()
+    output(debussy.boards.note(_needed(id), body, caller_of(debussy)), as_json, lambda x: f"noted {x.id}: {line_text(x)}")
 
 
 @app.command()

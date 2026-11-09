@@ -1,0 +1,69 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { CardPhase, CardRow, CardTimelineView } from "../../utils/cards.ts";
+import Timeline from "./Timeline.vue";
+
+const row = (o: Partial<CardRow>): CardRow => ({
+  at: "2026-11-09T10:00:00Z", kind: "created", text: "Un tableau", label: "", actor: "director", actor_name: "director", session: "", session_name: "", run: 0,
+  status: "", seconds: 0, cost_usd: null, open: false, friction: false, ...o,
+});
+const phase = (o: Partial<CardPhase>): CardPhase => ({
+  state: "framing", label: "Cadrage", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, by: "director", by_name: "director",
+  total_s: 2460, split: { work_s: 600, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
+});
+const FRAMING = phase({
+  rows: [
+    row({}),
+    row({ kind: "run", session_name: "card-1", run: 1, status: "done", seconds: 720, cost_usd: 1.2 }),
+    row({ at: "2026-11-09T10:10:00Z", kind: "wait", text: "Verdict de cadrage", seconds: 1800, friction: true }),
+  ],
+});
+const BUILD = phase({
+  state: "build", label: "Construction", start: "2026-11-09T10:41:00Z", end: "2026-11-09T11:00:00Z", by_name: "card-1", total_s: 1140,
+  split: { work_s: 900, wait_s: 0, system_s: 240 }, cost_usd: 0,
+  rows: [row({ at: "2026-11-09T10:50:00Z", kind: "question", label: "Question", actor_name: "card-1", text: "Quel tri ?" })],
+});
+const BEFORE = phase({ state: "draft", label: "Brouillon", rows: [row({ kind: "note", text: "x" })], split: { work_s: 0, wait_s: 0, system_s: 2460 } });
+const timeline = (o: Partial<CardTimelineView> = {}): CardTimelineView => ({
+  card: 1, start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, total_s: 3600, split: { work_s: 1500, wait_s: 1800, system_s: 300 },
+  cost_usd: 1.7, waiting_s: 0, friction: [{ kind: "long_wait", count: 1 }], phases: [FRAMING, { ...BUILD, open: true }], ...o,
+});
+
+test("where the time went: a sentence, a bar in three parts, each part's length and share, the friction", async () => {
+  const { find, findAll } = await mount(Timeline, { timeline: timeline() });
+  assert.equal(find("[data-test=card-timeline-summary]")!.textContent, "En cours depuis 1 h 00, $1.70.");
+  assert.deepEqual(findAll(".timeline__bar--tall i").map((i) => i.getAttribute("data-part")), ["work_s", "wait_s", "system_s"]);
+  assert.match(find("[data-test=card-timeline-wait_s]")!.textContent!, /Attente du Directeur\s*30 min\s*50 %/);
+  assert.match(find("[data-test=card-friction]")!.textContent!, /Attente du Directeur > 20 min/);
+});
+
+test("the frieze: a phase per state, as long as its time, unfolded when it is the card's last or it met friction", async () => {
+  const { findAll } = await mount(Timeline, { timeline: timeline() });
+  const phases = findAll("[data-test=card-phase]");
+  assert.match(phases[0]!.querySelector(".timeline__head")!.textContent!, /Cadrage\s*41 min\s*09\/11 10:00 → 10:41\s*\$1\.20\s*par director/);
+  assert.equal((phases[0]!.querySelector(".timeline__bar") as HTMLElement).style.width, "100%");
+  assert.equal((phases[1]!.querySelector(".timeline__bar") as HTMLElement).style.width, "46%");
+  assert.match(phases[1]!.querySelector(".timeline__head")!.textContent!, /→ maintenant/);
+  const rows = phases[0]!.querySelectorAll("[data-test=card-row]");
+  assert.deepEqual([...rows].map((r) => r.querySelector(".timeline__text")!.textContent), [
+    "director a créé la carte « Un tableau »", "card-1 · run 1 terminé", "Attente du Directeur : Verdict de cadrage",
+  ]);
+  assert.match(rows[1]!.textContent!, /12 min\s*\$1\.20/);
+  assert.notEqual(rows[2]!.getAttribute("data-friction"), null);
+  assert.match(phases[1]!.textContent!, /card-1 Question : Quel tri \?/); // the phase the card is in
+});
+
+test("a phase without friction that the card left is folded, and a click unfolds it", async () => {
+  const { findAll } = await mount(Timeline, { timeline: timeline({ phases: [BEFORE, BUILD], friction: [] }) });
+  const [before] = findAll("[data-test=card-phase]");
+  assert.equal(before!.querySelectorAll("[data-test=card-row]").length, 0);
+  const more = before!.querySelector(".timeline__more") as HTMLButtonElement;
+  assert.match(more.textContent!, /1 ligne/);
+  more.click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(before!.querySelectorAll("[data-test=card-row]").length, 1);
+  (before!.querySelector(".timeline__head") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(before!.querySelectorAll("[data-test=card-row]").length, 0);
+});

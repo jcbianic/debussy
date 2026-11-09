@@ -130,6 +130,32 @@ def test_tell_starts_then_resumes_the_master(world, tmp_path, cli):
     assert cli("board", "tell", "--id", "b", "   ").exit_code == 2  # a blank one too
 
 
+def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world, tmp_path, cli):
+    world.define("b", FLOW)
+    cli("board", "tell", "--id", "b", "où en est-on ?")
+    r = cli("board", "note", "--id", "b", "deux", "cartes", "attendent")
+    assert (
+        r.exit_code == 0
+        and r.output.startswith("noted ")
+        and r.output.rstrip().endswith("director             note     deux cartes attendent")
+    )
+    p = tmp_path / "note.md"
+    p.write_text("sur\ndeux lignes\n")
+    assert cli("board", "note", "--id", "b", "--file", str(p)).exit_code == 0
+    out = cli("board", "show", "--id", "b").output
+    journal = out[out.index("journal:") :].splitlines()[1:]
+    assert [line.split()[1:] for line in journal] == [
+        ["engine:sweep", "created", "Flux"],
+        ["director", "told", "où", "en", "est-on", "?"],
+        ["director", "note", "deux", "cartes", "attendent"],
+        ["director", "note", "sur", "deux", "lignes"],
+    ]
+    noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json").output)
+    assert (noted["kind"], noted["actor"], noted["text"]) == ("note", "director", "vu")
+    assert cli("board", "note", "--id", "b").exit_code == 2  # nothing to note
+    assert cli("board", "note", "--id", "z", "x").exit_code == 1
+
+
 def test_a_file_that_is_not_utf8_text_is_invalid_with_its_path(world, tmp_path, cli):
     world.define("b", FLOW)
     f = tmp_path / "latin.toml"

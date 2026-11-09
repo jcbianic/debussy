@@ -1,17 +1,18 @@
-"""service: `Boards`, the deep module of the Board brick. Its files, its table and its master sit behind its verbs:
+"""service: `Boards`, the deep module of the Board brick. Its files, its tables, its journal and its master sit behind its verbs:
 
   create(req, caller)       a new board asked for: an agent (`board:<id>` owns it, role `board-author`) starts in the instance's
                             repository, writes `boards/<id>.toml` from the Director's brief, checks it and commits it; the pass
                             registers the board once its file is there. In an instance only.
   check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
-  get(key)                  a board: its active definition, its clone, its agents' sessions and its master's among them; what the
-                            console polls, so it reads no file
+  get(key)                  a board: its active definition, its clone, its agents' sessions and its master's among them, its journal;
+                            what the console polls, so it reads no file
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
                             a verb of its own, read when it is shown rather than on every tick
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
+  note(key, text, caller)   a line of its journal in the words of who writes it (its master, the Director)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
   set_capacity(key, req, caller)  how many of its cards may work at once, kept by the ledger (0: no limit); capacity(key) reads it
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
@@ -25,6 +26,10 @@ and, for the Card brick, which asks its card's board before it writes a state, a
                             card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
   workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
   issues(board, group)      the issues of one of its issue groups ("" the first), read on GitHub now: what a card is armed from
+
+Its **journal** is what happened to the board, each line signed by who declared it (`store.Line`): registered (`created`), a
+definition adopted, by an edit or by the pass (`defined`, with the states it gained and lost), a message told to its master (`told`),
+a note (`note`).
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
@@ -52,9 +57,10 @@ from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
 from debussy.board.rules import Rules, core_role, declared, roles_read
-from debussy.board.store import BoardEntry, BoardStore
+from debussy.board.store import BoardEntry, BoardStore, Line, LineKind
 from debussy.board.views import (
     BoardDetail,
+    BoardLineView,
     BoardListing,
     BoardView,
     CapacityView,
@@ -175,7 +181,7 @@ class Boards:
         return Checked(name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states])
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
-        del caller  # who edits is kept by the instance's repository, which versions the file
+        """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it."""
         x, files = _checked(text, self._agents.declared()), self._folder()
         with self._lock:
             id = self._need(key).id
@@ -183,14 +189,29 @@ class Boards:
         with self._lock, self._store.transaction():
             b = self._need(id)
             if text != b.definition:
-                self._store.adopt(b.id, x.name, text, self._clock())
+                self._adopt(b, x, text, caller)
             b = self._need(key)
             return BoardView.of(b, x, self._names(b), self._product, self._store.groups(b.id), self._store.capacity(b.id))
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the agent the board owns in the role `board-master`, woken even archived; the first
         message makes it born, its first session told the board's instructions and a brief of the board before the message. While the board's definition
-        does not read, the master is told why before each message, and the first starts it to repair the file with the Director."""
+        does not read, the master is told why before each message, and the first starts it to repair the file with the Director. The
+        journal keeps who told it what."""
+        told = self._tell(key, text, caller)
+        with self._lock, self._store.transaction():
+            self._write(self._need(key).id, caller, "told", text)
+        return told
+
+    def note(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardLineView:
+        """A line of the board's journal in the words of who writes it: what its master sees or decides, what the Director notes."""
+        checked_text(text)
+        with self._lock, self._store.transaction():
+            line = self._write(self._need(key).id, caller, "note", text.strip())
+        return BoardLineView.of(line, self._actors([line]))
+
+    def _tell(self, key: str, text: str, caller: Caller) -> Told:
+        """The message to the master, its agent born if it is not there yet (to repair the board's file, if it no longer reads)."""
         checked_text(text)
         with self._lock:
             b = self._need(key)
@@ -221,7 +242,10 @@ class Boards:
             b = self._need(key)
         if not _problem(b.definition) and _parsed(b.definition).cards.type(type) is not None:
             raise refused("EXISTS", f"le board {b.id} a déjà un type de carte {type}")
-        return self.tell(b.id, d.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
+        told = self._tell(b.id, d.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
+        with self._lock, self._store.transaction():
+            self._write(b.id, caller, "told", f"un type de carte « {type} » à écrire dans le board")  # not the whole prompt it was told
+        return told
 
     def designate(self, key: str, path: str, caller: Caller = DIRECTOR) -> CloneView:
         """The board's clone at `path`, an absolute path of this machine ("": none, Debussy's in the instance's runtime)."""
@@ -305,12 +329,13 @@ class Boards:
                     x = _checked(text, roles)
                 except DomainError:
                     continue
-                at = self._clock()
                 if b is None:
+                    at = self._clock()
                     self._store.add(BoardEntry(id, x.name, text, at, at, caller))
+                    self._store.write(Line(id, at, caller, "created", x.name))
                     registered.append(id)
                 else:
-                    self._store.adopt(id, x.name, text, at)
+                    self._adopt(b, x, text, caller)
                     adopted.append(id)
         return Synced(registered=registered, adopted=adopted)
 
@@ -323,13 +348,16 @@ class Boards:
             where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
             direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
             groups = self._store.groups(b.id)
+            journal = self._store.journal(b.id)
         owned = self._agents.owned(f"board:{b.id}")
+        names = self._actors(journal)
         return BoardDetail(
             board=self._view(b, self._names(b), groups),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=owned.current(name=f"master-{b.id}"),
             sessions=sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True),
+            journal=[BoardLineView.of(line, names) for line in journal],
         )
 
     def file(self, key: str) -> FileView:
@@ -449,6 +477,20 @@ class Boards:
         if problem:
             return BoardView.unreadable(b, problem, names, capacity)
         return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity)
+
+    def _adopt(self, b: BoardEntry, x: d.Definition, text: str, caller: Caller) -> None:
+        """The board's new active definition, in the caller's transaction, and its line in the journal."""
+        at = self._clock()
+        self._store.adopt(b.id, x.name, text, at)
+        before = None if _problem(b.definition) else _parsed(b.definition)
+        self._store.write(Line(b.id, at, caller, "defined", d.changed(before, x)))
+
+    def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> Line:
+        return self._store.write(Line(board, self._clock(), caller, kind, text))
+
+    def _actors(self, lines: builtins.list[Line]) -> dict[str, str]:
+        """The names of the sessions that signed these lines of the journal, which it shows by their names."""
+        return self._sessions.names(x.actor.ref for x in lines if x.actor.kind == "session")
 
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
         """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""

@@ -613,6 +613,16 @@ def may_write(k: JournalKind, author: str) -> bool:
     return not k.by or k.by == author
 
 
+def changed(before: Definition | None, after: Definition) -> str:
+    """What a new definition did to a board's states, a word each: the states it gained (`+review`), then those it lost (`-qa`); empty
+    when it kept them all (it changed a label, a rule, a role…). What the journal's `defined` line says. `before`
+    None: the definition it replaces no longer reads, so nothing is compared."""
+    if before is None:
+        return ""
+    old, new = [s.id for s in before.cards.states], [s.id for s in after.cards.states]
+    return " ".join([*(f"+{s}" for s in new if s not in old), *(f"-{s}" for s in old if s not in new)])
+
+
 def parse(text: str, roles: Collection[str] | None = None) -> Definition:
     """A board from the text of its file, checked whole, or the first mistake refused with where it is. `roles`: the roles the instance
     declares, the roles it names checked declared by the board, the instance or the core; None: not checked (an adopted definition)."""
@@ -1019,7 +1029,8 @@ def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...
             *_grouped(groups),
             "",
             *([cards] if cards else []),
-            f"Le board lui-même : `debussy board show --id {id}`.",
+            f"Le board lui-même et son journal : `debussy board show --id {id}` ; ce que tu constates ou décides pour le board, "
+            f'note-le à son journal : `debussy board note --id {id} "…"`.',
         ]
     )
 
