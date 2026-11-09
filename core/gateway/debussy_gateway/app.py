@@ -10,7 +10,7 @@
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
 The director is the caller of every route. A refusal (`kernel.errors.DomainError`) becomes HTTP in one place, `STATUS`:
-not found 404, invalid 422, refused 409, with `detail` = "CODE: why". A background pass (`Debussy.sweep`, every `sweep_every`
+not found 404, invalid 422, refused 409, as `{"detail": why, "code": CODE}` (a `pydantic.ValidationError` a brick lets out is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every`
 seconds) settles runs and delivers what waits, so the console needs no other tick. Another checks Debussy's published versions at
 start and then every `update_every` seconds (6 h), so the console knows at once when the instance lags (`GET /instance/update`)."""
 

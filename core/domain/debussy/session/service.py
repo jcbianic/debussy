@@ -12,6 +12,7 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
+  trail(key, limit=)         the acts on a session, newest first: who declared each, which verb, how it went (a refusal too); cheap
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
   names(ids)                 the names of these sessions, for a brick above that shows them as parties
   rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
@@ -19,7 +20,8 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
 message is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a
-`refused` DomainError) and writes nothing but a line of the trail. The rules are `model` and `gates`, pure; this module reads what
+`refused` DomainError) and writes nothing but a line of the trail. Every act writes exactly one line (`_act`), the pass's
+delivery of a run included, with the engine as its actor. The rules are `model` and `gates`, pure; this module reads what
 they need and writes what they decide, in ONE transaction (BEGIN IMMEDIATE), so two processes (the gateway, a CLI inside a session)
 never decide on the same state. A run's process is launched after the commit, and its failure is written in a second one.
 Reads (`get`, `trace`, `list`, `tree`, `names`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits.
@@ -35,7 +37,8 @@ from __future__ import annotations
 import builtins
 import json
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -69,6 +72,7 @@ from debussy.session.views import (
     Tell,
     Told,
     Trace,
+    TrailLine,
     Tree,
 )
 
@@ -82,6 +86,14 @@ class _Launching:
     run: Run
     launch: Launch
     resume: bool
+
+
+class _Refusal(Exception):
+    """Raised inside `Sessions._acting` by an act that is refused: its line of the trail is kept, and `error` raised after the commit."""
+
+    def __init__(self, error: DomainError, line: Event):
+        super().__init__(error)
+        self.error, self.line = error, line
 
 
 class Sessions:
@@ -104,58 +116,49 @@ class Sessions:
 
     def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
         paused = self._paused()
-        with self._lock, self._store.transaction():
+        with self._acting():
             told, launching = self._tell(req, caller, paused)
-        if isinstance(told, DomainError):
-            raise told
         if launching is not None and not self._launch(launching):  # the message waits for the pass
             return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
         return told
 
     def stop(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Stopped:
         """Interrupt the live run, if any, and keep `reason` on it: the session stays, and `tell` wakes it."""
-        with self._lock, self._store.transaction():
+        with self._acting():
             s = self._need(key)
             live = [r for r in self._store.runs(s.id) if r.live]
             at = self._clock()
             for r in live:
                 self._store.save_run(replace(r, status="stopped", ended_at=at, stop_reason=reason))
             self._refresh(s.id)
-            self._store.log(Event(at, caller, "stop", s.id, live[0].id if live else "", detail=reason))
+            self._act("stop", caller, s.id, live[0].id if live else "", detail=reason, at=at)
         for r in live:  # written first: a pass in another process now reads the run as ended, not as lost
             self._runner.kill(Ref(r.id, r.pid, s.id))
         return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "")
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Archived:
         """Out of the default lists, its name free for a new session. Idempotent: the first archiving stays. Nothing is stopped."""
-        with self._lock, self._store.transaction():
+        with self._acting():
             s, at = self._need(key), self._clock()
             a = d.archive(s, at, reason)
             if a is not s:
                 self._store.save_session(a)
-                self._store.log(Event(at, caller, "archive", s.id, detail=reason))
+                self._act("archive", caller, s.id, detail=reason, at=at)
             return Archived(session=a.id, name=a.name, archived_at=a.archived_at or at)
 
     def annotate(self, key: str, title: str, caller: Caller = DIRECTOR) -> SessionView:
         """The session's title changed (empty clears it), for the Director, its owner and the session itself; nothing else of it changes,
         no run or message is touched, nothing is woken, and an archived session can be retitled. The first verb to enforce rights."""
+        with self._acting():
+            s, at, title = self._need(key), self._clock(), title.strip()
+            if not d.may_annotate(s, caller):
+                raise _Refusal(
+                    refused("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer"),
+                    Event(at, caller, "annotate", s.id, outcome="refused", detail="NOT_YOURS"),
+                )
+            self._store.save_session(replace(s, title=checked_title(title)))
+            self._act("annotate", caller, s.id, detail=title, at=at)
         with self._lock:
-            with self._store.transaction():
-                s, at, title = self._need(key), self._clock(), title.strip()
-                denied: DomainError | None = None
-                if not d.may_annotate(s, caller):  # the refusal is on the trail, committed before it is raised
-                    self._store.log(Event(at, caller, "annotate", s.id, outcome="refused", detail="NOT_YOURS"))
-                    denied = refused("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer")
-                else:
-                    try:
-                        title = checked_title(title)
-                    except DomainError as e:
-                        denied = e
-                    else:
-                        self._store.save_session(replace(s, title=title))
-                        self._store.log(Event(at, caller, "annotate", s.id, detail=title))
-            if denied is not None:
-                raise denied
             [x] = self._store.listed(id=s.id)
             return SessionView.of(x)
 
@@ -169,8 +172,10 @@ class Sessions:
         with self._lock:
             waiting = self._store.waiting()
         for s in waiting:
-            with self._lock, self._store.transaction():
+            with self._acting():
                 launching = self._prepare(s, engine("sweep")) if isinstance(gates.admit(self._facts(paused)), gates.Go) else None
+                if launching is not None:
+                    self._act("deliver", engine("sweep"), s.id, launching.run.id)
             if launching is not None and self._launch(launching):
                 delivered += 1
         return Swept(settled=settled, delivered=delivered)
@@ -210,6 +215,17 @@ class Sessions:
         with self._lock:
             found = self._store.held(self._owner(owner), role) if owner and role else None
             return SessionView.of(self._store.listed(id=found.id)[0]) if found else None
+
+    def trail(self, key: str, limit: int = 50) -> builtins.list[TrailLine]:
+        """The acts on a session, newest first, `limit` of them (0: all): who declared each, which verb, on which run, how it went,
+        refusals included. A cheap read of the ledger. A refused tell to a session that does not exist yet is on no trail."""
+        if limit < 0:
+            raise invalid("PAGE", f"page invalide : limit compte des actes, pas {limit}")
+        with self._lock:
+            s = self._need(key)
+            events = self._store.events(s.id, limit)
+            names = self._store.names(e.actor.ref for e in events if e.actor.kind == "session")
+            return [TrailLine.of(e, names) for e in events]
 
     def trace(self, key: str) -> Trace:
         """What a session's runs did, read from their streams: each run's words and tools, and for the session where it works, the
@@ -330,9 +346,28 @@ class Sessions:
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
-    def _tell(self, req: Tell, caller: Caller, paused: bool) -> tuple[Told | DomainError, _Launching | None]:
-        """Inside the transaction: decide, write, and say what to launch once committed (a refusal is returned, so that its line of
-        the trail is committed before it is raised). `paused`: PAUSE, read before the lock."""
+    @contextmanager
+    def _acting(self) -> Iterator[None]:
+        """The lock and the transaction of an act. An act that is refused raises `_Refusal`: what it wrote stays, its line of the trail
+        is written, and the error is raised once all that is committed. Any other error rolls everything back, the trail included."""
+        refusal: _Refusal | None = None
+        with self._lock, self._store.transaction():
+            try:
+                yield
+            except _Refusal as r:
+                self._store.log(r.line)
+                refusal = r
+        if refusal is not None:
+            raise refusal.error
+
+    def _act(
+        self, verb: str, caller: Caller, session: str = "", run: str = "", *, outcome: str = "ok", detail: str = "", at: str = ""
+    ) -> None:
+        """The one place a line of the trail is written (inside a transaction): every act of this module goes through it."""
+        self._store.log(Event(at or self._clock(), caller, verb, session, run, outcome, detail))
+
+    def _tell(self, req: Tell, caller: Caller, paused: bool) -> tuple[Told, _Launching | None]:
+        """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, read before the lock."""
         at = self._clock()
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
@@ -342,8 +377,10 @@ class Sessions:
         body = SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
         verdict = gates.admit(self._facts(paused))
         if isinstance(verdict, gates.Refused):
-            self._store.log(Event(at, caller, "tell", s.id if s else "", outcome="refused", detail=f"{verdict.code} {name}"))
-            return refused(verdict.code, verdict.why), None
+            raise _Refusal(
+                refused(verdict.code, verdict.why),
+                Event(at, caller, "tell", s.id if s else "", outcome="refused", detail=f"{verdict.code} {name}"),
+            )
         created = s is None
         if s is None:
             assert start is not None  # `target` asks for start options to create
@@ -361,17 +398,19 @@ class Sessions:
                 thread=start.thread,
             )
             self._store.save_session(s)
-            self._store.log(Event(at, caller, "create", s.id))
+            self._act("create", caller, s.id, at=at)
         live = next((r for r in self._store.runs(s.id) if r.live), None)
         self._store.add_message(Message(s.id, at, body, by=caller))
-        self._store.log(Event(at, caller, "tell", s.id, live.id if live else ""))
         if live is not None:
+            self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
         if isinstance(verdict, gates.Held):
+            self._act("tell", caller, s.id, at=at)
             return Told(outcome="held", session=s.id, name=s.name, why=verdict.why), None
         launching = self._prepare(s, caller)
         assert launching is not None  # a message was just added and no run is live
         run = launching.run
+        self._act("tell", caller, s.id, run.id, at=at)
         return Told(outcome="started" if created else "resumed", session=s.id, name=s.name, run=run.id, n=run.n), launching
 
     def _destination(self, req: Tell, caller: Caller) -> tuple[SessionEntry | None, str, Start | None]:
@@ -425,7 +464,7 @@ class Sessions:
                 self._store.save_run(replace(x.run, status="failed", ended_at=self._clock(), result=e.why))
                 self._store.undeliver(x.run.id)
                 self._refresh(x.run.session)
-                self._store.log(Event(self._clock(), x.run.requested_by, "launch", x.run.session, x.run.id, outcome="failed", detail=e.why))
+                self._act("launch", x.run.requested_by, x.run.session, x.run.id, outcome="failed", detail=e.why)
             return False
         with self._lock, self._store.transaction():
             r = self._store.run(x.run.id)
@@ -465,7 +504,7 @@ class Sessions:
             )
             self._store.save_run(ended)
             self._refresh(r.session)
-            self._store.log(Event(self._clock(), engine("sweep"), "settle", r.session, r.id, outcome=status))
+            self._act("settle", engine("sweep"), r.session, r.id, outcome=status)
             self._tell_owner(ended)
         return 1
 
@@ -478,7 +517,7 @@ class Sessions:
             return
         at = self._clock()
         self._store.add_message(Message(s.owner.ref, at, d.ended_note(s.name, ended), by=Caller("session", s.id)))
-        self._store.log(Event(at, engine("sweep"), "tell", s.owner.ref, detail=f"fin du run {ended.n} de {s.name}"))
+        self._act("tell", engine("sweep"), s.owner.ref, detail=f"fin du run {ended.n} de {s.name}", at=at)
 
     def _need(self, key: str) -> SessionEntry:
         s = self._store.session(key)

@@ -11,6 +11,9 @@
     debussy session trace [--name N] [--json]
         what its runs did: where it works, the files changed, the skills, the connectors, the tools, how full the context is, and
         each run's tools; without --name, the declared session
+    debussy session trail [--name N] [--limit N] [--json]
+        the acts on a session, newest first (at, who, verb, how it went, run, detail): every act, a refusal too; at most --limit
+        lines (default 50, 0: all); without --name, the declared session
     debussy session tree [--name N] [--links] [--json]
         the family of a session: its root and every sub-session below, one line each (status, role, title, runs, cost, ↓ messages
         from the owner ↑ messages to her); --links prints each link word for word (the brick makes them); without --name, the
@@ -29,13 +32,14 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from debussy.kernel.errors import invalid
-from debussy.session import STATUSES, Detail, Listing, Start, Tell, Trace, Tree, TreeNode
+from debussy.session import STATUSES, Detail, Listing, Start, Tell, Trace, TrailLine, Tree, TreeNode
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text
 
@@ -131,6 +135,26 @@ def trace(name: Name = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().sessions.trace(target), as_json, text)
+
+
+@app.command()
+@guarded
+def trail(
+    name: Name = "", limit: Annotated[int, typer.Option(min=0, help="At most N lines (0: all).")] = 50, as_json: Json = False
+) -> None:
+    """The acts on a session, newest first: when, who declared it, the verb, how it went, the run, a detail."""
+    target = name or declared()
+    if not target:
+        raise invalid("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+    lines = wiring.debussy().sessions.trail(target, limit)
+
+    def text(lines: list[TrailLine]) -> str:
+        return "\n".join(
+            f"{x.at} {x.actor_name} {x.verb} {x.outcome}" + (f" run {x.run[:8]}" if x.run else "") + (f" {x.detail}" if x.detail else "")
+            for x in lines
+        )
+
+    typer.echo(json.dumps([x.model_dump() for x in lines], indent=2) if as_json else text(lines))
 
 
 @app.command("list")

@@ -16,7 +16,7 @@ from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
 from debussy.kernel.views import View
 from debussy.session import model as d
-from debussy.session.model import Effort, Listed, Message, MessageState, RunStatus, SessionStatus
+from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus
 
 
 class Start(BaseModel):
@@ -111,6 +111,32 @@ class MessageView(View):
     @classmethod
     def of(cls, m: Message, names: Mapping[str, str]) -> MessageView:
         return cls(id=m.id, at=m.at, sender=key(m.by), sender_name=shown(m.by, names), body=m.body, state=m.state, run=m.run)
+
+
+class TrailLine(View):
+    """One act on the trail of a session: who declared it (`actor`, its key, and `actor_name`), which verb, on which run, how it went."""
+
+    at: str
+    actor: str
+    actor_name: str
+    verb: str
+    session: str = ""
+    run: str = ""
+    outcome: str  # `ok`, `refused`, `failed`, or the status a run settled in
+    detail: str = ""
+
+    @classmethod
+    def of(cls, e: Event, names: Mapping[str, str]) -> TrailLine:
+        return cls(
+            at=e.at,
+            actor=key(e.actor),
+            actor_name=shown(e.actor, names),
+            verb=e.verb,
+            session=e.session,
+            run=e.run,
+            outcome=e.outcome,
+            detail=e.detail,
+        )
 
 
 class StepView(View):
