@@ -24,7 +24,7 @@
     debussy card tell --id N TEXT… | --prompt-file F [--json]
         a message to its orchestrator (the first one starts it, if it has none)
     debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
-        a journal, its last lines oldest first: a card's, a board's, a lane's (written while a card was at S), or every card's
+        a journal, its last lines oldest first: a card's, a board's, one of its states' (written while a card was at S), or every card's
 
 A card is its number (`--id 12`); the sessions it owns are those told with `--owner card:12`."""
 
@@ -270,13 +270,13 @@ def tell(
 def journal(
     id: Annotated[str, typer.Option("--id", help="A card: its journal.")] = "",
     board: Annotated[str, typer.Option(help="A board: the lines of its cards, archived ones too.")] = "",
-    state: Annotated[str, typer.Option(help="With --board, a lane: the lines written while a card was at this state.")] = "",
+    state: Annotated[str, typer.Option(help="With --board: one of its states, the lines written while a card was there.")] = "",
     actor: Annotated[str, typer.Option(help="Only the lines this party wrote: director, a session's id, engine:<entry>.")] = "",
     before: Annotated[int, typer.Option(min=0, help="The lines written before this one (its id); 0: the latest.")] = 0,
     limit: Annotated[int, typer.Option(help="At most N lines (1 to 500).")] = 50,
     as_json: Json = False,
 ) -> None:
-    """A journal, its last lines oldest first: a card's (--id), a board's (--board), a lane's (--board --state), or every card's."""
+    """A journal, its last lines oldest first: a card's (--id), a board's (--board), a state's (--board --state), or every card's."""
 
     def text(page: JournalPage) -> str:
         rows = [

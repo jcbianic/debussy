@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, field_validator
 
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
@@ -29,6 +29,7 @@ class Start(BaseModel):
     title: str = ""  # what the session is for, in a few words, for a human: one line, trimmed, `TITLE_MAX` at most (checked by `tell`)
     thread: str = ""
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
+    instructions: str = ""  # what it is told first, before the message, by the tell that starts it (joined with `SEPARATOR`)
 
     @field_validator("owner")
     @classmethod
@@ -39,9 +40,23 @@ class Start(BaseModel):
 
 
 class Tell(BaseModel):
-    name: str = ""  # a name, a uuid or a prefix; empty with `start`: the brick names the session
-    text: str = Field(min_length=1)
+    """One message to a session, addressed by `name` (a name, a uuid or a prefix; empty with `start`: the brick names the session) or
+    by `owner` and `role` together: the session that owner holds in that role (`Sessions.held`), started by this tell when there is
+    none, which then needs `start`, and `name` is only a preferred name. Its start options (and instructions) apply only to a session
+    this tell starts. `text` may be empty when, and only when, the tell starts a session with instructions."""
+
+    name: str = ""
+    text: str = ""
     start: Start | None = None
+    owner: str = ""  # the address by owner and role: both or neither, same words as `Start.owner`
+    role: str = ""
+
+    @field_validator("owner")
+    @classmethod
+    def _owner(cls, v: str) -> str:
+        if v:
+            d.parse_owner(v)
+        return v
 
 
 class ToolView(View):

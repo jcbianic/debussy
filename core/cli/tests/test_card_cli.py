@@ -211,15 +211,15 @@ def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, monkeypatch, 
     assert card(world, monkeypatch, "write", "--id", "2", "--kind", "question", "Moi ?").exit_code == 3  # a session's kind
 
 
-def test_journal_reads_a_card_a_board_a_lane_or_every_card(world, monkeypatch):
+def test_journal_reads_a_card_a_board_a_state_or_every_card(world, monkeypatch):
     world.add_board("self", "draft", "on-hold")
     card(world, monkeypatch, "create", "--title", "Le tableau", "--board", "self")
     card(world, monkeypatch, "create", "--title", "Sans board")
     card(world, monkeypatch, "state", "--id", "1", "--to", "on-hold")
     out = card(world, monkeypatch, "journal", "--id", "1").output
     assert "card 1    -            director             created    Le tableau" in out and out.rstrip().endswith("-- 3 line(s)")
-    lane = card(world, monkeypatch, "journal", "--board", "self", "--state", "on-hold").output
-    assert "state      on-hold" in lane and "draft" not in lane
+    at = card(world, monkeypatch, "journal", "--board", "self", "--state", "on-hold").output
+    assert "state      on-hold" in at and "draft" not in at
     assert "card 2" in card(world, monkeypatch, "journal").output
     paged = card(world, monkeypatch, "journal", "--limit", "1").output
     assert "-- older lines: --before" in paged

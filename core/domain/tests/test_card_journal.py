@@ -1,4 +1,4 @@
-"""A card's journal (`card/journal.py`), read at every scope through `Cards.journal`: a card's, a board's, a lane's, the instance's; each
+"""A card's journal (`card/journal.py`), read at every scope through `Cards.journal`: a card's, a board's, a state's, the instance's; each
 line as a person reads it (its card, the state the card was at, who wrote it, its data). On an in-memory ledger shared with `Sessions`
 and `Boards`; the pure folds are tested on lines made by hand."""
 
@@ -135,7 +135,12 @@ def test_a_journal_is_read_at_every_scope(ship):
     assert lines(ship.cards.journal(card=a)) == [(1, "created", "A", ""), (1, "state", "todo", "todo"), (1, "state", "build", "build")]
     assert {x.card for x in ship.cards.journal(board="ship").lines} == {1, 2}  # a board: its cards' lines
     assert lines(ship.cards.journal(board="ship", state="build")) == [(1, "state", "build", "build"), (2, "state", "build", "build")]
-    assert lines(ship.cards.journal(board="ship", state="todo"))[-1] == (2, "state", "todo", "todo")  # a lane: written at that state
+    assert lines(ship.cards.journal(board="ship", state="todo"))[-1] == (
+        2,
+        "state",
+        "todo",
+        "todo",
+    )  # a state: written while a card was there
     every = ship.cards.journal()
     assert {x.card for x in every.lines} == {1, 2, 3} and [x.id for x in every.lines] == sorted(x.id for x in every.lines)
     assert lines(ship.cards.journal(card=o)) == [(3, "created", "O", ""), (3, "state", "x", "x")]

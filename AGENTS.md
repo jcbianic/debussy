@@ -101,7 +101,8 @@ is at the bottom, with Host beside it (each names no other); Board and Account a
 - **A commit a person can read.** A subject line of at most 72 characters says what changed; after a blank line, a short body says
   why, when the subject does not.
 - **A pull request a person can review.** One concern per pull request, under about 800 changed lines (lockfiles and generated files
-  aside). A new brick that would pass it goes in stacked pull requests: its domain, then its edges, then its console.
+  aside). A new brick that would pass it enters as a skeleton in its four places (the architecture test asks for them all at once),
+  then grows in stacked pull requests, each a vertical slice through the places it touches.
 - **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
   what it is for, or the rule it holds, in a line or two. The code says how.
 
@@ -124,7 +125,7 @@ debussy instance init --dev`, then `uv sync && uv run debussy start` there, and 
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the card's page: its course, its artifacts by category and version, the questionnaire), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the lane, 0025 the card's page: its course, its artifacts by category and version, the questionnaire), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 

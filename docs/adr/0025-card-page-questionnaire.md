@@ -1,4 +1,4 @@
-# ADR 0024 — La page d'une carte : son parcours, ses artefacts par catégorie et par version, le questionnaire
+# ADR 0025 — La page d'une carte : son parcours, ses artefacts par catégorie et par version, le questionnaire
 
 **Statut** : accepté (2026-11-09, le Directeur : « ok on squash-merge »). Vient du Directeur, devant la page de carte de la v5 : « je ne vois pas de navigation d'étape,
 pas d'onglet pour naviguer entre les artefacts (regroupé par catégorie), je ne vois pas le footer de verdict, je ne vois pas non

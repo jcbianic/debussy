@@ -92,7 +92,7 @@ export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} �
 export type CardJournalPage = Schemas["JournalPage"];
 /** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
 export type CardJournalWho = "all" | "director";
-/** What a journal is read for: a card (and, put forward, one of its states), a board, a lane (a board and one of its states), or every
+/** What a journal is read for: a card (and, put forward, one of its states), a board (and one of its states), or every
  *  card (nothing). */
 export type CardJournalScope = { card?: number | string; board?: string; state?: string };
 /** The lines a journal shows at first, then adds at each « plus anciennes »; the gateway gives 500 at most. */

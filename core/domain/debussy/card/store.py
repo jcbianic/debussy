@@ -52,7 +52,7 @@ SCHEMA_V4 = """
 """
 
 # Each line keeps the state the card was at once it was written (the one a `state` line enters), so a journal is read at any scope,
-# a lane's among them; the lines already written get the state of the last `state` line up to them.
+# a state's among them; the lines already written get the state of the last `state` line up to them.
 SCHEMA_V5 = """
     ALTER TABLE card_journal ADD COLUMN state TEXT NOT NULL DEFAULT '';
     UPDATE card_journal SET state = COALESCE((

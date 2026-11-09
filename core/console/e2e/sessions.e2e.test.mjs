@@ -704,13 +704,13 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.goto(`${BASE}/boards/self`);
-  // The board's journal, in its rail: its cards' lines, each naming its card; a lane keeps those written while a card was at its state.
+  // The board's journal, in its rail: its cards' lines, each naming its card; a state keeps those written while a card was there.
   const journal = page.locator("[data-test=page-rail] [data-test=card-journal]");
   await journal.locator("[data-test=card-line-card]", { hasText: "n° 1 · Le tableau des cartes" }).first().waitFor();
-  await page.selectOption("[data-test=board-journal-lane]", "on-hold");
+  await page.selectOption("[data-test=board-journal-state]", "on-hold");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=card-journal] li").length === 1);
   assert.match(await journal.locator("li").first().innerText(), /director a passé la carte à En attente/);
-  await page.selectOption("[data-test=board-journal-lane]", "");
+  await page.selectOption("[data-test=board-journal-state]", "");
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
   await page.click("button:has-text('Poser')");

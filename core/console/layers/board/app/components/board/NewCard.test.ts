@@ -44,3 +44,10 @@ test("a board with several card types offers them, the first being the default",
   select.dispatchEvent(new Event("change"));
   assert.deepEqual(forms.at(-1), { title: "", brief: "", type: "fix" });
 });
+
+test("the form says in which state the card is born", async () => {
+  const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "" }, born: "Cadrage" });
+  assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /dans l'état « Cadrage »/);
+  await set({ born: "" });
+  assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /état de naissance du board/);
+});

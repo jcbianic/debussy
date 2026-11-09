@@ -17,7 +17,7 @@ another brick, an extension):
     cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
-    cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a lane, the instance): its last lines
+    cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
 
     wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns and
                                         starts its orchestrator) and the Board brick (a card's board says which state it may enter,

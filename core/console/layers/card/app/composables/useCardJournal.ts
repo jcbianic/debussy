@@ -1,4 +1,4 @@
-// A journal read at a scope (a card, a board, a lane, every card): its last lines, everyone's or the Director's alone, older ones on
+// A journal read at a scope (a card, a board, one of its states, every card): its last lines, everyone's or the Director's alone, older ones on
 // demand. A card's page reads it again when the card's journal grew (`changed`); a board's page and the instance's poll it (`poll`),
 // a read of the ledger. Pages call it, for a card's journal and for the lines of the cards of a board or of the instance.
 import type { CardJournalScope, CardJournalWho } from "../utils/cards";

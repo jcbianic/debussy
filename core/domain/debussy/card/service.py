@@ -20,7 +20,7 @@ its verbs:
   write(key, req, caller)       a line of a kind its type declares written to its journal, told to its orchestrator
   tell(key, text, caller)       a message to its orchestrator, started on it if it has none (and its type gives one)
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
-  journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a lane's, the instance's; its
+  journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
                                 last lines, as a person reads them
 
 The core gives a state no meaning (`model`): a card's board does. A card on a board is born in the board's first state and enters
@@ -66,7 +66,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_title
-from debussy.session import Sessions, SessionView, Start, Tell, Told
+from debussy.session import Sessions, Start, Tell, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 
@@ -222,18 +222,13 @@ class Cards:
         first, if its board gives one."""
         with self._lock:
             c = self._need(key)
-            orchestrator = self._orchestrator(c.id)
-        if orchestrator is None:
-            o = self._boards.orchestration(c.board, c.type) if c.board else None
-            if o is None:
-                where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
-                raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
-            try:
-                return self._sessions.tell(self._first(c, o, text), caller)
-            except DomainError as e:  # EXISTS: another message started it between the lookup and the start
-                if e.code != "EXISTS" or (orchestrator := self._orchestrator(c.id)) is None:
-                    raise
-        return self._sessions.tell(Tell(name=orchestrator.id, text=text), caller)
+        o = self._boards.orchestration(c.board, c.type) if c.board else None
+        if o is None:
+            if (held := self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)) is not None:  # one it has, whatever its board says now
+                return self._sessions.tell(Tell(name=held.id, text=text), caller)
+            where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
+            raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
+        return self._sessions.tell(self._address(c, o, text), caller)
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
@@ -242,6 +237,7 @@ class Cards:
             c = self._need(key)
             journal = self._store.journal(c.id)
             sessions = self._sessions.find(owner=f"card:{c.id}", archived=None)
+            orchestrator = self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)
         facts, on = self._facts(c, journal), c.board and c.archived_at is None
         t = self._boards.card_type(c.board, c.type if self._known(c) else "") if c.board else None
         names = self._names([c.requester, *(e.actor for e in journal)])
@@ -252,7 +248,7 @@ class Cards:
             card=CardView.of(c, names),
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=sessions,
-            orchestrator=_orchestrator_of(sessions),
+            orchestrator=orchestrator,
             type=t,
             writable=self._boards.writable(c.board, facts, "director") if on else [],
             artifacts=j.artifacts(journal, w, names),
@@ -330,7 +326,7 @@ class Cards:
     ) -> JournalPage:
         """A journal at a scope, as a person reads it: its last `limit` lines written before the line `before` (0: the latest), in the
         journal's order, and whether older ones remain. The scope is a card (`card`), a board (`board`: the lines of its cards, archived
-        ones too), a lane (`board` and `state`: the lines written while a card was at that state of it), or the instance (nothing: every
+        ones too), a state of a board (`board` and `state`: the lines written while a card was at it), or the instance (nothing: every
         card's lines); `actor`, a party's key (`director`, a session's id, `engine:<entry>`), keeps only the lines it wrote."""
         if not 0 < limit <= JOURNAL_MAX or before < 0:
             raise invalid(
@@ -355,20 +351,16 @@ class Cards:
         if o is None:
             return
         try:
-            self._sessions.tell(self._first(c, o), caller)
+            self._sessions.tell(self._address(c, o), caller)
         except DomainError:
             return
 
     @staticmethod
-    def _first(c: CardEntry, o: Orchestration, text: str = "") -> Tell:
-        """The message that starts a card's orchestrator: what its board says, its card, then `text`."""
-        first = d.briefed(c, o.brief) + (f"\n\n---\n\n{text}" if text else "")
-        start = Start(owner=f"card:{c.id}", role=ORCHESTRATOR_ROLE, title=f"Orchestrateur de la carte {c.id}", model=o.model, cwd=o.cwd)
-        return Tell(name=d.orchestrator(c.id), text=first, start=start)
-
-    def _orchestrator(self, card: int) -> SessionView | None:
-        with self._lock:
-            return _orchestrator_of(self._sessions.find(owner=f"card:{card}", archived=None))
+    def _address(c: CardEntry, o: Orchestration, text: str = "") -> Tell:
+        """A tell to the card's orchestrator, the session the card holds in its role: started by it, with what its board says and its
+        card as instructions, if it has none."""
+        start = Start(title=f"Orchestrateur de la carte {c.id}", model=o.model, cwd=o.cwd, instructions=d.briefed(c, o.brief))
+        return Tell(owner=f"card:{c.id}", role=ORCHESTRATOR_ROLE, name=d.orchestrator(c.id), text=text, start=start)
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
@@ -412,7 +404,7 @@ class Cards:
     def _tell_orchestrator(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
         """`text` told to the card's orchestrator, with how to read the card again, unless it is the caller or there is none: what the
         telling came to (`Told.outcome`, empty: not told) and why (a refusal, a hold). The journal stays the truth."""
-        orchestrator = self._orchestrator(c.id)
+        orchestrator = self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)
         if orchestrator is None or (caller.kind == "session" and caller.ref == orchestrator.id):
             return "", ""
         try:
@@ -455,9 +447,3 @@ def _party(text: str) -> Caller:
     if k == "engine" or k.startswith("engine:"):
         return Caller("engine", k.removeprefix("engine").removeprefix(":"))
     return Caller("session", k)
-
-
-def _orchestrator_of(sessions: list[SessionView]) -> SessionView | None:
-    """A card's orchestrator among the sessions it owns: the one in the role `card-orchestrator`, the one not archived first."""
-    found = sorted((s for s in sessions if s.role == ORCHESTRATOR_ROLE), key=lambda s: s.archived)
-    return found[0] if found else None

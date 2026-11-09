@@ -73,7 +73,7 @@ test("a journal is read by day, the newest day and the newest line first", () =>
 test("a journal's read names its scope, whose lines and how many", () => {
   assert.deepEqual(cardJournalQuery({ card: 12 }, "all"), { limit: 50, card: "12" });
   assert.deepEqual(cardJournalQuery({ board: "self", state: "build" }, "director", 100), { limit: 100, board: "self", state: "build", actor: "director" });
-  assert.deepEqual(cardJournalQuery({ state: "build" }, "all", 900), { limit: 500 });   // a state alone is no lane; 500 at most
+  assert.deepEqual(cardJournalQuery({ state: "build" }, "all", 900), { limit: 500 });   // a state alone names no board; 500 at most
   assert.deepEqual(cardJournalQuery({ card: 12, state: "build" }, "all"), { limit: 50, card: "12", state: "build" });   // a card's state put forward
 });
 

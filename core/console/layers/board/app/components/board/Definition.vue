@@ -2,7 +2,7 @@
 // The board's definition, to edit: the TOML text of its file, which the gateway checks whole when it is saved. A mistake is refused with
 // its place (« states[2].from : … ») and changes nothing: the board stays on its active definition. Why the file does not read, unless
 // it is the active definition (then it is the board's own problem, which the page says). Presenter: the page holds the draft (v-model)
-// and saves it.
+// and saves it. Its hint sums up the grammar of core/domain/debussy/board/model.py in French; Definition.test.ts holds it to it.
 import type { BoardFile } from "../../utils/boards";
 
 defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean }>();
@@ -30,7 +30,7 @@ defineEmits<{ save: []; reset: [] }>();
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label                   (les types de carte ; sans : un seul, qui ne porte rien)
-[[types.artifacts]]           id, label                   (les types d'artefact de ses cartes)
+[[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session"
 [types.orchestrator]          model, instructions         (la session donnée à chacune de ses cartes)

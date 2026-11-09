@@ -4,7 +4,7 @@ is written and read here, and nowhere else.
 
 The **journal** is the ordered, append-only list of what happened to a card, each line typed and signed by who declared it: the only
 truth about the card. Each line keeps the state the card was at once it was written (the one a `state` line enters), so a journal is
-read at any scope: a card's, a board's (the lines of its cards), a lane's (the lines written while a card was at one state of a board),
+read at any scope: a card's, a board's (the lines of its cards), a state's (the lines written while a card was at one state of a board),
 the instance's (every card's line). Lines always come in the journal's order.
 
     deposit(…) / decision(…) / answer(…)           the line of an artifact deposited, of a decision taken, of a question answered

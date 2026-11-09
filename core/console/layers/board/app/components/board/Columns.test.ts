@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardColumn, BoardMove, BoardPlaced } from "../../utils/boards.ts";
+import { defineComponent, h } from "vue";
 import Columns from "./Columns.vue";
 
 const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", review: "En revue" };
@@ -99,4 +100,19 @@ test("a card shows what it awaits, as its board names it, and nothing when it aw
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
   assert.deepEqual(findAll("[data-test=board-card-awaits]").map(text), ["attend : Validation"]);
+});
+
+test("the way to create a card is offered in the lane of the start state only", async () => {
+  const wrapper = defineComponent({ render: () => h(Columns, props(), { start: () => h("button", { "data-test": "new" }, "Nouvelle carte") }) });
+  const { findAll, find } = await mount(wrapper);
+  assert.equal(findAll("[data-test=new]").length, 1);
+  assert.ok(find("[data-test=board-lane-todo] [data-test=new]"));
+});
+
+test("it follows the start mark onto another column", async () => {
+  const moved = COLUMNS.map((c) => ({ ...c, lanes: c.lanes.map((l) => ({ ...l, start: l.state === "review" })) }));
+  const wrapper = defineComponent({ render: () => h(Columns, props({ columns: moved }), { start: () => h("button", { "data-test": "new" }) }) });
+  const { find } = await mount(wrapper);
+  assert.ok(find("[data-test=board-column-work] [data-test=board-lane-review] [data-test=new]"));
+  assert.equal(find("[data-test=board-lane-todo] [data-test=new]"), null);
 });

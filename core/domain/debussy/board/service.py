@@ -169,21 +169,15 @@ class Boards:
         """A message to the board's master: the session the board owns in the role `board-master`, woken even archived; the first
         message starts it, with the board's instructions and a brief of the board before the message. While the board's definition
         does not read, the master is told why before each message, and the first starts it to repair the file with the Director."""
-        b, master = self._master_of(key)
+        with self._lock:
+            b = self._need(key)
         problem = _problem(b.definition)
-        if master is None:
-            x = None if problem else _parsed(b.definition)
-            name, model, brief = (x.name, x.master.model, d.brief(b.id, x)) if x else (b.name, "", d.repair(b.id, problem))
-            start = Start(
-                owner=f"board:{b.id}", role=d.MASTER_ROLE, title=clipped_title(f"Master du board {name}"), model=model, cwd=self._cwd
-            )
-            try:
-                return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{brief}\n\n---\n\n{text}", start=start), caller)
-            except DomainError as e:  # EXISTS: another message started it between the lookup and the start
-                if e.code != "EXISTS" or (master := self._master_of(key)[1]) is None:
-                    raise
+        x = None if problem else _parsed(b.definition)
+        name, model, brief = (x.name, x.master.model, d.brief(b.id, x)) if x else (b.name, "", d.repair(b.id, problem))
+        start = Start(title=clipped_title(f"Master du board {name}"), model=model, cwd=self._cwd, instructions=brief)
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        return self._sessions.tell(Tell(name=master.id, text=why + text), caller)
+        req = Tell(owner=f"board:{b.id}", role=d.MASTER_ROLE, name=f"master-{b.id}", text=why + text, start=start)
+        return self._sessions.tell(req, caller)
 
     def designate(self, key: str, path: str, caller: Caller = DIRECTOR) -> CloneView:
         """The board's clone at `path`, an absolute path of this machine ("": none, Debussy's in the instance's runtime)."""
@@ -249,11 +243,12 @@ class Boards:
         with self._lock:
             b = self._need(key)
             owned, where, designated = self._owned(b.id), self._clone_path(b.id), bool(self._store.clone(b.id))
+            master = self._sessions.held(f"board:{b.id}", d.MASTER_ROLE)
         return BoardDetail(
             board=self._view(b, self._names(b)),
             definition=b.definition,
             clone=_clone_view(where, designated),
-            master=self._master(owned),
+            master=master,
             sessions=owned,
         )
 
@@ -390,11 +385,6 @@ class Boards:
         """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""
         return self._sessions.names(b.requester.ref for b in boards if b.requester.kind == "session")
 
-    def _master_of(self, key: str) -> tuple[BoardEntry, SessionView | None]:
-        with self._lock:
-            b = self._need(key)
-            return b, self._master(self._owned(b.id))
-
     def _folder(self) -> BoardFiles:
         if self._files is None:
             raise not_found(
@@ -408,12 +398,6 @@ class Boards:
 
     def _owned(self, id: str) -> builtins.list[SessionView]:
         return self._sessions.find(owner=f"board:{id}", archived=None)
-
-    @staticmethod
-    def _master(owned: builtins.list[SessionView]) -> SessionView | None:
-        """The board's master: its session in the role `board-master`, the one not archived first."""
-        masters = sorted((s for s in owned if s.role == d.MASTER_ROLE), key=lambda s: s.archived)
-        return masters[0] if masters else None
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""

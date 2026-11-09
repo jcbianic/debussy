@@ -9,7 +9,7 @@ export const useCardsApi = () => ({
   /** The cards, newest first, and how many there are. */
   list: (query: Record<string, string | number> = {}) => $fetch<CardListing>("/api/cards", { query }),
   detail: (id: string) => $fetch<CardDetail>(at(id)),
-  /** A journal at a scope (a card, a board, a lane, every card): its last lines, oldest first (cardJournalQuery). */
+  /** A journal at a scope (a card, a board, one of its states, every card): its last lines, oldest first (cardJournalQuery). */
   journal: (query: Record<string, string | number>) => $fetch<CardJournalPage>("/api/cards/journal", { query }),
   create: (body: Schemas["NewCard"]) => $fetch<CardView>("/api/cards", { method: "POST", body }),
   /** The state becomes `to`, a word; the journal says who and when. */

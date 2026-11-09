@@ -13,16 +13,17 @@ export type About = Schemas["About"];
 /** Debussy's versions above the running one: its published tags, or (`by: "commit"`, a dev instance) the commits of the branch its
  * checkout follows. */
 export type UpdateCheck = Schemas["UpdateCheck"];
-/** The instance's upkeep (GET /instance/upkeep): its sessions, its definition and what changed in it, the restart (asked, and how the
- * last one went), the pause, the Product, and what waits for the Director. */
-export type Upkeep = Schemas["UpkeepState"];
+/** The instance's upkeep (GET /instance/upkeep): its sessions, its definition and what changed in it, the phase of the restart and
+ * update cycle, the pause, the Product, and what waits for the Director. */
+export type Upkeep = Omit<Schemas["UpkeepState"], "phase"> & { phase: Phase };
 /** What waits for the Director, with its act. */
 export type Attention = Schemas["Attention"];
 export type AttentionAct = NonNullable<Attention["act"]>;
 /** A field of `debussy.toml` that differs between what runs and the file. */
 export type Change = Schemas["Change"];
-/** The last restart (or update), as `debussy start` recorded it. */
-export type Restarted = Schemas["Restarted"];
+/** Where the restart and update cycle is (nothing, asked, going, done, failed), with its kind and times: the domain says it, the page
+ * draws it. */
+export type Phase = Required<Schemas["Phase"]>;
 /** Does the Product answer? */
 export type ProductCheck = Schemas["ProductCheck"];
 /** A session of the instance. */
@@ -136,14 +137,18 @@ export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] 
   ];
 }
 
-/** How the last restart or update went, in a line; null: none yet. `ago` says since when (utils/format.ts, at the page's time). */
-export function instanceLastRestart(r: Restarted | null | undefined, ago: (iso: string) => string): { tone: Tone; text: string } | null {
-  if (!r) return null;
-  const [what, e] = r.kind === "update" ? ["Mise à jour", "e"] : ["Redémarrage", ""];
-  if (!r.done_at) return { tone: "active", text: `${what} en cours, demandé${e} ${ago(r.asked_at)}` };
-  if (r.ok === false) return { tone: "bad", text: `${what} échoué${e} ${ago(r.done_at)}${r.why ? ` : ${r.why}` : ""}` };
-  return { tone: "ok", text: r.kind === "update" ? `Mis à jour ${ago(r.done_at)}, Debussy ${r.debussy}` : `Redémarré ${ago(r.done_at)}` };
+/** How the cycle goes, in a line; null: nothing yet. `ago` says since when (utils/format.ts, at the page's time). */
+export function instanceLastRestart(p: Phase | null | undefined, ago: (iso: string) => string): { tone: Tone; text: string } | null {
+  if (!p || p.state === "nothing" || !p.kind) return null;
+  const [what, e] = p.kind === "update" ? ["Mise à jour", "e"] : ["Redémarrage", ""];
+  if (p.state === "asked" || p.state === "going" || !p.done_at) return { tone: "active", text: `${what} en cours, demandé${e} ${ago(p.asked_at)}` };
+  if (p.state === "failed") return { tone: "bad", text: `${what} échoué${e} ${ago(p.done_at)}${p.why ? ` : ${p.why}` : ""}` };
+  return { tone: "ok", text: p.kind === "update" ? `Mis à jour ${ago(p.done_at)}, Debussy ${p.debussy}` : `Redémarré ${ago(p.done_at)}` };
 }
+
+/** A restart (or an update) is asked or going on: its button waits. */
+export const instanceBusy = (u: Upkeep | null | undefined, kind: Transition["kind"]): boolean =>
+  !!u && (u.phase.state === "asked" || u.phase.state === "going") && u.phase.kind === kind;
 
 /** The label and icon of an act's button; `confirm`: the confirmation's label when the act wants one (it restarts everything). */
 export function instanceActButton(act: AttentionAct): { label: string; icon: string; confirm?: string } | null {
@@ -157,15 +162,17 @@ export function instanceActButton(act: AttentionAct): { label: string; icon: str
   }
 }
 
-/** A restart or an update seen from the page: asked, going on (the gateway and the console no longer answer), back. */
-export interface Transition { kind: "restart" | "update"; phase: "asked" | "down" | "back" }
+/** A restart or an update seen from the page: asked, going (taken: the gateway still answers), down (it no longer does: only the console
+ * sees that), back (the phase is done or failed). */
+export interface Transition { kind: "restart" | "update"; phase: "asked" | "going" | "down" | "back" }
 
 /** A transition's steps, each done, going on, or to come. */
 export function instanceTransitionSteps(t: Transition): { label: string; state: "done" | "now" | "todo" }[] {
   const labels = t.kind === "update"
     ? ["git pull, uv sync, console construite à côté", "Bascule sur le nouveau code", "Revenue"]
     : ["Demandé", "Arrêt et relance de la passerelle et de la console", "Revenu"];
-  const at = { asked: 0, down: 1, back: 3 }[t.phase];
+  // an update's first step is what `going` is (it pulls and builds while Debussy runs); a restart's second is stopping
+  const at = (t.kind === "update" ? { asked: 0, going: 0, down: 1, back: 3 } : { asked: 0, going: 1, down: 1, back: 3 })[t.phase];
   return labels.map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
 }
 
@@ -176,12 +183,11 @@ export const instanceTransitionTitle = (t: Transition): string =>
     : (t.kind === "update" ? "Mise à jour de Debussy" : "Redémarrage de Debussy");
 
 /** The transition followed after a read of the upkeep: `prev` the former one, `u` what the gateway says (null: it does not answer).
- * Nothing asked and no answer: nothing; asked then no answer: going on; an answer again without the ask: back. */
+ * Nothing under way and no answer: nothing; the phase asked, then going; no answer in between: down; an answer whose phase is no longer
+ * asked or going (done, or failed): back. */
 export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null): Transition | null {
   if (u === null) return prev && prev.phase !== "back" ? { ...prev, phase: "down" } : prev;
-  if (u.updating || u.restarting) {
-    const kind = u.updating ? "update" : "restart";
-    return { kind, phase: prev?.phase === "down" ? "down" : "asked" };
-  }
+  const p = u.phase;
+  if ((p.state === "asked" || p.state === "going") && p.kind) return { kind: p.kind, phase: prev?.phase === "down" && p.state === "going" ? "down" : p.state };
   return prev && prev.phase !== "back" ? { ...prev, phase: "back" } : prev;
 }

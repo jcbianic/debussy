@@ -7,7 +7,7 @@ POST   /cards                                   {title, brief?, board?, state?} 
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
                                                  why refused
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
-                                                 a journal, its last lines oldest first (limit: 100): a card's, a board's, a lane's
+                                                 a journal, its last lines oldest first (limit: 100): a card's, a board's, one of its states'
                                                  (board and state), or every card's; actor: only the lines that party wrote
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
