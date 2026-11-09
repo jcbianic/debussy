@@ -192,6 +192,16 @@ def test_a_waiting_line_counts_next_to_the_decisions_since_the_earliest_of_them(
     assert ask.cards.get(c).activity.since == later.at
 
 
+def test_the_directors_queue_lists_a_card_that_awaits_only_a_waiting_line_and_not_one_a_session_answers(ask):
+    c, quiet = new(ask), new(ask, "advice")
+    q = put(ask, c).entry
+    put(ask, quiet)  # only a session may answer this one
+    [waits] = ask.cards.awaiting().cards
+    assert (waits.card.id, waits.since, waits.late) == (int(c), q.at, False)
+    put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
+    assert ask.cards.awaiting().cards == []
+
+
 def test_the_boards_threshold_makes_a_waiting_line_late(ask):
     c, quiet = new(ask, "late"), new(ask)
     q = put(ask, c).entry
