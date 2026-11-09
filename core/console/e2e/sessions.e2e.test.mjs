@@ -1280,7 +1280,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   assert.deepEqual(awaiting(), []);
 });
 
-// ---- captures (ADR 0032): a manifest and its images, consulted key by key, side by side or stacked, zoomed, commented
+// ---- captures (ADR 0033): a manifest and its images, consulted key by key, side by side or stacked, zoomed, commented
 
 const ECRANS = `[board]
 name = "Écrans"

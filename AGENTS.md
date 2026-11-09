@@ -71,7 +71,9 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   whole width, its header, and its rail, a column on a wide screen (its button folds it into a gutter that keeps that button and
   an icon per section, and unfolds it; remembered for every page) and under 1100 px a panel opened from the header; the page wires none of it (ESLint holds it). A rail is made of `BaseFold` sections, each with its `icon` (`nuxt typecheck`
   holds it): a section declares itself to the rail it is drawn in, and the gutter shows it. A layer's composables and utils are auto-imported into every layer: name them after their brick
-  (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it). ESLint holds the rest (`core/console/lint/debussy.mjs`, each rule proven in `lint/rules.test.mjs`).
+  (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it). A layer calls no other layer's composable
+  or component, which Nuxt would let through without an `import` (ESLint's `debussy/layer-calls` holds it); the session layer's components
+  (`<SessionLink>`) are the exception, any layer may draw them. ESLint holds the rest (`core/console/lint/debussy.mjs`, each rule proven in `lint/rules.test.mjs`).
 - **One keymap** (ADR 0031). The layout binds the console's keyboard once; a brick binds no key (ESLint's `debussy/one-keymap` holds it):
   its sidebar entry carries its default shortcut (`NavItem.keys`), and a page declares its commands in its meta
   (`definePageMeta({ commands })`: an id, a label, its default keys) and gives them their acts while it is shown (`useCommands`). The
@@ -151,7 +153,7 @@ Before merging, run it on the pull request merged with the latest `v5`: two pull
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the lane, 0025 the card's page: its course, its artifacts by category and version, the questionnaire, 0026 the sub-session inside the Session brick, 0027 the Director's key and login, 0028 the agent, 0029 arming a card from an issue, 0030 the card type's path, changed by framing, 0031 the keyboard: one keymap, the palette, the instance's `[shortcuts]` and their page, 0032 captures), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the lane, 0025 the card's page: its course, its artifacts by category and version, the questionnaire, 0026 the sub-session inside the Session brick, 0027 the Director's key and login, 0028 the agent, 0029 arming a card from an issue, 0030 the card type's path, changed by framing, 0031 the keyboard: one keymap, the palette, the instance's `[shortcuts]` and their page, 0032 declared roles: the instance's, completed by a board, translated for Claude Code, 0033 captures), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 
