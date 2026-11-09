@@ -57,7 +57,8 @@ plus, ou contredit une décision de V5), **ouvert** (rien ne le tranche encore).
 
 | Mot de la v4 | En V5 |
 |---|---|
-| Lane, Lane master, Lane branch | à redéfinir dans les mots de V5 (une brique, une session qu'elle possède, une branche que son master fait) |
+| Lane, Lane branch | à redéfinir dans les mots de V5 (une brique ; une branche que son orchestrateur fait) |
+| Lane master | l'orchestrateur de la lane : en V5, la session qui fait avancer ce qui la possède est un orchestrateur (celui d'une carte) ; le master est celui d'un board, qui veille sans conduire |
 | Direction | le brief de la lane (ce qu'elle couvre, en mots), comme le brief d'une carte |
 | Step, Gate, Generator step | tombent : un état et ses conditions, une décision |
 | Release (of a card) | la sortie d'une carte ; le mot *release* est celui de l'instance pour ce qu'une lane peut être (`debussy lane release` se lirait « livrer la lane ») |

@@ -102,8 +102,8 @@ _Avoid_: Prompt, mail
 Who a session works for, one and only one, given when it is created and never changed: the Director, another session, *external*
 (a session started outside Debussy's model, whose owner is told nothing), or something of another brick, such as a card, a
 board or a lane. The Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps,
-shows and filters on, and never reads (ADR 0016). A board owns its cards' sessions, a card its orchestrator, a lane its master, a
-session the sessions it starts unless it names another owner.
+shows and filters on, and never reads (ADR 0016). A board owns its cards' sessions, a card its orchestrator, a lane its orchestrator,
+a session the sessions it starts unless it names another owner.
 _Avoid_: Parent, holder, creator, requester
 
 **Requester**:
@@ -252,8 +252,10 @@ _Avoid_: Template, kind (a journal line's), category, label
 **Orchestrator**:
 The session a card owns (`card:<id>`, role `card-orchestrator`) to make it move forward: it delegates the work, deposits the
 artifacts, asks for the decisions and moves the card. Started when the card is created, if its card type declares one
-(`[types.orchestrator]`); each decision taken and each journal line written by another is told to it. French: *orchestrateur*.
-_Avoid_: Card session, worker, taskmaster
+(`[types.orchestrator]`); each decision taken and each journal line written by another is told to it. A lane has one too
+(`lane:<id>`, role `lane-orchestrator`), declared by its lane type: it also cuts the lane's branch, proposes its cards and merges
+their work into the branch; it is started by the first message told to it (ADR 0023). French: *orchestrateur*.
+_Avoid_: Card session, worker, taskmaster, Lane master (the former engine's word for a lane's)
 
 ### Boards
 
@@ -282,8 +284,9 @@ _Avoid_: Config, settings, schema
 
 **Condition**:
 What must hold, beyond whence it comes, for a card to enter a state (`when`), in two forms (ADR 0021): an **artifact** of a type
-was deposited on the card, or a **decision** is green and fresh. A lane's states take a third: every **card** of the lane is at one of
-some states of the board (ADR 0023). A list of conditions is all of them. The board judges; the card, or the lane, gathers what the
+was deposited on the card, or a **decision** is green and fresh. A lane's states take two more (ADR 0023): every **card** of the lane
+is at one of some states of the board, and every **lane** that lands into it is at one of some lane states. A list of conditions is
+all of them. The board judges; the card, or the lane, gathers what the
 board reads from its journal.
 _Avoid_: Guard, rule, gate (a gate is a session's)
 
@@ -314,32 +317,26 @@ A body of work on one board that lands as one: a release, or a big feature that 
 **brief** (what it covers, in words; it may start with no card), the board it sits on and its **lane type** (both fixed when it is
 opened), its **destination** (where it lands: its board's repository's default branch, or another lane of that board, one level
 only), its cards (a card is in at most one lane not archived), its **state**, its **journal**, its artifacts and decisions, as a
-card's, its **branch**, and the sessions it owns. What its states mean is its board's. Opening a lane and choosing its cards are the
-Director's acts. It is never destroyed: it is archived, finished or abandoned, and may be unarchived. A lane is addressed by its id
-(`lane:<id>`). French: *lane*.
+card's, its **branch**, its **orchestrator**, and the sessions it owns. What its states mean is its board's. Opening a lane, choosing
+its cards and archiving it are the Director's acts. It is never destroyed: it is archived, finished or abandoned, and may be
+unarchived. A lane is addressed by its id (`lane:<id>`). French: *lane*.
 _Avoid_: Swimlane, couloir, release (what a lane may be, in an instance's words), epic, milestone, column
 
 **Lane type**:
 What a lane carries, declared by its board (`[[lanes.types]]`): its types of artifact, its decisions, the kinds of line of its journal
-and who writes them, its master. A board that opens lanes declares one or more (a release, a feature, in its own words); a lane has
-one, fixed when it is opened (the board's first by default). French: *type de lane*.
+and who writes them, its orchestrator and the card states that wake it, the prefix of its branch. A board that opens lanes declares
+one or more (a release, a feature, in its own words); a lane has one, fixed when it is opened (the board's first by default). French:
+*type de lane*.
 _Avoid_: Kind, template, category
 
-**Lane master**:
-The session a lane owns (`lane:<id>`, role `lane-master`) to make it move forward: it proposes the lane's cards, has its design done,
-keeps its cards moving through their orchestrators, merges their work into the lane's branch, asks for the lane's decisions and moves
-it, and cleans up when it ends; it decides nothing that is the Director's. Started when the lane is opened, if its lane type declares
-one; woken by what is told to it and by the cards of its lane changing state. French: *master de la lane*.
-_Avoid_: Supervisor, release manager, taskmaster, orchestrator (a card's)
-
 **Lane branch**:
-The branch of a lane's work in its board's repository, `lane/<id>`, never renamed. The cards of the lane start their branches from it
-and their work is merged into it; it starts from the lane's destination and lands there. Debussy names it; the lane's master makes,
-merges and deletes it. French: *branche de la lane*.
-_Avoid_: Release branch (a lane's branch is not named after a version)
+The branch of a lane's work in its board's repository, `<prefix>/<id>` (`lane/<id>` unless its lane type names another prefix),
+never renamed. The cards of the lane start their branches from it and their work is merged into it; it starts from the lane's
+destination and lands there. Debussy names it; the lane's orchestrator makes, merges and deletes it. French: *branche de la lane*.
 
 **Join**:
-A card entering a lane, by the Director. A session's join is a **proposal**, kept on the lane until the Director confirms it (the card
-joins) or refuses it. **Leaving** a lane, the Director's act, is the only way to move a card to another lane or to split one. French:
-*rejoindre*, *quitter*.
-_Avoid_: Assign, add, move, release (of a card)
+A card entering a lane, by the Director: a card of the board, or one created in the lane; one that is in another lane is **moved**
+out of it by the same act. A session **proposes** instead, a card of the board or a card to create; the **proposal** waits on the lane
+until the Director accepts it (the card joins, created only then) or declines it. **Leaving** a lane is the Director's act too.
+French: *rejoindre*, *proposer*, *quitter*.
+_Avoid_: Assign, add, release (of a card)
