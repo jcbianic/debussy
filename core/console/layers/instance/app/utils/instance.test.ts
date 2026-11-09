@@ -49,7 +49,7 @@ test("the name shown is the instance's, else Debussy", () => {
 
 test("the upkeep notice: nothing when the file says what runs, else the restart, a file that does not read, or a change", () => {
   const u = { session: null, defined: null, problem: "", changed: false, restarting: false, updating: false };
-  assert.match(upkeepNotice({ ...u, updating: true, restarting: true })!.text, /Mise à jour demandée/);   // the update says more than the restart
+  assert.match(upkeepNotice({ ...u, updating: true, restarting: true })!.text, /Mise à jour demandée.*pendant qu'il tourne.*une seconde/);   // the update says more than the restart
   assert.equal(upkeepNotice(null), null);
   assert.equal(upkeepNotice(u), null);
   assert.equal(upkeepNotice({ ...u, changed: true })!.tone, "info");
