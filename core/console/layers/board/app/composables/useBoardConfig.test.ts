@@ -1,0 +1,96 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { ref } from "vue";
+import { gateway, mountComposable, start, stop, tick } from "../../../../test/composable.ts";
+import { useBoardConfig } from "./useBoardConfig.ts";
+
+beforeEach(start);
+afterEach(stop);
+
+const file = (text: string) => ({ status: "ok", text });
+const board = (definition: string) => ({ board: { id: "b1" }, definition });
+const open = () => mountComposable(() => useBoardConfig(ref("b1")));
+
+test("the draft starts as the file says; the file read again moves it while it is not edited", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  assert.equal(result.draft.value, "v1");
+  assert.equal(result.dirty.value, false);
+
+  gateway.on("GET /api/boards/b1/file", file("v2"));
+  await result.reread();
+  assert.equal(result.draft.value, "v2");
+  await unmount();
+});
+
+test("an edited draft is kept when the file changes; reset takes the file back", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  result.draft.value = "my edit";
+  assert.equal(result.dirty.value, true);
+
+  gateway.on("GET /api/boards/b1/file", file("v2"));
+  await result.reread();
+  assert.equal(result.draft.value, "my edit");
+  assert.equal(result.dirty.value, true);
+
+  result.reset();
+  assert.equal(result.draft.value, "v2");
+  assert.equal(result.dirty.value, false);
+  await unmount();
+});
+
+test("a missing file leaves the active definition as the draft", async () => {
+  gateway.on("GET /api/boards/b1", board("active"));
+  gateway.on("GET /api/boards/b1/file", { status: "missing", text: "" });
+  const { result, unmount } = await open();
+  assert.equal(result.draft.value, "active");
+  await unmount();
+});
+
+test("the file is read again when the active definition changes, not on every tick", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { unmount } = await open();
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/boards/b1/file").length, 1);
+
+  gateway.on("GET /api/boards/b1", board("v2"));
+  gateway.on("GET /api/boards/b1/file", file("v2"));
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/boards/b1/file").length, 2);
+  await unmount();
+});
+
+test("saving writes the draft, reads the board and its file again, and the draft is the file", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("PUT /api/boards/b1/definition", () => {
+    gateway.on("GET /api/boards/b1", board("v3"));
+    gateway.on("GET /api/boards/b1/file", file("v3"));
+    return { id: "b1" };
+  });
+  const { result, unmount } = await open();
+  result.draft.value = "v3";
+  assert.equal(await result.save(), true);
+  assert.deepEqual(gateway.to("PUT /api/boards/b1/definition")[0]!.body, { text: "v3" });
+  assert.equal(result.draft.value, "v3");
+  assert.equal(result.dirty.value, false);
+  await unmount();
+});
+
+test("a refused save keeps the draft and says why, under the save alone", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("PUT /api/boards/b1/definition", () => { throw gateway.failure(422, "définition invalide"); });
+  const { result, unmount } = await open();
+  result.draft.value = "broken";
+  assert.equal(await result.save(), false);
+  assert.equal(result.draft.value, "broken");
+  assert.equal(result.editing.failure.value, "définition invalide");
+  assert.equal(result.telling.failure.value, "");
+  assert.equal(result.cloning.failure.value, "");
+  await unmount();
+});
