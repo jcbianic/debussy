@@ -26,10 +26,6 @@ def bricks() -> list[str]:
     return sorted(p.name for p in DOMAIN.iterdir() if p.is_dir() and (p / "__init__.py").is_file() and p.name not in NOT_BRICKS)
 
 
-def files_of(brick: str) -> set[str]:
-    return {f"debussy.{brick}.{p.stem}" for p in (DOMAIN / brick).glob("*.py") if p.stem != "__init__"}
-
-
 def contract(name_starts: str) -> dict[str, Any]:
     [c] = [c for c in CONTRACTS if c["name"].startswith(name_starts)]
     return dict(c)
@@ -54,15 +50,15 @@ def test_every_brick_is_a_layer_between_the_schema_and_the_kernel():
     layers = contract("Layers of the domain")["layers"]
     assert layers[:2] == ["debussy.build", "debussy.schema"] and layers[-1] == "debussy.kernel"
     named = {m.strip() for layer in layers[2:-1] for m in layer.split("|")}
-    assert named == {f"debussy.{b}" for b in bricks()}
+    assert named == {f"debussy.{b}" for b in [*bricks(), "instance"]}
 
 
 def test_outside_a_brick_nothing_reaches_its_files():
-    c = contract("Outside a brick (or the instance's module), only its package")
-    assert set(c["source_modules"]) == {"debussy_cli", "debussy_gateway", "debussy.build", "debussy.schema"}
-    forbidden = set(c["forbidden_modules"])
+    # One `protected` contract per brick, by wildcard: its files are imported from inside it only, whoever imports it from outside
+    # (an edge, the composition root, the schema, another brick, the instance's module); a file added to it is held by itself.
+    protected = {(tuple(c["protected_modules"]), tuple(c["allowed_importers"])) for c in CONTRACTS if c["type"] == "protected"}
     for brick in [*bricks(), "instance"]:
-        assert files_of(brick) <= forbidden, f"{brick}: {sorted(files_of(brick) - forbidden)} not forbidden outside the brick"
+        assert ((f"debussy.{brick}.*",), (f"debussy.{brick}",)) in protected, f"{brick}: no contract keeps its files inside it"
 
 
 def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
