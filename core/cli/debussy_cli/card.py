@@ -4,7 +4,7 @@
         a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`
     debussy card show --id N [--json]
         a card: its board, state, what it is doing now (its activity, its last progress), brief, where it may go, the decisions it
-        awaits, its artifacts and decisions, its journal, and the sessions it owns (its orchestrator among them)
+        awaits, its artifacts and decisions, its journal, and its agents' sessions (its orchestrator's among them)
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
@@ -22,15 +22,15 @@
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--json]
         an answer to a question of the questionnaire deposited at line L of its journal; told to its orchestrator, it moves nothing
     debussy card tell --id N TEXT… | --prompt-file F [--json]
-        a message to its orchestrator (the first one starts it, if it has none)
+        a message to its orchestrator (the first one makes it born, if it has none)
     debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
         a journal, its last lines oldest first: a card's, a board's, one of its states' (written while a card was at S), or every card's
     debussy card relaunch --id N [--json]
-        its orchestrator asked where the card is, then to go on (started if it has none)
+        its orchestrator asked where the card is, then to go on (born if it has none)
     debussy card progress --id N TEXT… [--json]
         where the card is, in a few words on one line: a line of its journal, the last one shown with its activity
 
-A card is its number (`--id 12`); the sessions it owns are those told with `--owner card:12`."""
+A card is its number (`--id 12`); its orchestrator is an agent it owns (`debussy agent list --owner card:12`)."""
 
 from __future__ import annotations
 
@@ -101,7 +101,7 @@ def create(
 @app.command()
 @guarded
 def show(id: Id = "", as_json: Json = False) -> None:
-    """A card: its board, state, brief, journal, the sessions it owns, and on a board where it may move (and why not)."""
+    """A card: its board, state, brief, journal, its agents' sessions, and on a board where it may move (and why not)."""
 
     def text(d: CardDetail) -> str:
         c = d.card
@@ -278,7 +278,7 @@ def tell(
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Say something to the card's orchestrator; when it has none, the message starts it."""
+    """Say something to the card's orchestrator; when it has none, the message makes it born, an agent the card owns."""
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.cards.tell(_needed(id), body, caller_of(debussy))

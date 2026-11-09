@@ -4,6 +4,7 @@
     /director       the Director's door: does a request present a session; opened by their login or key (director.py, ADR 0027)
     /instance…      which Debussy runs, for which instance, the newer versions published, its session and its restart (instance.py, ADR 0015)
     /sessions/…     the Session brick (session.py)
+    /agents/…       the Agent brick: a role held for an owner, played by sessions (agent.py)
     /boards/…       the Board brick (board.py)
     /cards/…        the Card brick (card.py)
     /host…          the Host brick: the machine now, and its history (host.py)
@@ -33,12 +34,13 @@ from debussy.build import Debussy, build
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
-from debussy_gateway import account, board, card, director, host, instance, limits, session
+from debussy_gateway import account, agent, board, card, director, host, instance, limits, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
     instance.router,
     session.router,
+    agent.router,
     board.router,
     card.router,
     host.router,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A card's rail: its facts (board, state, who created it, when), a way to change its state (on a board, one of its states, those it
 // refuses greyed out with their reason; without a board, a word), its orchestrator, spoken to from here (when it has none, the first
-// message starts it), the sessions it owns (each leads to its page), and archiving it (in two steps; it is kept with its journal, but
+// message makes it born, an agent the card owns), its agents' sessions (each leads to its page), and archiving it (in two steps; it is kept with its journal, but
 // its state no longer changes), or, archived, unarchiving it (one step: it only brings it back).
 import type { CardDetail, CardWrite } from "../../utils/cards";
 
@@ -62,7 +62,7 @@ function submit() { if (next.value.trim()) { emit("state", next.value.trim()); n
         <BasePill>{{ s.status }}</BasePill>
       </li>
     </ul>
-    <p v-else class="card-none">Aucune session ne lui appartient (owner <code>card:{{ card.id }}</code>).</p>
+    <p v-else class="card-none">Aucune session : ses agents n'en ont pas encore (owner <code>card:{{ card.id }}</code>).</p>
   </BaseFold>
   <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   <div v-if="card.archived_at" class="card-archive">

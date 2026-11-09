@@ -289,8 +289,8 @@ class CardActivity(View):
 
 
 class CardDetail(View):
-    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too) and its orchestrator among them, its
-    artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
+    """A card, its journal (oldest first), its agents' sessions (newest first, archived ones too, with those it owns directly) and its
+    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
     (empty on no board: any word is a state) and the decisions it awaits (since when, on which deposits). What its page draws: its course
     on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""

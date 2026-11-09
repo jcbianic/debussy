@@ -5,6 +5,7 @@
     debussy update …      check: the newer versions published; apply: the checkout brought up to date (checkout.py)
     debussy test          every check to pass before pushing (checkout.py)
     debussy session …     the Session brick (session.py)
+    debussy agent …       the Agent brick: a role held for an owner, played by sessions (agent.py)
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
     debussy board …       the Board brick (board.py)
     debussy card …        the Card brick (card.py)
@@ -20,7 +21,7 @@ from __future__ import annotations
 import typer
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy_cli import account, board, card, checkout, director, host, instance, session, start, wiring
+from debussy_cli import account, agent, board, card, checkout, director, host, instance, session, start, wiring
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
@@ -35,6 +36,7 @@ app.command()(start.stop)
 app.add_typer(checkout.update_app, name="update")
 app.command()(checkout.test)
 app.add_typer(session.app, name="session")
+app.add_typer(agent.app, name="agent")
 app.add_typer(board.app, name="board")
 app.add_typer(card.app, name="card")
 app.add_typer(host.app, name="host")

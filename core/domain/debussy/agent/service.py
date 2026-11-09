@@ -1,0 +1,149 @@
+"""service: `Agents`, the deep module of the Agent brick. Its table and the sessions it starts sit behind its verbs:
+
+  tell(req, caller)          a message to an agent, by its name; with a birth, the agent of that name, role and owner, born first if
+                             there is none (then its first session started with its brief and the message); told through its current
+                             session, which `Sessions.tell` starts, resumes, queues or holds
+  birth(name, birth, caller) the agent of that name, role and owner, or one born: an agent that owns before it speaks, with no session
+  get(key)                   an agent, archived or not, with its current session (`Sessions.held`), and all its sessions
+  list(owner=, role=, archived=)   the agents not archived (by default), newest first, a page of them and how many match
+  owned(owner)               what an owner has through its agents: its agents, archived ones too, and all their sessions
+  owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
+
+An agent's sessions are owned by `agent:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
+ledger's lock guards its connection, nothing else: `Sessions.tell` is called with it released (it launches a process once its own
+transaction is committed). A birth is one transaction, its first session another: Session's, addressed by the agent's owner key and
+role, which picks its current session or starts it (two first messages at once end as one session told both)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from typing import cast
+
+from debussy.agent import model as d
+from debussy.agent.model import AgentEntry, Listed
+from debussy.agent.store import AgentStore
+from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth, Owned
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import now
+from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.sqlite import Ledger
+from debussy.session import Effort, Sessions, SessionView, Start, Tell, Told
+
+
+class Agents:
+    def __init__(self, ledger: Ledger, sessions: Sessions, *, clock: Callable[[], str] = now):
+        self._store, self._sessions, self._clock = AgentStore(ledger), sessions, clock
+        self._lock = ledger.lock
+
+    # ------------------------------------------------------------------------------------------------------------------ writes
+
+    def tell(self, req: AgentTell, caller: Caller = DIRECTOR) -> Told:
+        with self._lock, self._store.transaction():
+            a = self._resolve(req.name.strip(), req.birth, caller)
+        return self._speak(a, req.text.strip(), caller)
+
+    def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AgentView:
+        with self._lock, self._store.transaction():
+            a = self._resolve(name.strip(), birth, caller)
+            return self._view(a)
+
+    # ------------------------------------------------------------------------------------------------------------------- reads
+
+    def get(self, key: str) -> AgentDetail:
+        with self._lock:
+            a = self._need(key)
+            return AgentDetail(agent=self._view(a), sessions=self._sessions.find(owner=_own(a), archived=None))
+
+    def list(self, *, owner: str = "", role: str = "", archived: bool | None = False, limit: int = 0, offset: int = 0) -> AgentListing:
+        """The agents, newest first, narrowed by what is given (`archived`: by default the agents not archived, True the archived ones,
+        None all). A page: `limit` agents (0: all) after `offset` skipped; `total` says how many match, whatever the page."""
+        if limit < 0 or offset < 0:
+            raise invalid("PAGE", f"page invalide : limit et offset comptent des agents, pas {limit}, {offset}")
+        o = self._owner(owner) if owner else None
+        with self._lock:
+            found = self._store.listed(owner=o, role=role, archived=archived, limit=limit, offset=offset)
+            total = self._store.counted(owner=o, role=role, archived=archived)
+            return AgentListing(agents=[self._view(a) for a in found], total=total)
+
+    def owned(self, owner: str) -> Owned:
+        """What `owner` has through its agents (archived ones too, newest first) and all their sessions, newest first: what a brick
+        above shows of the agents it owns, and through `Owned.current`, the session of the one in a role."""
+        return self.owned_by([owner])[owner]
+
+    def owned_by(self, owners: Sequence[str]) -> dict[str, Owned]:
+        """`owned` for each of `owners`, in two reads of the ledger whatever their number: what a page that polls many owners at once
+        reads. Each agent's current session is the pick `Sessions.held` makes, applied to the sessions read."""
+        parsed = {o: self._owner(o) for o in dict.fromkeys(owners)}
+        with self._lock:
+            found = self._store.listed(owners=list(parsed.values())) if parsed else []
+            sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
+            asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
+            names = self._sessions.names(asked) if asked else {}
+        of: dict[str, list[SessionView]] = {}
+        for s in sessions:
+            of.setdefault(s.owner, []).append(s)
+        result = {}
+        for text, o in parsed.items():
+            mine = [a for a in found if a.entry.owner == o]
+            agents = [AgentView.of(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in mine]
+            theirs = [s for a in mine for s in of.get(_own(a), [])]
+            result[text] = Owned(agents=agents, sessions=sorted(theirs, key=lambda s: s.started_at, reverse=True))
+        return result
+
+    # --------------------------------------------------------------------------------------------------------------- internals
+
+    def _resolve(self, name: str, birth: Birth | None, caller: Caller) -> Listed:
+        """Inside a transaction: the agent a request names, or the one it makes born (`model.target`)."""
+        found = self._store.agent(name) if name else None
+        owner = self._owner(birth.owner) if birth is not None else None
+        a = d.target(name, found, birth.role if birth else "", owner)
+        if a is not None:
+            return a
+        assert birth is not None and owner is not None
+        entry = AgentEntry(
+            name=name or self._store.free_name(birth.role),
+            born_at=self._clock(),
+            role=birth.role,
+            owner=owner,
+            requester=caller,
+            title=birth.title,
+            model=birth.model,
+            effort=birth.effort,
+            cwd=birth.cwd,
+            brief=birth.brief.strip(),
+        )
+        return Listed(self._store.add(entry))
+
+    def _speak(self, a: Listed, text: str, caller: Caller) -> Told:
+        """`text` told to the agent's current session, the one it holds in its role (`Sessions.held`); while it has none, Session starts
+        it in the same transaction, bearing the agent's name when it is free, its brief told before the text."""
+        e = a.entry
+        start = Start(title=e.title, model=e.model, effort=cast(Effort, e.effort), cwd=e.cwd, instructions=e.brief)
+        return self._sessions.tell(Tell(owner=_own(a), role=e.role, name=e.name, text=text, start=start), caller)
+
+    def _owner(self, text: str) -> d.Owner:
+        """The owner a request names; an agent owner by `agent:<id>` or by its name, kept by its id."""
+        o = d.parse_owner(text)
+        if o.kind != "agent":
+            return o
+        with self._lock:
+            found = self._store.agent(o.ref) or self._store.agent(f"agent:{o.ref}")
+        if found is None:
+            raise not_found("OWNER", f"pas d'agent {o.ref!r} pour owner")
+        return d.Owner("agent", str(found.entry.id))
+
+    def _need(self, key: str) -> Listed:
+        a = self._store.agent(key.strip())
+        if a is None:
+            raise not_found("UNKNOWN", f"pas d'agent {key!r}")
+        return a
+
+    def _view(self, a: Listed) -> AgentView:
+        r = a.entry.requester
+        names = self._sessions.names([r.ref]) if r.kind == "session" else {}
+        return AgentView.of(a, names, self._sessions.held(_own(a), a.entry.role))
+
+
+def _own(a: Listed) -> str:
+    """The owner its sessions are given: the agent itself."""
+    return f"agent:{a.entry.id}"

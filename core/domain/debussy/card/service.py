@@ -1,15 +1,15 @@
-"""service: `Cards`, the deep module of the Card brick. Everything else (the ledger, the journal, the sessions a card owns) sits behind
+"""service: `Cards`, the deep module of the Card brick. Everything else (the ledger, the journal, the agents a card owns) sits behind
 its verbs:
 
   create(req, caller)           a new card: its title, brief, board and first state; the journal's first line says who created it;
                                 its board's orchestrator started for it, if the board gives one
-  get(key)                      a card, archived or not: its journal, the sessions it owns and its orchestrator, its artifacts and
+  get(key)                      a card, archived or not: its journal, its agents' sessions and its orchestrator's, its artifacts and
                                 decisions, and on a board the states it may be moved to and the decisions it awaits
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
   set_state(key, to, caller)    the card's state becomes `to` (a word its board admits), and the journal says so; the same word again
                                 changes nothing; refused on an archived card
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
-                                stopped, its sessions stay its own
+                                stopped, its agents stay its own
   unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
                                 state free to change again; the journal says who and why
   deposit(key, type, file, caller)   a file deposited on the card, of a type its board declares: kept in the media, written in the journal
@@ -42,6 +42,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
+from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import (
     DIRECTOR_ONLY,
     FAILED,
@@ -88,15 +89,15 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title
-from debussy.session import Sessions, SessionView, Start, Tell, Told
+from debussy.session import Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 
 
 class Cards:
-    def __init__(self, ledger: Ledger, sessions: Sessions, boards: Boards, *, media: Path, clock: Callable[[], str] = now):
+    def __init__(self, ledger: Ledger, sessions: Sessions, agents: Agents, boards: Boards, *, media: Path, clock: Callable[[], str] = now):
         """`media`: where the cards' artifacts are kept (`<runtime>/media/cards`)."""
-        self._store, self._sessions, self._boards, self._clock = CardStore(ledger), sessions, boards, clock
+        self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, agents, boards, clock
         self._media = Media(media)
         self._lock = ledger.lock
 
@@ -153,7 +154,7 @@ class Cards:
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
-        Idempotent: the first archiving stays. Nothing is stopped: the sessions it owns stay its own."""
+        Idempotent: the first archiving stays. Nothing is stopped: its agents and their sessions stay its own."""
         with self._lock, self._store.transaction():
             c = self._need(key)
             if c.archived_at is None:
@@ -253,29 +254,29 @@ class Cards:
         return Answered(text=text, told=told, why=why)
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
-        """A message to the card's orchestrator, woken even archived; when it has none, the message starts it, after what it is told
-        first, if its board gives one."""
+        """A message to the card's orchestrator, an agent the card owns, woken even archived; when it has none, it is born, if its board
+        gives one, its first session told its brief before the message."""
         return self._tell(key, checked_text(text), caller)
 
     def _tell(self, key: str, text: str, caller: Caller) -> Told:
         """`tell` without the text rule: `relaunch` starts an orchestrator with nothing to add to what it is told first."""
         with self._lock:
             c = self._need(key)
+        if (orchestrator := self._orchestrator(c.id)) is not None:  # one it has, whatever its board says now
+            return self._agents.tell(AgentTell(name=orchestrator.key, text=text), caller)
         o = self._boards.rules(c.board).cards.orchestration(c.type) if c.board else None
         if o is None:
-            if (held := self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)) is not None:  # one it has, whatever its board says now
-                return self._sessions.tell(Tell(name=held.id, text=text), caller)
             where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
-        return self._sessions.tell(self._address(c, o, self._boards.workdir(c.board), text), caller)
+        return self._agents.tell(self._address(c, o, self._boards.workdir(c.board), text), caller)
 
     def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
-        """The card's orchestrator asked, in the brick's words, where the card is, then to go on (ADR 0023); when the card has none,
-        the orchestrator its type gives is started, told what it is told first."""
+        """The card's orchestrator asked, in the brick's words, where the card is, then to go on (ADR 0023); when it has no session
+        yet (none was born, or the pause refused its first), its first is started, told what it is told first."""
         with self._lock:
             c = self._need(key)
-        orchestrator = self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)
-        return self._tell(key, d.relaunched(c) if orchestrator is not None else "", caller)
+        o = self._orchestrator(c.id)
+        return self._tell(key, d.relaunched(c) if o is not None and o.current is not None else "", caller)
 
     def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> JournalLine:
         """Where the card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with its
@@ -292,8 +293,10 @@ class Cards:
         with self._lock:
             c = self._need(key)
             journal = self._store.journal(c.id)
-            sessions = self._sessions.find(owner=f"card:{c.id}", archived=None)
-            orchestrator = self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)
+            direct = self._sessions.find(owner=f"card:{c.id}", archived=None)  # given to it by hand, outside an agent
+        owned = self._agents.owned(f"card:{c.id}")
+        sessions = sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True)
+        orchestrator = owned.current(ORCHESTRATOR_ROLE)
         facts, rules = self._facts(c, journal), self._boards.rules(c.board) if c.board else None  # read once
         t = rules.cards.type_of(facts) if rules else None
         cycle_rules = rules.cards if rules and c.archived_at is None else None  # its board's, while it is on it (not archived)
@@ -360,8 +363,12 @@ class Cards:
             said = self._store.progress(c.id for c in found)
             names = self._names(c.requester for c in found)
             owners = [f"card:{c.id}" for c in found]
-            sessions = self._sessions.find(owners=owners, archived=None) if owners else []
-        now, owned = self._clock(), {o: [s for s in sessions if s.owner == o] for o in owners}
+            direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
+        agents = self._agents.owned_by(owners)
+        now = self._clock()
+        owned = {
+            o: sorted([*(s for s in direct if s.owner == o), *agents[o].sessions], key=lambda s: s.started_at, reverse=True) for o in owners
+        }
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
         placed = {
@@ -371,7 +378,7 @@ class Cards:
                     c,
                     weighed[c.id],
                     owned[f"card:{c.id}"],
-                    _held(owned[f"card:{c.id}"]),
+                    agents[f"card:{c.id}"].current(ORCHESTRATOR_ROLE),
                     rules,
                     rules.cards.type_of(facts[c.id]),
                     awaited[c.id],
@@ -422,23 +429,35 @@ class Cards:
     # --------------------------------------------------------------------------------------------------------------- internals
 
     def _orchestrate(self, c: CardEntry, rules: Rules, caller: Caller) -> None:
-        """The orchestrator of a new card started, if its board's rules give one; with the lock released, once the card is written. A
-        refusal (the pause) leaves the card without one: the first message told to it starts it (`tell`)."""
+        """The orchestrator of a new card born, an agent the card owns, if its board's rules give one, and its first session started on
+        its brief; with the lock released, once the card is written. A refusal (the pause) leaves it without a session: the first
+        message told to it starts it (`tell`)."""
         o = rules.cards.orchestration(c.type)
         if o is None:
             return
         cwd = self._boards.workdir(c.board)
         try:
-            self._sessions.tell(self._address(c, o, cwd), caller)
+            self._agents.tell(self._address(c, o, cwd), caller)
         except DomainError:
             return
 
     @staticmethod
-    def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> Tell:
-        """A tell to the card's orchestrator, the session the card holds in its role: started by it in `cwd` (its board's `workdir`),
-        with what its board says and its card as instructions, if it has none."""
-        start = Start(title=f"Orchestrateur de la carte {c.id}", model=o.model, cwd=cwd, instructions=d.briefed(c, o.brief))
-        return Tell(owner=f"card:{c.id}", role=ORCHESTRATOR_ROLE, name=d.orchestrator(c.id), text=text, start=start)
+    def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> AgentTell:
+        """A message to the card's orchestrator, born with it when it has none: its role for the card, its sessions working in `cwd`
+        (its board's `workdir`), and its brief, what its board says and its card."""
+        birth = Birth(
+            role=ORCHESTRATOR_ROLE,
+            owner=f"card:{c.id}",
+            title=f"Orchestrateur de la carte {c.id}",
+            model=o.model,
+            cwd=cwd,
+            brief=d.briefed(c, o.brief),
+        )
+        return AgentTell(name=d.orchestrator(c.id), text=text, birth=birth)
+
+    def _orchestrator(self, card: int) -> AgentView | None:
+        """The card's orchestrator: its agent in the role `card-orchestrator`, the one not archived first."""
+        return self._agents.owned(f"card:{card}").agent(ORCHESTRATOR_ROLE)
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
@@ -460,7 +479,7 @@ class Cards:
         now: str,
     ) -> CardActivity:
         """What the card is doing now (ADR 0023), from its state and its board's end states, the decisions it awaits that the Director
-        alone takes, its type's orchestrator, the sessions it owns and their trees, and its journal (its deposits, its last progress):
+        alone takes, its type's orchestrator, its agents' sessions and their trees, and its journal (its deposits, its last progress):
         `journal` holds at least its deposits and its decisions. `rules`: its board's (None: on no board), which also say how the board
         weighs its cards' activity."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
@@ -526,11 +545,11 @@ class Cards:
     def _tell_orchestrator(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
         """`text` told to the card's orchestrator, with how to read the card again, unless it is the caller or there is none: what the
         telling came to (`Told.outcome`, empty: not told) and why (a refusal, a hold). The journal stays the truth."""
-        orchestrator = self._sessions.held(f"card:{c.id}", ORCHESTRATOR_ROLE)
-        if orchestrator is None or (caller.kind == "session" and caller.ref == orchestrator.id):
+        orchestrator = self._orchestrator(c.id)
+        if orchestrator is None or (caller.kind == "session" and orchestrator.current and caller.ref == orchestrator.current.id):
             return "", ""
         try:
-            told = self._sessions.tell(Tell(name=orchestrator.id, text=f"{text}\nRelis-la : `debussy card show --id {c.id}`."), caller)
+            told = self._agents.tell(AgentTell(name=orchestrator.key, text=f"{text}\nRelis-la : `debussy card show --id {c.id}`."), caller)
         except DomainError as err:
             return "", err.why
         return told.outcome, told.why
@@ -569,10 +588,3 @@ def _party(text: str) -> Caller:
     if k == "engine" or k.startswith("engine:"):
         return Caller("engine", k.removeprefix("engine").removeprefix(":"))
     return Caller("session", k)
-
-
-def _held(owned: Sequence[SessionView]) -> SessionView | None:
-    """The card's orchestrator among the sessions it owns (newest started first), the pick `Sessions.held` makes: the one in the role
-    `card-orchestrator` not archived, else the newest archived. Applied to the sessions a board's page has already read."""
-    held = [s for s in owned if s.role == ORCHESTRATOR_ROLE]
-    return next((s for s in held if not s.archived), held[0] if held else None)

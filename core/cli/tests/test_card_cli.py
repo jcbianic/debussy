@@ -174,7 +174,7 @@ def test_progress_and_relaunch(world, cli):
 def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_path, cli):
     world.define("auto", AUTO)
     world.paused = True
-    cli("card", "create", "--title", "T", "--board", "auto")  # the pause: no orchestrator
+    cli("card", "create", "--title", "T", "--board", "auto")  # the pause: its orchestrator is born with no session
     world.paused = False
     assert cli("card", "artifact", "--id", "1", "--type", "demo").exit_code == 2  # no --file
     assert cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(tmp_path / "x")).exit_code == 1
@@ -186,7 +186,7 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     f.write_text("gif")
     cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
     r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok")
-    assert r.output.strip() == "decided Validation : Validé (green)"  # no orchestrator: told to no one
+    assert r.output.strip() == "decided Validation : Validé (green)  told to the orchestrator (started)"  # its first session
     world.paused = True
     assert cli("card", "tell", "--id", "1", "Commence.").exit_code == 3
 
