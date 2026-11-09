@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, sessionTab, sessionTabQuery,
+  DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, sessionPath, sessionTab, sessionTabQuery,
   sessionTabs, statusTone, subSessionsQuery, toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
 } from "./sessions.ts";
 
@@ -13,6 +13,11 @@ test("statusTone groups the statuses by what they mean", () => {
   assert.equal(statusTone("failed"), "bad");
   assert.equal(statusTone("lost"), "bad");
   assert.equal(statusTone("stopped"), "neutral");
+});
+
+test("a session's page follows its id, never its name, which archiving frees", () => {
+  assert.equal(sessionPath({ id: "0b6a-41" }), "/sessions/0b6a-41");
+  assert.equal(sessionPath({ id: "a b" }), "/sessions/a%20b");
 });
 
 test("a new-session form starts empty, and each call gives a fresh one", () => {

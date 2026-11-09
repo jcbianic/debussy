@@ -17,7 +17,7 @@ defineEmits<{ start: [] }>();
     </p>
     <ul v-else class="instance-sessions">
       <li v-for="s in sessions" :key="s.id" data-test="instance-session-row">
-        <NuxtLink :to="instanceSessionPath(s.name)" class="instance-sessions__link">
+        <NuxtLink :to="sessionPath(s)" class="instance-sessions__link">
           <b>{{ s.title || s.name }}</b>
           <span class="instance-sessions__meta"><span class="mono">{{ s.name }}</span> · {{ ago(s.ended_at ?? s.started_at, now) }}<template v-if="s.pending"> · +{{ s.pending }} en attente</template></span>
         </NuxtLink>

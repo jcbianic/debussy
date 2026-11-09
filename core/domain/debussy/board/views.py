@@ -244,7 +244,8 @@ class Pending(View):
     """A board being created: the session writing its file (role `board-author`), until the pass registers it."""
 
     id: str
-    session: str  # the author session's name
+    session: str  # the author session's id, what its page's link follows
+    session_name: str  # its name, for a person
     status: str
 
 

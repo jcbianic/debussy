@@ -45,6 +45,6 @@ const facts = computed(() => {
     <button v-else type="button" class="sess-subs__show" @click="emit('toggle', session.id)">Les afficher dans la table</button>
   </BaseFold>
   <div class="sess-peek__actions">
-    <UButton :to="`/sessions/${encodeURIComponent(session.name)}`" icon="i-lucide-arrow-up-right" data-test="open">Ouvrir</UButton>
+    <UButton :to="sessionPath(session)" icon="i-lucide-arrow-up-right" data-test="open">Ouvrir</UButton>
   </div>
 </template>

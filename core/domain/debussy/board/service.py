@@ -275,7 +275,7 @@ class Boards:
                 self._store.counted(query=query),
             )
             pending = [
-                Pending(id=board, session=s.name, status=s.status)
+                Pending(id=board, session=s.id, session_name=s.name, status=s.status)
                 for s in self._sessions.list(role=d.AUTHOR_ROLE).sessions
                 if (board := s.owner.removeprefix("board:")) not in known
             ]
