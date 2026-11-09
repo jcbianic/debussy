@@ -97,9 +97,11 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it; the instance's link is at the foot
+  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it
   assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité"]);
-  assert.equal(await page.locator("#rail .rail__foot [data-test=nav-instance] b").innerText(), "Démo");
+  // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
+  await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
+  assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
@@ -589,7 +591,7 @@ test("the table is paged by the gateway, and the page, the search and the size l
 });
 
 test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", async () => {
-  await page.goto(`${BASE}/cards`);   // nobody checked: the gateway did, on its own, at start
+  await page.goto(`${BASE}/observability/cards`);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
   await pill.waitFor();
   assert.equal(await pill.getAttribute("aria-label"), `Debussy ${RUNNING} : Debussy 99.0.0 disponible`);
