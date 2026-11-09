@@ -5,8 +5,10 @@
         (a word; on a board, the first of its type's path). Prints `créée <id> « <title> »`
     debussy card show --id N [--json]
         a card: its board, type, state and where it stands, brief, journal, the sessions it owns, and the states and types it may take
-    debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
+    debussy card list [--board B [--type T]] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
+    debussy card types [--json]
+        every board's card types, each with its cards not archived: in progress, succeeded, failed
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card type --id N --to T [--json]
@@ -23,7 +25,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.card import CardDetail, CardListing, CardView, NewCard
+from debussy.card import CardDetail, CardListing, CardTypes, CardView, NewCard
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -90,6 +92,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
 @guarded
 def list_(
     board: Annotated[str, typer.Option(help="Seulement ce board.")] = "",
+    type: Annotated[str, typer.Option("--type", help="Seulement ce type de carte (avec --board).")] = "",
     state: Annotated[str, typer.Option(help="Seulement cet état.")] = "",
     query: Annotated[str, typer.Option("--query", "-q", help="Seulement les cartes dont le titre ou le brief contient ce texte.")] = "",
     every: Annotated[bool, typer.Option("-a", "--all", help="Les cartes archivées aussi.")] = False,
@@ -104,9 +107,29 @@ def list_(
         return "\n".join([*rows, f"-- {len(listing.cards)} sur {listing.total} carte(s)"])
 
     listing = wiring.debussy().cards.list(
-        board=board, state=state, query=query, archived=None if every else False, limit=limit, offset=offset
+        board=board, type=type, state=state, query=query, archived=None if every else False, limit=limit, offset=offset
     )
     output(listing, as_json, text)
+
+
+@app.command()
+@guarded
+def types(as_json: Json = False) -> None:
+    """Les types de carte de chaque board, et leurs cartes non archivées : en cours, réussies, échouées."""
+
+    def text(t: CardTypes) -> str:
+        lines = []
+        for b in t.boards:
+            lines.append(f"{b.board}  « {b.name} »" + ("" if b.types else "  pas encore de type de carte"))
+            lines += [
+                f"  {c.type.id:<16} {c.in_progress:>4} en cours {c.success:>4} réussie(s) {c.failure:>4} échouée(s)  {' → '.join(c.type.states)}"
+                for c in b.types
+            ]
+            if b.off_type:
+                lines.append(f"  {'hors type':<16} {b.off_type:>4}")
+        return "\n".join([*lines, f"sans board : {t.unboarded} carte(s)"])
+
+    output(wiring.debussy().cards.types(), as_json, text)
 
 
 @app.command()

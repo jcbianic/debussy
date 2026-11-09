@@ -4,6 +4,7 @@
 /* CardTable, CardRail: a link to a card or a session. */
 .card-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .card-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.card-type-what { display: block; color: var(--sk-ink2); font-size: 12px; }
 
 /* A card's page: what is asked, then the journal. */
 .card-section { margin-top: 22px; }

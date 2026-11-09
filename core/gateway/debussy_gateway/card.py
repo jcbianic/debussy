@@ -1,7 +1,8 @@
 """card: the Card brick over HTTP. Each route parses, calls `Cards`, returns its view; the director is the caller.
 
-GET    /cards?board=&state=&q=&all=&limit=&offset=   a page of cards not archived (all: archived ones too), newest first (limit: 50,
-                                                 at most 200), and how many match
+GET    /cards?board=&type=&state=&q=&all=&limit=&offset=   a page of cards not archived (all: archived ones too), newest first
+                                                 (limit: 50, at most 200), and how many match
+GET    /cards/types                             every board's card types, each with its cards not archived counted by outcome
 POST   /cards                                   {title, brief?, board?, type?, state?}  create (201)
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
                                                  why refused
@@ -18,7 +19,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from debussy.build import Debussy
-from debussy.card import CardDetail, CardListing, CardsOnBoard, CardView, NewCard
+from debussy.card import CardDetail, CardListing, CardsOnBoard, CardTypes, CardView, NewCard
 from debussy.kernel.caller import DIRECTOR
 
 
@@ -36,17 +37,23 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("", response_model=CardListing)
     def list_cards(
         board: str = "",
+        type: str = "",
         state: str = "",
         q: str = "",
         all: bool = False,
         limit: int = Query(50, ge=0, le=200),
         offset: int = Query(0, ge=0),
     ) -> CardListing:
-        return bricks().cards.list(board=board, state=state, query=q, archived=None if all else False, limit=limit, offset=offset)
+        archived = None if all else False
+        return bricks().cards.list(board=board, type=type, state=state, query=q, archived=archived, limit=limit, offset=offset)
 
     @r.post("", response_model=CardView, status_code=201)
     def create_card(body: NewCard) -> CardView:
         return bricks().cards.create(body, DIRECTOR)
+
+    @r.get("/types", response_model=CardTypes)
+    def card_types() -> CardTypes:
+        return bricks().cards.types()
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
     def cards_on_board(board: str) -> CardsOnBoard:

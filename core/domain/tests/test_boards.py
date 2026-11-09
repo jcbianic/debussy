@@ -165,6 +165,13 @@ def test_a_board_says_where_a_card_is_born_and_which_state_it_may_enter(world):
     assert kind_of(lambda: world.boards.birth("b", "bug")) == (Kind.INVALID, "TYPE")
 
 
+def test_the_active_boards_are_read_from_the_ledger_alone(world):
+    world.define("b", TWO)
+    world.define("a", STATES)
+    (world.folder / "b.toml").unlink()  # its file gone: the ledger still has its active definition
+    assert [(b.id, [t.id for t in b.types]) for b in world.boards.active()] == [("a", []), ("b", ["carte"])]
+
+
 def test_a_board_without_a_type_takes_no_card(world):
     world.define("b", STATES)
     assert kind_of(lambda: world.boards.birth("b")) == (Kind.REFUSED, "NO_TYPE")

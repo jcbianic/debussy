@@ -3,7 +3,8 @@ brick's dataclasses. It writes only its own tables: `cards` and `card_journal` (
 machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`.
 
     store.card(12)                         # by its number, or None
-    store.listed(board="self", query="x")  # newest first, a page of them"""
+    store.listed(board="self", query="x")  # newest first, a page of them
+    store.tally()                          # how many cards not archived, by board, type and state"""
 
 from __future__ import annotations
 
@@ -46,12 +47,12 @@ SCHEMA_V3 = """
 _SEARCHED = ("title", "brief")
 
 
-def _where(board: str, state: str, query: str, archived: bool | None) -> tuple[str, list[Any]]:
+def _where(board: str, state: str, query: str, archived: bool | None, type: str = "") -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
     if archived is not None:
         terms.append("archived_at IS NOT NULL" if archived else "archived_at IS NULL")
-    for column, value in (("board", board), ("state", state)):
+    for column, value in (("board", board), ("state", state), ("type", type)):
         if value:
             terms.append(f"{column}=?")
             args.append(value)
@@ -93,18 +94,31 @@ class CardStore:
         self._db.execute("UPDATE cards SET archived_at=?, updated_at=? WHERE id=?", (at, at, id))
 
     def listed(
-        self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False, limit: int = 0, offset: int = 0
+        self,
+        *,
+        board: str = "",
+        state: str = "",
+        query: str = "",
+        archived: bool | None = False,
+        type: str = "",
+        limit: int = 0,
+        offset: int = 0,
     ) -> list[CardEntry]:
         """The cards, newest first; `archived` False (the default) or True keeps only the cards not archived or the archived ones, None
         all of them."""
-        where, args = _where(board, state, query, archived)
+        where, args = _where(board, state, query, archived, type)
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
         args += [limit or -1, offset] if page else []
         return [_card(r) for r in self._db.execute(f"SELECT * FROM cards{where} ORDER BY id DESC{page}", args)]
 
-    def counted(self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False) -> int:
-        where, args = _where(board, state, query, archived)
+    def counted(self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False, type: str = "") -> int:
+        where, args = _where(board, state, query, archived, type)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])
+
+    def tally(self) -> list[tuple[str, str, str, int]]:
+        """How many cards not archived there are, by board, type and state: one query, grouped."""
+        rows = self._db.execute("SELECT board, type, state, COUNT(*) AS n FROM cards WHERE archived_at IS NULL GROUP BY board, type, state")
+        return [(r["board"], r["type"], r["state"], int(r["n"])) for r in rows]
 
     def write(self, e: Entry) -> Entry:
         cur = self._db.execute(

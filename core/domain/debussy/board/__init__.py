@@ -12,7 +12,7 @@ another brick, an extension):
     from debussy.board import Boards, NewBoard
     boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author session writes boards/livraison.toml
     boards.check(text)                           # a definition read as a board, or its first mistake
-    boards.get("livraison"); boards.list(query="livr")
+    boards.get("livraison"); boards.list(query="livr"); boards.active()   # active(): from the ledger alone, cheap to poll
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine

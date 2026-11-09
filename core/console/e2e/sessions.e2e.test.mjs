@@ -787,6 +787,19 @@ test("a board with several card types: a card is put on it of the type chosen, a
   await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
 });
 
+test("the cards are explored by type: each board's types with their cards counted, a type leading to its cards", async () => {
+  await page.goto(`${BASE}/cards`);
+  const rapide = page.locator("[data-test=card-types-deux] [data-test=card-type-row]", { hasText: "Rapide" });
+  assert.deepEqual((await rapide.locator("td").allInnerTexts()).slice(1), ["todo → done", "0", "1", "0"]);   // one card, succeeded
+  await rapide.locator("a").click();
+  await page.waitForURL("**/cards?board=deux&type=rapide");
+  await page.locator("[data-test=card-list-title]", { hasText: "Les cartes rapide de deux" }).waitFor();
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=card-row]").length === 1);   // read again for the type
+  assert.deepEqual(await page.locator("[data-test=card-row] a").allInnerTexts(), ["Une carte à concevoir"]);
+  await page.click("[data-test=card-all]");
+  await page.locator("[data-test=card-list-title]", { hasText: "Toutes les cartes" }).waitFor();
+});
+
 test("a board without a card type takes no card: it asks for one, of its author session", async () => {
   writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
   await page.goto(`${BASE}/instance/boards`);

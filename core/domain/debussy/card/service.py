@@ -13,6 +13,7 @@ its verbs:
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its sessions stay its own
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
+  types()                       every board's card types, each with its cards not archived counted by outcome (cheap to poll)
 
 The core gives a state no meaning (`model`): a card's board does. A card on a board has a type (the one named, else the board's first)
 and is born at the first state of its type's path; it enters another state only when its board admits it for its type
@@ -30,15 +31,18 @@ from debussy.card import model as d
 from debussy.card.model import CardEntry, Entry
 from debussy.card.store import CardStore
 from debussy.card.views import (
+    BoardTypes,
     CardColumn,
     CardDetail,
     CardLane,
     CardListing,
     CardsOnBoard,
+    CardTypes,
     CardView,
     EntryView,
     NewCard,
     PlacedCard,
+    TypeCount,
 )
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
@@ -136,16 +140,24 @@ class Cards:
             )
 
     def list(
-        self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False, limit: int = 0, offset: int = 0
+        self,
+        *,
+        board: str = "",
+        state: str = "",
+        query: str = "",
+        archived: bool | None = False,
+        type: str = "",
+        limit: int = 0,
+        offset: int = 0,
     ) -> CardListing:
         """The cards, newest first, narrowed by what is given (`query`: a text searched in the title and the brief; `archived`: by
-        default the cards not archived, True the archived ones, None all). A page: `limit` cards (0: all) after `offset` skipped;
+        default the cards not archived, True the archived ones, None all; `type`: a card type's id, with its `board`). A page: `limit` cards (0: all) after `offset` skipped;
         `total` says how many match, whatever the page."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des cartes, pas {limit}, {offset}")
         with self._lock:
-            found = self._store.listed(board=board, state=state, query=query, archived=archived, limit=limit, offset=offset)
-            total = self._store.counted(board=board, state=state, query=query, archived=archived)
+            found = self._store.listed(board=board, state=state, query=query, archived=archived, type=type, limit=limit, offset=offset)
+            total = self._store.counted(board=board, state=state, query=query, archived=archived, type=type)
             return CardListing(cards=[CardView.of(c) for c in found], total=total)
 
     def on_board(self, board: str) -> CardsOnBoard:
@@ -180,6 +192,28 @@ class Cards:
         ]
         strays = [placed[c.id] for c in found if not _on_path(b, c)]
         return CardsOnBoard(board=b.id, columns=columns, strays=strays, total=total)
+
+    def types(self) -> CardTypes:
+        """Every board's card types, by board, each with its cards not archived counted by where they stand (in progress, success,
+        failure: their board's judgement of their state); a card whose type its board no longer declares is `off_type`. Read from the
+        ledger alone, in one grouped count: cheap enough to poll."""
+        with self._lock:
+            tally = self._store.tally()
+        found = []
+        for b in self._boards.active():
+            ends = {s.id: s.outcome for s in b.states}
+            counts = {t.id: {"in_progress": 0, "success": 0, "failure": 0} for t in b.types}
+            off = 0
+            for board, type, state, n in tally:
+                if board != b.id:
+                    continue
+                if type not in counts:
+                    off += n
+                    continue
+                counts[type][ends.get(state, "") or "in_progress"] += n
+            types = [TypeCount(type=t, **counts[t.id]) for t in b.types]
+            found.append(BoardTypes(board=b.id, name=b.name, types=types, off_type=off))
+        return CardTypes(boards=found, unboarded=sum(n for board, _, _, n in tally if not board))
 
     def _need(self, key: str) -> CardEntry:
         c = self._store.card(d.key(key))

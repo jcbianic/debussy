@@ -369,3 +369,25 @@ def test_a_card_off_its_type_is_a_stray_moved_by_the_board_alone_and_may_take_an
     assert [p.card.id for p in world.cards.on_board("flux").strays] == [c.id]  # a vite at doing: off its path, still a stray
     assert world.cards.set_state(str(c.id), "todo").state == "todo"  # back where a vite is born
     assert [p.card.id for p in world.cards.on_board("flux").columns[0].lanes[0].cards] == [c.id]
+
+
+# ---- the exploration by type
+
+
+def test_every_boards_types_count_their_cards_by_outcome(world):
+    world.define("flux", TYPED)
+    world.add_board("self", "todo", "done")
+    _, v, w = (str(card(world, board="flux", type=t).id) for t in ("evolution", "vite", "vite"))
+    world.cards.set_state(v, "done")
+    world.cards.set_state(w, "dropped")
+    gone = card(world, board="flux")
+    world.cards.archive(str(gone.id))  # archived: not counted
+    card(world)  # on no board
+    flux, self_ = world.cards.types().boards
+    assert (flux.board, flux.name, self_.board) == ("flux", "Flux", "self")
+    assert [(c.type.id, c.in_progress, c.success, c.failure) for c in flux.types] == [("evolution", 1, 0, 0), ("vite", 0, 1, 1)]
+    assert flux.off_type == 0 and world.cards.types().unboarded == 1
+    world.define("flux", TYPED.replace('id = "evolution"', 'id = "evo"'))  # its type renamed: e is off its type
+    assert world.cards.types().boards[0].off_type == 1  # e, an evolution
+    assert [c.id for c in world.cards.list(board="flux", type="vite").cards] == [int(w), int(v)]
+    assert world.cards.list(board="flux", type="vite").total == 2

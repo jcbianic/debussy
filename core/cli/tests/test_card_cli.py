@@ -106,3 +106,17 @@ def test_refusals_are_exit_codes(world, monkeypatch):
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "deux mots").exit_code == 2
     assert card(world, monkeypatch, "archive").exit_code == 2  # no --id
     assert card(world, monkeypatch, "archive", "--id", "7").exit_code == 1
+
+
+def test_types_counts_each_boards_cards_by_type_and_outcome(world, monkeypatch):
+    world.add_board("self", "todo", "done")
+    card(world, monkeypatch, "create", "--title", "Un", "--board", "self")
+    card(world, monkeypatch, "create", "--title", "Deux", "--board", "self")
+    card(world, monkeypatch, "state", "--id", "2", "--to", "done")
+    card(world, monkeypatch, "create", "--title", "Sans board")
+    out = card(world, monkeypatch, "types").output
+    assert "self  « self »" in out and "  carte               1 en cours    1 réussie(s)    0 échouée(s)  todo → done" in out
+    assert out.strip().endswith("sans board : 1 carte(s)")
+    assert "Deux" in card(world, monkeypatch, "list", "--board", "self", "--type", "carte").output
+    world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
+    assert "nu  « Nu »  pas encore de type de carte" in card(world, monkeypatch, "types").output

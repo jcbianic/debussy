@@ -10,6 +10,18 @@ export type EntryView = Schemas["EntryView"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
+/** Every board's card types, each with its cards not archived counted by outcome (GET /cards/types): the exploration of `/cards`. */
+export type CardTypes = Schemas["CardTypes"];
+export type CardTypeCount = Schemas["TypeCount"];
+/** Which cards the list shows: those of a board's type, or (empty) all of them. */
+export interface CardFilter { board: string; type: string }
+
+/** The cards of a board's type, among the cards; with no type, all of them. */
+export const cardTypePath = (f: CardFilter) =>
+  f.board && f.type ? `/cards?board=${encodeURIComponent(f.board)}&type=${encodeURIComponent(f.type)}` : "/cards";
+
+/** The list's query for a filter: the board and the type when there are both, nothing otherwise. */
+export const cardFilterQuery = (f: CardFilter): Record<string, string> => (f.board && f.type ? { board: f.board, type: f.type } : {});
 /** A state the card may go to on its board, and why the board refuses it now (`refused`; empty: admitted). */
 export type CardMove = Schemas["MoveView"];
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */

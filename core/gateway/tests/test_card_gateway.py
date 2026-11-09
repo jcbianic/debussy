@@ -86,3 +86,17 @@ def test_a_cards_type_changes_on_its_board_and_is_refused_what_the_board_does_no
     assert c.post(f"/cards/{made['id']}/type", json={"to": "vite"}).json()["type"] == "vite"
     assert c.get(f"/cards/{made['id']}").json()["outcome"] == "success"
     assert c.post("/cards", json={"title": "U", "board": "flux", "type": "nope"}).status_code == 422
+
+
+def test_every_boards_types_with_their_cards_counted(world):
+    c = TestClient(create_app(world.debussy, sweep_every=0))
+    world.add_board("self", "todo", "done")
+    made = c.post("/cards", json={"title": "T", "board": "self"}).json()
+    c.post(f"/cards/{made['id']}/state", json={"to": "done"})
+    c.post("/cards", json={"title": "Sans board"})
+    t = c.get("/cards/types").json()
+    assert t["unboarded"] == 1 and [(b["board"], [(x["type"]["id"], x["success"]) for x in b["types"]]) for b in t["boards"]] == [
+        ("self", [("carte", 1)])
+    ]
+    assert c.get("/cards", params={"board": "self", "type": "carte"}).json()["total"] == 1
+    assert c.get("/cards", params={"board": "self", "type": "autre"}).json()["total"] == 0

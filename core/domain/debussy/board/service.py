@@ -7,6 +7,7 @@
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
   get(key)                  a board: its active definition, its file beside it, the sessions it owns and its master among them
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
+  active()                  every board as its active definition says, read from the ledger alone: cheap enough to poll
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
@@ -278,6 +279,12 @@ class Boards:
             unloaded=self._unloaded(known),
             pending=pending,
         )
+
+    def active(self) -> builtins.list[BoardView]:
+        """Every board as its active definition says, by id, read from the ledger alone (no file, no clone, no session)."""
+        with self._lock:
+            found = self._store.listed()
+        return [_shown(b, self._product) for b in found]
 
     def birth(self, board: str, type: str = "") -> tuple[str, str]:
         """The type a new card of `board` is of (`type`, else the board's first) and the state it is born in; a board still being

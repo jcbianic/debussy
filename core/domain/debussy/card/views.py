@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from debussy.board import MoveView, Outcome, RetypeView
+from debussy.board import MoveView, Outcome, RetypeView, TypeView
 from debussy.card.model import CardEntry, Entry, EntryKind
 from debussy.kernel.caller import key
 from debussy.kernel.views import View
@@ -116,3 +116,28 @@ class CardsOnBoard(View):
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
     total: int = 0
+
+
+class TypeCount(View):
+    """A card type of a board, and how many of its cards not archived are in progress, finished with success, with failure."""
+
+    type: TypeView
+    in_progress: int = 0
+    success: int = 0
+    failure: int = 0
+
+
+class BoardTypes(View):
+    """A board's card types, each with its cards counted; `off_type`: its cards whose type it no longer declares (or none)."""
+
+    board: str
+    name: str
+    types: list[TypeCount] = []
+    off_type: int = 0
+
+
+class CardTypes(View):
+    """The card types of every board, by board, each with its cards counted by outcome; `unboarded`: the cards on no board."""
+
+    boards: list[BoardTypes] = []
+    unboarded: int = 0

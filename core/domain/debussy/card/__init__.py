@@ -9,6 +9,7 @@ another brick, an extension):
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
     cards.on_board("self")                         # its cards in its columns, each with the states it may be moved to (and why not)
+    cards.types()                                  # every board's card types, each with its cards counted by outcome
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.set_type("12", "analyse", caller)        # a type its board admits from where the card is; the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
@@ -27,15 +28,18 @@ from debussy.card.model import ENTRY_KINDS
 from debussy.card.service import Cards
 from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.card.views import (
+    BoardTypes,
     CardColumn,
     CardDetail,
     CardLane,
     CardListing,
     CardsOnBoard,
+    CardTypes,
     CardView,
     EntryView,
     NewCard,
     PlacedCard,
+    TypeCount,
 )
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -54,15 +58,18 @@ __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "BoardTypes",
     "CardColumn",
     "CardDetail",
     "CardLane",
     "CardListing",
+    "CardTypes",
     "CardView",
     "Cards",
     "CardsOnBoard",
     "EntryView",
     "NewCard",
     "PlacedCard",
+    "TypeCount",
     "wire",
 ]

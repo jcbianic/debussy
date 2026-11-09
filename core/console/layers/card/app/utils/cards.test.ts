@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardEntryText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText } from "./cards.ts";
+import { cardEntryText, cardFilterQuery, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardTypePath } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
   assert.equal(cardPath({ id: 3, board: "le flux" }), "/boards/le%20flux/cards/3");
@@ -26,4 +26,11 @@ test("a type the board refuses says why, and where a card stands is said in word
   assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "" }), "Vite");
   assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "pas par doing" }), "Vite — pas par doing");
   assert.deepEqual((["success", "failure", ""] as const).map(cardOutcomeText), ["finie, réussie", "finie, échouée", "en cours"]);
+});
+
+test("a type's cards are reached by its board and its id; without both, all the cards", () => {
+  assert.equal(cardTypePath({ board: "le flux", type: "rapide" }), "/cards?board=le%20flux&type=rapide");
+  assert.equal(cardTypePath({ board: "flux", type: "" }), "/cards");
+  assert.deepEqual(cardFilterQuery({ board: "flux", type: "rapide" }), { board: "flux", type: "rapide" });
+  assert.deepEqual(cardFilterQuery({ board: "", type: "rapide" }), {});
 });
