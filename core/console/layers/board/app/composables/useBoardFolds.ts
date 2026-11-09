@@ -3,8 +3,8 @@
 export function useBoardFolds() {
   const dense = usePref<boolean>("board-dense", false);
   const folded = ref<Record<number, boolean>>({});
-  /** One card folded or unfolded, against what `dense` says. */
-  const fold = (card: number) => { folded.value = { ...folded.value, [card]: !(folded.value[card] ?? dense.value) }; };
+  /** One card folded or unfolded (`to`), against what `dense` and its state say. */
+  const fold = (card: number, to: boolean) => { folded.value = { ...folded.value, [card]: to }; };
   /** Every card folded, or every card unfolded: the cards folded one by one follow. */
   const foldAll = () => { dense.value = !dense.value; folded.value = {}; };
   return { dense, folded, fold, foldAll };

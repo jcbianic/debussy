@@ -29,6 +29,7 @@ defineEmits<{ save: []; reset: [] }>();
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
                               end = "success" ou "failure"   (un état de fin : une carte y a fini, et comment)
+                              fold = true   (ses cartes s'affichent repliées sur une ligne par défaut)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label, states = ["…"]   (les types de carte et leur chemin ; sans type : aucune carte)
                               from = { état = ["…"] }   (remplace celui du board, pour ses cartes)

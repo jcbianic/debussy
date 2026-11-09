@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { BoardActivity, BoardCards, BoardPlaced, BoardState, BoardView } from "./boards.ts";
 import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
 
-const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "" });
+const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
@@ -81,7 +81,7 @@ test("what a card awaits reads as its decisions' labels, and nothing when it awa
   assert.equal(boardAwaitedText({ awaited: [x("Verdict de cadrage"), x("Validation")] }), "attend : Verdict de cadrage, Validation");
 });
 
-const at = (state: string, n: number) => ({ state, label: state.toUpperCase(), start: false, cards: Array.from({ length: n }, () => ({}) as BoardPlaced) });
+const at = (state: string, n: number) => ({ state, label: state.toUpperCase(), start: false, fold: false, cards: Array.from({ length: n }, () => ({}) as BoardPlaced) });
 const CARDS: BoardCards = { board: "flux", total: 3, strays: [], columns: [
   { id: "x", label: "X", count: 2, states: [at("todo", 2), at("doing", 0)] }, { id: "y", label: "Y", count: 1, states: [at("done", 1)] }] };
 

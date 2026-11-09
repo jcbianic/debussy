@@ -368,6 +368,7 @@ class CardsAtState(View):
     state: str
     label: str
     start: bool = False
+    fold: bool = False  # its board shows its cards folded to a line by default
     cards: list[PlacedCard]
 
 
