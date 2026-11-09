@@ -7,6 +7,7 @@ import pytest
 
 from debussy import account, board, build, host, session
 from debussy.kernel import settings
+from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
 from debussy.schema import MIGRATIONS, open_ledger
@@ -38,6 +39,10 @@ def test_pause_is_a_file_in_the_state(tmp_path):
     assert not s.paused()
     (tmp_path / "PAUSE").write_text("")
     assert s.paused()
+
+
+def test_the_director_s_credentials_are_in_the_state(tmp_path):
+    assert Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).director == Credentials(tmp_path)
 
 
 def test_installed_without_a_checkout_debussy_has_no_home_and_needs_an_instance(tmp_path, monkeypatch):

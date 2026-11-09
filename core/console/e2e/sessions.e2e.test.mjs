@@ -21,7 +21,10 @@ const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^versi
 const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()}`;
 
 const procs = [];
-let tmp, aside, instance, env, browser, page, errors;
+let tmp, aside, instance, env, browser, page, errors, key, cookie;
+// The gateway answers only whoever presents the Director's session (ADR 0027): the tests that speak to it directly carry its cookie.
+const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
+const json = { "content-type": "application/json" };
 
 async function until(url, what) {
   for (let i = 0; i < 600; i++) {   // the first time, `debussy start` builds the console
@@ -66,6 +69,9 @@ before(async () => {
   procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
   await until(BASE, "the console");
+  key = readFileSync(join(tmp, "runtime", "director.key"), "utf8").trim();   // made by `debussy start`, before the gateway
+  const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
+  cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   errors = [];
@@ -87,7 +93,7 @@ const said = (text) => page.locator("[data-test=chat]").getByText(text);
 async function atSession(name) {
   let session;
   for (let i = 0; i < 100 && !session; i++) {   // the session may be started a moment after the click that asks for it
-    session = (await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions/${name}`)).json()).session;
+    session = (await (await gateway(`/sessions/${name}`)).json()).session;
     if (!session) await new Promise((r) => setTimeout(r, 100));
   }
   await page.waitForURL(`**/sessions/${session.id}`);
@@ -104,6 +110,56 @@ const tab = (label) => page.locator("[data-test=session-tab] button", { hasText:
 
 test("`debussy start` created the ledger in the runtime folder", () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
+});
+
+test("the console opens to the Director's key alone: the link `debussy start` prints gives the browser a session of a day", async () => {
+  for (const url of [`http://127.0.0.1:${GATEWAY}/sessions`, `${BASE}/api/sessions`]) assert.equal((await fetch(url)).status, 401, url);
+  const wrong = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key: "pas la clé" }) });
+  assert.equal((await wrong.json()).code, "WRONG_KEY");
+  await page.goto(`${BASE}/sessions`);
+  await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);
+  await page.locator("[data-test=director-door]").waitFor();
+  assert.equal(await page.locator("#rail").count(), 0);   // outside the shell: its header and sidebar would read the gateway
+  await page.goto(`${BASE}/login#${key}`);
+  await page.waitForURL(/\/sessions$/);   // the link, its key with it, left for the home
+  const kept = (await page.context().cookies()).find((c) => c.httpOnly && c.name.startsWith("debussy-"));
+  assert.ok(kept && kept.value !== key, "the browser keeps a session, not the key, in a cookie no script reads");
+  assert.ok(Math.abs(kept.expires - (Date.now() / 1000 + 24 * 3600)) < 120, "for a day");
+});
+
+test("a session over, the console goes back to its door, and the key given there leads back to the page", async () => {
+  await page.locator("[data-test=capacity]").waitFor();
+  const before = errors.length;
+  await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });   // as a day ends
+  await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);   // the next read is refused: back to the door
+  await page.fill("[data-test=director-key-input]", key);
+  await page.click("[data-test=director-give]");
+  await page.waitForURL(/\/sessions$/);
+  await page.locator("[data-test=capacity]").waitFor();
+  errors.splice(before).forEach((e) => assert.match(e, /401/));   // the reads refused, which the browser said
+});
+
+test("once the Director has set their login, the door asks it, and the key no more", async () => {
+  // `debussy director password` asks the password on a terminal: here, the same credentials set through the domain
+  const set = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().director.set_login('jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(set.status, 0, set.stderr);
+  const keyRefused = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
+  assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");
+  const before = errors.length;
+  await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
+  await page.goto(`${BASE}/sessions`);
+  await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);
+  await page.locator("[data-test=director-name]").waitFor();
+  assert.equal(await page.locator("[data-test=director-key-input]").count(), 0);
+  await page.fill("[data-test=director-name]", "jc");
+  await page.fill("[data-test=director-password]", "pas le bon");
+  await page.click("[data-test=director-give]");
+  await page.locator("[role=alert]", { hasText: "identifiant ou mot de passe incorrect" }).waitFor();   // after a pause
+  await page.fill("[data-test=director-password]", "un mot de passe");
+  await page.click("[data-test=director-give]");
+  await page.waitForURL(/\/sessions$/);
+  await page.getByText("Aucune session.").waitFor();
+  errors.splice(before).forEach((e) => assert.match(e, /401/));   // the wrong password, which the browser said
 });
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
@@ -193,12 +249,11 @@ test("the search and the status filter narrow the table", async () => {
 });
 
 test("a sub-session is under its owner, which unfolds; flat, it says whose it is; the rail lists it", async () => {
-  const api = `http://127.0.0.1:${GATEWAY}`;
-  const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "aide", text: "aide-moi", start: { cwd: tmp, owner: "session:demo" } }) });
+  const r = await gateway(`/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "aide", text: "aide-moi", start: { cwd: tmp, owner: "session:demo" } }) });
   assert.equal(r.status, 201);
-  for (let i = 0; i < 100 && (await (await fetch(`${api}/sessions/aide`)).json()).session.status !== "done"; i++) await new Promise((ok) => setTimeout(ok, 200));
+  for (let i = 0; i < 100 && (await (await gateway(`/sessions/aide`)).json()).session.status !== "done"; i++) await new Promise((ok) => setTimeout(ok, 200));
   // its end is told to its owner, which is woken: demo's second run, read before going on
-  const woken = async () => { const d = await (await fetch(`${api}/sessions/demo`)).json(); return d.runs.length === 2 && d.session.status === "done"; };
+  const woken = async () => { const d = await (await gateway(`/sessions/demo`)).json(); return d.runs.length === 2 && d.session.status === "done"; };
   for (let i = 0; i < 100 && !(await woken()); i++) await new Promise((ok) => setTimeout(ok, 200));
   assert.ok(await woken(), "demo is woken by the end of its sub-session");
   await page.goto(BASE);
@@ -582,12 +637,11 @@ test("the title is edited from the page header and the tree shows the new one", 
 });
 
 test("the table is paged by the gateway, and the page, the search and the size live in the URL", async () => {
-  const api = `http://127.0.0.1:${GATEWAY}`;
   for (let i = 1; i <= 12; i++) {   // more than a page of 10 (the gateway holds what the cap does not let run)
-    const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: `pg-${String(i).padStart(2, "0")}`, text: "page", start: { cwd: tmp } }) });
+    const r = await gateway(`/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: `pg-${String(i).padStart(2, "0")}`, text: "page", start: { cwd: tmp } }) });
     assert.equal(r.status, 201);
   }
-  const { total } = await (await fetch(`${api}/sessions?limit=1&roots=true`)).json();   // the table lists the roots
+  const { total } = await (await gateway(`/sessions?limit=1&roots=true`)).json();   // the table lists the roots
   assert.ok(total > 10);
   const rows = page.locator("[data-test=session-row]");
   const range = page.locator("[data-test=range]");
@@ -697,7 +751,7 @@ test("the state is changed from the rail, to a state of its board, and the journ
 });
 
 test("the sessions a card owns are in its rail", async () => {
-  const r = await fetch(`http://127.0.0.1:${GATEWAY}/sessions`, {
+  const r = await gateway(`/sessions`, {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ name: "orch-1", text: "au travail", start: { owner: "card:1", cwd: tmp } }),
   });
@@ -757,7 +811,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
 });
 
 test("a card with no board is seen among the cards, and archived leads back to them", async () => {
-  const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
+  const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte sans board" }),
   });
   assert.equal(r.status, 201);
@@ -1025,8 +1079,8 @@ const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd:
 
 test("a card's orchestrator deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
-  for (let i = 0; i < 100 && (await fetch(`http://127.0.0.1:${GATEWAY}/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une démo à valider", board: "livraison" }),
   });
   const { id } = await r.json();
@@ -1077,7 +1131,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
 });
 
 test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", async () => {
-  const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
+  const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte qui avance", board: "livraison" }),
   });
   const { id } = await r.json();
@@ -1183,7 +1237,7 @@ test("the account, reached from the sidebar's foot, is shown, expected, logged o
   await page.click("[data-test=account-expect]");   // this instance expects this account (its ledger keeps it)
   await page.locator("[data-test=account-expected]", { hasText: "attend ce compte" }).waitFor();
   // No logout while a session runs (its next turn would fail): wait for the sessions the tests above started to end.
-  for (let i = 0; i < 150 && (await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));
+  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));
   await page.click("[data-test=account-logout]");
   await page.click("[data-test=account-logout-confirm]");
   await page.locator("[data-test=account-verdict]", { hasText: "Non connecté" }).waitFor();
