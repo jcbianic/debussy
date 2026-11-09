@@ -64,6 +64,7 @@ def board_text(b: BoardView) -> str:
         return "\n".join(lines)
     if b.description:
         lines.append(b.description)
+    lines.append(f"icon {b.icon}, " + (f"color {b.color}" if b.color else "no color"))
     lines += ["states (* where a card is born, ← whence it may come):", *(state_line(s) for s in b.states)]
     if [c.states for c in b.columns] != [[s.id] for s in b.states]:
         lines += [f"column {c.id} « {c.label} »: {', '.join(c.states)}" for c in b.columns]

@@ -206,9 +206,19 @@ def test_a_board_may_name_its_repository():
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "REPOSITORY")
 
 
+def test_a_board_may_have_a_look_its_icon_and_its_colour_each_among_those_the_console_draws():
+    d = m.parse('[board]\nname = "B"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "a"\n')
+    assert (d.icon, d.color) == ("rocket", "teal")
+    least = m.parse(minimal())
+    assert (least.icon, least.color) == ("kanban", "")  # none declared: the default icon, no colour
+    assert m.ICONS[0] == m.DEFAULT_ICON == "kanban" and len(set(m.ICONS)) == len(m.ICONS) > 30
+    assert len(set(m.COLORS)) == len(m.COLORS) == 8 and all(m.ID.fullmatch(x) for x in (*m.ICONS, *m.COLORS))
+
+
 def test_the_starter_is_a_valid_board_with_its_name():
     d = m.parse(m.starter('Mon "board"'))
     assert d.name == 'Mon "board"' and [s.id for s in d.states] == ["todo", "doing", "done"] and d.master.instructions
+    assert (d.icon, d.color) == ("kanban", "blue")
 
 
 @pytest.mark.parametrize(
@@ -217,7 +227,11 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ("name = ", "TOML illisible"),
         ('[[states]]\nid = "a"\n', "board : une table est attendue"),
         ('[board]\nname = ""\n[[states]]\nid = "a"\n', "board.name : un texte non vide"),
-        ('[board]\nname = "B"\ncolor = "red"\n[[states]]\nid = "a"\n', "board.color : clé inconnue"),
+        ('[board]\nname = "B"\nemoji = "x"\n[[states]]\nid = "a"\n', "board.emoji : clé inconnue"),
+        ('[board]\nname = "B"\nicon = "fusée"\n[[states]]\nid = "a"\n', "board.icon : une icône parmi kanban, rocket, "),
+        ('[board]\nname = "B"\nicon = ""\n[[states]]\nid = "a"\n', "board.icon : une icône parmi"),
+        ('[board]\nname = "B"\ncolor = "fuchsia"\n[[states]]\nid = "a"\n', "board.color : une couleur parmi red, orange, "),
+        ('[board]\nname = "B"\ncolor = 3\n[[states]]\nid = "a"\n', "pas 3"),
         ('[board]\nname = "B"\n', "au moins un état"),
         (minimal(states='[states]\nid = "a"\n'), "states : une liste de tables"),
         (minimal(states='[[states]]\nid = "Deux Mots"\n'), "states[0].id : un mot"),

@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardCards, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardAwaitedText, boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardAwaitedText, boardCanMove, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "" });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, problem: "",
+  types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "",
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -99,4 +99,11 @@ test("a board whose cards are read shows how many and how they are spread; the o
   assert.equal(flux!.hint, "3 carte(s)");
   assert.equal(flux!.pipeline!.length, 3);
   assert.equal(boardNavItems([BOARD], { other: CARDS })[0]!.pipeline, undefined);
+});
+
+test("a board's look is its icon, Lucide's, on a tile of its colour in its entry when it has one", () => {
+  assert.equal(boardIcon({ icon: "rocket" }), "i-lucide-rocket");
+  const [tinted] = boardNavItems([{ ...BOARD, icon: "rocket", color: "teal" }]);
+  assert.deepEqual([tinted!.icon, tinted!.tint], ["i-lucide-rocket", "teal"]);
+  assert.equal(boardNavItems([BOARD])[0]!.tint, undefined);   // no colour: the icon alone
 });

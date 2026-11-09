@@ -7,7 +7,7 @@ import Table from "./Table.vue";
 const board = (id: string, name: string, problem = ""): BoardView => ({
   id, name, description: "", created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director", requester_name: "director", start: "todo",
   states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "" }, { id: "done", label: "Fait", start: false, sources: ["todo"], when: "" }],
-  columns: [], types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, problem,
+  columns: [], types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, problem, icon: "kanban", color: "",
 });
 
 test("a board's row shows its states in order, its id links to its configuration, and a click on the row selects it", async () => {
@@ -17,6 +17,13 @@ test("a board's row shows its states in order, its id links to its configuration
   assert.match(first!.textContent!, /Le flux\s*À faire → Fait/);
   (second!.querySelector(".board-states") as HTMLElement).click();
   assert.deepEqual(emitted.select, [["self"]]);
+});
+
+test("a board's name carries its look: its icon on a tile of its colour", async () => {
+  const { find } = await mount(Table, { boards: [{ ...board("self", "Soi"), icon: "rocket", color: "teal" }] });
+  const mark = find("[data-test=board-row] .mark")!;
+  assert.equal(mark.getAttribute("data-tint"), "teal");
+  assert.equal(mark.querySelector("[data-icon]")!.getAttribute("data-icon"), "i-lucide-rocket");
 });
 
 test("a board whose definition no longer reads keeps its row, which says so and still leads to its configuration", async () => {

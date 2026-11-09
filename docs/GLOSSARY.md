@@ -268,7 +268,8 @@ _Avoid_: Card session, worker, taskmaster
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
 are grouped in **columns**, what it takes to enter each (its **conditions**), its **card types** (what its cards carry: artifacts,
-decisions, journal kinds, an orchestrator), and its **master**. A board has a **repository**, the one its
+decisions, journal kinds, an orchestrator), its look (an icon and a colour, each among those Debussy knows, to tell it apart at a
+glance), and its **master**. A board has a **repository**, the one its
 cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its

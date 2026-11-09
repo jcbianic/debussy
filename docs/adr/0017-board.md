@@ -139,8 +139,24 @@ tiennent plus. À droite, le rail du board, celui de sa configuration sans son d
 master (à qui l'on parle d'ici aussi) et les sessions qui le configurent. Son bouton le replie en une gouttière qui rend sa largeur
 aux colonnes ; le pli vaut pour toutes les pages, comme ailleurs. Cela remplace le « sans rail » de A5.
 
+## Amendement (2026-11-09, le Directeur : « que chaque board ait une petite identité visuelle, notamment une icône, pour les repérer et les distinguer »)
+
+**A8. Un board a une allure : une icône et une couleur, que son fichier déclare.** `icon` et `color` dans `[board]`, facultatives :
+sans icône, celle d'un board (`kanban`) ; sans couleur, aucune. Chacune se prend dans une liste fermée, que la brique tient
+(`model.ICONS`, une cinquantaine de noms d'icônes de Lucide, celles que dessine la console ; `model.COLORS`, huit couleurs) : comme le
+reste de la grammaire (D2), un nom hors de la liste est une erreur refusée avec sa place et les choix possibles, pas une case vide
+dessinée en silence. La vue du board la porte (`BoardView.icon`, `color`), le CLI l'écrit (`debussy board show`), la console la
+dessine : l'icône sur une tuile de sa couleur dans l'entrée du board de la barre latérale, à côté du titre de ses deux pages, dans la
+liste des boards. Une couleur est une **teinte** que chaque skin définit, dans ses deux modes (`--sk-tint-<couleur>`) : elle reste
+lisible quel que soit le skin. La session d'auteur la choisit à la création, pour distinguer le board des autres boards de
+l'instance ; le Directeur la change en éditant le fichier. Un test du core tient l'accord des deux côtés : chaque couleur est une
+teinte de chaque skin, chaque icône une icône que la console embarque.
+
 ## Options écartées
 
+- **Une icône libre, n'importe quel nom de Lucide** (A8) : une faute de frappe passerait la vérification et laisserait une case vide
+  dans la console ; le core ne connaît pas les quelque 1 600 noms de Lucide, et la console ne peut pas dire qu'une icône manque. Une
+  couleur libre (`#1d6f7d`) ne suivrait ni le skin ni le mode sombre.
 - **YAML** : il faudrait une dépendance (ou le lecteur maison de `main`, un sous-ensemble à maintenir) pour un format plus ambigu.
 - **La définition seulement dans le fichier, relue à chaque acte** : un fichier cassé casserait le board, et rien ne dirait sur
   quelle définition une carte a bougé. Seulement dans le registre : le Directeur ne pourrait plus l'éditer ni la versionner avec

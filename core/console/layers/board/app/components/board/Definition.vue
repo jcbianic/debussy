@@ -25,6 +25,7 @@ defineEmits<{ save: []; reset: [] }>();
     <details class="board-grammar">
       <summary>La grammaire d'un board</summary>
       <pre>[board]                       name (requis), description, repository = "owner/name"   (sans : le Product)
+                              icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
