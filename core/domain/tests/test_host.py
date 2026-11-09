@@ -1,8 +1,10 @@
 """The Host brick through its interface: the machine read now and judged, its samples recorded by the pass, its history in buckets;
-the probe on a made-up /proc."""
+the probe on a made-up /proc, and on a made-up Mac."""
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -10,7 +12,7 @@ import pytest
 
 from debussy.host import Host, Reading, wire
 from debussy.host.model import history, level, measures, worst
-from debussy.host.probe import read
+from debussy.host.probe import command, read
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
@@ -188,10 +190,48 @@ def test_the_probe_reads_proc_and_the_disk_of_the_state(tmp_path):
     assert r.disk_used is not None and r.disk_free is not None and r.cores >= 1
 
 
-def test_without_proc_the_probe_reads_what_the_kernel_says_and_leaves_the_rest_out(tmp_path):
-    r = read(tmp_path, at(0), proc=tmp_path / "no-proc")
+def test_without_proc_nor_its_commands_the_probe_reads_what_the_kernel_says_and_leaves_the_rest_out(tmp_path):
+    r = read(tmp_path, at(0), proc=tmp_path / "no-proc", run=lambda argv: "")
     assert r.load is not None  # os.getloadavg(), as on macOS
     assert (r.cpu_wait, r.mem_total, r.mem_available, r.swap_total, r.swap_used) == (None,) * 5
+
+
+VM_STAT = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               1000.
+Pages active:                            90000.
+Pages inactive:                           2000.
+Pages speculative:                         500.
+Pages wired down:                        40000.
+"""
+
+
+def macos(swap: str = "total = 2048.00M  used = 512.00M  free = 1536.00M  (encrypted)") -> Callable[[Sequence[str]], str]:
+    """A Mac's `sysctl` and `vm_stat`, as the probe runs them."""
+    said = {"sysctl -n hw.memsize vm.swapusage": f"17179869184\n{swap}\n", "vm_stat": VM_STAT}
+    return lambda argv: said.get(" ".join(argv), "")
+
+
+def test_without_proc_the_probe_reads_the_memory_and_the_swap_as_macos_says_them(tmp_path):
+    r = read(tmp_path, at(0), proc=tmp_path / "no-proc", run=macos())
+    assert (r.mem_total, r.mem_available) == (16 * GIB, (1000 + 2000 + 500) * 16384)  # available: free, inactive, speculative
+    assert (r.swap_total, r.swap_used) == (2048 * 2**20, 512 * 2**20)
+    assert r.cpu_wait is None  # no pressure on macOS
+    assert {m.key for m in measures(r)} >= {"mem", "swap"}
+
+
+def test_a_mac_without_swap_has_no_swap_measure_and_a_vm_stat_it_cannot_read_no_memory_available(tmp_path):
+    r = read(tmp_path, at(0), proc=tmp_path / "no-proc", run=macos("total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)"))
+    assert (r.swap_total, r.swap_used) == (None, None)
+    said = macos()
+    r = read(tmp_path, at(0), proc=tmp_path / "no-proc", run=lambda argv: "" if argv == ["vm_stat"] else said(argv))
+    assert (r.mem_total, r.mem_available) == (16 * GIB, None)
+    assert "mem" not in {m.key for m in measures(r)}
+
+
+def test_a_command_says_what_it_printed_or_nothing_when_it_fails_or_cannot_run():
+    assert command([sys.executable, "-c", "print('16')"]) == "16\n"
+    assert command([sys.executable, "-c", "print('half'); raise SystemExit(1)"]) == ""
+    assert command(["debussy-no-such-command"]) == ""
 
 
 def test_a_pressure_line_without_avg60_or_without_some_is_no_pressure(tmp_path):
