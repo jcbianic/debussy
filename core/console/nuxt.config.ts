@@ -21,12 +21,13 @@ export default defineNuxtConfig({
     // The icons of the shell and the bricks go into the bundle, including those named in a .ts (a brick's navigation entry).
     clientBundle: { scan: { globInclude: ["app/**/*.{vue,ts}"] } },
   },
+  // The skins name their fonts in --sk-font-* tokens, never in a font-family the module would find: each family is declared globally.
   fonts: {
     families: [
-      { name: "Schibsted Grotesk", provider: "google", weights: [400, 500, 600, 700] },
-      { name: "JetBrains Mono", provider: "google", weights: [400, 500, 600] },
-      { name: "Newsreader", provider: "google", weights: [400, 500, 600], styles: ["normal", "italic"] },
-      { name: "Fraunces", provider: "google", weights: [400, 500, 600] },
+      { name: "Schibsted Grotesk", provider: "google", global: true, weights: [400, 500, 600, 700] },
+      { name: "JetBrains Mono", provider: "google", global: true, weights: [400, 500, 600] },
+      { name: "Newsreader", provider: "google", global: true, weights: [400, 500, 600], styles: ["normal", "italic"] },
+      { name: "Fraunces", provider: "google", global: true, weights: [400, 500, 600] },
     ],
   },
   // The tab's title and its favicon are the instance's: the layout sets them (its titleTemplate, the favicon under the same key).
