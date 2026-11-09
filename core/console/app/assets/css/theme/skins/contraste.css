@@ -10,13 +10,14 @@ html[data-skin="contraste"] {
   --sk-title-weight: 800;
   --sk-title-tracking: -0.02em;
   /* shape, depth and texture: a box's border, a pill's rounding, the labels, the title, what floats, the ground's backdrop, a
-     panel's elevation and glass, the accent's fill and its glow. */
+     panel's elevation, glass and corners, a key's lip, the accent's fill and its glow. */
   --sk-stroke: 2px; --sk-round: 6px;
   --sk-font-label: var(--sk-font-ui); --sk-label-tracking: .06em; --sk-title-size: 34px; --sk-title-case: uppercase;
   --sk-float: var(--sk-surface);
   --sk-backdrop: radial-gradient(rgb(0 0 0 / .16) 1.2px, transparent 1.6px) 0 0 / 18px 18px, var(--sk-ground);
   --sk-elevation: 4px 4px 0 0 var(--sk-ink);
   --sk-glass: none;
+  --sk-panel-radius: var(--sk-radius); --sk-key-depth: 0px; --sk-key-edge: transparent;
   --sk-accent-fill: var(--sk-accent); --sk-glow: none;
 
   /* light: black on white, on yellow */

@@ -17,7 +17,7 @@
 /* BoardColumns: the columns side by side, sharing the whole width in equal parts (scrolling sideways only when they no longer fit), the
    states stacked in their column, the cards in their state. */
 .board-columns { display: flex; gap: 14px; margin-top: 4px; padding-bottom: 8px; overflow-x: auto; align-items: flex-start; }
-.board-column { display: flex; flex: 1 1 0; min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.board-column { display: flex; flex: 1 1 0; min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .board-column__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
 .board-column__head .num { color: var(--sk-ink2); font-size: 12px; }
 .board-lane { display: flex; flex-direction: column; gap: 8px; min-height: 48px; padding: 6px; border: 1px dashed transparent; border-radius: var(--sk-radius); }
@@ -27,7 +27,7 @@
 .board-lane__head { display: flex; align-items: baseline; justify-content: space-between; color: var(--sk-ink2); font: 600 10.5px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
 .board-lane__head small { font-weight: 500; letter-spacing: 0; text-transform: none; }
 .board-lane__empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
-.board-card { display: flex; flex-direction: column; gap: 8px; padding: 9px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13.5px; cursor: grab; }
+.board-card { display: flex; flex-direction: column; gap: 8px; padding: 9px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13.5px; cursor: grab; }
 .board-card:active { cursor: grabbing; }
 .board-card__awaits { margin: 0; color: var(--sk-ink); font-size: 12px; font-weight: 600; }
 .board-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--sk-ink2); font-size: 12px; }

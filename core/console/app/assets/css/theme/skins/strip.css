@@ -8,10 +8,11 @@ html[data-skin="strip"] {
   --sk-title-weight: 600;
   --sk-title-tracking: -0.01em;
   /* shape, depth and texture: a box's border, a pill's rounding, the labels, the title, what floats, the ground's backdrop, a
-     panel's elevation and glass, the accent's fill and its glow. */
+     panel's elevation, glass and corners, a key's lip, the accent's fill and its glow. */
   --sk-stroke: 1px; --sk-round: 99px;
   --sk-font-label: var(--sk-font-mono); --sk-label-tracking: .1em; --sk-title-size: 26px; --sk-title-case: none;
   --sk-float: var(--sk-surface); --sk-backdrop: var(--sk-ground); --sk-elevation: none; --sk-glass: none;
+  --sk-panel-radius: var(--sk-radius); --sk-key-depth: 0px; --sk-key-edge: transparent;
   --sk-accent-fill: var(--sk-accent); --sk-glow: none;
 
   /* light: a lit control room */

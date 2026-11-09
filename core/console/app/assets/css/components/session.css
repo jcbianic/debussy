@@ -145,7 +145,7 @@
 [data-hue="6"] { --sk-role: var(--sk-role-6); }
 [data-hue="7"] { --sk-role: var(--sk-role-7); }
 
-.seq { overflow-x: auto; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.seq { overflow-x: auto; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .seq__svg { display: block; font: 11.5px var(--sk-font-ui); }
 .seq__life { stroke: var(--sk-line2); stroke-dasharray: 2 4; }
 .seq__head-box { fill: var(--sk-surface); stroke: var(--sk-role); }
@@ -171,7 +171,7 @@
    (`.tree[data-narrow]`, the page measures the tree, see BESIDE_MIN) a sheet fixed at the bottom, opened by a click on an
    arrow (`.tree[data-open]`) and closed by ×. */
 .tree { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
-.linkpanel { position: sticky; top: 64px; display: flex; flex-direction: column; max-height: calc(100dvh - 80px); border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.linkpanel { position: sticky; top: 64px; display: flex; flex-direction: column; max-height: calc(100dvh - 80px); border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .linkpanel__head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
 .linkpanel__title { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; color: var(--sk-ink2); }
 .linkpanel__title b { color: var(--sk-ink); font-size: 14px; overflow-wrap: anywhere; }
@@ -187,7 +187,7 @@
 .linkpanel__body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 
 .tree[data-narrow] { display: block; }
-.tree[data-narrow] .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-radius) var(--sk-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
+.tree[data-narrow] .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-panel-radius) var(--sk-panel-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
 .tree[data-narrow][data-open] .linkpanel { display: flex; }
 .tree[data-narrow] .linkpanel__close { display: block; }
 

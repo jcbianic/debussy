@@ -10,13 +10,14 @@ html[data-skin="estampe"] {
   --sk-title-weight: 800;
   --sk-title-tracking: .01em;
   /* shape, depth and texture: a box's border, a pill's rounding, the labels, the title, what floats, the ground's backdrop, a
-     panel's elevation and glass, the accent's fill and its glow. */
+     panel's elevation, glass and corners, a key's lip, the accent's fill and its glow. */
   --sk-stroke: 1px; --sk-round: 0px;
   --sk-font-label: var(--sk-font-mono); --sk-label-tracking: .16em; --sk-title-size: 36px; --sk-title-case: uppercase;
   --sk-float: var(--sk-surface);
   --sk-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .15 0 0 0 0 .28 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.2'/%3E%3C/svg%3E"), var(--sk-ground);
   --sk-elevation: 3px 3px 0 0 rgb(255 72 176 / .55);
   --sk-glass: none;
+  --sk-panel-radius: var(--sk-radius); --sk-key-depth: 0px; --sk-key-edge: transparent;
   --sk-accent-fill: var(--sk-accent); --sk-glow: none;
 
   /* light: blue ink on paper */

@@ -12,7 +12,7 @@
 .instance-logo img { width: 100%; height: 100%; object-fit: contain; background: var(--sk-raised); }
 
 /* InstanceAttention: what waits for the Director, a line per thing, a tinted band on the left, its act on the right. */
-.instance-attention { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.instance-attention { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .instance-attention__head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--sk-line); }
 .instance-attention__head h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .instance-attention ul { margin: 0; padding: 0; list-style: none; }
@@ -27,7 +27,7 @@
 .instance-attention__acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* The panels (definition, Debussy, sessions, boards): a head (its name, its state), its content, its acts at the bottom. */
-.instance-panel { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.instance-panel { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .instance-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .instance-panel__head h2 { margin: 0; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
 .instance-panel__text { margin: 0; font-size: 13.5px; line-height: 1.5; }
@@ -48,7 +48,7 @@
 .instance-track li[data-at="skipped"] .instance-track__dot { border-style: dashed; border-color: var(--sk-line2); }
 
 /* InstanceSessions: a row per session of the instance, a link to its page, its status on the right. */
-.instance-sessions { display: grid; margin: 0; padding: 0; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.instance-sessions { display: grid; margin: 0; padding: 0; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .instance-sessions li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
 .instance-sessions li + li { border-top: 1px solid var(--sk-line); }
 .instance-sessions__link { display: grid; gap: 2px; flex: 1; min-width: 0; color: var(--sk-ink); text-decoration: none; }
