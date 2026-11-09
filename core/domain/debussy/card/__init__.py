@@ -17,6 +17,8 @@ another brick, an extension):
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
+    cards.deposit_set("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # a captures version: its manifest, its images
+    cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
     cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
@@ -58,6 +60,8 @@ from debussy.card.views import (
     CardsAtState,
     CardsOnBoard,
     CardView,
+    Comment,
+    Commented,
     Decide,
     Decided,
     DecisionTaken,
@@ -109,6 +113,8 @@ __all__ = [
     "Cards",
     "CardsAtState",
     "CardsOnBoard",
+    "Comment",
+    "Commented",
     "Decide",
     "Decided",
     "DecisionTaken",

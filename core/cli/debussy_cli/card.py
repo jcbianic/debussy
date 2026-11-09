@@ -59,6 +59,8 @@ from debussy.card import (
     CardDetail,
     CardListing,
     CardView,
+    Comment,
+    Commented,
     Decide,
     Decided,
     JournalPage,
@@ -362,6 +364,25 @@ def answer(
         return f"answered {x.text}" + (f"  {told}" if told else "")
 
     output(debussy.cards.answer(_needed(id), req, caller_of(debussy)), as_json, text)
+
+
+@app.command()
+@guarded
+def comment(
+    text: Annotated[list[str] | None, typer.Argument(help="The comment (words joined).")] = None,
+    id: Id = "",
+    artifact: Annotated[int, typer.Option("--artifact", help="The capture: its line in the card's journal (card show lists it).")] = 0,
+    as_json: Json = False,
+) -> None:
+    """Comment a capture deposited on a card; it is told to its orchestrator, and moves nothing."""
+    req = Comment.model_validate({"artifact": artifact, "text": " ".join(text or [])})
+    debussy = wiring.debussy()
+
+    def line(x: Commented) -> str:
+        told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        return f"commented {x.text}" + (f"  {told}" if told else "")
+
+    output(debussy.cards.comment(_needed(id), req, caller_of(debussy)), as_json, line)
 
 
 @app.command()

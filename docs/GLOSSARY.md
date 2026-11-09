@@ -304,6 +304,16 @@ closed) is read on demand and never kept: it would go stale. A link GitHub canno
 French: *lien*.
 _Avoid_: PR (a pull request is one kind of link, not a form of its own)
 
+**Captures**:
+An artifact type whose form is `captures` (ADR 0032): a deposit, one version, is a **manifest** (a TOML) and the images it describes.
+The manifest is the **proof plan** the orchestrator writes with the Director: **axes** (a word and its values, the core knows none),
+**keys** (each with what to expect of its capture, `expect`, and the **configs** it is asked in, one value per axis) and a **shot** per
+image: its key, its config, its **side** (`before` or `after`) and its **ref** (the commit or branch it was taken from). The brick pairs
+the two sides of a (key, config) in each version and says what is missing. A **comment**, a line of the journal of the core's kind
+`comment`, is made on one capture and told to the orchestrator; it moves nothing. French: *captures*, *plan de preuves*, *clé*, *config*,
+*côté*, *commentaire*.
+_Avoid_: Screenshot set, proof, evidence
+
 **Questionnaire**:
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
 the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
