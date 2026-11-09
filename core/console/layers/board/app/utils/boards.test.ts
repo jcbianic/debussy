@@ -1,14 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardCards, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardAwaitedText, boardCanMove, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardAwaitedText, boardCanMove, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "" });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, icon: "kanban", color: "",
+  types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "",
 };
+const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
 test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
   assert.deepEqual(emptyNewBoard(), { id: "", name: "", brief: "", repository: "", clone: "" });
@@ -37,6 +38,14 @@ test("whence a state is entered, and the file beside the definition, in words", 
   assert.equal(boardSources(state("a", ["b", "c"])), "depuis b, c");
   assert.equal(boardSources(state("a", [])), "depuis aucun état");
   for (const status of ["same", "changed", "invalid", "missing"] as const) assert.ok(boardFileText({ path: "", status, problem: "", text: "" }).length > 10);
+  assert.match(boardFileText({ path: "", status: "same", problem: "decisions : …", text: "" }), /ne se lit plus/);   // the active definition no longer reads
+});
+
+test("a board whose definition no longer reads says why and what to do, and its entry in the sidebar says so", () => {
+  assert.equal(boardUnreadableText(BOARD), "");
+  assert.match(boardUnreadableText(UNREADABLE), /^Sa définition ne se lit plus \(decisions : se déclare dans un type de carte\)\. Ses cartes attendent .* master/);
+  assert.equal(boardNavItems([UNREADABLE])[0]!.hint, "définition illisible");
+  assert.equal(boardNavItems([UNREADABLE])[0]!.to, "/boards/flux");   // it still opens
 });
 
 test("the draft is the file's text, or the active definition when there is no file", () => {

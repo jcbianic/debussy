@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Orchestrator: a board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit; in the
-// rail, its facts, its states and their rules, the sessions that configure it (its master, spoken to from here, and its author), its
-// repository and its clone. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
-// acts; the components present.
+// Orchestrator: a board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit (and,
+// when it no longer reads, why, to repair it); in the rail, its facts, its states and their rules, the sessions that configure it (its
+// master, spoken to from here, and its author), its repository and its clone. Its file is read when shown, not on every tick:
+// « Relire le fichier » reads it again. It alone reads and acts; the components present.
 definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
@@ -18,7 +18,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
     <template #meta>
       <BaseMeta class="num" data-test="board-meta">
         <span>{{ data.board.id }}</span>
-        <span>{{ data.board.states.length }} état(s)</span>
+        <span>{{ data.board.problem ? "définition illisible" : `${data.board.states.length} état(s)` }}</span>
         <span v-if="file && file.status !== 'same'" data-test="board-file-status">fichier {{ file.status === "invalid" ? "invalide" : file.status === "changed" ? "modifié" : "absent" }}</span>
       </BaseMeta>
     </template>
@@ -27,6 +27,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" label="Ses cartes" data-test="board-open" />
     </template>
     <p v-if="data.board.description" class="board-description">{{ data.board.description }}</p>
+    <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <BoardDefinition v-if="file" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" @save="c.save" @reset="c.reset" />
     <template #rail>
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="c.tell" />

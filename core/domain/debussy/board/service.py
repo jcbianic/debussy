@@ -33,6 +33,9 @@ file, no session; `facts`: what the card gathered from its journal, `model.Facts
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
 mistake never leaves a board without its states, and the path designated for its clone, which is this machine's, not the file's.
+An active definition may no longer read once Debussy's grammar changes: the board is still read, listed and edited, with why
+(`BoardView.problem`), its master is told why and started to repair its file with the Director, and what a card asks of it is
+refused (UNREADABLE) until its file reads again and is adopted.
 Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE).
 
 The ledger's lock guards its connection, nothing else: the folder is read and written, and `Sessions.tell` called (it launches a
@@ -43,7 +46,7 @@ to adopt it is caught up by the pass."""
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import lru_cache
 from pathlib import Path
 
@@ -80,8 +83,27 @@ from debussy.session import Sessions, SessionView, Start, Tell, Told
 
 @lru_cache(maxsize=64)
 def _parsed(text: str) -> d.Definition:
-    """An active definition, read once: it was checked when it was adopted."""
+    """A definition, read once: an active one was checked when it was adopted, though a grammar changed since may refuse it."""
     return d.parse(text)
+
+
+def _problem(text: str) -> str:
+    """Why a definition does not read, its first mistake; empty when it reads."""
+    try:
+        _parsed(text)
+    except DomainError as e:
+        return e.why
+    return ""
+
+
+def _read(b: BoardEntry) -> d.Definition:
+    """The board's active definition, or refused when it no longer reads: what its cards ask waits for its file to be repaired."""
+    try:
+        return _parsed(b.definition)
+    except DomainError as e:
+        raise refused(
+            "UNREADABLE", f"le board {b.id} ne se lit plus ({e.why}) : réparez boards/{b.id}.toml, son master peut vous y aider"
+        ) from None
 
 
 class Boards:
@@ -145,23 +167,23 @@ class Boards:
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the session the board owns in the role `board-master`, woken even archived; the first
-        message starts it, with the board's instructions and a brief of the board before the message."""
+        message starts it, with the board's instructions and a brief of the board before the message. While the board's definition
+        does not read, the master is told why before each message, and the first starts it to repair the file with the Director."""
         b, master = self._master_of(key)
+        problem = _problem(b.definition)
         if master is None:
-            x = _parsed(b.definition)
+            x = None if problem else _parsed(b.definition)
+            name, model, brief = (x.name, x.master.model, d.brief(b.id, x)) if x else (b.name, "", d.repair(b.id, problem))
             start = Start(
-                owner=f"board:{b.id}",
-                role=d.MASTER_ROLE,
-                title=clipped_title(f"Master du board {x.name}"),
-                model=x.master.model,
-                cwd=self._cwd,
+                owner=f"board:{b.id}", role=d.MASTER_ROLE, title=clipped_title(f"Master du board {name}"), model=model, cwd=self._cwd
             )
             try:
-                return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{d.brief(b.id, x)}\n\n---\n\n{text}", start=start), caller)
+                return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{brief}\n\n---\n\n{text}", start=start), caller)
             except DomainError as e:  # EXISTS: another message started it between the lookup and the start
                 if e.code != "EXISTS" or (master := self._master_of(key)[1]) is None:
                     raise
-        return self._sessions.tell(Tell(name=master.id, text=text), caller)
+        why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
+        return self._sessions.tell(Tell(name=master.id, text=why + text), caller)
 
     def designate(self, key: str, path: str, caller: Caller = DIRECTOR) -> CloneView:
         """The board's clone at `path`, an absolute path of this machine ("": none, Debussy's in the instance's runtime)."""
@@ -179,7 +201,7 @@ class Boards:
         with self._lock:
             b = self._need(key)
             repository, where, designated = (
-                _parsed(b.definition).repository or self._product,
+                _read(b).repository or self._product,
                 self._clone_path(b.id),
                 bool(self._store.clone(b.id)),
             )
@@ -228,7 +250,7 @@ class Boards:
             b = self._need(key)
             owned, where, designated = self._owned(b.id), self._clone_path(b.id), bool(self._store.clone(b.id))
         return BoardDetail(
-            board=BoardView.of(b, _parsed(b.definition), self._names(b), self._product),
+            board=self._view(b, self._names(b)),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=self._master(owned),
@@ -236,10 +258,11 @@ class Boards:
         )
 
     def view(self, key: str) -> BoardView:
-        """A board as its active definition reads, from the ledger alone: what a card asks of its board (no file, nothing started)."""
+        """A board as its active definition reads, from the ledger alone: what a card asks of its board (no file, nothing started);
+        refused when that definition no longer reads."""
         with self._lock:
             b = self._need(key)
-        return BoardView.of(b, _parsed(b.definition), self._names(b), self._product)
+        return BoardView.of(b, _read(b), self._names(b), self._product)
 
     def file(self, key: str) -> FileView:
         """The board's file beside its active definition, read with the lock released: dearer than `get`, a read of its own."""
@@ -254,13 +277,10 @@ class Boards:
             return FileView(path=path, status="invalid", problem=e.why)
         if text is None:
             return FileView(path=path, status="missing")
-        if text == b.definition:
-            return FileView(path=path, status="same", text=text)
-        try:
-            d.parse(text)
-        except DomainError as e:
-            return FileView(path=path, status="invalid", problem=e.why, text=text)
-        return FileView(path=path, status="changed", text=text)
+        problem = _problem(text)
+        if text == b.definition:  # a problem: the active definition no longer reads
+            return FileView(path=path, status="same", problem=problem, text=text)
+        return FileView(path=path, status="invalid" if problem else "changed", problem=problem, text=text)
 
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
         """The boards, by id, narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
@@ -281,7 +301,7 @@ class Boards:
             ]
         names = self._names(*found)
         return BoardListing(
-            boards=[BoardView.of(b, _parsed(b.definition), names, self._product) for b in found],
+            boards=[self._view(b, names) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
@@ -293,7 +313,7 @@ class Boards:
             b = self._store.board(d.key(board))
             if b is None and (authors := self._authors(board)):
                 raise not_found("UNKNOWN", f"le board {board} est encore en création (session {authors[0].name}) : pas encore de carte")
-            return _parsed(self._need(board).definition).start
+            return _read(self._need(board)).start
 
     def admit(self, board: str, facts: d.Facts, to: str) -> None:
         d.admit(self._definition(board), facts, to)
@@ -342,7 +362,7 @@ class Boards:
         board's clone if a git clone is there (checked with the lock released), else in the instance's repository."""
         with self._lock:
             b = self._need(board)
-            x, where = _parsed(b.definition), self._clone_path(b.id)
+            x, where = _read(b), self._clone_path(b.id)
         t = x.type_of(d.Facts(type=type))
         if t.orchestrator is None:
             return None
@@ -359,7 +379,12 @@ class Boards:
 
     def _definition(self, board: str) -> d.Definition:
         with self._lock:
-            return _parsed(self._need(board).definition)
+            return _read(self._need(board))
+
+    def _view(self, b: BoardEntry, names: Mapping[str, str]) -> BoardView:
+        """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`)."""
+        problem = _problem(b.definition)
+        return BoardView.unreadable(b, problem, names) if problem else BoardView.of(b, _parsed(b.definition), names, self._product)
 
     def _names(self, *boards: BoardEntry) -> dict[str, str]:
         """The names of the sessions that asked for these boards, which a view shows by their names (`kernel.caller.shown`)."""

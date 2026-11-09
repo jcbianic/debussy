@@ -146,6 +146,12 @@ class World:
         self.boards.sync()
         return self.boards.get(id).board
 
+    def outdate(self, id, text):
+        """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads
+        (the pass adopts only what reads: the ledger is written by hand)."""
+        (self.folder / f"{id}.toml").write_text(text)
+        self.ledger.db.execute("UPDATE boards SET definition=? WHERE id=?", (text, id))
+
     def add_board(self, id, *states, name=""):
         """A board whose states are `states`, in order, free to enter from anywhere: the first is where its cards are born."""
         return self.define(id, f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states))
