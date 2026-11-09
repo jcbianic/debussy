@@ -1394,7 +1394,8 @@ test("Observabilité opens on its tab Machine: the measures now and their histor
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
   assert.match(await page.locator("[data-test=host-history-status]").innerText(), /toutes les 5 min/);
-  await page.getByRole("button", { name: "7 j", exact: true }).click();   // exact: the header's quota card is a button too, its name « 5 h … 7 j … »
+  // In its history: the header's quota card is a button too, its name « 5 h … 7 j … ».
+  await page.locator("[data-test=host-history]").getByRole("button", { name: "7 j", exact: true }).click();
   await page.locator("[data-test=host-history-status]", { hasText: "toutes les 30 min" }).waitFor();
 });
 
@@ -1477,7 +1478,7 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   // The gateway's pass kept what the runs read. Drawn, not « visible »: the fake runs all read 42 %, a flat line has no height.
   await page.locator("[data-test=quota-history] [data-series=seven_day] :is(polyline, circle)").first().waitFor({ state: "attached" });
   assert.match(await page.locator("[data-test=quota-history-status]").innerText(), /toutes les 5 min/);
-  await page.getByRole("button", { name: "7 j", exact: true }).click();
+  await page.locator("[data-test=quota-history]").getByRole("button", { name: "7 j", exact: true }).click();
   await page.locator("[data-test=quota-history-status]", { hasText: "toutes les 30 min" }).waitFor();
   await page.click("[data-test=quota-measure]");
   await page.locator("[data-test=quota-seen]", { hasText: "par la sonde" }).waitFor();

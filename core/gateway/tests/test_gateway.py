@@ -153,12 +153,17 @@ def test_main_serves_on_the_gateway_port_and_asks_the_director_s_session(monkeyp
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway, world, tmp_path):
     bare = client.get("/instance").json()
-    assert (bare["debussy"], bare["instance"], bare["updatable"]) == (debussy_version(), None, False)
+    assert (bare["debussy"], bare["instance"], bare["updatable"], bare["dev"]) == (debussy_version(), None, False, None)
     i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0")
     src = world.remote("jcbianic/debussy")  # Debussy's checkout: a repository with a commit
-    j = gateway(world.debussy_for(Settings(home=src, runtime=tmp_path / "state", instance=i))).get("/instance").json()
-    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(src), str(tmp_path / "state"), True)
-    assert re.fullmatch(r"[0-9a-f]{7,}", j["commit"]) and j["instance"]["id"] == "acme"
+    d = world.debussy_for(Settings(home=src, runtime=tmp_path / "state", instance=i))
+    j = gateway(d).get("/instance").json()
+    assert (j["checkout"], j["runtime"], j["updatable"], j["dev"]) == (str(src), str(tmp_path / "state"), True, None)
+    assert re.fullmatch(r"[0-9a-f]{7,}", j["commit"]) and j["instance"]["id"] == "acme" and "dev" not in j["instance"]
+    (src / "core").mkdir()
+    (src / "core" / "pyproject.toml").write_text("")  # a checkout of Debussy: its workspace
+    d.instance.set_dev(True)  # this machine runs it as a dev instance (`debussy instance dev`): the console sees it, no restart
+    assert gateway(d).get("/instance").json()["dev"] == str(src)
 
 
 def test_update_check_serves_the_last_check_or_a_fresh_one_and_an_unreachable_upstream_is_404(client, world):
@@ -285,10 +290,10 @@ def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway
     world.published[:] = ["0.3.0"]
     with gateway(update_every=0.02):
         for _ in range(100):
-            if world.instance._updates.last is not None:
+            if world.instance._updates["tag"].last is not None:
                 break
             time.sleep(0.02)
-    assert world.instance._updates.last is not None and world.instance._updates.last.latest == "0.3.0"
+    assert world.instance._updates["tag"].last is not None and world.instance._updates["tag"].last.latest == "0.3.0"
 
     world.upstream_down = True
     with gateway(update_every=0.02):
@@ -296,7 +301,7 @@ def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway
             if "the update check failed" in caplog.text:
                 break
             time.sleep(0.02)
-    assert "the update check failed" in caplog.text and world.instance._updates.last.latest == "0.3.0"  # the last check stays
+    assert "the update check failed" in caplog.text and world.instance._updates["tag"].last.latest == "0.3.0"  # the last check stays
 
 
 def test_the_console_asks_an_update_of_a_checkout_and_an_installed_debussy_is_refused(instance_of, demo_folder, gateway, world, tmp_path):
