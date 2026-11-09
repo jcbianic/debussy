@@ -93,6 +93,8 @@ is at the bottom.
   why, when the subject does not.
 - **A pull request a person can review.** One concern per pull request, under about 800 changed lines (lockfiles and generated files
   aside). A new brick that would pass it goes in stacked pull requests: its domain, then its edges, then its console.
+  A stack is one branch per slice, each cut from the one below and named after the first with the slice's suffix
+  (`<branch>`, `<branch>-board`, `<branch>-card`…); each pull request targets the branch below it, the first one `v5`.
 - **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
   what it is for, or the rule it holds, in a line or two. The code says how.
 
