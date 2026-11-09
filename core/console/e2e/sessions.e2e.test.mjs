@@ -70,7 +70,8 @@ before(async () => {
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // A failed resource says its address, so that an error in the console is traced to the request that caused it.
+  page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url})` : m.text()));
 });
 
 after(async () => {
