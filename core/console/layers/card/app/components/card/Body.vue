@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// What a card shows in the middle of its page: the decisions it awaits (the Director decides here), what is asked, its artifacts, and
-// its journal.
+// What a card shows in the middle of its page: the decisions it awaits (the Director decides here), what is asked, and its artifacts.
+// Its journal is read apart (the page draws CardJournal).
 import type { CardChoice, CardDetail } from "../../utils/cards";
 
 defineProps<{ detail: CardDetail; busy?: boolean; failure?: string }>();
@@ -20,9 +20,5 @@ defineEmits<{ decide: [choice: CardChoice] }>();
   <section v-if="detail.card.board" class="card-section">
     <h2>Artefacts</h2>
     <CardArtifacts :card="detail.card.id" :artifacts="detail.artifacts" />
-  </section>
-  <section class="card-section">
-    <h2>Journal</h2>
-    <CardJournal :journal="detail.journal" />
   </section>
 </template>

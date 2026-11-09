@@ -652,8 +652,8 @@ test("the state is changed from the rail, to a state of its board, and the journ
   await page.selectOption("[data-test=card-move]", "on-hold");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
-  assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à on-hold/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=card-journal] li").length === 3);   // its journal, read again once the card is
+  assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a passé la carte à En attente/);   // the newest first
 });
 
 test("the sessions a card owns are in its rail", async () => {
@@ -672,6 +672,13 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.goto(`${BASE}/boards/self`);
+  // The board's journal, in its rail: its cards' lines, each naming its card; a lane keeps those written while a card was at its state.
+  const journal = page.locator("[data-test=page-rail] [data-test=card-journal]");
+  await journal.locator("[data-test=card-line-card]", { hasText: "n° 1 · Le tableau des cartes" }).first().waitFor();
+  await page.selectOption("[data-test=board-journal-lane]", "on-hold");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=card-journal] li").length === 1);
+  assert.match(await journal.locator("li").first().innerText(), /director a passé la carte à En attente/);
+  await page.selectOption("[data-test=board-journal-lane]", "");
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
   await page.click("button:has-text('Poser')");
@@ -688,7 +695,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a archivé la carte/);
+  assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a archivé la carte/);
   assert.equal(await page.locator("[data-test=card-archive]").count(), 0);
 });
 
@@ -704,7 +711,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.click("[data-test=card-unarchive]");
   await page.locator("[data-test=card-archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a désarchivé la carte/);
+  await page.waitForFunction(() => /director a désarchivé la carte/.test(document.querySelector("[data-test=card-journal] li")?.textContent ?? ""));   // the newest first
   await page.goto(`${BASE}/boards/self`);
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
 });

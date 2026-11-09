@@ -31,14 +31,67 @@ export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${car
 /** A move in the card's menu: its label, and the board's reason when it refuses it. */
 export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} — ${m.refused}` : m.label);
 
-/** A journal line in words. */
-export function cardEntryText(e: Pick<CardLine, "kind" | "text">): string {
-  if (e.kind === "created") return `a créé la carte « ${e.text} »`;
-  if (e.kind === "archived") return e.text ? `a archivé la carte : ${e.text}` : "a archivé la carte";
-  if (e.kind === "unarchived") return e.text ? `a désarchivé la carte : ${e.text}` : "a désarchivé la carte";
-  if (e.kind === "artifact") return `a déposé « ${e.text} »`;
-  if (e.kind === "decision") return `a décidé : ${e.text}`;
-  return `a passé l'état à ${e.text}`;
+/** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
+export type CardJournalPage = Schemas["JournalPage"];
+/** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
+export type CardJournalWho = "all" | "director";
+/** What a journal is read for: a card, a board, a lane (a board and one of its states), or every card (nothing). */
+export type CardJournalScope = { card?: number | string; board?: string; state?: string };
+/** The lines a journal shows at first, then adds at each « plus anciennes »; the gateway gives 500 at most. */
+export const CARD_JOURNAL_PAGE = 50;
+export const CARD_JOURNAL_MAX = 500;
+
+/** A journal's read as the gateway takes it: its scope, whose lines, how many of the last ones. */
+export function cardJournalQuery(scope: CardJournalScope, who: CardJournalWho, limit = CARD_JOURNAL_PAGE): Record<string, string | number> {
+  const q: Record<string, string | number> = { limit: Math.min(limit, CARD_JOURNAL_MAX) };
+  if (scope.card !== undefined && scope.card !== "") q.card = String(scope.card);
+  if (scope.board) q.board = scope.board;
+  if (scope.board && scope.state) q.state = scope.state;
+  if (who === "director") q.actor = "director";
+  return q;
+}
+
+/** A line in words, after who wrote it: « a passé la carte à Construction ». */
+export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<CardLine, "state_label">>): string {
+  if (l.kind === "created") return `a créé la carte « ${l.text} »`;
+  if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
+  if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
+  if (l.kind === "artifact") return `a déposé « ${l.text} »`;
+  if (l.kind === "decision") return `a décidé : ${l.text}`;
+  return `a passé la carte à ${l.state_label || l.text}`;
+}
+
+const LINE_ICONS: Record<CardLine["kind"], string> = {
+  created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
+  archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore",
+};
+/** A line's icon, by its kind. */
+export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";
+
+/** A line's hour, as the ledger writes it (UTC): « 14:02 ». */
+export const cardLineHour = (iso: string) => /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? "—";
+
+const DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+/** A day of the ledger (UTC, `2026-11-07`) in words, from `now`: « Aujourd'hui », « Hier », « samedi 7 novembre ». */
+export function cardDayLabel(day: string, now: number): string {
+  const today = new Date(now).toISOString().slice(0, 10);
+  const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
+  if (day === today) return "Aujourd'hui";
+  if (day === yesterday) return "Hier";
+  const t = Date.parse(`${day}T12:00:00Z`);
+  return Number.isNaN(t) ? day : DAY.format(t);
+}
+
+/** A journal's lines (given oldest first) as they are read: by day, the newest day first, the newest line first in it. */
+export function cardJournalDays(lines: readonly CardLine[], now: number): { day: string; label: string; lines: CardLine[] }[] {
+  const days: { day: string; label: string; lines: CardLine[] }[] = [];
+  for (const l of [...lines].reverse()) {
+    const day = l.at.slice(0, 10);
+    const last = days[days.length - 1];
+    if (last && last.day === day) last.lines.push(l);
+    else days.push({ day, label: cardDayLabel(day, now), lines: [l] });
+  }
+  return days;
 }
 
 /** Which cards the list shows: those not archived (the default), or the archived ones. It lives in the URL (`?archived=1`). */

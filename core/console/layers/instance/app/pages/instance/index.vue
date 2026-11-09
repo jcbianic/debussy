@@ -1,15 +1,18 @@
 <script setup lang="ts">
 // Orchestrator: the Instance page, a control room. At the top, the instance (its icon, name, version, Product, the Debussy that runs
 // it); then what waits for the Director, each thing with its act (computed by the domain); then its panels: the definition (and the
-// restart), Debussy (its versions, its update), its boards (a page apart), and its sessions, one per subject, each held on its own
-// session page; the rail keeps the repository, the engine and the state. A restart or an update is followed on the page.
+// restart), Debussy (its versions, its update), its boards (a page apart), its sessions, one per subject, each held on its own
+// session page, and the journal of its cards (every card's lines); the rail keeps the repository, the engine and the state. A restart or
+// an update is followed on the page.
 import type { AttentionAct } from "../../utils/instance";
 
 definePageMeta({ crumbs: [{ label: "Instance" }] });
 const { ready, about, error, update, check, checking, failure } = useInstance();
 const upkept = useInstanceUpkeep();
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, applying, applyFailure, checkingProduct, productFailure } = upkept;
-await Promise.all([ready, upkept.ready]);
+const journal = useCardJournal(() => ({}), { poll: true });
+const { who, lines, more, older } = journal;
+await Promise.all([ready, upkept.ready, journal.ready]);
 const now = useNow();
 useHead({ title: () => `${displayName(about.value)} · Debussy` });
 onMounted(() => { if (about.value?.instance?.product) void upkept.checkProduct(); });   // once as it opens: it touches the network
@@ -61,6 +64,11 @@ async function act(a: AttentionAct) {
           <InstanceSessions v-if="about.instance" v-model="draft" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
                             @start="upkept.start" />
           <InstanceBoards v-if="about.instance" />
+          <section class="instance-panel instance-panel--wide" data-test="instance-journal">
+            <header class="instance-panel__head"><h2>Journal des cartes</h2></header>
+            <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
+                         empty="Aucune carte n'a encore de journal." @older="older" />
+          </section>
         </div>
       </div>
     </template>

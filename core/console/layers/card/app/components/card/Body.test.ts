@@ -19,10 +19,9 @@ const validation = {
   options: [{ id: "ok", label: "Validé", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }],
 };
 
-test("a card shows what is asked, or that nothing is, and its journal", async () => {
+test("a card shows what is asked, or that nothing is", async () => {
   const { find, set } = await mount(Body, { detail: detail("Une page.") });
   assert.equal(find("[data-test=card-brief]")!.textContent, "Une page.");
-  assert.match(find("[data-test=card-journal]")!.textContent!, /a créé la carte « T »/);
   await set({ detail: detail("") });
   assert.equal(find("[data-test=card-brief]"), null);
 });
