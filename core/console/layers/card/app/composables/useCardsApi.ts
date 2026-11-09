@@ -1,7 +1,7 @@
 // The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { CardChoice, CardDecided, CardDetail, CardListing, CardView } from "../utils/cards";
+import type { CardChoice, CardDecided, CardDetail, CardLine, CardListing, CardView } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
@@ -18,6 +18,8 @@ export const useCardsApi = () => ({
   unarchive: (id: string, reason = "") => $fetch<CardView>(`${at(id)}/unarchive`, { method: "POST", body: { reason } }),
   /** A decision its board declares, told to its orchestrator. */
   decide: (id: string, body: CardChoice) => $fetch<CardDecided>(`${at(id)}/decisions`, { method: "POST", body }),
+  /** A line of a kind its type declares, written to its journal and told to its orchestrator. */
+  write: (id: string, body: CardLine) => $fetch<Schemas["Written"]>(`${at(id)}/journal`, { method: "POST", body }),
   /** A message to its orchestrator; the first one starts it when it has none. */
   tell: (id: string, text: string) => $fetch<Schemas["Told"]>(`${at(id)}/orchestrator`, { method: "POST", body: { text } }),
 });

@@ -74,8 +74,10 @@ export const boardNavItems = (boards: readonly BoardView[], cards: Readonly<Reco
   });
 
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
-export interface NewBoardCard { title: string; brief: string }
-export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "" });
+export interface NewBoardCard { title: string; brief: string; type: string }
+export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "" });
+/** A card type of the board, as a new card's form offers it. */
+export type BoardCardType = Schemas["CardTypeView"];
 
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";

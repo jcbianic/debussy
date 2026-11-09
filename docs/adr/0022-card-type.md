@@ -77,7 +77,8 @@ Une colonne `cards.type` (le type fixé à la création ; vide pour une carte d'
 - **Garder artefacts, décisions et orchestrateur au niveau du board, à côté des types** : deux endroits pour la même chose.
 - **Une condition sur le journal dès maintenant** : écartée par le Directeur (D5).
 
-## Ce qui suit
+## Ce qui est livré
 
-La console écrit au journal (les genres que le Directeur peut écrire) et montre le type d'une carte ; un board choisit le type d'une
-carte à sa création.
+La grammaire et la brique (#233) ; puis `debussy card write` et `card create --type`, `POST /cards/{id}/journal`, et dans la console
+le type d'une carte dans son en-tête, l'écriture au journal depuis son rail (les genres que le Directeur peut écrire), le choix du type
+à la création quand le board en déclare plusieurs.

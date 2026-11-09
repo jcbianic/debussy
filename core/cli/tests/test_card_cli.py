@@ -24,7 +24,7 @@ def test_create_show_list_state_archive(world, monkeypatch):
     r = card(world, monkeypatch, "create", "--title", "Le tableau", "--brief", "Une page.", "--board", "self", "--state", "draft")
     assert r.exit_code == 0 and r.output.strip() == "created 1 « Le tableau »"
     shown = card(world, monkeypatch, "show", "--id", "1").output
-    assert "board self  state draft  by director" in shown and "Une page." in shown and "created" in shown
+    assert "board self  type card  state draft  by director" in shown and "Une page." in shown and "created" in shown
     assert "may move to on-hold" in shown
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "on-hold").output.strip() == "state 1 on-hold"
     listed = card(world, monkeypatch, "list").output
@@ -127,6 +127,17 @@ id = "delivered"
 when = { decision = "validation" }
 [types.orchestrator]
 instructions = "Fais avancer la carte."
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
+[[types]]
+id = "fix"
+label = "Correction"
 """
 
 
@@ -173,3 +184,25 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, monk
     assert r.output.strip() == "decided Validation : Validé (green)"  # no orchestrator: told to no one
     world.paused = True
     assert card(world, monkeypatch, "tell", "--id", "1", "Commence.").exit_code == 3
+
+
+def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, monkeypatch, tmp_path):
+    world.define("auto", AUTO)
+    assert card(world, monkeypatch, "create", "--title", "Un bug", "--board", "auto", "--type", "fix").exit_code == 0
+    assert card(world, monkeypatch, "create", "--title", "T", "--board", "auto", "--type", "bug").exit_code == 2
+    card(world, monkeypatch, "create", "--title", "Une idée", "--board", "auto")
+    shown = card(world, monkeypatch, "show", "--id", "1").output
+    assert "board auto  type fix  state review" in shown and "its journal takes" not in shown
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("2").orchestrator.id}
+    r = card(world, monkeypatch, "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=orchestrator)
+    assert r.exit_code == 0 and r.output.strip() == "written 5 question"
+    f = tmp_path / "answer.md"
+    f.write_text("Une seule.")
+    r = card(world, monkeypatch, "write", "--id", "2", "--kind", "answer", "--file", str(f))
+    assert r.output.strip() == "written 6 answer  told to the orchestrator (queued)"
+    shown = card(world, monkeypatch, "show", "--id", "2").output
+    assert "its journal takes (card write): question (by session), answer (by director)" in shown
+    assert "question Question au Directeur: Une page ?" in shown and "answer   Réponse: Une seule." in shown
+    assert card(world, monkeypatch, "write", "--id", "2", "Sans genre").exit_code == 2
+    assert card(world, monkeypatch, "write", "--id", "2", "--kind", "answer").exit_code == 2  # nothing to write
+    assert card(world, monkeypatch, "write", "--id", "2", "--kind", "question", "Moi ?").exit_code == 3  # a session's kind
