@@ -21,8 +21,11 @@ export type CardOption = Schemas["OptionView"];
 export type CardDecided = Schemas["Decided"];
 /** What the Director chose on an awaited decision. */
 export type CardChoice = { decision: string; option: string; note: string };
+/** The list of every card, whatever its board: a tab of the Observabilité page. */
+export const CARDS_LIST = "/observability/cards";
+
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
-export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : "/cards");
+export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : CARDS_LIST);
 
 /** A card's page: in its board, or among the cards when it has none. */
 export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);

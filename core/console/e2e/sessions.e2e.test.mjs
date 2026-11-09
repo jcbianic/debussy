@@ -97,8 +97,9 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions, the cards, Observabilité, then the instance; a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Cartes", "Observabilité", "Démo"]);
+  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it; the instance's link is at the foot
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité"]);
+  assert.equal(await page.locator("#rail .rail__foot [data-test=nav-instance] b").innerText(), "Démo");
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
@@ -606,7 +607,7 @@ test("the header says on every page which Debussy runs and that a newer one is p
 
 test("the instance's page says which instance runs, on which Debussy, and what waits for the Director", async () => {
   await page.goto(BASE);
-  await page.locator("#rail nav a", { hasText: "Démo" }).click();
+  await page.locator("#rail [data-test=nav-instance]").click();
   await page.waitForURL(/\/instance$/);
   const identity = await page.locator("[data-test=identity]").innerText();
   assert.match(identity, /instance 0\.3\.0[\s\S]*acme\/demo[\s\S]*Debussy/);
@@ -631,12 +632,14 @@ test("the instance's page says which instance runs, on which Debussy, and what w
 const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title });
 const crumbs = () => page.locator("nav[aria-label=\"Fil d'Ariane\"]");
 
-test("the cards page is empty at first and reached from the sidebar", async () => {
+test("every card is explored from a tab of Observabilité, none at first", async () => {
   await page.goto(`${BASE}/sessions`);
-  await page.locator("#rail nav a", { hasText: "Cartes" }).click();
-  await page.waitForURL("**/cards");
+  await page.click("#rail nav a:has-text('Observabilité')");
+  await page.click("[data-test=tab-Cartes]");
+  await page.waitForURL(/\/observability\/cards$/);
   await page.getByText("Aucune carte.").waitFor();
-  assert.equal(await crumbs().innerText(), "Cartes");
+  await page.locator("[data-test=nav-observability][aria-current=page]").waitFor();
+  assert.match(await crumbs().innerText(), /^Observabilité\s+Cartes$/);
   assert.equal(await page.locator("[data-test=new-card]").count(), 0);   // a card is created in its board, not here
 });
 
@@ -679,7 +682,7 @@ test("the sessions a card owns are in its rail", async () => {
 });
 
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
-  await page.goto(`${BASE}/cards`);
+  await page.goto(`${BASE}/observability/cards`);
   await cardRow("Le tableau des cartes").waitFor();
   assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\s+self/);
   await cardRow("Le tableau des cartes").locator("a").click();
@@ -696,7 +699,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
-  await page.goto(`${BASE}/cards`);
+  await page.goto(`${BASE}/observability/cards`);
   assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
@@ -706,9 +709,9 @@ test("the list shows the cards, each opening in its board; a card is archived in
 });
 
 test("the archived cards are listed apart; one is unarchived from its page and is back on its board", async () => {
-  await page.goto(`${BASE}/cards`);
+  await page.goto(`${BASE}/observability/cards`);
   await page.locator("[data-test=card-filters] button", { hasText: "Archivées" }).click();
-  await page.waitForURL("**/cards?archived=1");
+  await page.waitForURL("**/observability/cards?archived=1");
   await cardRow("Une carte de trop").waitFor();
   assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s) archivée(s)");
   assert.equal(await cardRow("Le tableau des cartes").count(), 0);
@@ -733,7 +736,7 @@ test("a card with no board is seen among the cards, and archived leads back to t
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
   await page.click("[data-test=card-archive]");
   await page.click("[data-test=card-archive-confirm]");
-  await page.waitForURL(/\/cards$/);
+  await page.waitForURL(/\/observability\/cards$/);
 });
 
 // ---- the Board brick
@@ -1053,11 +1056,11 @@ test("a definition changed is announced with its fields, and the restart from th
   await page.click("[data-test=attention-act-restart]");
   await page.locator("[data-test=transition]").waitFor();
   await page.locator("h1.page-title", { hasText: "Démo II" }).waitFor({ timeout: 90_000 });
-  await page.locator("#rail nav a", { hasText: "Démo II" }).waitFor();
+  await page.locator("#rail [data-test=nav-instance]", { hasText: "Démo II" }).waitFor();
   await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor();   // followed until back, and how it went
   assert.equal(await page.locator("[data-test=attention-changed]").count(), 0);
   assert.ok(await page.locator("h1.page-title [data-test=instance-icon]").isVisible());   // the icon, served from the instance's folder
-  assert.ok(await page.locator("#rail nav a .rail__img").isVisible());   // and in the sidebar
+  assert.ok(await page.locator("#rail [data-test=nav-instance] .rail__img").isVisible());   // and in the sidebar
   assert.match(await page.locator("[data-test=last-restart]").innerText(), /Redémarré/);
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.

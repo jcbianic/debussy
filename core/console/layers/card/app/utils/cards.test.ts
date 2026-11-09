@@ -6,7 +6,7 @@ test("a card is seen in its board, and among the cards when it has none", () => 
   assert.equal(cardPath({ id: 3, board: "le flux" }), "/boards/le%20flux/cards/3");
   assert.equal(cardHome({ board: "le flux" }), "/boards/le%20flux");
   assert.equal(cardPath({ id: 4, board: "" }), "/cards/4");
-  assert.equal(cardHome({ board: "" }), "/cards");
+  assert.equal(cardHome({ board: "" }), "/observability/cards");
 });
 
 test("a journal line says what happened", () => {

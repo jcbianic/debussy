@@ -12,7 +12,7 @@ export function useCard(id: Ref<string>) {
   /** Returns true when the state is changed. */
   const setState = (to: string) => run(async () => { await api.setState(id.value, to); await refresh(); });
   /** Archived, the page leads back to where the card is seen: its board, or the cards. */
-  const archive = () => run(async () => { const home = data.value ? cardHome(data.value.card) : "/cards"; await api.archive(id.value); await navigateTo(home); });
+  const archive = () => run(async () => { const home = data.value ? cardHome(data.value.card) : CARDS_LIST; await api.archive(id.value); await navigateTo(home); });
   /** Unarchived, the card stays on its page, which shows it back: its state may change again. */
   const unarchive = () => run(async () => { await api.unarchive(id.value); await refresh(); });
 
