@@ -246,7 +246,7 @@ _Avoid_: Gauge (what draws it), health
 
 **Card**:
 A piece of work that will be delivered, as the core holds it: what is asked (a title, a brief), the **board** it sits on and its
-**type** on that board (both fixed when it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
+**type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
 levels at most), the **issue** it was **armed** from, if any (fixed), and the agents whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
@@ -266,8 +266,8 @@ from one card to the next, the only memory they share (ADR 0028).
 _Avoid_: Log, history, card log
 
 **State**:
-The one word a card is at, which the core stores without understanding it. Which states exist, which comes first and what it takes
-to enter one are the board's; on no board, any word is a state.
+The one word a card is at, which the core stores without understanding it. Which states exist and what it takes to enter one are the
+board's, and which of them a card goes through is its card type's (its **path**); on no board, any word is a state.
 _Avoid_: Stage, step, column, status (a session's status is another thing)
 
 **Artifact**:
@@ -298,10 +298,21 @@ card tells its orchestrator, who reads it and moves the card. French: *décision
 _Avoid_: Verdict, go, approval, vote
 
 **Card type**:
-What a card carries, declared by its board (`[[types]]`): its types of artifact, its decisions, the kinds of line of its journal and
-who writes them, its orchestrator. A board declares one or more; a card has one, fixed when it is created (the board's first by
-default). A board that declares none has an implicit one that carries nothing. A condition of the board concerns only the cards whose
-type declares what it reads. French: *type de carte*.
+What a card carries and where it goes, declared by its board (`[[types]]`): its **path** among the board's states, its types of
+artifact, its decisions, the kinds of line of its journal and who writes them, its orchestrator. A board declares one or more; a board
+that declares none takes no card. A card has one, the one named at its creation or the board's first, and framing may change it as long
+as the card's state is on the new type's path. A condition of the board concerns only the cards whose type declares what it reads.
+French: *type de carte*.
+
+**Path**:
+The states of its board a card type goes through, in the board's order (all of them unless it names some): a card is born at the
+board's first state if it is on the path, at the path's first otherwise, and enters each from where its type, or else the board, allows.
+French: *chemin*.
+_Avoid_: Workflow, flow, lane (a lane is another thing)
+
+**Outcome**:
+How a card at an end state finished: a *success* or a *failure*, as its board says of the state. French: *issue*.
+_Avoid_: Result, resolution, status
 _Avoid_: Template, kind (a journal line's), category, label
 
 **Orchestrator**:
@@ -389,13 +400,15 @@ disabled, with its reason.
 _Avoid_: Target, transition
 
 **End state**:
-A state its board marks as the end of a card's work: a card there is done, whatever its sessions do. A board has none, one or
-several, for its cards and for its lanes. French: *état de fin*.
+A state its board marks as the end of a card's work, and how it ends: a success or a failure (its **outcome**). A card there is done,
+whatever its sessions do. A board has none, one or several, for its cards and for its lanes. French: *état de fin*.
 _Avoid_: Terminal, final
 
 **Stray**:
-A card at a state its board does not declare (or at none), after its board was edited. It may move to any state of its board,
-whatever that state's `from`; once there, the board's `from` holds again.
+A card at a state off its type's path, or that its board does not declare (or at none), after its board was edited or its type
+changed: it may move to any state of its path, whatever that state's `from`; once there, the `from` holds again. A card whose type its
+board no longer declares is **off its type**: it moves by the board alone and may be given any type. Its board's master sees them apart
+and puts them back.
 
 **Column**:
 How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means
