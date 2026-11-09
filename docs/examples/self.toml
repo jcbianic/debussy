@@ -1,0 +1,110 @@
+# Un board « à la self » (ADR 0021) : une idée cadrée, décidée par le Directeur, construite, montrée, validée, puis livrée par une PR
+# que le Directeur fusionne à la main. Le board déclare ; la carte garde ; l'orchestrateur de chaque carte la fait avancer.
+# Une instance le reprend dans son dépôt sous `boards/self.toml` ; `debussy board check --file docs/examples/self.toml` le vérifie.
+[board]
+name = "Auto-amélioration"
+description = "Une idée devient une PR fusionnée : cadrage, verdict du Directeur, construction, démo, validation, livraison."
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+
+[[states]]
+id = "build"
+label = "Construction"
+from = ["framing", "validation"]
+when = { decision = "framing" }
+
+[[states]]
+id = "validation"
+label = "À valider"
+from = ["build"]
+when = { artifact = "demo" }
+
+[[states]]
+id = "landing"
+label = "Atterrissage"
+from = ["validation"]
+when = { decision = "validation" }
+
+[[states]]
+id = "delivered"
+label = "Livrée"
+from = ["landing"]
+
+[[states]]
+id = "closed"
+label = "Fermée"
+from = ["framing", "build", "validation", "landing"]
+
+[[columns]]
+id = "frame"
+label = "Cadrage"
+states = ["framing"]
+
+[[columns]]
+id = "build"
+label = "Construction"
+states = ["build", "validation"]
+
+[[columns]]
+id = "ship"
+label = "Livraison"
+states = ["landing", "delivered", "closed"]
+
+[[artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[artifacts]]
+id = "demo"
+label = "La démo (GIF, captures)"
+
+[[decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+by = "director"
+options = [
+  { id = "go", label = "Go", green = true },
+  { id = "revise", label = "Réviser le cadrage", note = true },
+  { id = "drop", label = "Abandonner", note = true },
+]
+
+[[decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+by = "director"
+options = [
+  { id = "ok", label = "Validé", green = true },
+  { id = "fix", label = "Corriger", note = true },
+]
+
+[orchestrator]
+instructions = """
+Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
+
+1. Cadrage. Écris le cadrage dans un fichier : le problème, le changement proposé, ce qui montrera qu'il est fait. Dépose-le
+   (artefact `framing`), puis arrête-toi : le Directeur prend le « Verdict de cadrage ».
+2. Selon sa décision, que tu reçois par un message :
+   - « Go » : passe la carte en `build`.
+   - « Réviser le cadrage » : lis sa note, réécris le cadrage, redépose-le ; la décision est de nouveau attendue.
+   - « Abandonner » : passe la carte en `closed`.
+3. Construction. Travaille sur une branche du clone du board, nommée d'après la carte. Délègue ce qui peut l'être à des sessions
+   (`debussy session tell --create --name … "…"`) : elles t'appartiennent. Vérifie où elles en sont (`debussy session list`) avant
+   de conclure.
+4. Démo. Montre le changement : un GIF ou des captures avant et après. Dépose chaque fichier (artefact `demo`) et passe la carte en
+   `validation` ; le Directeur prend la « Validation ».
+5. Selon sa décision :
+   - « Corriger » : lis sa note, ramène la carte en `build`, corrige, redépose une démo et repasse en `validation`.
+   - « Validé » : passe la carte en `landing`.
+6. Atterrissage. Ouvre la PR vers la branche du dépôt du board, dis-en le lien au Directeur ; la fusion est la sienne, à la main.
+   Quand elle est fusionnée, passe la carte en `delivered`.
+"""
+
+[master]
+instructions = """
+Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board self`) : celles qui attendent une décision du
+Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
+"""

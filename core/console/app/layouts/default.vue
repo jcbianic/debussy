@@ -2,11 +2,11 @@
 // The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below. Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
-// own, then the instance (ADR 0015), last; the account
-// (ADR 0020) a link at the foot, beside the appearance.
-const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useCardNav(), useObservabilityNav(), useInstanceNav()];
+// own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance.
+const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useCardNav(), useObservabilityNav()];
 const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives one entry, or several (a board defined, an entry)
 
+const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
 const route = useRoute();
 const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params));
 
@@ -16,6 +16,7 @@ const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
+const { quota } = useAccountQuota({ look: true });   // the header's card: the account's quota, read again by the probe when it is stale
 const { about, update } = useInstance();   // the header's pill (Debussy behind, which the gateway saw on its own) and the brand
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${title}` : title ?? "") });
@@ -27,6 +28,7 @@ useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${titl
     <AppSidebar :items="nav" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
                 @toggle="toggle" @close="drawer.open.value = false">
       <template #foot>
+        <AppRailLink :item="instanceLink" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
         <AppAppearance v-model:skin="skin" v-model:mode="mode" :skins="skins" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
       </template>
@@ -37,6 +39,7 @@ useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${titl
                  @open="drawer.open.value = true" @aside="aside.open.value = true">
         <template #tools>
           <HostCard :host="host ?? null" />
+          <AccountQuotaCard :quota="quota" />
           <InstanceUpdatePill :update="update" />
         </template>
       </AppHeader>

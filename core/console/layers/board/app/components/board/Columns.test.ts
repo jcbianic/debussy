@@ -7,9 +7,9 @@ import Columns from "./Columns.vue";
 const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", review: "En revue" };
 /** A move to `state`, refused with `why` (empty: admitted), as the brick judged it. */
 const move = (state: string, why = ""): BoardMove => ({ state, label: LABELS[state] ?? state, refused: why });
-const placed = (id: number, at: string, moves: BoardMove[]): BoardPlaced => ({
+const placed = (id: number, at: string, moves: BoardMove[], awaited: BoardPlaced["awaited"] = []): BoardPlaced => ({
   card: { id, title: `Carte ${id}`, state: at, board: "flux", brief: "", requester: "director", created_at: "", updated_at: "", archived_at: null },
-  moves,
+  moves, awaited,
 });
 const COLUMNS: BoardColumn[] = [
   { id: "todo", label: "À faire", count: 1, lanes: [
@@ -90,4 +90,13 @@ test("cards at a state the board does not declare are set apart, with their stat
   await set({ strays: [placed(3, "gone", [move("todo")]), placed(4, "", [move("todo")])] });
   const strays = [...find("[data-test=board-strays]")!.querySelectorAll(".board-card .num")].map(text);
   assert.deepEqual(strays, ["gone", "sans état"]);
+});
+
+test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
+  const validation = { id: "validation", label: "Validation", on: ["demo"], by: "director", options: [{ id: "ok", label: "Validé", green: true, note: false }] };
+  const columns: BoardColumn[] = [{ id: "review", label: "En revue", count: 2, lanes: [
+    { state: "review", label: "En revue", start: true, cards: [placed(1, "review", [], [validation]), placed(2, "review", [])] },
+  ] }];
+  const { findAll } = await mount(Columns, props({ columns }));
+  assert.deepEqual(findAll("[data-test=board-card-awaits]").map(text), ["attend : Validation"]);
 });

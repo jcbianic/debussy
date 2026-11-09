@@ -74,7 +74,8 @@ class World:
             remote=lambda repo: str(self.remotes / repo),
             clock=clock,
         )
-        self.cards = Cards(ledger, self.sessions, self.boards, clock=clock)
+        self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
+        self.cards = Cards(ledger, self.sessions, self.boards, media=self.media, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, lambda at: dataclasses.replace(self.machine, at=at), clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes

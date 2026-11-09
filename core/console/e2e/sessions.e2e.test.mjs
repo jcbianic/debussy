@@ -725,7 +725,7 @@ test("the boards are a page of the instance: it lists them, says which files are
   assert.match(await crumbs().innerText(), /Instance\s+Boards/);
 });
 
-test("a board's row opens its configuration; its entry in the sidebar opens its cards, the whole width", async () => {
+test("a board's row opens its configuration; its entry in the sidebar opens its cards, with the board's rail", async () => {
   await page.locator("[data-test=board-row] td", { hasText: "Brouillon" }).click();
   await page.waitForURL("**/instance/boards/self");
   await page.locator("[data-test=board-editor]").waitFor();
@@ -733,7 +733,8 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();
   await page.locator("[data-test=board-columns]").waitFor();
-  assert.equal(await page.locator("[data-test=board-rules]").count(), 0);   // no rail on the cards
+  await page.locator("[data-test=page-rail] [data-test=board-rules]", { hasText: "Brouillon" }).waitFor();   // its states and their rules, beside its cards
+  await page.locator("[data-test=page-rail] [data-test=board-tell]").waitFor();   // its master, spoken to from here too
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/self");
   await page.goto(`${BASE}/instance/boards`);
@@ -774,6 +775,40 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
 
+test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", async () => {
+  const fold = page.locator("[data-test=aside-fold]");
+  const rules = page.locator("[data-test=page-rail] [data-test=board-rules]");
+  const measure = () => page.evaluate(() => {
+    const row = document.querySelector("[data-test=board-columns]");
+    const box = row.getBoundingClientRect();
+    const cols = [...row.querySelectorAll(".board-column")].map((c) => c.getBoundingClientRect());
+    return { widths: cols.map((c) => c.width), start: cols[0].left - box.left, end: box.right - cols.at(-1).right, scrolls: row.scrollWidth > row.clientWidth,
+      main: document.querySelector(".page__main").getBoundingClientRect().width, row: box.width };
+  });
+  try {
+    await page.setViewportSize({ width: 2400, height: 900 });
+    await rules.waitFor();
+    const open = await measure();
+    assert.equal(open.widths.length, 3);
+    assert.ok(Math.abs(open.row - open.main) < 1, JSON.stringify(open));   // the row of columns takes the whole content...
+    assert.ok(Math.abs(open.start) < 1 && Math.abs(open.end) < 1 && !open.scrolls, JSON.stringify(open));   // ...and the columns fill it
+    assert.ok(Math.max(...open.widths) - Math.min(...open.widths) < 1, JSON.stringify(open));   // in equal parts
+    assert.ok(open.widths[0] > 500, JSON.stringify(open));
+    await fold.click();
+    await rules.waitFor({ state: "hidden" });
+    const folded = await measure();
+    assert.ok(folded.widths.every((w) => w > open.widths[0] + 80), JSON.stringify(folded));   // the rail's width, less its gutter, shared by the three
+    assert.ok(Math.abs(folded.end) < 1 && !folded.scrolls, JSON.stringify(folded));
+    await page.setViewportSize({ width: 1440, height: 900 });   // a laptop, the sidebar and the rail unfolded: the three still fit
+    await fold.click();
+    await rules.waitFor();
+    assert.equal((await measure()).scrolls, false);
+  } finally {
+    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
 test("a card is put on the board in its first state, and moved to the states its board allows", async () => {
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
@@ -798,7 +833,7 @@ test("the definition is edited on its configuration: a mistake is refused with i
   expected(422);
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nwhen = { artifact = "proof" }\n');
   await page.click("[data-test=board-save]");
-  await page.locator("[data-test=board-save-error]", { hasText: "states[1].when : pas de condition d'entrée" }).waitFor();
+  await page.locator("[data-test=board-save-error]", { hasText: "states[1].when.artifact : 'proof' n'est pas un type d'artefact" }).waitFor();
   expected(422);
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
     + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
@@ -824,6 +859,8 @@ test("a move the board refuses is offered disabled, with its reason, and the car
 
 test("the board's master is started by a first message from the rail of its configuration", async () => {
   await page.click("[data-test=board-configure]");
+  await page.waitForURL("**/instance/boards/flux");   // the cards' rail speaks to the master too: wait for the configuration's
+  await page.locator("[data-test=board-editor]").waitFor();
   await page.locator("[data-test=board-tell]").fill("Où en est le flux ?");
   await page.click("button:has-text('Dire au master')");
   await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
@@ -871,6 +908,63 @@ test("an unknown board says so, on its cards and on its configuration", async ()
 test("an unknown card says so", async () => {
   await page.goto(`${BASE}/cards/99`);
   await page.getByText("Carte introuvable : 99").waitFor();
+});
+
+// ---- artifacts and decisions (ADR 0019): the orchestrator deposits, the Director decides from the card's page
+
+const LIVRAISON = `[board]
+name = "Livraison"
+[[artifacts]]
+id = "demo"
+label = "La démo"
+[[decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+by = "director"
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+[[states]]
+id = "review"
+label = "En revue"
+[[states]]
+id = "delivered"
+label = "Livrée"
+when = { decision = "validation" }
+[orchestrator]
+instructions = "Fais avancer la carte."
+`;
+// A PNG of one pixel: an artifact the card's page draws.
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
+
+test("a card's orchestrator deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await fetch(`http://127.0.0.1:${GATEWAY}/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une démo à valider", board: "livraison" }),
+  });
+  const { id } = await r.json();
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo);
+  assert.equal(deposit.status, 0, deposit.stderr);
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await page.locator("[data-test=card-orchestrator] a", { hasText: `card-${id}` }).waitFor();   // started with the card
+  await page.locator("[data-test=card-artifacts] img").waitFor();
+  assert.ok(await page.locator("[data-test=card-artifacts] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  assert.ok(await page.locator("[data-test=card-option-validation-fix]").isDisabled());   // « Corriger » asks for a note
+  await page.fill("[data-test=card-note-validation]", "Trop petit.");
+  await page.click("[data-test=card-option-validation-fix]");
+  await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
+  assert.match(await page.locator("[data-test=card-move] option", { hasText: "Livrée" }).innerText(), /il faut une décision verte « Validation »/);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // a new demo
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();   // awaited again, read on the next poll
+  await page.click("[data-test=card-option-validation-ok]");
+  await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Validé" }).waitFor();
+  await page.selectOption("[data-test=card-move]", "delivered");
+  await page.click("button:has-text('Changer')");
+  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
 });
 
 // ---- the instance's session and the restart
@@ -956,6 +1050,18 @@ test("the account, reached from the sidebar's foot, is shown, logged out, and lo
   await page.click("[data-test=account-login-send]");
   await page.locator("[data-test=account-verdict]", { hasText: "marie@example.org" }).waitFor();
   assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
+});
+
+test("the quota the runs reported is in the header, and on the Compte page, where the probe measures it again", async () => {
+  await page.goto(`${BASE}/sessions`);
+  const card = page.locator("[data-test=quota-card]");
+  await card.waitFor();
+  assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %/s);
+  await card.click();
+  await page.waitForURL(/\/account$/);
+  assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
+  await page.click("[data-test=quota-measure]");
+  await page.locator("[data-test=quota-seen]", { hasText: "par la sonde" }).waitFor();
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

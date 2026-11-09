@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The rail of a board's configuration: its facts, its states (whence one enters them, what it takes to enter them), and the sessions
-// that configure it: its master, the session it owns to watch over it, spoken to from here (the first message starts it), then the
-// other sessions it owns (its author, which wrote its file).
+// The rail of a board, beside its cards and on its configuration: its facts, its states (whence one enters them, what it takes to
+// enter them), and the sessions that configure it: its master, the session it owns to watch over it, spoken to from here (the first
+// message starts it), then the other sessions it owns (its author, which wrote its file).
 import type { BoardDetail } from "../../utils/boards";
 
 const props = defineProps<{ detail: BoardDetail; busy: boolean; failure: string }>();
@@ -23,7 +23,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
     <ol class="board-rules" data-test="board-rules">
       <li v-for="s in board.states" :key="s.id">
         <b>{{ s.label }}</b> <code>{{ s.id }}</code>
-        <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}</small>
+        <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}{{ s.when ? ` · il faut ${s.when}` : "" }}</small>
       </li>
     </ol>
   </BaseFold>

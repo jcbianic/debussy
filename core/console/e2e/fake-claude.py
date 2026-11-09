@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for `claude -p` that speaks the stream-json Claude Code does: its init (permission mode, tools, MCP servers), a turn that
 reads a file, uses a skill, edits a file, writes one and runs a command that fails (with their tool results and the context usage),
-then the result with the context window. `claude auth …` plays Claude Code's account (the page Compte).
+then the result with the context window. `claude auth …` plays Claude Code's account (the page Compte); every run reports the quota (`rate_limit_event`), the probe's too.
 A prompt with a line `DELEGATE name=<n> title=<t> role=<r> brief=<text>` also delegates, as an agent would: it runs `debussy session tell
 --create --name <n> --title <t> --role <r> "<text>"`; it inherits DEBUSSY_SESSION_ID from its run, so the new session's owner is the one it runs in. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
 import json
@@ -61,5 +61,8 @@ emit({"type": "assistant", "message": {"usage": usage(100_000), "content": [
 ]}})
 emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t5", "content": "boom", "is_error": True}]}})
 time.sleep(6 if "[lent]" in prompt else 1.5)
+emit({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.42,
+      "resetsAt": time.time() + 3 * 86400, "unifiedWindows": {"five_hour": {"utilization": 0.12, "resetsAt": time.time() + 3600, "status": "allowed"},
+      "seven_day": {"utilization": 0.42, "resetsAt": time.time() + 3 * 86400, "status": "allowed"}}}})
 emit({"type": "result", "total_cost_usd": 0.03, "num_turns": 1, "is_error": False, "result": "Réponse à : " + prompt[:60],
       "modelUsage": {"claude-opus-5-5": {"contextWindow": 200000}}})

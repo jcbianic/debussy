@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  instanceActButton, instanceDefinitionFacts, displayName, instanceEngine, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag, instanceLastRestart,
+  instanceActButton, instanceDefinitionFacts, displayName, instanceEngine, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag, instanceHint, instanceLastRestart,
   nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Restarted, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
@@ -128,4 +128,15 @@ test("the steps of a transition, and its title", () => {
 test("the instance's session is reached by its page", () => {
   assert.equal(instanceSessionPath("instance"), "/sessions/instance");
   assert.equal(instanceSessionPath("a b"), "/sessions/a%20b");
+});
+
+test("the instance's link says the commit of a dev instance, the version of the others, the lag when behind", () => {
+  const dev = about({ instance: { ...demo, dev: true }, checkout: "/c" });
+  assert.equal(instanceHint(dev, commits([])), "h0");
+  assert.equal(instanceHint(dev, null), "");
+  assert.equal(instanceHint(dev, check({})), "");
+  assert.equal(instanceHint(dev, commits(["a1", "b2"])), "2 commits de Debussy en retard");
+  assert.equal(instanceHint(about(), check({})), "Debussy 0.1.0");
+  assert.equal(instanceHint(about(), null), "Debussy 0.1.0");
+  assert.equal(instanceHint(null, null), "Debussy");
 });

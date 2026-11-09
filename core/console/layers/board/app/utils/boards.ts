@@ -74,6 +74,10 @@ export const boardCanMove = (p: BoardPlaced): boolean => p.moves.some((m) => !m.
 /** A move in the « déplacer vers » menu: its label, marked when the board refuses it. */
 export const boardMoveText = (m: BoardMove): string => (m.refused ? `${m.label} (refusé)` : m.label);
 
+/** What a card on the board awaits, in words (empty: nothing): the decisions its board names, as the brick computed them. */
+export const boardAwaitedText = (p: Pick<BoardPlaced, "awaited">): string =>
+  p.awaited.length ? `attend : ${p.awaited.map((x) => x.label).join(", ")}` : "";
+
 /** Whence a state is entered, in words. */
 export function boardSources(s: BoardState): string {
   if (s.sources === null) return "depuis tout état";

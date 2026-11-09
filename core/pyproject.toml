@@ -103,7 +103,7 @@ source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.ses
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings",
-    "debussy.card.store", "debussy.card.service",
+    "debussy.card.store", "debussy.card.service", "debussy.card.media",
     "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.clones",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.account.claude", "debussy.account.service", "debussy.account.quota",
@@ -116,7 +116,7 @@ source_modules = ["debussy_cli", "debussy_gateway", "debussy.build", "debussy.sc
 forbidden_modules = [
     "debussy.session.model", "debussy.session.gates", "debussy.session.store", "debussy.session.runner", "debussy.session._supervise",
     "debussy.session.fake", "debussy.session.service", "debussy.session.views", "debussy.session.trace", "debussy.session.workspace", "debussy.session.tree",
-    "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views",
+    "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views", "debussy.card.media",
     "debussy.instance.scaffold", "debussy.instance.update", "debussy.instance.upkeep", "debussy.instance.service", "debussy.instance.attention", "debussy.instance.product",
     "debussy.account.model", "debussy.account.claude", "debussy.account.service", "debussy.account.quota",
     "debussy.board.model", "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.views",
