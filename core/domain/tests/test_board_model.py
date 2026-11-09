@@ -9,7 +9,7 @@ from debussy.kernel.errors import DomainError, Kind
 FULL = """
 [board]
 name = "Livraison"
-description = "Du cadrage à la livraison."
+description = "Du brouillon à la livraison."
 
 [[artifacts]]
 id = "diff"
@@ -70,7 +70,7 @@ def minimal(extra="", states='[[states]]\nid = "todo"\n'):
 
 def test_a_full_board_is_read_whole():
     d = m.parse(FULL)
-    assert (d.name, d.description, d.start) == ("Livraison", "Du cadrage à la livraison.", "doing")
+    assert (d.name, d.description, d.start) == ("Livraison", "Du brouillon à la livraison.", "doing")
     assert [(s.id, s.label) for s in d.states] == [("todo", "À faire"), ("doing", "En cours"), ("review", "review"), ("done", "done")]
     todo, doing, review, done = d.states
     assert todo.sources is None and doing.sources == ("todo", "review") and d.state("review") is review
@@ -217,5 +217,5 @@ def test_the_master_is_briefed_on_its_board():
     text = m.brief("livraison", m.parse(FULL))
     assert text.startswith("Veille sur la livraison.") and "## Le board « Livraison » (`livraison`)" in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
-    assert "debussy card list --board livraison" in text and "Du cadrage à la livraison." in text
+    assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
     assert m.brief("b", m.parse(minimal())).startswith(m.INSTRUCTIONS)

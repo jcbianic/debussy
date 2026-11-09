@@ -54,7 +54,7 @@ test("the name shown is the instance's, else Debussy, and its initial stands for
   assert.equal(displayName(null), "Debussy");
   assert.equal(displayName(about({ instance: null })), "Debussy");
   assert.equal(displayName(about()), "Démo");
-  assert.equal(instanceInitial(about({ instance: { ...demo, name: " mauricio" } })), "M");
+  assert.equal(instanceInitial(about({ instance: { ...demo, name: " acme" } })), "A");
   assert.equal(instanceInitial(null), "D");
 });
 

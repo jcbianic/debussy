@@ -16,11 +16,11 @@ def session_of(told) -> Caller:
 def family(w):
     """lead (director) -> impl-a, impl-b ; impl-a -> rev. A brief down to each, impl-a answers its mother, impl-b tells its
     sister impl-a, the director tells rev, and impl-b has a message that nobody has read yet."""
-    lead = say(w, "lead", "orchestre", cwd="/w", role="orchestrator", title="Orchestre")
+    lead = say(w, "lead", "pilote", cwd="/w", role="dispatcher", title="Pilote")
     c = session_of(lead)
-    impl_a = say(w, "impl-a", "tranche A", c, cwd="/w", role="implementer", title="Tranche A")
-    impl_b = say(w, "impl-b", "tranche B", c, cwd="/w", role="implementer", title="Tranche B")
-    rev = say(w, "rev", "relis A", session_of(impl_a), cwd="/w", role="reviewer")
+    impl_a = say(w, "impl-a", "partie A", c, cwd="/w", role="writer", title="Partie A")
+    impl_b = say(w, "impl-b", "partie B", c, cwd="/w", role="writer", title="Partie B")
+    rev = say(w, "rev", "relis A", session_of(impl_a), cwd="/w", role="checker")
     say(w, "lead", "A est prête", session_of(impl_a))  # queued: lead's run is live
     say(w, "impl-a", "une soeur parle", session_of(impl_b))
     say(w, "rev", "du Directeur")
@@ -36,7 +36,7 @@ def test_a_mother_with_two_sub_sessions_and_a_grandchild_in_depth_first_order(wo
     assert (by["lead"].owner, by["lead"].owner_name) == ("director", "director")
     assert (by["impl-a"].owner, by["impl-a"].owner_name) == (lead.session, "lead")
     assert (by["rev"].owner, by["rev"].owner_name) == (impl_a.session, "impl-a")
-    assert (by["impl-b"].title, by["impl-b"].role) == ("Tranche B", "implementer") and by["rev"].title == ""
+    assert (by["impl-b"].title, by["impl-b"].role) == ("Partie B", "writer") and by["rev"].title == ""
     assert [r.n for r in by["impl-a"].runs] == [1] and by["impl-a"].runs[0].status == "starting"
 
 
@@ -52,10 +52,10 @@ def test_every_message_told_to_the_tree_is_there_word_for_word_with_its_sender_a
     lead, impl_a, *_ = family(world)
     t = world.sessions.tree("lead")
     said = {m.body: m for m in t.messages}
-    assert list(said) == ["orchestre", "tranche A", "tranche B", "relis A", "A est prête", "une soeur parle", "du Directeur"]  # in order
-    down = said["tranche A"]
+    assert list(said) == ["pilote", "partie A", "partie B", "relis A", "A est prête", "une soeur parle", "du Directeur"]  # in order
+    down = said["partie A"]
     assert (down.sender, down.sender_name, down.sender_run, down.session, down.run) == (lead.session, "lead", 1, impl_a.session, 1)
-    assert said["orchestre"].sender == "director" and said["orchestre"].sender_run is None and said["orchestre"].run == 1
+    assert said["pilote"].sender == "director" and said["pilote"].sender_run is None and said["pilote"].run == 1
     up = said["A est prête"]
     assert (up.sender_name, up.sender_run, up.session, up.run, up.state) == ("impl-a", 1, lead.session, None, "pending")
     sister = said["une soeur parle"]
@@ -168,10 +168,10 @@ def test_annotate_changes_the_title_only_and_logs_it(world):
 
     from debussy.kernel.errors import DomainError
 
-    say(world, "alpha", "x", cwd="/w", role="po", title="avant")
+    say(world, "alpha", "x", cwd="/w", role="muse", title="avant")
     runs_before = world.sessions.get("alpha").runs
     v = world.sessions.annotate("alpha", "  après  ")
-    assert (v.title, v.role, v.name) == ("après", "po", "alpha")
+    assert (v.title, v.role, v.name) == ("après", "muse", "alpha")
     d = world.sessions.get("alpha")
     assert d.session.title == "après" and d.runs == runs_before and len(d.messages) == 1
     assert len(world.agent.launches) == 1  # nothing was woken
@@ -262,13 +262,13 @@ def test_the_brick_makes_the_links_one_per_sub_session_in_the_trees_order(world)
         (lead.session, impl_b.session),
     ]
     first = t.links[0]  # a brief down, an answer up (pending), and the result of impl-a's run, in order of time
-    assert [(x.message, x.run) for x in first.steps] == [(by["tranche A"].id, None), (by["A est prête"].id, None), (None, 1)]
+    assert [(x.message, x.run) for x in first.steps] == [(by["partie A"].id, None), (by["A est prête"].id, None), (None, 1)]
     assert (first.down, first.up, first.results) == (1, 1, 1)
     assert [s.link for s in t.sessions] == [None, 0, 1, 2]
     assert [(m.body, m.link) for m in t.messages] == [
-        ("orchestre", None),  # the Director: outside any link
-        ("tranche A", 0),
-        ("tranche B", 2),
+        ("pilote", None),  # the Director: outside any link
+        ("partie A", 0),
+        ("partie B", 2),
         ("relis A", 1),
         ("A est prête", 0),
         ("une soeur parle", None),  # a sister: outside any link

@@ -42,20 +42,20 @@ def test_a_new_card_has_a_number_and_no_state_and_the_journal_says_who_created_i
 
 
 def test_a_card_on_a_board_is_born_in_its_first_state(world):
-    world.add_board("self", "cadrage", "livree")
+    world.add_board("self", "draft", "shipped")
     c = card(world, board="self")
-    assert (c.board, c.state) == ("self", "cadrage")
-    assert [(e.kind, e.text) for e in world.cards.get(str(c.id)).journal] == [("created", c.title), ("state", "cadrage")]
-    assert card(world, board="self", state="cadrage").state == "cadrage"
-    assert kind_of(lambda: card(world, board="self", state="livree")) == (Kind.INVALID, "STATE")
+    assert (c.board, c.state) == ("self", "draft")
+    assert [(e.kind, e.text) for e in world.cards.get(str(c.id)).journal] == [("created", c.title), ("state", "draft")]
+    assert card(world, board="self", state="draft").state == "draft"
+    assert kind_of(lambda: card(world, board="self", state="shipped")) == (Kind.INVALID, "STATE")
     assert kind_of(lambda: card(world, board="inconnu")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert world.cards.list().total == 2
 
 
 def test_a_card_may_be_created_in_a_state_the_core_does_not_interpret(world):
-    c = card(world, state="cadrage", caller=Caller("session", "id-0001"))
-    assert c.state == "cadrage" and c.requester == "id-0001"
-    assert [(e.kind, e.text, e.actor) for e in world.cards.get(str(c.id)).journal][1] == ("state", "cadrage", "id-0001")
+    c = card(world, state="draft", caller=Caller("session", "id-0001"))
+    assert c.state == "draft" and c.requester == "id-0001"
+    assert [(e.kind, e.text, e.actor) for e in world.cards.get(str(c.id)).journal][1] == ("state", "draft", "id-0001")
 
 
 def test_cards_are_numbered_in_order(world):
@@ -119,14 +119,14 @@ def test_a_card_shows_the_sessions_it_owns_archived_ones_too(world):
 
 
 def test_the_list_is_newest_first_narrowed_and_paged(world):
-    world.add_board("self", "cadrage", "livree")
-    world.add_board("inklyne", "cadrage")
+    world.add_board("self", "draft", "shipped")
+    world.add_board("garden", "draft")
     card(world, "Première", board="self")
-    card(world, "Deuxième", board="inklyne", brief="un tableau")
-    world.cards.set_state(str(card(world, "Troisième", board="self").id), "livree")
+    card(world, "Deuxième", board="garden", brief="un tableau")
+    world.cards.set_state(str(card(world, "Troisième", board="self").id), "shipped")
     assert [c.title for c in world.cards.list().cards] == ["Troisième", "Deuxième", "Première"]
     assert [c.title for c in world.cards.list(board="self").cards] == ["Troisième", "Première"]
-    assert [c.title for c in world.cards.list(state="cadrage").cards] == ["Deuxième", "Première"]
+    assert [c.title for c in world.cards.list(state="draft").cards] == ["Deuxième", "Première"]
     assert [c.title for c in world.cards.list(query="TABLEAU").cards] == ["Deuxième"]  # the brief too, whatever the case
     page = world.cards.list(limit=1, offset=1)
     assert [c.title for c in page.cards] == ["Deuxième"] and page.total == 3
@@ -139,15 +139,15 @@ def test_the_list_is_newest_first_narrowed_and_paged(world):
 
 def test_the_state_becomes_any_word_and_the_journal_says_who_and_when(world):
     c = card(world)
-    moved = world.cards.set_state(str(c.id), "en-revue", Caller("session", "id-0009"))
-    assert moved.state == "en-revue" and moved.updated_at > c.updated_at
+    moved = world.cards.set_state(str(c.id), "on-hold", Caller("session", "id-0009"))
+    assert moved.state == "on-hold" and moved.updated_at > c.updated_at
     last = world.cards.get(str(c.id)).journal[-1]
-    assert (last.kind, last.text, last.actor) == ("state", "en-revue", "id-0009")
+    assert (last.kind, last.text, last.actor) == ("state", "on-hold", "id-0009")
 
 
 def test_the_same_state_again_writes_nothing(world):
-    c = card(world, state="cadrage")
-    world.cards.set_state(str(c.id), "cadrage")
+    c = card(world, state="draft")
+    world.cards.set_state(str(c.id), "draft")
     assert len(world.cards.get(str(c.id)).journal) == 2
 
 
@@ -252,21 +252,21 @@ def test_a_state_is_a_word_and_a_card_must_exist(world):
 
 
 def test_an_archived_card_keeps_its_journal_which_says_who_archived_it_and_why(world):
-    c = card(world, state="cadrage")
+    c = card(world, state="draft")
     a = world.cards.archive(str(c.id), Caller("session", "id-0007"), reason="  en double  ")
-    assert (a.id, a.title, a.state, a.archived_at) == (c.id, c.title, "cadrage", a.updated_at) and a.archived_at
+    assert (a.id, a.title, a.state, a.archived_at) == (c.id, c.title, "draft", a.updated_at) and a.archived_at
     d = world.cards.get(str(c.id))
     assert d.card.archived_at == a.archived_at
     assert [(e.kind, e.actor, e.text) for e in d.journal] == [
         ("created", "director", c.title),
-        ("state", "director", "cadrage"),
+        ("state", "director", "draft"),
         ("archived", "id-0007", "en double"),
     ]
     assert card(world).id == 2  # a number is never given twice
 
 
 def test_an_archived_card_leaves_the_default_lists_and_its_board(world):
-    world.add_board("self", "cadrage")
+    world.add_board("self", "draft")
     kept, gone = card(world, "Gardée", board="self"), card(world, "Rangée", board="self")
     world.cards.archive(str(gone.id))
     listing = world.cards.list()
@@ -286,11 +286,11 @@ def test_archiving_is_idempotent_and_keeps_the_first_archiving(world):
 
 
 def test_an_archived_card_no_longer_changes_state(world):
-    c = str(card(world, state="cadrage").id)
+    c = str(card(world, state="draft").id)
     world.cards.archive(c)
-    assert kind_of(lambda: world.cards.set_state(c, "livree")) == (Kind.REFUSED, "ARCHIVED")
-    assert kind_of(lambda: world.cards.set_state(c, "cadrage")) == (Kind.REFUSED, "ARCHIVED")  # the same word too: nothing moves
-    assert world.cards.get(c).card.state == "cadrage" and len(world.cards.get(c).journal) == 3
+    assert kind_of(lambda: world.cards.set_state(c, "shipped")) == (Kind.REFUSED, "ARCHIVED")
+    assert kind_of(lambda: world.cards.set_state(c, "draft")) == (Kind.REFUSED, "ARCHIVED")  # the same word too: nothing moves
+    assert world.cards.get(c).card.state == "draft" and len(world.cards.get(c).journal) == 3
 
 
 def test_a_card_that_owns_sessions_is_archived_and_still_shows_them(world):

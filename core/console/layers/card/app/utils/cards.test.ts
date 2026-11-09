@@ -11,7 +11,7 @@ test("a card is seen in its board, and among the cards when it has none", () => 
 
 test("a journal line says what happened", () => {
   assert.equal(cardEntryText({ id: 1, at: "", actor: "director", kind: "created", text: "Le tableau" }), "a créé la carte « Le tableau »");
-  assert.equal(cardEntryText({ id: 2, at: "", actor: "director", kind: "state", text: "en-revue" }), "a passé l'état à en-revue");
+  assert.equal(cardEntryText({ id: 2, at: "", actor: "director", kind: "state", text: "on-hold" }), "a passé l'état à on-hold");
   assert.equal(cardEntryText({ id: 3, at: "", actor: "director", kind: "archived", text: "" }), "a archivé la carte");
   assert.equal(cardEntryText({ id: 4, at: "", actor: "director", kind: "archived", text: "en double" }), "a archivé la carte : en double");
   assert.equal(cardEntryText({ id: 5, at: "", actor: "director", kind: "unarchived", text: "" }), "a désarchivé la carte");
