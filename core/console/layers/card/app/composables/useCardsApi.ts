@@ -14,6 +14,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   create: (body: Schemas["NewCard"]) => gateway<CardView>("/api/cards", { method: "POST", body }),
   /** The state becomes `to`, a word; the journal says who and when. */
   setState: (id: string, to: string) => gateway<CardView>(`${at(id)}/state`, { method: "POST", body: { to } }),
+  /** The card's type becomes `to`, if its board admits it from where the card is; otherwise the gateway says why (409). */
+  setType: (id: string, to: string) => gateway<CardView>(`${at(id)}/type`, { method: "POST", body: { to } }),
   /** Out of the lists and off its board, kept with its journal, which says who archived it and why. */
   archive: (id: string, reason = "") => gateway<CardView>(`${at(id)}/archive`, { method: "POST", body: { reason } }),
   /** Back in the lists and on its board, at its state; the journal says who brought it back and why. */

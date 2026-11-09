@@ -11,15 +11,15 @@ const move = (state: string, why = ""): BoardMove => ({ state, label: LABELS[sta
 const quiet: BoardActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 };
 const placed = (id: number, at: string, moves: BoardMove[], awaited: BoardPlaced["awaited"] = [], activity: Partial<BoardActivity> = {}): BoardPlaced => ({
   card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "" },
-  activity: { ...quiet, ...activity }, moves, awaited,
+  activity: { ...quiet, ...activity }, moves, awaited, outcome: "",
 });
 const COLUMNS: BoardColumn[] = [
   { id: "todo", label: "À faire", count: 1, states: [
-    { state: "todo", label: "À faire", start: true, cards: [placed(1, "todo", [move("doing"), move("review", "pas depuis todo")])] },
+    { state: "todo", label: "À faire", start: true, fold: false, cards: [placed(1, "todo", [move("doing"), move("review", "pas depuis todo")])] },
   ] },
   { id: "work", label: "Travail", count: 1, states: [
-    { state: "doing", label: "En cours", start: false, cards: [placed(2, "doing", [move("todo"), move("review")])] },
-    { state: "review", label: "En revue", start: false, cards: [] },
+    { state: "doing", label: "En cours", start: false, fold: false, cards: [placed(2, "doing", [move("todo"), move("review")])] },
+    { state: "review", label: "En revue", start: false, fold: false, cards: [] },
   ] },
 ];
 const props = (more = {}) => ({ columns: COLUMNS, strays: [], busy: false, ...more });
@@ -74,7 +74,7 @@ test("cards at a state the board does not declare are set apart, with their stat
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], by: "director", options: [{ id: "ok", label: "Validé", green: true, note: false }] };
   const columns: BoardColumn[] = [{ id: "review", label: "En revue", count: 2, states: [
-    { state: "review", label: "En revue", start: true, cards: [placed(1, "review", [], [validation], { word: "awaits" }), placed(2, "review", [])] },
+    { state: "review", label: "En revue", start: true, fold: false, cards: [placed(1, "review", [], [validation], { word: "awaits" }), placed(2, "review", [])] },
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
   assert.deepEqual(findAll("[data-test=board-card-message]").map(text), ["attend : Validation"]);
@@ -97,7 +97,17 @@ test("the cards are folded to a line when the page says so, all at once or one b
   assert.deepEqual(await lines({ folded: { 1: true } }), [true, false]);
   const { find, emitted } = await mount(Columns, props());
   (find("[aria-expanded=true]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.fold, [[1]]);
+  assert.deepEqual(emitted.fold, [[1, true]]);
+});
+
+test("a state its board folds shows its cards folded by default, which the reader may still unfold one by one", async () => {
+  const columns: BoardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, fold: true }, COLUMNS[1]!.states[1]!] }];
+  const lines = async (more = {}) => (await mount(Columns, props({ columns, ...more }))).findAll("[data-test=board-card]").map((c) => c.hasAttribute("data-folded"));
+  assert.deepEqual(await lines(), [true]);
+  assert.deepEqual(await lines({ folded: { 2: false } }), [false]);
+  const { find, emitted } = await mount(Columns, props({ columns }));
+  (find("[aria-expanded=false]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.fold, [[2, false]]);
 });
 
 test("the way to create a card is offered at the start state only", async () => {

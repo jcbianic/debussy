@@ -283,6 +283,13 @@ def test_a_board_shows_its_end_states_and_how_it_weighs_its_cards_activity(world
     assert (world.define("b", TWO).activity.first, world.boards.get("b").board.activity.late) == ("awaits", 0)
 
 
+def test_a_board_says_which_states_show_their_cards_folded_by_default(world):
+    b = world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\nfold = true\n')
+    assert [(s.id, s.end, s.fold) for s in b.states] == [("a", "", False), ("z", "success", True)]
+    on = world.cards.on_board("fin")
+    assert [(s.state, s.fold) for c in on.columns for s in c.states] == [("a", False), ("z", True)]
+
+
 def test_a_boards_rules_carry_its_end_states_and_how_it_weighs_its_cards_activity(world):
     world.define(
         "fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\n[activity]\nfirst = "failed"\nlate = 30\n'

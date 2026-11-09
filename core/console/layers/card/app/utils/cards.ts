@@ -109,6 +109,12 @@ export function cardJournalQuery(scope: CardJournalScope, who: CardJournalWho, l
   return q;
 }
 
+/** A type in the card's menu: its label, and its board's reason when it refuses it. */
+export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.refused ? `${t.label} — ${t.refused}` : t.label);
+
+/** Where a card stands, in words: finished and how, or in progress. */
+export const cardOutcomeText = (o: string): string => (o === "success" ? "finie, réussie" : o === "failure" ? "finie, échouée" : "en cours");
+
 /** A line in words, after who wrote it: « a passé la carte à Construction ». */
 export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<CardLine, "state_label" | "label">>): string {
   if (l.kind === "created") return `a créé la carte « ${l.text} »`;
@@ -119,12 +125,14 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
   if (l.kind === "reply") return `a répondu : ${l.text}`;
   if (l.kind === "progress") return `a dit où en est la carte : ${l.text}`;
   if (l.kind === "state") return `a passé la carte à ${l.state_label || l.text}`;
+  if (l.kind === "type") return `a changé le type de la carte : ${l.text}`;
   return `${l.label || l.kind} : ${l.text}`;   // a kind its card type declares, as it names it
 }
 
 const LINE_ICONS: Record<CardLine["kind"], string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
   archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
+  type: "i-lucide-shapes",
 };
 /** A line's icon, by its kind. */
 export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";

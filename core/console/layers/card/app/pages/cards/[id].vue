@@ -6,7 +6,7 @@ definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { l
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { data, error, busy, failure, setState, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write, journal, tab, setTab, focus, setFocus, texts } = page;
+const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, telling, message, tell, writing, line, write, journal, tab, setTab, focus, setFocus, texts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -38,7 +38,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     <template #rail>
       <CardRail
         v-model:message="message" v-model:line="line" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value"
-        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @archive="archive" @unarchive="unarchive" @tell="tell" @write="write"
+        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @tell="tell" @write="write"
       />
     </template>
   </AppPage>

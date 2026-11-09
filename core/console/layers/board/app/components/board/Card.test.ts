@@ -17,6 +17,7 @@ const placed = (activity: Partial<BoardActivity> = {}, more: Partial<BoardPlaced
   activity: { ...quiet, ...activity },
   moves: [{ state: "build", label: "Construction", refused: "il faut une décision verte" }, { state: "closed", label: "Fermée", refused: "" }],
   awaited: [],
+  outcome: "",
   ...more,
 });
 const props = (p: BoardPlaced, more = {}) => ({ placed: p, state: "Cadrage", now: NOW, busy: false, folded: false, ...more });

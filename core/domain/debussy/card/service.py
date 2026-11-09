@@ -11,6 +11,8 @@ its verbs:
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
   set_state(key, to, caller)    the card's state becomes `to` (a word its board admits), and the journal says so; the same word again
                                 changes nothing; refused on an archived card
+  set_type(key, to, caller)     the card's type becomes `to`, one its board declares whose path holds the card's state (framing chooses
+                                it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its agents stay its own
   unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
@@ -50,6 +52,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import (
@@ -155,6 +158,25 @@ class Cards:
                 self._store.write(Entry(c.id, at, caller, "state", state, state=state))
             return self._view(self._need(key))
 
+    def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
+        """The card's type becomes `to`: one its board declares whose path holds the card's state, any for a card off its type (its
+        board's rules, `retype`). What it carries already stays (never rewritten); its new type says what may be added. Told to its
+        orchestrator, unless it changed it itself."""
+        to = checked_state(to)
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            if not c.board:
+                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'a pas de type")
+            if (c.type or self._boards.rules(c.board).cards.type().id) == to:
+                return self._view(c)
+            t = self._boards.rules(c.board).cards.retype(self._facts(c, self._store.journal(c.id)), to)
+            at = self._clock()
+            self._store.set_type(c.id, t.id, at)
+            self._store.write(Entry(c.id, at, caller, "type", t.id, state=c.state))
+            c = self._need(key)
+        self._tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
+        return self._view(c)
+
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
         Idempotent: the first archiving stays. Nothing is stopped: its agents and their sessions stay its own."""
@@ -178,24 +200,37 @@ class Cards:
             return self._view(self._need(key))
 
     def deposit(self, key: str, type: str, file: Path, caller: Caller = DIRECTOR) -> ArtifactView:
-        """`file` deposited on the card as an artifact of `type`, which its board declares: copied into the media (with the lock
-        released), then written in the journal. A deposit replaces nothing; the last of a type dates it. A questionnaire is read and
-        checked first: its questions go into its line."""
+        """One file deposited: a version of its type (see `deposit_set`)."""
+        return self.deposit_set(key, type, [file], caller)[0]
+
+    def deposit_set(self, key: str, type: str, files: Sequence[Path], caller: Caller = DIRECTOR) -> list[ArtifactView]:
+        """`files` deposited together on the card as artifacts of `type`, which its board declares: one version of that type. Each is
+        copied into the media (with the lock released), then all are written in the journal, or none. A deposit replaces nothing; the
+        last version of a type is the one the card shows. A questionnaire is read and checked first: its questions go into its line."""
+        if not files:
+            raise invalid("FILE", "aucun fichier à déposer")
         with self._lock:
             c = self._live(key)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = self._boards.rules(c.board).cards.artifact(Facts(type=c.type), type)
-        questions = d.questionnaire(_text(file)) if a.form == "questionnaire" else ()
-        name = self._media.keep(c.id, file)
+        asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
+        names: list[str] = []
         try:
+            for f in files:
+                names.append(self._media.keep(c.id, f))
+            token = uuid4().hex[:8]
             with self._lock, self._store.transaction():
                 c = self._live(key)
-                e = self._store.write(j.deposit(c.id, self._clock(), caller, file.name, Deposit(a.id, name, questions), c.state))
+                lines = [
+                    self._store.write(j.deposit(c.id, self._clock(), caller, f.name, Deposit(a.id, n, q, token), c.state))
+                    for f, n, q in zip(files, names, asked, strict=True)
+                ]
         except BaseException:
-            self._media.drop(c.id, name)
+            for n in names:
+                self._media.drop(c.id, n)
             raise
-        return j.artifacts([e], Words(types=(a,)), self._names([caller]))[0]
+        return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision taken on the card, if its board's rules allow it, written in the journal; then told to its orchestrator, unless it
@@ -322,6 +357,9 @@ class Cards:
             sessions=sessions,
             orchestrator=orchestrator,
             type=t,
+            outcome=rules.cards.outcome(c.state) if rules else "",
+            stray=cycle_rules is not None and not cycle_rules.on_path(facts),
+            retypes=cycle_rules.retypes(facts) if cycle_rules else [],
             writable=cycle_rules.writable(facts, "director") if cycle_rules else [],
             artifacts=j.artifacts(journal, w, names),
             decisions=j.decisions(journal, names),
@@ -375,7 +413,8 @@ class Cards:
     def on_board(self, board: str) -> CardsOnBoard:
         """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
-        (`awaited`); those at a state the board does not declare are `strays`. Its board's rules are asked once (`Boards.rules`), from
+        (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
+        are `strays`, which the board's master puts back. Its board's rules are asked once (`Boards.rules`), from
         the ledger alone: the console polls it."""
         rules = self._boards.rules(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity = self._boards.capacity(board)
@@ -412,23 +451,28 @@ class Cards:
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
+                outcome=rules.cards.outcome(c.state),
             )
             for c in found
         }
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
-            at.setdefault(c.state, []).append(placed[c.id])
+            if rules.cards.on_path(facts[c.id]):
+                at.setdefault(c.state, []).append(placed[c.id])
         states = {s.id: s for s in rules.cards.states}
         columns = [
             CardColumn(
                 id=col.id,
                 label=col.label,
-                states=[CardsAtState(state=s, label=states[s].label, start=states[s].start, cards=at.get(s, [])) for s in col.states],
+                states=[
+                    CardsAtState(state=s, label=states[s].label, start=states[s].start, fold=states[s].fold, cards=at.get(s, []))
+                    for s in col.states
+                ],
                 count=sum(len(at.get(s, [])) for s in col.states),
             )
             for col in rules.columns
         ]
-        strays = [placed[c.id] for c in found if c.state not in states]
+        strays = [placed[c.id] for c in found if not rules.cards.on_path(facts[c.id])]
         shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue))
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown)
 

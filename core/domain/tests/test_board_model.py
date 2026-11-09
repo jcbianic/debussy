@@ -265,6 +265,7 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ('[[states]]\nid = "a"\n', "board : une table est attendue"),
         ('[board]\nname = ""\n[[states]]\nid = "a"\n', "board.name : un texte non vide"),
         ('[board]\nname = "B"\nemoji = "x"\n[[states]]\nid = "a"\n', "board.emoji : clé inconnue"),
+        ('[board]\nname = "B"\n[[states]]\nid = "a"\nfold = "oui"\n', "states[0].fold : true ou false"),
         ('[board]\nname = "B"\nicon = "fusée"\n[[states]]\nid = "a"\n', "board.icon : une icône parmi kanban, rocket, "),
         ('[board]\nname = "B"\nicon = ""\n[[states]]\nid = "a"\n', "board.icon : une icône parmi"),
         ('[board]\nname = "B"\ncolor = "fuchsia"\n[[states]]\nid = "a"\n', "board.color : une couleur parmi red, orange, "),

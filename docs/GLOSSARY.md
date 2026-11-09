@@ -274,8 +274,8 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 A file deposited on a card, of a type its card type declares (`[[types.artifacts]]`), copied where Debussy keeps its state
 (`<runtime>/media/cards/<id>/`) and written in the journal. A deposit replaces nothing: several files of a type are several
 deposits, and the last one dates the type. A type may be filed under a **category** (`group`), which only the console reads, and
-has a **form**: a file shown as it is, or a **questionnaire**. A **version** of a type is its deposits since the last decision taken
-on it (ADR 0025). French: *artefact*.
+has a **form**: a file shown as it is, or a **questionnaire**. A **version** of a type is one deposit (one call, one or several files);
+a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
 
 **Questionnaire**:
@@ -415,6 +415,10 @@ _Avoid_: Target, transition
 A state its board marks as the end of a card's work, and how it ends: a success or a failure (its **outcome**). A card there is done,
 whatever its sessions do. A board has none, one or several, for its cards and for its lanes. French: *état de fin*.
 _Avoid_: Terminal, final
+
+**Folded state**:
+A state its board marks `fold = true`: the console shows its cards folded to a line by default. The reader may unfold one card; the
+board does not tie it to the end states. French: *état replié*.
 
 **Stray**:
 A card at a state off its type's path, or that its board does not declare (or at none), after its board was edited or its type

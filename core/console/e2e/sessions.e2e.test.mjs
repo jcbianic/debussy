@@ -1019,6 +1019,44 @@ test("a board's file is read when its configuration is shown, and again when the
   await page.locator("[data-test=board-file-status]").waitFor({ state: "detached" });
 });
 
+test("a board with two card types: a card is put on it of the type chosen, and framing changes its type from its page", async () => {
+  writeFileSync(join(instance, "boards", "deux.toml"), '[board]\nname = "Deux types"\n[[states]]\nid = "todo"\nlabel = "À faire"\n'
+    + '[[states]]\nid = "conception"\nlabel = "Conception"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n'
+    + '[[types]]\nid = "rapide"\nlabel = "Rapide"\nstates = ["todo", "done"]\n'
+    + '[[types]]\nid = "conception"\nlabel = "Avec conception"\nstates = ["todo", "conception", "done"]\n');
+  await page.goto(`${BASE}/instance/boards`);
+  await page.locator("[data-test=board-row]", { hasText: "deux" }).waitFor();
+  await page.goto(`${BASE}/boards/deux`);
+  await page.click("[data-test=board-new-card]");
+  await page.fill("[data-test=board-new-card-title]", "Une carte à concevoir");
+  await page.selectOption("[data-test=board-new-card-type]", "conception");
+  await page.click("button:has-text('Poser')");
+  await page.locator("[data-test=board-state-todo] [data-test=board-card] a", { hasText: "Une carte à concevoir" }).click();
+  await page.locator("[data-test=card-facts]", { hasText: "Avec conception" }).waitFor();
+  await page.selectOption("[data-test=card-retype]", "rapide");
+  await page.click("[data-test=card-retype-submit]");
+  await page.locator("[data-test=card-facts]", { hasText: "Rapide" }).waitFor();
+  await page.locator("[data-test=card-journal] li", { hasText: "a changé le type de la carte : rapide" }).waitFor();
+  await page.selectOption("[data-test=card-move]", "done");
+  await page.click("[data-test=card-state-submit]");
+  await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
+});
+
+test("a board without a card type takes no card: it asks its master for one", async () => {
+  writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
+  await page.goto(`${BASE}/instance/boards`);
+  await page.locator("[data-test=board-row]", { hasText: "nu" }).waitFor();
+  await page.goto(`${BASE}/boards/nu`);
+  await page.locator("[data-test=board-no-type]").waitFor();
+  assert.equal(await page.locator("[data-test=board-new-card]").count(), 0);
+  await page.click("[data-test=board-new-type]");
+  await page.fill("[data-test=board-new-type-id]", "carte");
+  await page.fill("[data-test=board-new-type-brief]", "De todo à todo.");
+  await page.click("button:has-text('Demander au master')");
+  await page.waitForURL("**/sessions/**");
+  await said("De todo à todo.").first().waitFor();
+});
+
 test("an unknown board says so, on its cards and on its configuration", async () => {
   await page.goto(`${BASE}/boards/absent`);
   await page.getByText("Board introuvable : absent").waitFor();

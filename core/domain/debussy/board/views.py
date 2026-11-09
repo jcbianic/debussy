@@ -77,6 +77,7 @@ class StateView(View):
     sources: list[str] | None = None  # `from`: the states a card may come from; None: any
     when: str = ""  # what it takes to enter, in words; empty: nothing
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
+    fold: bool = False  # the console shows its cards folded to a line by default
 
     @classmethod
     def of(cls, s: d.State, x: d.Cycle) -> StateView:
@@ -87,6 +88,7 @@ class StateView(View):
             sources=list(s.sources) if s.sources is not None else None,
             when=" et ".join(x.describe(c) for c in s.when),
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
+            fold=s.fold,
         )
 
 

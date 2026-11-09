@@ -15,6 +15,7 @@ GET    /cards/board/{board}/issues?group=       the issues of one of its groups,
                                                  each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
+POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
@@ -108,6 +109,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/state", response_model=CardView)
     def set_card_state(id: str, body: To) -> CardView:
         return bricks().cards.set_state(id, body.to, DIRECTOR)
+
+    @r.post("/{id}/type", response_model=CardView)
+    def set_card_type(id: str, body: To) -> CardView:
+        return bricks().cards.set_type(id, body.to, DIRECTOR)
 
     @r.post("/{id}/archive", response_model=CardView)
     def archive_card(id: str, body: CardWhy | None = None) -> CardView:

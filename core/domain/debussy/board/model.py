@@ -27,6 +27,7 @@ whose grammar is this module's:
     [[states]]
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
+    fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -185,6 +186,7 @@ class State:
     sources: tuple[str, ...] | None = None  # `from`: the states a card may come from; None: any
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
     end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
+    fold: bool = False  # the console shows its cards folded to a line by default
 
 
 @dataclass(frozen=True)
@@ -629,6 +631,7 @@ id = "done"
 label = "Fait"
 from = ["doing"]
 end = "success"  # un état de fin : une carte qui y est a fini, réussie
+fold = true  # ses cartes s'affichent repliées sur une ligne par défaut (le lecteur peut en déplier une)
 
 # Les types de carte : ce qu'une carte porte et son chemin parmi les états (sans `states` : tous). Le premier est
 # celui d'une carte qui n'en nomme pas ; le cadrage peut changer le type d'une carte. Sans type, le board ne prend aucune carte.
@@ -764,7 +767,7 @@ class _Reader:
         return JournalKind(id, self.label(k.get("label"), id, f"{at}.label"), by)
 
     def state(self, s: dict[str, Any], at: str) -> State:
-        self.keys(s, at, {"id", "label", "from", "when", "start", "end"})
+        self.keys(s, at, {"id", "label", "from", "when", "start", "end", "fold"})
         id = s["id"]
         sources = None
         if "from" in s:
@@ -773,7 +776,7 @@ class _Reader:
         end = s.get("end", "")
         if "end" in s and end not in OUTCOMES:
             raise self.bad(f"{at}.end", f'comment une carte y finit : "success" ou "failure", pas {end!r}')
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end))
+        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at))
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
         """A condition, or a list of them (all of them)."""
@@ -987,6 +990,7 @@ def _described(id: str, d: Definition) -> list[str]:
     for s in d.cards.states:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
         line += {"success": " (une carte y a fini, réussie)", "failure": " (une carte y a fini, échouée)"}.get(s.end, "")
+        line += " (ses cartes s'affichent repliées)" if s.fold else ""
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:
