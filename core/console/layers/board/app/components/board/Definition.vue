@@ -35,7 +35,7 @@ defineEmits<{ save: []; reset: [] }>();
                               from = { état = ["…"] }   (remplace celui du board, pour ses cartes)
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
-[[types.journal]]             id, label, by = "director" ou "session"
+[[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
 [types.orchestrator]          model, instructions         (la session donnée à chacune de ses cartes)
 [master]                      model, instructions         (la session qui veille sur le board)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
