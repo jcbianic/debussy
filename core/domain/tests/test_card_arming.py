@@ -1,0 +1,160 @@
+"""`Cards` armed from an issue of one of their board's groups (ADR 0029): the issues a group offers, each with the card armed from it,
+and the card an issue arms. GitHub is played by the world (`world.on_github`). Through the interface, on an in-memory ledger shared
+with `Sessions` and `Boards`."""
+
+import pytest
+from pydantic import ValidationError
+
+from debussy import card as card_brick
+from debussy.board import ORCHESTRATOR_ROLE, GroupIssues, Issue
+from debussy.card import Arm, NewCard
+from debussy.card.store import CardStore
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.sqlite import Ledger
+from debussy.kernel.text import TITLE_MAX
+from debussy.schema import MIGRATIONS, open_ledger
+
+PRODUIT = """
+[board]
+name = "Produit"
+
+[[types]]
+id = "idea"
+label = "Idée"
+
+[types.orchestrator]
+instructions = "Fais avancer la carte."
+
+[[types]]
+id = "fix"
+label = "Correction"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+"""
+
+TABLEAU = Issue(12, "Le tableau", "https://github.com/acme/produit/issues/12", "Une page qui liste les cartes.", "open", ("octocat",))
+AUTRE = Issue(7, "Une autre", "https://github.com/acme/produit/issues/7")
+
+
+@pytest.fixture
+def armed(world):
+    world.define("p", PRODUIT)
+    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer"))  # open issues assigned to @me
+    world.boards.group("p", GroupIssues(id="v5", assignee="", milestone="v5"))
+    world.on_github["acme/produit"] = [TABLEAU, AUTRE]
+    return world
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value
+
+
+def test_a_group_offers_its_issues_each_with_the_card_armed_from_it(armed):
+    found = armed.cards.armable("p")
+    assert (found.board, found.repository, found.group.id, found.group.criteria) == (
+        "p",
+        "acme/produit",
+        "backlog",
+        "ouvertes · assignées à vous (@me)",
+    )
+    assert [(x.issue.ref, x.issue.title, x.card) for x in found.issues] == [
+        ("acme/produit#12", "Le tableau", None),
+        ("acme/produit#7", "Une autre", None),
+    ]
+    armed.cards.arm(Arm(board="p", issue=12))
+    assert [(x.issue.number, x.card) for x in armed.cards.armable("p").issues] == [(12, 1), (7, None)]
+    assert armed.cards.armable("p", "v5").group.milestone == "v5" and armed.github_asked[-1][1].id == "v5"
+    assert armed.lock_free()
+
+
+def test_an_issue_arms_a_card_on_its_board_with_its_title_and_text_and_the_card_keeps_it(armed):
+    c = armed.cards.arm(Arm(board="p", group="backlog", issue=12))
+    assert (c.id, c.board, c.state, c.type, c.title, c.brief) == (1, "p", "framing", "idea", "Le tableau", "Une page qui liste les cartes.")
+    assert (c.issue, c.issue_url, c.requester) == ("acme/produit#12", "https://github.com/acme/produit/issues/12", "director")
+    d = armed.cards.get("1")
+    assert d.card.issue == "acme/produit#12" and [(e.kind, e.text) for e in d.journal] == [("created", "Le tableau"), ("state", "framing")]
+    assert armed.cards.list(board="p").cards[0].issue == "acme/produit#12"
+    assert armed.cards.on_board("p").columns[0].states[0].cards[0].card.issue_url.endswith("/issues/12")
+    fix = armed.cards.arm(Arm(board="p", issue=7, type="fix"), Caller("session", "id-0001"))
+    assert (fix.type, fix.brief, fix.requester) == ("fix", "", "id-0001")
+
+
+def test_a_card_not_armed_keeps_no_issue(armed):
+    c = armed.cards.create(NewCard(title="À la main", board="p"))
+    assert (c.issue, c.issue_url) == ("", "")
+
+
+def test_a_long_title_is_cut_to_one_line_and_an_empty_one_is_the_issues_reference(armed):
+    armed.on_github["acme/produit"] = [Issue(3, "Un titre\nsur deux lignes " + "x" * 200), Issue(4, "")]
+    long = armed.cards.arm(Arm(board="p", issue=3)).title
+    assert long.startswith("Un titre sur deux lignes x") and long.endswith("x…") and len(long) == TITLE_MAX
+    assert armed.cards.arm(Arm(board="p", issue=4)).title == "acme/produit#4"
+
+
+def test_an_issue_arms_one_card_not_archived_at_most(armed):
+    armed.cards.arm(Arm(board="p", issue=12))
+    e = refusal(lambda: armed.cards.arm(Arm(board="p", group="v5", issue=12)))  # from another group, the same issue
+    assert (e.kind, e.code, e.why) == (Kind.REFUSED, "ARMED", "l'issue acme/produit#12 a déjà sa carte : 1")
+    armed.cards.archive("1", DIRECTOR, "en double")
+    assert armed.cards.armable("p").issues[0].card is None  # its card archived: it may be armed again
+    assert armed.cards.arm(Arm(board="p", issue=12)).id == 2
+
+
+def test_an_issue_the_group_does_not_offer_now_is_refused(armed):
+    e = refusal(lambda: armed.cards.arm(Arm(board="p", issue=99)))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_IN_GROUP")
+    assert (
+        e.why
+        == "l'issue #99 de acme/produit n'est pas dans le groupe « À cadrer » (ouvertes · assignées à vous (@me)) : fermée, réassignée ?"
+    )
+    assert armed.cards.list().total == 0
+
+
+def test_arming_is_refused_on_a_board_without_that_group_unknown_or_when_github_refuses(armed):
+    armed.add_board("bare", "todo")
+    assert refusal(lambda: armed.cards.arm(Arm(board="bare", issue=12))).code == "GROUP"
+    assert refusal(lambda: armed.cards.arm(Arm(board="p", group="nope", issue=12))).code == "GROUP"
+    assert refusal(lambda: armed.cards.armable("p", "nope")).kind == Kind.INVALID
+    assert (refusal(lambda: armed.cards.arm(Arm(board="zz", issue=12))).kind, refusal(lambda: armed.cards.armable("zz")).code) == (
+        Kind.NOT_FOUND,
+        "UNKNOWN",
+    )
+    assert refusal(lambda: armed.cards.arm(Arm(board="Pas un id", issue=12))).code == "ID"
+    assert refusal(lambda: armed.cards.arm(Arm(board="p", issue=12, type="nope"))).code == "TYPE"
+    armed.github_down = "gh auth login"
+    assert refusal(lambda: armed.cards.arm(Arm(board="p", issue=12))).code == "GITHUB"
+    assert armed.cards.list().total == 0
+
+
+def test_an_arming_request_names_a_board_and_an_issue_number():
+    with pytest.raises(ValidationError):
+        Arm(board="", issue=12)
+    with pytest.raises(ValidationError):
+        Arm(board="p", issue=0)
+
+
+def test_the_orchestrator_of_an_armed_card_is_told_the_issue_it_comes_from(armed):
+    armed.cards.arm(Arm(board="p", issue=12))
+    o = armed.cards.get("1").orchestrator
+    assert o is not None and o.role == ORCHESTRATOR_ROLE
+    first = armed.sessions.get(o.name).messages[0].body
+    assert "## Ta carte : 1 « Le tableau »\nUne page qui liste les cartes.\n\nElle est armée depuis l'issue acme/produit#12" in first
+    assert "(https://github.com/acme/produit/issues/12) : `gh issue view 12 --repo acme/produit`." in first
+    armed.cards.create(NewCard(title="À la main", board="p"))
+    assert "armée depuis" not in armed.sessions.get("card-2").messages[0].body
+
+
+def test_the_migration_that_brings_the_issue_keeps_every_card_armed_from_none(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V5)])
+    old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Ancienne', 't', 't', 'director')")
+    del old
+    [c] = CardStore(open_ledger(path)).listed()
+    assert (c.title, c.issue) == ("Ancienne", "")

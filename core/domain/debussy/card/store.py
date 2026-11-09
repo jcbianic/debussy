@@ -68,6 +68,12 @@ SCHEMA_V6 = """
     CREATE INDEX card_journal_state ON card_journal(state, id);
 """
 
+# The issue a card was armed from (`owner/name#12`), fixed at creation; empty for any other. What finds the card an issue armed.
+SCHEMA_V7 = """
+    ALTER TABLE cards ADD COLUMN issue TEXT NOT NULL DEFAULT '';
+    CREATE INDEX cards_issue ON cards(issue) WHERE issue != '';
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -103,9 +109,21 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (c.title, c.brief, c.board, c.state, c.state_at, c.created_at, c.updated_at, c.requester.kind, c.requester.ref, c.type),
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                c.title,
+                c.brief,
+                c.board,
+                c.state,
+                c.state_at,
+                c.created_at,
+                c.updated_at,
+                c.requester.kind,
+                c.requester.ref,
+                c.type,
+                c.issue,
+            ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
 
@@ -129,6 +147,17 @@ class CardStore:
     def counted(self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False) -> int:
         where, args = _where(board, state, query, archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])
+
+    def armed(self, issues: Iterable[str]) -> dict[str, int]:
+        """The cards not archived armed from these issues: an issue's reference -> its card (the first, if ever there were two)."""
+        refs = list(issues)
+        found: dict[str, int] = {}
+        if refs:
+            marks = ",".join("?" * len(refs))
+            sql = f"SELECT issue, id FROM cards WHERE archived_at IS NULL AND issue IN ({marks}) ORDER BY id"
+            for r in self._db.execute(sql, refs):
+                found.setdefault(r["issue"], r["id"])
+        return found
 
     def write(self, e: Entry) -> Entry:
         cur = self._db.execute(
@@ -220,4 +249,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         requester=Caller(r["requester_kind"], r["requester_ref"]),
         archived_at=r["archived_at"],
         type=r["type"],
+        issue=r["issue"],
     )

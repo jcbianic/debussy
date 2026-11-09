@@ -7,6 +7,8 @@ another brick, an extension):
 
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
+    cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
+    cards.arm(Arm(board="self", group="backlog", issue=12), caller)    # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
@@ -24,7 +26,7 @@ another brick, an extension):
     wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V6                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V7                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
 folded from it, pure), store.py (its tables), media.py (its artifacts' files), service.py (`Cards`), views.py
@@ -36,10 +38,13 @@ from debussy.agent import Agents
 from debussy.board import Boards
 from debussy.card.model import ACTIVITIES, ENTRY_KINDS, commands_on_board
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
 from debussy.card.views import (
     Answer,
     Answered,
+    Arm,
+    ArmableIssue,
+    ArmableIssues,
     ArtifactFile,
     ArtifactView,
     CardActivity,
@@ -80,8 +85,12 @@ __all__ = [
     "SCHEMA_V4",
     "SCHEMA_V5",
     "SCHEMA_V6",
+    "SCHEMA_V7",
     "Answer",
     "Answered",
+    "Arm",
+    "ArmableIssue",
+    "ArmableIssues",
     "ArtifactFile",
     "ArtifactView",
     "CardActivity",

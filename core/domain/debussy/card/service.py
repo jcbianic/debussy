@@ -3,6 +3,9 @@ its verbs:
 
   create(req, caller)           a new card: its title, brief, board and first state; the journal's first line says who created it;
                                 its board's orchestrator started for it, if the board gives one
+  arm(req, caller)              a new card armed from an issue of one of its board's groups: its title and text the issue's, which
+                                it keeps; an issue arms one card not archived at most
+  armable(board, group)         the issues of one of a board's groups, read on GitHub now, each with the card armed from it
   get(key)                      a card, archived or not: its journal, its agents' sessions and its orchestrator's, its artifacts and
                                 decisions, and on a board the states it may be moved to and the decisions it awaits
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
@@ -40,6 +43,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from debussy.agent import Agents, AgentTell, AgentView, Birth
@@ -65,6 +69,9 @@ from debussy.card.store import CardStore
 from debussy.card.views import (
     Answer,
     Answered,
+    Arm,
+    ArmableIssue,
+    ArmableIssues,
     ArtifactFile,
     ArtifactView,
     CardActivity,
@@ -88,7 +95,7 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, checked_title
+from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
@@ -109,34 +116,23 @@ class Cards:
         state = checked_state(req.state) if req.state.strip() else ""
         if req.type.strip() and not board:
             raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
-        with self._lock, self._store.transaction():
-            type, rules = "", None
-            if board:
-                rules = self._boards.rules(board)
-                first = rules.cards.start
-                if state and state != first:
-                    raise invalid("STATE", f"une carte du board {board} naît à {first}, pas à {state}")
-                state, type = first, rules.cards.type(req.type.strip()).id
-            at = self._clock()
-            c = self._store.add_card(
-                CardEntry(
-                    title,
-                    at,
-                    brief=req.brief.strip(),
-                    board=board,
-                    state=state,
-                    updated_at=at,
-                    requester=caller,
-                    type=type,
-                    state_at=at if state else "",
-                )
+        return self._add(CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller), req.type, caller)
+
+    def arm(self, req: Arm, caller: Caller = DIRECTOR) -> CardView:
+        """A card armed from an issue of one of its board's groups, read on GitHub now with the lock released (`Boards.issues`): the
+        issue must be in the group now and arm no other card not archived. Its title (one line, clipped) and its text become the card's,
+        which keeps the issue it comes from; the card is then born as any card of its board, its orchestrator started."""
+        board = checked_id(req.board)
+        listing = self._boards.issues(board, req.group)
+        found = next((i for i in listing.issues if i.number == req.issue), None)
+        if found is None:
+            g = listing.group
+            raise refused(
+                "NOT_IN_GROUP",
+                f"l'issue #{req.issue} de {listing.repository} n'est pas dans le groupe « {g.label} » ({g.criteria}) : fermée, réassignée ?",
             )
-            self._store.write(Entry(c.id, at, caller, "created", title))
-            if state:
-                self._store.write(Entry(c.id, at, caller, "state", state, state=state))
-        if rules is not None:
-            self._orchestrate(c, rules, caller)
-        return CardView.of(c, self._names([caller]))
+        title = clipped_title(found.title) or found.ref
+        return self._add(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=found.ref), req.type, caller)
 
     def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
         state = checked_state(to)
@@ -350,6 +346,19 @@ class Cards:
             names = self._names(c.requester for c in found)
             return CardListing(cards=[CardView.of(c, names) for c in found], total=total)
 
+    def armable(self, board: str, group: str = "") -> ArmableIssues:
+        """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`Boards.issues`: a read
+        of its own, never polled), each with the card not archived armed from it."""
+        listing = self._boards.issues(board, group)
+        with self._lock:
+            armed = self._store.armed(i.ref for i in listing.issues)
+        return ArmableIssues(
+            board=listing.board,
+            group=listing.group,
+            repository=listing.repository,
+            issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in listing.issues],
+        )
+
     def on_board(self, board: str) -> CardsOnBoard:
         """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
@@ -427,6 +436,29 @@ class Cards:
         return JournalPage(lines=lines, more=more)
 
     # --------------------------------------------------------------------------------------------------------------- internals
+
+    def _add(self, c: CardEntry, type: str, caller: Caller) -> CardView:
+        """`c` written as a new card, in one transaction: on a board, born in its first state (another is refused) with a type it
+        declares; armed from an issue, refused if that issue armed a card not archived. The journal says who created it (and its first
+        state); then its orchestrator is started, if its type gives one."""
+        rules = None
+        with self._lock, self._store.transaction():
+            if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
+                raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
+            if c.board:
+                rules = self._boards.rules(c.board)
+                first = rules.cards.start
+                if c.state and c.state != first:
+                    raise invalid("STATE", f"une carte du board {c.board} naît à {first}, pas à {c.state}")
+                c = replace(c, state=first, type=rules.cards.type(type.strip()).id)
+            at = self._clock()
+            c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
+            self._store.write(Entry(c.id, at, caller, "created", c.title))
+            if c.state:
+                self._store.write(Entry(c.id, at, caller, "state", c.state, state=c.state))
+        if rules is not None:
+            self._orchestrate(c, rules, caller)
+        return CardView.of(c, self._names([caller]))
 
     def _orchestrate(self, c: CardEntry, rules: Rules, caller: Caller) -> None:
         """The orchestrator of a new card born, an agent the card owns, if its board's rules give one, and its first session started on

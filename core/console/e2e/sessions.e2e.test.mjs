@@ -1,5 +1,5 @@
 // End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
-// `claude` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
+// `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -62,7 +62,7 @@ before(async () => {
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
-    ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"),
+    ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
@@ -1148,6 +1148,51 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await tile.locator("[data-test=board-decide]").click();
   await page.waitForURL(`**/boards/livraison/cards/${id}`);
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
+});
+
+// ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
+
+const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n';
+
+test("a board's issue group is set on its configuration, not in its file", async () => {
+  writeFileSync(join(instance, "boards", "produit.toml"), PRODUIT);
+  for (let i = 0; i < 100 && (await fetch(`http://127.0.0.1:${GATEWAY}/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  await page.goto(`${BASE}/instance/boards/produit`);
+  await page.locator("[data-test=board-groups-none]").waitFor();
+  await page.fill("[data-test=board-group-label]", "À cadrer");
+  await page.fill("[data-test=board-group-id]", "backlog");
+  await page.fill("[data-test=board-group-milestone]", "v5");
+  await page.click("[data-test=board-group-set]");
+  await page.locator("[data-test=board-group-backlog]", { hasText: "@me" }).waitFor();   // open issues assigned to @me, by default
+  assert.match(await page.locator("[data-test=board-group-backlog]").innerText(), /À cadrer\s+backlog\s+ouvertes\s+@me\s+v5/);
+  assert.ok(!readFileSync(join(instance, "boards", "produit.toml"), "utf8").includes("backlog"));   // this machine's, never committed
+});
+
+test("a card is armed from one issue of the group, seen before it is armed; it keeps the issue, which then shows its card", async () => {
+  await page.goto(`${BASE}/boards/produit`);
+  await page.click("[data-test=board-arm]");
+  const issue = (title) => page.locator("[data-test=board-arm-issue]", { hasText: title });
+  await issue("Le tableau des issues").waitFor();   // read on GitHub when the dialog opens
+  assert.equal(await page.locator("[data-test=board-arm-criteria]").innerText(), "À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 » — acme/demo");
+  assert.equal(await page.locator("[data-test=board-arm-submit]").count(), 0);   // nothing chosen yet
+  await issue("Le tableau des issues").click();
+  assert.match(await page.locator("[data-test=board-arm-preview]").innerText(), /#12\s+Le tableau des issues\s+ui · @octocat · milestone v5/);
+  assert.equal(await page.locator("[data-test=board-arm-body]").innerText(), "Une page qui liste les issues.");
+  await page.click("[data-test=board-arm-submit]");
+  await boardCard("Le tableau des issues").waitFor();
+  assert.equal(await page.locator("[data-test=board-state-framing] [data-test=board-card]").count(), 1);   // born in its board's first state
+  await boardCard("Le tableau des issues").locator("a.board-card__title").click();
+  await page.waitForURL(/\/boards\/produit\/cards\/\d+$/);
+  const card = page.url().split("/").at(-1);
+  assert.equal(await page.locator("[data-test=card-issue]").innerText(), "issue acme/demo#12");
+  assert.equal(await page.locator("[data-test=card-issue]").getAttribute("href"), "https://github.com/acme/demo/issues/12");
+  assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
+  await page.goto(`${BASE}/boards/produit`);
+  await page.click("[data-test=board-arm]");
+  await page.locator("[data-test=board-arm-card]", { hasText: `carte ${card}` }).waitFor();
+  assert.ok(await issue("Le tableau des issues").isDisabled());   // it has its card
+  assert.ok(!(await issue("Une autre issue").isDisabled()));
+  await page.keyboard.press("Escape");
 });
 
 // ---- the instance's session and the restart

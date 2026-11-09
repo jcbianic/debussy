@@ -85,6 +85,41 @@
 .board-strays { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; max-width: 520px; }
 .board-strays p { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 
+/* BoardIssueGroups: the board's issue groups, a table above the definition, and the form that adds one, a row of fields. */
+.board-groups { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 22px; }
+.board-groups__head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.board-groups__head p { margin: 2px 0 0; color: var(--sk-ink2); font-size: 12.5px; }
+.board-groups__actions { display: inline-flex; gap: 10px; }
+.board-groups__actions button, .board-arm__link, .board-arm__card { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.board-groups__add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-sunk); }
+.board-groups__add > * { flex: 1 1 120px; max-width: none; }
+.board-groups__add > button { flex: 0 0 auto; }
+
+/* BoardArm: arm a card from an issue, a wide dialog of two panes: the groups and their issues, the issue chosen and its button. */
+.board-arm-dialog { max-width: min(64rem, calc(100vw - 2rem)); }
+.board-arm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; min-height: 420px; }
+.board-arm__list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.board-arm__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.board-arm__criteria { margin: 0; color: var(--sk-ink2); font-size: 13px; overflow-wrap: anywhere; }
+.board-arm__empty { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.board-arm__issues { display: flex; flex-direction: column; max-height: 55vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.board-arm__issues li { display: flex; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--sk-line); }
+.board-arm__issues li[data-chosen] { background: var(--sk-sunk); box-shadow: inset 3px 0 0 var(--sk-accent); }
+.board-arm__issues li[data-armed] { opacity: .6; }
+.board-arm__issue { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; padding: 8px 10px; color: var(--sk-ink); font-size: 13.5px; text-align: left; cursor: pointer; }
+.board-arm__issue:disabled { cursor: default; }
+.board-arm__issue .num, .board-arm__preview h3 .num { color: var(--sk-ink2); font-size: 12px; }
+.board-arm__title { font-weight: 600; overflow-wrap: anywhere; }
+.board-arm__card { flex: 0 0 auto; padding-right: 10px; }
+.board-arm__preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.board-arm__preview h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.board-arm__facts { margin: 0; color: var(--sk-ink2); font-size: 12px; }
+.board-arm__body { flex: 1; max-height: 40vh; overflow-y: auto; color: var(--sk-ink); font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.board-arm__hint { margin: auto; max-width: 30ch; text-align: center; }
+@media (width <= 760px) {
+  .board-arm { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+}
+
 /* BoardDefinition: the file's editor, in a fixed-width font, and the grammar folded below. */
 .board-definition { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
 .board-definition__file { margin: 0; color: var(--sk-ink2); font-size: 13px; overflow-wrap: anywhere; }

@@ -3,8 +3,9 @@ may enter each and what it takes (its conditions), its columns, its card types (
 kinds, an orchestrator), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `model`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
-its active definition, the last valid text of its file, and the path designated for its **clone**, a git clone of its repository on
-this machine (Debussy's, in the instance's runtime, when none is). Boards live in an instance only.
+its active definition, the last valid text of its file, the path designated for its **clone**, a git clone of its repository on
+this machine (Debussy's, in the instance's runtime, when none is), and its **issue groups**, the issues of its repository on GitHub,
+by their filters, that a card may be armed from (both this machine's, never in the file). Boards live in an instance only.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
@@ -27,18 +28,24 @@ another brick, an extension):
     rules.cards.allow(facts, "framing", "go", "", director=True); rules.cards.allow_write(facts, "question", "session")
     rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # what its journal takes; its orchestrator, briefed
     boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's
+    boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
+    boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
+    Issue, IssueGroup                   what the seam that reads GitHub takes and gives (`Boards(github=…)`, a fake in the tests)
     wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1, SCHEMA_V2                its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V3                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+
+    DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
 Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), store.py (its tables), files.py (the
-definitions' files), clones.py (its clone, a git clone of its repository), service.py (`Boards`), rules.py (`Rules`, the rules a
-definition read once judges by), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+definitions' files), clones.py (its clone, a git clone of its repository), github.py (its repository's issues, read by `gh`),
+service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges by), views.py (what crosses the interface).
+Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
@@ -46,6 +53,7 @@ from collections.abc import Callable
 
 from debussy.agent import Agents
 from debussy.board.files import FOLDER, BoardFiles
+from debussy.board.github import Gh
 from debussy.board.model import (
     AUTHOR_ROLE,
     AWAITS,
@@ -57,12 +65,14 @@ from debussy.board.model import (
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
     Facts,
+    Issue,
+    IssueGroup,
     checked_id,
     checked_state,
 )
 from debussy.board.rules import CycleRules, Rules
 from debussy.board.service import Boards
-from debussy.board.store import SCHEMA_V1, SCHEMA_V2
+from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.board.views import (
     ActivityView,
     Allowed,
@@ -78,6 +88,11 @@ from debussy.board.views import (
     DecisionView,
     Designate,
     FileView,
+    GroupIssues,
+    IssueGroups,
+    IssueGroupView,
+    IssueListing,
+    IssueView,
     JournalKindView,
     MasterView,
     MoveView,
@@ -96,12 +111,14 @@ from debussy.session import Sessions
 
 
 def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents, *, cards: Callable[[str], str]) -> Boards:
-    """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its agents work too.
-    Without an instance, there is no folder: boards are read from the ledger, none is created or edited. `cards`: what a board's
-    master is told of its cards, in the Card brick's words, which the composition root hands it (a brick names none above it)."""
+    """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its agents work too, its
+    issues read by `gh` (DEBUSSY_GH). Without an instance, there is no folder: boards are read from the ledger, none is created or
+    edited. `cards`: what a board's master is told of its cards, in the Card brick's words, which the composition root hands it (a
+    brick names none above it)."""
+    github = Gh(settings.env.get("DEBUSSY_GH", "gh")).issues
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, agents, None, cards=cards)
+        return Boards(ledger, sessions, agents, None, cards=cards, github=github)
     return Boards(
         ledger,
         sessions,
@@ -112,6 +129,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents,
         product=inst.product or "",
         clones_at=settings.runtime / "clones",
         cards=cards,
+        github=github,
     )
 
 
@@ -127,6 +145,7 @@ __all__ = [
     "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "SCHEMA_V3",
     "ActivityView",
     "Allowed",
     "ArtifactTypeView",
@@ -145,6 +164,13 @@ __all__ = [
     "Designate",
     "Facts",
     "FileView",
+    "GroupIssues",
+    "Issue",
+    "IssueGroup",
+    "IssueGroupView",
+    "IssueGroups",
+    "IssueListing",
+    "IssueView",
     "JournalKindView",
     "MasterView",
     "MoveView",

@@ -247,7 +247,7 @@ _Avoid_: Gauge (what draws it), health
 **Card**:
 A piece of work that will be delivered, as the core holds it: what is asked (a title, a brief), the **board** it sits on and its
 **type** on that board (both fixed when it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
-levels at most), and the agents whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
+levels at most), the **issue** it was **armed** from, if any (fixed), and the agents whose owner it is, its orchestrator (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
@@ -339,15 +339,28 @@ _Avoid_: Retry, restart, nudge
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
 are grouped in **columns**, what it takes to enter each (its **conditions**), which are **end states**, its **card types** (what its
-cards carry: artifacts, decisions, journal kinds, an orchestrator), how long a card may await the Director before it is **late** and
-which comes first between that wait and a failed orchestrator, its look (an icon and a colour, each among those Debussy knows, to tell
-it apart at a glance), its **master**, and the life cycle of its **lanes** (their states, and their **lane types**: the same grammar,
-one level up). A board has a **repository**, the one its
+cards carry: artifacts, decisions, journal kinds, an orchestrator), its **issue groups** (what a card may be armed from), how long a
+card may await the Director before it is **late** and which comes first between that wait and a failed orchestrator, its look (an icon
+and a colour, each among those Debussy knows, to tell it apart at a glance), its **master**, and the life cycle of its **lanes**
+(their states, and their **lane types**: the same grammar, one level up). A board has a **repository**, the one its
 cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking an agent (its **author**, role `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
+
+**Issue group**:
+Issues of a board's repository on GitHub, named in advance by their filters: their state (open, closed or both), whom they are
+assigned to (`@me` by default), their milestone. A board has one or more, kept by the ledger and set from its configuration, this
+machine's, never in its file. A card is **armed** from one of their issues, one at a time. GitHub is read when the group is shown,
+through the `gh` of the host, logged in there; Debussy keeps neither a token nor an issue (ADR 0029). French: *groupe d'issues*.
+_Avoid_: Intake, backlog, query, filter
+
+**Arm**:
+Creating a card from an issue of an issue group of its board: the issue's title and text become the card's title and brief, and the
+card keeps the issue it comes from (`owner/name#12`), fixed, shown with its link and told to its orchestrator. An issue arms one card
+not archived at most. French: *armer*.
+_Avoid_: Import, sync, Go, launch
 
 **Clone**:
 A git copy of a board's repository on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a path

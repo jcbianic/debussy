@@ -2,6 +2,10 @@
 
     debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--json]
         a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`
+    debussy card issues --board B [--group G] [--json]
+        the issues of one of the board's groups (default: its first), read on GitHub now, each with the card armed from it
+    debussy card arm --board B --issue N [--group G] [--type T] [--json]
+        a card armed from the issue N of one of the board's groups: its title and text the issue's, which it keeps
     debussy card show --id N [--json]
         a card: its board, state, what it is doing now (its activity, its last progress), brief, where it may go, the decisions it
         awaits, its artifacts and decisions, its journal, and its agents' sessions (its orchestrator's among them)
@@ -42,6 +46,9 @@ import typer
 from debussy.card import (
     Answer,
     Answered,
+    Arm,
+    ArmableIssue,
+    ArmableIssues,
     CardActivity,
     CardDetail,
     CardListing,
@@ -59,8 +66,8 @@ from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
     help=(
-        "Cards: create one, read, list, change its state, archive, unarchive, deposit an artifact, take a decision, answer a question,"
-        " write to its journal, tell or relaunch its orchestrator, say where it is, read a journal."
+        "Cards: create one or arm one from an issue, read, list, change its state, archive, unarchive, deposit an artifact, take a"
+        " decision, answer a question, write to its journal, tell or relaunch its orchestrator, say where it is, read a journal."
     ),
     no_args_is_help=True,
 )
@@ -98,6 +105,44 @@ def create(
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"created {c.id} « {c.title} »")
 
 
+Board = Annotated[str, typer.Option("--board", help="The board, by id.")]
+Group = Annotated[str, typer.Option("--group", help="One of the board's issue groups (default: its first).")]
+
+
+@app.command()
+@guarded
+def issues(board: Board = "", group: Group = "", as_json: Json = False) -> None:
+    """The issues of one of a board's groups, read on GitHub now, each with the card armed from it (a card may be armed from the others)."""
+    if not board:
+        raise invalid("BOARD", "give --board")
+
+    def row(a: ArmableIssue) -> str:
+        card = f"card {a.card}" if a.card else "-"
+        labels = f"  [{', '.join(a.issue.labels)}]" if a.issue.labels else ""
+        return f"#{a.issue.number:<5} {card:<10} {a.issue.title}{labels}"
+
+    def text(x: ArmableIssues) -> str:
+        head = f"group {x.group.id} « {x.group.label} » of {x.repository}: {x.group.criteria}"
+        return "\n".join([head, *(row(a) for a in x.issues), f"-- {len(x.issues)} issue(s)"])
+
+    output(wiring.debussy().cards.armable(board, group), as_json, text)
+
+
+@app.command()
+@guarded
+def arm(
+    board: Board = "",
+    issue: Annotated[int, typer.Option("--issue", help="The issue's number in the board's repository.")] = 0,
+    group: Group = "",
+    type: Annotated[str, typer.Option("--type", help="Its card type, one its board declares (default: the board's first).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Arm a card from an issue of one of its board's groups: its title and text become the card's, which keeps the issue."""
+    req = Arm.model_validate({"board": board, "group": group, "issue": issue, "type": type})
+    debussy = wiring.debussy()
+    output(debussy.cards.arm(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.issue}")
+
+
 @app.command()
 @guarded
 def show(id: Id = "", as_json: Json = False) -> None:
@@ -111,6 +156,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"board {c.board or '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
             *activity_lines(d.activity),
         ]
+        if c.issue:
+            lines.append(f"armed from {c.issue}  {c.issue_url}")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]

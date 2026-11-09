@@ -215,6 +215,43 @@ def test_a_board_may_have_a_look_its_icon_and_its_colour_each_among_those_the_co
     assert len(set(m.COLORS)) == len(m.COLORS) == 8 and all(m.ID.fullmatch(x) for x in (*m.ICONS, *m.COLORS))
 
 
+GROUPS = (m.IssueGroup("backlog", "À cadrer", "open", "@me", "v5"), m.IssueGroup("all-bugs", "all-bugs", "all", "octo-cat"))
+
+
+def test_an_issue_group_is_checked_and_trimmed_with_its_defaults():
+    assert m.checked_group(" backlog ", " À cadrer ", "open", " @me ", " v5 ") == GROUPS[0]
+    assert m.checked_group("all-bugs", "", "all", "octo-cat") == GROUPS[1]  # its label: the id
+    assert m.checked_group("b") == m.IssueGroup("b", "b")  # open issues, anyone's, any milestone
+    assert [m.criteria(g) for g in GROUPS] == [
+        "ouvertes · assignées à vous (@me) · milestone « v5 »",
+        "ouvertes ou fermées · assignées à octo-cat",
+    ]
+    assert m.criteria(m.IssueGroup("x", "x", "closed")) == "fermées" and m.issue_ref("acme/app", 12) == "acme/app#12"
+
+
+@pytest.mark.parametrize(
+    ("args", "code"),
+    [
+        (("B",), "GROUP"),
+        (("",), "GROUP"),
+        (("b", "x" * 61), "LABEL"),
+        (("b", "deux\nlignes"), "LABEL"),
+        (("b", "", "opened"), "STATE"),
+        (("b", "", "open", "pas un login"), "ASSIGNEE"),
+        (("b", "", "open", "-x"), "ASSIGNEE"),
+        (("b", "", "open", "", "x" * 121), "MILESTONE"),
+    ],
+)
+def test_an_issue_group_out_of_its_rules_is_refused(args, code):
+    with pytest.raises(DomainError) as e:
+        m.checked_group(*args)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, code)
+
+
+def test_issue_groups_are_no_part_of_a_boards_file():
+    assert refused(minimal('[[issues]]\nid = "b"\n')).startswith("issues : clé inconnue")
+
+
 def test_the_starter_is_a_valid_board_with_its_name():
     d = m.parse(m.starter('Mon "board"'))
     assert d.name == 'Mon "board"' and [s.id for s in d.cards.states] == ["todo", "doing", "done"] and d.master.instructions
@@ -455,7 +492,9 @@ def test_the_master_is_briefed_on_its_board():
     assert text.startswith("Veille sur la livraison.") and "## Le board « Livraison » (`livraison`)" in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
     assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
-    assert m.brief("b", m.parse(minimal())).startswith(m.INSTRUCTIONS)
+    assert m.brief("b", m.parse(minimal())).startswith(m.INSTRUCTIONS) and "groupes d'issues" not in text
+    armed = m.brief("b", m.parse(minimal()), groups=GROUPS)
+    assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in armed
 
 
 def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_decisions():
