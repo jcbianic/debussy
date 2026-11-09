@@ -7,7 +7,7 @@ import Journal from "./Journal.vue";
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 const line = (id: number, at: string, more: Partial<CardLine> = {}): CardLine => ({
   id, at, actor: "id-1", actor_name: "card-42", kind: "state", text: "build", card: 42, card_title: "Le tri", board: "self", state: "build",
-  state_label: "Construction", artifact: "", label: "", decision: "", option: "", green: false, note: "", ...more,
+  state_label: "Construction", artifact: "", label: "", decision: "", option: "", green: false, note: "", to: 0, ...more,
 });
 const LINES = [
   line(1, "2026-11-08T10:40:00Z", { kind: "artifact", text: "demo.gif", artifact: "demo", label: "La démo" }),

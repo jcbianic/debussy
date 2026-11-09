@@ -28,7 +28,8 @@ GET    /cards/{id}/artifacts/{n}                the file of the artifact at line
 GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
 POST   /cards/{id}/relaunch                     its orchestrator asked where the card is, then to go on (started if it has none)
-POST   /cards/{id}/journal                      {kind, text}  a line of a kind its type declares, told to its orchestrator"""
+POST   /cards/{id}/journal                      {kind, text, to?}  a line of a kind its type declares, told to its orchestrator; a kind
+                                                 that answers another names the line it answers by its place (`to`), which waits"""
 
 from __future__ import annotations
 
