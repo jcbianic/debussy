@@ -187,7 +187,7 @@ def test_up_starts_each_service_in_its_own_process_group_and_waits_for_it(tmp_pa
     f = Fakes(tmp_path)
     f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
     assert [a[0][0] for a in f.started] == ["gateway", "console"] and all(a[3] for a in f.started)
-    assert f.probes["http://g/"] >= 2 and any("gateway tourne sur http://g/" in m for m in f.said)
+    assert f.probes["http://g/"] >= 2 and any("gateway up on http://g/" in m for m in f.said)
 
 
 def test_the_environment_of_a_service_is_added_to_the_callers(tmp_path):
@@ -199,7 +199,7 @@ def test_the_environment_of_a_service_is_added_to_the_callers(tmp_path):
 def test_a_port_that_already_answers_is_refused_and_nothing_is_left_running(tmp_path):
     f = Fakes(tmp_path)
     f.answers["http://c/"] = True
-    with pytest.raises(StartError, match="répond déjà"):
+    with pytest.raises(StartError, match="already answers"):
         f.stack.up([svc("gateway", "http://g/"), svc("console", "http://c/")])
     assert f.killed and f.killed[0][1] == signal.SIGTERM  # the gateway, started first, was stopped
 
@@ -216,13 +216,13 @@ def test_a_service_that_dies_at_start_is_reported_with_its_log(tmp_path):
         return p
 
     f.stack._popen = popen_dead
-    with pytest.raises(StartError, match=r"gateway s\'est arrêté au démarrage \(exit 3\) :\nboom: address in use"):
+    with pytest.raises(StartError, match=r"gateway stopped at start \(exit 3\):\nboom: address in use"):
         f.stack.up([svc("gateway", "http://g/")])
 
 
 def test_a_service_that_never_answers_times_out(tmp_path):
     f = Fakes(tmp_path, ready_after=10**9)
-    with pytest.raises(StartError, match="n'a pas répondu sur http://g/ en 5 s"):
+    with pytest.raises(StartError, match="did not answer on http://g/ within 5 s"):
         f.stack.up([svc("gateway", "http://g/")], timeout=5)
     assert f.killed
 
@@ -230,9 +230,9 @@ def test_a_service_that_never_answers_times_out(tmp_path):
 def test_a_missing_executable_is_named(tmp_path):
     f = Fakes(tmp_path)
     f.stack._which = lambda e: None
-    with pytest.raises(StartError, match="`gateway` introuvable"):
+    with pytest.raises(StartError, match="`gateway` not found"):
         f.stack.up([svc("gateway")])
-    with pytest.raises(StartError, match="`pnpm` introuvable"):
+    with pytest.raises(StartError, match="`pnpm` not found"):
         f.stack.run([Command("install", ("pnpm", "install"), tmp_path)])
 
 
@@ -283,7 +283,7 @@ def test_a_failing_step_stops_the_start_with_its_log_and_writes_no_marker(tmp_pa
     f = Fakes(tmp_path)
     f.rc = 1
     marker = tmp_path / "out" / ".core-url"
-    with pytest.raises(StartError, match="build a échoué \\(exit 1\\)"):
+    with pytest.raises(StartError, match="build failed \\(exit 1\\)"):
         f.stack.run([Command("build", ("pnpm", "build"), tmp_path, marker=(marker, "x"))])
     assert not marker.exists()
 
@@ -293,7 +293,7 @@ def test_steps_not_logged_write_to_the_terminal_and_fail_without_a_tail(tmp_path
     f.stack.run([Command("ruff", ("uv", "run", "ruff"), tmp_path)], logged=False)
     assert f.ran[0][2] is None and not (tmp_path / "logs" / "ruff.log").exists()
     f.rc = 2
-    with pytest.raises(StartError, match=r"^ruff a échoué \(exit 2\)$"):
+    with pytest.raises(StartError, match=r"^ruff failed \(exit 2\)$"):
         f.stack.run([Command("ruff", ("uv", "run", "ruff"), tmp_path)], logged=False)
 
 
@@ -368,7 +368,7 @@ def test_stop_with_nothing_up_signals_nothing(tmp_path):
 def test_a_start_that_does_not_stop_in_time_is_reported_and_left_alone(tmp_path):
     s = up(tmp_path)
     h = Host(alive={4242}, obeys=False)
-    with pytest.raises(StartError, match=r"pid 4242\) ne s\'est pas arrêté en 3 s"):
+    with pytest.raises(StartError, match=r"pid 4242\) did not stop within 3 s"):
         stack.stop(s, kill=h.kill, probe=h.probe, clock=lambda: h.t, sleep=h.sleep, timeout=3)
     assert h.signals == [(4242, signal.SIGTERM)] and stack.pidfile(s).exists()
 
@@ -397,7 +397,7 @@ def test_a_real_process_comes_up_answers_and_goes_down(tmp_path):
 
 def test_a_real_process_that_dies_is_reported(tmp_path):
     real = Stack(tmp_path / "logs")
-    with pytest.raises(StartError, match=r"s\'est arrêté au démarrage \(exit 1\) :\n.*kaboom"):
+    with pytest.raises(StartError, match=r"stopped at start \(exit 1\):\n.*kaboom"):
         real.up(
             [Command("bad", (sys.executable, "-c", "import sys; print('kaboom'); sys.exit(1)"), tmp_path, url="http://127.0.0.1:1/")],
             timeout=20,
@@ -451,7 +451,7 @@ def test_stage_lays_the_sources_out_once_per_version_and_keeps_the_dependencies(
 
 def test_stage_does_nothing_in_a_checkout_and_says_when_the_wheel_has_no_console(tmp_path):
     assert not stack.stage_console(settings(tmp_path), tmp_path / "none", "0.1.0")
-    with pytest.raises(StartError, match="pas dans cette installation"):
+    with pytest.raises(StartError, match="not in this installation"):
         stack.stage_console(installed(tmp_path), tmp_path / "none", "0.1.0")
 
 

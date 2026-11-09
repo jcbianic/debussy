@@ -22,7 +22,7 @@ from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
     name="debussy",
-    help="debussy : start, stop, update, test ; un nom par brique (session, board, card) ; l'instance.",
+    help="debussy: start, stop, update, test; a noun per brick (session, board, card); the instance.",
     no_args_is_help=True,
     add_completion=False,
     context_settings={"help_option_names": ["-h", "--help"]},
@@ -40,17 +40,16 @@ app.add_typer(instance.app, name="instance")
 @app.command()
 @guarded
 def whoami() -> None:
-    """La session que ce processus a déclarée (DEBUSSY_SESSION_ID), telle que le registre la tient. 2 si aucune n'est déclarée, 1 si
-    elle est inconnue."""
+    """The session this process declared (DEBUSSY_SESSION_ID), as the ledger holds it. 2 when none is declared, 1 when unknown."""
     sid = declared()
     if not sid:
-        raise invalid("NO_SESSION", "aucune session déclarée (DEBUSSY_SESSION_ID n'est pas défini)")
+        raise invalid("NO_SESSION", "no declared session (DEBUSSY_SESSION_ID is not set)")
     try:
         d = wiring.debussy().sessions.get(sid)
     except DomainError:
-        raise not_found("NO_SESSION", f"{sid} : absente du registre") from None
+        raise not_found("NO_SESSION", f"{sid}: not in the ledger") from None
     s = d.session
-    typer.echo(f"session {s.id}\nnom {s.name}\nstatut {s.status}\npropriétaire {s.owner_name}\nrôle {s.role or '-'}\nfil {s.thread or '-'}")
+    typer.echo(f"session {s.id}\nname {s.name}\nstatus {s.status}\nowner {s.owner_name}\nrole {s.role or '-'}\nthread {s.thread or '-'}")
 
 
 def main() -> None:

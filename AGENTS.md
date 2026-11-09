@@ -46,9 +46,10 @@ is at the bottom.
 
 - **Debussy only.** The package, the commands, the environment variables (`DEBUSSY_*`), the UI and the docs of `core/` name Debussy and
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`.
-- **One language per surface.** What a person reads is French: a `DomainError`'s `why`, the CLI's output and help (a command's
-  docstring is its help), the console's text, a PR's title and body. What the code says is English: identifiers, comments,
-  docstrings, test names, lint messages, commit messages. Error codes (`NOT_FOUND`) stay as they are; the ADRs and the glossary keep theirs.
+- **One language per surface.** French: a `DomainError`'s `why` (the CLI prints it after its code), the console's text, a PR's title
+  and body. English: the CLI's output and help (a command's docstring is its help; sessions read the CLI as much as the Director does),
+  identifiers, comments, docstrings, test names, lint messages, commit messages. Error codes (`NOT_FOUND`) stay as they are; the ADRs
+  and the glossary keep theirs.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
   where it lives, through its interface. Write the test first when you can (`/tdd`). A console presenter's test sits beside it
   (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out.
