@@ -64,6 +64,7 @@ states = ["landing", "delivered", "closed"]
 
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -101,7 +102,7 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
@@ -124,7 +125,7 @@ Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionné
    Quand elle est fusionnée, passe la carte en `delivered`.
 """
 
-[master]
+[roles.board-master]
 instructions = """
 Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board self`) : celles qui attendent une décision du
 Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.

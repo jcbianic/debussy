@@ -2,10 +2,10 @@
 
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
-carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **orchestrator** it is given, the session
-that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look (an
-icon and a colour, to tell it apart at a glance), the instructions of its **master**, the session it owns that watches over it as a
-whole, which of its states are **end states**, and how it weighs its cards' **activity** (ADR 0023). The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
+carries: its types of artifact, its **decisions**, the kinds of line of its journal, the role of the **orchestrator** it is given, the
+agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
+(an icon and a colour, to tell it apart at a glance), the role of its **master**, the agent it owns that watches over it as a whole, the
+**roles** it declares or completes for its agents (ADR 0032), which of its states are **end states**, and how it weighs its cards' **activity** (ADR 0023). The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
 
     [board]
@@ -14,6 +14,7 @@ whose grammar is this module's:
     repository = "acme/livraison"       # optional: the repository its cards move forward, owner/name (default: the instance's Product)
     icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
+    master = "chef"                     # optional: the role of its master (default: board-master, the core's)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -37,6 +38,8 @@ whose grammar is this module's:
     [[types]]                           # the board's card types (none: the board takes no card); a card has one, the first by default,
     id = "idea"                         # which framing may change while the card's state is on the new type's path
     label = "Idée"                      # optional (default: the id)
+    orchestrator = "card-orchestrator"  # optional: the role of the agent each card of this type is given, born with the card (default:
+                                        # none; card-orchestrator is the core's)
     states = ["todo", "review", "done"] # optional: its path, the states its cards go through, in the board's order (default: all)
     from = { done = ["review"] }        # optional: replaces the board's `from` for these states, for its cards
 
@@ -62,13 +65,11 @@ whose grammar is this module's:
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 
-    [types.orchestrator]                # optional: each card of this type is given one, a session it owns, started with the card
-    model = "sonnet"
+    [roles.chef]                        # optional: a role for its agents, declared, or completing the instance's (roles/<id>.toml) or the
+    model = "sonnet"                    # core's of the same id, field by field: the grammar of a role is the Agent brick's (ADR 0032)
     instructions = "…"
-
-    [master]                            # optional: the board's master, a session the board owns
-    model = "sonnet"
-    instructions = "…"
+    [roles.chef.persona]
+    name = "Ravel"
 
     [activity]                          # optional: how the board weighs its cards' activity (ADR 0023)
     first = "failed"                    # optional: "awaits" (default) or "failed", which a card shows when it awaits the Director
@@ -81,6 +82,9 @@ path), allows. A path follows the board's order and is reached whole from its bi
 board does not declare (a **stray**, after the board was edited or its type changed), may move to any state of its path, whatever its
 `from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
 alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
+
+A role the board names (its `master`, a type's `orchestrator`) is declared by the board, the instance or the core: checked when the
+file is checked, edited or adopted, given what the instance declares (`parse(text, roles=...)`).
 
 A condition (`when`) is one of two forms, naming what at least one card type declares, and concerning only the cards whose type
 declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
@@ -96,6 +100,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -111,6 +116,9 @@ LABEL_MAX = 60
 MASTER_ROLE = "board-master"
 AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
+ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
+CORE_ROLES = (MASTER_ROLE, AUTHOR_ROLE, ORCHESTRATOR_ROLE)  # the roles the core declares for a board's agents
+NAME_A_ROLE = 'nommez un rôle : {key} = "<id>", déclaré dans [roles.<id>] ou dans roles/<id>.toml de l\'instance'
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
 CORE_KINDS = (
@@ -225,18 +233,6 @@ class Decision:
 
 
 @dataclass(frozen=True)
-class Master:
-    model: str = ""  # empty: the instance's default model
-    instructions: str = ""
-
-
-@dataclass(frozen=True)
-class Orchestrator:
-    model: str = ""  # empty: the instance's default model
-    instructions: str = ""
-
-
-@dataclass(frozen=True)
 class JournalKind:
     id: str
     label: str
@@ -253,7 +249,7 @@ class CardType:
     artifacts: tuple[ArtifactType, ...] = ()
     decisions: tuple[Decision, ...] = ()
     journal: tuple[JournalKind, ...] = ()
-    orchestrator: Orchestrator | None = None  # None: its cards are given none
+    orchestrator: str | None = None  # the role of its cards' orchestrator; None: its cards are given none
     states: tuple[str, ...] = ()  # its path; empty: every state (a card off its type, moved by the board alone)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (state, from) its own; the others keep the board's, kept to its path
 
@@ -498,11 +494,17 @@ class Definition:
     cards: Cycle
     columns: tuple[Column, ...]
     description: str = ""
-    master: Master = field(default_factory=Master)
+    master: str = MASTER_ROLE  # the role of its master
     repository: str = ""  # owner/name; empty: the instance's Product
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
     activity: Activity = field(default_factory=Activity)
+    roles: tuple[tuple[str, dict[str, Any]], ...] = ()  # the roles it declares for its agents, as their tables say them: read as
+    # roles by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
+
+    def role(self, id: str) -> dict[str, Any] | None:
+        """The table in which the board declares the role `id`, None when it declares nothing of it."""
+        return next((r for i, r in self.roles if i == id), None)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
@@ -593,13 +595,24 @@ def may_write(k: JournalKind, author: str) -> bool:
     return not k.by or k.by == author
 
 
-def parse(text: str) -> Definition:
-    """A board from the text of its file, checked whole, or the first mistake refused with where it is."""
+def parse(text: str, roles: Collection[str] | None = None) -> Definition:
+    """A board from the text of its file, checked whole, or the first mistake refused with where it is. `roles`: the roles the instance
+    declares, the roles it names checked declared by the board, the instance or the core; None: not checked (an adopted definition)."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise invalid("DEFINITION", f"TOML illisible : {e}") from None
-    return _Reader().board(data)
+    x = _Reader().board(data)
+    if roles is not None:
+        known = {*CORE_ROLES, *roles, *(id for id, _ in x.roles)}
+        named = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
+        for at, role in named:
+            if role is not None and role not in known:
+                raise invalid(
+                    "DEFINITION",
+                    f"{at} : le rôle {role!r} n'est déclaré ni par le board ([roles.{role}]), ni par l'instance (roles/{role}.toml), ni par le core",
+                )
+    return x
 
 
 def starter(name: str) -> str:
@@ -639,8 +652,9 @@ fold = true  # ses cartes s'affichent repliées sur une ligne par défaut (le le
 id = "carte"
 label = "Carte"
 
-# Le master du board : une session que le board possède, qui veille sur lui tout entier.
-[master]
+# Le master du board : un agent que le board possède, qui veille sur lui tout entier. Son rôle, board-master, est celui du core ;
+# le board le complète ici (ses instructions, son modèle, son persona…), champ à champ.
+[roles.board-master]
 instructions = \"\"\"
 Tu es le master de ce board. Tu regardes ses cartes, où elles en sont et ce qui bloque,
 et tu en rends compte au Directeur en quelques lignes.
@@ -664,11 +678,13 @@ class _Reader:
                     moved,
                     f"se déclare dans un type de carte : [[types]] puis [[types.{moved}]]"
                     if moved != "orchestrator"
-                    else "se déclare dans un type de carte : [[types]] puis [types.orchestrator]",
+                    else 'se déclare dans un type de carte : [[types]] puis orchestrator = "<rôle>"',
                 )
-        self.keys(data, "", {"board", "states", "columns", "types", "master", "activity"})
+        if "master" in data:  # its inline instructions, before ADR 0032
+            raise self.bad("master", NAME_A_ROLE.format(key="master") + ", dans [board]")
+        self.keys(data, "", {"board", "states", "columns", "types", "activity", "roles"})
         head = self.table(data.get("board"), "board")
-        self.keys(head, "board", {"name", "description", "repository", "icon", "color"})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         repository = self.text(head.get("repository", ""), "board.repository")
@@ -695,12 +711,13 @@ class _Reader:
         if len(marked) > 1:
             raise self.bad("states", f"un seul état porte start = true, pas {', '.join(marked)}")
         columns = self.columns(data.get("columns"), states)
-        master = self.master(data.get("master", {}))
+        master = self.role_named(head.get("master", MASTER_ROLE), "board.master")
         start = marked[0] if marked else ids[0]
         activity = self.activity(data.get("activity", {}))
         cards = Cycle(name, states, start)
         cards = Cycle(name, states, start, tuple(self.path(t, cards) for t in types))
-        return Definition(name, cards, columns, description, master, repository, icon, color, activity)
+        roles = self.roles(data.get("roles", {}))
+        return Definition(name, cards, columns, description, master, repository, icon, color, activity, roles)
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
         self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator", "states", "from"})
@@ -717,7 +734,7 @@ class _Reader:
         self.unique([y.id for y in decisions], f"{at}.decisions")
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
         self.unique([k.id for k in journal], f"{at}.journal")
-        orchestrator = self.orchestrator(x["orchestrator"], f"{at}.orchestrator") if "orchestrator" in x else None
+        orchestrator = self.role_named(x["orchestrator"], f"{at}.orchestrator") if "orchestrator" in x else None
         return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator)
 
     def path(self, t: CardType, cycle: Cycle) -> CardType:
@@ -820,12 +837,21 @@ class _Reader:
         id = self.word(o.get("id"), f"{at}.id")
         return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
 
-    def orchestrator(self, value: Any, at: str) -> Orchestrator:
-        o = self.table(value, at)
-        self.keys(o, at, {"model", "instructions"})
-        return Orchestrator(
-            self.text(o.get("model", ""), f"{at}.model"), self.text(o.get("instructions", ""), f"{at}.instructions", one_line=False)
-        )
+    def role_named(self, value: Any, at: str) -> str:
+        """A role named: its id. A table is the inline form before ADR 0032, refused saying what to write."""
+        if isinstance(value, dict):
+            raise self.bad(at, NAME_A_ROLE.format(key=at.rsplit(".", 1)[-1]))
+        if not isinstance(value, str) or not ROLE.fullmatch(value):
+            raise self.bad(at, f"le nom d'un rôle, un mot en minuscules, pas {value!r}")
+        return value
+
+    def roles(self, value: Any) -> tuple[tuple[str, dict[str, Any]], ...]:
+        """The roles' tables, each under a role's name: what they say is the Agent brick's grammar (`rules.declared`)."""
+        table = self.table(value, "roles")
+        for id, r in table.items():
+            self.role_named(id, f"roles.{id}")
+            self.table(r, f"roles.{id}")
+        return tuple(table.items())
 
     def activity(self, value: Any) -> Activity:
         a = self.table(value, "activity")
@@ -868,13 +894,6 @@ class _Reader:
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
         return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form)
-
-    def master(self, value: Any) -> Master:
-        m = self.table(value, "master")
-        self.keys(m, "master", {"model", "instructions"})
-        return Master(
-            self.text(m.get("model", ""), "master.model"), self.text(m.get("instructions", ""), "master.instructions", one_line=False)
-        )
 
     # ---- the shapes
 

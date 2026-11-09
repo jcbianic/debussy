@@ -45,12 +45,12 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 
-from debussy.agent import Agents, AgentTell, AgentView, Birth, Role
+from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
-from debussy.board.rules import Rules
+from debussy.board.rules import Rules, core_role, declared, roles_read
 from debussy.board.store import BoardEntry, BoardStore
 from debussy.board.views import (
     BoardDetail,
@@ -81,7 +81,12 @@ from debussy.session import Sessions, Told
 @lru_cache(maxsize=64)
 def _parsed(text: str) -> d.Definition:
     """A definition, read once: an active one was checked when it was adopted, though a grammar changed since may refuse it."""
-    return d.parse(text)
+    return roles_read(d.parse(text))
+
+
+def _checked(text: str, roles: Sequence[str]) -> d.Definition:
+    """A definition checked whole, the roles it names declared by it, the instance (`roles`) or the core: before it is adopted."""
+    return roles_read(d.parse(text, roles))
 
 
 def _problem(text: str) -> str:
@@ -151,21 +156,21 @@ class Boards:
             title=clipped_title(f"Création du board {name}"),
             cwd=self._cwd,
             brief=prompt,
-            default=Role(d.AUTHOR_ROLE, instructions=d.AUTHORING),
+            default=core_role(d.AUTHOR_ROLE),
         )
         told = self._agents.tell(AgentTell(name=f"author-{id}", birth=author), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return told
 
-    @staticmethod
-    def check(text: str) -> Checked:
-        x = d.parse(text)
+    def check(self, text: str) -> Checked:
+        """A definition read as a board, the roles it names declared by it, the instance or the core; or its first mistake."""
+        x = _checked(text, self._agents.declared())
         return Checked(name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states])
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         del caller  # who edits is kept by the instance's repository, which versions the file
-        x, files = d.parse(text), self._folder()
+        x, files = _checked(text, self._agents.declared()), self._folder()
         with self._lock:
             id = self._need(key).id
         files.write(id, text)
@@ -186,20 +191,19 @@ class Boards:
             groups = tuple(self._store.groups(b.id))
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
-        name = x.name if x else b.name
-        master = x.master if x else d.Master()
-        role = Role(d.MASTER_ROLE, instructions=master.instructions or d.INSTRUCTIONS, model=master.model or None)
+        name, role = (x.name, x.master) if x else (b.name, d.MASTER_ROLE)  # unreadable: the core's role, to repair the file
         brief = d.brief(b.id, x, self._cards(b.id), groups) if x else d.repair(b.id, problem)
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        if (held := self._agents.owned(f"board:{b.id}").agent(d.MASTER_ROLE)) is not None:
-            return self._agents.tell(AgentTell(name=held.key, text=why + text), caller)
+        if (held := self._agents.owned(f"board:{b.id}").agent(name=f"master-{b.id}")) is not None:
+            return self._agents.tell(AgentTell(name=held.key, text=why + text), caller)  # its role, whatever the board names now
         birth = Birth(
-            role=d.MASTER_ROLE,
+            role=role,
             owner=f"board:{b.id}",
             title=clipped_title(f"Master du board {name}"),
             cwd=self._cwd,
             brief=brief,
-            default=role,
+            default=core_role(role),
+            over=declared(x, role) if x else None,
         )
         return self._agents.tell(AgentTell(name=f"master-{b.id}", text=why + text, birth=birth), caller)
 
@@ -271,13 +275,14 @@ class Boards:
         if self._files is None:
             return Synced()
         found = [(id, self._readable(id)) for id in self._files.ids() if d.ID.fullmatch(id)]
+        roles = self._agents.declared()
         with self._lock, self._store.transaction():
             for id, text in found:
                 b = self._store.board(id)
                 if text is None or (b is not None and text == b.definition):
                     continue
                 try:
-                    x = d.parse(text)
+                    x = _checked(text, roles)
                 except DomainError:
                     continue
                 at = self._clock()
@@ -303,7 +308,7 @@ class Boards:
             board=self._view(b, self._names(b), groups),
             definition=b.definition,
             clone=_clone_view(where, designated),
-            master=owned.current(d.MASTER_ROLE),
+            master=owned.current(name=f"master-{b.id}"),
             sessions=sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True),
         )
 
@@ -450,7 +455,7 @@ class Boards:
                 found.append(Unloaded(id=id, path=path, problem="ce nom de fichier n'est pas un id de board (minuscules, chiffres, . _ -)"))
                 continue
             try:
-                d.parse(self._files.read(id) or "")
+                _checked(self._files.read(id) or "", self._agents.declared())
             except DomainError as e:
                 found.append(Unloaded(id=id, path=path, problem=e.why))
                 continue

@@ -4,6 +4,7 @@ groups read on GitHub)."""
 
 import pytest
 
+from debussy.agent import Role
 from debussy.board import (
     AUTHOR_ROLE,
     MASTER_ROLE,
@@ -23,7 +24,8 @@ from debussy.board import (
     wire,
 )
 from debussy.board.github import Gh
-from debussy.board.model import starter
+from debussy.board.model import INSTRUCTIONS, ORCHESTRATION, starter
+from debussy.board.rules import core_role
 from debussy.card import commands_on_board
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -254,6 +256,7 @@ GATED = """
 name = "Auto"
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -268,7 +271,7 @@ id = "framing"
 [[states]]
 id = "build"
 when = { decision = "framing" }
-[types.orchestrator]
+[roles.card-orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
 """
@@ -311,7 +314,7 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
         "director",
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
-    assert t.orchestrator is not None and (t.orchestrator.model, t.orchestrator.instructions) == ("sonnet", "Fais avancer la carte.")
+    assert t.orchestrator is not None and t.orchestrator.role == ORCHESTRATOR_ROLE
     plain = world.define("b", TWO).types
     assert plain == []  # no type declared: none, the board takes no card (ADR 0030)
 
@@ -341,7 +344,11 @@ def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board
 def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
     o = world.boards.rules("auto").cards.orchestration()
-    assert o is not None and (o.role.id, o.role.model, o.role.instructions) == (ORCHESTRATOR_ROLE, "sonnet", "Fais avancer la carte.")
+    assert o is not None and (o.role, o.default, o.over) == (
+        ORCHESTRATOR_ROLE,
+        Role(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION),
+        Role(ORCHESTRATOR_ROLE, instructions="Fais avancer la carte.", model="sonnet"),
+    )
     assert o.brief.startswith("## Le board « Auto » (`auto`)")
     assert world.boards.workdir("auto") == str(world.folder.parent)  # the instance's repository, until its clone is there
     world.remote("acme/produit")
@@ -364,7 +371,7 @@ def test_a_board_still_being_created_says_so_to_a_card(world):
 
 
 def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its_session_briefed(world):
-    world.define("b", TWO + '[master]\nmodel = "opus"\ninstructions = "Veille."\n')
+    world.define("b", TWO + '[roles.board-master]\nmodel = "opus"\ninstructions = "Veille."\n')
     told = world.boards.tell("b", "Où en est-on ?")
     assert (told.outcome, told.name) == ("started", "master-b")
     s = world.sessions.get("master-b")
@@ -378,6 +385,37 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
     assert commands_on_board("b") in prompt  # its cards, in the Card brick's words, handed to the board by the composition root
     d = world.boards.get("b")
     assert d.master is not None and d.master.name == "master-b" and [x.name for x in d.sessions] == ["master-b"]
+
+
+def test_the_master_is_of_the_role_the_board_names_completed_by_the_instance_then_the_board(world):
+    roles = world.folder.parent / "roles"
+    roles.mkdir()
+    (roles / "chef.toml").write_text('model = "haiku"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n')
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "chef"\n') + '[roles.chef]\ninstructions = "Tu veilles."\n')
+    world.boards.tell("b", "Où en est-on ?")
+    s = world.sessions.get("master-b").session
+    args = world.agent.launches[-1][0].args
+    assert (s.role, s.model) == ("chef", "haiku") and args[
+        args.index("--append-system-prompt") + 1
+    ] == "Tu t'appelles Ravel.\n\nTu veilles."
+    assert world.boards.get("b").master.id == s.id and world.boards.tell("b", "Et ensuite ?").session == s.id
+
+
+def test_a_role_the_board_declares_reads_by_the_agent_bricks_grammar_or_the_board_does_not_check(world):
+    with pytest.raises(DomainError) as e:
+        world.boards.check(TWO + '[roles.chef]\nmodele = "opus"\n')
+    assert e.value.code == "DEFINITION" and e.value.why.startswith("roles.chef.modele : clé inconnue")
+    assert core_role("chef") is None and core_role(MASTER_ROLE) == Role(MASTER_ROLE, instructions=INSTRUCTIONS)
+
+
+def test_a_board_naming_a_role_declared_nowhere_does_not_check_until_the_instance_declares_it(world):
+    text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "chef"\n')
+    with pytest.raises(DomainError) as e:
+        world.boards.check(text)
+    assert e.value.why.startswith("board.master : le rôle 'chef' n'est déclaré ni par le board")
+    (world.folder.parent / "roles").mkdir()
+    (world.folder.parent / "roles" / "chef.toml").write_text('model = "opus"\n')
+    assert world.boards.check(text).name == "Deux"
 
 
 def test_the_master_s_title_fits_the_title_s_limit_with_the_longest_board_name(world):
@@ -461,8 +499,8 @@ def test_a_card_is_refused_on_a_board_that_no_longer_reads_until_its_file_is_rep
 
 
 def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_told_why_until_it_reads(world):
-    world.define("b", TWO + '[master]\nmodel = "opus"\n')
-    world.outdate("b", OLD + '[master]\nmodel = "opus"\n')
+    world.define("b", TWO + '[roles.board-master]\nmodel = "opus"\n')
+    world.outdate("b", OLD + '[roles.board-master]\nmodel = "opus"\n')
     problem = world.boards.get("b").board.problem
     told = world.boards.tell("b", "Aide-moi à le réparer.")
     assert (told.outcome, told.name) == ("started", "master-b")

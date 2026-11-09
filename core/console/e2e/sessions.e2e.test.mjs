@@ -1131,6 +1131,7 @@ const LIVRAISON = `[board]
 name = "Livraison"
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "questions"
 label = "Questions"
@@ -1157,7 +1158,7 @@ when = { decision = "validation" }
 id = "answer"
 label = "Réponse"
 by = "director"
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 `;
 // A PNG of one pixel: an artifact the card's page draws.

@@ -21,6 +21,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -70,7 +71,7 @@ id = "answer"
 label = "Réponse"
 by = "director"
 
-[types.orchestrator]
+[roles.card-orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
 
@@ -109,6 +110,17 @@ def decide(w, c, decision, option, note="", caller=DIRECTOR):
 
 
 # ---- the orchestrator
+
+
+def test_a_cards_orchestrator_is_of_the_role_its_type_names_and_keeps_it_when_the_board_names_another(world):
+    (world.folder.parent / "roles").mkdir()
+    (world.folder.parent / "roles" / "dev-lead.toml").write_text('model = "opus"\ninstructions = "Tu mènes le dev."\n')
+    world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', 'orchestrator = "dev-lead"'))
+    c = new(world, board="dev")
+    o = world.cards.get(c).orchestrator
+    assert o is not None and (o.role, o.model) == ("dev-lead", "opus")
+    world.define("dev", AUTO)  # the board names another role: the card's orchestrator keeps its own
+    assert world.cards.tell(c, "Où en es-tu ?").session == o.id and world.cards.get(c).orchestrator.role == "dev-lead"
 
 
 def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(auto):
