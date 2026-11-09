@@ -1338,6 +1338,7 @@ const ECRANS = `[board]
 name = "Écrans"
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "screens"
 label = "Les écrans"
@@ -1345,7 +1346,7 @@ form = "captures"
 [[states]]
 id = "review"
 label = "En revue"
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 `;
 const MANIFEST = `[axes]
