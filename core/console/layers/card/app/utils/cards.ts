@@ -17,6 +17,8 @@ export type CardAwaiting = Schemas["AwaitingCard"];
 export type CardMove = Schemas["MoveView"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
+/** What GitHub says now of a link deposited on the card, by the line of its journal (`state`: open, merged, closed; none: it cannot say). */
+export type CardLinkState = Schemas["LinkState"];
 /** A decision its board declares, which the card awaits: its options, each green or not, with a note or not. */
 export type CardDecision = Schemas["DecisionView"];
 export type CardOption = Schemas["OptionView"];
@@ -224,3 +226,13 @@ export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jp
 
 /** An option may be chosen once the note it asks for is written. */
 export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
+
+/** The states of a card's links, by the line of the journal each is deposited at. */
+export const cardLinkStates = (links: readonly CardLinkState[]): Record<number, CardLinkState> => Object.fromEntries(links.map((l) => [l.id, l]));
+
+const LINK_STATES = new Map([["open", { label: "Ouverte", tone: "ok" }], ["merged", { label: "Fusionnée", tone: "active" }], ["closed", { label: "Fermée", tone: "bad" }]] as const);
+/** How a pull request's state is said and tinted; none for a state GitHub did not give. */
+export const cardLinkState = (state: string) => LINK_STATES.get(state as "open") ?? null;
+
+/** Where a link points, short: its host and path, without the scheme. */
+export const cardLinkWhere = (url: string) => url.replace(/^https:\/\//, "").replace(/\/$/, "");

@@ -6,10 +6,11 @@ import type { CatalogueEntry, Destination, PageCommands } from "~/utils/keys";
 import type { Brand } from "~/utils/nav";
 import type { Tone } from "~/utils/tone";
 
-/** An instance's definition (its `debussy.toml`); `dev`: a dev instance, which runs Debussy from its checkout. */
+/** An instance's definition (its `debussy.toml`), the same for everyone who runs it. */
 export type Instance = Schemas["Instance"];
-/** What runs: Debussy's version, the checkout it runs from (null: installed), the instance (null: bare), its state, and whether the
- * console may update it (`updatable`). */
+/** What runs: Debussy's version, the checkout it runs from (null: installed), the instance (null: bare), its state, its mode on this
+ * machine (`dev`: the checkout of Debussy a dev instance runs from, null in production; kept in the ledger, not in the definition),
+ * and whether the console may update it (`updatable`). */
 export type About = Schemas["About"];
 /** Debussy's versions above the running one: its published tags, or (`by: "commit"`, a dev instance) the commits of the branch its
  * checkout follows. */
@@ -77,13 +78,13 @@ export function instanceVersionTrack(c: UpdateCheck): TrackStop[] {
 }
 
 /** The word set on the console's brand: « dev » for a dev instance, nothing otherwise. */
-export const instanceTag = (a: About | null | undefined): string | undefined => (a?.instance?.dev ? "dev" : undefined);
+export const instanceTag = (a: About | null | undefined): string | undefined => (a?.dev ? "dev" : undefined);
 
 /** What the instance's link says under its name: Debussy's lag when behind; else, for a dev instance, the commit its checkout runs
  * (`About.commit`; nothing when git does not answer: never a made-up number), otherwise Debussy's version. */
 export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined): string {
   if (u?.behind.length) return `${updateLag(u)} de Debussy en retard`;
-  if (a?.instance?.dev) return a.commit ?? "";
+  if (a?.dev) return a.commit ?? "";
   return a ? `Debussy ${debussyVersion(a)}` : "Debussy";
 }
 
@@ -125,7 +126,7 @@ export const instanceProductUrl = (product: string): string => `https://github.c
 
 /** Where Debussy runs from, in a word: a dev instance's checkout, a checkout, or installed (pinned). */
 export function instanceEngine(a: About): string {
-  if (a.instance?.dev) return "instance de dev";
+  if (a.dev) return "instance de dev";
   return a.checkout ? "checkout" : "installé";
 }
 
@@ -138,7 +139,6 @@ export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] 
     { label: "Version", value: i.version, mono: true, changed: changed.has("version") },
     { label: "Product", value: i.product ?? "", mono: true, changed: changed.has("product") },
     { label: "Icône", value: i.icon ?? "", mono: true, changed: changed.has("icon") },
-    { label: "Instance de dev", value: i.dev ? "oui" : "non", changed: changed.has("dev") },
   ];
 }
 

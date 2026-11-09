@@ -2,7 +2,7 @@
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
 import type { CardAwaited, CardDetail, CardGroup, CardShelf } from "../app/utils/cards.ts";
 
-const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], plan: false, key: "", config: "", side: "", ref: "", comments: [], ...more });
+const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], plan: false, key: "", config: "", side: "", ref: "", comments: [], url: "", ...more });
 
 export const FRAMING: CardShelf = {
   type: "framing", label: "Le cadrage", form: "file", count: 2, awaited: false, open: 0,
@@ -23,6 +23,11 @@ export const QUESTIONS: CardShelf = {
       answer: { option: "drop", label: "La retirer", note: "Trop large.", at: "", actor: "director", actor_name: "director" } },
     { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], answer: null },
   ] })] }],
+};
+export const PR_URL = "https://github.com/acme/produit/pull/12";
+export const PR: CardShelf = {
+  type: "pr", label: "La PR", form: "link", count: 2, awaited: false, open: 0,
+  versions: [{ n: 1, deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL }), deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null, proofs: [] }],
 };
 export const GROUPS: CardGroup[] = [{ label: "Cadrage", types: [FRAMING, QUESTIONS] }, { label: "Revue", types: [DEMO] }];
 export const AWAITED: CardAwaited = {

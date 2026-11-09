@@ -72,8 +72,11 @@ class Words:
 
 
 def deposit(card: int, at: str, actor: Caller, name: str, d: Deposit, state: str) -> Entry:
-    """The line of a file deposited on a card as an artifact: `name`, the name it was deposited with; a questionnaire's questions."""
+    """The line of a file or a link deposited on a card as an artifact: `name`, the name it was deposited with (a link's title); its
+    address, a questionnaire's questions."""
     data = {"type": d.type, "file": d.file}
+    if d.url:
+        data["url"] = d.url
     if d.set:
         data["set"] = d.set
     if d.questions:
@@ -102,7 +105,7 @@ def deposited(e: Entry) -> Deposit:
     x = e.data
     plan = _plan_of(json.loads(x["plan"])) if "plan" in x else None
     shot = Shot(x["key"], x["config"], x["side"], x["ref"]) if "key" in x else None
-    return Deposit(type=x["type"], file=x["file"], questions=questions, set=x.get("set", ""), plan=plan, shot=shot)
+    return Deposit(type=x["type"], file=x["file"], questions=questions, set=x.get("set", ""), url=x.get("url", ""), plan=plan, shot=shot)
 
 
 def chosen(e: Entry) -> Choice:
@@ -217,6 +220,7 @@ def _artifact(e: Entry, words: Words, names: Mapping[str, str], notes: Notes) ->
         type=d.type,
         label=label,
         name=e.text,
+        url=d.url,
         at=e.at,
         actor=key(e.actor),
         actor_name=shown(e.actor, names),

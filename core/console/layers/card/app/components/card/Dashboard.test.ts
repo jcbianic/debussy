@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { CAPTURES, detail } from "../../../test/fixtures.ts";
+import { CAPTURES, detail, PR } from "../../../test/fixtures.ts";
 import Dashboard from "./Dashboard.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
@@ -44,4 +44,15 @@ test("a captures type's tab draws its captures, not its files, and a comment on 
   await Promise.resolve();
   (find("[data-test=card-comment-send-before]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.comment, [[{ artifact: 21, text: "Trop sombre." }]]);
+});
+
+test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
+  const withPr = detail({ groups: [...detail().groups, { label: "Livraison", types: [PR] }] });
+  const { find, emitted, set } = await mount(Dashboard, props({ detail: withPr, tab: "pr", links: { 14: { id: 14, pull: true, state: "open", title: "" } } }));
+  assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*1 version · 2 liens/);
+  assert.equal(find("[data-test=card-link-14] [data-test=card-link-state]")!.textContent, "Ouverte");
+  (find("[data-test=card-links-refresh]") as HTMLButtonElement).click();
+  assert.equal(emitted.links?.length, 1);
+  await set({ tab: "demo" });
+  assert.equal(find("[data-test=card-links-refresh]"), null);
 });

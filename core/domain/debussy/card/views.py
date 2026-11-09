@@ -203,13 +203,14 @@ class CommentView(View):
 
 class ArtifactView(View):
     """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
-    on the board, the name it was deposited with, when and by whom; a questionnaire's questions, each with its last answer; a proof
-    plan (`plan`), or a capture: its key, config, side and ref, and the comments on it."""
+    on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom; a questionnaire's
+    questions, each with its last answer; a proof plan (`plan`), or a capture: its key, config, side and ref, and the comments on it."""
 
     id: int
     type: str
     label: str
     name: str
+    url: str = ""
     at: str
     actor: str
     actor_name: str = ""
@@ -335,6 +336,23 @@ class ArtifactFile(View):
 
     path: str
     name: str
+
+
+class LinkState(View):
+    """What GitHub says now of the link deposited at line `id` of a card's journal (`Cards.links`): `state` open, merged or closed, `title`
+    its title, both empty when it cannot be said (not a pull request, no `gh`); `pull` whether the link is a pull request of GitHub, said
+    by the board's rule, `gh` or not."""
+
+    id: int
+    pull: bool = False
+    state: str = ""
+    title: str = ""
+
+
+class CardLinks(View):
+    """The links deposited on a card, each with what GitHub says of it now (`Cards.links`)."""
+
+    links: list[LinkState]
 
 
 class DepositCount(View):

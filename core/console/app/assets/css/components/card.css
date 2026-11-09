@@ -42,6 +42,7 @@
 .card-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .card-panel__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .card-panel__head h2 { margin: 0; font-size: 17px; }
+.card-panel__head > button { margin-left: auto; }
 .card-panel__head small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-focus { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); color: var(--sk-accent); font-size: 12px; }
 .card-focus button { display: grid; place-items: center; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; }
@@ -66,6 +67,16 @@
 .card-file[data-wide] { grid-column: 1 / -1; }
 .card-file img { display: block; max-width: 100%; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
 .card-file figcaption { font-size: 12.5px; }
+
+/* CardLink: a link deposited on the card, a row of its version (title and where it points, what GitHub says of it, a way to open it). */
+.card-linkrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; min-width: 0; width: 100%; }
+.card-linkrow__icon { flex: none; color: var(--sk-ink2); font-size: 18px; }
+.card-linkrow__main { flex: 1 1 16rem; display: flex; flex-direction: column; min-width: 0; }
+.card-linkrow__title { font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.card-linkrow > :not(.card-linkrow__main) { flex: none; }
+.card-linkrow__main small { color: var(--sk-ink2); font-size: 12px; overflow-wrap: anywhere; }
+.card-open { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: var(--sk-radius); background: var(--sk-ink); color: var(--sk-raised); font-size: 13px; font-weight: 600; text-decoration: none; }
+.card-open:hover { opacity: 0.85; }
 .card-doc { max-height: 480px; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 13px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .card-doc--md { font: inherit; white-space: normal; }
 

@@ -3,15 +3,16 @@
 // taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its journal) and the
 // open one (a type's versions, or its questionnaire, or the journal); and, held at its foot, the decisions it awaits. The page reads
 // and acts; this draws and asks.
-import type { CardAnswer, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine } from "../../utils/cards";
+import type { CardAnswer, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState } from "../../utils/cards";
 
 const props = defineProps<{
   detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
+  links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string;
 }>();
 const who = defineModel<CardJournalWho>("who", { default: "all" });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; comment: [c: CardComment]; older: [] }>();
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; comment: [c: CardComment]; older: []; links: [] }>();
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
@@ -33,11 +34,15 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
         <template v-if="shelf">
           <header class="card-panel__head">
             <h2>{{ shelf.label }}</h2>
-            <small>{{ shelf.versions.length }} version{{ shelf.versions.length > 1 ? "s" : "" }} · {{ shelf.count }} fichier{{ shelf.count > 1 ? "s" : "" }}<template v-if="shelf.open"> · {{ shelf.open }} question{{ shelf.open > 1 ? "s" : "" }} ouverte{{ shelf.open > 1 ? "s" : "" }}</template></small>
+            <small>{{ shelf.versions.length }} version{{ shelf.versions.length > 1 ? "s" : "" }} · {{ shelf.count }} {{ shelf.form === "link" ? "lien" : "fichier" }}{{ shelf.count > 1 ? "s" : "" }}<template v-if="shelf.open"> · {{ shelf.open }} question{{ shelf.open > 1 ? "s" : "" }} ouverte{{ shelf.open > 1 ? "s" : "" }}</template></small>
+            <UButton
+              v-if="shelf.form === 'link' && shelf.count" size="xs" color="neutral" variant="outline" icon="i-lucide-refresh-cw" label="Actualiser"
+              :loading="linksBusy" data-test="card-links-refresh" @click="emit('links')"
+            />
           </header>
           <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
           <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(c) => emit('comment', c)" />
-          <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" />
+          <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" />
         </template>
         <template v-else>
           <header class="card-panel__head">

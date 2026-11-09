@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCaptureKeys, cardConfigText, cardProofsPaired, cardZoomed, cardArtifactIsImage, cardArtifactIsMarkdown, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery } from "./cards.ts";
+import { cardCaptureKeys, cardConfigText, cardProofsPaired, cardZoomed, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery } from "./cards.ts";
 import type { CardGroup, CardLine, CardShelf } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -88,7 +88,7 @@ test("a time spent is said short", () => {
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
   type, label: type, form: "file", count: ids.length, awaited: false, open: 0,
-  versions: ids.length ? [{ n: 1, decision: null, proofs: [], deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], plan: false, key: "", config: "", side: "", ref: "", comments: [] })) }] : [],
+  versions: ids.length ? [{ n: 1, decision: null, proofs: [], deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], plan: false, key: "", config: "", side: "", ref: "", comments: [], url: "" })) }] : [],
   ...more,
 });
 const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
@@ -124,4 +124,15 @@ test("a version's proofs are grouped by key in the plan's order, a config is rea
   assert.equal(cardConfigText("device=mobile,theme=dark"), "mobile · dark");
   assert.equal(cardConfigText(""), "sans axe");
   assert.deepEqual([cardZoomed(100, -1), cardZoomed(100, 1), cardZoomed(400, 1), cardZoomed(300, 0)], [100, 150, 400, 100]);
+});
+
+test("a pull request's state is said and tinted; a state GitHub did not give is not", () => {
+  assert.deepEqual(["open", "merged", "closed"].map((s) => cardLinkState(s)), [{ label: "Ouverte", tone: "ok" }, { label: "Fusionnée", tone: "active" }, { label: "Fermée", tone: "bad" }]);
+  assert.equal(cardLinkState(""), null);
+  assert.equal(cardLinkState("toString"), null);
+});
+
+test("the states of the links are told by their line of the journal, and a link's address is shown short", () => {
+  assert.deepEqual(cardLinkStates([{ id: 3, pull: true, state: "open", title: "A" }, { id: 8, pull: false, state: "", title: "" }]), { 3: { id: 3, pull: true, state: "open", title: "A" }, 8: { id: 8, pull: false, state: "", title: "" } });
+  assert.equal(cardLinkWhere("https://github.com/acme/produit/pull/12/"), "github.com/acme/produit/pull/12");
 });
