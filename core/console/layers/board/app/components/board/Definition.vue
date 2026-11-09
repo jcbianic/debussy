@@ -2,7 +2,7 @@
 // The board's definition, to edit: the TOML text of its file, which the gateway checks whole when it is saved. A mistake is refused with
 // its place (« states[2].from : … ») and changes nothing: the board stays on its active definition. Why the file does not read, unless
 // it is the active definition (then it is the board's own problem, which the page says). Presenter: the page holds the draft (v-model)
-// and saves it.
+// and saves it. Its hint sums up the grammar of core/domain/debussy/board/model.py in French; Definition.test.ts holds it to it.
 import type { BoardFile } from "../../utils/boards";
 
 defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean }>();
