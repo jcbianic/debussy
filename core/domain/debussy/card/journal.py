@@ -1,0 +1,349 @@
+"""journal: a card's journal, read in one place. It touches no file, no process, no ledger: it is handed the lines the ledger holds (and
+what their boards call their words, and the parties' names) and returns what the card shows of them, the brick's views. A line's data
+is written and read here, and nowhere else.
+
+The **journal** is the ordered, append-only list of what happened to a card, each line typed and signed by who declared it: the only
+truth about the card. Each line keeps the state the card was at once it was written (the one a `state` line enters), so a journal is
+read at any scope: a card's, a board's (the lines of its cards), a state's (the lines written while a card was at one state of a board),
+the instance's (every card's line). Lines always come in the journal's order.
+
+    deposit(…) / decision(…) / answer(…)           the line of an artifact deposited, of a decision taken, of a question answered
+    deposited(line) / chosen(line) / replied(line) what such a line holds, typed
+    facts(state, lines)                            what a board reads of a card: its last deposit of each type, its last decision of each
+    artifacts(lines, words, names) / decisions(lines, names)   the deposits and the decisions, as the card shows them; taken(line, names)
+    groups(lines, words, names, awaited)           its artifacts by category and type, each type with its versions
+    course(lines, words, state, now) / since(lines)    its course on its board's states, and when it entered the one it is at
+    awaiting(found, lines, words, names, now) / waited(lines, words)   what it awaits since when; how long the Director took
+    read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
+                                                   a declared kind's label
+    WEIGHED                                        the kinds of line a board reads
+
+A **version** of a type of artifact is its deposits since the last decision taken on that type (a decision whose `on` holds it): the
+decision closes it, the next deposit opens the next one. An answer is to a question of a questionnaire's deposit; the last one counts."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Literal
+
+from debussy.board import ArtifactTypeView, DecisionView, Facts
+from debussy.card.model import CardEntry, Choice, Deposit, Entry, EntryKind, Question, Reply
+from debussy.card.views import (
+    AnswerView,
+    ArtifactGroup,
+    ArtifactsOfType,
+    ArtifactView,
+    AwaitedView,
+    CourseStep,
+    DecisionTaken,
+    JournalLine,
+    QuestionOption,
+    QuestionView,
+    VersionView,
+    Visit,
+)
+from debussy.kernel.caller import Caller, key, shown
+
+WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision")
+
+
+@dataclass(frozen=True)
+class Words:
+    """What a card's board and its type declare now, as the journal reads it: the board's states (in order, with their labels), the
+    type's types of artifact (in order, with their label, group and form), what each of its decisions is taken on, and the kinds of line
+    its journal takes (ADR 0022), by their labels. A word they do not declare (any more) is shown as it is."""
+
+    states: Mapping[str, str] = field(default_factory=dict)
+    types: Sequence[ArtifactTypeView] = ()
+    decisions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    kinds: Mapping[str, str] = field(default_factory=dict)
+
+    @property
+    def artifacts(self) -> dict[str, str]:
+        return {t.id: t.label for t in self.types}
+
+
+# ---------------------------------------------------------------------------------------------------------------- the lines
+
+
+def deposit(card: int, at: str, actor: Caller, name: str, d: Deposit, state: str) -> Entry:
+    """The line of a file deposited on a card as an artifact: `name`, the name it was deposited with; a questionnaire's questions."""
+    data = {"type": d.type, "file": d.file}
+    if d.questions:
+        data["questions"] = json.dumps([_question_data(q) for q in d.questions], ensure_ascii=False)
+    return Entry(card, at, actor, "artifact", name, data=data, state=state)
+
+
+def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str) -> Entry:
+    """The line of a decision taken on a card: `text`, the decision and its option in words, as the board names them now."""
+    data = {"decision": c.decision, "option": c.option, "note": c.note, "green": "1" if c.green else ""}
+    return Entry(card, at, actor, "decision", text, data=data, state=state)
+
+
+def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -> Entry:
+    """The line of a question answered (its kind: `reply`): `text`, the question and the answer in words."""
+    data = {"artifact": str(r.artifact), "question": r.question, "option": r.option, "note": r.note}
+    return Entry(card, at, actor, "reply", text, data=data, state=state)
+
+
+def deposited(e: Entry) -> Deposit:
+    questions = tuple(_question_of(q) for q in json.loads(e.data.get("questions", "[]")))
+    return Deposit(type=e.data["type"], file=e.data["file"], questions=questions)
+
+
+def chosen(e: Entry) -> Choice:
+    x = e.data
+    return Choice(decision=x["decision"], option=x["option"], note=x.get("note", ""), green=bool(x.get("green")))
+
+
+def replied(e: Entry) -> Reply:
+    x = e.data
+    return Reply(artifact=int(x["artifact"]), question=x["question"], option=x.get("option", ""), note=x.get("note", ""))
+
+
+def _question_data(q: Question) -> dict[str, Any]:
+    return {
+        "id": q.id,
+        "text": q.text,
+        "options": [list(o) for o in q.options],
+        "context": q.context,
+        "recommend": q.recommend,
+        "why": q.why,
+    }
+
+
+def _question_of(x: dict[str, Any]) -> Question:
+    options = tuple((str(o), str(label)) for o, label in x["options"])
+    return Question(x["id"], x["text"], options, x.get("context", ""), x.get("recommend", ""), x.get("why", ""))
+
+
+# ---------------------------------------------------------------------------------------------------------------- the reads
+
+
+def facts(state: str, lines: Iterable[Entry], type: str = "") -> Facts:
+    """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, and the last
+    decision of each (its option, its place), by the journal's order."""
+    deposits: dict[str, int] = {}
+    decisions: dict[str, tuple[str, int]] = {}
+    for e in lines:
+        if e.id is None:
+            continue
+        if e.kind == "artifact":
+            deposits[deposited(e).type] = e.id
+        elif e.kind == "decision":
+            c = chosen(e)
+            decisions[c.decision] = (c.option, e.id)
+    return Facts(state=state, type=type, deposits=deposits, decisions=decisions)
+
+
+def artifacts(lines: Iterable[Entry], words: Words, names: Mapping[str, str] | None = None) -> list[ArtifactView]:
+    """The files deposited on a card, in the journal's order, each type as its board names it now, a questionnaire's questions each
+    with its last answer."""
+    found = list(lines)
+    replies = _replies(found, names or {})
+    return [_artifact(e, words, names or {}, replies) for e in found if e.kind == "artifact"]
+
+
+def _artifact(e: Entry, words: Words, names: Mapping[str, str], replies: Mapping[tuple[int, str], AnswerView]) -> ArtifactView:
+    d = deposited(e)
+    n = e.id or 0
+    questions = [
+        QuestionView(
+            id=q.id,
+            text=q.text,
+            context=q.context,
+            options=[QuestionOption(id=o, label=label) for o, label in q.options],
+            recommend=q.recommend,
+            why=q.why,
+            answer=replies.get((n, q.id)),
+        )
+        for q in d.questions
+    ]
+    label = words.artifacts.get(d.type, d.type)
+    return ArtifactView(
+        id=n, type=d.type, label=label, name=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names), questions=questions
+    )
+
+
+def _replies(lines: Iterable[Entry], names: Mapping[str, str]) -> dict[tuple[int, str], AnswerView]:
+    """The last answer to each question, by its questionnaire's line and its id."""
+    asked: dict[int, tuple[Question, ...]] = {}
+    out: dict[tuple[int, str], AnswerView] = {}
+    for e in lines:
+        if e.kind == "artifact" and e.id is not None:
+            asked[e.id] = deposited(e).questions
+        elif e.kind == "reply":
+            r = replied(e)
+            q = next((x for x in asked.get(r.artifact, ()) if x.id == r.question), None)
+            label = (q.option(r.option) if q else None) or r.option
+            out[(r.artifact, r.question)] = AnswerView(
+                option=r.option, label=label, note=r.note, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
+            )
+    return out
+
+
+def taken(e: Entry, names: Mapping[str, str] | None = None) -> DecisionTaken:
+    """A decision's line, as it was taken."""
+    c = chosen(e)
+    return DecisionTaken(
+        id=e.id or 0,
+        decision=c.decision,
+        option=c.option,
+        text=e.text,
+        green=c.green,
+        note=c.note,
+        at=e.at,
+        actor=key(e.actor),
+        actor_name=shown(e.actor, names or {}),
+    )
+
+
+def decisions(lines: Iterable[Entry], names: Mapping[str, str] | None = None) -> list[DecisionTaken]:
+    """The decisions taken on a card, in the journal's order."""
+    return [taken(e, names) for e in lines if e.kind == "decision"]
+
+
+def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], awaited: Iterable[DecisionView] = ()) -> list[ArtifactGroup]:
+    """A card's artifacts by category (its board's `group`, in the order it first comes) and type (in the board's order; a type it no
+    longer declares, after), every type it declares even with nothing deposited: each with its versions, whether a decision awaited is
+    taken on it, and how many questions of its current version are open."""
+    found = list(lines)
+    replies = _replies(found, names)
+    asked = {t for x in awaited for t in x.on}
+    declared = {t.id: t for t in words.types}
+    seen = [t.id for t in words.types]
+    for e in found:
+        if e.kind == "artifact" and (t := deposited(e).type) not in seen:
+            seen.append(t)
+    by: dict[str, list[ArtifactsOfType]] = {}
+    for t in seen:
+        a = declared.get(t)
+        versions = _versions(t, found, words, names, replies)
+        current = versions[-1] if versions and versions[-1].decision is None else None
+        open = sum(1 for d in current.deposits for q in d.questions if q.answer is None) if current else 0
+        shelf = ArtifactsOfType(
+            type=t,
+            label=a.label if a else t,
+            form=a.form if a else "file",
+            count=sum(len(v.deposits) for v in versions),
+            awaited=t in asked,
+            open=open,
+            versions=versions,
+        )
+        by.setdefault(a.group if a else "", []).append(shelf)
+    return [ArtifactGroup(label=g, types=ts) for g, ts in by.items()]
+
+
+def _versions(
+    type: str, lines: Sequence[Entry], words: Words, names: Mapping[str, str], replies: Mapping[tuple[int, str], AnswerView]
+) -> list[VersionView]:
+    out: list[VersionView] = []
+    closed = True
+    for e in lines:
+        if e.kind == "artifact" and deposited(e).type == type:
+            if closed:
+                out.append(VersionView(n=len(out) + 1, deposits=[]))
+                closed = False
+            out[-1].deposits.append(_artifact(e, words, names, replies))
+        elif e.kind == "decision" and out and type in words.decisions.get(chosen(e).decision, ()):
+            out[-1] = out[-1].model_copy(update={"decision": taken(e, names)})
+            closed = True
+    return out
+
+
+def since(lines: Iterable[Entry]) -> str:
+    """When the card entered the state it is at: its last `state` line (empty: it has none)."""
+    return next((e.at for e in reversed(list(lines)) if e.kind == "state"), "")
+
+
+def course(lines: Iterable[Entry], words: Words, state: str, now: str) -> list[CourseStep]:
+    """The card's course on its board: each state it declares, in order (and those the card went to that it no longer declares, after),
+    with the card's visits (from its `state` lines), the time it spent there (to `now` for the current one), and whether it is there,
+    was there, or never went."""
+    moves = [e for e in lines if e.kind == "state"]
+    visits: dict[str, list[Visit]] = {}
+    for i, e in enumerate(moves):
+        visits.setdefault(e.text, []).append(Visit(entered=e.at, left=moves[i + 1].at if i + 1 < len(moves) else None))
+    order = [*words.states, *(s for s in visits if s not in words.states)]
+    out: list[CourseStep] = []
+    for s in order:
+        v = visits.get(s, [])
+        status: Literal["current", "visited", "never"] = "current" if s == state else "visited" if v else "never"
+        seconds = sum(_seconds(x.entered, x.left or now) for x in v)
+        out.append(CourseStep(state=s, label=words.states.get(s, s), status=status, visits=v, seconds=seconds))
+    return out
+
+
+def awaiting(found: Iterable[DecisionView], lines: Iterable[Entry], words: Words, names: Mapping[str, str], now: str) -> list[AwaitedView]:
+    """The decisions a card awaits (its board says which), each with the deposits it is taken on (the current version of each type of
+    its `on`), since when (the last of them) and for how long now."""
+    all_lines = list(lines)
+    shelves = {s.type: s for g in groups(all_lines, words, names) for s in g.types}
+    out: list[AwaitedView] = []
+    for x in found:
+        deposits = [d for t in x.on if (s := shelves.get(t)) and s.versions for d in s.versions[-1].deposits]
+        at = max((d.at for d in deposits), default="")
+        out.append(AwaitedView(**x.model_dump(), since=at, waiting=_seconds(at, now) if at else 0, deposits=deposits))
+    return out
+
+
+def waited(lines: Iterable[Entry], words: Words) -> int:
+    """How long, in seconds, the Director took over the decisions they took: from the last deposit each is taken on to the decision."""
+    last: dict[str, str] = {}
+    total = 0
+    for e in lines:
+        if e.kind == "artifact":
+            last[deposited(e).type] = e.at
+        elif e.kind == "decision" and e.actor.kind == "director":
+            ats = [last[t] for t in words.decisions.get(chosen(e).decision, ()) if t in last]
+            total += _seconds(max(ats), e.at) if ats else 0
+    return total
+
+
+def read(
+    lines: Iterable[Entry], cards: Mapping[int, CardEntry], names: Mapping[str, str], words: Mapping[tuple[str, str], Words]
+) -> list[JournalLine]:
+    """The lines as a person reads them, in the order given: each with its card (from `cards`, by number), the state the card was at,
+    as its board names it (`words`, by board and card type), who wrote it (a session by its name, from `names`), and its data; a line
+    of a kind its card's type declares, with that kind's label."""
+    out: list[JournalLine] = []
+    for e in lines:
+        c = cards[e.card]
+        w = words.get((c.board, c.type), Words())
+        line = JournalLine(
+            id=e.id or 0,
+            at=e.at,
+            actor=key(e.actor),
+            actor_name=shown(e.actor, names),
+            kind=e.kind,
+            text=e.text,
+            card=c.id,
+            card_title=c.title,
+            board=c.board,
+            state=e.state,
+            state_label=w.states.get(e.state, e.state),
+        )
+        if e.kind == "artifact":
+            t = deposited(e).type
+            line = line.model_copy(update={"artifact": t, "label": w.artifacts.get(t, t)})
+        elif e.kind == "decision":
+            x = chosen(e)
+            line = line.model_copy(update={"decision": x.decision, "option": x.option, "green": x.green, "note": x.note})
+        elif e.kind == "reply":
+            r = replied(e)
+            line = line.model_copy(update={"option": r.option, "note": r.note})
+        elif e.kind in w.kinds:
+            line = line.model_copy(update={"label": w.kinds[e.kind]})
+        out.append(line)
+    return out
+
+
+def _seconds(start: str, end: str) -> int:
+    """The seconds between two stamps of the ledger (`2026-11-09T10:17:00Z`); none when one cannot be read."""
+    try:
+        return max(0, int((datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()))
+    except ValueError:
+        return 0

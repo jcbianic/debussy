@@ -154,6 +154,7 @@ def test_an_artifact_a_decision_and_the_orchestrator(world, monkeypatch, tmp_pat
     shown = card(world, monkeypatch, "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
     assert "artifact 3  La démo: demo.gif  by card-1" in shown and "orchestrator card-1 " in shown
+    assert "course review* 1x  delivered 0x" in shown
     assert card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "ok", env=orchestrator).exit_code == 3
     r = card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
     assert r.output.strip() == "decided Validation : Corriger  told to the orchestrator (queued)"
@@ -225,3 +226,51 @@ def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, monkeypatch, 
     assert card(world, monkeypatch, "write", "--id", "2", "Sans genre").exit_code == 2
     assert card(world, monkeypatch, "write", "--id", "2", "--kind", "answer").exit_code == 2  # nothing to write
     assert card(world, monkeypatch, "write", "--id", "2", "--kind", "question", "Moi ?").exit_code == 3  # a session's kind
+
+
+def test_journal_reads_a_card_a_board_a_state_or_every_card(world, monkeypatch):
+    world.add_board("self", "draft", "on-hold")
+    card(world, monkeypatch, "create", "--title", "Le tableau", "--board", "self")
+    card(world, monkeypatch, "create", "--title", "Sans board")
+    card(world, monkeypatch, "state", "--id", "1", "--to", "on-hold")
+    out = card(world, monkeypatch, "journal", "--id", "1").output
+    assert "card 1    -            director             created    Le tableau" in out and out.rstrip().endswith("-- 3 line(s)")
+    at = card(world, monkeypatch, "journal", "--board", "self", "--state", "on-hold").output
+    assert "state      on-hold" in at and "draft" not in at
+    assert "card 2" in card(world, monkeypatch, "journal").output
+    paged = card(world, monkeypatch, "journal", "--limit", "1").output
+    assert "-- older lines: --before" in paged
+    lines = json.loads(card(world, monkeypatch, "journal", "--actor", "director", "--json").output)["lines"]
+    assert {x["actor"] for x in lines} == {"director"} and len(lines) == 4
+    assert card(world, monkeypatch, "journal", "--id", "9").exit_code == 1
+    assert card(world, monkeypatch, "journal", "--limit", "0").exit_code == 2
+
+
+ASK = """
+[board]
+name = "Ask"
+[[states]]
+id = "todo"
+[[types]]
+id = "idea"
+[[types.artifacts]]
+id = "questions"
+form = "questionnaire"
+[types.orchestrator]
+instructions = "Pose tes questions."
+"""
+
+
+def test_a_question_of_a_questionnaire_is_answered(world, monkeypatch, tmp_path):
+    world.define("ask", ASK)
+    card(world, monkeypatch, "create", "--title", "T", "--board", "ask")
+    f = tmp_path / "q.toml"
+    f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    assert card(world, monkeypatch, "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
+    assert "  question tri  Quel tri ?  [a, c]  open" in card(world, monkeypatch, "show", "--id", "1").output
+    r = card(world, monkeypatch, "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "a", "--note", "Comme partout.")
+    assert r.exit_code == 0 and r.output.strip() == "answered Quel tri ? : Activité  told to the orchestrator (queued)"
+    assert "  question tri  Quel tri ?  [a, c]  answered Activité: Comme partout." in card(world, monkeypatch, "show", "--id", "1").output
+    assert card(world, monkeypatch, "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "z").exit_code == 2
+    assert card(world, monkeypatch, "answer", "--id", "1", "--artifact", "9", "--question", "tri", "--option", "a").exit_code == 1

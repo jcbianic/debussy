@@ -1,0 +1,58 @@
+<script setup lang="ts">
+// A card's page under its header: what is asked; its course on its board (a state put forward filters its journal); how long it has
+// taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its journal) and the
+// open one (a type's versions, or its questionnaire, or the journal); and, held at its foot, the decisions it awaits. The page reads
+// and acts; this draws and asks.
+import type { CardAnswer, CardChoice, CardDetail, CardJournalWho, CardLine } from "../../utils/cards";
+
+const props = defineProps<{
+  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>;
+  lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
+  deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string;
+}>();
+const who = defineModel<CardJournalWho>("who", { default: "all" });
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; older: [] }>();
+const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
+const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
+const age = computed(() => cardAge(props.detail.card.created_at, props.now));
+const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.waiting)));
+</script>
+
+<template>
+  <div class="card-dash" data-test="card-dashboard">
+    <p v-if="detail.card.brief" class="card-brief" data-test="card-brief">{{ detail.card.brief }}</p>
+    <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
+    <p class="card-totals num" data-test="card-totals">
+      <span>Temps <b>{{ cardDuration(age) }}</b></span>
+      <span class="card-totals__wait">Attente du Directeur <b>{{ cardDuration(detail.waited) }}</b><template v-if="waiting"> + {{ cardDuration(waiting) }} en cours</template></span>
+      <span>Sessions <b>{{ detail.sessions.length }}</b></span>
+    </p>
+    <div class="card-split">
+      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" @select="(t) => emit('tab', t)" />
+      <section class="card-panel" role="tabpanel" data-test="card-panel">
+        <template v-if="shelf">
+          <header class="card-panel__head">
+            <h2>{{ shelf.label }}</h2>
+            <small>{{ shelf.versions.length }} version{{ shelf.versions.length > 1 ? "s" : "" }} · {{ shelf.count }} fichier{{ shelf.count > 1 ? "s" : "" }}<template v-if="shelf.open"> · {{ shelf.open }} question{{ shelf.open > 1 ? "s" : "" }} ouverte{{ shelf.open > 1 ? "s" : "" }}</template></small>
+          </header>
+          <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+          <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" />
+        </template>
+        <template v-else>
+          <header class="card-panel__head">
+            <h2>Journal</h2>
+            <span v-if="focus" class="card-focus" data-test="card-focus">pendant « {{ focused }} »
+              <button type="button" aria-label="Retirer le filtre" @click="emit('focus', null)"><UIcon name="i-lucide-x" /></button>
+            </span>
+            <small v-else>Un état du parcours filtre le journal.</small>
+          </header>
+          <CardJournal v-model:who="who" :lines="lines" :now="now" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
+        </template>
+      </section>
+    </div>
+    <CardDecisions
+      v-if="detail.awaited.length && !detail.card.archived_at" :decisions="detail.awaited" :busy="deciding ?? false" :failure="decideFailure ?? ''"
+      @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
+    />
+  </div>
+</template>

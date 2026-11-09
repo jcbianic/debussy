@@ -686,3 +686,11 @@ def test_list_sums_up_the_sessions_by_status_and_what_was_spent_whatever_the_pag
     summary = world.sessions.list(status="done", limit=1).summary
     assert summary.statuses == {"done": 1, "running": 1}  # the archived ones are left out
     assert summary.spent_day == summary.spent_week == 1.5
+
+
+def test_names_gives_each_session_by_id_its_name_and_leaves_out_the_unknown(world):
+    a = tell(world, "alpha", "un", START)
+    b = tell(world, "beta", "deux", START)
+    world.sessions.archive("beta", DIRECTOR)
+    assert world.sessions.names([a.session, b.session, "id-inconnu"]) == {a.session: "alpha", b.session: "beta"}
+    assert world.sessions.names([]) == {}
