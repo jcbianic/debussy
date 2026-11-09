@@ -173,3 +173,10 @@ class Synced(View):
 
     registered: list[str] = []
     adopted: list[str] = []
+
+
+class BoardLimits(View):
+    """The most a caller may type where the console asks it, the rules' own numbers: a board's id. The gateway serves them, so the
+    console never copies them."""
+
+    id: int = d.ID_MAX

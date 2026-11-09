@@ -48,7 +48,8 @@ from typing import Any
 
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
-ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")  # a board: its file's name, `board:<id>` as an owner
+ID_MAX = 40
+ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # a board: its file's name, `board:<id>` as an owner
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")  # a board's repository, owner/name (like the instance's Product)
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type (a card's word)
 LABEL_MAX = 60
@@ -120,7 +121,7 @@ def checked_id(text: str) -> str:
     """A new board's id, or refused: it names its file and its owner (`board:<id>`)."""
     text = text.strip()
     if not ID.fullmatch(text):
-        raise invalid("ID", f"id de board invalide {text!r} : minuscules, chiffres, . _ - (40 au plus)")
+        raise invalid("ID", f"id de board invalide {text!r} : minuscules, chiffres, . _ - ({ID_MAX} au plus)")
     return text
 
 

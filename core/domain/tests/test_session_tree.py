@@ -182,6 +182,20 @@ def test_annotate_changes_the_title_only_and_logs_it(world):
         world.sessions.annotate("ghost", "x")
 
 
+def test_the_title_limit_served_is_the_one_annotate_holds(world):
+    import pytest
+
+    from debussy.kernel.errors import DomainError, Kind
+    from debussy.session import SessionLimits
+
+    most = SessionLimits().title
+    say(world, "alpha", "x", cwd="/w")
+    assert world.sessions.annotate("alpha", "t" * most).title == "t" * most
+    with pytest.raises(DomainError) as e:
+        world.sessions.annotate("alpha", "t" * (most + 1))
+    assert e.value.kind == Kind.INVALID and e.value.code == "TITLE" and str(most) in str(e.value)
+
+
 def test_the_owner_and_the_session_itself_may_annotate_a_stranger_may_not(world):
     import pytest
 
