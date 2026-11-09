@@ -25,7 +25,7 @@ test("a card shows what is asked, or that nothing is, and its journal", async ()
 });
 
 test("a journal line by a session names it, not its id", async () => {
-  const line = { id: 2, at: "2026-11-08T10:01:00Z", actor: "id-1", actor_name: "card-1", kind: "state" as const, text: "build" };
+  const line = { id: 2, at: "2026-11-08T10:01:00Z", actor: "id-1", actor_name: "card-1", kind: "state", text: "build", label: "" };
   const { find } = await mount(Body, { detail: detail("", { journal: [...detail("").journal, line] }) });
   assert.match(find("[data-test=card-journal]")!.textContent!, /card-1 a passé l'état à build/);
   assert.doesNotMatch(find("[data-test=card-journal]")!.textContent!, /id-1/);
