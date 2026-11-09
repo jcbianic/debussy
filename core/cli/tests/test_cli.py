@@ -581,7 +581,7 @@ def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, monkeyp
     assert r.exit_code == 0
     lines = r.output.splitlines()
     assert lines[0].startswith("lead ") and "dispatcher" in lines[0] and "« Pilote »" in lines[0] and "1 run" in lines[0]
-    assert lines[1].startswith("├─ impl-a") and "« Partie A »" in lines[1] and "↓1 ↑1" in lines[1] and "$0.50" in lines[1]
+    assert lines[1].startswith("├─ impl-a") and "« Partie A »" in lines[1] and "↓1 ↑2" in lines[1] and "$0.50" in lines[1]
     assert lines[2].startswith("│  └─ rev") and "checker" in lines[2] and "↓1 ↑0" in lines[2]
     assert lines[3].startswith("└─ impl-b") and "↓1 ↑0" in lines[3]
     assert lines[4] == "-- 4 sessions, 5 runs, $0.50, 4 running"
@@ -592,11 +592,12 @@ def test_tree_links_prints_each_link_word_for_word_then_what_is_outside(world, m
     out = invoke(world, monkeypatch, "session", "tree", "--name", "lead", "--links").output
     assert "-- link " in out and "-- outside any link" in out
     links, outside = out.split("-- outside any link")
-    assert "-- link lead ⇄ impl-a  ↓1 ↑1, 1 result" in links and "-- link impl-a ⇄ rev  ↓1 ↑0" in links
+    assert "-- link lead ⇄ impl-a  ↓1 ↑2, 1 result" in links and "-- link impl-a ⇄ rev  ↓1 ↑0" in links
     assert "lead (run 1) → impl-a (run 1)\n    brief A\n    ligne 2\n" in links
     assert "lead (run 1) → impl-b (run 1)\n    brief B" in links
     assert "impl-a (run 1) → lead  pending\n    A prête" in links  # told while lead's run is live: not read yet
     assert "result impl-a (run 1)\n    résultat de A" in links
+    assert "La sous-session impl-a a fini son run 1 : done." in links  # its end, told to lead by the pass: in their link
     assert "impl-b (run 1) → impl-a (run 2)\n    de la soeur" in outside
     assert "director → rev  pending\n    du Directeur" in outside
     assert "de la soeur" not in links and "du Directeur" not in links

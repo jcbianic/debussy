@@ -175,6 +175,10 @@ test("a sub-session is under its owner, which unfolds; flat, it says whose it is
   const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "aide", text: "aide-moi", start: { cwd: tmp, owner: "session:demo" } }) });
   assert.equal(r.status, 201);
   for (let i = 0; i < 100 && (await (await fetch(`${api}/sessions/aide`)).json()).session.status !== "done"; i++) await new Promise((ok) => setTimeout(ok, 200));
+  // its end is told to its owner, which is woken: demo's second run, read before going on
+  const woken = async () => { const d = await (await fetch(`${api}/sessions/demo`)).json(); return d.runs.length === 2 && d.session.status === "done"; };
+  for (let i = 0; i < 100 && !(await woken()); i++) await new Promise((ok) => setTimeout(ok, 200));
+  assert.ok(await woken(), "demo is woken by the end of its sub-session");
   await page.goto(BASE);
   const owner = row("demo");
   await owner.waitFor();
@@ -216,14 +220,14 @@ test("a message sent from the detail page is answered by a new run", async () =>
   await page.fill("[data-test=message]", "deuxième message");
   await page.click("button:has-text('Envoyer')");
   await said("Réponse à : deuxième message").waitFor({ timeout: 20000 });
-  assert.equal(await page.locator("[data-test=bubble]").count(), 4);   // each run: what was asked, what it answered
+  assert.equal(await page.locator("[data-test=bubble]").count(), 6);   // each run: what was asked, what it answered (run 2: aide's end)
 });
 
 test("the tool calls of every run are folded in its answer, and unfold on a click", async () => {
   await page.goto(`${BASE}/sessions/demo`);
   const all = page.locator("[data-test=tools]");
   await all.first().waitFor();
-  assert.equal(await all.count(), 2);   // demo has two runs: each keeps its own tools, not only the latest
+  assert.equal(await all.count(), 3);   // demo has three runs: each keeps its own tools, not only the latest
   const tools = all.last();
   assert.match(await tools.innerText(), /5 appels d'outils/);
   assert.match(await tools.innerText(), /Read, Skill, Edit, Write, Bash/);   // the summary, while folded
@@ -243,7 +247,7 @@ test("the thread opens on the latest message, and the run bar jumps between runs
   await page.goto(`${BASE}/sessions/demo`);
   await page.locator("[data-test=runnav]").waitFor();
   const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
-  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 2");   // the bottom is the last run
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 3");   // the bottom is the last run
   assert.ok(await gap() < 40, "the latest message is at the bottom");
   await page.locator("[data-test=runnav]").getByRole("button", { name: /run 1/ }).click();
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 1");
@@ -516,7 +520,7 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   // every column is in view: the diagram tightens its columns to the room the panel leaves
   const svg = await page.locator("[data-test=sequence] svg").boundingBox();
   assert.ok(svg.width <= seq.width + 1, `the sequence fits (${svg.width} ≤ ${seq.width})`);
-  await page.getByText("Réponse à : Écris la partie A").waitFor({ timeout: 30000 });
+  await page.getByText("Réponse à : Écris la partie A : le store, avec ses tests.", { exact: true }).waitFor({ timeout: 30000 });   // its answer, in the link
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 

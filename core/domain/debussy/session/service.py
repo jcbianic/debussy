@@ -10,7 +10,7 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
   rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
-  sweep()                    the pass: settle runs whose process ended, deliver what waits
+  sweep()                    the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
 message is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a
@@ -397,7 +397,19 @@ class Sessions:
             self._store.save_run(ended)
             self._refresh(r.session)
             self._store.log(Event(self._clock(), engine("sweep"), "settle", r.session, r.id, outcome=status))
+            self._tell_owner(ended)
         return 1
+
+    def _tell_owner(self, ended: Run) -> None:
+        """Inside the transaction that settles a run: the owner of a sub-session is told that one of its runs ended, so that a session
+        that delegated is woken to go on (the pass delivers it). Its sender is the sub-session: the end of its run is its last word, and
+        the message belongs to the link between them. A run stopped on purpose tells no one: who stopped it knows."""
+        s = self._store.session(ended.session)
+        if s is None or s.owner.kind != "session":
+            return
+        at = self._clock()
+        self._store.add_message(Message(s.owner.ref, at, d.ended_note(s.name, ended), by=Caller("session", s.id)))
+        self._store.log(Event(at, engine("sweep"), "tell", s.owner.ref, detail=f"fin du run {ended.n} de {s.name}"))
 
     def _need(self, key: str) -> SessionEntry:
         s = self._store.session(key)

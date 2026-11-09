@@ -122,7 +122,8 @@ _Avoid_: Label, description, name (the name is the handle callers use)
 **Sub-session**:
 A session whose owner is another session. A session with its sub-sessions, and theirs in turn, from the highest one, is that
 session's **tree**; seen over time, the runs of each and every message from the run that said it to the run that read it, it is the
-session's **DAG**. French: *sous-session*.
+session's **DAG**. When one of its runs ends (done, failed or lost, not stopped on purpose), its owner is told, by the pass: a
+session that delegated is woken to go on. French: *sous-session*.
 _Avoid_: Subagent (Claude Code's native subagent is a step inside a run: no name, never woken, never archived), child, worker
 
 **Link**:
