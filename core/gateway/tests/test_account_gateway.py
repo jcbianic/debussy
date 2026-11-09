@@ -53,7 +53,14 @@ def test_a_logout_is_refused_while_a_session_runs(world):
 def test_the_quota_read_cheaply_then_probed(world):
     c = client(world)
     none = {"email": "", "seen": "", "seen_at": None, "differs": False}
-    assert c.get("/account/quota").json() == {"reading": None, "fresh": False, "probed_at": None, "problem": "", "expected": none}
+    assert c.get("/account/quota").json() == {
+        "reading": None,
+        "level": "neutral",
+        "fresh": False,
+        "probed_at": None,
+        "problem": "",
+        "expected": none,
+    }
     world.claude(quota={"status": "allowed", "rateLimitType": "five_hour", "utilization": 0.25, "resetsAt": 1794236400})
     q = c.post("/account/quota/probe", json={}).json()
     assert q["reading"]["source"] == "probe" and q["reading"]["windows"][0] == {
@@ -62,6 +69,7 @@ def test_the_quota_read_cheaply_then_probed(world):
         "resets_at": "2026-11-09T15:00:00Z",
         "status": "allowed",
         "reset": False,
+        "level": "ok",
     }
     assert c.post("/account/quota/probe", json={"force": True}).json()["probed_at"] != q["probed_at"]
     assert c.get("/account/quota").json()["reading"]["source"] == "probe"

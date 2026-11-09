@@ -13,8 +13,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from debussy.kernel.caller import key, shown
-from debussy.session.model import Message, Run, SessionEntry
-from debussy.session.views import Tree, TreeLink, TreeLinkStep, TreeMessage, TreeNode, TreeRun
+from debussy.session.model import LIVE, Message, Run, SessionEntry
+from debussy.session.views import Tree, TreeCounts, TreeLink, TreeLinkStep, TreeMessage, TreeNode, TreeRun
 
 MAX_SESSIONS = 200  # a tree is cut beyond this many sessions (`partial`)
 
@@ -92,7 +92,13 @@ def assemble(
         for s, depth in order
     ]
     links = [_link(owner, names.get(owner, owner), sub, said, by_session.get(sub, ()), i) for i, (owner, sub) in enumerate(ends)]
-    return Tree(root=root, focus=focus, sessions=nodes, messages=said, links=links, partial=partial)
+    counts = TreeCounts(
+        sessions=len(nodes),
+        runs=sum(len(n.runs) for n in nodes),
+        running=sum(n.status in LIVE for n in nodes),
+        cost_usd=sum(n.cost_usd for n in nodes),
+    )
+    return Tree(root=root, focus=focus, sessions=nodes, messages=said, links=links, counts=counts, partial=partial)
 
 
 def _link(owner: str, owner_name: str, sub: str, said: Sequence[TreeMessage], runs: Sequence[Run], index: int) -> TreeLink:
