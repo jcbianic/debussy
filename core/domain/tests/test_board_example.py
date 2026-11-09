@@ -49,6 +49,9 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     deposit("demo")
     assert move("validation") == "validation"
     decide("validation", "ok")
+    with pytest.raises(DomainError):
+        move("landing")  # the Director validated, but no pull request is declared on the card yet
+    world.cards.deposit(c, "pr", caller=ORCHESTRATOR, url="https://github.com/acme/produit/pull/12", title="Une idée")
     assert move("landing") == "landing" and move("delivered") == "delivered"
     with pytest.raises(DomainError):
         move("closed")  # a card delivered is not closed afterwards

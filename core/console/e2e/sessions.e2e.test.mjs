@@ -53,7 +53,7 @@ before(async () => {
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
     '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
-    + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
+    + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -878,6 +878,21 @@ test("a card with no board is seen among the cards, and archived leads back to t
   await page.waitForURL(/\/observability\/cards$/);
 });
 
+test("a pull request deposited on a card is seen on it with its state read from GitHub, opens in another tab, and is read again on demand", async () => {
+  const url = "https://github.com/acme/demo/pull/12";
+  const deposited = debussy("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau des cartes (PR)");
+  assert.equal(deposited.status, 0, deposited.stderr);
+  await page.goto(`${BASE}/boards/self/cards/1?vue=pr`);
+  const row = page.locator("[data-test=card-panel] .card-linkrow");
+  assert.match(await row.locator(".card-linkrow__title").innerText(), /Le tableau des cartes \(PR\)/);
+  await row.locator("[data-test=card-link-state]", { hasText: "Ouverte" }).waitFor();   // read when the page opened
+  const open = row.locator("[data-test=card-link-open]");
+  assert.deepEqual([await open.getAttribute("href"), await open.getAttribute("target")], [url, "_blank"]);
+  writeFileSync(join(tmp, "runtime", "pr-state"), "MERGED");   // GitHub moved on: the page says so only when asked
+  await page.click("[data-test=card-links-refresh]");
+  await row.locator("[data-test=card-link-state]", { hasText: "Fusionnée" }).waitFor();
+});
+
 // ---- the Board brick
 
 const boardCard = (title) => page.locator("[data-test=board-card]", { hasText: title });
@@ -951,8 +966,8 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
   await page.waitForURL(/\/boards\/flux$/);
   await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
-  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Fait" }).waitFor();
-  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
+  assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
 
 test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", async () => {
@@ -961,7 +976,7 @@ test("on a wide screen the board's three columns share the whole width beside it
   const measure = () => page.evaluate(() => {
     const row = document.querySelector("[data-test=board-columns]");
     const box = row.getBoundingClientRect();
-    const cols = [...row.querySelectorAll(".board-column")].map((c) => c.getBoundingClientRect());
+    const cols = [...row.querySelectorAll(".columns__column")].map((c) => c.getBoundingClientRect());
     return { widths: cols.map((c) => c.width), start: cols[0].left - box.left, end: box.right - cols.at(-1).right, scrolls: row.scrollWidth > row.clientWidth,
       main: document.querySelector(".page__main").getBoundingClientRect().width, row: box.width };
   });
@@ -1020,8 +1035,8 @@ test("the definition is edited on its configuration: a mistake is refused with i
   assert.match(await page.locator("[data-test=board-rules]").innerText(), /depuis todo/);
   await page.click("[data-test=board-open]");
   await page.waitForURL(/\/boards\/flux$/);
-  await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Tout" }).waitFor();
-  assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Tout" }).waitFor();
+  assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
 });
 
 test("a move the board refuses is not taken when the card is dragged there, and says why; the card stays", async () => {
@@ -1296,7 +1311,7 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
   await page.click("[data-test=board-arm-submit]");
   await boardCard("Le tableau des issues").waitFor();
   assert.equal(await page.locator("[data-test=board-state-framing] [data-test=board-card]").count(), 1);   // born in its board's first state
-  await boardCard("Le tableau des issues").locator("a.board-card__title").click();
+  await boardCard("Le tableau des issues").locator("a.cardtile__title").click();
   await page.waitForURL(/\/boards\/produit\/cards\/\d+$/);
   const card = page.url().split("/").at(-1);
   assert.equal(await page.locator("[data-test=card-issue]").innerText(), "issue acme/demo#12");

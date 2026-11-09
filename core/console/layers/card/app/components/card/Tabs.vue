@@ -4,6 +4,7 @@
 import type { CardGroup } from "../../utils/cards";
 
 defineProps<{ groups: readonly CardGroup[]; active: string; journal: number }>();
+const TAB_ICONS: Record<string, string> = { questionnaire: "i-lucide-list-checks", link: "i-lucide-link" };
 const emit = defineEmits<{ select: [id: string] }>();
 </script>
 
@@ -17,7 +18,7 @@ const emit = defineEmits<{ select: [id: string] }>();
             type="button" role="tab" class="card-tab" :aria-selected="active === t.type" :data-empty="!t.count || undefined"
             :data-test="`card-tab-${t.type}`" @click="emit('select', t.type)"
           >
-            <UIcon :name="t.form === 'questionnaire' ? 'i-lucide-list-checks' : 'i-lucide-file-text'" />
+            <UIcon :name="TAB_ICONS[t.form] ?? 'i-lucide-file-text'" />
             <span class="card-tab__label">{{ t.label }}</span>
             <span v-if="t.awaited || t.open" class="card-tab__dot" :title="t.awaited ? 'Une décision attend' : `${t.open} question(s) ouverte(s)`" />
             <span class="card-tab__count num">{{ t.count }}</span>

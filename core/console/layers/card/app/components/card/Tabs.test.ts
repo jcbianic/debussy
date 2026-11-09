@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { GROUPS } from "../../../test/fixtures.ts";
+import { GROUPS, PR } from "../../../test/fixtures.ts";
 import Tabs from "./Tabs.vue";
 
 test("the tabs are the board's types of artifact by category, then the card's journal; the open one is marked", async () => {
@@ -21,4 +21,9 @@ test("a category with no name is the artifacts', a type with nothing deposited i
   assert.equal(find("[data-test=card-tab-framing]")!.getAttribute("data-empty"), "true");
   (find("[data-test=card-tab-framing]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.select?.at(-1), ["framing"]);
+});
+
+test("a type of artifact that is a link has its own icon, a questionnaire its own", async () => {
+  const { find } = await mount(Tabs, { groups: [...GROUPS, { label: "Livraison", types: [PR] }], active: "pr", journal: 0 });
+  assert.deepEqual(["pr", "questions", "demo"].map((t) => find(`[data-test=card-tab-${t}] [data-icon]`)!.getAttribute("data-icon")), ["i-lucide-link", "i-lucide-list-checks", "i-lucide-file-text"]);
 });

@@ -44,7 +44,7 @@ async function act(a: AttentionAct) {
           {{ about.instance.product }} <UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
         <span>Debussy <span class="mono">{{ debussyVersion(about) }}</span> · {{ instanceEngine(about) }}</span>
-        <BasePill v-if="about.instance?.dev" tone="active" data-test="dev">instance de dev</BasePill>
+        <BasePill v-if="about.dev" tone="active" data-test="dev">instance de dev</BasePill>
       </BaseMeta>
     </template>
 

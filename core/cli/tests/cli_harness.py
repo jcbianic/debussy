@@ -26,11 +26,11 @@ if TYPE_CHECKING:
 
 @pytest.fixture
 def cli(world: World, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Result]:
-    """`cli("session", "tell", ...)`: the command on the world's bricks, no session declared unless `env` says so, `tty` whether a person
-    answers (`input`)."""
+    """`cli("session", "tell", ...)`: the command on the world's bricks (for the instance of the settings a verb names, if it names
+    them), no session declared unless `env` says so, `tty` whether a person answers (`input`)."""
 
     def invoke(*args: str, env: dict[str, str] | None = None, input: str | None = None, tty: bool = False) -> Result:
-        monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
+        monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy if s is None else world.debussy_for(s))
         monkeypatch.setattr(wiring, "interactive", lambda: tty)
         monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
         for k, v in (env or {}).items():
@@ -130,7 +130,8 @@ def bare(monkeypatch, tmp_path) -> Callable[..., Result]:
 
     def invoke(*args: str, tty: bool = False, input: str | None = None, here=None) -> Result:
         home, here = tmp_path / "home", here or tmp_path / "work"
-        home.mkdir(exist_ok=True)
+        (home / "core").mkdir(parents=True, exist_ok=True)
+        (home / "core" / "pyproject.toml").touch()  # a checkout of Debussy: its workspace
         here.mkdir(parents=True, exist_ok=True)
         monkeypatch.chdir(here)
         env = {"DEBUSSY_HOME": str(home), "XDG_STATE_HOME": str(tmp_path / "state"), "DEBUSSY_UPSTREAM": "https://example.org/d.git"}

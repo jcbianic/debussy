@@ -14,14 +14,17 @@
     debussy director …    the Director's login, which the console's door asks: password (director.py, ADR 0027)
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
-Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state)."""
+Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state).
+For a dev instance, the command first goes to the checkout of Debussy it runs from on this machine (relay.py)."""
 
 from __future__ import annotations
+
+import sys
 
 import typer
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy_cli import account, agent, board, card, checkout, director, host, instance, session, start, wiring
+from debussy_cli import account, agent, board, card, checkout, director, host, instance, relay, session, start, wiring
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
@@ -61,6 +64,7 @@ def whoami() -> None:
 
 
 def main() -> None:
+    relay.handover(sys.argv[1:])
     app()
 
 

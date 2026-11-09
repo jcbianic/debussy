@@ -70,8 +70,11 @@ class Words:
 
 
 def deposit(card: int, at: str, actor: Caller, name: str, d: Deposit, state: str) -> Entry:
-    """The line of a file deposited on a card as an artifact: `name`, the name it was deposited with; a questionnaire's questions."""
+    """The line of a file or a link deposited on a card as an artifact: `name`, the name it was deposited with (a link's title); its
+    address, a questionnaire's questions."""
     data = {"type": d.type, "file": d.file}
+    if d.url:
+        data["url"] = d.url
     if d.set:
         data["set"] = d.set
     if d.questions:
@@ -93,7 +96,7 @@ def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -
 
 def deposited(e: Entry) -> Deposit:
     questions = tuple(_question_of(q) for q in json.loads(e.data.get("questions", "[]")))
-    return Deposit(type=e.data["type"], file=e.data["file"], questions=questions, set=e.data.get("set", ""))
+    return Deposit(type=e.data["type"], file=e.data["file"], questions=questions, set=e.data.get("set", ""), url=e.data.get("url", ""))
 
 
 def chosen(e: Entry) -> Choice:
@@ -166,7 +169,15 @@ def _artifact(e: Entry, words: Words, names: Mapping[str, str], replies: Mapping
     ]
     label = words.artifacts.get(d.type, d.type)
     return ArtifactView(
-        id=n, type=d.type, label=label, name=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names), questions=questions
+        id=n,
+        type=d.type,
+        label=label,
+        name=e.text,
+        url=d.url,
+        at=e.at,
+        actor=key(e.actor),
+        actor_name=shown(e.actor, names),
+        questions=questions,
     )
 
 
