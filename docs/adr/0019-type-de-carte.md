@@ -1,6 +1,6 @@
 # ADR 0019 — Le type de carte : un chemin parmi les états du board, que le cadrage choisit
 
-**Statut** : proposé (2026-11-09), à confirmer par le Directeur. Conçu avec lui, une question à la fois (Q1 à Q11) ; les points
+**Statut** : accepté (2026-11-09, le Directeur : « oui va sy », avec les quatre changements venus des relectures). Conçu avec lui, une question à la fois (Q1 à Q11) ; les points
 marqués *(délégué)* ont été tranchés sur les recommandations de la session (« va au bout […] en suivant tes recommandations »), puis
 relus par un utilisateur simulé et par une revue d'architecture. Amende l'ADR 0017 (D2, D4, A3) ; ne change rien d'autre.
 

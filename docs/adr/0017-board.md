@@ -3,7 +3,8 @@
 **Statut** : accepté (2026-11-08, le Directeur : « Je confirme l'ADR 0017 et le glossaire »). Première livraison : la brique Board, ses quatre endroits, la grammaire
 de son fichier, les déplacements d'une carte jugés par son board, son master. *Amendé le 2026-11-08* (voir « Amendement ») : pas
 encore de condition d'entrée (`when`), les déplacements offerts à une carte sont ceux que son board admet, une carte hors du board
-revient toujours à l'état où une carte naît.
+revient toujours à l'état où une carte naît. *Amendé par l'ADR 0019* (le type de carte) : `start` quitte `[[states]]`, une carte
+naît au premier état du chemin de son type, et c'est son type, avec le board, qui juge ses déplacements.
 
 La carte est une coquille (ADR 0014, ticket #136) : son état est un mot que le core garde sans le comprendre. Le **board** lui donne
 son sens. Les décisions déjà prises (#76, #134, #136) : une instance est une collection de boards ; un board est **un seul fichier
