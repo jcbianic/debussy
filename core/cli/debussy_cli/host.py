@@ -31,8 +31,8 @@ def detail(v: HostView, key: str) -> str:
     """What the numbers behind a measure are, in words."""
     if key == "cpu":
         return f"load {_n(v.load or 0, 2)} / {v.cores} cores" + (f" · waiting {_n(v.cpu_wait)} %" if v.cpu_wait is not None else "")
-    if key == "mem" and v.mem_total is not None and v.mem_available is not None:
-        return f"{_gib(v.mem_total - v.mem_available)} / {_gib(v.mem_total)} GiB"
+    if key == "mem" and v.mem_total is not None and v.mem_used is not None:
+        return f"{_gib(v.mem_used)} / {_gib(v.mem_total)} GiB"
     if key == "swap" and v.swap_total is not None and v.swap_used is not None:
         return f"{_gib(v.swap_used)} / {_gib(v.swap_total)} GiB"
     if key == "disk" and v.disk_used is not None and v.disk_free is not None:

@@ -4,8 +4,8 @@ A **board** says what its cards' states mean: which states exist and in what ord
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
 carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **orchestrator** it is given, the session
 that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look (an
-icon and a colour, to tell it apart at a glance), and the instructions of its **master**, the session it owns that watches over it as a
-whole. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
+icon and a colour, to tell it apart at a glance), the instructions of its **master**, the session it owns that watches over it as a
+whole, which of its states are **end states**, and how it weighs its cards' **activity** (ADR 0023). The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
 
     [board]
@@ -24,6 +24,10 @@ whose grammar is this module's:
     from = ["doing"]                    # optional: the states a card may come from (default: any)
     when = { decision = "framing" }     # optional: what must hold to enter (default: nothing); a list is all of them
 
+    [[states]]
+    id = "done"
+    end = true                          # optional: an end state: a card there is done, whatever its sessions do (none, one or several)
+
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
     label = "Travail"
@@ -36,6 +40,9 @@ whose grammar is this module's:
     [[types.artifacts]]                 # optional: the types of artifact a card of this type may carry (files deposited on it)
     id = "diff"
     label = "Le changement"
+    group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
+    form = "file"                       # optional: file (shown as it is, the default) or questionnaire (a TOML of [[questions]],
+                                        # each answered by the Director: see the Card brick)
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -48,7 +55,7 @@ whose grammar is this module's:
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
-    id = "question"                     # a word, none of the core's (created, state, archived, unarchived, artifact, decision)
+    id = "question"                     # a word, none of the core's (created, state, archived, unarchived, artifact, decision, reply, progress)
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 
@@ -59,6 +66,11 @@ whose grammar is this module's:
     [master]                            # optional: the board's master, a session the board owns
     model = "sonnet"
     instructions = "…"
+
+    [activity]                          # optional: how the board weighs its cards' activity (ADR 0023)
+    first = "failed"                    # optional: "awaits" (default) or "failed", which a card shows when it awaits the Director
+                                        # and its orchestrator failed
+    late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
 Every key is known: an unknown one is a mistake, refused. A card at a state the board does not declare (a **stray**, after the
 board was edited) may move to any state of its board, whatever its `from`; once there, the board's `from` holds again.
@@ -89,7 +101,20 @@ AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in t
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
-CORE_KINDS = ("created", "state", "archived", "unarchived", "artifact", "decision")  # the kinds the Card brick writes itself
+CORE_KINDS = (
+    "created",
+    "state",
+    "archived",
+    "unarchived",
+    "artifact",
+    "decision",
+    "reply",
+    "progress",
+)  # the kinds the Card brick writes itself
+AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
+LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
+
+FORMS = ("file", "questionnaire")  # an artifact type's `form`
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
 # skin of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
@@ -146,6 +171,7 @@ class State:
     label: str
     sources: tuple[str, ...] | None = None  # `from`: the states a card may come from; None: any
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
+    end: bool = False  # an end state: a card there is done
 
 
 @dataclass(frozen=True)
@@ -159,6 +185,8 @@ class Column:
 class ArtifactType:
     id: str
     label: str
+    group: str = ""  # the category the console files it under, with the others of the same group; empty: none
+    form: str = "file"  # FORMS: a file shown as it is, or a questionnaire the Director answers question by question
 
 
 @dataclass(frozen=True)
@@ -225,6 +253,15 @@ IMPLICIT = CardType("card", "Carte")  # the type of a board that declares none: 
 
 
 @dataclass(frozen=True)
+class Activity:
+    """How the board weighs its cards' activity (ADR 0023): which comes `first` when a card awaits the Director and its orchestrator
+    failed (`AWAITS` or `FAILED`), and after how many minutes a card awaiting the Director is `late` (0: never)."""
+
+    first: str = AWAITS
+    late: int = 0
+
+
+@dataclass(frozen=True)
 class Definition:
     """A board as its file declares it, checked whole. `columns` is always filled (a column per state when the file gives none), and
     `types` (the implicit one when the file gives none)."""
@@ -239,6 +276,7 @@ class Definition:
     types: tuple[CardType, ...] = (IMPLICIT,)
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
+    activity: Activity = field(default_factory=Activity)
 
     def state(self, id: str) -> State | None:
         return next((s for s in self.states if s.id == id), None)
@@ -450,11 +488,12 @@ from = ["todo", "done"]
 id = "done"
 label = "Fait"
 from = ["doing"]
+end = true  # un état de fin : une carte qui y est a fini
 
 # Le master du board : une session que le board possède, qui veille sur lui tout entier.
 [master]
 instructions = \"\"\"
-Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board <id>`), où elles en sont et ce qui bloque,
+Tu es le master de ce board. Tu regardes ses cartes, où elles en sont et ce qui bloque,
 et tu en rends compte au Directeur en quelques lignes.
 \"\"\"
 """
@@ -477,7 +516,7 @@ class _Reader:
                     if moved != "orchestrator"
                     else "se déclare dans un type de carte : [[types]] puis [types.orchestrator]",
                 )
-        self.keys(data, "", {"board", "states", "columns", "types", "master"})
+        self.keys(data, "", {"board", "states", "columns", "types", "master", "activity"})
         head = self.table(data.get("board"), "board")
         self.keys(head, "board", {"name", "description", "repository", "icon", "color"})
         name = self.text(head.get("name"), "board.name", required=True)
@@ -508,7 +547,8 @@ class _Reader:
         columns = self.columns(data.get("columns"), states)
         master = self.master(data.get("master", {}))
         start = marked[0] if marked else ids[0]
-        return Definition(name, states, start, columns, description, master, repository, types, icon, color)
+        activity = self.activity(data.get("activity", {}))
+        return Definition(name, states, start, columns, description, master, repository, types, icon, color, activity)
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
         self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator"})
@@ -538,13 +578,13 @@ class _Reader:
         return JournalKind(id, self.label(k.get("label"), id, f"{at}.label"), by)
 
     def state(self, s: dict[str, Any], at: str) -> State:
-        self.keys(s, at, {"id", "label", "from", "when", "start"})
+        self.keys(s, at, {"id", "label", "from", "when", "start", "end"})
         id = s["id"]
         sources = None
         if "from" in s:
             sources = tuple(self.ref(x, f"{at}.from", self.state_ids, "un état du board") for x in self.items(s["from"], f"{at}.from"))
         when = self.when(s["when"], f"{at}.when") if "when" in s else ()
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when)
+        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, self.flag(s, "end", at))
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
         """A condition, or a list of them (all of them)."""
@@ -595,6 +635,17 @@ class _Reader:
             self.text(o.get("model", ""), f"{at}.model"), self.text(o.get("instructions", ""), f"{at}.instructions", one_line=False)
         )
 
+    def activity(self, value: Any) -> Activity:
+        a = self.table(value, "activity")
+        self.keys(a, "activity", {"first", "late"})
+        first = a.get("first", AWAITS)
+        if first not in (AWAITS, FAILED):
+            raise self.bad("activity.first", f"{AWAITS} ou {FAILED}, pas {first!r}")
+        late = a.get("late", 0)
+        if "late" in a and (not isinstance(late, int) or isinstance(late, bool) or not 1 <= late <= LATE_MAX):
+            raise self.bad("activity.late", f"des minutes, de 1 à {LATE_MAX} (une semaine), pas {late!r}")
+        return Activity(first, late)
+
     def columns(self, value: Any, states: tuple[State, ...]) -> tuple[Column, ...]:
         if value is None:
             return tuple(Column(s.id, s.label, (s.id,)) for s in states)
@@ -618,9 +669,13 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label"})
+        self.keys(a, at, {"id", "label", "group", "form"})
         id = self.word(a.get("id"), f"{at}.id")
-        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"))
+        group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
+        form = a.get("form", "file")
+        if form not in FORMS:
+            raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
+        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form)
 
     def master(self, value: Any) -> Master:
         m = self.table(value, "master")
@@ -704,16 +759,23 @@ ORCHESTRATION = (
 )
 
 
-def brief(id: str, d: Definition) -> str:
-    """What a board's master is told first: its instructions, the board in a few lines, and how it reads and moves the cards."""
+QUESTIONNAIRE = (
+    "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
+    ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
+    " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
+)
+
+
+def brief(id: str, d: Definition, cards: str = "") -> str:
+    """What a board's master is told first: its instructions, the board in a few lines, how it reads and moves the cards (`cards`, in
+    the Card brick's words: the board names no card command), and how it reads the board."""
     return "\n".join(
         [
             d.master.instructions or INSTRUCTIONS,
             "",
             *_described(id, d),
             "",
-            f"Ses cartes : `debussy card list --board {id}` ; une carte, et où elle peut aller : `debussy card show --id N` ; la déplacer : "
-            "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas).",
+            *([cards] if cards else []),
             f"Le board lui-même : `debussy board show --id {id}`.",
         ]
     )
@@ -734,6 +796,7 @@ def _described(id: str, d: Definition) -> list[str]:
     lines += ["", "Ses états, dans l'ordre :"]
     for s in d.states:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.start else "")
+        line += " (une carte y a fini)" if s.end else ""
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:
@@ -745,10 +808,14 @@ def _described(id: str, d: Definition) -> list[str]:
 
 
 def _typed(t: CardType) -> list[str]:
-    """A card type for a session: its artifacts, its decisions and their options, its journal's kinds and who writes them."""
+    """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions and their options, its
+    journal's kinds and who writes them."""
     lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
     if t.artifacts:
-        lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :", *(f"- `{a.id}` {a.label}" for a in t.artifacts)]
+        lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :"]
+        lines += [f"- `{a.id}` {a.label}" + (" (un questionnaire)" if a.form == "questionnaire" else "") for a in t.artifacts]
+        if any(a.form == "questionnaire" for a in t.artifacts):
+            lines += [QUESTIONNAIRE]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:
@@ -759,7 +826,7 @@ def _typed(t: CardType) -> list[str]:
             )
             lines.append(f"- `{x.id}` {x.label}" + (f", sur {on}" if on else "") + f", prise par {who} : {options}")
     if t.journal:
-        lines += ["", "Ce que son journal prend (`debussy card write`) :"]
+        lines += ["", "Ce que son journal prend :"]
         for k in t.journal:
             who = {DIRECTOR_ONLY: "le Directeur seul", SESSION_ONLY: "une session seule"}.get(k.by, "le Directeur ou une session")
             lines.append(f"- `{k.id}` {k.label}, écrit par {who}")

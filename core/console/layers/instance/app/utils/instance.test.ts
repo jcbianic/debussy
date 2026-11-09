@@ -12,7 +12,7 @@ const check = (o: Partial<UpdateCheck>): UpdateCheck =>
 const commits = (behind: string[]): UpdateCheck =>
   check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
 const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", dev: false };
-const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, instance: demo, runtime: "/s", updatable: false, ...o });
+const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", updatable: false, ...o });
 
 test("the verdict of a check: nothing published, up to date, or behind", () => {
   assert.equal(updateVerdict(check({ latest: null })).tone, "neutral");
@@ -129,6 +129,7 @@ test("each act has its button, and those that restart everything want a confirma
 });
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null): Upkeep => ({
+  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, product: null,
   phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "" }, attention: [],
 });
 

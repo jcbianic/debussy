@@ -138,6 +138,8 @@ class SessionView(View):
     runs: int = 0
     pending: int = 0
     sub_sessions: int = 0  # its sub-sessions not archived
+    tree_active: int = 0  # the sessions below it, at any depth, in a run now (archived ones too)
+    tree_cost_usd: float = 0.0  # what its whole tree cost, itself included
     archived: bool = False
     archived_reason: str = ""
 
@@ -164,6 +166,8 @@ class SessionView(View):
             runs=x.runs,
             pending=x.pending,
             sub_sessions=x.sub_sessions,
+            tree_active=x.tree_active,
+            tree_cost_usd=x.tree_cost,
             archived=s.archived,
             archived_reason=s.archived_reason,
         )
@@ -215,9 +219,14 @@ class AccessView(View):
 
 
 class ContextView(View):
+    """How full the context is. `share`: used over the window, from 0 to 1 (beyond the window: 1; no window: 0); `level` judges it
+    (`trace.context_of`)."""
+
     used: int
     window: int
     model: str = ""  # the model Claude Code served (its `init`), whose window it is: the full id, not the alias asked
+    share: float = 0.0
+    level: Literal["ok", "warn", "bad"] = "ok"
 
 
 class TracedRun(View):
@@ -360,6 +369,15 @@ class TreeLink(View):
     results: int
 
 
+class TreeCounts(View):
+    """What the tree holds, in all: its sessions, their runs, what they cost, and those running (starting or running)."""
+
+    sessions: int
+    runs: int
+    running: int
+    cost_usd: float
+
+
 class Tree(View):
     """The tree of a session, from its root, depth first; `focus` is the session asked for; `partial` when the bound cut it; `links`
     in the tree's order, one per sub-session whose owner is in the tree."""
@@ -369,6 +387,7 @@ class Tree(View):
     sessions: list[TreeNode]
     messages: list[TreeMessage]
     links: list[TreeLink]
+    counts: TreeCounts
     partial: bool = False
 
 

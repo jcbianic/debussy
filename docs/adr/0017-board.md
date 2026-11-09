@@ -152,6 +152,16 @@ lisible quel que soit le skin. La session d'auteur la choisit à la création, p
 l'instance ; le Directeur la change en éditant le fichier. Un test du core tient l'accord des deux côtés : chaque couleur est une
 teinte de chaque skin, chaque icône une icône que la console embarque.
 
+## Amendement (2026-11-09, le Directeur : « Card, via build.py »)
+
+**A9. Le brief du master ne nomme aucune commande de la carte.** D5 donnait au master, avec ses instructions et le résumé du board,
+« les commandes pour lire et déplacer ses cartes » : la brique Board écrivait donc `debussy card list|show|state`, des verbes de la
+brique Carte, au-dessus d'elle (D4 : le board ne connaît pas les cartes). Ces lignes sont désormais celles de la brique Carte
+(`debussy.card.commands_on_board`), que la racine de composition donne au board (`board.wire(…, cards=…)`) : elles changent avec les
+commandes qu'elles nomment. Le board de départ (`starter`) ne nomme plus de commande non plus. `core/tests/test_architecture.py`
+(`test_a_brick_names_no_command_of_a_brick_above_it`) échoue dès qu'une brique nomme, dans son domaine, la commande d'une brique ou
+d'un module au-dessus d'elle.
+
 ## Options écartées
 
 - **Une icône libre, n'importe quel nom de Lucide** (A8) : une faute de frappe passerait la vérification et laisserait une case vide

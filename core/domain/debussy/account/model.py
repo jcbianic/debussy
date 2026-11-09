@@ -96,16 +96,31 @@ def text(v: object, most: int) -> str:
 STALE_S = 30 * 60  # a reading older than this is stale: a person looking at it may have the probe read it again, once per STALE_S
 
 
+type Level = Literal["ok", "warn", "bad", "neutral"]  # `neutral`: not known (a window that started again, no window at all)
+
+LEVELS: tuple[Level, ...] = ("neutral", "ok", "warn", "bad")  # from the least to the worst
+WARN_AT, BAD_AT = 0.75, 0.9  # the share used from which a window is to watch, then bad
+
+
 class QuotaWindow(View):
     """A window of the account's rate limit: its kind (five_hour, seven_day…), the share used (0 to 1), when it starts again, Claude
     Code's word on it (allowed, allowed_warning, rejected). `reset`: it started again since it was read, so what it holds now is not
-    known."""
+    known. `level`: refused by Claude Code or at BAD_AT and over, bad; warned or at WARN_AT and over, warn; `neutral` when reset."""
 
     kind: str
     used: float
     resets_at: str
     status: str
     reset: bool = False
+    level: Level = "ok"
+
+
+def window_level(w: QuotaWindow) -> Level:
+    if w.reset:
+        return "neutral"
+    if w.status == "rejected" or w.used >= BAD_AT:
+        return "bad"
+    return "warn" if w.status == "allowed_warning" or w.used >= WARN_AT else "ok"
 
 
 class Reading(View):
@@ -122,6 +137,7 @@ class Quota(View):
     fresh (read less than STALE_S ago), and how the probe last went."""
 
     reading: Reading | None = None
+    level: Level = "neutral"  # the worst of the reading's windows (neutral: none)
     fresh: bool = False
     probed_at: str | None = None  # when the probe last tried
     problem: str = ""  # why it failed then; "" it read the quota
@@ -129,13 +145,17 @@ class Quota(View):
 
 
 def quota_of(readings: list[Reading | None], probed_at: str | None, problem: str, now: str) -> Quota:
-    """The newest of the readings, each window marked `reset` when its reset has passed since."""
+    """The newest of the readings, each window marked `reset` when its reset has passed since, and judged; the quota's level is its
+    worst window's."""
     newest = max((r for r in readings if r is not None), key=lambda r: r.seen_at, default=None)
+    level: Level = "neutral"
     if newest is not None:
         windows = [w.model_copy(update={"reset": bool(w.resets_at) and w.resets_at <= now}) for w in newest.windows]
+        windows = [w.model_copy(update={"level": window_level(w)}) for w in windows]
+        level = max((w.level for w in windows), key=LEVELS.index, default="neutral")
         newest = newest.model_copy(update={"windows": windows})
     fresh = newest is not None and seconds(newest.seen_at, now) < STALE_S
-    return Quota(reading=newest, fresh=fresh, probed_at=probed_at, problem=problem)
+    return Quota(reading=newest, level=level, fresh=fresh, probed_at=probed_at, problem=problem)
 
 
 def probe_due(q: Quota, now: str) -> bool:

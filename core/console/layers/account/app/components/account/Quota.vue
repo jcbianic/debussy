@@ -12,7 +12,7 @@ defineEmits<{ measure: [] }>();
     <h2>Quota</h2>
     <ul v-if="quota?.reading?.windows.length" class="account-quota__windows">
       <li v-for="w in quota.reading.windows" :key="w.kind" class="account-quota__window" :data-test="`quota-${w.kind}`">
-        <BaseGauge :value="w.reset ? 0 : w.used" :tone="quotaTone(w)" :label="quotaPct(w)" :caption="quotaLabel(w)" />
+        <BaseGauge :value="w.reset ? 0 : w.used" :tone="accountTone(w.level)" :label="quotaPct(w)" :caption="quotaLabel(w)" />
         <p class="account-quota__resets">{{ quotaResets(w) }}</p>
       </li>
     </ul>

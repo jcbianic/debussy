@@ -20,6 +20,7 @@ another brick, an extension):
     sessions.capacity()        # the runs going, the cap, what waits, the pause
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
+    sessions.names(["id-1"])   # the name of each session by id: a party shown by a brick above (`kernel.caller.shown`)
     rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 

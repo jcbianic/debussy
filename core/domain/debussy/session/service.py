@@ -22,7 +22,7 @@ message is read by the next run, in order), `held` (a soft gate holds it: kept, 
 `refused` DomainError) and writes nothing but a line of the trail. The rules are `model` and `gates`, pure; this module reads what
 they need and writes what they decide, in ONE transaction (BEGIN IMMEDIATE), so two processes (the gateway, a CLI inside a session)
 never decide on the same state. A run's process is launched after the commit, and its failure is written in a second one.
-Reads (`get`, `trace`, `list`, `tree`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits.
+Reads (`get`, `trace`, `list`, `tree`, `names`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits.
 
 The lock serialises this process's use of its one connection, and only that: a run's process is launched after the commit that
 decided it and killed after the commit that stopped it, and what is read from the runner (a run's stream, its process), from a
@@ -35,7 +35,7 @@ from __future__ import annotations
 import builtins
 import json
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -237,7 +237,7 @@ class Sessions:
     ) -> Listing:
         """The sessions, newest first, narrowed by what is given: `status` is one status or a group (`ongoing`, `ended`), `query` a text
         searched in the name, id, folder, role, thread and owner, `roots` the roots of their trees, the ones no session owns (each
-        session says how many sub-sessions it has: they are listed with `owner="session:<name>"`). By default the ones not archived; `archived=None` for all. `sort` orders
+        session says how many sub-sessions it has: they are listed with `owner="session:<name>"`, and what its tree does and costs). By default the ones not archived; `archived=None` for all. `sort` orders
         by `started`, `cost`, `status` (what runs first) or `name`, descending unless `asc`. A page: `limit` sessions (0: all) after
         `offset` skipped some; `total` says how many match, whatever the page; `summary` is the state of all the sessions."""
         capacity = self.capacity()
@@ -272,15 +272,20 @@ class Sessions:
                 ),
             )
 
-    def find(self, *, owner: str = "", role: str = "", archived: bool | None = False, limit: int = 0) -> builtins.list[SessionView]:
-        """The sessions a brick above asks for, newest first: those `owner` names (`<kind>:<ref>`, `session:<name>`), in `role`, not
-        archived by default (`archived=None`: all), `limit` of them (0: all). The sessions alone: no count, no capacity, no summary,
-        which are the console's page (`list`)."""
+    def find(
+        self, *, owner: str = "", owners: Sequence[str] = (), role: str = "", archived: bool | None = False, limit: int = 0
+    ) -> builtins.list[SessionView]:
+        """The sessions a brick above asks for, newest first: those `owner` names (`<kind>:<ref>`, `session:<name>`), or any of
+        `owners`, in `role`, not archived by default (`archived=None`: all), `limit` of them (0: all); each says what its tree does and
+        costs. The sessions alone: no count, no capacity, no summary, which are the console's page (`list`)."""
         if limit < 0:
             raise invalid("PAGE", f"page invalide : limit compte des sessions, pas {limit}")
         with self._lock:
             narrowed = self._owner(owner) if owner else None
-            return [SessionView.of(x) for x in self._store.listed(owner=narrowed, role=role, archived=archived, limit=limit)]
+            several = tuple(self._owner(o) for o in owners if o)
+            return [
+                SessionView.of(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, archived=archived, limit=limit)
+            ]
 
     def capacity(self) -> Capacity:
         """The runs going on this host, the most that may, the messages that wait for a place, and the pause (PAUSE, read before the

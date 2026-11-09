@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Orchestrator: the Instance page, a control room. At the top, the instance (its icon, name, version, Product, the Debussy that runs
 // it); then what waits for the Director, each thing with its act (computed by the domain); then its panels: the definition (its icon,
-// changed from here, and the restart), Debussy (its versions, its update), its boards (a page apart), and its sessions, one per
-// subject, each held on its own session page; the rail keeps the repository, the engine and the state. A restart or an update is
+// changed from here, and the restart), Debussy (its versions, its update), its boards (a page apart), its sessions, one per subject,
+// each held on its own session page, and the journal of its cards (every card's lines); the rail keeps the repository, the engine and the state. A restart or an update is
 // followed on the page.
 import type { AttentionAct } from "../../utils/instance";
 
@@ -10,7 +10,9 @@ definePageMeta({ crumbs: [{ label: "Instance" }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, checkingProduct, productFailure, settingIcon, iconFailure } = upkept;
-await Promise.all([ready, upkept.ready]);
+const journal = useCardJournal(() => ({}), { poll: true });
+const { who, lines, more, older } = journal;
+await Promise.all([ready, upkept.ready, journal.ready]);
 const now = useNow();
 const stamp = useInstanceIconStamp();
 useHead({ title: "Instance" });
@@ -20,11 +22,11 @@ const busyAct = computed<AttentionAct | "">(() =>
   restarting.value ? "restart" : applying.value ? "update" : starting.value ? "start" : checkingProduct.value ? "check" : "");
 
 async function act(a: AttentionAct) {
-  const broken = upkeep.value?.sessions?.find((s) => s.status === "failed" || s.status === "lost");
+  const opened = upkeep.value?.attention?.find((x) => x.act === "open")?.session;
   if (a === "restart") await upkept.restart();
   else if (a === "update") await apply();
   else if (a === "start") await upkept.start();
-  else if (a === "open" && broken) await navigateTo(sessionPath(broken));
+  else if (a === "open" && opened) await navigateTo(sessionPath({ id: opened }));
   else if (a === "check") await upkept.checkProduct();
 }
 </script>
@@ -64,6 +66,11 @@ async function act(a: AttentionAct) {
           <InstanceSessions v-if="about.instance" v-model="draft" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
                             @start="upkept.start" />
           <InstanceBoards v-if="about.instance" />
+          <section class="instance-panel instance-panel--wide" data-test="instance-journal">
+            <header class="instance-panel__head"><h2>Journal des cartes</h2></header>
+            <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
+                         empty="Aucune carte n'a encore de journal." @older="older" />
+          </section>
         </div>
       </div>
     </template>

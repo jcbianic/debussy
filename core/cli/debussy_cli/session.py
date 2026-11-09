@@ -127,7 +127,7 @@ def trace(name: Name = "", as_json: Json = False) -> None:
         if t.access:
             lines.append(f"access {t.access.mode or '-'}  " + " ".join(f"{x.name}x{x.uses}" for x in t.access.tools))
         if t.context:
-            lines.append(f"context {t.context.used}/{t.context.window} ({t.context.used * 100 // max(1, t.context.window)}%)")
+            lines.append(f"context {t.context.used}/{t.context.window} ({round(t.context.share * 100)}%) {t.context.level}")
         return "\n".join(lines)
 
     output(wiring.debussy().sessions.trace(target), as_json, text)
@@ -199,11 +199,10 @@ def tree_text(t: Tree, links: bool) -> str:
         rows.append(
             f"{label:<{width}}  {s.status:<8} {s.role or '-':<12} {title:<32} {n} run{'s' if n > 1 else ''}  ${s.cost_usd:.2f}{counts}".rstrip()
         )
-    runs = sum(len(s.runs) for s in t.sessions)
-    live = sum(s.status in ("starting", "running") for s in t.sessions)
+    c = t.counts
     rows.append(
-        f"-- {len(t.sessions)} session{'s' if len(t.sessions) > 1 else ''}, {runs} run{'s' if runs > 1 else ''}, "
-        f"${sum(s.cost_usd for s in t.sessions):.2f}, {live} running" + (", partial (bound reached)" if t.partial else "")
+        f"-- {c.sessions} session{'s' if c.sessions > 1 else ''}, {c.runs} run{'s' if c.runs > 1 else ''}, "
+        f"${c.cost_usd:.2f}, {c.running} running" + (", partial (bound reached)" if t.partial else "")
     )
     if links:
         rows += _links(t)

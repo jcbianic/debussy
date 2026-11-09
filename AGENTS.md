@@ -71,7 +71,9 @@ is at the bottom, with Host beside it (each names no other); Board and Account a
   `sessionPath(session)`, by its id, never its name, which archiving frees (ESLint's `debussy/session-link` holds it).
 - **A brick names only the bricks below it** (ADR 0016). Session names none: something of another brick is an opaque `<kind>:<ref>`
   it keeps and never reads (its tests use a made-up kind, `ticket:12`). A brick above learns what happened below by reading the lower
-  brick's interface in its own pass; the lower brick calls no one up. `test_session_names_no_brick_above_it` holds it.
+  brick's interface in its own pass; the lower brick calls no one up. `test_session_names_no_brick_above_it` holds it. What a brick tells
+  a session names no command of a brick above it: the brick above writes those words and `build.py` hands them down
+  (`card.commands_on_board`, ADR 0017 A9); `test_a_brick_names_no_command_of_a_brick_above_it` holds it.
 - **A domain rule is computed once, in its brick; the edges show it.** When a word of the glossary needs computing (a link, the
   order of what was said, a count), the brick returns it in its view, and the CLI and the console print and draw that view. An edge
   that filters, groups or orders by a rule of the domain is a rule in the wrong place: move it into the brick, test it there.
@@ -80,7 +82,8 @@ is at the bottom, with Host beside it (each names no other); Board and Account a
   view reuses them, and the edges show `x_name`. `test_a_party_is_shown_by_its_key_and_its_name_in_every_view` holds it.
 - **The console's shapes are generated, never written.** A layer takes its types from `app/utils/gateway.gen.ts`
   (`type X = Schemas["X"]`), generated from the gateway's OpenAPI and never committed: `pnpm typecheck` regenerates it before it
-  checks, `pnpm gen:gateway` alone serves the editor.
+  checks, `pnpm gen:gateway` alone serves the editor. Every model the gateway answers with derives from `kernel.views.View` (a module's
+  too), so its type requires every field: `test_every_view_the_gateway_answers_with_says_every_field_is_there` holds it.
 - **What the console polls is cheap.** A read that touches files, streams, processes or `git` is a verb of its own (`trace`, not a
   flag on `get`), done with the brick's lock released (the lock guards the connection, nothing else), and the console reads it when
   something changed rather than on every tick. A brick above Session reads it through the reads made for it (`find`, `capacity`,
@@ -125,7 +128,7 @@ debussy instance init --dev`, then `uv sync && uv run debussy start` there, and 
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the lane, 0025 the card's page: its course, its artifacts by category and version, the questionnaire), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 

@@ -28,6 +28,8 @@ export const useBoardsApi = () => ({
   /** A card put on the board: it is born in its first state. */
   addCard: (id: string, card: NewBoardCard) =>
     $fetch<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title: card.title.trim(), brief: card.brief.trim(), board: id, type: card.type } }),
+  /** A card relaunched: its orchestrator asked where it is, or started when it has none. */
+  relaunch: (card: number) => $fetch<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
   move: (card: number, to: string) => $fetch<Schemas["CardView"]>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
 });

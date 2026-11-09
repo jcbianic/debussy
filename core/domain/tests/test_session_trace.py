@@ -74,6 +74,20 @@ def test_the_context_is_the_latest_usage_with_a_default_window():
     assert d.context is not None and (d.context.used, d.context.window) == (50_000, DEFAULT_WINDOW)
 
 
+def test_the_context_carries_its_share_and_its_level():
+    def context(used, window=1_000):
+        d = digest([(1, tr(usage=Usage(used=used, window=window)))])
+        assert d.context is not None
+        return d.context.share, d.context.level
+
+    assert context(699) == (0.699, "ok")
+    assert context(700) == (0.7, "warn")
+    assert context(849) == (0.849, "warn")
+    assert context(850) == (0.85, "bad")
+    assert context(5_000) == (1.0, "bad")  # beyond the window (the fallback may be smaller than the run): the share stops at 1
+    assert context(10, window=0) == (10 / DEFAULT_WINDOW, "ok")  # no window said: the fallback
+
+
 def test_the_context_names_the_model_served_and_keeps_its_window_while_a_run_goes():
     opus, sonnet = Init(model="claude-opus-x"), Init(model="claude-sonnet-y")
     done = (1, tr(init=opus, usage=Usage(used=50_000, window=1_000_000)))

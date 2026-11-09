@@ -62,6 +62,7 @@ def test_show_list_edit(world, monkeypatch, tmp_path):
     assert "livraison  « Livraison »  by engine:sweep" in shown and "  * todo" in shown and "← doing" in shown
     assert "master: none yet" in shown and ": same" not in shown  # its file is a verb of its own
     assert "icon kanban, color blue" in shown  # its look, as its file declares it
+    assert "    done             Fait  ← doing  (end)" in shown and "activity:" not in shown
     assert board(world, monkeypatch, "file", "--id", "livraison").output.strip() == f"file {world.folder / 'livraison.toml'}: same"
     assert json.loads(board(world, monkeypatch, "file", "--id", "livraison", "--json").output)["status"] == "same"
     assert board(world, monkeypatch, "show", "--id", "livraison", "--definition").output.startswith("# Un board de Debussy")
@@ -71,6 +72,11 @@ def test_show_list_edit(world, monkeypatch, tmp_path):
     shown = board(world, monkeypatch, "show", "--id", "livraison").output
     assert "Un flux court." in shown and "doing            doing  ← todo" in shown and "column all « Tout »: todo, doing" in shown
     assert "artifacts: diff" in shown and "icon kanban, no color" in shown  # none declared: the default icon, no colour
+    f.write_text(FLOW + '[activity]\nfirst = "failed"\nlate = 45\n')
+    board(world, monkeypatch, "edit", "--id", "livraison", "--file", str(f))
+    assert (
+        "activity: failed first, late after 45 min awaiting the Director" in board(world, monkeypatch, "show", "--id", "livraison").output
+    )
     listed = board(world, monkeypatch, "list").output
     assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 1 of 1 board(s)" in listed
     assert json.loads(board(world, monkeypatch, "list", "-q", "zzz", "--json").output)["total"] == 0

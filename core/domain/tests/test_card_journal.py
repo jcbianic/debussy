@@ -1,0 +1,250 @@
+"""A card's journal (`card/journal.py`), read at every scope through `Cards.journal`: a card's, a board's, a state's, the instance's; each
+line as a person reads it (its card, the state the card was at, who wrote it, its data). On an in-memory ledger shared with `Sessions`
+and `Boards`; the pure folds are tested on lines made by hand."""
+
+import pytest
+
+from debussy import card as card_brick
+from debussy.card import Decide, NewCard
+from debussy.card import journal as j
+from debussy.card.model import CardEntry, Choice, Deposit, Entry
+from debussy.card.store import CardStore
+from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
+from debussy.session import Start, Tell
+
+SHIP = """
+[board]
+name = "Livraison"
+
+[[types]]
+id = "work"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+
+[[states]]
+id = "todo"
+label = "À faire"
+
+[[states]]
+id = "build"
+label = "Construction"
+
+[[states]]
+id = "done"
+label = "Livrée"
+when = { decision = "validation" }
+"""
+
+BOB = Caller("session", "id-0001")
+
+
+def kind_of(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+@pytest.fixture
+def ship(world):
+    world.define("ship", SHIP)
+    world.sessions.tell(Tell(name="bob", text="bonjour", start=Start(cwd=".")))  # id-0001, a session that writes lines
+    return world
+
+
+def new(w, title, board="ship", caller=DIRECTOR):
+    return str(w.cards.create(NewCard(title=title, board=board), caller).id)
+
+
+def lines(page):
+    return [(x.card, x.kind, x.text, x.state) for x in page.lines]
+
+
+# ---- the lines, as a person reads them
+
+
+def test_each_line_says_its_card_the_state_it_was_at_and_who_wrote_it(ship, tmp_path):
+    c = new(ship, "Le tableau")
+    ship.cards.set_state(c, "build", BOB)
+    f = tmp_path / "demo.gif"
+    f.write_text("gif")
+    ship.cards.deposit(c, "demo", f, BOB)
+    ship.cards.decide(c, Decide(decision="validation", option="fix", note="Le bouton manque."), DIRECTOR)
+    d = ship.cards.get(c)
+    assert [(x.kind, x.state, x.state_label) for x in d.journal] == [
+        ("created", "", ""),
+        ("state", "todo", "À faire"),
+        ("state", "build", "Construction"),
+        ("artifact", "build", "Construction"),
+        ("decision", "build", "Construction"),
+    ]
+    created, _, moved, deposited, decided = d.journal
+    assert (created.card, created.card_title, created.board, created.actor, created.actor_name) == (
+        1,
+        "Le tableau",
+        "ship",
+        "director",
+        "director",
+    )
+    assert (moved.actor, moved.actor_name) == ("id-0001", "bob")  # a session by its id, and its name for a person
+    assert (deposited.text, deposited.artifact, deposited.label, deposited.id) == ("demo.gif", "demo", "La démo", d.artifacts[0].id)
+    assert (decided.text, decided.decision, decided.option, decided.green, decided.note) == (
+        "Validation : Corriger",
+        "validation",
+        "fix",
+        False,
+        "Le bouton manque.",
+    )
+
+
+def test_a_word_its_board_no_longer_declares_is_shown_as_it_is(ship):
+    c = str(ship.cards.create(NewCard(title="Sans board", state="draft")).id)
+    assert [(x.state, x.state_label) for x in ship.cards.get(c).journal] == [("", ""), ("draft", "draft")]
+
+
+def test_archiving_and_unarchiving_keep_the_state_the_card_was_at(ship):
+    c = new(ship, "Rangée")
+    ship.cards.archive(c, DIRECTOR, "en double")
+    ship.cards.unarchive(c, DIRECTOR, "pas en double")
+    assert [(x.kind, x.text, x.state) for x in ship.cards.get(c).journal][-2:] == [
+        ("archived", "en double", "todo"),
+        ("unarchived", "pas en double", "todo"),
+    ]
+
+
+# ---- the scopes
+
+
+def test_a_journal_is_read_at_every_scope(ship):
+    a, b = new(ship, "A"), new(ship, "B")
+    ship.add_board("other", "x")
+    o = new(ship, "O", board="other")
+    ship.cards.set_state(a, "build")
+    ship.cards.set_state(b, "build")
+    ship.cards.set_state(b, "todo")
+    assert lines(ship.cards.journal(card=a)) == [(1, "created", "A", ""), (1, "state", "todo", "todo"), (1, "state", "build", "build")]
+    assert {x.card for x in ship.cards.journal(board="ship").lines} == {1, 2}  # a board: its cards' lines
+    assert lines(ship.cards.journal(board="ship", state="build")) == [(1, "state", "build", "build"), (2, "state", "build", "build")]
+    assert lines(ship.cards.journal(board="ship", state="todo"))[-1] == (
+        2,
+        "state",
+        "todo",
+        "todo",
+    )  # a state: written while a card was there
+    every = ship.cards.journal()
+    assert {x.card for x in every.lines} == {1, 2, 3} and [x.id for x in every.lines] == sorted(x.id for x in every.lines)
+    assert lines(ship.cards.journal(card=o)) == [(3, "created", "O", ""), (3, "state", "x", "x")]
+
+
+def test_an_archived_cards_lines_stay_in_its_boards_journal(ship):
+    c = new(ship, "Rangée")
+    ship.cards.archive(c, DIRECTOR, "en double")
+    assert lines(ship.cards.journal(board="ship"))[-1] == (1, "archived", "en double", "todo")
+
+
+def test_a_journal_keeps_only_the_lines_a_party_wrote(ship):
+    c = new(ship, "A")
+    ship.cards.set_state(c, "build", BOB)
+    ship.cards.set_state(c, "todo", engine("sweep"))
+    assert [x.kind for x in ship.cards.journal(actor="director").lines] == ["created", "state"]
+    assert [(x.actor, x.text) for x in ship.cards.journal(actor="id-0001").lines] == [("id-0001", "build")]
+    assert [(x.actor, x.text) for x in ship.cards.journal(actor="engine:sweep").lines] == [("engine:sweep", "todo")]
+    assert ship.cards.journal(actor="engine").lines == []  # the engine with no entry wrote none of them
+
+
+def test_a_journal_is_read_a_page_at_a_time_from_the_latest(ship):
+    c = new(ship, "A")
+    for to in ("build", "todo", "build"):
+        ship.cards.set_state(c, to)
+    latest = ship.cards.journal(card=c, limit=2)
+    assert [x.text for x in latest.lines] == ["todo", "build"] and latest.more
+    older = ship.cards.journal(card=c, limit=2, before=latest.lines[0].id)
+    assert [x.text for x in older.lines] == ["todo", "build"] and older.more
+    oldest = ship.cards.journal(card=c, limit=2, before=older.lines[0].id)
+    assert [x.text for x in oldest.lines] == ["A"] and not oldest.more
+
+
+def test_a_journal_is_refused_on_what_does_not_exist_or_a_malformed_page(ship):
+    assert kind_of(lambda: ship.cards.journal(card="9")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: ship.cards.journal(card="douze")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: ship.cards.journal(board="inconnu"))[0] == Kind.NOT_FOUND
+    assert kind_of(lambda: ship.cards.journal(limit=0)) == (Kind.INVALID, "PAGE")
+    assert kind_of(lambda: ship.cards.journal(limit=501)) == (Kind.INVALID, "PAGE")
+    assert kind_of(lambda: ship.cards.journal(before=-1)) == (Kind.INVALID, "PAGE")
+    assert ship.cards.journal().lines == []
+
+
+# ---- the folds, on lines made by hand
+
+
+def test_a_lines_data_is_written_and_read_in_one_place():
+    at, card = "2026-11-08T10:00:00Z", 1
+    e = j.deposit(card, at, BOB, "demo.gif", Deposit("demo", "abc-demo.gif"), "build")
+    assert (e.kind, e.text, e.state, j.deposited(e)) == ("artifact", "demo.gif", "build", Deposit("demo", "abc-demo.gif"))
+    x = j.decision(card, at, DIRECTOR, "Validation : Validé", Choice("validation", "ok", "", True), "build")
+    assert (x.kind, j.chosen(x)) == ("decision", Choice("validation", "ok", "", True))
+    assert j.chosen(Entry(card, at, DIRECTOR, "decision", "", data={"decision": "d", "option": "o"})) == Choice("d", "o")  # an old line
+
+
+def test_what_a_board_reads_is_the_last_deposit_of_each_type_and_the_last_decision_of_each():
+    at = "t"
+    found = [
+        Entry(1, at, DIRECTOR, "created", "A", id=1),
+        j.deposit(1, at, BOB, "a.gif", Deposit("demo", "1-a.gif"), "build"),
+        j.deposit(1, at, BOB, "b.gif", Deposit("demo", "2-b.gif"), "build"),
+        j.decision(1, at, DIRECTOR, "V : Corriger", Choice("validation", "fix", "non"), "build"),
+    ]
+    found = [found[0], *(e.__class__(**{**e.__dict__, "id": n}) for n, e in enumerate(found[1:], start=2))]
+    f = j.facts("build", found)
+    assert (f.state, f.deposits, f.decisions) == ("build", {"demo": 3}, {"validation": ("fix", 4)})
+    assert j.facts("x", [j.deposit(1, at, BOB, "c", Deposit("demo", "c"), "x")]).deposits == {}  # a line not yet written has no place
+
+
+def test_a_line_read_names_its_card_and_its_words():
+    card = CardEntry("Le tableau", "t", id=1, board="ship", state="build", type="idea")
+    e = Entry(1, "t", BOB, "state", "build", id=7, state="build")
+    phase = Entry(1, "t", BOB, "phase", "On code.", id=8, state="build")
+    words = {("ship", "idea"): j.Words(states={"build": "Construction"}, kinds={"phase": "Phase"})}
+    line, said = j.read([e, phase], {1: card}, {"id-0001": "bob"}, words)
+    assert (line.card_title, line.actor_name, line.state_label) == ("Le tableau", "bob", "Construction")
+    assert (said.kind, said.label, said.text) == ("phase", "Phase", "On code.")  # a kind its type declares, with its label
+    [line] = j.read([e], {1: card}, {}, {})
+    assert (line.actor_name, line.state_label) == ("id-0001", "build")  # a name not known, a board gone: shown as they are
+
+
+# ---- the migration
+
+
+def test_the_migration_gives_each_line_already_written_the_state_the_card_was_at(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V4)])
+    old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind, state) VALUES ('A', 't', 't', 'director', 'b')")
+    for kind, text in [("created", "A"), ("state", "a"), ("artifact", "x.gif"), ("state", "b"), ("archived", "")]:
+        old.db.execute("INSERT INTO card_journal (card_id, at, actor_kind, kind, text) VALUES (1, 't', 'director', ?, ?)", (kind, text))
+    del old
+    assert [(e.kind, e.state) for e in CardStore(open_ledger(path)).journal(1)] == [
+        ("created", ""),
+        ("state", "a"),
+        ("artifact", "a"),
+        ("state", "b"),
+        ("archived", "b"),
+    ]
+
+
+def test_the_lines_of_a_card_whose_board_is_gone_show_its_words_as_they_are(ship):
+    store = ship.cards._store
+    with store.transaction():
+        c = store.add_card(CardEntry("Orpheline", "t", board="disparu", state="x", updated_at="t"))
+        store.write(Entry(c.id, "t", DIRECTOR, "state", "x", state="x"))
+    [line] = ship.cards.journal(card=str(c.id)).lines
+    assert (line.board, line.state, line.state_label) == ("disparu", "x", "x")

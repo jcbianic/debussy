@@ -33,11 +33,17 @@ when = { decision = "validation" }
 id = "delivered"
 label = "Livrée"
 from = ["landing"]
+end = true
 
 [[states]]
 id = "closed"
 label = "Fermée"
 from = ["framing", "build", "validation", "landing"]
+end = true
+
+# Une carte qui attend le Directeur depuis plus d'une heure est en retard (ADR 0023).
+[activity]
+late = 60
 
 [[columns]]
 id = "frame"
@@ -59,10 +65,18 @@ id = "work"
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
+group = "Cadrage"
+
+[[types.artifacts]]
+id = "questions"
+label = "Questions"
+group = "Cadrage"
+form = "questionnaire"
 
 [[types.artifacts]]
 id = "demo"
 label = "La démo (GIF, captures)"
+group = "Revue"
 
 [[types.decisions]]
 id = "framing"
@@ -90,7 +104,8 @@ instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
 1. Cadrage. Écris le cadrage dans un fichier : le problème, le changement proposé, ce qui montrera qu'il est fait. Dépose-le
-   (artefact `framing`), puis arrête-toi : le Directeur prend le « Verdict de cadrage ».
+   (artefact `framing`), puis arrête-toi : le Directeur prend le « Verdict de cadrage ». Si un choix lui revient (une option de
+   conception, un compromis), pose-le dans un questionnaire (artefact `questions`) ; chaque réponse t'est dite par un message.
 2. Selon sa décision, que tu reçois par un message :
    - « Go » : passe la carte en `build`.
    - « Réviser le cadrage » : lis sa note, réécris le cadrage, redépose-le ; la décision est de nouveau attendue.

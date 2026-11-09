@@ -6,7 +6,7 @@ import type { HostView } from "../../utils/host.ts";
 
 const GIB = 2 ** 30;
 const host: HostView = {
-  at: "2026-11-09T12:00:00Z", cores: 8, load: 2, cpu_wait: null, mem_total: 32 * GIB, mem_available: 8 * GIB, swap_total: null, swap_used: null,
+  at: "2026-11-09T12:00:00Z", cores: 8, load: 2, cpu_wait: null, mem_total: 32 * GIB, mem_available: 8 * GIB, mem_used: 24 * GIB, swap_total: null, swap_used: null,
   disk_used: null, disk_free: null, level: "warn",
   measures: [{ key: "cpu", pct: 25, level: "ok", warn: 50, bad: 80 }, { key: "mem", pct: 87.4, level: "warn", warn: 85, bad: 95 }],
 };

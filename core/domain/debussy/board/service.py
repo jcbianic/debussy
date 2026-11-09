@@ -118,13 +118,16 @@ class Boards:
         product: str = "",
         clones_at: Path | None = None,
         remote: Callable[[str], str] = clones.github,
+        cards: Callable[[str], str] = lambda board: "",
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
-        Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL."""
+        Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL; `cards`:
+        what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition root)."""
         self._store, self._sessions, self._files, self._clock = BoardStore(ledger), sessions, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
+        self._cards = cards
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -174,7 +177,7 @@ class Boards:
             b = self._need(key)
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
-        name, model, brief = (x.name, x.master.model, d.brief(b.id, x)) if x else (b.name, "", d.repair(b.id, problem))
+        name, model, brief = (x.name, x.master.model, d.brief(b.id, x, self._cards(b.id))) if x else (b.name, "", d.repair(b.id, problem))
         start = Start(title=clipped_title(f"Master du board {name}"), model=model, cwd=self._cwd, instructions=brief)
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         req = Tell(owner=f"board:{b.id}", role=d.MASTER_ROLE, name=f"master-{b.id}", text=why + text, start=start)
@@ -334,7 +337,7 @@ class Boards:
         if a is None:
             known = ", ".join(y.id for y in t.artifacts) or "aucun"
             raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {artifact!r} : {known}")
-        return ArtifactTypeView(id=a.id, label=a.label)
+        return ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form)
 
     def write(self, board: str, facts: d.Facts, kind: str, author: str) -> JournalKindView:
         """A kind of line the card's journal takes from an author of this kind, or refused (`model.allow_write`)."""
