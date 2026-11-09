@@ -25,17 +25,18 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, computed_field
+from pydantic import computed_field
 
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found
+from debussy.kernel.views import View
 
 UPSTREAM = "https://github.com/jcbianic/debussy.git"
 TIMEOUT = 20.0
 RELEASE = re.compile(r"refs/tags/v(\d+\.\d+\.\d+)$")
 
 
-class UpdateCheck(BaseModel):
+class UpdateCheck(View):
     by: Literal["tag", "commit"]  # what a version is: a published tag vX.Y.Z, or (a dev instance) a commit of the checkout's branch
     running: str
     latest: str | None  # the highest version published, or the head of the branch; None: none yet

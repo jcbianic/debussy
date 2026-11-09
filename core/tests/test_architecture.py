@@ -6,6 +6,7 @@ tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`
 
 from __future__ import annotations
 
+import ast
 import importlib
 import re
 import tomllib
@@ -69,7 +70,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
     sources = set(contract("A brick's pure rules")["source_modules"])
     for brick in bricks():
-        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree") if (DOMAIN / brick / f"{n}.py").is_file()}
+        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree", "stream") if (DOMAIN / brick / f"{n}.py").is_file()}
         assert pure <= sources, f"{brick}: {sorted(pure - sources)} not under the purity contract"
 
 
@@ -111,6 +112,68 @@ def test_the_party_guard_bites():
         actor_name: str
 
     assert [x.rsplit(".", 2)[-2:] for x in unnamed([Bare, Named])] == [["Bare", "requester"]]
+
+
+# A brick above Session reads it through the reads made for it (`find`, `capacity`, `names`, `get`), never through `list`: that is the
+# console's page, which counts every session, reads the capacity and sums the spending at each call (AGENTS.md, "What the console
+# polls is cheap"), a cost a brick above pays for nothing, on every poll of its own page.
+
+
+def pages_read(source: str) -> list[int]:
+    """The lines of `source` that call `list` on the Session brick (`self._sessions.list(…)`, `sessions.list(…)`)."""
+    return [
+        n.lineno
+        for n in ast.walk(ast.parse(source))
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "list"
+        and (getattr(n.func.value, "attr", None) or getattr(n.func.value, "id", None)) in ("_sessions", "sessions")
+    ]
+
+
+def test_a_brick_above_session_never_reads_the_consoles_page_of_sessions():
+    above = [p for b in [*bricks(), *MODULES] if b != "session" for p in sorted((DOMAIN / b).rglob("*.py"))]
+    found = [f"{p.relative_to(CORE)}:{n}" for p in above for n in pages_read(p.read_text(encoding="utf-8"))]
+    assert not found, "Sessions.list read by a brick above (use find, capacity or names):\n" + "\n".join(found)
+
+
+def test_the_page_guard_bites():
+    assert pages_read("x = self._sessions.list(owner='card:1').sessions\ny = sessions.list(limit=1).capacity\n") == [1, 2]
+    assert pages_read("self._sessions.find(owner='card:1')\nfound = list(x)\nself._store.list()\n") == []
+
+
+# A brick names only the bricks below it (ADR 0016), in what its code tells a session too: a brick's prompts never name a command of a
+# brick or a module above it (`debussy card …` in the Board brick): the brick above writes those words, the composition root hands them
+# down (`debussy.card.commands_on_board`, ADR 0017 A9), so they change with the commands they name.
+
+
+def above(brick: str) -> list[str]:
+    """The bricks and modules above `brick` in the layers of the domain."""
+    layers = [[m.strip().removeprefix("debussy.") for m in layer.split("|")] for layer in contract("Layers of the domain")["layers"][2:-1]]
+    at = next(i for i, layer in enumerate(layers) if brick in layer)
+    return [m for layer in layers[:at] for m in layer]
+
+
+def commands_named(brick: str, source: str) -> list[str]:
+    nouns = above(brick)
+    found = re.finditer(rf"\bdebussy ({'|'.join(nouns)})\b", source) if nouns else iter(())
+    return [m.group(0) for m in found]
+
+
+def test_a_brick_names_no_command_of_a_brick_above_it():
+    found = [
+        f"{p.relative_to(CORE)}: {c}"
+        for b in [*bricks(), *MODULES]
+        for p in sorted((DOMAIN / b).rglob("*.py"))
+        for c in commands_named(b, p.read_text(encoding="utf-8"))
+    ]
+    assert not found, "a brick names a command of a brick above it (let the brick above write it):\n" + "\n".join(found)
+
+
+def test_the_command_guard_bites():
+    assert above("board") == ["card", "instance"] and "board" in above("session") and above("card") == []
+    assert commands_named("board", "`debussy card list --board x` ; `debussy board show`") == ["debussy card"]
+    assert commands_named("card", "`debussy card show` ; `debussy board show`") == []
 
 
 # Session is the brick every other one stands on (ADR 0016): it names none of them, in its code, its SQL, its help, its routes, its

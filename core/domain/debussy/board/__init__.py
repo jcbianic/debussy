@@ -1,7 +1,7 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
-kinds, an orchestrator), the repository its cards move forward (the instance's Product by default), and its
-master, the session it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
+kinds, an orchestrator), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
+to tell it apart), and its master, the session it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `model`'s): a session writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, and the path designated for its **clone**, a git clone of its repository on
 this machine (Debussy's, in the instance's runtime, when none is). Boards live in an instance only.
@@ -23,10 +23,12 @@ another brick, an extension):
     boards.allow("livraison", facts, "framing", "go", "", director=True); boards.write("livraison", facts, "question", "session")
     boards.awaited("livraison", facts); boards.orchestration("livraison", "idea")    # the decisions a card awaits; its orchestrator
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
+    ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
-    wire(ledger, settings, sessions)    the brick on the ledger and on the instance's `boards/` folder, beside the Session brick
+    wire(ledger, settings, sessions, cards=)    the brick on the ledger and on the instance's `boards/` folder, beside the Session
+                                        brick; `cards`: what its master is told of a board's cards, the Card brick's words
     SCHEMA_V1, SCHEMA_V2                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the grammar and the rules, pure), store.py (its tables), files.py (the definitions' files),
@@ -34,11 +36,27 @@ clones.py (its clone, a git clone of its repository), service.py (`Boards`), vie
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.model import AUTHOR_ROLE, CORE_KINDS, MASTER_ROLE, ORCHESTRATOR_ROLE, Facts, checked_id, checked_state
+from debussy.board.model import (
+    AUTHOR_ROLE,
+    AWAITS,
+    COLORS,
+    CORE_KINDS,
+    DIRECTOR_ONLY,
+    FAILED,
+    ICONS,
+    MASTER_ROLE,
+    ORCHESTRATOR_ROLE,
+    Facts,
+    checked_id,
+    checked_state,
+)
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2
 from debussy.board.views import (
+    ActivityView,
     Allowed,
     ArtifactTypeView,
     BoardDetail,
@@ -69,12 +87,13 @@ from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Boards:
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, cards: Callable[[str], str]) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its sessions work too.
-    Without an instance, there is no folder: boards are read from the ledger, none is created or edited."""
+    Without an instance, there is no folder: boards are read from the ledger, none is created or edited. `cards`: what a board's
+    master is told of its cards, in the Card brick's words, which the composition root hands it (a brick names none above it)."""
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, None)
+        return Boards(ledger, sessions, None, cards=cards)
     return Boards(
         ledger,
         sessions,
@@ -83,16 +102,23 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Boards:
         instance=inst.name,
         product=inst.product or "",
         clones_at=settings.runtime / "clones",
+        cards=cards,
     )
 
 
 __all__ = [
     "AUTHOR_ROLE",
+    "AWAITS",
+    "COLORS",
     "CORE_KINDS",
+    "DIRECTOR_ONLY",
+    "FAILED",
+    "ICONS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "ActivityView",
     "Allowed",
     "ArtifactTypeView",
     "BoardDetail",

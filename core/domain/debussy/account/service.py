@@ -82,7 +82,7 @@ class Accounts:
 
     def logout(self, caller: Caller = DIRECTOR) -> Account:
         director_only(caller, "déconnecte")
-        if running := self._sessions.list(limit=1).capacity.running:
+        if running := self._sessions.capacity().running:
             raise refused("RUNNING", f"{running} session(s) tournent : leur prochain tour échouerait ; attendez-les ou arrêtez-les")
         with self._logins:
             self._drop()

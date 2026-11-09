@@ -1,0 +1,24 @@
+// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, else the one it opens on), the state put forward
+// on its course (its journal then shows what was written while the card was there), its journal, and the texts of the open tab's
+// deposits. Both card pages orchestrate through here; the dashboard draws.
+export function useCardPage(id: Ref<string>) {
+  const route = useRoute();
+  const card = useCard(id);
+  const { data } = card;
+  const focus = ref<string | null>(null);
+  watch(id, () => { focus.value = null; });
+  const journal = useCardJournal(() => ({ card: id.value, state: focus.value ?? undefined }), { changed: () => data.value?.journal.length });
+  const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? []));
+  /** Opens a tab; the address keeps it. */
+  const setTab = (t: string) => navigateTo({ query: { ...route.query, vue: t } }, { replace: true });
+  /** Puts a state of the course forward (none: takes it back); its journal shows it. */
+  const setFocus = (s: string | null) => {
+    focus.value = s;
+    if (s && tab.value !== CARD_JOURNAL_TAB) void setTab(CARD_JOURNAL_TAB);
+  };
+  const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
+  const texts = useCardTexts(() => id.value, () => shelf.value?.versions.flatMap((v) => v.deposits) ?? []);
+  /** To await in `<script setup>` so that the first read is done on the server. */
+  const ready = Promise.all([card.ready, journal.ready]).then(() => undefined);
+  return { ...card, ready, journal, tab, setTab, focus, setFocus, texts };
+}

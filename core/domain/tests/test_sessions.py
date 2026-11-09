@@ -376,6 +376,37 @@ def test_list_counts_runs_pending_and_capacity(world):
     assert (c.running, c.cap, c.waiting, c.paused) == (1, 4, 1, False)
 
 
+def test_capacity_alone_is_the_lists_capacity(world):
+    tell(world, "a", "x", START)
+    tell(world, "a", "y")
+    assert world.sessions.capacity() == world.sessions.list().capacity
+
+
+def test_find_gives_a_brick_above_the_sessions_it_asks_for_and_nothing_else(world):
+    tell(world, "lead", "x", Start(owner="ticket:12", role="lead"))
+    tell(world, "help", "x", Start(owner="ticket:12"))
+    tell(world, "other", "x", Start(owner="ticket:13", role="lead"))
+    tell(world, "old", "x", Start(owner="ticket:12", role="lead"))
+    world.sessions.archive("old")
+    assert [s.name for s in world.sessions.find(owner="ticket:12")] == ["help", "lead"]  # newest first, not archived
+    assert [s.name for s in world.sessions.find(owner="ticket:12", archived=None)] == ["old", "help", "lead"]
+    assert [s.name for s in world.sessions.find(role="lead")] == ["other", "lead"]
+    assert [s.name for s in world.sessions.find(owner="ticket:12", role="lead", archived=None, limit=1)] == ["old"]
+    assert [s.name for s in world.sessions.find(owner="session:lead")] == []
+    assert kind_of(lambda: world.sessions.find(limit=-1)) == (Kind.INVALID, "PAGE")
+    assert kind_of(lambda: world.sessions.find(owner="engine:x")) == (Kind.INVALID, "OWNER")
+
+
+def test_sessions_started_in_the_same_second_are_listed_newest_first(world):
+    ids = (f"id-{n}" for n in range(900, 0, -1))  # ids that go down while the sessions are created, as uuids follow no order
+    world.sessions._new_id = lambda: next(ids)
+    world.sessions._clock = lambda: "2026-11-08T11:00:00Z"
+    for name in ("first", "second", "third"):
+        tell(world, name, "x", Start(owner="ticket:12"))
+    assert [s.name for s in world.sessions.find(owner="ticket:12")] == ["third", "second", "first"]
+    assert [s.name for s in world.sessions.list().sessions] == ["third", "second", "first"]
+
+
 def test_the_trail_records_what_happened(world):
     t = tell(world, "a", "x", START)
     settle(world, t)
@@ -388,9 +419,13 @@ def test_the_trail_records_what_happened(world):
 # ---- the request
 
 
-def test_empty_text_is_a_validation_error():
-    with pytest.raises(ValidationError):
-        Tell(name="a", text="")
+def test_an_empty_text_is_refused_unless_the_tell_starts_a_session_with_instructions(world):
+    assert kind_of(lambda: tell(world, "a", "", START)) == (Kind.INVALID, "TEXT")
+    tell(world, "a", "x", START)
+    assert kind_of(lambda: tell(world, "a", "")) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: tell(world, "a", "", Start(cwd="/w", instructions="ignorée"))) == (Kind.REFUSED, "EXISTS")
+    assert tell(world, "b", "", Start(cwd="/w", instructions="Tu fais b.")).outcome == "started"
+    assert world.agent.launches[-1][0].prompt == "Tu fais b."
 
 
 def test_a_session_started_without_a_name_gets_a_unique_one(world):
@@ -496,8 +531,8 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
     d = world.sessions.trace("alpha")
     assert d.session == t1.session and [r.n for r in d.runs] == [1, 2]
     steps = [(s.say, s.tool and (s.tool.name, s.tool.output)) for s in d.runs[0].steps]
-    assert steps == [("je lis", None), ("", ("Skill", "")), ("", ("Read", "42 lignes"))]  # what it said, then its calls, as they came
-    assert [s.tool.name for s in d.runs[1].steps if s.tool] == ["mcp__github__get_me"]
+    assert steps == [("je lis", None), ("", ("Skill", "")), ("", ("Read", "42 lignes")), ("", ("Edit", ""))]  # as they came
+    assert [s.tool.name for s in d.runs[1].steps if s.tool] == ["mcp__github__get_me", "Edit"]
     assert {c.path: (c.kind, c.added, c.removed, c.run) for c in d.changes} == {
         "/w/a.py": ("edit", 1, 1, 1),
         "/w/new.py": ("write", 2, 0, 2),
@@ -507,7 +542,7 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
     assert (
         d.access is not None
         and d.access.mode == "bypassPermissions"
-        and {t.name: t.uses for t in d.access.tools} == {"Skill": 1, "Read": 1, "mcp__github__get_me": 1}
+        and {t.name: t.uses for t in d.access.tools} == {"Skill": 1, "Read": 1, "Edit": 2, "mcp__github__get_me": 1}
     )
     assert d.context is not None and (d.context.used, d.context.window) == (80_000, 200_000)
 
@@ -589,6 +624,31 @@ def test_list_roots_keeps_the_sessions_no_session_owns_and_each_says_how_many_su
     assert [s.name for s in world.sessions.list(owner="session:root").sessions] == ["sub"]
 
 
+def test_each_session_says_what_its_tree_does_and_costs(world):
+    root = tell(world, "root", "x", START)
+    sub = tell(world, "sub", "x", Start(owner="session:root"))
+    subsub = tell(world, "subsub", "x", Start(owner="session:sub"))
+    world.agent.finish(root.run, cost=1.0)
+    world.agent.finish(sub.run, cost=0.25)
+    world.agent.spend(subsub.run, 0.5)
+    world.sessions.sweep()
+    world.sessions.archive("sub")  # archived, it still counts: what it cost was spent for the tree
+    trees = {s.name: (s.tree_active, s.tree_cost_usd) for s in world.sessions.list(archived=None).sessions}
+    assert trees == {"root": (1, 1.75), "sub": (1, 0.75), "subsub": (0, 0.5)}  # subsub runs: it is active below root and sub
+    assert (world.sessions.get("root").session.tree_active, world.sessions.get("subsub").session.tree_cost_usd) == (1, 0.5)
+
+
+def test_find_by_several_owners_keeps_the_sessions_of_any_of_them(world):
+    tell(world, "a", "x", Start(owner="ticket:1"))
+    tell(world, "b", "x", Start(owner="ticket:2"))
+    tell(world, "c", "x", Start(owner="ticket:3"))
+    tell(world, "d", "x", START)
+    tell(world, "e", "x", Start(owner="session:d"))
+    found = world.sessions.find(owners=["ticket:1", "ticket:3", "session:d"])
+    assert sorted(s.name for s in found) == ["a", "c", "e"]
+    assert kind_of(lambda: world.sessions.find(owners=["nobody:"])) == (Kind.INVALID, "OWNER")
+
+
 def test_an_archived_sub_session_is_not_counted(world):
     tell(world, "root", "x", START)
     tell(world, "sub", "x", Start(owner="session:root"))
@@ -625,3 +685,11 @@ def test_list_sums_up_the_sessions_by_status_and_what_was_spent_whatever_the_pag
     summary = world.sessions.list(status="done", limit=1).summary
     assert summary.statuses == {"done": 1, "running": 1}  # the archived ones are left out
     assert summary.spent_day == summary.spent_week == 1.5
+
+
+def test_names_gives_each_session_by_id_its_name_and_leaves_out_the_unknown(world):
+    a = tell(world, "alpha", "un", START)
+    b = tell(world, "beta", "deux", START)
+    world.sessions.archive("beta", DIRECTOR)
+    assert world.sessions.names([a.session, b.session, "id-inconnu"]) == {a.session: "alpha", b.session: "beta"}
+    assert world.sessions.names([]) == {}

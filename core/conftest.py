@@ -12,7 +12,7 @@ import pytest
 from debussy import account, instance
 from debussy.board import BoardFiles, Boards
 from debussy.build import Debussy
-from debussy.card import Cards
+from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found
 from debussy.kernel.settings import Settings
@@ -72,6 +72,7 @@ class World:
             product="acme/produit",
             clones_at=self.folder.parent / "runtime" / "clones",
             remote=lambda repo: str(self.remotes / repo),
+            cards=commands_on_board,
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
@@ -145,6 +146,12 @@ class World:
         (self.folder / f"{id}.toml").write_text(text)
         self.boards.sync()
         return self.boards.get(id).board
+
+    def outdate(self, id, text):
+        """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads
+        (the pass adopts only what reads: the ledger is written by hand)."""
+        (self.folder / f"{id}.toml").write_text(text)
+        self.ledger.db.execute("UPDATE boards SET definition=? WHERE id=?", (text, id))
 
     def add_board(self, id, *states, name=""):
         """A board whose states are `states`, in order, free to enter from anywhere: the first is where its cards are born."""

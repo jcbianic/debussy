@@ -61,6 +61,8 @@ def test_show_list_edit(world, monkeypatch, tmp_path):
     shown = board(world, monkeypatch, "show", "--id", "livraison").output
     assert "livraison  « Livraison »  by engine:sweep" in shown and "  * todo" in shown and "← doing" in shown
     assert "master: none yet" in shown and ": same" not in shown  # its file is a verb of its own
+    assert "icon kanban, color blue" in shown  # its look, as its file declares it
+    assert "    done             Fait  ← doing  (end)" in shown and "activity:" not in shown
     assert board(world, monkeypatch, "file", "--id", "livraison").output.strip() == f"file {world.folder / 'livraison.toml'}: same"
     assert json.loads(board(world, monkeypatch, "file", "--id", "livraison", "--json").output)["status"] == "same"
     assert board(world, monkeypatch, "show", "--id", "livraison", "--definition").output.startswith("# Un board de Debussy")
@@ -69,7 +71,12 @@ def test_show_list_edit(world, monkeypatch, tmp_path):
     assert board(world, monkeypatch, "edit", "--id", "livraison", "--file", str(f)).output.strip() == "edited livraison « Flux »"
     shown = board(world, monkeypatch, "show", "--id", "livraison").output
     assert "Un flux court." in shown and "doing            doing  ← todo" in shown and "column all « Tout »: todo, doing" in shown
-    assert "artifacts: diff" in shown
+    assert "artifacts: diff" in shown and "icon kanban, no color" in shown  # none declared: the default icon, no colour
+    f.write_text(FLOW + '[activity]\nfirst = "failed"\nlate = 45\n')
+    board(world, monkeypatch, "edit", "--id", "livraison", "--file", str(f))
+    assert (
+        "activity: failed first, late after 45 min awaiting the Director" in board(world, monkeypatch, "show", "--id", "livraison").output
+    )
     listed = board(world, monkeypatch, "list").output
     assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 1 of 1 board(s)" in listed
     assert json.loads(board(world, monkeypatch, "list", "-q", "zzz", "--json").output)["total"] == 0
@@ -115,6 +122,18 @@ def test_tell_starts_then_resumes_the_master(world, monkeypatch, tmp_path):
     p.write_text("encore")
     assert board(world, monkeypatch, "tell", "--id", "b", "--prompt-file", str(p)).output.startswith("queued master-b")
     assert board(world, monkeypatch, "tell", "--id", "b").exit_code == 2  # nothing to say
+
+
+def test_a_board_whose_definition_no_longer_reads_says_why_and_its_cards_are_refused(world, monkeypatch):
+    world.define("flux", FLOW)
+    world.outdate("flux", FLOW + "[orchestrator]\n")  # ADR 0021's board-wide orchestrator, a card type's since
+    shown = board(world, monkeypatch, "show", "--id", "flux").output
+    assert "unreadable: its active definition no longer reads (orchestrator : se déclare dans un type de carte" in shown
+    assert "states" not in shown and "master: none yet" in shown
+    assert "flux                  unreadable  Flux" in board(world, monkeypatch, "list").output
+    r = run.invoke(debussy.app, ["card", "create", "--title", "T", "--board", "flux"])
+    assert r.exit_code == 3 and "UNREADABLE" in r.output
+    assert board(world, monkeypatch, "tell", "--id", "flux", "répare-le").output.strip() == "started master-flux run 1"
 
 
 def test_a_boards_repository_and_its_clone(world, monkeypatch, tmp_path):

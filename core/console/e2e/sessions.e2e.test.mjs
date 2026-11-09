@@ -47,7 +47,7 @@ before(async () => {
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
-    '[board]\nname = "Auto-amélioration"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n');
+    '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -70,7 +70,8 @@ before(async () => {
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // A failed resource says its address, so that an error in the console is traced to the request that caused it.
+  page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url})` : m.text()));
 });
 
 after(async () => {
@@ -84,7 +85,11 @@ after(async () => {
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
 /** Wait for the page of the session named `name`: its link follows its id, never its name (sessionPath), and it is read by its name. */
 async function atSession(name) {
-  const { session } = await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions/${name}`)).json();
+  let session;
+  for (let i = 0; i < 100 && !session; i++) {   // the session may be started a moment after the click that asks for it
+    session = (await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions/${name}`)).json()).session;
+    if (!session) await new Promise((r) => setTimeout(r, 100));
+  }
   await page.waitForURL(`**/sessions/${session.id}`);
   return session.id;
 }
@@ -684,8 +689,8 @@ test("the state is changed from the rail, to a state of its board, and the journ
   await page.selectOption("[data-test=card-move]", "on-hold");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
-  assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à on-hold/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=card-journal] li").length === 3);   // its journal, read again once the card is
+  assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a passé la carte à En attente/);   // the newest first
 });
 
 test("the sessions a card owns are in its rail", async () => {
@@ -704,6 +709,13 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.goto(`${BASE}/boards/self`);
+  // The board's journal, in its rail: its cards' lines, each naming its card; a state keeps those written while a card was there.
+  const journal = page.locator("[data-test=page-rail] [data-test=card-journal]");
+  await journal.locator("[data-test=card-line-card]", { hasText: "n° 1 · Le tableau des cartes" }).first().waitFor();
+  await page.selectOption("[data-test=board-journal-state]", "on-hold");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=card-journal] li").length === 1);
+  assert.match(await journal.locator("li").first().innerText(), /director a passé la carte à En attente/);
+  await page.selectOption("[data-test=board-journal-state]", "");
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
   await page.click("button:has-text('Poser')");
@@ -720,7 +732,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a archivé la carte/);
+  assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a archivé la carte/);
   assert.equal(await page.locator("[data-test=card-archive]").count(), 0);
 });
 
@@ -736,7 +748,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.click("[data-test=card-unarchive]");
   await page.locator("[data-test=card-archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a désarchivé la carte/);
+  await page.waitForFunction(() => /director a désarchivé la carte/.test(document.querySelector("[data-test=card-journal] li")?.textContent ?? ""));   // the newest first
   await page.goto(`${BASE}/boards/self`);
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
 });
@@ -782,6 +794,12 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.locator("#rail nav a[data-test=nav-board-self]", { hasText: "Auto-amélioration" }).click();
   await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();
+  // its look, its file's: its icon on a tile of its colour, in its entry of the sidebar and beside its title
+  assert.equal(await page.locator("[data-test=nav-board-self-mark]").getAttribute("data-tint"), "teal");
+  await page.locator("[data-test=board-mark][data-tint=teal][data-size=l]").waitFor();
+  const tile = await page.locator("[data-test=board-mark]").evaluate((m) => [getComputedStyle(m).backgroundColor, m.querySelector(".mark__icon").getBoundingClientRect().width]);
+  assert.notEqual(tile[0], "rgba(0, 0, 0, 0)");   // a tint of the skin, not transparent
+  assert.ok(tile[1] > 0);   // its icon drawn
   await page.locator("[data-test=board-columns]").waitFor();
   await page.locator("[data-test=page-rail] [data-test=board-rules]", { hasText: "Brouillon" }).waitFor();   // its states and their rules, beside its cards
   await page.locator("[data-test=page-rail] [data-test=board-tell]").waitFor();   // its master, spoken to from here too
@@ -970,8 +988,14 @@ name = "Livraison"
 [[types]]
 id = "work"
 [[types.artifacts]]
+id = "questions"
+label = "Questions"
+group = "Cadrage"
+form = "questionnaire"
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
+group = "Revue"
 [[types.decisions]]
 id = "validation"
 label = "Validation"
@@ -1010,14 +1034,23 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator("[data-test=card-orchestrator] a", { hasText: `card-${id}` }).waitFor();   // started with the card
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
+  // Its page opens on the type a decision awaits on, its demo: the version drawn, and at the page's foot the decision, since when.
+  assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
+  await page.locator("[data-test=card-versions] img").waitFor();
+  assert.ok(await page.locator("[data-test=card-versions] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  assert.match(await page.locator("[data-test=card-course]").innerText(), /En revue\s+1 passage/);
+  await page.locator("[data-test=card-decision-since]").waitFor();
+  // A line of a kind its type declares, written from the rail: its journal says it, with its label.
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
   await page.click("button:has-text('Écrire : Réponse')");
+  await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
-  await page.locator("[data-test=card-artifacts] img").waitFor();
-  assert.ok(await page.locator("[data-test=card-artifacts] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  await page.click("[data-test=card-tab-demo]");
   assert.ok(await page.locator("[data-test=card-option-validation-fix]").isDisabled());   // « Corriger » asks for a note
   await page.fill("[data-test=card-note-validation]", "Trop petit.");
   await page.click("[data-test=card-option-validation-fix]");
+  await page.locator("[data-test=card-version-1] summary", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
+  await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
   assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
   assert.match(await page.locator("[data-test=card-move] option", { hasText: "Livrée" }).innerText(), /il faut une décision verte « Validation »/);
@@ -1028,6 +1061,36 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.selectOption("[data-test=card-move]", "delivered");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
+  // A questionnaire: its tab, under its category, draws its questions; the Director answers one, and the answer is written.
+  const questions = join(tmp, "questions.toml");
+  writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
+  await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
+  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["CADRAGE", "REVUE", "LA CARTE"]);
+  await page.click("[data-test=card-tab-questions]");
+  await page.click("[data-test=card-answer-tri-a]");
+  await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
+});
+
+test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", async () => {
+  const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte qui avance", board: "livraison" }),
+  });
+  const { id } = await r.json();
+  assert.equal(debussy("card", "progress", "--id", String(id), "Je", "lis", "la", "carte.").status, 0);
+  await page.goto(`${BASE}/boards/livraison`);
+  const tile = boardCard("Une carte qui avance");
+  await tile.locator("[data-test=board-card-message]", { hasText: "Je lis la carte." }).waitFor();   // its orchestrator's last word
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);
+  await tile.locator("[data-test=board-decide]").waitFor();   // the Director's turn, read on the next poll
+  assert.equal(await tile.getAttribute("data-activity"), "awaits");
+  assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /attend : Validation/);
+  await tile.locator("[data-test=board-decide]").click();
+  await page.waitForURL(`**/boards/livraison/cards/${id}`);
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
 // ---- the instance's session and the restart

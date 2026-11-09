@@ -6,7 +6,7 @@ import sys
 import pytest
 from typer.testing import CliRunner
 
-from debussy.instance import UpdateCheck, last_restart
+from debussy.instance import Cycle, UpdateCheck
 from debussy.kernel.caller import Caller
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -364,7 +364,7 @@ def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, monk
     assert "changes" not in plain and "context" not in plain
     out = invoke(world, monkeypatch, "session", "trace", "--name", "alpha").output
     assert "workspace - - /w" in out and "run 1 Skill" in out and "/w/a.py" in out and "+2 -1" in out and "tdd" in out
-    assert "connector github connected x0" in out and "access bypassPermissions  Skillx1" in out and "context 100000/200000 (50%)" in out
+    assert "connector github connected x0" in out and "access bypassPermissions  Skillx1" in out and "context 100000/200000 (50%) ok" in out
     as_json = json.loads(invoke(world, monkeypatch, "session", "trace", "--name", "alpha", "--json").output)
     assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["steps"][0]["tool"]["name"] == "Skill"
     declared = invoke(world, monkeypatch, "session", "trace", env={"DEBUSSY_SESSION_ID": t.session})
@@ -390,7 +390,7 @@ def asked_restart(tmp_path, then=None):
     def wait(until):
         if then:
             then()
-        (tmp_path / "runtime" / "RESTART").write_text("now")
+        Cycle(tmp_path / "runtime", clock=lambda: "now").ask("restart")
         assert until()
         return stack.RESTART
 
@@ -417,9 +417,9 @@ def test_a_restart_asked_stops_everything_reads_the_definition_again_and_starts_
         "restarting: the instance's definition is read again" in r.output
         and r.output.count("debussy is up: gateway http://127.0.0.1:4000") == 2
     )
-    assert "(up to date)" in r.output and not (tmp_path / "runtime" / "RESTART").exists()
-    done = last_restart(tmp_path / "runtime")  # how it went, kept for the console
-    assert done is not None and (done.kind, done.asked_at, done.ok) == ("restart", "now", True) and done.done_at
+    assert "(up to date)" in r.output
+    done = Cycle(tmp_path / "runtime").phase()  # how it went, kept for the console
+    assert (done.state, done.kind, done.asked_at) == ("done", "restart", "now") and done.done_at
     again = real(reads[-1])  # what the restart read: the new definition, its state where it was (a changed id does not move it)
     assert (again.instance.name, again.runtime) == ("Démo II", tmp_path / "runtime")  # type: ignore[union-attr]
 
@@ -432,14 +432,15 @@ def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(mon
     r = start_cmd(monkeypatch, tmp_path, fake)
     assert r.exit_code == 0 and "RESTART: " in r.output and "restarting with the former definition" in r.output
     assert r.output.count("debussy is up") == 2
-    done = last_restart(tmp_path / "runtime")
-    assert done is not None and done.ok is False and "BAD_INSTANCE" in done.why and done.done_at
+    done = Cycle(tmp_path / "runtime").phase()
+    assert done.state == "failed" and "BAD_INSTANCE" in done.why and done.done_at
 
 
 def test_a_restart_asked_of_a_start_that_is_gone_is_dropped_once_up(monkeypatch, tmp_path):
-    (tmp_path / "runtime").mkdir()
-    (tmp_path / "runtime" / "RESTART").write_text("yesterday")
-    assert start_cmd(monkeypatch, tmp_path, FakeStack()).exit_code == 0 and not (tmp_path / "runtime" / "RESTART").exists()
+    cycle = Cycle(tmp_path / "runtime", clock=lambda: "yesterday")
+    cycle.ask("restart")
+    assert cycle.phase().state == "asked"  # nobody runs: it stays asked
+    assert start_cmd(monkeypatch, tmp_path, FakeStack()).exit_code == 0 and cycle.phase().state == "nothing"
 
 
 def test_instance_restart_asks_the_start_that_runs(world, monkeypatch, tmp_path):
@@ -447,7 +448,7 @@ def test_instance_restart_asks_the_start_that_runs(world, monkeypatch, tmp_path)
     env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
     monkeypatch.setattr(wiring, "debussy", lambda: world.debussy_for(Settings.from_env(env)))
     r = verb(monkeypatch, tmp_path, FakeStack(), "instance", "restart", up=4242)
-    assert r.exit_code == 0 and "restart asked at" in r.output and (tmp_path / "runtime" / "RESTART").is_file()
+    assert r.exit_code == 0 and "restart asked at" in r.output and Cycle(tmp_path / "runtime").phase().state == "asked"
     other = start(world, name="other")
     monkeypatch.setenv("DEBUSSY_SESSION_ID", other.session)
     r = verb(monkeypatch, tmp_path, FakeStack(), "instance", "restart", up=4242)
@@ -894,7 +895,7 @@ def asked_update(tmp_path):
     """A `wait` that asks an update (as the console or `debussy update apply` does) and sees it asked."""
 
     def wait(until):
-        (tmp_path / "runtime" / "UPDATE").write_text("now")
+        Cycle(tmp_path / "runtime", clock=lambda: "now").ask("update")
         assert until()
         return stack.RESTART
 
@@ -920,9 +921,8 @@ def test_an_update_pulls_syncs_and_builds_the_console_aside_while_up_then_switch
     assert (fake.calls[3][1], fake.calls[4][1]) == (["pull", "sync"], ["install", "build"])
     assert switched == [tmp_path / "core" / "console"]
     assert "the console built aside while Debussy runs" in r.output
-    assert not (tmp_path / "runtime" / "UPDATE").exists()  # taken: the new code does not take it again
-    going = last_restart(tmp_path / "runtime")  # the new code settles it once up
-    assert going is not None and (going.kind, going.asked_at, going.ok, going.done_at) == ("update", "now", None, None)
+    going = Cycle(tmp_path / "runtime").phase()  # taken, so the new code does not take it again; it settles it once up
+    assert (going.state, going.kind, going.asked_at, going.done_at) == ("going", "update", "now", None)
 
 
 def test_an_update_that_fails_stops_nothing_and_debussy_keeps_running(monkeypatch, tmp_path):
@@ -941,11 +941,9 @@ def test_an_update_that_fails_stops_nothing_and_debussy_keeps_running(monkeypatc
     assert r.exit_code == 0, r.output
     assert "UPDATE: pull failed (exit 1); Debussy keeps running as it was" in r.output
     assert r.output.count("debussy is up") == 1  # never stopped: it waited again, until Ctrl-C
-    assert ["pull", "sync"] in runs and not (tmp_path / "runtime" / "UPDATE").exists()
-    done = last_restart(tmp_path / "runtime")
-    assert (
-        done is not None and (done.kind, done.ok, done.why) == ("update", False, "pull failed (exit 1)") and done.done_at
-    )  # over: nothing restarts
+    assert ["pull", "sync"] in runs
+    done = Cycle(tmp_path / "runtime").phase()
+    assert (done.state, done.kind, done.why) == ("failed", "update", "pull failed (exit 1)") and done.done_at  # over: nothing restarts
 
 
 def test_in_dev_mode_an_update_builds_no_console_aside(monkeypatch, tmp_path):
@@ -963,7 +961,7 @@ def test_update_apply_while_debussy_runs_asks_the_start_that_runs(world, monkeyp
     r = verb(monkeypatch, tmp_path, fake, "update", "apply", up=4242)
     assert r.exit_code == 0, r.output
     assert "the debussy start that runs (pid 4242) pulls, syncs and restarts on the new code" in r.output
-    assert (tmp_path / "runtime" / "UPDATE").is_file() and fake.calls == []  # nothing run here
+    assert Cycle(tmp_path / "runtime").phase().kind == "update" and fake.calls == []  # nothing run here
 
 
 def test_update_sync_goes_to_the_project_whose_environment_runs_debussy(monkeypatch, tmp_path):

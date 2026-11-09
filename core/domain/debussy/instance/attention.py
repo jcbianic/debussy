@@ -5,7 +5,7 @@
 
         unreadable      bad    debussy.toml does not read                      start (a session of the instance, to fix it)
         not_restarted   bad    the last restart or update failed               —
-        session_failed  bad    a session of the instance ended failed or lost  open (its page)
+        session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         unreachable     warn   the Product does not answer                     check (again)
         no_product      warn   the instance has no Product                     start
@@ -19,14 +19,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel
-
 from debussy.kernel.instance import FILE, Instance
+from debussy.kernel.views import View
 
 if TYPE_CHECKING:
+    from debussy.instance.cycle import Phase
     from debussy.instance.product import ProductCheck
     from debussy.instance.update import UpdateCheck
-    from debussy.instance.upkeep import Restarted
     from debussy.session import SessionView
 
 FIELDS = ("id", "name", "version", "icon", "product", "dev")  # what a person writes in `[instance]`; `folder` is where it was found
@@ -34,18 +33,20 @@ FIELDS = ("id", "name", "version", "icon", "product", "dev")  # what a person wr
 Act = Literal["", "restart", "update", "start", "open", "check"]
 
 
-class Change(BaseModel):
+class Change(View):
     field: str
     running: str | None  # the value Debussy runs with; None: not set
     defined: str | None  # the value the file says now
 
 
-class Attention(BaseModel):
+class Attention(View):
     kind: Literal["unreadable", "not_restarted", "session_failed", "paused", "unreachable", "no_product", "behind", "changed", "no_session"]
     tone: Literal["bad", "warn", "info"]
     text: str
     detail: str = ""
     act: Act = ""
+    session: str = ""  # the session an act `open` opens: its id, and its name for a person (a party, as every view shows one)
+    session_name: str = ""
 
 
 def _value(v: object) -> str | None:
@@ -84,7 +85,7 @@ def attention(
     problem: str,
     changed: list[Change],
     sessions: list[SessionView],
-    last: Restarted | None,
+    cycle: Phase,
     paused: bool,
     update: UpdateCheck | None,
     product: ProductCheck | None,
@@ -94,25 +95,29 @@ def attention(
     out: list[Attention] = []
     if problem:
         out.append(Attention(kind="unreadable", tone="bad", text=f"{FILE} ne se lit pas", detail=problem, act="start"))
-    if last is not None and last.ok is False:
+    if cycle.state == "failed":
         what, kept = (
             ("mise à jour", "Debussy tourne toujours sur l'ancien code")
-            if last.kind == "update"
+            if cycle.kind == "update"
             else ("redémarrage", "Debussy est reparti sur l'ancienne définition")
         )
-        detail = f"{last.why} ; {kept}" if last.why else kept
+        detail = f"{cycle.why} ; {kept}" if cycle.why else kept
         out.append(
             Attention(
                 kind="not_restarted",
                 tone="bad",
-                text=f"La dernière {what} a échoué" if last.kind == "update" else f"Le dernier {what} a échoué",
+                text=f"La dernière {what} a échoué" if cycle.kind == "update" else f"Le dernier {what} a échoué",
                 detail=detail,
             )
         )
     if broken := next((s for s in sessions if s.status in ("failed", "lost")), None):
         how = "s'est arrêtée en erreur" if broken.status == "failed" else "a été perdue (son processus a disparu)"
         text = f"La session de l'instance {broken.name} {how}"
-        out.append(Attention(kind="session_failed", tone="bad", text=text, detail=broken.title, act="open"))
+        out.append(
+            Attention(
+                kind="session_failed", tone="bad", text=text, detail=broken.title, act="open", session=broken.id, session_name=broken.name
+            )
+        )
     if paused:
         out.append(
             Attention(

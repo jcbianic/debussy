@@ -3,14 +3,10 @@
 export function useBoardList(query: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const key = computed(() => `boards:${query.value.trim()}`);
-  const asyncData = useAsyncData(key, () => api.list(query.value.trim()), { watch: [query] });
-  const { data, error, refresh } = asyncData;
-  usePolling(refresh, { key: "boards" });
+  const { ready, data, error, refresh } = usePolledRead(key, () => api.list(query.value.trim()), { watch: [query] });
   const boards = computed(() => data.value?.boards ?? []);
   const total = computed(() => data.value?.total ?? 0);
   const unloaded = computed(() => data.value?.unloaded ?? []);
   const pending = computed(() => data.value?.pending ?? []);
-  /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = asyncData.then(() => undefined);
   return { ready, data, boards, total, unloaded, pending, error, refresh };
 }

@@ -40,6 +40,20 @@ about the relève.
 (`EXISTS`, « options apply at start only »; exit 2 until the rule of `kernel/errors.py` made a conflict with the current state a
 refusal). `fresh=True` opens a new Claude session under the same name. A typo in a name never starts a session.
 
+> **Amendement à D4 — proposé (2026-11-09), à confirmer par le Directeur.** Un `tell` peut aussi s'adresser à **la session qu'un
+> propriétaire tient dans un rôle** (`Tell(owner=…, role=…, start=…)`, les deux ou aucun) : la session de ce propriétaire dans ce
+> rôle, celle non archivée d'abord (la plus récemment démarrée), sinon la plus récente archivée, que le message réveille comme tout
+> `tell`. S'il n'y en a aucune, le `tell` la démarre, et il lui faut alors `start` (sinon NOT_FOUND) ; le propriétaire et le rôle de la
+> nouvelle session sont ceux de l'adresse (un `start.owner` ou `start.role` qui les contredit est INVALID) ; `name` n'est plus qu'un nom
+> préféré, pris s'il est libre, sinon la brique nomme la session. Les options de démarrage, et `Start.instructions` (ce que la session
+> lit d'abord, avant le message), ne valent que si la session n'existe pas : elles sont ignorées sinon, ce qui est le but de cette
+> adresse, alors que D4 reste vrai pour un `tell` par nom. Tout se décide dans la transaction du `tell` : deux messages ne démarrent
+> jamais deux sessions. Session ne lit pas le propriétaire (ADR 0016), il en compare le texte. Pourquoi : Board (son master) et Card
+> (son orchestrateur) refaisaient chacun ce protocole (chercher, démarrer, rattraper par une nouvelle recherche l'`EXISTS` d'un
+> message arrivé entre-temps), avec une course que seul un retry attrapait, et des noms (`master-<id>`, `card-<id>`) qu'une autre
+> session pouvait prendre pour bloquer le board ou la carte pour de bon. Par la même occasion, un `tell` qui démarre par un nom ne
+> regarde que ce nom parmi les sessions non archivées : un uuid ou un préfixe d'uuid ne fait plus « exister » un nom.
+
 **D5. The ledger is the single authority.** Tables `sessions` (with `name`), `runs`, `events`, and **`messages`**, which holds
 every message not yet read, the first one of a held start included (a held start is a session row with no run and a pending first
 message). This replaces `runtime/tell/<s>/` and `runtime/spawn-queue/`: no `replay`, no `--queued`, no `bin/spawn-drain`. The row and

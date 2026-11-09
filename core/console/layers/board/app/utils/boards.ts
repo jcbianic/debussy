@@ -4,6 +4,7 @@
 // rule that judges the move; the console greys out a refused move and says why.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
+import { ago, usd } from "../../../../app/utils/format.ts";
 
 
 export type BoardState = Schemas["StateView"];
@@ -18,6 +19,11 @@ export type BoardColumn = Schemas["CardColumn"];
 export type BoardPlaced = Schemas["PlacedCard"];
 /** A move offered to a card: another state of the board, and why the board refuses it now (`refused`; empty: admitted). */
 export type BoardMove = Schemas["MoveView"];
+/** What a card is doing now, as the brick computed it (ADR 0022): its activity (`word`), since when, late or not, its sessions at
+ * work and what they cost, its deposits, its last progress. */
+export type BoardActivity = Schemas["CardActivity"];
+export type BoardActivityWord = BoardActivity["word"];
+
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
 /** The board's clone on this machine: its path (designated, or Debussy's in the instance's runtime), and whether it is there. */
@@ -48,6 +54,10 @@ export function boardCloneText(c: BoardClone): string {
   return `${c.designated ? "chemin désigné" : "celui de Debussy, dans le runtime de l'instance"} — ${c.present ? "cloné" : "pas encore cloné"}`;
 }
 
+/** A board's icon as the console draws it: the board names one of Lucide's (among those its brick knows, `model.ICONS`). With its
+ * colour (`color`, a tint of the skins; empty: none), its look, which tells it apart at a glance. */
+export const boardIcon = (b: Pick<BoardView, "icon">) => `i-lucide-${b.icon}`;
+
 /** A board's page, its cards: each has its own, which its entry in the sidebar opens. */
 export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
 
@@ -64,14 +74,21 @@ export function boardPipeline(cards: BoardCards): PipelineSegment[] {
   return lanes.map((l, i) => ({ id: l.state, label: l.label, n: l.cards.length, progress: lanes.length > 1 ? Math.round((i / (lanes.length - 1)) * 100) : 0 }));
 }
 
-/** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id). A board whose
- * cards are read (`cards`, by board id) shows how many, and how they are spread. */
+/** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
+ * look (its icon, on a tile of its colour when it has one). A board whose cards are read (`cards`, by board id) shows how many, and
+ * how they are spread; one whose definition no longer reads says so. */
 export const boardNavItems = (boards: readonly BoardView[], cards: Readonly<Record<string, BoardCards>> = {}): NavItem[] =>
   boards.map((b) => {
     const read = cards[b.id];
-    return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban",
-      hint: read ? `${read.total} carte(s)` : `board ${b.id}`, ...(read && { pipeline: boardPipeline(read) }) };
+    const hint = read ? `${read.total} carte(s)` : b.problem ? "définition illisible" : `board ${b.id}`;
+    return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
+      ...(read && { pipeline: boardPipeline(read) }) };
   });
+
+/** Why a board's definition no longer reads (Debussy's grammar changed since it was adopted), as the brick says it, and what to do:
+ * its cards wait for its file to be repaired, which its master helps with. Empty: it reads. */
+export const boardUnreadableText = (b: Pick<BoardView, "problem">): string =>
+  b.problem ? `Sa définition ne se lit plus (${b.problem}). Ses cartes attendent qu'elle soit réparée : corrigez son fichier, ou demandez à son master (panneau Board) de vous y aider.` : "";
 
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
 export interface NewBoardCard { title: string; brief: string; type: string }
@@ -101,7 +118,7 @@ export function boardSources(s: BoardState): string {
 /** The board's file beside its active definition, in words. */
 export function boardFileText(f: BoardFile): string {
   switch (f.status) {
-    case "same": return "à jour : la définition active est celle du fichier";
+    case "same": return f.problem ? "la définition active, qui ne se lit plus : à réparer" : "à jour : la définition active est celle du fichier";
     case "changed": return "modifié à la main : la prochaine passe du moteur l'adopte";
     case "invalid": return "invalide : le board reste sur sa dernière définition valide";
     case "missing": return "absent : le board garde sa dernière définition";
@@ -114,3 +131,52 @@ export const boardDraft = (definition: string, f: BoardFile): string => (f.statu
 /** The draft once the text to edit is read again (`before`: the text read until then, null at the first read): a draft left as it was
  * read follows the new text, a draft being edited is kept. */
 export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);
+
+/** How the tile draws each activity the brick computes: its band's words and icon (a card that is done shows its state's label), and
+ * the gesture its foot offers: decide (the Director's turn), relaunch (ask its orchestrator where it is), start (its orchestrator),
+ * or open the card. */
+const ACTIVITIES: Record<BoardActivityWord, { label: string; icon: string; act: "decide" | "relaunch" | "start" | "open" }> = {
+  done: { label: "", icon: "i-lucide-circle-check", act: "open" },
+  awaits: { label: "À toi", icon: "i-lucide-hand", act: "decide" },
+  failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
+  running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
+  queued: { label: "En attente", icon: "i-lucide-clock", act: "open" },
+  unstarted: { label: "Sans orchestrateur", icon: "i-lucide-play", act: "start" },
+  idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
+  manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
+};
+export const boardActivity = (word: BoardActivityWord) => ACTIVITIES[word];
+
+/** A span of time, short, for a tile: « 40 s », « 12 min », « 3 h », « 2 j ». */
+export function boardSpan(start: string, end: string | null, now: number): string {
+  const from = Date.parse(start);
+  const to = end === null ? now : Date.parse(end);
+  if (Number.isNaN(from) || Number.isNaN(to)) return "—";
+  const s = Math.max(0, Math.round((to - from) / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  return s < 86_400 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86_400)} j`;
+}
+
+/** Since when the card does what its band says: « depuis 12 min »; a card that is done, « il y a 2 j ». */
+export const boardSince = (a: BoardActivity, now: number) => (a.word === "done" ? ago(a.since, now) : `depuis ${boardSpan(a.since, null, now)}`);
+
+/** The card's time, from its creation to its end state, or until now. */
+export const boardTime = (p: BoardPlaced, now: number) => boardSpan(p.card.created_at, p.activity.word === "done" ? p.activity.since : null, now);
+
+/** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
+export const boardCost = (a: BoardActivity) => (a.orchestrator || a.cost_usd ? usd(a.cost_usd) : "—");
+
+export type BoardMessage = { kind: "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
+/** The one thing a tile says under its title, by the card's activity: what it awaits, its orchestrator's failure, the gate that holds
+ * it, or its last progress (else what it awaits from anyone); null when there is nothing to say. */
+export function boardMessage(p: BoardPlaced, now: number): BoardMessage | null {
+  const a = p.activity;
+  const say = (kind: BoardMessage["kind"], text: string, when = ""): BoardMessage => ({ kind, text, when });
+  if (a.word === "awaits") return say("awaits", boardAwaitedText(p));
+  if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
+  if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
+  if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
+  if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);
+  return p.awaited.length ? say("quiet", boardAwaitedText(p)) : null;
+}

@@ -15,18 +15,15 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
     keeper.icon()                             # the file of the instance's icon
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
-    taken(runtime, kind); failed(runtime, why); settled(runtime, debussy)
-                                              # `debussy start` records how a restart or an update goes (`<runtime>/RESTARTED`),
-    last_restart(runtime)                     # which the state reads
+    Cycle(runtime)                            # the restart and update cycle `debussy start` and the Upkeep share, which owns its files
+                                              # (RESTART, UPDATE, RESTARTED): ask, take, fail, settle, and `phase()`, which the state carries
     create(folder, name, product, settings, dev=False)
                                               # a new instance: its debussy.toml, a pyproject.toml that pins this Debussy
     about(definition, checkout)               # what `keeper.about()` says, without a ledger (`debussy instance show`)
-    restart_file(runtime)                     # the file `debussy start` watches to restart
     keeper.update(caller)                     # the Director asks the `debussy start` that runs to update Debussy and restart
-    update_file(runtime)                      # the file `debussy start` watches to update (pull, sync), then run the new code
 
 Behind it: scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), update.py (the versions: tags of Debussy's repository, or commits of its
-checkout), product.py (the Product answers or not), upkeep.py (the instance's sessions and its restart), attention.py (what waits for the
+checkout), product.py (the Product answers or not), cycle.py (the restart and update cycle: its files and their order), upkeep.py (the instance's sessions and its restart), attention.py (what waits for the
 Director, pure), service.py (`Keeper`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
@@ -37,6 +34,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from debussy.instance.attention import Attention, Change
+from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck, remote_head
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import init as _init
@@ -45,15 +43,8 @@ from debussy.instance.update import UPSTREAM, UpdateCheck, Updates, commits, rel
 from debussy.instance.upkeep import (
     ROLE,
     Restart,
-    Restarted,
     Upkeep,
     UpkeepState,
-    failed,
-    last_restart,
-    restart_file,
-    settled,
-    taken,
-    update_file,
 )
 from debussy.kernel.clock import now
 from debussy.kernel.instance import debussy_version
@@ -100,20 +91,15 @@ __all__ = [
     "Attention",
     "Change",
     "Created",
+    "Cycle",
     "Keeper",
+    "Phase",
     "ProductCheck",
     "Restart",
-    "Restarted",
     "UpdateCheck",
     "UpkeepState",
     "about",
     "create",
-    "failed",
-    "last_restart",
-    "restart_file",
-    "settled",
-    "taken",
-    "update_file",
     "upstream",
     "wire",
 ]

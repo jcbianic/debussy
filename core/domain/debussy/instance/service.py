@@ -23,7 +23,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from pydantic import BaseModel, computed_field
+from pydantic import computed_field
 
 from debussy.instance import icon as icons
 from debussy.instance.attention import attention
@@ -34,10 +34,11 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import not_found, refused
 from debussy.kernel.instance import FILE, Instance, debussy_version, read
+from debussy.kernel.views import View
 from debussy.session import Told
 
 
-class About(BaseModel):
+class About(View):
     """What runs: Debussy's version, and the instance it runs for (None: Debussy runs bare, as for its own tests)."""
 
     debussy: str
@@ -96,7 +97,7 @@ class Keeper:
             problem=st.problem,
             changed=st.changes,
             sessions=st.sessions,
-            last=st.last,
+            cycle=st.phase,
             paused=st.paused,
             update=self._updates.last,
             product=self._product,

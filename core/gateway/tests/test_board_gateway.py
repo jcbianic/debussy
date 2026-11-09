@@ -1,4 +1,4 @@
-"""The Board brick over HTTP: each route calls `Boards`; refusals become 404, 422. A card moves on its board through `/cards`."""
+"""The Board brick over HTTP: each route calls `Boards`; refusals become 404, 422, 409. A card moves on its board through `/cards`."""
 
 from fastapi.testclient import TestClient
 
@@ -33,6 +33,7 @@ def test_list_detail_edit(world):
     file = c.get("/boards/livraison/file").json()
     assert (file["status"], file["path"], file["text"]) == ("same", str(world.folder / "livraison.toml"), d["definition"])
     assert [s["id"] for s in d["board"]["states"]] == ["todo", "doing", "done"] and d["board"]["states"][0]["start"]
+    assert (listing["boards"][0]["icon"], d["board"]["color"]) == ("kanban", "blue")  # its look, which the console draws
     edited = c.put("/boards/livraison/definition", json={"text": FLOW})
     assert edited.status_code == 200 and edited.json()["name"] == "Flux"
     assert c.get("/boards", params={"q": "flu"}).json()["total"] == 1
@@ -61,6 +62,21 @@ def test_the_master_is_told_through_its_board(world):
     told = c.post("/boards/b/master", json={"text": "Où en est-on ?"}).json()
     assert (told["outcome"], told["name"]) == ("started", "master-b")
     assert c.get("/boards/b").json()["master"]["name"] == "master-b"
+
+
+def test_a_board_whose_definition_no_longer_reads_is_served_with_why_its_cards_wait_and_its_master_repairs_it(world):
+    c = client(world)
+    world.define("b", FLOW)
+    world.outdate("b", FLOW + '[[artifacts]]\nid = "diff"\n')  # ADR 0021's board-wide artifacts, a card type's since
+    board = c.get("/boards/b").json()["board"]
+    assert board["problem"].startswith("artifacts : se déclare dans un type de carte") and board["states"] == []
+    assert [b["problem"] != "" for b in c.get("/boards").json()["boards"]] == [True]
+    assert c.get("/boards/b/file").json()["status"] == "same"
+    on = c.get("/cards/board/b")
+    assert on.status_code == 409 and on.json()["code"] == "UNREADABLE"
+    assert c.post("/boards/b/master", json={"text": "Aide-moi à le réparer."}).json()["outcome"] == "started"
+    assert c.put("/boards/b/definition", json={"text": FLOW}).json()["problem"] == ""
+    assert c.get("/cards/board/b").status_code == 200
 
 
 def test_errors_map_to_http(world):

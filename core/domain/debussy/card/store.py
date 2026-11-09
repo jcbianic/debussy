@@ -1,10 +1,11 @@
 """store: the Card brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
 brick's dataclasses. It writes only its own tables: `cards` and `card_journal` (the append-only journal of each card, each line with its
-data in JSON: an artifact's type and file, a decision's option and note). The file's
+data in JSON, an artifact's type and file, a decision's option and note, and the state the card was at). The file's
 machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`.
 
     store.card(12)                         # by its number, or None
-    store.listed(board="self", query="x")  # newest first, a page of them"""
+    store.listed(board="self", query="x")  # newest first, a page of them
+    store.lines(board="self", limit=100)   # the last lines of its cards' journals, in order, and whether older ones remain"""
 
 from __future__ import annotations
 
@@ -50,6 +51,23 @@ SCHEMA_V4 = """
     ALTER TABLE cards ADD COLUMN type TEXT NOT NULL DEFAULT '';
 """
 
+# When a card entered its state (ADR 0023): `updated_at` moves with archiving too. Filled from the journal's last `state` line.
+SCHEMA_V5 = """
+    ALTER TABLE cards ADD COLUMN state_at TEXT NOT NULL DEFAULT '';
+    UPDATE cards SET state_at = COALESCE(
+      (SELECT at FROM card_journal j WHERE j.card_id = cards.id AND j.kind = 'state' ORDER BY j.id DESC LIMIT 1), '');
+"""
+
+# Each line keeps the state the card was at once it was written (the one a `state` line enters), so a journal is read at any scope,
+# a state's among them; the lines already written get the state of the last `state` line up to them.
+SCHEMA_V6 = """
+    ALTER TABLE card_journal ADD COLUMN state TEXT NOT NULL DEFAULT '';
+    UPDATE card_journal SET state = COALESCE((
+      SELECT s.text FROM card_journal AS s
+      WHERE s.card_id = card_journal.card_id AND s.kind = 'state' AND s.id <= card_journal.id ORDER BY s.id DESC LIMIT 1), '');
+    CREATE INDEX card_journal_state ON card_journal(state, id);
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -85,14 +103,14 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, created_at, updated_at, requester_kind, requester_ref, type)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (c.title, c.brief, c.board, c.state, c.created_at, c.updated_at, c.requester.kind, c.requester.ref, c.type),
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (c.title, c.brief, c.board, c.state, c.state_at, c.created_at, c.updated_at, c.requester.kind, c.requester.ref, c.type),
         )
         return replace(c, id=int(cur.lastrowid or 0))
 
     def set_state(self, id: int, state: str, at: str) -> None:
-        self._db.execute("UPDATE cards SET state=?, updated_at=? WHERE id=?", (state, at, id))
+        self._db.execute("UPDATE cards SET state=?, state_at=?, updated_at=? WHERE id=?", (state, at, at, id))
 
     def archive(self, id: int, archived_at: str | None, at: str) -> None:
         """The card archived at `archived_at`, or no longer archived (None)."""
@@ -114,8 +132,8 @@ class CardStore:
 
     def write(self, e: Entry) -> Entry:
         cur = self._db.execute(
-            "INSERT INTO card_journal (card_id, at, actor_kind, actor_ref, kind, text, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (e.card, e.at, e.actor.kind, e.actor.ref, e.kind, e.text, json.dumps(e.data, ensure_ascii=False)),
+            "INSERT INTO card_journal (card_id, at, actor_kind, actor_ref, kind, text, data, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (e.card, e.at, e.actor.kind, e.actor.ref, e.kind, e.text, json.dumps(e.data, ensure_ascii=False), e.state),
         )
         return replace(e, id=int(cur.lastrowid or 0))
 
@@ -126,20 +144,67 @@ class CardStore:
         r = self._db.execute("SELECT * FROM card_journal WHERE card_id=? AND id=?", (card, id)).fetchone()
         return _entry(r) if r else None
 
-    def weighed(self, cards: Iterable[int]) -> dict[int, list[Entry]]:
-        """The deposits and the decisions of these cards' journals, in order: what their boards read."""
+    def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
+        """The last progress line of each of these cards' journals (a card that has none is left out)."""
         ids = list(cards)
+        if not ids:
+            return {}
+        marks = ",".join("?" * len(ids))
+        sql = (
+            "SELECT * FROM card_journal WHERE id IN"
+            f" (SELECT MAX(id) FROM card_journal WHERE card_id IN ({marks}) AND kind = 'progress' GROUP BY card_id)"
+        )
+        return {r["card_id"]: _entry(r) for r in self._db.execute(sql, ids)}
+
+    def weighed(self, cards: Iterable[int], kinds: Iterable[str]) -> dict[int, list[Entry]]:
+        """The lines of these kinds in these cards' journals, in order: what their boards read."""
+        ids, kinds = list(cards), list(kinds)
         found: dict[int, list[Entry]] = {c: [] for c in ids}
         if ids:
-            marks = ",".join("?" * len(ids))
-            sql = f"SELECT * FROM card_journal WHERE card_id IN ({marks}) AND kind IN ('artifact', 'decision') ORDER BY id"
-            for r in self._db.execute(sql, ids):
+            sql = (
+                "SELECT * FROM card_journal WHERE card_id IN (SELECT value FROM json_each(?))"
+                " AND kind IN (SELECT value FROM json_each(?)) ORDER BY id"
+            )
+            for r in self._db.execute(sql, (json.dumps(ids), json.dumps(kinds))):
                 found[r["card_id"]].append(_entry(r))
         return found
 
+    def lines(
+        self, *, card: int = 0, board: str = "", state: str = "", actor: Caller | None = None, before: int = 0, limit: int
+    ) -> tuple[list[Entry], bool]:
+        """The last `limit` lines of the journals in scope written before the line `before` (0: the latest), in the journal's order, and
+        whether older ones remain. The scope: one card's journal, its board's cards' (archived ones too), the lines written at a state,
+        those an actor wrote; nothing: every card's."""
+        terms: list[str] = []
+        args: list[Any] = []
+        if card:
+            terms.append("card_id=?")
+            args.append(card)
+        if board:
+            terms.append("card_id IN (SELECT id FROM cards WHERE board=?)")
+            args.append(board)
+        if state:
+            terms.append("state=?")
+            args.append(state)
+        if actor is not None:
+            terms.append("actor_kind=? AND actor_ref=?")
+            args += [actor.kind, actor.ref]
+        if before:
+            terms.append("id<?")
+            args.append(before)
+        where = (" WHERE " + " AND ".join(terms)) if terms else ""
+        rows = self._db.execute(f"SELECT * FROM card_journal{where} ORDER BY id DESC LIMIT ?", [*args, limit + 1]).fetchall()
+        return [_entry(r) for r in reversed(rows[:limit])], len(rows) > limit
+
+    def cards(self, ids: Iterable[int]) -> dict[int, CardEntry]:
+        """These cards, by number (those that do not exist are left out)."""
+        rows = self._db.execute("SELECT * FROM cards WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
+        return {r["id"]: _card(r) for r in rows}
+
 
 def _entry(r: sqlite3.Row) -> Entry:
-    return Entry(r["card_id"], r["at"], Caller(r["actor_kind"], r["actor_ref"]), r["kind"], r["text"], r["id"], json.loads(r["data"]))
+    actor = Caller(r["actor_kind"], r["actor_ref"])
+    return Entry(r["card_id"], r["at"], actor, r["kind"], r["text"], r["id"], json.loads(r["data"]), r["state"])
 
 
 def _card(r: sqlite3.Row) -> CardEntry:
@@ -149,6 +214,7 @@ def _card(r: sqlite3.Row) -> CardEntry:
         brief=r["brief"],
         board=r["board"],
         state=r["state"],
+        state_at=r["state_at"],
         created_at=r["created_at"],
         updated_at=r["updated_at"],
         requester=Caller(r["requester_kind"], r["requester_ref"]),

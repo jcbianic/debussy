@@ -13,12 +13,12 @@ import os
 import subprocess
 from collections.abc import Callable
 
-from pydantic import BaseModel
+from debussy.kernel.views import View
 
 TIMEOUT = 20.0
 
 
-class ProductCheck(BaseModel):
+class ProductCheck(View):
     product: str
     reachable: bool
     why: str = ""  # why it does not answer

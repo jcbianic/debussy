@@ -2,10 +2,6 @@
 // the header's card both read it.
 export function useHost() {
   const api = useHostApi();
-  const asyncData = useAsyncData("host", () => api.now());
-  const { data: host, error, refresh } = asyncData;
-  usePolling(refresh, { key: "host", ms: 10_000 });
-  /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = asyncData.then(() => undefined);
+  const { ready, data: host, error } = usePolledRead("host", () => api.now(), { ms: 10_000 });
   return { ready, host, error };
 }

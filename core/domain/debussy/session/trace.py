@@ -29,6 +29,7 @@ from debussy.session.views import (
     WorkspaceView,
 )
 
+CONTEXT_WARN, CONTEXT_BAD = 0.7, 0.85  # the share of the window from which the context is to watch, then bad: it will have to compact
 DEFAULT_WINDOW = 200_000  # the context window when the stream does not say (a run still going has no `result` yet)
 DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
 
@@ -142,8 +143,15 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
         skills=[SkillView(name=name, count=len(ns), runs=list(dict.fromkeys(ns))) for name, ns in skills.items()],
         connectors=[ConnectorView(name=name, status=status, calls=calls.get(name, 0)) for name, status in init.servers],
         access=AccessView(mode=init.mode, tools=[ToolCount(name=n, uses=u) for n, u in tools.items()]) if init.mode or tools else None,
-        context=ContextView(used=used, window=window, model=model) if used else None,
+        context=context_of(used, window, model) if used else None,
     )
+
+
+def context_of(used: int, window: int, model: str) -> ContextView:
+    """The context with its share of the window (bounded to 1: the fallback window may be smaller than what the run used) and its level."""
+    share = min(1.0, used / window) if window > 0 else 0.0
+    level: Literal["ok", "warn", "bad"] = "bad" if share >= CONTEXT_BAD else "warn" if share >= CONTEXT_WARN else "ok"
+    return ContextView(used=used, window=window, model=model, share=share, level=level)
 
 
 def _steps(t: RunTrace) -> list[TraceStep]:
