@@ -26,6 +26,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
     core/console/layers/host/           the Host brick's Nuxt layer, the same shape (components/host/): the tab Machine of the page Observabilité (`pages/observability/host.vue`), its measures now and their history; the header's card (HostCard) and its popover
     core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (a control room: what waits for the Director, its definition, Debussy's versions and update, its sessions, its boards, the restart), its nav entry
+    core/console/layers/account/        the account's layer, the same shape: its page (who, which plan; login, logout), its link at the sidebar's foot
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,
