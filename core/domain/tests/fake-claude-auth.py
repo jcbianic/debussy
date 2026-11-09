@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""A stand-in for Claude Code's `claude auth status|login|logout`, its account kept in a JSON file (the first argument; the tests write
+"""A stand-in for Claude Code's `claude auth status|login|logout` and for the quota's probe (`claude -p …`), its account kept in a JSON file (the first argument; the tests write
 it through `World.claude`). `login` prints its address and its prompt as Claude Code does, then waits for a code on its input: "bon"
 logs in (as `next`, the account the test prepared), anything else fails. Keys of the file that play a broken Claude Code:
 `broken` (status prints no JSON), `no_url` (login ends without an address), `by_itself` (login ends on its own, as when the browser
-of the machine finishes the sign-in), `logout_fails`."""
+of the machine finishes the sign-in), `logout_fails`. The probe reports `quota` (a `rate_limit_info`; none: it reports nothing) and
+counts itself in `probes`; `probe_fails` makes it fail."""
 
 import json
 import sys
@@ -48,5 +49,15 @@ elif args[:2] == ["auth", "login"]:
         sys.exit(1)
     save(state["next"])
     print("Login successful.")
+elif args[:1] == ["-p"]:
+    state["probes"] = state.get("probes", 0) + 1
+    state_file.write_text(json.dumps(state))
+    if state.get("probe_fails"):
+        print("Error: not logged in", file=sys.stderr)
+        sys.exit(1)
+    print(json.dumps({"type": "system", "subtype": "init", "model": "claude-haiku"}))
+    if state.get("quota"):
+        print(json.dumps({"type": "rate_limit_event", "rate_limit_info": state["quota"]}))
+    print(json.dumps({"type": "result", "result": "ok", "total_cost_usd": 0.0007}))
 else:
     sys.exit(2)

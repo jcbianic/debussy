@@ -7,6 +7,8 @@
     prompt.answer(code)              the code written on its input, which is then closed: Answer once it has ended
     prompt.ended()                   whether it has ended on its own (the browser on this machine finished the sign-in), and how
     prompt.cancel()                  it is stopped
+    claude.probe(folder)             Answer of the smallest `claude -p` that makes Claude Code report the quota (its stream-json), run
+                                     in `folder`, empty: haiku, no tool, no setting, no MCP server, nothing kept
 
 A command that cannot start or does not end in time is NOT_FOUND (`CLAUDE`): Claude Code is not there to answer."""
 
@@ -16,12 +18,17 @@ import re
 import subprocess
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 
 from debussy.account.model import Method
 from debussy.kernel.errors import not_found
 
 TIMEOUT = 30.0
 URL = re.compile(r"https://\S+")
+PROBE = (
+    "-p", "ok", "--model", "haiku", "--output-format", "stream-json", "--verbose", "--tools", "", "--no-session-persistence",
+    "--strict-mcp-config", "--setting-sources", "", "--system-prompt", "Réponds ok.",
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -55,9 +62,14 @@ class Claude:
             raise not_found("CLAUDE", f"{self._claude} auth login : {e}") from None
         return Prompt(proc, self._timeout)
 
-    def _run(self, *args: str) -> Answer:
+    def probe(self, folder: Path) -> Answer:
+        return self._run(*PROBE, cwd=folder)
+
+    def _run(self, *args: str, cwd: Path | None = None) -> Answer:
         try:
-            r = subprocess.run([self._claude, *args], capture_output=True, text=True, timeout=self._timeout, stdin=subprocess.DEVNULL)
+            r = subprocess.run(
+                [self._claude, *args], capture_output=True, text=True, timeout=self._timeout, stdin=subprocess.DEVNULL, cwd=cwd
+            )
         except (OSError, subprocess.TimeoutExpired) as e:
             raise not_found("CLAUDE", f"{self._claude} {' '.join(args)} : {e}") from None
         return Answer(r.returncode, r.stdout, r.stderr)

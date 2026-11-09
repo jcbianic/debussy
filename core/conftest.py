@@ -87,7 +87,7 @@ class World:
             sessions=self.sessions, boards=self.boards, cards=self.cards, host=self.host, instance=self.instance, account=self.accounts
         )
 
-    def _accounts(self, at):
+    def _accounts(self, at, clock=None):
         """The account module on a played Claude Code (FAKE_CLAUDE), its state in `at/state.json`, logged in as LOGGED_IN."""
         at.mkdir(parents=True, exist_ok=True)
         self._claude_state = at / "state.json"
@@ -95,11 +95,12 @@ class World:
         claude = at / "claude"
         claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
         claude.chmod(0o755)
-        return account.wire(Settings(home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude)}), self.sessions, clock=self.clock)
+        return account.wire(Settings(home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude)}), self.sessions, clock=clock or self.clock)
 
     def claude(self, **state):
         """The played Claude Code's state, changed: `account` (what `auth status` says), `next` (who `auth login` logs in), and the
-        keys that break it (`broken`, `no_url`, `by_itself`, `logout_fails`; see fake-claude-auth.py)."""
+        keys that break it (`broken`, `no_url`, `by_itself`, `logout_fails`), and what the probe reports (`quota`, `probe_fails`; see
+        fake-claude-auth.py)."""
         self._claude_state.write_text(json.dumps({**json.loads(self._claude_state.read_text()), **state}))
 
     def claude_said(self):

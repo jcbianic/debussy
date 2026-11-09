@@ -10,7 +10,12 @@ POST /account/login {method: claudeai|console}
 POST /account/login/code {code}
                            the account once Claude Code has taken the code (empty: the browser of this machine finished the sign-in);
                            404 with no login under way, 422 for an empty code while one is awaited or a code refused
-POST /account/logout       the account, logged out; 409 while a session runs"""
+POST /account/logout       the account, logged out; 409 while a session runs
+GET  /account/quota        {reading: {seen_at, windows: [{kind, used, resets_at, status, reset}], source: run|probe, session_name} |
+                           null, fresh, probed_at, problem}: the ledger and a small file, cheap: the console may read it on a tick
+POST /account/quota/probe {force}
+                           a person looks: a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds) at most
+                           once per 30 min; `force`: now"""
 
 from __future__ import annotations
 
@@ -19,7 +24,7 @@ from collections.abc import Callable
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from debussy.account import Account, Login, Method
+from debussy.account import Account, Login, Method, Quota
 from debussy.build import Debussy
 
 
@@ -29,6 +34,10 @@ class StartLogin(BaseModel):
 
 class Code(BaseModel):
     code: str = ""
+
+
+class Probe(BaseModel):
+    force: bool = False
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -49,5 +58,13 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/logout", response_model=Account)
     def logout() -> Account:
         return bricks().account.logout()
+
+    @r.get("/quota", response_model=Quota)
+    def quota() -> Quota:
+        return bricks().account.quota()
+
+    @r.post("/quota/probe", response_model=Quota)
+    def probe(body: Probe) -> Quota:
+        return bricks().account.probe(body.force)
 
     return r
