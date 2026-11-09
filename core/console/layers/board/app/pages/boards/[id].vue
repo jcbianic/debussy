@@ -9,7 +9,7 @@ const id = computed(() => String(route.params.id));
 const b = useBoard(id);
 const { data, error, columns, strays, count, moving, newCard, open, adding, message, telling } = b;
 await b.ready;
-useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · Debussy`) });
+useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
 
 <template>

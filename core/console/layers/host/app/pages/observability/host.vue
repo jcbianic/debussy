@@ -4,7 +4,7 @@
 import { hostLevelWords, hostTone, type HostPeriod } from "../../utils/host";
 
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Machine" }], observability: { label: "Machine", order: 10 } });
-useHead({ title: "Machine · Observabilité · Debussy" });
+useHead({ title: "Machine · Observabilité" });
 const tabs = useObservabilityTabs();
 
 const period = ref<HostPeriod>("24h");

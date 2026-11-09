@@ -18,17 +18,20 @@ const aside = useAsideDrawer();
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { quota } = useAccountQuota({ look: true });   // the header's card: the account's quota, read again by the probe when it is stale
 // The header's pill, on every page: which Debussy runs and whether it lags (the gateway checks on its own), its check and its update;
-// and the brand.
+// and whom the console runs for: the brand, the tab's title and its favicon are the instance's (Debussy's when it runs bare).
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
-useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${title}` : title ?? "") });
+const stamp = useInstanceIconStamp();
+const brand = computed(() => instanceBrand(about.value, stamp.value));
+const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));
+useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon }] });
 </script>
 
 <template>
   <div class="shell" :data-collapsed="collapsed || undefined">
     <a href="#main" class="shell__skip">Aller au contenu</a>
-    <AppSidebar :items="nav" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
+    <AppSidebar :items="nav" :brand="brand" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
                 @toggle="toggle" @close="drawer.open.value = false">
       <template #foot>
         <AppRailLink :item="instanceLink" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />

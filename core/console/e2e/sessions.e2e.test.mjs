@@ -103,6 +103,9 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
   assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
+  assert.equal(await page.locator("[data-test=brand-name]").textContent(), "Démo");   // the brand is the instance's
+  assert.equal(await page.title(), "Sessions · Démo");
+  assert.deepEqual(await page.locator("link[rel=icon]").evaluateAll((l) => l.map((e) => e.getAttribute("href"))), ["/debussy.svg"]);   // no icon yet
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
@@ -1046,13 +1049,17 @@ test("Observabilité opens on its tab Machine: the measures now and their histor
   await page.locator("[data-test=host-history-status]", { hasText: "toutes les 30 min" }).waitFor();
 });
 
-test("a definition changed is announced with its fields, and the restart from the page applies it and is followed", async () => {
+test("an icon sent from the page and a definition changed are announced, and the restart from the page applies them and is followed", async () => {
   await page.goto(`${BASE}/instance`);
-  writeFileSync(join(aside, "demo", "logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="teal"/></svg>');
-  writeFileSync(join(aside, "demo", "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo II"\nversion = "0.3.0"\nproduct = "acme/demo"\nicon = "logo.svg"\n');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="teal"/></svg>';
+  await page.setInputFiles("[data-test=instance-icon-file]", { name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
   const changed = page.locator("[data-test=attention-changed]");
   await changed.waitFor();
-  assert.match(await changed.innerText(), /name : Démo → Démo II · icon : — → logo\.svg/);
+  assert.equal(readFileSync(join(aside, "demo", "icon.svg"), "utf8"), svg);   // written in the instance's folder, named in its definition
+  const toml = join(aside, "demo", "debussy.toml");
+  writeFileSync(toml, readFileSync(toml, "utf8").replace('name = "Démo"', 'name = "Démo II"'));
+  await page.locator("[data-test=attention-changed]", { hasText: "name : Démo → Démo II" }).waitFor();
+  assert.match(await changed.innerText(), /name : Démo → Démo II · icon : — → icon\.svg/);
   assert.match(await page.locator("[data-test=definition]").innerText(), /modifiée/);
   const before = errors.length;
   await page.click("[data-test=attention-act-restart]");
@@ -1065,6 +1072,13 @@ test("a definition changed is announced with its fields, and the restart from th
   assert.equal(await page.locator("[data-test=attention-changed]").count(), 0);
   assert.ok(await page.locator("h1.page-title [data-test=instance-icon]").isVisible());   // the icon, served from the instance's folder
   assert.ok(await page.locator("#rail [data-test=nav-instance] .rail__img").isVisible());   // and in the sidebar
+  assert.equal(await page.locator("[data-test=brand-name]").textContent(), "Démo II");   // the brand: the instance's name and its icon
+  assert.match(await page.locator("[data-test=brand-logo]").getAttribute("src"), /^\/api\/instance\/icon\?/);
+  assert.equal(await page.title(), "Instance · Démo II");
+  const favicon = await page.locator("link[rel=icon]").getAttribute("href");   // the favicon, drawn from the icon
+  assert.match(favicon, /^\/api\/instance\/favicon\?/);
+  const drawn = await page.request.get(`${BASE}${favicon}`);
+  assert.ok(drawn.ok() && drawn.headers()["content-type"].startsWith("image/svg+xml") && (await drawn.text()).includes("data:image/svg+xml;base64,"));
   assert.match(await page.locator("[data-test=last-restart]").innerText(), /Redémarré/);
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.

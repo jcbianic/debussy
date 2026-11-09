@@ -8,6 +8,9 @@ export interface NavItem { id: string; to: string; label: string; icon: string; 
 /** A segment of an entry's pipeline: a state, its cards (its width), and how far along the flow it is (0 to 100, its colour). */
 export interface PipelineSegment { id: string; label: string; n: number; progress: number }
 
+/** The console's brand, at the top of the sidebar: whom it runs for, its logo (null: Debussy's), and the word under the name. */
+export interface Brand { name: string; logo: string | null; by: string }
+
 /** A crumb declared by a page: a fixed label, or the value of a route parameter; its link may name a parameter in brackets
  * (`/boards/[board]`), replaced by its value. */
 export type CrumbSpec = { label: string; to?: string } | { param: string; to?: string };

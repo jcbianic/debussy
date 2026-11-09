@@ -4,7 +4,7 @@
 // chosen. What it shows (search, status, archived, order, page, size) is in the URL: it can be shared, reloaded. It alone speaks to the
 // brick's composables; the session/ components only show and emit.
 definePageMeta({ crumbs: [{ label: "Sessions" }] });
-useHead({ title: "Sessions · Debussy" });
+useHead({ title: "Sessions" });
 
 const table = useSessionTable();
 const { listing, rows, total, bounds, error, state, text, open, subs, selected } = table;

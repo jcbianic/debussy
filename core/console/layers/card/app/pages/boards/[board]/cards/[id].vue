@@ -8,7 +8,7 @@ const id = computed(() => String(route.params.id));
 const { ready, data, error, busy, failure, setState, archive, unarchive, deciding, decide, telling, message, tell } = useCard(id);
 await ready;
 if (data.value && data.value.card.board !== route.params.board) await navigateTo(cardPath(data.value.card), { replace: true });
-useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debussy`) });
+useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
 </script>
 
 <template>
