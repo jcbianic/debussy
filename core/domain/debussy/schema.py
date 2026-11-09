@@ -24,7 +24,8 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V2,  # 6. cards.archived_at: a card is archived, never deleted
     board.SCHEMA_V2,  # 7. board_clones: the path designated for a board's clone, a path of this machine
     host.SCHEMA_V1,  # 8. host_samples
-    card.SCHEMA_V3,  # 9. card_journal.data: a deposit's type and file, a decision's option and note
+    session.SCHEMA_V4,  # 9. runs.rate_limits and rate_limits_at: what a run saw of the account's rate limits
+    card.SCHEMA_V3,  # 10. card_journal.data: a deposit's type and file, a decision's option and note
 )
 
 

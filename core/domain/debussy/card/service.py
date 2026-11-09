@@ -21,7 +21,7 @@ its verbs:
 The core gives a state no meaning (`model`): a card's board does. A card on a board is born in the board's first state and enters
 another only when its board admits it (`Boards.admit`: a state it declares, from where the card is, what it takes to enter holding on
 what the card gathered from its journal, its deposits and its decisions); the moves a card is shown are its board's judgement of each
-state (`Boards.moves`), the same rule. The core moves no card of itself: its orchestrator does (ADR 0020). A card on no board takes any well-formed word. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other
+state (`Boards.moves`), the same rule. The core moves no card of itself: its orchestrator does (ADR 0021). A card on no board takes any well-formed word. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other
 bricks wired on the same ledger."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""`Cards` and what its board declares (ADR 0020): the orchestrator a card is given, the artifacts deposited on it, the decisions taken
+"""`Cards` and what its board declares (ADR 0021): the orchestrator a card is given, the artifacts deposited on it, the decisions taken
 on it, and the conditions they open. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
 
 from pathlib import Path

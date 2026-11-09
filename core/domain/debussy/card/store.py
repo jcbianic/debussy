@@ -40,7 +40,7 @@ SCHEMA_V2 = """
     ALTER TABLE cards ADD COLUMN archived_at TEXT;
 """
 
-# A deposit and a decision are lines of the journal, with their data (ADR 0020): no table beside the journal to keep in step with it.
+# A deposit and a decision are lines of the journal, with their data (ADR 0021): no table beside the journal to keep in step with it.
 SCHEMA_V3 = """
     ALTER TABLE card_journal ADD COLUMN data TEXT NOT NULL DEFAULT '{}';
 """

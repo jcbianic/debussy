@@ -54,7 +54,7 @@ board was edited) may move to any state of its board, whatever its `from`; once 
 A condition (`when`) is one of two forms: `{ artifact = "<type>" }` an artifact of a declared type was deposited on the card;
 `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after the last deposit of
 each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator reads it and
-moves the card (ADR 0020)."""
+moves the card (ADR 0021)."""
 
 from __future__ import annotations
 

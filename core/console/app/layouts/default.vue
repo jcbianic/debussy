@@ -2,7 +2,8 @@
 // The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below. Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
-// own, then the instance (ADR 0015), last.
+// own, then the instance (ADR 0015), last; the account
+// (ADR 0020) a link at the foot, beside the appearance.
 const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useCardNav(), useObservabilityNav(), useInstanceNav()];
 const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives one entry, or several (a board defined, an entry)
 
@@ -26,6 +27,7 @@ useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${titl
     <AppSidebar :items="nav" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
                 @toggle="toggle" @close="drawer.open.value = false">
       <template #foot>
+        <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
         <AppAppearance v-model:skin="skin" v-model:mode="mode" :skins="skins" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
       </template>
     </AppSidebar>
