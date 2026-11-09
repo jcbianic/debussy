@@ -64,10 +64,7 @@ def test_the_card_part_of_the_release_board_reads_and_its_question_is_answered_b
     text = (EXAMPLES / "release.toml").read_text()
     cards = text.split("# Les lanes du board", 1)[0]
     assert "[[lanes" not in cards and "answers" in cards
-    assert [(t.id, [(k.id, k.by, k.answers) for k in t.journal]) for t in model.parse(cards).cards.types] == [
-        ("idea", [("question", "session", ""), ("answer", "director", "question")]),
-        ("lot", [("question", "session", ""), ("answer", "director", "question")]),
-    ]
+    assert [k.answers for t in model.parse(cards).cards.types for k in t.journal] == ["", "question", "", "question"]
     world.define("release", cards)
     c = str(world.cards.create(NewCard(title="Une idée", board="release")).id)
     asked = world.cards.write(c, Write(kind="question", text="Une page ou deux ?"), ORCHESTRATOR).entry

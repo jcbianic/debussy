@@ -121,6 +121,7 @@ def test_a_line_that_waits_is_answered_by_naming_it_as_the_director(client, worl
     post = lambda **body: client.post("/cards/1/journal", json={"kind": "answer", "text": "Une seule.", **body})  # noqa: E731
     assert post().status_code == 422  # it names no line
     assert post(to=-1).status_code == 422  # not a place
+    assert post(to=1).status_code == 422  # a line, but not a question
     assert post(to=99).status_code == 404  # no such line
     answered = post(to=asked.id)
     assert answered.status_code == 200 and (answered.json()["entry"]["to"], answered.json()["entry"]["actor"]) == (asked.id, "director")

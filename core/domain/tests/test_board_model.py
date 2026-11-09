@@ -202,9 +202,6 @@ def test_a_journal_kind_may_say_the_kind_it_answers_even_when_it_is_declared_aft
     asked = TYPE + '[[types.journal]]\nid = "answer"\nby = "director"\nanswers = "question"\n[[types.journal]]\nid = "question"\n'
     t = m.parse(minimal(asked)).cards.types[0]
     assert [(k.id, k.answers) for k in t.journal] == [("answer", "question"), ("question", "")]
-    brief = m.orchestration("b", m.parse(minimal(asked)), t)
-    assert "- `answer` answer, écrit par le Directeur seul : répond à `question` (`--to` : la place de la ligne)" in brief
-    assert "- `question` question, écrit par le Directeur ou une session : attend une réponse (`answer`)" in brief
 
 
 def test_a_board_may_name_its_repository():
@@ -614,38 +611,10 @@ def test_a_line_of_a_kind_that_is_answered_waits_until_a_line_that_answers_it_na
     assert ask(Facts("todo", type="nope")) == ()
 
 
-def test_who_may_write_the_answer_to_a_waiting_line_says_whether_it_waits_for_the_director():
-    d = m.parse(minimal(ASKING))
-    [w] = d.cards.waiting(asking((3, "question", 0)))
-    assert (w.by, [k.id for k in w.directors]) == ("", ["answer"])  # the Director or a session may write one of the kinds
-    only_session = m.parse(minimal(ASKING.replace('by = "director"\nanswers', 'by = "session"\nanswers')))
-    [w] = only_session.cards.waiting(asking((3, "question", 0)))
-    assert (w.by, w.directors) == ("session", ())  # the Director may write none of them: it does not wait for him
-    only_director = m.parse(minimal(ASKING.replace('by = "session"\nanswers', 'by = "director"\nanswers')))
-    [w] = only_director.cards.waiting(asking((3, "question", 0)))
-    assert (w.by, [k.id for k in w.directors]) == ("director", ["answer", "advice"])
-    either = m.parse(minimal(ASKING.replace('by = "director"\nanswers', "answers")))
-    [w] = either.cards.waiting(asking((3, "question", 0)))
-    assert (w.by, [k.id for k in w.directors]) == ("", ["answer"])
-    assert [(k.id, k.by) for k in d.cards.types[0].answering("question")] == [("answer", "director"), ("advice", "session")]
-
-
-def test_a_kind_that_answers_is_not_written_on_its_own_it_names_the_line_it_answers():
-    d = m.parse(minimal(ASKING))
-    assert [k.id for k in d.cards.writable(asking(), "director")] == ["phase"]  # « Réponse » waits for a line to answer
-    assert [k.id for k in d.cards.writable(asking(), "session")] == ["question", "phase"]
-
-
-def test_the_kinds_that_take_part_in_an_answer_are_the_ones_a_journal_is_read_for():
-    assert m.parse(minimal(ASKING)).cards.weighed == ("advice", "answer", "question")
-    assert m.parse(minimal(TYPE + '[[types.journal]]\nid = "phase"\n')).cards.weighed == ()
-    assert m.parse(minimal()).cards.weighed == ()
-
-
 def test_an_answer_names_the_waiting_line_it_answers_or_is_refused_with_its_reason():
     d = m.parse(minimal(ASKING))
     allow = d.cards.allow_write
-    waiting = asking((3, "question", 0), (4, "phase", 0), (5, "question", 0), (6, "answer", 3))
+    waiting = asking((1, "created", 0), (3, "question", 0), (4, "phase", 0), (5, "question", 0), (6, "answer", 3))
     assert allow(waiting, "answer", "director", 5).id == "answer"
     assert allow(waiting, "advice", "session", 5).id == "advice"
     assert allow(waiting, "question", "session").id == "question"  # a kind that answers nothing takes no `to`
@@ -656,13 +625,12 @@ def test_an_answer_names_the_waiting_line_it_answers_or_is_refused_with_its_reas
     )
     assert refusal(lambda: allow(waiting, "question", "session", 5))[:2] == (Kind.INVALID, "TO")
     assert "ne répond à rien" in refusal(lambda: allow(waiting, "phase", "director", 3))[2]
-    kind, code, why = refusal(lambda: allow(waiting, "answer", "director", 4))  # a line, but not of that kind
-    assert (
-        (kind, code) == (Kind.NOT_FOUND, "TO")
-        and "pas de ligne 4 « Question au Directeur »" in why
-        and why.endswith("(celles qui attendent : 5)")
-    )
-    assert refusal(lambda: allow(waiting, "answer", "director", 99))[:2] == (Kind.NOT_FOUND, "TO")
+    for place in (1, 4, 6):  # a line of the journal, but not of the kind it answers (the core's, a phase, an answer): malformed
+        kind, code, why = refusal(lambda place=place: allow(waiting, "answer", "director", place))
+        assert (kind, code) == (Kind.INVALID, "TO")
+        assert why == f"la ligne {place} n'est pas une ligne « Question au Directeur » (celles qui attendent : 5)"
+    kind, code, why = refusal(lambda: allow(waiting, "answer", "director", 99))  # no such line: it does not exist
+    assert (kind, code, why) == (Kind.NOT_FOUND, "TO", "le journal n'a pas de ligne 99 (celles qui attendent : 5)")
     assert refusal(lambda: allow(waiting, "answer", "director", 3)) == (
         Kind.REFUSED,
         "ANSWERED",

@@ -189,7 +189,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"awaits the decision {x.id} « {x.label} »" + (" of the Director" if x.by else "") + f": {options}")
         for w in d.waiting:
             who = {"director": "the Director", "session": "a session"}.get(w.by, "the Director or a session")
-            lines.append(f"awaits an answer to the line {w.id} « {w.label} » ({who}): {w.text}")
+            lines.append(f"waits for an answer to the line {w.id} « {w.label} » from {who}: {w.text}")
         if d.orchestrator:
             lines.append(f"orchestrator {d.orchestrator.name} {d.orchestrator.status}")
         if d.type and d.type.journal:
@@ -492,7 +492,7 @@ def journal(
         rows = [
             f"{x.id:>5}  {x.at}  card {x.card:<4} {x.state or '-':<12} {x.actor_name:<20} {x.kind:<10} {x.text}".rstrip()
             + (f": {x.note}" if x.note else "")
-            + (f"  (to {x.to})" if x.to else "")
+            + (f"  (answers line {x.to})" if x.to else "")
             for x in page.lines
         ]
         return "\n".join([*rows, f"-- older lines: --before {page.lines[0].id}" if page.more else f"-- {len(rows)} line(s)"])

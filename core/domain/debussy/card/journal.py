@@ -7,10 +7,11 @@ truth about the card. Each line keeps the state the card was at once it was writ
 read at any scope: a card's, a board's (the lines of its cards), a state's (the lines written while a card was at one state of a board),
 the instance's (every card's line). Lines always come in the journal's order.
 
-    deposit(…) / decision(…) / answer(…)           the line of an artifact deposited, of a decision taken, of a question answered
-    deposited(line) / chosen(line) / replied(line) what such a line holds, typed
+    deposit(…) / decision(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a question
+                                                   answered, of a kind its type declares (naming the line it answers: `to`)
+    deposited(line) / chosen(line) / replied(line) / answered(line)   what such a line holds, typed
     facts(state, lines)                            what a board reads of a card: its last deposit of each type, its last decision of each,
-                                                   its lines of the kinds its type declares
+                                                   and its lines, each with its kind and the place of the line it answers
     artifacts(lines, words, names) / decisions(lines, names)   the deposits and the decisions, as the card shows them; taken(line, names)
     groups(lines, words, names, awaited)           its artifacts by category and type, each type with its versions
     course(lines, words, state, now) / since(lines)    its course on its board's states, and when it entered the one it is at
@@ -18,7 +19,8 @@ the instance's (every card's line). Lines always come in the journal's order.
     waiting(found, lines, names)                   the lines that wait for an answer, each with what it says (ADR 0024, D13)
     read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
                                                    a declared kind's label
-    WEIGHED                                        the kinds of line a board reads
+    WEIGHED                                        the core's kinds of line a board reads on its page (it adds, to know what
+                                                   waits, the kinds of an answer: `Rules.cards.weighed`)
 
 A **version** of a type of artifact is its deposits since the last decision taken on that type (a decision whose `on` holds it): the
 decision closes it, the next deposit opens the next one. An answer is to a question of a questionnaire's deposit; the last one counts."""
@@ -32,13 +34,12 @@ from datetime import datetime
 from typing import Any, Literal
 
 from debussy.board import ArtifactTypeView, DecisionView, Facts, Line, WaitingView
-from debussy.card.model import ENTRY_KINDS, CardEntry, Choice, Deposit, Entry, EntryKind, Plan, Proof, Question, Reply, Shot
+from debussy.card.model import CardEntry, Choice, Deposit, Entry, EntryKind, Plan, Proof, Question, Reply, Shot
 from debussy.card.views import (
     AnswerView,
     ArtifactGroup,
     ArtifactsOfType,
     ArtifactView,
-    AwaitedLine,
     AwaitedView,
     CommentView,
     CourseStep,
@@ -49,6 +50,7 @@ from debussy.card.views import (
     QuestionView,
     VersionView,
     Visit,
+    WaitingLine,
 )
 from debussy.kernel.caller import Caller, key, shown
 
@@ -103,6 +105,11 @@ def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -
     return Entry(card, at, actor, "reply", text, data=data, state=state)
 
 
+def written(card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str) -> Entry:
+    """The line of a kind its card's type declares: `text`; `to`, the place of the line it answers (0: none)."""
+    return Entry(card, at, actor, kind, text, data={"to": str(to)} if to else {}, state=state)
+
+
 def deposited(e: Entry) -> Deposit:
     questions = tuple(_question_of(q) for q in json.loads(e.data.get("questions", "[]")))
     x = e.data
@@ -119,6 +126,11 @@ def chosen(e: Entry) -> Choice:
 def replied(e: Entry) -> Reply:
     x = e.data
     return Reply(artifact=int(x["artifact"]), question=x["question"], option=x.get("option", ""), note=x.get("note", ""))
+
+
+def answered(e: Entry) -> int:
+    """The place of the line a line answers (0: it answers none)."""
+    return int(e.data.get("to") or 0)
 
 
 def commented(card: int, at: str, actor: Caller, text: str, artifact: int, state: str) -> Entry:
@@ -159,11 +171,10 @@ def _question_of(x: dict[str, Any]) -> Question:
 
 def facts(state: str, lines: Iterable[Entry], type: str = "") -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
-    of each (its option, its place), and its lines of the kinds its type declares (with the place of the line each one answers), by
-    the journal's order."""
+    of each (its option, its place), and its lines (each with its kind and the place of the line it answers), by the journal's order."""
     deposits: dict[str, int] = {}
     decisions: dict[str, tuple[str, int]] = {}
-    declared: list[Line] = []
+    placed: list[Line] = []
     for e in lines:
         if e.id is None:
             continue
@@ -172,9 +183,8 @@ def facts(state: str, lines: Iterable[Entry], type: str = "") -> Facts:
         elif e.kind == "decision":
             c = chosen(e)
             decisions[c.decision] = (c.option, e.id)
-        elif e.kind not in ENTRY_KINDS:
-            declared.append(Line(e.id, e.kind, int(e.data.get("to") or 0)))
-    return Facts(state=state, type=type, deposits=deposits, decisions=decisions, lines=tuple(declared))
+        placed.append(Line(e.id, e.kind, answered(e)))
+    return Facts(state=state, type=type, deposits=deposits, decisions=decisions, lines=tuple(placed))
 
 
 def artifacts(lines: Iterable[Entry], words: Words, names: Mapping[str, str] | None = None) -> list[ArtifactView]:
@@ -377,11 +387,12 @@ def awaiting(found: Iterable[DecisionView], lines: Iterable[Entry], words: Words
     return out
 
 
-def waiting(found: Iterable[WaitingView], lines: Iterable[Entry], names: Mapping[str, str]) -> list[AwaitedLine]:
-    """The lines of the card's journal that wait for an answer (its board says which), each with what it says, when and by whom."""
+def waiting(found: Iterable[WaitingView], lines: Iterable[Entry], names: Mapping[str, str]) -> list[WaitingLine]:
+    """The lines of the card's journal that wait for an answer (its board says which), each with what it says, when and by whom; one
+    the journal does not hold is left out (as `awaiting_since` leaves it out)."""
     said = {e.id: e for e in lines if e.id is not None}
     return [
-        AwaitedLine(**w.model_dump(), text=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names))
+        WaitingLine(**w.model_dump(), text=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names))
         for w in found
         if (e := said.get(w.id)) is not None
     ]
@@ -422,6 +433,7 @@ def read(
             board=c.board,
             state=e.state,
             state_label=w.states.get(e.state, e.state),
+            to=answered(e),
         )
         if e.kind == "artifact":
             t = deposited(e).type
@@ -433,7 +445,7 @@ def read(
             r = replied(e)
             line = line.model_copy(update={"option": r.option, "note": r.note})
         elif e.kind in w.kinds:
-            line = line.model_copy(update={"label": w.kinds[e.kind], "to": int(e.data.get("to") or 0)})
+            line = line.model_copy(update={"label": w.kinds[e.kind]})
         out.append(line)
     return out
 

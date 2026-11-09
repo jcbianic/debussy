@@ -318,7 +318,7 @@ class AwaitedView(DecisionView):
     deposits: list[ArtifactView] = []
 
 
-class AwaitedLine(WaitingView):
+class WaitingLine(WaitingView):
     """A line of the card's journal that waits for its answer (ADR 0024, D13): what its board's rules say of it (`WaitingView`: its
     place, its kind, who may answer, the kinds the Director may answer with) and the line itself: what it says, when and by whom. Not
     a questionnaire's question (`QuestionView`), which an answer of the core's kind `reply` settles."""
@@ -429,7 +429,7 @@ class CardDetail(View):
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
     awaited: list[AwaitedView] = []
-    waiting: list[AwaitedLine] = []
+    waiting: list[WaitingLine] = []
     course: list[CourseStep] = []
     since: str = ""
     groups: list[ArtifactGroup] = []

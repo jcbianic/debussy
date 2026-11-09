@@ -355,8 +355,7 @@ class Cards:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
             rules = self._boards.rules(c.board)
             k = rules.cards.allow_write(self._facts(c, self._store.journal(c.id)), req.kind, caller.kind, req.to)
-            data = {"to": str(req.to)} if req.to else {}
-            e = self._store.write(Entry(c.id, self._clock(), caller, k.id, text, data=data, state=c.state))
+            e = self._store.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state))
         to = f" (à la ligne {req.to})" if req.to else ""
         told, why = self._tell_orchestrator(c, f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}", caller)
         words = self._words([c], {c.board: rules})
@@ -782,16 +781,14 @@ class Cards:
         ends = {s.id for s in rules.cards.states if s.end} if rules is not None else set()
         mine = [x for x in awaited if x.by == DIRECTOR_ONLY]
         lines = [w.id for w in asked if w.answerable]  # the lines that wait for him
+        waits = bool(mine or lines)
         entered = c.state_at or c.created_at
         deposits, _ = d.fold(journal)
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
-        stamps = {e.id: e.at for e in journal if e.id is not None}
-        awaiting = min(
-            filter(None, [d.awaiting_since([x.on for x in mine], deposits, stamps, entered), *(stamps[n] for n in lines)]), default=""
-        )
+        awaiting = d.awaiting_since([x.on for x in mine], deposits, {e.id: e.at for e in journal if e.id is not None}, entered, lines)
         word = d.activity(
             end=c.state in ends,
-            awaits=bool(mine or lines),
+            awaits=waits,
             failed_first=rules is not None and rules.activity.first == FAILED,
             orchestrated=type is not None and type.orchestrator is not None,
             orchestrator=orchestrator.status if orchestrator is not None else "",
@@ -804,7 +801,7 @@ class Cards:
         return CardActivity(
             word=word,
             since=since.get(word) or entered,
-            late=bool(mine or lines) and bool(threshold) and d.minutes(awaiting, now) >= threshold,
+            late=waits and bool(threshold) and d.minutes(awaiting, now) >= threshold,
             orchestrator=orchestrator.id if orchestrator is not None else "",
             orchestrator_name=orchestrator.name if orchestrator is not None else "",
             active=active,

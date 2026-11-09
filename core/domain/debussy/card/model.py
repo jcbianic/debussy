@@ -441,10 +441,14 @@ def activity(*, end: bool, awaits: bool, failed_first: bool, orchestrated: bool,
     return "unstarted" if orchestrated else "manual"
 
 
-def awaiting_since(on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str) -> str:
-    """Since when a card awaits the Director: for each decision it awaits, the last deposit of the artifacts it is taken on (`default`,
-    the card's entry in its state, for a decision on none); the earliest of them. `deposits` are journal places, `at` their stamps."""
-    return min((max((at[deposits[a]] for a in x), default=default) for x in on), default="")
+def awaiting_since(
+    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, lines: Iterable[int] = ()
+) -> str:
+    """Since when a card awaits the Director, the earliest of what it awaits (empty: nothing): for each decision, the last deposit of
+    the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none); for each waiting line (`lines`),
+    when it was written. `deposits` and `lines` are journal places, `at` their stamps; a line `at` does not hold is left out."""
+    since = [max((at[deposits[a]] for a in x), default=default) for x in on]
+    return min([*since, *(at[n] for n in lines if n in at)], default="")
 
 
 def minutes(since: str, now: str) -> float:

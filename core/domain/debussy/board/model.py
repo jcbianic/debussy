@@ -177,8 +177,8 @@ type Condition = Deposited | Decided
 
 @dataclass(frozen=True)
 class Line:
-    """A line of a card's journal of a kind its type declares, as the board reads it: its place in the journal, its kind and, for a line
-    that answers another, the place of the line it names (`to`; 0: none)."""
+    """A line of a card's journal as the board reads it: its place in the journal, its kind and, for a line that answers another, the
+    place of the line it names (`to`; 0: none)."""
 
     id: int
     kind: str
@@ -188,8 +188,8 @@ class Line:
 @dataclass(frozen=True)
 class Facts:
     """What a board reads of a card, gathered by the card from its journal: where it is, its type, the place in the journal of the last deposit
-    of each type of artifact, the last decision taken of each (its option, its place), and its lines of the kinds its type declares, in
-    order. The journal's order, not the clock's."""
+    of each type of artifact, the last decision taken of each (its option, its place), and the lines it was given, in order (the whole
+    journal when a card is read, the kinds a board reads on its page: `weighed`). The journal's order, not the clock's."""
 
     state: str = ""
     deposits: dict[str, int] = field(default_factory=dict)
@@ -293,6 +293,10 @@ class CardType:
         """The kinds that answer the kind `id`, in the order the type declares them."""
         return tuple(k for k in self.journal if k.answers == id)
 
+    def answered(self, f: Facts) -> set[tuple[int, str]]:
+        """The lines of the card already answered, each as (its place, its kind): those a line of a kind that answers it names (`to`)."""
+        return {(x.to, k.answers) for x in f.lines if x.to and (k := self.kind(x.kind)) is not None and k.answers}
+
 
 OFF = CardType("", "hors type")  # the type of a card whose board no longer declares its own: it carries nothing, moves by the board alone
 
@@ -377,7 +381,8 @@ class Cycle:
     (its end states, `State.end`), and its card types (what a card of each carries, and its path; none: the board takes no card). Its
     rules judge a card on its facts: where a new card of a type is born (`birth`), which state it may enter (`admit`, `moves`; a stray,
     off its type's path, may enter any of it), which type it may take (`retype`, `retypes`), the decisions it awaits and may be given
-    (`awaited`, `allow`), the kinds of line its journal takes (`writable`, `allow_write`)."""
+    (`awaited`, `allow`), the kinds of line its journal takes (`writable`, `allow_write`) and the lines of it that wait for an answer
+    (`waiting`)."""
 
     name: str  # the board's name, which its refusals name
     states: tuple[State, ...]
@@ -541,7 +546,8 @@ class Cycle:
     def allow_write(self, f: Facts, kind: str, author: str, to: int = 0) -> JournalKind:
         """A kind of line the card's journal takes from this author, or the refusal says why: its type declares it (the core's own
         kinds are its verbs'), its `by` lets this author write it, and `to` (the place of a line) is given when the kind answers one,
-        names a line of the kind it answers that waits for its answer, and is given for no other kind."""
+        names a line of the journal (else not found) of the kind it answers (else invalid) that is not yet answered (else refused), and
+        is given for no other kind."""
         t = self.type_of(f)
         k = t.kind(kind)
         if k is None:
@@ -559,17 +565,20 @@ class Cycle:
         waits = f" (celles qui attendent : {places})" if places else " (aucune n'attend)"
         if not to:
             raise invalid("TO", f"une ligne « {k.label} » répond à une ligne « {asked.label} » du journal : --to en donne la place{waits}")
-        if not any(x.id == to and x.kind == asked.id for x in f.lines):
-            raise not_found("TO", f"le journal n'a pas de ligne {to} « {asked.label} »{waits}")
-        if any(x.to == to and (a := t.kind(x.kind)) is not None and a.answers == asked.id for x in f.lines):
+        line = next((x for x in f.lines if x.id == to), None)
+        if line is None:
+            raise not_found("TO", f"le journal n'a pas de ligne {to}{waits}")
+        if line.kind != asked.id:
+            raise invalid("TO", f"la ligne {to} n'est pas une ligne « {asked.label} »{waits}")
+        if (to, asked.id) in t.answered(f):
             raise refused("ANSWERED", f"la ligne {to} « {asked.label} » a déjà sa réponse{waits}")
         return k
 
     def waiting(self, f: Facts) -> tuple[Waiting, ...]:
-        """The lines of the card's journal that wait for an answer (ADR 0024, D13): of a kind its type has another answer, and that no
-        line of a kind that answers it names yet. In the journal's order. The core knows only this form, never what a line asks."""
+        """The lines of the card's journal that wait for an answer (ADR 0024, D13): those of a kind that another kind of its type answers,
+        until a line of such a kind names them. In the journal's order. The core knows only this form, never what a line asks."""
         t = self.type_of(f)
-        done = {(x.to, k.answers) for x in f.lines if x.to and (k := t.kind(x.kind)) is not None and k.answers}
+        done = t.answered(f)
         found: list[Waiting] = []
         for x in f.lines:
             k = t.kind(x.kind)

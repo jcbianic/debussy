@@ -84,7 +84,8 @@ class CycleRules:
         return self._cycle.weighed
 
     def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
-        """The kinds of line an author of this kind may write to the card's journal."""
+        """The kinds of line an author of this kind may write to the card's journal on its own: not those that answer another, which
+        name the line they answer (`waiting` says which lines, and with what the Director may answer them)."""
         return [JournalKindView.of(k) for k in self._cycle.writable(facts, author)]
 
     def type(self, type: str = "") -> CardTypeView:

@@ -32,7 +32,7 @@ another brick, an extension):
     rules.cards.outcome("done"); rules.cards.on_path(facts)    # how a card at an end state finished; whether a card stands on its path
     rules.cards.artifact(facts, "diff")          # a type of artifact the card's type declares, or refused
     rules.cards.allow(facts, "framing", "go", "", director=True); rules.cards.allow_write(facts, "question", "session")
-    rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # what its journal takes; its orchestrator, briefed
+    rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # the kinds it may write on its own; its orchestrator, briefed
     rules.cards.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`, ADR 0024 D13)
     rules.cards.waiting(facts); rules.cards.weighed    # the lines of its journal that wait for an answer; the kinds read to know it
     boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's

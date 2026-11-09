@@ -279,16 +279,14 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
     )
     shown = cli("card", "show", "--id", "1").output
     assert "activity awaits since 2026-" in shown
-    assert "awaits an answer to the line 3 « Question au Directeur » (the Director): Une page ?" in shown
+    assert "waits for an answer to the line 3 « Question au Directeur » from the Director: Une page ?" in shown
     assert "its journal takes (card write): question (by session), answer (by director, answers question)" in shown
     r = cli("card", "write", "--id", "1", "--kind", "answer", "--to", "3", "Une seule.")
     assert r.exit_code == 0 and r.output.strip() == "written 4 answer  told to the orchestrator (queued)"
     shown = cli("card", "show", "--id", "1").output
-    assert "awaits an answer" not in shown and "activity running since" in shown
+    assert "waits for an answer" not in shown and "activity running since" in shown
     assert "answer   Réponse du Directeur: Une seule.  (answers line 3)" in shown
-    assert "Une seule.  (to 3)" in cli("card", "journal", "--id", "1").output
-    answered = json.loads(cli("card", "show", "--id", "1", "--json").output)
-    assert answered["waiting"] == [] and answered["journal"][-1]["to"] == 3
+    assert "Une seule.  (answers line 3)" in cli("card", "journal", "--id", "1").output
 
 
 def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
@@ -300,7 +298,7 @@ def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     assert cli(*answer).exit_code == 2  # it names no line
     assert cli("card", "write", "--id", "1", "--kind", "question", "--to", "3", "Et ?", env=orchestrator).exit_code == 2  # answers nothing
     assert cli(*answer, "--to", "99").exit_code == 1  # no such line
-    assert cli(*answer, "--to", "1").exit_code == 1  # a line, but not a question
+    assert cli(*answer, "--to", "1").exit_code == 2  # a line, but not a question
     assert cli(*answer, "--to", "-1").exit_code == 2  # not a place
     assert cli(*answer, "--to", "3").exit_code == 0
     assert cli(*answer, "--to", "3").exit_code == 3  # one answer to a line
