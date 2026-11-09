@@ -490,7 +490,8 @@ def briefed(c: CardEntry, board: str) -> str:
             f"- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier : `--file <chemin>` ; un lien, une PR : `--url <https://…> [--title …]`) : `debussy card artifact --id {n} --type <type>`.",
             f"- Déposer des captures (un seul dépôt : le manifeste TOML et ses images, une version) : `debussy card artifact --id {n} --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image).",
             f"- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id {n} --decision <id> --option <id> [--note …]`.",
-            f'- Écrire à son journal, d\'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id {n} --kind <genre> "…"`.',
+            f'- Écrire à son journal, d\'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id {n} --kind <genre> [--to <n>] "…"` ;'
+            " un genre qui en répond un autre nomme, par `--to`, la place de la ligne à laquelle il répond (`card show` dit celles qui attendent).",
             "- Poser des questions au Directeur : déposer un artefact d'un type questionnaire ; chaque réponse t'est dite par un message.",
             f"- La déplacer : `debussy card state --id {n} --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.",
             f'- Dire où elle en est, en une ligne, à chaque pas : `debussy card progress --id {n} "…"` ; le Directeur le lit sur le board.',

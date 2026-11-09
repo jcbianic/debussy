@@ -9,7 +9,16 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.board import CardTypeView, DecisionView, IssueGroupView, IssueView, JournalKindView, MoveView, RetypeView
+from debussy.board import (
+    CardTypeView,
+    DecisionView,
+    IssueGroupView,
+    IssueView,
+    JournalKindView,
+    MoveView,
+    RetypeView,
+    WaitingView,
+)
 from debussy.card import timeline as tl
 from debussy.card.model import Activity, CardEntry, issue_url
 from debussy.kernel.caller import key, shown
@@ -98,7 +107,8 @@ class JournalLine(View):
     card it is about (its number, title and board) and the state the card was at once it was written (`state`, the one a `state` line
     enters; `state_label`, as its board names it now). An artifact's line has its type and the type's label on the board (its `id`
     fetches its file); a decision's has its id, its option, whether that option was green, and its note; an answer's, its option and
-    note; a line of a kind its card's type declares (ADR 0022), the kind's label."""
+    note; a line of a kind its card's type declares (ADR 0022), the kind's label, and, when its kind answers another (ADR 0024, D13),
+    the place of the line it answers (`to`)."""
 
     id: int
     at: str
@@ -117,6 +127,7 @@ class JournalLine(View):
     option: str = ""
     green: bool = False
     note: str = ""
+    to: int = 0
 
 
 class JournalPage(View):
@@ -128,10 +139,12 @@ class JournalPage(View):
 
 
 class Write(BaseModel):
-    """A line written to a card's journal: a kind its type declares, and its text."""
+    """A line written to a card's journal: a kind its type declares, and its text; `to`, the place in the journal of the line it
+    answers, when its kind answers another (ADR 0024, D13), and for no other kind."""
 
     kind: str = Field(min_length=1)
     text: str = Field(min_length=1)
+    to: int = Field(default=0, ge=0)
 
 
 class Written(View):
@@ -305,6 +318,17 @@ class AwaitedView(DecisionView):
     deposits: list[ArtifactView] = []
 
 
+class AwaitedLine(WaitingView):
+    """A line of the card's journal that waits for its answer (ADR 0024, D13): what its board's rules say of it (`WaitingView`: its
+    place, its kind, who may answer, the kinds the Director may answer with) and the line itself: what it says, when and by whom. Not
+    a questionnaire's question (`QuestionView`), which an answer of the core's kind `reply` settles."""
+
+    text: str
+    at: str
+    actor: str
+    actor_name: str = ""
+
+
 class Answer(BaseModel):
     """An answer to a question of a questionnaire deposited on a card (its line in the journal): an option of it, a note, or both."""
 
@@ -385,8 +409,9 @@ class CardActivity(View):
 
 class CardDetail(View):
     """A card, its journal (oldest first), its agents' sessions (newest first, archived ones too, with those it owns directly) and its
-    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
-    (empty on no board: any word is a state) and the decisions it awaits (since when, on which deposits). What its page draws: its course
+    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
+    state of it with why the board refuses it now (empty on no board: any word is a state), the decisions it awaits (since when, on
+    which deposits) and the lines of its journal that wait for an answer (`waiting`, ADR 0024, D13). What its page draws: its course
     on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
@@ -404,6 +429,7 @@ class CardDetail(View):
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
     awaited: list[AwaitedView] = []
+    waiting: list[AwaitedLine] = []
     course: list[CourseStep] = []
     since: str = ""
     groups: list[ArtifactGroup] = []
