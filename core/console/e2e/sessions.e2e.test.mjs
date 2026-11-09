@@ -1230,8 +1230,8 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await page.waitForURL(/\/instance\/shortcuts$/);
   const row = (id) => page.locator(`[data-test="shortcut-${id}"]`);
   const field = (id) => page.locator(`[data-test="shortcut-field-${id}"]`);
-  assert.match(await row("go.instance").innerText(), /GD[\s\S]*instance/);   // the instance's choice, marked
-  assert.match(await row("session.tree").innerText(), /Arbre[\s\S]*A/);   // a page's command, though not on its page
+  assert.match(await row("go.instance").innerText(), /G\s*D\s*instance/);   // the instance's choice, key by key, marked
+  assert.match(await row("session.tree").innerText(), /Arbre\s*session\.tree\s*A/);   // a page's command, though not on its page
   assert.equal(await field("go.sessions").getAttribute("placeholder"), "g s");   // empty: its own keys
   // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
   await field("go.account").fill("g m");
