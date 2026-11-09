@@ -11,7 +11,7 @@ const move = (state: string, why = ""): PlacedMove => ({ state, label: LABELS[st
 const quiet: PlacedActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 };
 const placed = (id: number, at: string, moves: PlacedMove[], awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "" },
-  activity: { ...quiet, ...activity }, moves, awaited, outcome: "",
+  activity: { ...quiet, ...activity }, moves, awaited, waiting: [], outcome: "",
 });
 const COLUMNS: CardColumn[] = [
   { id: "todo", label: "À faire", count: 1, states: [
