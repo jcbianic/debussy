@@ -9,8 +9,8 @@ const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", re
 /** A move to `state`, refused with `why` (empty: admitted), as the brick judged it. */
 const move = (state: string, why = ""): BoardMove => ({ state, label: LABELS[state] ?? state, refused: why });
 const placed = (id: number, at: string, moves: BoardMove[], awaited: BoardPlaced["awaited"] = []): BoardPlaced => ({
-  card: { id, title: `Carte ${id}`, state: at, board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "" },
-  moves, awaited,
+  card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "" },
+  activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" }, moves, awaited,
 });
 const COLUMNS: BoardColumn[] = [
   { id: "todo", label: "À faire", count: 1, lanes: [

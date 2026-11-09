@@ -29,6 +29,7 @@ MIGRATIONS: tuple[str, ...] = (
     account.SCHEMA_V1,  # 11. quota_samples: the quota's history
     card.SCHEMA_V4,  # 12. cards.type: a card's type on its board
     account.SCHEMA_V2,  # 13. account: the account the instance expects, and the one Claude Code was last seen logged in to
+    card.SCHEMA_V5,  # 14. cards.state_at: when a card entered its state
 )
 
 

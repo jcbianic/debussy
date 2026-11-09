@@ -134,8 +134,8 @@ class SessionEntry:
 
 @dataclass(frozen=True)
 class Listed:
-    """A session as a read shows it: the entry, its counts (runs, pending messages, sub-sessions), and the names of the sessions its owner
-    and requester point to."""
+    """A session as a read shows it: the entry, its counts (runs, pending messages, sub-sessions), the names of the sessions its owner
+    and requester point to, and what its tree does and costs."""
 
     entry: SessionEntry
     runs: int = 0
@@ -143,6 +143,8 @@ class Listed:
     sub_sessions: int = 0  # its sub-sessions not archived
     owner_name: str = ""
     requester_name: str = ""
+    tree_active: int = 0  # the sessions below it in a run now, archived ones too
+    tree_cost: float = 0.0  # what its whole tree cost, itself included
 
 
 @dataclass(frozen=True)

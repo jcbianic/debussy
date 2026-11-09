@@ -36,10 +36,24 @@ clones.py (its clone, a git clone of its repository), service.py (`Boards`), vie
 from __future__ import annotations
 
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.model import AUTHOR_ROLE, COLORS, CORE_KINDS, ICONS, MASTER_ROLE, ORCHESTRATOR_ROLE, Facts, checked_id, checked_state
+from debussy.board.model import (
+    AUTHOR_ROLE,
+    AWAITS,
+    COLORS,
+    CORE_KINDS,
+    DIRECTOR_ONLY,
+    FAILED,
+    ICONS,
+    MASTER_ROLE,
+    ORCHESTRATOR_ROLE,
+    Facts,
+    checked_id,
+    checked_state,
+)
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2
 from debussy.board.views import (
+    ActivityView,
     Allowed,
     ArtifactTypeView,
     BoardDetail,
@@ -89,13 +103,17 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Boards:
 
 __all__ = [
     "AUTHOR_ROLE",
+    "AWAITS",
     "COLORS",
     "CORE_KINDS",
+    "DIRECTOR_ONLY",
+    "FAILED",
     "ICONS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "ActivityView",
     "Allowed",
     "ArtifactTypeView",
     "BoardDetail",
