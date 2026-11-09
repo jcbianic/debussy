@@ -2,7 +2,7 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…, boards=…, cards=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, boards=…, cards=…, host=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.instance.about()  # which Debussy runs, for which instance; its versions, its session, its restart (`debussy.instance`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
@@ -14,7 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import board, card, instance, session
+from debussy import board, card, host, instance, session
+from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
 
@@ -22,17 +23,18 @@ from debussy.schema import open_ledger
 @dataclass(frozen=True)
 class Debussy:
     """The bricks, wired on one ledger (`sessions`; `boards` above them: a board owns its master; `cards` above both: a card reads the
-    sessions it owns and asks its board which state it may enter), and the instance they run for (`debussy.instance`: what runs, its
+    sessions it owns and asks its board which state it may enter; `host` beside them: the machine they run on), and the instance they run for (`debussy.instance`: what runs, its
     versions, its session, its restart)."""
 
     sessions: session.Sessions
     boards: board.Boards
     cards: card.Cards
+    host: Host
     instance: instance.Keeper
 
-    def sweep(self) -> dict[str, session.Swept | board.Synced]:
+    def sweep(self) -> dict[str, session.Swept | board.Synced | Sampled]:
         """The engine's pass over every brick, in order. Idempotent. A card has none yet."""
-        return {"sessions": self.sessions.sweep(), "boards": self.boards.sync()}
+        return {"sessions": self.sessions.sweep(), "boards": self.boards.sync(), "host": self.host.sample()}
 
 
 def build(settings: Settings | None = None) -> Debussy:
@@ -44,6 +46,7 @@ def build(settings: Settings | None = None) -> Debussy:
         sessions=sessions,
         boards=boards,
         cards=card.wire(ledger, s, sessions, boards),
+        host=host.wire(ledger, s),
         instance=instance.wire(s, sessions),
     )
 

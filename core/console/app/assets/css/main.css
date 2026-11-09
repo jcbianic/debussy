@@ -21,4 +21,5 @@
 @import "./components/session.css";
 @import "./components/board.css";
 @import "./components/card.css";
+@import "./components/host.css";
 @import "./components/instance.css";

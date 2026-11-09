@@ -1,0 +1,10 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../test/mount.ts";
+import Tabs from "./Tabs.vue";
+
+test("a link per tab, in their order, under a named navigation", async () => {
+  const { find, findAll } = await mount(Tabs, { tabs: [{ to: "/observability/host", label: "Machine" }, { to: "/observability/account", label: "Compte" }], label: "Observabilité" });
+  assert.equal(find("nav")!.getAttribute("aria-label"), "Observabilité");
+  assert.deepEqual(findAll("a").map((a) => [a.getAttribute("href"), a.textContent]), [["/observability/host", "Machine"], ["/observability/account", "Compte"]]);
+});

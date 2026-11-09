@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
-// layers/, and its navigation entry below. Its pages draw themselves in AppPage. The instance (ADR 0015) has its own, last.
-const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useCardNav(), useInstanceNav()];
+// layers/, and its navigation entry below. Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
+// own, then the instance (ADR 0015), last.
+const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useCardNav(), useObservabilityNav(), useInstanceNav()];
 const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives one entry, or several (a board defined, an entry)
 
 const route = useRoute();
@@ -13,6 +14,7 @@ const { mode, modes } = useMode();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
+const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { about, update } = useInstance();   // the header's pill (Debussy behind, which the gateway saw on its own) and the brand
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${title}` : title ?? "") });
@@ -32,6 +34,7 @@ useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${titl
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
                  @open="drawer.open.value = true" @aside="aside.open.value = true">
         <template #tools>
+          <HostCard :host="host ?? null" />
           <InstanceUpdatePill :update="update" />
         </template>
       </AppHeader>

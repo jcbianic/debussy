@@ -1,0 +1,233 @@
+"""The Host brick through its interface: the machine read now and judged, its samples recorded by the pass, its history in buckets;
+the probe on a made-up /proc."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from debussy.host import Host, Reading, wire
+from debussy.host.model import history, level, measures, worst
+from debussy.host.probe import read
+from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.settings import Settings
+from debussy.schema import open_ledger
+
+GIB = 2**30
+T0 = datetime(2026, 11, 9, 12, 0, tzinfo=UTC)
+
+
+def at(minutes: float) -> str:
+    return (T0 + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Clock:
+    """A clock a test moves: `clock.minutes` after T0."""
+
+    def __init__(self) -> None:
+        self.minutes = 0.0
+
+    def __call__(self) -> str:
+        return at(self.minutes)
+
+
+MACHINE = Reading(
+    at="",
+    cores=8,
+    load=2.0,
+    cpu_wait=1.5,
+    mem_total=32 * GIB,
+    mem_available=8 * GIB,
+    swap_total=4 * GIB,
+    swap_used=1 * GIB,
+    disk_used=450 * GIB,
+    disk_free=50 * GIB,
+)
+
+
+def host_on(clock: Clock, machine: Reading = MACHINE) -> tuple[Host, list[str]]:
+    """A Host on a private ledger whose machine says `machine`, and the instants it was read at."""
+    reads: list[str] = []
+
+    def probe(when: str) -> Reading:
+        reads.append(when)
+        return Reading(**{**machine.__dict__, "at": when})
+
+    return Host(open_ledger(":memory:"), probe, clock=clock), reads
+
+
+# ------------------------------------------------------------------------------------------------------------------ the measures
+
+
+def test_now_reads_the_machine_and_judges_each_measure():
+    v = host_on(Clock())[0].now()
+    assert (v.at, v.cores, v.load) == (at(0), 8, 2.0)
+    assert {m.key: (m.pct, m.level) for m in v.measures} == {
+        "cpu": (25.0, "ok"),  # load 2 on 8 cores, above the 1.5 % of pressure
+        "mem": (75.0, "ok"),
+        "swap": (25.0, "ok"),
+        "disk": (90.0, "warn"),
+    }
+    assert v.level == "warn"
+    assert [(m.warn, m.bad) for m in v.measures if m.key == "swap"] == [(80, None)]
+
+
+def test_the_cpu_is_the_higher_of_the_load_per_core_and_the_pressure():
+    [cpu] = [m for m in measures(Reading(at="", cores=4, load=1.0, cpu_wait=60.0)) if m.key == "cpu"]
+    assert (cpu.pct, cpu.level) == (60.0, "warn")
+    [cpu] = measures(Reading(at="", cores=4, load=4.0))
+    assert (cpu.pct, cpu.level) == (100.0, "bad")
+
+
+def test_a_measure_that_cannot_be_read_is_left_out_never_a_zero():
+    assert measures(Reading(at="", cores=4)) == []
+    assert [m.key for m in measures(Reading(at="", cores=4, load=0.5, swap_total=None, swap_used=None))] == ["cpu"]
+    assert worst([]) == "ok"
+
+
+@pytest.mark.parametrize(
+    ("key", "pct", "expected"),
+    [("mem", 84.9, "ok"), ("mem", 85, "warn"), ("mem", 95, "bad"), ("swap", 99, "warn"), ("disk", 95, "bad"), ("cpu", 49, "ok")],
+)
+def test_a_level_is_judged_against_the_limits(key, pct, expected):
+    assert level(key, pct) == expected
+
+
+# ------------------------------------------------------------------------------------------------------------------ the pass
+
+
+def test_the_pass_records_one_sample_in_each_slot_of_five_minutes():
+    clock = Clock()
+    host, reads = host_on(clock)
+    assert host.sample().at == at(0)
+    clock.minutes = 4.9
+    assert host.sample().at == ""  # the same slot: the machine is not even read
+    assert reads == [at(0)]
+    clock.minutes = 5
+    assert host.sample().at == at(5)
+    assert [p.at for p in host.history("24h").points] == [at(0), at(5)]
+
+
+def test_the_pass_drops_the_samples_older_than_31_days():
+    clock = Clock()
+    host = host_on(clock)[0]
+    host.sample()
+    clock.minutes = 31 * 24 * 60 - 5
+    assert host.sample().pruned == 0
+    clock.minutes = 31 * 24 * 60 + 5
+    assert host.sample().pruned == 1
+
+
+def test_the_pass_of_every_brick_samples_the_host(world):
+    assert world.debussy.sweep()["host"].at != ""
+    assert world.debussy.sweep()["host"].at == ""  # the same slot of the world's clock
+
+
+# ------------------------------------------------------------------------------------------------------------------ the history
+
+
+def test_the_history_gathers_the_samples_in_buckets_and_marks_a_silence():
+    clock = Clock()
+    host = host_on(clock)[0]
+    for m in (0, 5, 10, 25):  # nothing recorded at 15 and 20: Debussy was stopped
+        clock.minutes = m
+        host.sample()
+    h = host.history("24h")
+    assert (h.period, h.step, h.start, h.end, h.since) == ("24h", 300, at(25 - 24 * 60), at(25), at(0))
+    assert [(p.at, p.gap) for p in h.points] == [(at(0), False), (at(5), False), (at(10), False), (at(25), True)]
+    assert h.points[0].model_dump() == {"at": at(0), "cpu": 25.0, "mem": 75.0, "swap": 25.0, "disk": 90.0, "gap": False}
+
+
+def test_a_bucket_is_the_mean_of_its_samples_and_none_where_nothing_was_read():
+    rs = [Reading(at=at(0), cores=4, load=1.0), Reading(at=at(10), cores=4, load=3.0), Reading(at=at(70), cores=4)]
+    points = history(rs, "30d", T0 + timedelta(hours=2))
+    assert [(p.at, p.cpu, p.mem) for p in points] == [(at(0), 50.0, None), (at(60), None, None)]
+
+
+def test_the_history_keeps_only_its_period():
+    rs = [Reading(at=at(-8 * 24 * 60), cores=4, load=1.0), Reading(at=at(-60), cores=4, load=1.0)]
+    assert [p.at for p in history(rs, "7d", T0)] == [at(-60)]
+    assert [p.at for p in history(rs, "30d", T0)] == [at(-8 * 24 * 60), at(-60)]
+
+
+def test_an_empty_history_says_since_nothing():
+    h = host_on(Clock())[0].history("30d")
+    assert (h.step, h.since, h.points) == (3600, None, [])
+
+
+def test_an_unknown_period_is_invalid():
+    with pytest.raises(DomainError) as e:
+        host_on(Clock())[0].history("1y")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "PERIOD")
+
+
+# ------------------------------------------------------------------------------------------------------------------ the probe
+
+
+def proc(
+    root: Path, *, pressure: str | None = "some avg10=0.00 avg60=12.50 avg300=3.00 total=1\nfull avg10=0 avg60=0 avg300=0 total=0\n"
+) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "loadavg").write_text("3.20 2.10 1.00 2/900 12345\n")
+    (root / "meminfo").write_text(
+        "MemTotal:       16384000 kB\nMemFree:         1000 kB\nMemAvailable:    4096000 kB\nSwapTotal:       2048000 kB\nSwapFree:        1024000 kB\nHugePages_Total:       0\n"
+    )
+    if pressure is not None:
+        (root / "pressure").mkdir(exist_ok=True)
+        (root / "pressure" / "cpu").write_text(pressure)
+    return root
+
+
+def test_the_probe_reads_proc_and_the_disk_of_the_state(tmp_path):
+    r = read(tmp_path / "state" / "not-yet", at(0), proc=proc(tmp_path / "proc"))  # a state not made yet: the disk above it
+    assert (r.at, r.load, r.cpu_wait) == (at(0), 3.2, 12.5)
+    assert (r.mem_total, r.mem_available) == (16384000 * 1024, 4096000 * 1024)
+    assert (r.swap_total, r.swap_used) == (2048000 * 1024, 1024000 * 1024)
+    assert r.disk_used is not None and r.disk_free is not None and r.cores >= 1
+
+
+def test_without_proc_the_probe_reads_what_the_kernel_says_and_leaves_the_rest_out(tmp_path):
+    r = read(tmp_path, at(0), proc=tmp_path / "no-proc")
+    assert r.load is not None  # os.getloadavg(), as on macOS
+    assert (r.cpu_wait, r.mem_total, r.mem_available, r.swap_total, r.swap_used) == (None,) * 5
+
+
+def test_a_pressure_line_without_avg60_or_without_some_is_no_pressure(tmp_path):
+    assert read(tmp_path, at(0), proc=proc(tmp_path / "a", pressure="some avg10=1.0\n")).cpu_wait is None
+    assert read(tmp_path, at(0), proc=proc(tmp_path / "b", pressure="full avg60=1.0\n")).cpu_wait is None
+
+
+def test_wire_reads_this_machine_and_the_disk_of_the_runtime(tmp_path):
+    host = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path))
+    v = host.now()
+    assert v.cores >= 1 and "disk" in {m.key for m in v.measures}
+
+
+def test_a_load_or_a_disk_that_cannot_be_read_is_left_out(tmp_path, monkeypatch):
+    (tmp_path / "loadavg").write_text("not-a-number\n")
+    (tmp_path / "meminfo").write_text("MemTotal: unknown\n")
+
+    def no_disk(_):
+        raise OSError("no disk")
+
+    monkeypatch.setattr("shutil.disk_usage", no_disk)
+    r = read(tmp_path, at(0), proc=tmp_path)
+    assert (r.load, r.mem_total, r.disk_used, r.disk_free) == (None, None, None, None)
+    assert (read(Path("relative/nowhere"), at(0), proc=tmp_path).disk_used) is None  # no folder of it exists, not even above
+
+
+def test_two_passes_in_the_same_slot_record_it_once():
+    clock = Clock()
+    host = host_on(clock)[0]
+    probe = host._probe
+
+    def racing(when: str) -> Reading:  # another pass records the slot while this one reads the machine
+        host._probe = probe
+        assert host.sample().at == when
+        return probe(when)
+
+    host._probe = racing
+    assert host.sample().at == ""
+    assert len(host.history("24h").points) == 1

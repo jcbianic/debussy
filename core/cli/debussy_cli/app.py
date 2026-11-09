@@ -8,6 +8,7 @@
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
     debussy board …       the Board brick (board.py)
     debussy card …        the Card brick (card.py)
+    debussy host …        the Host brick: the machine now, and its history (host.py)
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
 Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state)."""
@@ -17,12 +18,12 @@ from __future__ import annotations
 import typer
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy_cli import board, card, checkout, instance, session, start, wiring
+from debussy_cli import board, card, checkout, host, instance, session, start, wiring
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
     name="debussy",
-    help="debussy: start, stop, update, test; a noun per brick (session, board, card); the instance.",
+    help="debussy: start, stop, update, test; a noun per brick (session, board, card, host); the instance.",
     no_args_is_help=True,
     add_completion=False,
     context_settings={"help_option_names": ["-h", "--help"]},
@@ -34,6 +35,7 @@ app.command()(checkout.test)
 app.add_typer(session.app, name="session")
 app.add_typer(board.app, name="board")
 app.add_typer(card.app, name="card")
+app.add_typer(host.app, name="host")
 app.add_typer(instance.app, name="instance")
 
 
