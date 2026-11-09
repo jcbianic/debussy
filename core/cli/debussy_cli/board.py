@@ -51,6 +51,8 @@ def state_line(s: StateView) -> str:
     line = f"  {'*' if s.start else ' '} {s.id:<16} {s.label}"
     if s.sources is not None:
         line += f"  ← {', '.join(s.sources) or 'nowhere'}"
+    if s.when:
+        line += f"  if {s.when}"
     return line
 
 
@@ -63,6 +65,12 @@ def board_text(b: BoardView) -> str:
         lines += [f"column {c.id} « {c.label} »: {', '.join(c.states)}" for c in b.columns]
     if b.artifacts:
         lines.append("artifacts: " + ", ".join(a.id for a in b.artifacts))
+    for x in b.decisions:
+        options = ", ".join(o.id + (" (green)" if o.green else "") + (" (note)" if o.note else "") for o in x.options)
+        on = f" on {', '.join(x.on)}" if x.on else ""
+        lines.append(f"decision {x.id} « {x.label} »{on}" + (" (the Director only)" if x.by else "") + f": {options}")
+    if b.orchestrator:
+        lines.append("orchestrator: each card is given one" + (f" ({b.orchestrator.model})" if b.orchestrator.model else ""))
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
     return "\n".join(lines)
 
