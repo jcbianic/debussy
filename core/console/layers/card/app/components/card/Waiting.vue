@@ -4,9 +4,9 @@
 // « Répondre »). The answer names the line it answers (`reply`: its kind, its place, its text) and the ticket goes when it is
 // written. One the Director may not answer says who does. The card computes what waits and who may answer; this draws it and says
 // what was written. Not a questionnaire's questions (CardQuestionnaire): those are settled by a reply of the core's, an avis.
-import type { CardReply, CardWaiting } from "../../utils/cards";
+import type { CardReply, CardWaitingLine } from "../../utils/cards";
 
-defineProps<{ lines: readonly CardWaiting[]; now: number; busy: boolean; failure: string }>();
+defineProps<{ lines: readonly CardWaitingLine[]; now: number; busy: boolean; failure: string }>();
 const emit = defineEmits<{ reply: [reply: CardReply] }>();
 const texts = ref<Record<number, string>>({});
 const written = (place: number) => (texts.value[place] ?? "").trim();

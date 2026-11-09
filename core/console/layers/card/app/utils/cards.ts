@@ -39,7 +39,7 @@ export const CARDS_LIST = "/observability/cards";
 export type CardAwaited = Schemas["AwaitedView"];
 /** A line of the card's journal that waits for its answer (its type says which kind answers which), and the kinds the Director may
  *  answer it with. Not a questionnaire's question: that one is `CardQuestion`, settled by `card answer`. */
-export type CardWaiting = Schemas["AwaitedLine"];
+export type CardWaitingLine = Schemas["WaitingLine"];
 /** What the Director writes to answer a waiting line: the kind of his answer, the line it answers (its place), what it says. */
 export type CardReply = { kind: string; to: number; text: string };
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */

@@ -1,6 +1,6 @@
 // The shapes a card's presenters are tested with: a card on the board « self » at « À valider », its framing (two versions, the first
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
-import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf, CardWaiting } from "../app/utils/cards.ts";
+import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf, CardWaitingLine } from "../app/utils/cards.ts";
 
 const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", comments: [], ...more });
 
@@ -35,11 +35,11 @@ export const AWAITED: CardAwaited = {
   options: [{ id: "ok", label: "Validé", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }],
 };
 /** A line of its journal that waits for an answer the Director may write (a second, that a session answers, is `ADVICE`). */
-export const WAITING: CardWaiting = {
+export const WAITING: CardWaitingLine = {
   id: 14, kind: "question", label: "Question au Directeur", text: "Une page ou deux ?\n\nLe **tri** change selon le choix.", at: "2026-11-09T10:05:00Z", actor: "id-1", actor_name: "card-42",
   by: "director", answerable: [{ id: "answer", label: "Réponse du Directeur", by: "director", answers: "question" }],
 };
-export const ADVICE: CardWaiting = { ...WAITING, id: 16, label: "Avis demandé", text: "Quel tri ?", by: "session", answerable: [] };
+export const ADVICE: CardWaitingLine = { ...WAITING, id: 16, label: "Avis demandé", text: "Quel tri ?", by: "session", answerable: [] };
 export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", requester: "director", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "" },
   activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, orchestrator: "id-1", orchestrator_name: "card-42", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 },
