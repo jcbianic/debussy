@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // Orchestrator: a card, in its board (it is created and seen there; the board's entry stays the sidebar's current page). Under its
 // header, its dashboard: what is asked, its course on its board's states, its tabs by category (its types of artifact, then its
-// journal), the decisions it awaits at its foot; in the rail, its facts, its state, its orchestrator, its sessions and a way to
-// archive it (or to unarchive it). A card that is not this board's is led to its page. It alone reads and acts (useCardPage); the
-// components present.
+// journal), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, its facts, its state, its
+// orchestrator, its sessions and a way to archive it (or to unarchive it). A card that is not this board's is led to its page. It
+// alone reads and acts (useCardPage); the components present.
 definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, commenting, comment, telling, message, tell, writing, line, write, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline } = page;
+const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, tell, writing, line, write, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -37,9 +37,9 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     <CardDashboard
       v-model:who="who" :detail="data" :timeline="timeline" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
       :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value"
-      :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value" :links="links.states.value" :links-busy="links.busy.value"
+      :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value" :replying="replying.busy.value" :reply-failure="replying.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       :changes="diff.files.value" :changes-busy="diff.busy.value" :changes-failure="diff.failure.value"
-      @tab="setTab" @focus="setFocus" @decide="decide" @answer="answer" @comment="comment" @older="older" @links="links.read"
+      @tab="setTab" @focus="setFocus" @decide="decide" @answer="answer" @reply="reply" @comment="comment" @older="older" @links="links.read"
     />
     <template #rail>
       <CardRail

@@ -420,7 +420,8 @@ class Turns:
 
 def activity(*, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0) -> Activity:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
-    Director alone takes) and `failed` (its orchestrator failed or was lost), in the order its board says; `running` when one of its
+    Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
+    order its board says; `running` when one of its
     sessions or of their trees is in a run (`active`); `queued` when a soft gate holds its orchestrator, or when its board is full and it waits its turn (`turn`, its place in the queue); `unstarted` when its type
     gives it an orchestrator it does not have; `idle` when its orchestrator rests; `manual` when its type gives it none.
     `orchestrator` is its orchestrator's status, empty when it has none."""
@@ -513,7 +514,7 @@ def commands_on_board(board: str) -> str:
         "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas) ; changer son type, tant que son état est sur le "
         "chemin du nouveau : `debussy card type --id N --to <type>` ; une carte égarée (hors du chemin de son type) est à part sur le board : "
         "replace-la ; écrire au journal d'une carte, d'un genre que son "
-        'type déclare : `debussy card write --id N --kind <genre> "…"` ; lire les issues d\'un groupe du board : '
+        'type déclare : `debussy card write --id N --kind <genre> [--to <n>] "…"` ; lire les issues d\'un groupe du board : '
         f"`debussy card issues --board {board} --group <groupe>`, et armer une carte d'une issue : "
         f"`debussy card arm --board {board} --group <groupe> --issue N`."
     )

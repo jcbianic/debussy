@@ -1,6 +1,7 @@
-// An open card: its read (read again and again) and its acts (change its state or its type, archive it, unarchive it, decide, answer a question, comment a capture,
-// write to its journal, tell its orchestrator). The detail page speaks to the gateway only through here.
-import type { CardAnswer, CardChoice, CardComment } from "../utils/cards";
+// An open card: its read (read again and again) and its acts (change its state or its type, archive it, unarchive it, decide,
+// answer a question of a questionnaire, answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
+// The detail page speaks to the gateway only through here.
+import type { CardAnswer, CardChoice, CardComment, CardReply } from "../utils/cards";
 import { emptyCardWrite } from "../utils/cards";
 
 export function useCard(id: Ref<string>) {
@@ -23,6 +24,9 @@ export function useCard(id: Ref<string>) {
   const answer = (a: CardAnswer) => answering.run(async () => { await api.answer(id.value, a); await refresh(); });
   const commenting = useAct();
   const comment = (c: CardComment) => commenting.run(async () => { await api.comment(id.value, c); await refresh(); });
+  const replying = useAct();
+  /** The line it answers is named by its place; once written, it no longer waits. */
+  const reply = (r: CardReply) => replying.run(async () => { await api.write(id.value, r); await refresh(); });
   const telling = useAct();
   const message = ref("");
   const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
@@ -36,5 +40,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, commenting, comment, telling, message, tell, writing, line, write };
+  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, tell, writing, line, write };
 }
