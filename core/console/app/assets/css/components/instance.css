@@ -102,8 +102,8 @@
 /* The Raccourcis page (ADR 0031): a section per kind of command, a row each: what it is, the keys that act, the instance's field, its two
    gestures (none, its own). */
 .shortcuts { display: grid; gap: 24px; }
-.shortcuts__title { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--sk-ink2); text-transform: uppercase; letter-spacing: .04em; }
-.shortcuts__list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.shortcuts__title { margin: 0 0 8px; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
+.shortcuts__list { margin: 0; padding: 0; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .shortcuts__row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(140px, 1fr) auto; align-items: center; gap: 12px; padding: 8px 12px; }
 .shortcuts__row + .shortcuts__row { border-top: 1px solid var(--sk-line); }
 .shortcuts__what { display: flex; align-items: center; gap: 8px; min-width: 0; }
