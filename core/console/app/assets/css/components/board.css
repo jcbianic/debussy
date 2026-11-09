@@ -27,6 +27,7 @@
 .board-lane__empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
 .board-card { display: flex; flex-direction: column; gap: 8px; padding: 9px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 13.5px; cursor: grab; }
 .board-card:active { cursor: grabbing; }
+.board-card__awaits { margin: 0; color: var(--sk-ink); font-size: 12px; font-weight: 600; }
 .board-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--sk-ink2); font-size: 12px; }
 .board-move { max-width: 150px; padding: 2px 4px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 12px; }
 .board-strays { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; max-width: 520px; }

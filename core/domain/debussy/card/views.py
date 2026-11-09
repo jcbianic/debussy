@@ -150,10 +150,12 @@ class CardListing(View):
 
 
 class PlacedCard(View):
-    """A card on its board, and each other state of the board with why the board refuses it now (empty: the card may enter it)."""
+    """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), and the
+    decisions it awaits (what the Director sees on the board without opening the card)."""
 
     card: CardView
     moves: list[MoveView]
+    awaited: list[DecisionView] = []
 
 
 class CardLane(View):

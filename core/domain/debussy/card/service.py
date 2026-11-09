@@ -230,14 +230,21 @@ class Cards:
 
     def on_board(self, board: str) -> CardsOnBoard:
         """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
-        and why its board refuses the others (`Boards.moves`, asked for each card on what its journal holds); those at a state the board does not declare are
+        and why its board refuses the others (`Boards.moves`, asked for each card on what its journal holds) and the decisions it awaits
+        (`Boards.awaited`); those at a state the board does not declare are
         `strays`. Its board is read from the ledger alone (`Boards.view`): the console polls it."""
         b = self._boards.view(board)  # the ledger's: what the board's page polls reads no file
         with self._lock:
             found = self._store.listed(board=b.id, limit=500)
             total = self._store.counted(board=b.id)
             weighed = self._store.weighed(c.id for c in found)
-        placed = {c.id: PlacedCard(card=CardView.of(c), moves=self._boards.moves(b.id, self._facts(c, weighed[c.id]))) for c in found}
+        facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
+        placed = {
+            c.id: PlacedCard(
+                card=CardView.of(c), moves=self._boards.moves(b.id, facts[c.id]), awaited=self._boards.awaited(b.id, facts[c.id])
+            )
+            for c in found
+        }
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
             at.setdefault(c.state, []).append(placed[c.id])

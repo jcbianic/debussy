@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The board in columns, as the brick gives them: each column carries its states, each state its cards, each card its moves, judged by its
-// board. A card is moved by dragging it onto another state, or through its « déplacer vers » menu; a state the board refuses it is greyed
+// board, and what it awaits (the decisions its board names). A card is moved by dragging it onto another state, or through its « déplacer vers » menu; a state the board refuses it is greyed
 // out in the menu, and does not take it when it is dragged there: it says why. The cards whose state is not the board's are apart.
 import type { BoardColumn, BoardPlaced } from "../../utils/boards";
 
@@ -37,6 +37,7 @@ function pick(e: Event, p: BoardPlaced) {
         <p v-if="refusal(lane.state)" class="board-lane__refused" data-test="board-lane-refused">{{ refusal(lane.state) }}</p>
         <article v-for="p in lane.cards" :key="p.card.id" class="board-card" draggable="true" data-test="board-card" @dragstart="drag($event, p)" @dragend="dragged = null">
           <NuxtLink :to="boardCardPath(p.card.board, p.card.id)" class="board-link">{{ p.card.title }}</NuxtLink>
+          <p v-if="p.awaited.length" class="board-card__awaits" data-test="board-card-awaits">{{ boardAwaitedText(p) }}</p>
           <div class="board-card__foot">
             <span class="num">n° {{ p.card.id }}</span>
             <select class="board-move" :disabled="busy || !boardCanMove(p)" :aria-label="`Déplacer la carte ${p.card.id}`" data-test="board-move" @change="pick($event, p)">
