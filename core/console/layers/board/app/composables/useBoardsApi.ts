@@ -2,7 +2,7 @@
 // through the card's routes (/cards): the layer imports nothing from the Card layer. Only the brick's other composables call
 // it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardCards, BoardDetail, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
+import type { BoardCards, BoardClone, BoardDetail, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -16,6 +16,10 @@ export const useBoardsApi = () => ({
   edit: (id: string, text: string) => $fetch<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
   /** A message to the board's master, started by the first. */
   tell: (id: string, text: string) => $fetch<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text } }),
+  /** The path of the board's clone on this machine, absolute; empty: Debussy's, in the instance's runtime. */
+  designate: (id: string, path: string) => $fetch<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path } }),
+  /** The board's clone made where it belongs, if it is not there (`git clone` of its repository). */
+  clone: (id: string) => $fetch<BoardClone>(`${at(id)}/clone`, { method: "POST" }),
   /** The board's cards in its columns, each with the states it may go to. */
   cards: (id: string) => $fetch<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
   /** A card put on the board: it is born in its first state. */

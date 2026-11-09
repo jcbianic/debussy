@@ -658,9 +658,12 @@ test("asking for a board starts its author session in the instance's repository,
   await page.fill("[data-test=new-board-id]", "flux");
   await page.fill("[data-test=new-board-name]", "Le flux");
   await page.fill("[data-test=new-board-brief]", "Trois états : à faire, en cours, fait.");
+  await page.getByText("Dépôt et clone").click();
+  await page.fill("[data-test=new-board-repository]", "acme/flux");
   await page.click("button:has-text('Demander')");
   await page.waitForURL("**/sessions/author-flux");
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
+  await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: the author writes it
   await page.goto(`${BASE}/instance/boards`);
   assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— la session\s+author-flux\s+écrit son fichier/);
 });
@@ -740,6 +743,21 @@ test("the board's master is started by a first message from the rail of its conf
   await page.locator("[data-test=board-master] a").click();
   await page.waitForURL("**/sessions/master-flux");
   await said("Où en est le flux ?").first().waitFor();
+});
+
+test("a board's repository is the instance's Product by default, and a path is designated for its clone", async () => {
+  await page.goto(`${BASE}/instance/boards/flux`);
+  assert.match(await page.locator("[data-test=board-repository]").innerText(), /acme\/demo \(le Product de l'instance\)/);
+  assert.equal(await page.locator("[data-test=board-clone]").innerText(), "celui de Debussy, dans le runtime de l'instance — pas encore cloné");
+  await page.locator("[data-test=board-clone-make]").waitFor();
+  await page.fill("[data-test=board-clone-path]", join(tmp, "clones", "flux"));
+  await page.click("[data-test=board-clone-designate]");
+  await page.locator("[data-test=board-clone]", { hasText: "chemin désigné — pas encore cloné" }).waitFor();
+  assert.match(await page.locator("[data-test=board-repository]").innerText(), new RegExp(join(tmp, "clones", "flux")));
+  await page.fill("[data-test=board-clone-path]", "relatif");
+  await page.click("[data-test=board-clone-designate]");
+  await page.locator("[data-test=board-clone-error]", { hasText: "absolu" }).waitFor();
+  expected(422);
 });
 
 test("an unknown board says so, on its cards and on its configuration", async () => {

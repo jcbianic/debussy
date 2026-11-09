@@ -84,7 +84,15 @@ def test_a_full_board_is_read_whole():
 def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
     assert d.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
-    assert d.master == m.Master() and d.artifacts == ()
+    assert d.master == m.Master() and d.artifacts == () and d.repository == ""
+
+
+def test_a_board_may_name_its_repository():
+    assert m.parse('[board]\nname = "B"\nrepository = "acme/site.v2"\n[[states]]\nid = "a"\n').repository == "acme/site.v2"
+    assert m.checked_repository(" acme/site ") == "acme/site" and m.checked_repository("") == ""
+    with pytest.raises(DomainError) as e:
+        m.checked_repository("acme")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "REPOSITORY")
 
 
 def test_the_starter_is_a_valid_board_with_its_name():
@@ -118,6 +126,7 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ('master = "x"\n' + minimal(), "master : une table est attendue"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('swimlanes = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "swimlanes : clé inconnue"),
+        ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
     ],
 )
 def test_a_mistake_is_refused_with_its_place(text, where):

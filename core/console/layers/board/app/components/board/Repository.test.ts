@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { nextTick } from "vue";
+import { mount } from "../../../../../test/mount.ts";
+import type { BoardClone, BoardView } from "../../utils/boards.ts";
+import Repository from "./Repository.vue";
+
+const board = (repository: string, product: boolean): BoardView => ({
+  id: "b", name: "B", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
+  states: [{ id: "todo", label: "todo", start: true, sources: null }], columns: [], artifacts: [], master: { model: "", instructions: "" },
+  repository, product,
+});
+const clone = (path: string, present = false, designated = false): BoardClone => ({ path, present, designated });
+const props = (more = {}) => ({ board: board("acme/p", true), clone: clone("/r/clones/b"), busy: false, failure: "", path: "", ...more });
+
+test("the repository and the clone are said in words, and a clone not made yet can be made", async () => {
+  const { find, emitted } = await mount(Repository, props());
+  assert.match(find("[data-test=board-repository]")!.textContent!, /acme\/p \(le Product de l'instance\)/);
+  assert.equal(find("[data-test=board-clone]")!.textContent, "celui de Debussy, dans le runtime de l'instance — pas encore cloné");
+  (find("[data-test=board-clone-make]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.clone, [[]]);
+});
+
+test("no way to clone what is there, nowhere, or with no repository", async () => {
+  const { find, set } = await mount(Repository, props({ clone: clone("/r/clones/b", true) }));
+  assert.equal(find("[data-test=board-clone-make]"), null);
+  await set({ clone: clone("") });
+  assert.equal(find("[data-test=board-clone-make]"), null);
+  await set({ clone: clone("/r/clones/b"), board: board("", false) });
+  assert.equal(find("[data-test=board-clone-make]"), null);
+});
+
+test("a path is designated through the page's model, and a refusal is shown", async () => {
+  const paths: unknown[] = [];
+  const { find, emitted } = await mount(Repository, props({ failure: "le chemin d'un clone est absolu", "onUpdate:path": (p: unknown) => paths.push(p) }));
+  const input = find("[data-test=board-clone-path]") as HTMLInputElement;
+  input.value = "/srv/b";
+  input.dispatchEvent(new Event("input"));
+  await nextTick();
+  assert.deepEqual(paths, ["/srv/b"]);
+  find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.designate, [[]]);
+  assert.match(find("[data-test=board-clone-error]")!.textContent!, /absolu/);
+});

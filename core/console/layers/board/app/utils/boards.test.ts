@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardDetail, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardCanMove, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  artifacts: [], master: { model: "", instructions: "" },
+  artifacts: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true,
 };
 
 test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
-  assert.deepEqual(emptyNewBoard(), { id: "", name: "", brief: "" });
+  assert.deepEqual(emptyNewBoard(), { id: "", name: "", brief: "", repository: "", clone: "" });
   assert.equal(canCreateBoard(emptyNewBoard()), false);
   assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "  " }), false);
   assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "Mon Board" }), true);
@@ -19,7 +19,8 @@ test("a new-board form starts empty, and an id is all it needs: its form is the 
 });
 
 test("the request is the form, trimmed", () => {
-  assert.deepEqual(toBoardRequest({ id: " b ", name: " B ", brief: " trois états\n" }), { id: "b", name: "B", brief: "trois états" });
+  assert.deepEqual(toBoardRequest({ id: " b ", name: " B ", brief: " trois états\n", repository: " acme/b ", clone: " /srv/b " }),
+    { id: "b", name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
 });
 
 test("a card's moves are drawn as the brick judged them: a refused one is marked and says why", () => {
@@ -39,7 +40,8 @@ test("whence a state is entered, and the file beside the definition, in words", 
 });
 
 test("the draft is the file's text, or the active definition when there is no file", () => {
-  const d = (status: "same" | "missing"): BoardDetail => ({ board: BOARD, definition: "ACTIVE", file: { path: "", status, problem: "", text: status === "same" ? "FILE" : "" }, master: null, sessions: [] });
+  const d = (status: "same" | "missing"): BoardDetail => ({ board: BOARD, definition: "ACTIVE", file: { path: "", status, problem: "", text: status === "same" ? "FILE" : "" },
+    clone: { path: "", designated: false, present: false }, master: null, sessions: [] });
   assert.equal(boardDraft(d("same")), "FILE");
   assert.equal(boardDraft(d("missing")), "ACTIVE");
 });
@@ -51,4 +53,13 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux" }]);
   assert.deepEqual(boardNavItems([]), []);
   assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "" });
+});
+
+test("a board's repository and its clone, in words", () => {
+  assert.equal(boardRepositoryText({ ...BOARD, repository: "acme/p", product: true }), "acme/p (le Product de l'instance)");
+  assert.equal(boardRepositoryText({ ...BOARD, repository: "acme/site", product: false }), "acme/site");
+  assert.match(boardRepositoryText({ ...BOARD, repository: "", product: false }), /^aucun/);
+  assert.equal(boardCloneText({ path: "/srv/b", designated: true, present: false }), "chemin désigné — pas encore cloné");
+  assert.equal(boardCloneText({ path: "/r/clones/b", designated: false, present: true }), "celui de Debussy, dans le runtime de l'instance — cloné");
+  assert.equal(boardCloneText({ path: "", designated: false, present: false }), "nulle part : désignez un chemin");
 });

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // Orchestrator: a board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit; in the
-// rail, its facts, its states and their rules, and the sessions that configure it: its master, spoken to from here, and its author. It
-// alone reads and acts; the components present.
+// rail, its facts, its states and their rules, the sessions that configure it (its master, spoken to from here, and its author), its
+// repository and its clone. It alone reads and acts; the components present.
 definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
-const { data, error, draft, dirty, message, editing, telling } = c;
+const { data, error, draft, dirty, message, editing, telling, path, cloning } = c;
 await c.ready;
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration · Debussy`) });
 </script>
@@ -28,6 +28,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
     <BoardDefinition v-model="draft" :file="data.file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" @save="c.save" @reset="c.reset" />
     <template #rail>
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="c.tell" />
+      <BoardRepository v-model:path="path" :board="data.board" :clone="data.clone" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" @clone="c.clone" />
     </template>
   </AppPage>
   <AppPage v-else>
