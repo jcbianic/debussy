@@ -41,7 +41,9 @@ de la console. Il se tient au-dessus de Session, qu'il lit pour savoir si une se
 `Accounts.code` lui passe le code et rend le compte une fois Claude Code connecté. La connexion en cours vit dans le processus qui l'a
 lancée : la passerelle pour la console, la commande pour un terminal. Un code vide suffit quand la connexion s'est finie d'elle-même ;
 un code refusé la termine, une nouvelle connexion remplace celle en cours. Sans terminal, `debussy account login` est invalide (2) :
-se connecter demande une personne.
+se connecter demande une personne. *Amendé* (2026-11-09) : Debussy ne connecte Claude Code qu'à un abonnement Claude (`claude auth
+login`, sans `--console`) ; le Directeur n'utilise pas la Console Anthropic, et le choix entre les deux n'était qu'une complication.
+Pour changer de compte, on se déconnecte puis on se connecte.
 
 **D4. Se connecter et se déconnecter sont des actes du Directeur.** Refusés à une session (`DIRECTOR_ONLY`) : un garde contre une
 erreur, pas une frontière (ADR 0018). Et pas de déconnexion tant qu'une session tourne (`RUNNING`) : son prochain tour échouerait.
@@ -74,6 +76,17 @@ est passée) : une courbe ne les relie pas. Avec une table, le compte est une br
 le compte lui-même (ni jeton, ni cache de qui est connecté), D2 est remplacé. Servi par `debussy account quota-history`,
 `/account/quota/history` et l'onglet Quota de la page Observabilité, où mène la carte du quota de l'en-tête.
 
+**D9. Le compte attendu de l'instance : un avertissement, pas une porte** (amendement, 2026-11-09). Debussy tourne sous un seul
+compte, celui de Claude Code ; mais une instance peut dire sous lequel ses sessions doivent tourner : son email, choisi par le
+Directeur (la page Compte, `debussy account expect --email E | --none`, `PUT /account/expected`), gardé dans le ledger de l'instance
+(la table `account`, une ligne), local à la machine et jamais dans `debussy.toml`, qui se partage. La même ligne garde le dernier
+compte vu, l'email que Claude Code donnait et quand, noté à chaque lecture du compte. D1 s'en trouve amendé, sans cache pour autant :
+la page Compte demande toujours à Claude Code qui est connecté, le dernier compte vu ne sert qu'à comparer entre deux lectures. Quand
+ils diffèrent (l'email lu sans sa casse ; déconnecté n'est pas un autre compte), la page Compte et la carte du quota dans l'en-tête
+l'avertissent : les sessions consomment le quota d'un autre compte. Rien n'est refusé, les sessions tournent. Pour que l'en-tête le
+voie sans lire le compte à chaque tic (D5), la lecture du quota redemande à Claude Code qui est connecté au plus une fois par 30 min,
+et seulement quand un compte est attendu : un changement de compte fait dans un terminal se voit au plus 30 min plus tard.
+
 ## Ce qui reste hors de cet ADR
 
 - **Agir sur le quota** (retenir les sessions quand une fenêtre approche de sa limite, comme les portes de la V4) : le quota est
@@ -82,4 +95,4 @@ le compte lui-même (ni jeton, ni cache de qui est connecté), D2 est remplacé.
   montrait) : l'historique le laisse voir, aucune règle ne le calcule encore.
 - **Un compte par instance** (un `CLAUDE_CONFIG_DIR` dans l'état de l'instance, pour que deux instances d'une même machine tournent
   sous deux comptes) : il changerait D1, et demanderait que le runner des sessions le reçoive aussi.
-- **Un « compte attendu »** (refuser de lancer une session sous un autre compte) : la V4 l'annonçait sans le vérifier.
+- **Refuser une session sous un autre compte que celui attendu** : D9 avertit, ne refuse pas ; la V4 l'annonçait sans le vérifier.

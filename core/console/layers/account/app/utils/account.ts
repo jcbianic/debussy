@@ -7,25 +7,28 @@ import { ago, dayTime, shortTime } from "../../../../app/utils/format.ts";
 
 /** The Claude Code account the sessions run under; `login`: a login under way, waiting for its code. */
 export type Account = Schemas["Account"];
-/** A login under way: the address where the person signs in, and how (a Claude subscription, or the Anthropic Console). */
+/** A login under way: the address where the person signs in. */
 export type AccountLogin = Schemas["Login"];
-export type AccountMethod = AccountLogin["method"];
-
-/** The two ways to log Claude Code in, in the order they are offered. */
-export const ACCOUNT_METHODS: readonly { id: AccountMethod; label: string; hint: string }[] = [
-  { id: "claudeai", label: "Abonnement Claude", hint: "Pro, Max, Team… : les sessions consomment le quota de l'abonnement" },
-  { id: "console", label: "Console Anthropic", hint: "Facturée à l'usage de l'API" },
-];
+/** The account the instance expects, against the one Claude Code was last seen logged in to (`differs`: another one). */
+export type AccountExpected = Schemas["Expected"];
 
 const PLANS: Record<string, string> = { pro: "Claude Pro", max: "Claude Max", team: "Claude Team", enterprise: "Claude Enterprise" };
 const PROVIDERS: Record<string, string> = { firstParty: "Anthropic", bedrock: "Amazon Bedrock", vertex: "Google Vertex AI", foundry: "Microsoft Foundry" };
 
 export interface Fact { label: string; value: string; mono?: boolean }
 
-/** What the account says in one pill: logged in (as whom), or not, which stops the sessions. */
+/** What the account says in one pill: logged in (as whom), or not, which stops the sessions; to another account than the one the
+ * instance expects, a warning. */
 export function accountVerdict(a: Account): { tone: Tone; text: string } {
   if (!a.logged_in) return { tone: "bad", text: "Non connecté" };
+  if (a.expected.differs) return { tone: "warn", text: `Connecté : ${a.email}, attendu : ${a.expected.email}` };
   return { tone: "ok", text: a.email ? `Connecté : ${a.email}` : "Connecté" };
+}
+
+/** The warning, in words, when Claude Code is logged in to another account than the one the instance expects; "" when it is not. */
+export function accountExpectedSaid(e: AccountExpected): string {
+  if (!e.differs) return "";
+  return `Claude Code est connecté à ${e.seen}, mais cette instance attend ${e.email} : les sessions consomment le quota de ${e.seen}.`;
 }
 
 /** The facts of a logged-in account, in the order they are read; what Claude Code does not say is left out. */
