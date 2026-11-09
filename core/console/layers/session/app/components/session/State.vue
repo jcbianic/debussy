@@ -11,7 +11,7 @@ const spent = computed(() => [{ label: "24 h", value: usd(props.summary.spent_da
 </script>
 
 <template>
-  <BaseFold title="État des sessions" :count="count">
+  <BaseFold title="État des sessions" icon="i-lucide-activity" :count="count">
     <ul v-if="present.length" class="sess-state" data-test="state">
       <li v-for="st in present" :key="st">
         <button type="button" :aria-pressed="status === st" @click="emit('filter', status === st ? 'all' : st)">
@@ -21,6 +21,6 @@ const spent = computed(() => [{ label: "24 h", value: usd(props.summary.spent_da
     </ul>
     <p v-else class="sess-state__none">Rien à compter pour l'instant.</p>
   </BaseFold>
-  <BaseFold title="Capacité"><SessionCapacity :capacity="capacity" /></BaseFold>
-  <BaseFold title="Coût des runs"><BaseTiles :tiles="spent" data-test="spent" /></BaseFold>
+  <BaseFold title="Capacité" icon="i-lucide-gauge"><SessionCapacity :capacity="capacity" /></BaseFold>
+  <BaseFold title="Coût des runs" icon="i-lucide-coins"><BaseTiles :tiles="spent" data-test="spent" /></BaseFold>
 </template>

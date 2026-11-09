@@ -158,7 +158,9 @@ _Avoid_: Kill, interrupt, close
 Taking a session out of the default lists and freeing its name. It is not an end: a tell on the session's id wakes it, with the
 same context and the same owner. A card is archived too, never deleted: it leaves the default lists and its board, keeps its journal,
 whose line says who archived it and why, and its state no longer changes; its number still answers, and its sessions stay its own.
-_Avoid_: Close, delete, remove
+**Unarchiving** a card brings it back: in the default lists and on its board, at the state it was archived at (a stray if its board
+no longer declares it), its state free to change again; a line of its journal says who brought it back and why. French: *désarchiver*.
+_Avoid_: Close, delete, remove; restore, reopen (for unarchiving)
 
 **Annotate**:
 Changing a session's title, by the Director, its owner or the session itself; it never wakes the session.
@@ -184,7 +186,7 @@ A piece of work that will be delivered, as the core holds it: what is asked (a t
 it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
 levels at most), and the sessions whose owner it is (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
-It is never destroyed: it is **archived**. French: *carte*.
+It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
 
 **Journal**:
@@ -202,11 +204,18 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 **Board**:
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
-are grouped in **columns**, the types of artifact its cards carry, and its **master**. A card sits on one board, fixed when it is
-created, and enters only a state its board admits. An instance is a collection
+are grouped in **columns**, the types of artifact its cards carry, and its **master**. A board has a **repository**, the one its
+cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
+one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
+
+**Clone**:
+A git copy of a board's repository on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a path
+of that machine, kept in the ledger, not in the board's file), or made by Debussy in the instance's runtime (`<runtime>/clones/<id>`).
+French: *clone*.
+_Avoid_: Checkout, workspace (a session's), worktree
 
 **Definition**:
 The text of a board's file, read whole and checked whole: a mistake is refused with its place. The ledger keeps the board's **active
@@ -226,8 +235,8 @@ disabled, with its reason.
 _Avoid_: Target, transition
 
 **Stray**:
-A card at a state its board does not declare (or at none), after its board was edited. It may always go back to the state a card is
-born in, whatever that state's `from`.
+A card at a state its board does not declare (or at none), after its board was edited. It may move to any state of its board,
+whatever that state's `from`; once there, the board's `from` holds again.
 
 **Column**:
 How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means

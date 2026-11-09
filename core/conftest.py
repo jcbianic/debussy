@@ -1,5 +1,6 @@
 import dataclasses
 import itertools
+import subprocess
 import sys
 import tempfile
 import threading
@@ -26,7 +27,8 @@ UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of t
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
-    Debussy's repository). `world.store` is the brick's store, for the tests that read the trail."""
+    Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`). `world.store` is
+    the brick's store, for the tests that read the trail."""
 
     def __init__(self, cap=4, folder=None):
         self.agent = FakeAgent()
@@ -47,10 +49,22 @@ class World:
             new_id=lambda: f"id-{next(ids):04d}",
         )
         self.folder = folder or Path(tempfile.mkdtemp()) / "boards"
-        self.boards = Boards(ledger, self.sessions, BoardFiles(self.folder), cwd=str(self.folder.parent), instance="Test", clock=clock)
+        self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
+        self.boards = Boards(
+            ledger,
+            self.sessions,
+            BoardFiles(self.folder),
+            cwd=str(self.folder.parent),
+            instance="Test",
+            product="acme/produit",
+            clones_at=self.folder.parent / "runtime" / "clones",
+            remote=lambda repo: str(self.remotes / repo),
+            clock=clock,
+        )
         self.cards = Cards(ledger, self.sessions, self.boards, clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
+        self.product_down = ""  # why the instance's Product does not answer ("" : it does)
         self.clock = clock
         self.instance = self.keeper(Settings(home=None, runtime=Path("/nonexistent/runtime")))  # Debussy runs bare: no instance
         self.debussy = Debussy(sessions=self.sessions, boards=self.boards, cards=self.cards, instance=self.instance)
@@ -58,7 +72,7 @@ class World:
     def keeper(self, settings):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
-        return instance.wire(s, self.sessions, tags=self._tags, clock=self.clock, running="0.0.0")  # updates counted from 0.0.0
+        return instance.wire(s, self.sessions, tags=self._tags, ls=lambda url: self.product_down, clock=self.clock, running="0.0.0")
 
     def _tags(self, url):
         if self.upstream_down:
@@ -68,6 +82,15 @@ class World:
     def debussy_for(self, settings):
         """`Debussy` on the world's bricks, for the instance `settings` define."""
         return Debussy(sessions=self.sessions, boards=self.boards, cards=self.cards, instance=self.keeper(settings))
+
+    def remote(self, repo):
+        """A repository `repo` (owner/name) the boards' clones are made from: a git repository with one commit, in `world.remotes`."""
+        path = self.remotes / repo
+        path.mkdir(parents=True)
+        git = ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+        subprocess.run([*git, "init", "-q"], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "un"], check=True)
+        return path
 
     def define(self, id, text):
         """The board `id` defined by `text`, as its author session would: its file written in the instance's folder, then the pass."""

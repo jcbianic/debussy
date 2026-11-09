@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from debussy.kernel.caller import key, shown
+from debussy.kernel.text import TITLE_MAX
 from debussy.kernel.views import View
 from debussy.session import model as d
 from debussy.session.model import Effort, Listed, Message, MessageState, RunStatus, SessionStatus
@@ -25,7 +26,7 @@ class Start(BaseModel):
     model: str = ""  # empty: the instance's default model
     effort: Effort = ""  # empty: Claude's own default
     role: str = ""  # free text until the Agent brick defines roles
-    title: str = ""  # what the session is for, in a few words, for a human
+    title: str = ""  # what the session is for, in a few words, for a human: one line, trimmed, `TITLE_MAX` at most (checked by `tell`)
     thread: str = ""
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
 
@@ -332,3 +333,10 @@ class Tree(View):
     messages: list[TreeMessage]
     links: list[TreeLink]
     partial: bool = False
+
+
+class SessionLimits(View):
+    """The most a caller may type where the console asks it, the rules' own numbers: a session's title (`kernel.text`). The gateway
+    serves them, so the console never copies them."""
+
+    title: int = TITLE_MAX

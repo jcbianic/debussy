@@ -2,11 +2,16 @@
 
 GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), how many match, those being created, and the
                                      files that are no board
-POST   /boards                       {id, name?, brief?}  a board asked for (201): its author session starts in the instance's
-                                     repository and writes its file; 404 NO_INSTANCE without an instance
-GET    /boards/{id}                  one board: its active definition, its file beside it, its master and the sessions it owns
+POST   /boards                       {id, name?, brief?, repository?, clone?}  a board asked for (201): its author session starts in
+                                     the instance's repository and writes its file; 404 NO_INSTANCE without an instance
+GET    /boards/{id}                  one board: its active definition, its clone, its master and the sessions it owns (no file:
+                                     the console polls it)
+GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
+                                     folder: the console reads it when it shows it, not on every tick
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one
+PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
+POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
 
 A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422
 for a state it does not declare)."""
@@ -18,7 +23,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
-from debussy.board import BoardDetail, BoardListing, BoardView, NewBoard
+from debussy.board import BoardDetail, BoardListing, BoardView, CloneView, Designate, FileView, NewBoard
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
@@ -43,6 +48,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def get_board(id: str) -> BoardDetail:
         return bricks().boards.get(id)
 
+    @r.get("/{id}/file", response_model=FileView)
+    def board_file(id: str) -> FileView:
+        return bricks().boards.file(id)
+
     @r.put("/{id}/definition", response_model=BoardView)
     def edit_board(id: str, body: Text) -> BoardView:
         return bricks().boards.edit(id, body.text, DIRECTOR)
@@ -50,5 +59,13 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Text) -> Told:
         return bricks().boards.tell(id, body.text, DIRECTOR)
+
+    @r.put("/{id}/clone", response_model=CloneView)
+    def designate_clone(id: str, body: Designate) -> CloneView:
+        return bricks().boards.designate(id, body.path, DIRECTOR)
+
+    @r.post("/{id}/clone", response_model=CloneView)
+    def make_clone(id: str) -> CloneView:
+        return bricks().boards.clone(id, DIRECTOR)
 
     return r

@@ -2,11 +2,12 @@ import time
 
 from fastapi.testclient import TestClient
 
+from debussy.board import BoardLimits
 from debussy.kernel.caller import Caller
 from debussy.kernel.instance import Instance, debussy_version
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
-from debussy.session import Start, Tell
+from debussy.session import SessionLimits, Start, Tell
 from debussy_gateway import openapi
 from debussy_gateway.app import create_app
 
@@ -41,6 +42,7 @@ def test_errors_map_to_http(world):
     assert c.get("/sessions/ghost").status_code == 404
     assert c.post("/sessions/ghost/messages", json={"text": "x"}).status_code == 404
     assert c.post("/sessions", json={"name": "Bad Name", "text": "x"}).status_code == 422
+    assert c.post("/sessions", json={"name": "a", "text": "x", "start": {"title": "a\nb"}}).status_code == 422
     world.paused = True
     assert c.post("/sessions", json={"name": "a", "text": "x"}).status_code == 409
     assert c.post("/sessions", json={"name": "a", "text": ""}).status_code == 422
@@ -58,18 +60,25 @@ def test_health(world):
     assert client(world).get("/health").json() == {"ok": True}
 
 
+def test_the_limits_are_the_bricks_own_and_hide_no_session(world):
+    c = client(world)
+    assert c.get("/limits").json() == {"session": {"title": SessionLimits().title}, "board": {"id": BoardLimits().id}}
+    c.post("/sessions", json={"name": "limits", "text": "x", "start": {"cwd": "/w"}})
+    assert c.get("/sessions/limits").json()["session"]["name"] == "limits"
+
+
 def test_the_listing_carries_id_owner_role_thread_and_archived_ones_on_demand(world):
     c = client(world)
-    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"thread": "fil-1", "role": "reviewer", "owner": "ticket:3"}})
+    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"thread": "fil-1", "role": "checker", "owner": "ticket:3"}})
     c.post("/sessions", json={"name": "beta", "text": "x"})
     c.post("/sessions/beta/archive", json={"reason": "fin"})
     s = c.get("/sessions").json()["sessions"]
     assert [x["name"] for x in s] == ["alpha"]
-    assert (s[0]["owner"], s[0]["requester"], s[0]["role"], s[0]["thread"]) == ("ticket:3", "director", "reviewer", "fil-1")
+    assert (s[0]["owner"], s[0]["requester"], s[0]["role"], s[0]["thread"]) == ("ticket:3", "director", "checker", "fil-1")
     assert s[0]["id"].startswith("id-")
     every = c.get("/sessions", params={"all": "true"}).json()["sessions"]
     assert {x["name"]: x["archived"] for x in every} == {"alpha": False, "beta": True}
-    for params in ({"thread": "fil-1"}, {"role": "reviewer"}, {"owner": "ticket:3"}):
+    for params in ({"thread": "fil-1"}, {"role": "checker"}, {"owner": "ticket:3"}):
         assert [x["name"] for x in c.get("/sessions", params=params).json()["sessions"]] == ["alpha"]
     assert c.get("/sessions", params={"status": "sleeping"}).status_code == 422
     assert c.get("/sessions", params={"owner": "engine:x"}).status_code == 422
@@ -198,16 +207,16 @@ def test_the_detail_is_light_and_the_trace_is_its_own_route(world):
 
 def test_the_tree_of_a_session_is_its_family_from_the_root(world):
     c = client(world)
-    mother = c.post("/sessions", json={"name": "lead", "text": "orchestre", "start": {"cwd": "/w"}}).json()
+    mother = c.post("/sessions", json={"name": "lead", "text": "pilote", "start": {"cwd": "/w"}}).json()
     kid = world.sessions.tell(
-        Tell(name="impl", text="le brief exact", start=Start(cwd="/w", title="Tranche A", role="implementer")),
+        Tell(name="impl", text="le brief exact", start=Start(cwd="/w", title="Partie A", role="writer")),
         Caller("session", mother["session"]),
     )
     t = c.get("/sessions/impl/tree").json()
     assert (t["root"], t["focus"], t["partial"]) == (mother["session"], kid.session, False)
     assert [(s["name"], s["depth"], s["title"], s["role"]) for s in t["sessions"]] == [
         ("lead", 0, "", ""),
-        ("impl", 1, "Tranche A", "implementer"),
+        ("impl", 1, "Partie A", "writer"),
     ]
     brief = t["messages"][-1]
     assert (brief["body"], brief["sender_name"], brief["sender_run"], brief["session"], brief["run"]) == (
@@ -273,15 +282,16 @@ def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_o
 
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
-    assert client(world).get("/instance").json() == {"debussy": debussy_version(), "checkout": None, "instance": None}
-    i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
+    bare = {"debussy": debussy_version(), "checkout": None, "instance": None, "runtime": "/nonexistent/runtime", "updatable": False}
+    assert client(world).get("/instance").json() == bare
+    i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0")
     d = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=i))
     j = TestClient(create_app(d, sweep_every=0)).get("/instance").json()
-    assert j["checkout"] == str(tmp_path / "src")
+    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(tmp_path / "src"), str(tmp_path / "state"), True)
     assert j["instance"] == {
         "folder": str(tmp_path),
-        "id": "mauricio",
-        "name": "Mauricio",
+        "id": "acme",
+        "name": "Acme",
         "version": "0.1.0",
         "icon": None,
         "product": None,
@@ -311,22 +321,30 @@ def kept_client(world, tmp_path):
     return TestClient(create_app(d, sweep_every=0))
 
 
-def test_the_instance_s_session_is_started_then_told_from_the_console(world, tmp_path):
+def test_the_console_starts_sessions_of_the_instance_one_per_subject(world, tmp_path):
     c = kept_client(world, tmp_path)
     defined = c.get("/instance").json()["instance"]
-    assert c.get("/instance/upkeep").json() == {
-        "session": None,
+    st = c.get("/instance/upkeep").json()
+    assert st == {
+        "sessions": [],
         "defined": defined,
         "problem": "",
         "changed": False,
+        "changes": [],
         "restarting": False,
         "updating": False,
+        "last": None,
+        "paused": False,
+        "product": None,
+        "attention": st["attention"],
     }
-    first = c.post("/instance/session", json={})
+    assert [(a["kind"], a["act"]) for a in st["attention"]] == [("no_product", "start"), ("no_session", "start")]
+    first = c.post("/instance/sessions", json={})
     assert first.status_code == 200 and first.json()["outcome"] == "started"
-    assert c.get("/instance/upkeep").json()["session"]["role"] == "instance"
-    assert c.post("/instance/session", json={"text": "Et le README ?"}).json()["outcome"] == "queued"
-    assert c.post("/instance/session", json={"text": ""}).status_code == 422
+    second = c.post("/instance/sessions", json={"text": "Et le README ?"}).json()
+    assert second["outcome"] == "started" and second["session"] != first.json()["session"]
+    sessions = c.get("/instance/upkeep").json()["sessions"]
+    assert [(s["role"], s["title"]) for s in sessions] == [("instance", "Et le README ?"), ("instance", "L'instance Démo")]
 
 
 def test_the_console_asks_a_restart_and_sees_it_asked(world, tmp_path):
@@ -339,13 +357,38 @@ def test_the_console_asks_a_restart_and_sees_it_asked(world, tmp_path):
 
 def test_bare_there_is_no_instance_to_keep(world):
     c = client(world)
-    assert c.post("/instance/session", json={"text": "x"}).status_code == 404
+    assert c.post("/instance/sessions", json={"text": "x"}).status_code == 404
     assert c.post("/instance/restart").status_code == 404
+    assert c.get("/instance/icon").status_code == 404 and c.get("/instance/product").status_code == 404
+
+
+def test_the_console_checks_the_product_and_finds_it_in_what_waits(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    assert c.get("/instance/product").json()["code"] == "NO_PRODUCT"  # « Démo » has none
+    (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/demo"\n')
+    d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
+    c = TestClient(create_app(d, sweep_every=0))
+    world.product_down = "remote: Repository not found."
+    j = c.get("/instance/product").json()
+    assert (j["product"], j["reachable"], j["why"]) == ("acme/demo", False, "remote: Repository not found.") and j["checked_at"]
+    st = c.get("/instance/upkeep").json()
+    assert st["product"] == j and st["attention"][0]["kind"] == "unreachable"
+
+
+def test_the_instance_s_icon_is_served_from_its_folder(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    assert c.get("/instance/icon").json()["code"] == "NO_ICON"
+    (tmp_path / "demo" / "logo.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    with (tmp_path / "demo" / "debussy.toml").open("a") as f:
+        f.write('icon = "logo.svg"\n')
+    d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
+    r = TestClient(create_app(d, sweep_every=0)).get("/instance/icon")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg") and r.text.startswith("<svg")
 
 
 def test_the_openapi_says_every_field_of_a_view_is_there():
     schemas = openapi.document()["components"]["schemas"]
-    for view in ("SessionView", "Tree", "Trace", "CardView"):
+    for view in ("SessionView", "Tree", "Trace", "CardView", "Limits", "SessionLimits"):
         assert set(schemas[view]["required"]) == set(schemas[view]["properties"]), view  # the console never guesses a missing field
     assert "owner" not in schemas["Start"].get("required", [])  # a request's defaults stay optional
 

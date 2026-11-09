@@ -38,6 +38,7 @@ from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 
 MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
+NEXT = ".output-next"  # beside .output: the next console, built while the current one serves, switched in once everything is down
 LOCKED = ".debussy-lock"  # in node_modules: the fingerprint of the lockfile they were installed from
 SOURCES = ("app", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json")
 # ^ what the console is built from; the same list as the wheel's force-include (core/cli/pyproject.toml)
@@ -102,7 +103,7 @@ def stage_console(s: Site, shipped: Path | None = None, version: str | None = No
     if (c / STAGED).is_file() and (c / STAGED).read_text().strip() == v:
         return False
     if not shipped.is_dir():
-        raise StartError(f"les sources de la console ne sont pas dans cette installation de Debussy ({shipped})")
+        raise StartError(f"the console's sources are not in this installation of Debussy ({shipped})")
     c.mkdir(parents=True, exist_ok=True)
     for p in c.iterdir():
         if p.name != "node_modules":
@@ -130,6 +131,30 @@ def lock_key(c: Path) -> str:
 def built_for(s: Site) -> str:
     """What a build is made for: the gateway's address, and the sources as they are."""
     return f"{s.gateway_url} {sources_key(s.console_dir)}"
+
+
+def next_console_steps(s: Site) -> list[Command]:
+    """For an update, while the console serves: its dependencies if the lockfile changed, and, if its sources changed, the next build
+    beside the one that serves (`NEXT`: Nuxt builds where `CONSOLE_OUTPUT_DIR` says), to be switched in once everything is down."""
+    c = s.console_dir
+    steps = []
+    locked = c / "node_modules" / LOCKED
+    if not locked.is_file() or locked.read_text().strip() != lock_key(c):
+        steps.append(install_step(s))
+    marker = c / ".output" / MARKER
+    if not marker.is_file() or marker.read_text().strip() != built_for(s):
+        nxt = c / NEXT
+        env = {"CONSOLE_CORE_URL": s.gateway_url, "CONSOLE_OUTPUT_DIR": str(nxt)}
+        steps.append(Command("build", ("pnpm", "build"), c, env, marker=(nxt / MARKER, built_for(s))))
+    return steps
+
+
+def switch_console(s: Site) -> None:
+    """Put the console built aside (`NEXT`) in place of the one that served; nothing built aside, nothing moves. Everything is down."""
+    c = s.console_dir
+    if (c / NEXT).is_dir():
+        shutil.rmtree(c / ".output", ignore_errors=True)
+        (c / NEXT).rename(c / ".output")
 
 
 def install_step(s: Site) -> Command:
@@ -230,7 +255,7 @@ class Stack:
                     stdin=subprocess.DEVNULL,
                 ).returncode
             if rc != 0:
-                raise StartError(f"{st.name} a échoué (exit {rc})" + (f":\n{_tail(log)}" if logged else ""))
+                raise StartError(f"{st.name} failed (exit {rc})" + (f":\n{_tail(log)}" if logged else ""))
             if st.marker:
                 st.marker[0].parent.mkdir(parents=True, exist_ok=True)
                 st.marker[0].write_text(st.marker[1])
@@ -242,7 +267,7 @@ class Stack:
             for sv in services:
                 self._need(sv)
                 if sv.url and self._probe(sv.url):
-                    raise StartError(f"{sv.name} : {sv.url} répond déjà, autre chose tourne là")
+                    raise StartError(f"{sv.name}: {sv.url} already answers, something else is running there")
                 log = self._logs / f"{sv.name}.log"
                 with open(log, "ab") as out:
                     proc = self._popen(
@@ -258,11 +283,11 @@ class Stack:
                 deadline = self._clock() + timeout
                 while not (sv.url and self._probe(sv.url)):
                     if proc.poll() is not None:
-                        raise StartError(f"{sv.name} s'est arrêté au démarrage (exit {proc.returncode}) :\n{_tail(log)}")
+                        raise StartError(f"{sv.name} stopped at start (exit {proc.returncode}):\n{_tail(log)}")
                     if self._clock() > deadline:
-                        raise StartError(f"{sv.name} n'a pas répondu sur {sv.url} en {timeout:g} s :\n{_tail(log)}")
+                        raise StartError(f"{sv.name} did not answer on {sv.url} within {timeout:g} s:\n{_tail(log)}")
                     self._sleep(0.2)
-                self._say(f"{sv.name} tourne sur {sv.url}" if sv.url else f"{sv.name} tourne")
+                self._say(f"{sv.name} up on {sv.url}" if sv.url else f"{sv.name} up")
         except BaseException:
             self.down()
             raise
@@ -299,7 +324,7 @@ class Stack:
     def _need(self, c: Command) -> None:
         exe = c.argv[0]
         if not (Path(exe).is_file() if os.sep in exe else self._which(exe)):
-            raise StartError(f"{c.name} : `{exe}` introuvable")
+            raise StartError(f"{c.name}: `{exe}` not found")
 
 
 Kill = Callable[[int, int], None]
@@ -350,7 +375,7 @@ def stop(
     deadline = clock() + timeout
     while _alive(pid, kill):
         if clock() > deadline:
-            raise StartError(f"debussy (pid {pid}) ne s'est pas arrêté en {timeout:g} s")
+            raise StartError(f"debussy (pid {pid}) did not stop within {timeout:g} s")
         sleep(0.2)
     mark_down(s)
     return pid

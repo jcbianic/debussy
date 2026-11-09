@@ -1,5 +1,6 @@
 // The shell: the foldable sidebar, the navigation drawer at narrow width, the skin and the mode, used by the layout alone (it passes them as
-// props); and the panel of a page's rail: AppPage declares it (useAsideClaim), the layout holds its behaviour and shows its button.
+// props); and a page's rail: AppPage declares it (useAsideClaim), the layout holds its behaviour (panel, fold) and shows its button; its
+// sections (BaseFold) declare themselves to it, and the folded rail shows their icons (utils/rail.ts).
 export const useSidebar = () => {
   const collapsed = usePref<boolean>("debussy-sidebar-collapsed", false);
   return { collapsed, toggle: () => (collapsed.value = !collapsed.value) };
@@ -27,14 +28,19 @@ export function useNavDrawer() {
   return nav;
 }
 
-/** The rail's panel: the page that carries it (0: none), open or not, and whether it is a panel (narrow width) or a column. */
+/** A page's rail: the page that carries it (0: none), whether it is a panel (narrow width) or a column, the panel open or not, the column
+ *  folded or not (remembered, shared by every page). */
 export const useAside = () => ({ owner: useState("aside-owner", () => 0), open: useState("aside-open", () => false),
-  narrow: useState("aside-narrow", () => false) });
+  narrow: useState("aside-narrow", () => false), folded: useState("aside-folded", () => false) });
 
-/** For the layout: under 1100 px a page's rail is a panel; it closes on every navigation and with Escape, and gives the focus back to its button. */
+/** For the layout: under 1100 px a page's rail is a panel, opened by the header's button, that closes on every navigation and with Escape
+ *  and gives the focus back to that button; above, a column that its own button folds into a gutter and unfolds (the shell remembers it). */
 export function useAsideDrawer() {
   const aside = useAside();
   const route = useRoute();
+  const pref = usePref<boolean>("debussy-aside-folded", false);
+  aside.folded.value = pref.value;
+  watch(aside.folded, (f) => (pref.value = f));
   onMounted(() => {
     const mq = window.matchMedia("(max-width: 1100px)");
     const sync = () => { aside.narrow.value = mq.matches; if (!mq.matches) aside.open.value = false; };

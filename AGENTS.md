@@ -14,15 +14,15 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
     core/domain/debussy/board/          the Board brick, above Session: model.py (pure: the grammar of `boards/<id>.toml`, the entry rules) · store.py · files.py · service.py (`Boards`) · views.py · __init__.py (`wire(ledger, settings, sessions)`)
     core/domain/debussy/card/           the Card brick, above Board and Session (a card asks its board which state it may enter): model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions, boards)`)
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
-    core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; a module, not a brick: no table), behind one interface (`Keeper`, `wire`, `create`, `about`): scaffold.py (a new instance's files), update.py (the versions published), upkeep.py (its session, role `instance`, and its restart, `<runtime>/RESTART` watched by `debussy start`), service.py (`Keeper`); its definition stays in kernel/instance.py, read by `Settings`
+    core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; a module, not a brick: no table), behind one interface (`Keeper`, `wire`, `create`, `about`): scaffold.py (a new instance's files), update.py (the versions published), product.py (its Product answers or not), upkeep.py (its sessions, role `instance`, one per subject, and its restart, `<runtime>/RESTART` watched by `debussy start`, how it went in `<runtime>/RESTARTED`), attention.py (what waits for the Director, pure), service.py (`Keeper`); its definition stays in kernel/instance.py, read by `Settings`
     core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks, and `instance`), `init_ledger`
     core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, board.py, card.py, instance.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
-    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py (a router each), instance.py, app.py (errors → HTTP, the pass), openapi.py (its contract)
+    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py (a router each), instance.py, limits.py (the input limits the console reads once), app.py (errors → HTTP, the pass), openapi.py (its contract)
     core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
     core/console/layers/board/          the Board brick's Nuxt layer, the same shape (components/board/); a board's cards through the gateway's /cards
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
-    core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (versions, update check, its session, restart), its nav entry
+    core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (a control room: what waits for the Director, its definition, Debussy's versions and update, its sessions, its boards, the restart), its nav entry
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,
@@ -46,9 +46,10 @@ is at the bottom.
 
 - **Debussy only.** The package, the commands, the environment variables (`DEBUSSY_*`), the UI and the docs of `core/` name Debussy and
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`.
-- **One language per surface.** What a person reads is French: a `DomainError`'s `why`, the CLI's output and help (a command's
-  docstring is its help), the console's text, a PR's title and body. What the code says is English: identifiers, comments,
-  docstrings, test names, lint messages, commit messages. Error codes (`NOT_FOUND`) stay as they are; the ADRs and the glossary keep theirs.
+- **One language per surface.** French: a `DomainError`'s `why` (the CLI prints it after its code), the console's text, a PR's title
+  and body. English: the CLI's output and help (a command's docstring is its help; sessions read the CLI as much as the Director does),
+  identifiers, comments, docstrings, test names, lint messages, commit messages. Error codes (`NOT_FOUND`) stay as they are; the ADRs
+  and the glossary keep theirs.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
   where it lives, through its interface. Write the test first when you can (`/tdd`). A console presenter's test sits beside it
   (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out.
@@ -58,8 +59,9 @@ is at the bottom.
 - **Orchestrators and presenters in the console.** Only pages call composables with effects (read, poll, act, navigate); a component
   takes props and emits events. What two bricks would both draw is a `components/base/` component. A brick's page draws itself in
   `<AppPage>` and fills its slots (`title`, `meta`, `actions`, its content, an optional `rail` with `rail-label`): the shell gives it the
-  whole width, its header, and its rail, a column on a wide screen and under 1100 px a panel opened from the header; the page wires none
-  of it (ESLint holds it). A layer's composables and utils are auto-imported into every layer: name them after their brick
+  whole width, its header, and its rail, a column on a wide screen (its button folds it into a gutter that keeps that button and
+  an icon per section, and unfolds it; remembered for every page) and under 1100 px a panel opened from the header; the page wires none of it (ESLint holds it). A rail is made of `BaseFold` sections, each with its `icon` (`nuxt typecheck`
+  holds it): a section declares itself to the rail it is drawn in, and the gutter shows it. A layer's composables and utils are auto-imported into every layer: name them after their brick
   (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it).
 - **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file, none in a layer: the look lives in `core/console/app/assets/css/` (`theme/` for the skins and tokens, `components/` for the classes). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components.
 - **A brick names only the bricks below it** (ADR 0016). Session names none: something of another brick is an opaque `<kind>:<ref>`

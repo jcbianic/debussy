@@ -3,6 +3,7 @@
 // board's columns, each with its moves (the board's other states, and why the board refuses some), which the brick computes by the very
 // rule that judges the move; the console greys out a refused move and says why.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { NavItem } from "~/utils/nav";
 
 
 export type BoardState = Schemas["StateView"];
@@ -19,16 +20,50 @@ export type BoardPlaced = Schemas["PlacedCard"];
 export type BoardMove = Schemas["MoveView"];
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
-/** The form of a new board; the gateway receives a `Schemas["NewBoard"]` of it (POST /boards): a session writes its file. */
-export interface NewBoard { id: string; name: string; brief: string }
+/** The board's clone on this machine: its path (designated, or Debussy's in the instance's runtime), and whether it is there. */
+export type BoardClone = Schemas["CloneView"];
+/** The form of a new board; the gateway receives a `Schemas["NewBoard"]` of it (POST /boards): a session writes its file. Its
+ * repository is the instance's Product by default, its clone Debussy's. */
+export interface NewBoard { id: string; name: string; brief: string; repository: string; clone: string }
 
-export const emptyNewBoard = (): NewBoard => ({ id: "", name: "", brief: "" });
+export const emptyNewBoard = (): NewBoard => ({ id: "", name: "", brief: "", repository: "", clone: "" });
 
 /** An id is enough; its shape is a rule of the board, which the gateway judges (the console shows its refusal). */
 export const canCreateBoard = (f: NewBoard) => f.id.trim().length > 0;
 
 /** What the gateway receives: the fields trimmed. */
-export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({ id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim() });
+export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
+  id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
+});
+
+/** The board's repository in words: its own, or the instance's Product. */
+export function boardRepositoryText(b: BoardView): string {
+  if (!b.repository) return "aucun : ni son fichier ni l'instance n'en nomme";
+  return b.product ? `${b.repository} (le Product de l'instance)` : b.repository;
+}
+
+/** The board's clone in words: who put it where it is, and whether it is made. */
+export function boardCloneText(c: BoardClone): string {
+  if (!c.path) return "nulle part : désignez un chemin";
+  return `${c.designated ? "chemin désigné" : "celui de Debussy, dans le runtime de l'instance"} — ${c.present ? "cloné" : "pas encore cloné"}`;
+}
+
+/** A board's page, its cards: each has its own, which its entry in the sidebar opens. */
+export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
+
+/** A board's configuration (its definition, the sessions that configure it): a page of the instance, under the list of its boards. */
+export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComponent(id)}`;
+
+/** A card's page on its board: a card is created and seen there. */
+export const boardCardPath = (board: string, card: number) => `${boardPath(board)}/cards/${card}`;
+
+/** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id). */
+export const boardNavItems = (boards: readonly BoardView[]): NavItem[] =>
+  boards.map((b) => ({ id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: "i-lucide-kanban", hint: `board ${b.id}` }));
+
+/** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
+export interface NewBoardCard { title: string; brief: string }
+export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "" });
 
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
@@ -56,4 +91,8 @@ export function boardFileText(f: BoardFile): string {
 }
 
 /** The text to edit: the file's when it exists (the Director's draft), otherwise the active definition. */
-export const boardDraft = (d: BoardDetail): string => (d.file.status === "missing" ? d.definition : d.file.text);
+export const boardDraft = (definition: string, f: BoardFile): string => (f.status === "missing" ? definition : f.text);
+
+/** The draft once the text to edit is read again (`before`: the text read until then, null at the first read): a draft left as it was
+ * read follows the new text, a draft being edited is kept. */
+export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);

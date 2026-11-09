@@ -1,6 +1,8 @@
 """store: the Board brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own table, `boards`: that a board exists, who made it, and its **active definition**, the last
-valid text of its file (a file edited into a mistake leaves the board on it). The file's machinery is the kernel's `Ledger`.
+brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
+valid text of its file (a file edited into a mistake leaves the board on it); `board_clones`, the path designated for a board's clone,
+a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists). The file's
+machinery is the kernel's `Ledger`.
 
     store.board("self")            # by its id, or None
     store.listed(query="livr")     # by id, a page of them"""
@@ -22,6 +24,10 @@ SCHEMA_V1 = """
       id TEXT PRIMARY KEY, name TEXT NOT NULL, definition TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
       requester_kind TEXT NOT NULL CHECK (requester_kind IN ('director', 'session', 'engine')),
       requester_ref TEXT NOT NULL DEFAULT '');
+"""
+
+SCHEMA_V2 = """
+    CREATE TABLE board_clones (board TEXT PRIMARY KEY, path TEXT NOT NULL);
 """
 
 # What a search looks into: the id and the name.
@@ -67,6 +73,20 @@ class BoardStore:
 
     def adopt(self, id: str, name: str, definition: str, at: str) -> None:
         self._db.execute("UPDATE boards SET name=?, definition=?, updated_at=? WHERE id=?", (name, definition, at, id))
+
+    def clone(self, id: str) -> str:
+        """The path designated for the board's clone, or "" for none."""
+        r = self._db.execute("SELECT path FROM board_clones WHERE board=?", (id,)).fetchone()
+        return str(r[0]) if r else ""
+
+    def designate(self, id: str, path: str) -> None:
+        """The board's clone at `path`; "" designates none."""
+        if path:
+            self._db.execute(
+                "INSERT INTO board_clones (board, path) VALUES (?, ?) ON CONFLICT(board) DO UPDATE SET path=excluded.path", (id, path)
+            )
+        else:
+            self._db.execute("DELETE FROM board_clones WHERE board=?", (id,))
 
     def ids(self) -> set[str]:
         return {r[0] for r in self._db.execute("SELECT id FROM boards")}

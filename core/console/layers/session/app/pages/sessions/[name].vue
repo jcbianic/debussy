@@ -19,7 +19,8 @@ watch(treeEl, (el) => {
 }, { flush: "post" });
 onBeforeUnmount(() => sizer?.disconnect());
 const { ready: treeReady, tree, refresh: refreshTree, shown, layout, narrow, pairs, view } = useSessionTree(key, now, treeWidth);
-await Promise.all([ready, treeReady]);
+const { ready: limitsReady, limits } = useLimits();
+await Promise.all([ready, treeReady, limitsReady]);
 const retitle = async (title: string) => { if (await annotate(title)) await refreshTree(); };
 
 // The tree: the chosen pair (the first link first) and the message clicked; on a narrow screen the panel is a sheet opened by the click,
@@ -41,7 +42,7 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
   <AppPage v-if="data && chat" rail-label="Session">
     <template #title>{{ data.session.name }}</template>
     <template #meta>
-      <SessionTitle :title="data.session.title" :busy="busy" :failure="failure" @save="retitle" />
+      <SessionTitle :title="data.session.title" :busy="busy" :failure="failure" :max="limits?.session.title" @save="retitle" />
       <SessionMeta :session="data.session" />
     </template>
     <template #actions><SessionStatus :status="data.session.status" /></template>
@@ -50,7 +51,7 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
         <SessionComposer v-model="draft" :live="live" :busy="busy" :failure="failure" @submit="send" />
       </template>
     </SessionChat>
-    <BaseFold v-if="shown && layout" v-model:open="treeOpen" class="tree-fold" title="Arbre" :count="`${tree?.sessions.length} sessions`">
+    <BaseFold v-if="shown && layout" v-model:open="treeOpen" class="tree-fold" title="Arbre" icon="i-lucide-network" :count="`${tree?.sessions.length} sessions`">
       <div ref="treeEl" class="tree" :data-narrow="narrow || undefined" :data-open="sheet || undefined" data-test="tree">
         <SessionSequence :layout="layout" :pair="pair" :item="item" @select="select" />
         <SessionLinkPanel v-if="panel" :view="panel" :item="item" @step="step" @close="sheet = false" />

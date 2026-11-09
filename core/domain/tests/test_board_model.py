@@ -9,7 +9,7 @@ from debussy.kernel.errors import DomainError, Kind
 FULL = """
 [board]
 name = "Livraison"
-description = "Du cadrage à la livraison."
+description = "Du brouillon à la livraison."
 
 [[artifacts]]
 id = "diff"
@@ -70,7 +70,7 @@ def minimal(extra="", states='[[states]]\nid = "todo"\n'):
 
 def test_a_full_board_is_read_whole():
     d = m.parse(FULL)
-    assert (d.name, d.description, d.start) == ("Livraison", "Du cadrage à la livraison.", "doing")
+    assert (d.name, d.description, d.start) == ("Livraison", "Du brouillon à la livraison.", "doing")
     assert [(s.id, s.label) for s in d.states] == [("todo", "À faire"), ("doing", "En cours"), ("review", "review"), ("done", "done")]
     todo, doing, review, done = d.states
     assert todo.sources is None and doing.sources == ("todo", "review") and d.state("review") is review
@@ -84,7 +84,15 @@ def test_a_full_board_is_read_whole():
 def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
     assert d.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
-    assert d.master == m.Master() and d.artifacts == ()
+    assert d.master == m.Master() and d.artifacts == () and d.repository == ""
+
+
+def test_a_board_may_name_its_repository():
+    assert m.parse('[board]\nname = "B"\nrepository = "acme/site.v2"\n[[states]]\nid = "a"\n').repository == "acme/site.v2"
+    assert m.checked_repository(" acme/site ") == "acme/site" and m.checked_repository("") == ""
+    with pytest.raises(DomainError) as e:
+        m.checked_repository("acme")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "REPOSITORY")
 
 
 def test_the_starter_is_a_valid_board_with_its_name():
@@ -118,6 +126,7 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ('master = "x"\n' + minimal(), "master : une table est attendue"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('swimlanes = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "swimlanes : clé inconnue"),
+        ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
     ],
 )
 def test_a_mistake_is_refused_with_its_place(text, where):
@@ -156,8 +165,6 @@ def test_a_card_enters_a_declared_state_from_where_the_board_allows():
     [
         ("todo", "shipped", "STATE", "le board « Livraison » n'a pas d'état 'shipped' : todo, doing, review, done"),
         ("todo", "review", "FROM", "on n'entre dans review que depuis doing, pas depuis todo"),
-        ("", "review", "FROM", "pas depuis sans état ; hors du board, une carte revient d'abord à doing"),
-        ("gone", "done", "FROM", "pas depuis gone ; hors du board, une carte revient d'abord à doing"),
     ],
 )
 def test_a_card_is_refused_with_the_reason(state, to, code, why):
@@ -166,12 +173,16 @@ def test_a_card_is_refused_with_the_reason(state, to, code, why):
     assert e.value.kind == (Kind.INVALID if code == "STATE" else Kind.REFUSED) and e.value.code == code and why in e.value.why
 
 
-def test_a_stray_card_may_always_go_back_to_where_a_card_is_born():
-    d = m.parse(FULL)  # `doing`, where a card is born, is entered only from todo or review
-    m.admit(d, "gone", "doing")
-    m.admit(d, "", "doing")
-    with pytest.raises(DomainError):
-        m.admit(d, "done", "doing")  # a state of the board: its `from` holds
+def test_a_stray_card_may_move_to_any_state_of_its_board_whatever_its_from():
+    d = m.parse(FULL)  # `review` is entered only from doing, `done` only from review
+    m.admit(d, "gone", "review")
+    m.admit(d, "", "done")
+    with pytest.raises(DomainError) as e:
+        m.admit(d, "todo", "done")  # a state of the board: its `from` holds
+    assert e.value.why == "on n'entre dans done que depuis review, pas depuis todo"
+    with pytest.raises(DomainError) as e:
+        m.admit(d, "gone", "shipped")  # but only to a state of its board
+    assert e.value.code == "STATE"
 
 
 def test_a_state_entered_from_nowhere_says_so():
@@ -188,7 +199,7 @@ def test_the_moves_are_every_other_state_with_admits_refusal():
         ("review", ""),
         ("done", "on n'entre dans done que depuis review, pas depuis doing"),
     ]
-    assert [(s.id, why) for s, why in m.moves(d, "gone")][:2] == [("todo", ""), ("doing", "")]  # a stray goes back where cards are born
+    assert [(s.id, why) for s, why in m.moves(d, "gone")] == [("todo", ""), ("doing", ""), ("review", ""), ("done", "")]  # a stray
 
 
 def test_an_id_is_a_word_for_a_file_and_an_owner():
@@ -206,5 +217,5 @@ def test_the_master_is_briefed_on_its_board():
     text = m.brief("livraison", m.parse(FULL))
     assert text.startswith("Veille sur la livraison.") and "## Le board « Livraison » (`livraison`)" in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
-    assert "debussy card list --board livraison" in text and "Du cadrage à la livraison." in text
+    assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
     assert m.brief("b", m.parse(minimal())).startswith(m.INSTRUCTIONS)

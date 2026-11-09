@@ -13,6 +13,7 @@ another brick, an extension):
     sessions.archive("demo", caller); sessions.sweep()
     sessions.annotate("demo", "Un titre", caller)    # the title only
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
+    SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
     wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
     FakeAgent                 the runner that runs nothing, for tests: Sessions(open_ledger(":memory:"), FakeAgent())
@@ -47,6 +48,7 @@ from debussy.session.views import (
     Listing,
     MessageView,
     RunView,
+    SessionLimits,
     SessionView,
     Start,
     StepView,
@@ -90,6 +92,7 @@ __all__ = [
     "Listing",
     "MessageView",
     "RunView",
+    "SessionLimits",
     "SessionView",
     "Sessions",
     "Start",

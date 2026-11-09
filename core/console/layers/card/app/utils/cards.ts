@@ -12,16 +12,11 @@ export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
 /** A state the card may go to on its board, and why the board refuses it now (`refused`; empty: admitted). */
 export type CardMove = Schemas["MoveView"];
-/** The form to create a card; the gateway receives a `Schemas["NewCard"]` of it (POST /cards). */
-export interface NewCard { title: string; brief: string; board: string; state: string }
+/** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
+export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : "/cards");
 
-export const emptyNewCard = (): NewCard => ({ title: "", brief: "", board: "", state: "" });
-
-/** A non-empty title is enough to create a card; the rest is optional. */
-export const canCreateCard = (f: NewCard) => f.title.trim().length > 0;
-
-/** What the gateway receives: the fields trimmed. */
-export const toCardRequest = (f: NewCard): Schemas["NewCard"] => ({ title: f.title.trim(), brief: f.brief.trim(), board: f.board.trim(), state: f.state.trim() });
+/** A card's page: in its board, or among the cards when it has none. */
+export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
 
 /** A move in the card's menu: its label, and the board's reason when it refuses it. */
 export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} — ${m.refused}` : m.label);
@@ -30,5 +25,23 @@ export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} �
 export function cardEntryText(e: EntryView): string {
   if (e.kind === "created") return `a créé la carte « ${e.text} »`;
   if (e.kind === "archived") return e.text ? `a archivé la carte : ${e.text}` : "a archivé la carte";
+  if (e.kind === "unarchived") return e.text ? `a désarchivé la carte : ${e.text}` : "a désarchivé la carte";
   return `a passé l'état à ${e.text}`;
 }
+
+/** Which cards the list shows: those not archived (the default), or the archived ones. It lives in the URL (`?archived=1`). */
+export type CardsShown = "current" | "archived";
+type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
+
+/** What the URL asks the list to show; an odd value is the default. */
+export function cardsShown(query: RouteQuery): CardsShown {
+  const v = Array.isArray(query.archived) ? query.archived[0] : query.archived;
+  return v === "1" || v === "true" ? "archived" : "current";
+}
+
+/** What goes into the URL: nothing for the default, so that a plain list has a plain address. */
+export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (shown === "archived" ? { archived: "1" } : {});
+
+/** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
+export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
+  shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };

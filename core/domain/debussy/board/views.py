@@ -18,12 +18,21 @@ type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
 
 class NewBoard(BaseModel):
-    """What the Director asks for a new board: its id (its file's name, fixed), its name, and what it is for, in free text. A session
-    writes its file in the instance's repository from that."""
+    """What the Director asks for a new board: its id (its file's name, fixed), its name, what it is for, in free text, the repository
+    its cards move forward and the path of its clone on this machine. A session writes its file in the instance's repository from
+    that."""
 
     id: str = Field(min_length=1)
     name: str = ""  # default: the id
     brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
+    repository: str = ""  # owner/name; default: the instance's Product
+    clone: str = ""  # an absolute path; default: Debussy clones the repository in the instance's runtime (<runtime>/clones/<id>)
+
+
+class Designate(BaseModel):
+    """The path designated for a board's clone, absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
+
+    path: str = ""
 
 
 class StateView(View):
@@ -76,9 +85,11 @@ class BoardView(View):
     columns: list[ColumnView]
     artifacts: list[ArtifactTypeView] = []
     master: MasterView = MasterView()
+    repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
+    product: bool = False  # the repository is the instance's Product (its file names none)
 
     @classmethod
-    def of(cls, b: BoardEntry, x: d.Definition) -> BoardView:
+    def of(cls, b: BoardEntry, x: d.Definition, product: str = "") -> BoardView:
         return cls(
             id=b.id,
             name=x.name,
@@ -91,7 +102,18 @@ class BoardView(View):
             columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
             artifacts=[ArtifactTypeView(id=a.id, label=a.label) for a in x.artifacts],
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
+            repository=x.repository or product,
+            product=not x.repository and bool(product),
         )
+
+
+class CloneView(View):
+    """The board's clone on this machine: where it is (the path designated, or Debussy's in the instance's runtime; empty without an
+    instance), whether that path was designated, and whether a git clone is there."""
+
+    path: str
+    designated: bool = False
+    present: bool = False
 
 
 class FileView(View):
@@ -105,12 +127,12 @@ class FileView(View):
 
 
 class BoardDetail(View):
-    """A board, the text of its active definition, its file, and the sessions it owns (newest first, archived ones too), its master
-    among them."""
+    """A board, the text of its active definition, its clone, and the sessions it owns (newest first, archived ones too), its master
+    among them. Its file is no part of it (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
-    file: FileView
+    clone: CloneView
     master: SessionView | None = None
     sessions: list[SessionView] = []
 
@@ -151,3 +173,10 @@ class Synced(View):
 
     registered: list[str] = []
     adopted: list[str] = []
+
+
+class BoardLimits(View):
+    """The most a caller may type where the console asks it, the rules' own numbers: a board's id. The gateway serves them, so the
+    console never copies them."""
+
+    id: int = d.ID_MAX

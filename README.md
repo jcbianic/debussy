@@ -94,8 +94,9 @@ cd mauricio && uv sync && uv run debussy start
 `--dev`, `debussy update apply` and `debussy test` need Debussy's checkout and refuse elsewhere.
 
 `debussy update` stops at the first step that fails, for example a pull that is not a fast-forward. While Debussy runs, it asks the
-running `debussy start` (as the console's « Mettre à jour Debussy » does), which stops the gateway and the console, pulls and syncs,
-then runs again on the new code; a failed step restarts on the former code. The next `start` applies the
+running `debussy start` (as the console's « Mettre à jour Debussy » does): while everything runs, it pulls, syncs and builds the next
+console beside the one that serves; then it stops the gateway and the console a second or so, switches to the new console and runs
+again on the new code. A failed step stops nothing. The next `start` applies the
 ledger's new migrations. `debussy test` runs the checks in order and stops at the first one that fails. Its last check, `pnpm e2e`,
 runs `debussy start --build` with a fake `claude` and drives the console in a real browser (Chromium, through Playwright).
 

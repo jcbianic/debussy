@@ -1,11 +1,11 @@
-"""`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, archive."""
+"""`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, archive, unarchive."""
 
 import pytest
 from pydantic import ValidationError
 
 from debussy import card as card_brick
-from debussy.board import NewBoard
-from debussy.card import NewCard
+from debussy.board import BoardFiles, Boards, NewBoard
+from debussy.card import Cards, NewCard
 from debussy.card.store import CardStore
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -42,20 +42,20 @@ def test_a_new_card_has_a_number_and_no_state_and_the_journal_says_who_created_i
 
 
 def test_a_card_on_a_board_is_born_in_its_first_state(world):
-    world.add_board("self", "cadrage", "livree")
+    world.add_board("self", "draft", "shipped")
     c = card(world, board="self")
-    assert (c.board, c.state) == ("self", "cadrage")
-    assert [(e.kind, e.text) for e in world.cards.get(str(c.id)).journal] == [("created", c.title), ("state", "cadrage")]
-    assert card(world, board="self", state="cadrage").state == "cadrage"
-    assert kind_of(lambda: card(world, board="self", state="livree")) == (Kind.INVALID, "STATE")
+    assert (c.board, c.state) == ("self", "draft")
+    assert [(e.kind, e.text) for e in world.cards.get(str(c.id)).journal] == [("created", c.title), ("state", "draft")]
+    assert card(world, board="self", state="draft").state == "draft"
+    assert kind_of(lambda: card(world, board="self", state="shipped")) == (Kind.INVALID, "STATE")
     assert kind_of(lambda: card(world, board="inconnu")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert world.cards.list().total == 2
 
 
 def test_a_card_may_be_created_in_a_state_the_core_does_not_interpret(world):
-    c = card(world, state="cadrage", caller=Caller("session", "id-0001"))
-    assert c.state == "cadrage" and c.requester == "id-0001"
-    assert [(e.kind, e.text, e.actor) for e in world.cards.get(str(c.id)).journal][1] == ("state", "cadrage", "id-0001")
+    c = card(world, state="draft", caller=Caller("session", "id-0001"))
+    assert c.state == "draft" and c.requester == "id-0001"
+    assert [(e.kind, e.text, e.actor) for e in world.cards.get(str(c.id)).journal][1] == ("state", "draft", "id-0001")
 
 
 def test_cards_are_numbered_in_order(world):
@@ -119,14 +119,14 @@ def test_a_card_shows_the_sessions_it_owns_archived_ones_too(world):
 
 
 def test_the_list_is_newest_first_narrowed_and_paged(world):
-    world.add_board("self", "cadrage", "livree")
-    world.add_board("inklyne", "cadrage")
+    world.add_board("self", "draft", "shipped")
+    world.add_board("garden", "draft")
     card(world, "Première", board="self")
-    card(world, "Deuxième", board="inklyne", brief="un tableau")
-    world.cards.set_state(str(card(world, "Troisième", board="self").id), "livree")
+    card(world, "Deuxième", board="garden", brief="un tableau")
+    world.cards.set_state(str(card(world, "Troisième", board="self").id), "shipped")
     assert [c.title for c in world.cards.list().cards] == ["Troisième", "Deuxième", "Première"]
     assert [c.title for c in world.cards.list(board="self").cards] == ["Troisième", "Première"]
-    assert [c.title for c in world.cards.list(state="cadrage").cards] == ["Deuxième", "Première"]
+    assert [c.title for c in world.cards.list(state="draft").cards] == ["Deuxième", "Première"]
     assert [c.title for c in world.cards.list(query="TABLEAU").cards] == ["Deuxième"]  # the brief too, whatever the case
     page = world.cards.list(limit=1, offset=1)
     assert [c.title for c in page.cards] == ["Deuxième"] and page.total == 3
@@ -139,15 +139,15 @@ def test_the_list_is_newest_first_narrowed_and_paged(world):
 
 def test_the_state_becomes_any_word_and_the_journal_says_who_and_when(world):
     c = card(world)
-    moved = world.cards.set_state(str(c.id), "en-revue", Caller("session", "id-0009"))
-    assert moved.state == "en-revue" and moved.updated_at > c.updated_at
+    moved = world.cards.set_state(str(c.id), "on-hold", Caller("session", "id-0009"))
+    assert moved.state == "on-hold" and moved.updated_at > c.updated_at
     last = world.cards.get(str(c.id)).journal[-1]
-    assert (last.kind, last.text, last.actor) == ("state", "en-revue", "id-0009")
+    assert (last.kind, last.text, last.actor) == ("state", "on-hold", "id-0009")
 
 
 def test_the_same_state_again_writes_nothing(world):
-    c = card(world, state="cadrage")
-    world.cards.set_state(str(c.id), "cadrage")
+    c = card(world, state="draft")
+    world.cards.set_state(str(c.id), "draft")
     assert len(world.cards.get(str(c.id)).journal) == 2
 
 
@@ -206,14 +206,40 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
         ["todo", "done"],
         [],
     )
-    # `doing` is gone, and `todo` is entered only from `done`: B is a stray, which may still go back to where a card is born
-    world.define("flux", '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "done"\nfrom = ["todo"]\n')
+    # `doing` is gone: B is a stray, which may move to any state of the board, whatever its `from`
+    world.define(
+        "flux",
+        '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "review"\nfrom = ["todo"]\n'
+        '[[states]]\nid = "done"\nfrom = ["review"]\n',
+    )
     on = world.cards.on_board("flux")
-    assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo"], ["done"]))] and a.id in [
+    assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo", "review", "done"], []))] and a.id in [
         p.card.id for p in on.columns[0].lanes[0].cards
     ]
-    assert world.cards.set_state(str(b.id), "todo").state == "todo"
+    assert world.cards.set_state(str(b.id), "done").state == "done"
+    on = world.cards.on_board("flux")  # back on a state of the board: its `from` holds again
+    assert on.strays == [] and offered(on.columns[2].lanes[0].cards[0]) == (["todo"], ["review"])
     assert kind_of(lambda: world.cards.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+class Unread(BoardFiles):
+    """The boards' folder, which no read may touch."""
+
+    def read(self, id):
+        raise AssertionError(f"{id}: the file was read")
+
+    def ids(self):
+        raise AssertionError("the folder was listed")
+
+
+def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
+    world.add_board("self", "todo", "done")
+    c = card(world, board="self")
+    cards = Cards(world.store._ledger, world.sessions, Boards(world.store._ledger, world.sessions, Unread(world.folder)), clock=world.clock)
+    on = cards.on_board("self")  # what the board's page polls: its file is no part of it
+    assert [p.card.id for p in on.columns[0].lanes[0].cards] == [c.id] and [m.state for m in cards.get(str(c.id)).moves] == ["done"]
+    assert cards.create(NewCard(title="Une autre", board="self")).state == "todo"
+    assert cards.set_state(str(c.id), "done").state == "done"
 
 
 def test_a_state_is_a_word_and_a_card_must_exist(world):
@@ -226,21 +252,21 @@ def test_a_state_is_a_word_and_a_card_must_exist(world):
 
 
 def test_an_archived_card_keeps_its_journal_which_says_who_archived_it_and_why(world):
-    c = card(world, state="cadrage")
+    c = card(world, state="draft")
     a = world.cards.archive(str(c.id), Caller("session", "id-0007"), reason="  en double  ")
-    assert (a.id, a.title, a.state, a.archived_at) == (c.id, c.title, "cadrage", a.updated_at) and a.archived_at
+    assert (a.id, a.title, a.state, a.archived_at) == (c.id, c.title, "draft", a.updated_at) and a.archived_at
     d = world.cards.get(str(c.id))
     assert d.card.archived_at == a.archived_at
     assert [(e.kind, e.actor, e.text) for e in d.journal] == [
         ("created", "director", c.title),
-        ("state", "director", "cadrage"),
+        ("state", "director", "draft"),
         ("archived", "id-0007", "en double"),
     ]
     assert card(world).id == 2  # a number is never given twice
 
 
 def test_an_archived_card_leaves_the_default_lists_and_its_board(world):
-    world.add_board("self", "cadrage")
+    world.add_board("self", "draft")
     kept, gone = card(world, "Gardée", board="self"), card(world, "Rangée", board="self")
     world.cards.archive(str(gone.id))
     listing = world.cards.list()
@@ -260,11 +286,11 @@ def test_archiving_is_idempotent_and_keeps_the_first_archiving(world):
 
 
 def test_an_archived_card_no_longer_changes_state(world):
-    c = str(card(world, state="cadrage").id)
+    c = str(card(world, state="draft").id)
     world.cards.archive(c)
-    assert kind_of(lambda: world.cards.set_state(c, "livree")) == (Kind.REFUSED, "ARCHIVED")
-    assert kind_of(lambda: world.cards.set_state(c, "cadrage")) == (Kind.REFUSED, "ARCHIVED")  # the same word too: nothing moves
-    assert world.cards.get(c).card.state == "cadrage" and len(world.cards.get(c).journal) == 3
+    assert kind_of(lambda: world.cards.set_state(c, "shipped")) == (Kind.REFUSED, "ARCHIVED")
+    assert kind_of(lambda: world.cards.set_state(c, "draft")) == (Kind.REFUSED, "ARCHIVED")  # the same word too: nothing moves
+    assert world.cards.get(c).card.state == "draft" and len(world.cards.get(c).journal) == 3
 
 
 def test_a_card_that_owns_sessions_is_archived_and_still_shows_them(world):
@@ -273,6 +299,61 @@ def test_a_card_that_owns_sessions_is_archived_and_still_shows_them(world):
     world.cards.archive(str(c.id))  # nothing is destroyed: `card:1` still answers, and nothing is stopped
     assert [s.name for s in world.cards.get(str(c.id)).sessions] == ["orch"] and not world.agent.stopped
     assert kind_of(lambda: world.cards.archive("9")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+# ---- unarchive
+
+
+def test_an_unarchived_card_is_back_and_its_journal_says_who_brought_it_back_and_why(world):
+    c = str(card(world, state="cadrage").id)
+    world.cards.archive(c, reason="en double")
+    u = world.cards.unarchive(c, Caller("session", "id-0007"), reason="  pas en double  ")
+    assert u.archived_at is None and u.state == "cadrage"
+    assert [(e.kind, e.actor, e.text) for e in world.cards.get(c).journal][-2:] == [
+        ("archived", "director", "en double"),
+        ("unarchived", "id-0007", "pas en double"),
+    ]
+    assert [x.id for x in world.cards.list().cards] == [int(c)] and world.cards.list(archived=True).total == 0
+
+
+def test_an_unarchived_card_is_back_on_its_board_at_its_state_and_moves_again(world):
+    world.add_board("self", "cadrage", "livree")
+    c = str(card(world, board="self").id)
+    world.cards.archive(c)
+    assert world.cards.get(c).moves == []
+    world.cards.unarchive(c)
+    on = world.cards.on_board("self")
+    assert on.total == 1 and [p.card.id for p in on.columns[0].lanes[0].cards] == [int(c)]
+    assert [m.state for m in world.cards.get(c).moves] == ["livree"]
+    assert world.cards.set_state(c, "livree").state == "livree"
+
+
+def test_an_unarchived_card_whose_state_its_board_no_longer_declares_is_a_stray(world):
+    world.add_board("self", "cadrage", "livree")
+    c = str(card(world, board="self").id)
+    world.cards.set_state(c, "livree")
+    world.cards.archive(c)
+    world.add_board("self", "cadrage")  # the instance drops the state while the card is archived
+    world.cards.unarchive(c)
+    on = world.cards.on_board("self")
+    assert [p.card.id for p in on.strays] == [int(c)] and on.columns[0].count == 0
+
+
+def test_unarchiving_a_card_that_is_not_archived_changes_nothing(world):
+    c = str(card(world).id)
+    before = world.cards.get(c)
+    assert world.cards.unarchive(c, reason="rien") == before.card
+    assert world.cards.get(c).journal == before.journal
+    assert kind_of(lambda: world.cards.unarchive("9")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_card_may_be_archived_again_once_unarchived(world):
+    c = str(card(world).id)
+    world.cards.archive(c, reason="un")
+    world.cards.unarchive(c)
+    world.cards.archive(c, reason="deux")
+    assert [(e.kind, e.text) for e in world.cards.get(c).journal][1:] == [("archived", "un"), ("unarchived", ""), ("archived", "deux")]
+    assert world.cards.get(c).card.archived_at
 
 
 def test_the_migration_that_brings_archiving_keeps_every_card_and_archives_none(tmp_path):

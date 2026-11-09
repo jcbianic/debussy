@@ -9,6 +9,8 @@ its verbs:
                                 changes nothing; refused on an archived card
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its sessions stay its own
+  unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
+                                state free to change again; the journal says who and why
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
 
 The core gives a state no meaning (`model`): a card's board does. A card on a board is born in the board's first state and enters
@@ -90,8 +92,19 @@ class Cards:
             c = self._need(key)
             if c.archived_at is None:
                 at = self._clock()
-                self._store.archive(c.id, at)
+                self._store.archive(c.id, at, at)
                 self._store.write(Entry(c.id, at, caller, "archived", reason.strip()))
+            return CardView.of(self._need(key))
+
+    def unarchive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
+        """Back in the default lists and on its board, at the state it was archived at (a stray if its board no longer declares it), and
+        its state may change again; the journal says who brought it back and why. Idempotent: a card not archived is left as it is."""
+        with self._lock, self._store.transaction():
+            c = self._need(key)
+            if c.archived_at is not None:
+                at = self._clock()
+                self._store.archive(c.id, None, at)
+                self._store.write(Entry(c.id, at, caller, "unarchived", reason.strip()))
             return CardView.of(self._need(key))
 
     # ------------------------------------------------------------------------------------------------------------------- reads
@@ -122,8 +135,8 @@ class Cards:
     def on_board(self, board: str) -> CardsOnBoard:
         """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`Boards.moves`, asked once per state); those at a state the board does not declare are
-        `strays`."""
-        b = self._boards.get(board).board
+        `strays`. Its board is read from the ledger alone (`Boards.view`): the console polls it."""
+        b = self._boards.view(board)  # the ledger's: what the board's page polls reads no file
         with self._lock:
             found = self._store.listed(board=b.id, limit=500)
             total = self._store.counted(board=b.id)

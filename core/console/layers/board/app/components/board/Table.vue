@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// The boards as a table: id (which leads to the board), name, its states in order, the one where a card is born, the last definition
-// adopted.
+// The boards as a table: id, name, its states in order, the last definition adopted. The whole row leads to the board's configuration:
+// a click emits `select` (the page navigates), and the id stays a link.
 import type { BoardView } from "../../utils/boards";
 
 defineProps<{ boards: BoardView[] }>();
+const emit = defineEmits<{ select: [id: string] }>();
 const COLUMNS: TableColumn[] = [
   { id: "id", label: "Board" }, { id: "name", label: "Nom" }, { id: "states", label: "États" }, { id: "updated", label: "Définition", class: "num" },
 ];
@@ -11,8 +12,8 @@ const rowAttrs = () => ({ "data-test": "board-row" });
 </script>
 
 <template>
-  <BaseTable :rows="boards" :columns="COLUMNS" :row-key="(b) => b.id" :row-attrs="rowAttrs" data-test="boards">
-    <template #cell-id="{ row }"><NuxtLink :to="`/boards/${encodeURIComponent(row.id)}`" class="board-link">{{ row.id }}</NuxtLink></template>
+  <BaseTable :rows="boards" :columns="COLUMNS" :row-key="(b) => b.id" :row-attrs="rowAttrs" selectable data-test="boards" @select="(b) => emit('select', b.id)">
+    <template #cell-id="{ row }"><NuxtLink :to="boardConfigPath(row.id)" class="board-link" @click.stop>{{ row.id }}</NuxtLink></template>
     <template #cell-states="{ row }"><span class="board-states">{{ row.states.map((s) => s.label).join(" → ") }}</span></template>
     <template #cell-updated="{ row }">{{ shortTime(row.updated_at) }}</template>
   </BaseTable>

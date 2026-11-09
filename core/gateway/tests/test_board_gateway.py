@@ -27,7 +27,9 @@ def test_list_detail_edit(world):
     listing = c.get("/boards").json()
     assert listing["total"] == 1 and listing["boards"][0]["id"] == "livraison" and listing["unloaded"] == []
     d = c.get("/boards/livraison").json()
-    assert d["file"]["status"] == "same" and d["definition"].startswith("# Un board") and d["master"] is None
+    assert "file" not in d and d["definition"].startswith("# Un board") and d["master"] is None  # polled: it reads no file
+    file = c.get("/boards/livraison/file").json()
+    assert (file["status"], file["path"], file["text"]) == ("same", str(world.folder / "livraison.toml"), d["definition"])
     assert [s["id"] for s in d["board"]["states"]] == ["todo", "doing", "done"] and d["board"]["states"][0]["start"]
     edited = c.put("/boards/livraison/definition", json={"text": FLOW})
     assert edited.status_code == 200 and edited.json()["name"] == "Flux"
@@ -62,6 +64,7 @@ def test_the_master_is_told_through_its_board(world):
 def test_errors_map_to_http(world):
     c = client(world)
     assert c.get("/boards/absent").status_code == 404
+    assert c.get("/boards/absent/file").status_code == 404
     assert c.post("/boards", json={"id": ""}).status_code == 422
     assert c.post("/boards", json={"id": "Pas Un Id"}).status_code == 422
     world.define("b", FLOW)
@@ -72,3 +75,22 @@ def test_errors_map_to_http(world):
     assert c.put("/boards/b/definition", json={"text": ""}).status_code == 422
     assert c.post("/boards/absent/master", json={"text": "x"}).status_code == 404
     assert c.get("/boards", params={"limit": 500}).status_code == 422
+
+
+def test_a_boards_repository_and_its_clone(world, tmp_path):
+    c = client(world)
+    assert c.post("/boards", json={"id": "site", "repository": "acme/site", "clone": str(tmp_path / "site")}).status_code == 201
+    assert c.post("/boards", json={"id": "x", "clone": "relatif"}).json()["code"] == "PATH"
+    world.remote("acme/produit")
+    world.define("b", FLOW)
+    d = c.get("/boards/b").json()
+    assert (d["board"]["repository"], d["board"]["product"]) == ("acme/produit", True)
+    assert d["clone"] == {"path": str(world.folder.parent / "runtime" / "clones" / "b"), "designated": False, "present": False}
+    r = c.put("/boards/b/clone", json={"path": str(tmp_path / "b")})
+    assert r.status_code == 200 and r.json()["designated"] is True
+    assert c.put("/boards/b/clone", json={"path": "relatif"}).status_code == 422
+    r = c.post("/boards/b/clone")
+    assert r.status_code == 200 and r.json()["present"] is True
+    world.define("c", FLOW.replace('name = "Flux"', 'name = "Flux"\nrepository = "acme/absent"'))
+    assert c.post("/boards/c/clone").status_code == 409
+    assert c.post("/boards/z/clone").status_code == 404

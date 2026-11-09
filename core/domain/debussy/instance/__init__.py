@@ -8,8 +8,14 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
     keeper.check()                            # the versions of Debussy above the running one: its published tags, or, for a dev
                                               # instance (`dev = true`), the commits its checkout's branch holds and it does not
     keeper.known()                            # the last check (the gateway checks at start and every 6 h), or one now
-    keeper.state(); keeper.tell(text, caller); keeper.restart(caller)
-                                              # the instance's session (role `instance`) and the restart (`<runtime>/RESTART`)
+    keeper.state(); keeper.start(text, caller); keeper.restart(caller)
+                                              # the instance's sessions (role `instance`, one per subject), the restart (`<runtime>/RESTART`);
+                                              # the state also says what waits for the Director (`attention`)
+    keeper.product()                          # whether the Product answers, checked now
+    keeper.icon()                             # the file of the instance's icon
+    taken(runtime, kind); failed(runtime, why); settled(runtime, debussy)
+                                              # `debussy start` records how a restart or an update goes (`<runtime>/RESTARTED`),
+    last_restart(runtime)                     # which the state reads
     create(folder, name, product, settings, dev=False)
                                               # a new instance: its debussy.toml, a pyproject.toml that pins this Debussy
     about(definition, checkout)               # what `keeper.about()` says, without a ledger (`debussy instance show`)
@@ -18,8 +24,8 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
     update_file(runtime)                      # the file `debussy start` watches to update (pull, sync), then run the new code
 
 Behind it: scaffold.py (a new instance's files), update.py (the versions: tags of Debussy's repository, or commits of its
-checkout), upkeep.py (the instance's
-session and its restart), service.py (`Keeper`).
+checkout), product.py (the Product answers or not), upkeep.py (the instance's sessions and its restart), attention.py (what waits for the
+Director, pure), service.py (`Keeper`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
 
@@ -28,11 +34,25 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from debussy.instance.attention import Attention, Change
+from debussy.instance.product import ProductCheck, remote_head
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, about
 from debussy.instance.update import UPSTREAM, UpdateCheck, Updates, commits, releases, remote_tags, run_git
-from debussy.instance.upkeep import ROLE, Restart, Upkeep, UpkeepState, restart_file, update_file
+from debussy.instance.upkeep import (
+    ROLE,
+    Restart,
+    Restarted,
+    Upkeep,
+    UpkeepState,
+    failed,
+    last_restart,
+    restart_file,
+    settled,
+    taken,
+    update_file,
+)
 from debussy.kernel.clock import now
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -49,11 +69,13 @@ def wire(
     *,
     tags: Callable[[str], Iterable[str]] = remote_tags,
     git: Callable[..., str] = run_git,
+    ls: Callable[[str], str] = remote_head,
     clock: Callable[[], str] = now,
     running: str = "",
 ) -> Keeper:
     """The instance's module on the settings: its definition, Debussy's repository (`tags` reads its versions: `git ls-remote` here,
-    any list in the tests; for a dev instance, `git` reads the commits of Debussy's checkout), the instance's sessions. `running`: the
+    any list in the tests; for a dev instance, `git` reads the commits of Debussy's checkout; `ls` asks the Product for its head), the
+    instance's sessions. `running`: the
     version updates are counted from (default: Debussy's own, its package's; the tests fix one, so that they do not move with each
     version)."""
     if settings.instance is not None and settings.instance.dev:
@@ -61,8 +83,8 @@ def wire(
     else:
         look = releases(upstream(settings), running=running or debussy_version(), tags=tags)
     updates = Updates(look, clock=clock)
-    upkeep = Upkeep(sessions, settings.instance, settings.runtime, clock=clock)
-    return Keeper(settings.instance, settings.home, updates, upkeep)
+    upkeep = Upkeep(sessions, settings.instance, settings.runtime, clock=clock, paused=settings.paused)
+    return Keeper(settings.instance, settings.home, updates, upkeep, runtime=settings.runtime, ls=ls, clock=clock)
 
 
 def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False) -> Created:
@@ -74,14 +96,22 @@ __all__ = [
     "ROLE",
     "UPSTREAM",
     "About",
+    "Attention",
+    "Change",
     "Created",
     "Keeper",
+    "ProductCheck",
     "Restart",
+    "Restarted",
     "UpdateCheck",
     "UpkeepState",
     "about",
     "create",
+    "failed",
+    "last_restart",
     "restart_file",
+    "settled",
+    "taken",
     "update_file",
     "upstream",
     "wire",

@@ -1,0 +1,38 @@
+// A board's configuration: its read (light, read again and again, with the sessions it owns and its clone), its file (read when the
+// page opens, after a save, when the active definition changes and when the Director asks: never on every tick), the draft of its
+// definition, and its acts (save the definition, speak to its master, designate the path of its clone, make it). The board's
+// configuration page speaks to the gateway only through here.
+export function useBoardConfig(id: Ref<string>) {
+  const api = useBoardsApi();
+  const detail = useAsyncData(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
+  const { data, error, refresh } = detail;
+  usePolling(refresh);
+
+  const filed = useAsyncData(() => `board-file-${id.value}`, () => api.file(id.value), { watch: [id] });
+  const file = computed(() => filed.data.value ?? null);
+  /** The file read again: what the Director asks, after an edit by hand or by a session. */
+  const reread = () => filed.refresh();
+  // An active definition that changes (an edit, the engine's pass adopting the file) changes what the file is beside it.
+  watch(() => data.value?.definition, (now, before) => { if (before !== undefined && now !== before) void reread(); });
+
+  // The definition's draft: the text to edit, taken from the file; it follows the file read again while it is not edited.
+  const source = computed(() => (data.value && file.value ? boardDraft(data.value.definition, file.value) : null));
+  const draft = ref("");
+  const dirty = computed(() => source.value !== null && draft.value !== source.value);
+  watch(source, (now, before) => { if (now !== null) draft.value = boardNextDraft(draft.value, before ?? null, now); }, { immediate: true });
+  const reset = () => { if (source.value !== null) draft.value = source.value; };
+
+  const editing = useAct();
+  const telling = useAct();
+  const message = ref("");
+  const cloning = useAct();
+  const path = ref("");
+  const designate = () => cloning.run(async () => { await api.designate(id.value, path.value.trim()); path.value = ""; await refresh(); });
+  const clone = () => cloning.run(async () => { await api.clone(id.value); await refresh(); });
+  const save = () => editing.run(async () => { await api.edit(id.value, draft.value); await Promise.all([refresh(), reread()]); reset(); });
+  const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
+
+  /** To await in `<script setup>` so that the first read is done on the server. */
+  const ready = Promise.all([detail, filed]).then(() => undefined);
+  return { ready, data, error, file, reread, draft, dirty, reset, message, editing, telling, save, tell, path, cloning, designate, clone };
+}

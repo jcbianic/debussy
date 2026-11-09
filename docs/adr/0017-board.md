@@ -1,9 +1,9 @@
 # ADR 0017 — Le board : un fichier TOML de l'instance qui pilote, sa définition active dans le registre, la carte qui lui demande
 
-**Statut** : accepté (2026-11-08, le Directeur : « Je confirme l'ADR 0017 et le glossaire »). Première livraison : la brique Board, ses quatre endroits, la grammaire
+**Statut** : accepté (2026-11-08, le Directeur : « Je confirme l'ADR 0017 et le glossaire ») ; son premier amendement (A1 à A4), confirmé (2026-11-09, le Directeur). Première livraison : la brique Board, ses quatre endroits, la grammaire
 de son fichier, les déplacements d'une carte jugés par son board, son master. *Amendé le 2026-11-08* (voir « Amendement ») : pas
 encore de condition d'entrée (`when`), les déplacements offerts à une carte sont ceux que son board admet, une carte hors du board
-revient toujours à l'état où une carte naît.
+peut aller à n'importe lequel de ses états.
 
 La carte est une coquille (ADR 0014, ticket #136) : son état est un mot que le core garde sans le comprendre. Le **board** lui donne
 son sens. Les décisions déjà prises (#76, #134, #136) : une instance est une collection de boards ; un board est **un seul fichier
@@ -81,7 +81,8 @@ board (le Scope d'un rôle, #76).
 
 ## Amendement (2026-11-08, revue « Board et Carte doivent mieux fonctionner ensemble »)
 
-D2 et D4 sont amendés ; le reste tient.
+D2 et D4 sont amendés ; le reste tient. **Confirmé** (2026-11-09, le Directeur) : le retrait des conditions d'entrée est définitif
+jusqu'aux tickets qui donnent à la carte ce qu'elles lisent.
 
 **A1. Pas encore de condition d'entrée.** Une carte n'a aujourd'hui ni artefact, ni verdict, ni enfant, et son journal n'a que deux
 genres de ligne, que le core écrit lui-même (`created` à sa création, `state` à chaque état, y compris le premier sur un board). Les
@@ -91,7 +92,8 @@ pouvait sembler garder une entrée et ne rien garder. `when` est retiré de la g
 l'écrit est refusé avec sa place et la raison (`states[1].when : pas de condition d'entrée…`). `event` aussi : les genres de ligne
 qu'un board pourrait déclarer sont la question ouverte de #165 ; tant qu'elle n'est pas tranchée, une condition sur le journal ne
 lirait que ce que le core écrit à coup sûr. Les conditions reviennent, chacune avec le ticket qui donne à la carte ce qu'elle lit
-(artefacts, verdicts, graphe de cartes, genres de ligne du board). `[[artifacts]]` reste, déclaratif : il ne garde rien.
+(artefacts, verdicts, graphe de cartes, genres de ligne du board). `[[artifacts]]` reste, purement déclaratif (le Directeur,
+2026-11-09) : il ne garde rien.
 
 **A2. Les déplacements offerts sont ceux que le board admet.** `Boards.targets` calculait les états où une carte pouvait aller par
 `from` seul, quand `Boards.admit` jugeait aussi `when` : la console offrait des déplacements que le board refusait ensuite. La
@@ -101,13 +103,32 @@ une carte seule), le CLI l'écrit (`debussy card show`), la console grise un dé
 glisser une carte sur un état refusé. La règle est calculée une fois, dans la brique (ADR 0016). La carte ne rassemble plus de
 faits : le board ne lit que son état (`Boards.admit(board, état, vers)`).
 
-**A3. Une carte hors du board revient à l'état où une carte naît.** Un board édité peut retirer l'état où sont des cartes (elles
+**A3. Une carte hors du board va à n'importe lequel de ses états.** Un board édité peut retirer l'état où sont des cartes (elles
 sont alors « hors du board ») ; si tous ses états ont un `from`, aucune ne pouvait plus bouger. Une carte à un état que son board ne
-déclare pas (ou à aucun) peut donc toujours entrer dans son état de naissance, quel que soit son `from` ; les autres états gardent
-leur `from`, et le refus le dit (`… ; hors du board, une carte revient d'abord à todo`).
+déclare pas (ou à aucun) peut donc entrer dans n'importe lequel de ses états, quel que soit leur `from` ; une fois sur un état du
+board, son `from` s'applique de nouveau (le Directeur, 2026-11-09 : non plus seulement l'état où une carte naît).
 
 **A4. Une carte posée sur un board encore en création** est refusée en le disant (la session d'auteur qui l'écrit), et non par un
 simple « pas de board ».
+
+## Amendement (2026-11-09, le Directeur : « le board est une sous-page de l'instance »)
+
+**A5. Dans la console, un board a deux pages, et une carte se crée et se voit dans son board.** Ses cartes (`/boards/<id>`), que son
+entrée de la barre latérale ouvre (un board défini, une entrée : la plupart des instances n'en ont qu'un), sur toute la largeur, sans
+rail ; une carte y est posée (« Nouvelle carte ») et s'y voit (`/boards/<id>/cards/<n>`, l'entrée du board restant la page courante).
+La liste des boards et la configuration de chacun sont des pages de l'instance (`/instance/boards`, `/instance/boards/<id>` : sa
+définition, et dans le rail ses états, son master et les sessions qui le configurent). La liste des cartes n'en crée plus ; elle
+deviendra l'exploration des types de carte, quand ils seront conçus. Une carte sans board reste vue parmi les cartes.
+
+**A6. Un board a un dépôt et un clone** (le Directeur, 2026-11-09 : « le Product par défaut, on peut désigner un chemin »). Son
+dépôt est celui que ses cartes font avancer : le Product de l'instance par défaut, un autre s'il le nomme (`repository =
+"owner/name"` dans `[board]`, que la session d'auteur écrit quand le Directeur en donne un à la création). Son clone est une copie
+git de ce dépôt sur la machine : au chemin désigné pour lui (à la création, ou sur sa configuration), sinon Debussy le fait dans le
+runtime de l'instance (`<runtime>/clones/<id>`). Le chemin désigné est propre à la machine : il est gardé dans le registre
+(`board_clones`, une ligne par id, posée dès la demande, avant que le board existe), pas dans le fichier versionné. Le clone est fait
+à la demande (`debussy board clone`, le bouton « Cloner »), verrou relâché ; un échec de git est un refus (409, sortie 3). Les
+sessions des cartes y travailleront quand elles existeront ; aujourd'hui, l'auteur et le master travaillent dans le dépôt de
+l'instance.
 
 ## Options écartées
 

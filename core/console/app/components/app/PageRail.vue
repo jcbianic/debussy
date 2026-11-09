@@ -1,0 +1,33 @@
+<script setup lang="ts">
+// A page's rail, drawn by AppPage alone: its head (its name, and its button: the panel's cross at narrow width, above it the one that
+// folds it into a gutter and unfolds it), its gutter (an icon per section, BaseFold, which declares itself to it: a click unfolds the
+// rail, opens the section and puts the focus on it), then its content. Every rail has this grammar with nothing to wire.
+defineProps<{ label: string }>();
+const aside = useAside();
+const sections = provideRailSections();
+
+async function go(section: RailSection) {
+  aside.folded.value = false;
+  section.open.value = true;
+  await nextTick();
+  section.el.value?.querySelector<HTMLElement>(".fold__head")?.focus();
+}
+</script>
+
+<template>
+  <aside id="page-rail" class="page__rail" :data-drawer="aside.open.value || undefined" :role="aside.narrow.value ? 'dialog' : undefined"
+         :aria-modal="aside.narrow.value && aside.open.value ? 'true' : undefined" :aria-label="label" data-test="page-rail">
+    <div class="page__rail-head">
+      <b>{{ label }}</b>
+      <button v-if="aside.narrow.value" type="button" class="page__close" aria-label="Fermer le panneau" @click="aside.open.value = false"><UIcon name="i-lucide-x" class="icon-l" /></button>
+      <button v-else type="button" class="page__close" :aria-label="aside.folded.value ? 'Déplier le panneau' : 'Replier le panneau'" aria-controls="page-rail"
+              :aria-expanded="!aside.folded.value" data-test="aside-fold" @click="aside.folded.value = !aside.folded.value">
+        <UIcon :name="aside.folded.value ? 'i-lucide-panel-right-open' : 'i-lucide-panel-right-close'" class="icon-l" />
+      </button>
+    </div>
+    <nav v-if="!aside.narrow.value" class="page__gutter" :aria-label="`Sections : ${label}`" data-test="rail-gutter">
+      <button v-for="s in sections" :key="s.title" type="button" class="page__close" :aria-label="s.title" @click="go(s)"><UIcon :name="s.icon" class="icon-l" /></button>
+    </nav>
+    <slot />
+  </aside>
+</template>

@@ -1,15 +1,17 @@
-"""upkeep: the instance kept from the console (ADR 0015), behind `Keeper.state`, `tell` and `restart`. It acts on the instance through
+"""upkeep: the instance kept from the console (ADR 0015), behind `Keeper.state`, `start` and `restart`. It acts on the instance through
 the Session brick's interface and the instance's state, and owns no table.
 
-Two acts, one read:
+Three acts, one read:
 
-    upkeep = Upkeep(sessions, definition, runtime)
-    upkeep.state()              UpkeepState: the instance's session (or None), the definition as its `debussy.toml` says it now
+    upkeep = Upkeep(sessions, definition, runtime, paused=settings.paused)
+    upkeep.state()              UpkeepState: the instance's sessions (newest first), the definition as its `debussy.toml` says it now
                                 (`defined`, or `problem` when it does not read), whether it differs from the one Debussy runs with
-                                (`changed`), and whether a restart is asked and not done yet (`restarting`)
-    upkeep.tell(text, caller)   speak to the instance's session. The first time, it is started in the instance's folder, role `instance`,
-                                owned by the Director, and its first message is the brief (`brief`: what the instance is made of, what to
-                                set up, how to restart), followed by the text, which may then be empty
+                                (`changed`) and in which fields (`changes`), whether a restart is asked and not done yet (`restarting`),
+                                how the last one went (`last`), and whether Debussy is paused (`paused`). `Keeper.state` adds the
+                                Product's last check and what waits for the Director (`attention`)
+    upkeep.start(text, caller)  a new session of the instance: in its folder, role `instance`, owned by the Director, its first message the
+                                brief (`brief`: what the instance is made of, what to set up, how to restart) followed by the text, which
+                                may be empty. One conversation per subject: the Director then speaks to it on its session page
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
                                 definition again: a file in the instance's state, `RESTART`, which `debussy start` watches and removes once
                                 everything is up again. Refused to a session other than the instance's; invalid while the definition
@@ -18,35 +20,61 @@ Two acts, one read:
                                 instance's state, `UPDATE` (`Keeper.update` refuses it to an installed Debussy). The Director's act
                                 alone (ADR 0015 D7): refused to every session, the instance's too
 
-The instance's session is the newest session not archived whose role is `instance`. It may edit the instance's repository (the
-instance "may edit itself", docs/GLOSSARY.md), never its state, which changes only through Debussy."""
+How the last restart went is a file of the state too, `RESTARTED`, which `debussy start` writes as it goes: `taken` when it takes a
+restart or an update, `failed` when a step fails (Debussy then keeps the former code, or restarts on the former definition), `settled` once everything is
+up again. A restart asked of a `start` that is not running leaves no record.
+
+The instance's sessions are the sessions not archived whose role is `instance`: the right to restart goes with the role. They may edit
+the instance's repository (the instance "may edit itself", docs/GLOSSARY.md), never its state, which changes only through Debussy."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
+from debussy.instance.attention import Attention, Change, changes
+from debussy.instance.product import ProductCheck
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
-from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
+from debussy.kernel.text import clipped_title
 from debussy.session import Sessions, SessionView, Start, Tell, Told
 
 ROLE = "instance"
 NAME = "instance"  # the name its session is given, when no other session holds it
 RESTART = "RESTART"  # in the instance's state: a restart asked, removed by `debussy start` once it is done
 UPDATE = "UPDATE"  # in the instance's state: an update asked, removed by `debussy start` once it has run it
+SHOWN = 50  # the instance's sessions a state lists, newest first
+RESTARTED = "RESTARTED"  # in the instance's state: how the last restart or update went, written by `debussy start`
+
+
+class Restarted(BaseModel):
+    """The last restart or update `debussy start` took: asked when, done when (None: not up again yet), whether it went through."""
+
+    kind: Literal["restart", "update"]
+    asked_at: str
+    done_at: str | None = None
+    ok: bool | None = None  # None: going on; False: a step failed and Debussy kept the former code or definition
+    why: str = ""
+    debussy: str = ""  # the version of Debussy that came up
 
 
 class UpkeepState(BaseModel):
-    session: SessionView | None = None
+    sessions: list[SessionView] = []  # the instance's sessions not archived, newest first
     defined: Instance | None = None  # the definition as its file says it now; None: no instance, or a file that does not read
     problem: str = ""  # why the file does not read
     changed: bool = False  # the file says something else than the definition Debussy runs with: a restart applies it
+    changes: list[Change] = []  # the fields that differ
     restarting: bool = False
     updating: bool = False  # an update is asked and not done yet
+    last: Restarted | None = None  # how the last restart or update went
+    paused: bool = False  # <runtime>/PAUSE: nothing new starts
+    product: ProductCheck | None = None  # the Product's last check (`Keeper.product`)
+    attention: list[Attention] = []  # what waits for the Director, the most pressing first (`Keeper.state`)
 
 
 class Restart(BaseModel):
@@ -61,10 +89,54 @@ def update_file(runtime: Path) -> Path:
     return runtime / UPDATE
 
 
+def restarted_file(runtime: Path) -> Path:
+    return runtime / RESTARTED
+
+
+def last_restart(runtime: Path) -> Restarted | None:
+    try:
+        return Restarted.model_validate_json(restarted_file(runtime).read_text())
+    except OSError, ValidationError:
+        return None
+
+
+def _keep(runtime: Path, r: Restarted) -> None:
+    restarted_file(runtime).parent.mkdir(parents=True, exist_ok=True)
+    restarted_file(runtime).write_text(r.model_dump_json())
+
+
+def taken(runtime: Path, kind: Literal["restart", "update"], *, clock: Callable[[], str] = now) -> None:
+    """`debussy start` takes a restart or an update: asked when its file says (or now)."""
+    asked = restart_file(runtime) if kind == "restart" else update_file(runtime)
+    try:
+        at = asked.read_text().strip() or clock()
+    except OSError:
+        at = clock()
+    _keep(runtime, Restarted(kind=kind, asked_at=at))
+
+
+def failed(runtime: Path, why: str) -> None:
+    """A step of the restart or update taken failed: Debussy keeps the former code, or restarts on the former definition."""
+    if (r := last_restart(runtime)) is not None and r.done_at is None:
+        _keep(runtime, r.model_copy(update={"ok": False, "why": why}))
+
+
+def settled(runtime: Path, debussy: str, *, clock: Callable[[], str] = now) -> None:
+    """Everything is up again: the restart or update taken is done (it went through unless a step failed)."""
+    if (r := last_restart(runtime)) is not None and r.done_at is None:
+        _keep(runtime, r.model_copy(update={"done_at": clock(), "ok": r.ok is not False, "debussy": debussy}))
+
+
+def title(i: Instance, text: str) -> str:
+    """The new session's title: the first line of what the Director says, cut to fit, or the instance's name."""
+    line = text.splitlines()[0].strip() if text else ""
+    return clipped_title(line or f"L'instance {i.name}")
+
+
 def brief(i: Instance, runtime: Path) -> str:
     """What the instance's session is told before anything else: what it works on, what to set up, what not to touch, how to restart."""
     product = i.product or "(aucun : à demander au Directeur)"
-    return f"""Tu es la session de l'instance « {i.name} » de Debussy (rôle `{ROLE}`). Le Directeur te parle depuis la page Instance de la console.
+    return f"""Tu es la session de l'instance « {i.name} » de Debussy (rôle `{ROLE}`). Le Directeur t'a ouverte depuis la page Instance de la console, pour un sujet : celui de son message, après cette consigne.
 
 L'instance, c'est son dépôt, le dossier où tu travailles ({i.folder}) :
 - `{FILE}`, sa définition, table `[instance]` : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `dev` (facultatif : `true` pour une instance de dev, qui fait tourner Debussy depuis son checkout et se met à jour par ses commits{" ; c'est le cas ici" if i.dev else ""}).
@@ -84,30 +156,38 @@ Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider
 
 
 class Upkeep:
-    def __init__(self, sessions: Sessions, instance: Instance | None, runtime: Path, *, clock: Callable[[], str] = now):
-        self._sessions, self._instance, self._runtime, self._clock = sessions, instance, runtime, clock
+    def __init__(
+        self,
+        sessions: Sessions,
+        instance: Instance | None,
+        runtime: Path,
+        *,
+        clock: Callable[[], str] = now,
+        paused: Callable[[], bool] = lambda: False,
+    ):
+        self._sessions, self._instance, self._runtime, self._clock, self._paused = sessions, instance, runtime, clock, paused
 
     def state(self) -> UpkeepState:
         rt = self._runtime
-        st = UpkeepState(session=self._session(), restarting=restart_file(rt).is_file(), updating=update_file(rt).is_file())
+        st = UpkeepState(
+            sessions=self._sessions.list(role=ROLE, limit=SHOWN).sessions,
+            restarting=restart_file(rt).is_file(),
+            updating=update_file(rt).is_file(),
+            last=last_restart(rt),
+            paused=self._paused(),
+        )
         if self._instance is None:
             return st
         try:
             defined = read(self._instance.folder)
         except DomainError as e:
             return st.model_copy(update={"problem": str(e)})
-        return st.model_copy(update={"defined": defined, "changed": defined != self._instance})
+        return st.model_copy(update={"defined": defined, "changed": defined != self._instance, "changes": changes(self._instance, defined)})
 
-    def tell(self, text: str, caller: Caller = DIRECTOR) -> Told:
-        text = text.strip()
-        s = self._session()
-        if s is not None:
-            if not text:
-                raise invalid("EMPTY", "rien à dire à la session de l'instance")
-            return self._sessions.tell(Tell(name=s.id, text=text), caller)
-        i = self._need()
+    def start(self, text: str, caller: Caller = DIRECTOR) -> Told:
+        i, text = self._need(), text.strip()
         first = brief(i, self._runtime) + (f"\n\n---\n\n{text}" if text else "")
-        start = Start(cwd=str(i.folder), role=ROLE, title=f"L'instance {i.name}", owner="director")
+        start = Start(cwd=str(i.folder), role=ROLE, title=title(i, text), owner="director")
         return self._sessions.tell(Tell(name=self._free_name(), text=first, start=start), caller)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
@@ -136,10 +216,6 @@ class Upkeep:
         if self._instance is None:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
         return self._instance
-
-    def _session(self) -> SessionView | None:
-        found = self._sessions.list(role=ROLE, limit=1).sessions
-        return found[0] if found else None
 
     def _is_instance_session(self, ref: str) -> bool:
         try:

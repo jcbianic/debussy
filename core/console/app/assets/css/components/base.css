@@ -24,6 +24,7 @@
 .pill[data-tone="warn"] { color: var(--sk-warn); }
 .pill[data-tone="bad"] { color: var(--sk-bad); }
 .pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
+.pill[data-outline][data-tone="active"] { color: var(--sk-accent); }   /* without its fill, the accent is the ink, not its contrast */
 
 /* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }
@@ -85,6 +86,7 @@
 .fold:first-of-type { border-top: 0; }
 .fold__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 0; border: 0; background: none; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; text-align: left; cursor: pointer; }
 .fold__head:hover { color: var(--sk-ink); }
+.fold__icon { margin-left: -2px; }
 .fold__head b { margin-left: auto; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--sk-ink3); }
 .fold__body { padding: 0 0 12px; }
 

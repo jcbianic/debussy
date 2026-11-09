@@ -30,7 +30,7 @@ defineEmits<{ save: []; reset: [] }>();
 [master]                      model, instructions         (la session qui veille sur le board)
 
 Pas encore de condition d'entrée (when) : une carte n'a ni artefact, ni verdict, ni enfant
-à lire. Une carte hors du board peut toujours revenir à l'état où une carte naît.</pre>
+à lire. Une carte hors du board peut aller à n'importe lequel de ses états.</pre>
     </details>
   </section>
 </template>

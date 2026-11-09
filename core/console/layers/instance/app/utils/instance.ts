@@ -1,35 +1,35 @@
-// The instance's pure model in the console: the shapes the gateway returns (GET /instance, /instance/update, /instance/upkeep) and what is said
-// of them. Without Vue or Nuxt; tested by `pnpm test`.
+// The instance's pure model in the console: the shapes the gateway returns (GET /instance, /instance/update, /instance/upkeep,
+// /instance/product), generated from its contract, and what the Instance page says of them. What waits for the Director (`attention`)
+// and what a restart would change (`changes`) are computed by the domain; here, only words and shapes. Without Vue or Nuxt.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 
 /** An instance's definition (its `debussy.toml`); `dev`: a dev instance, which runs Debussy from its checkout. */
 export type Instance = Schemas["Instance"];
-/** What runs: Debussy's version, the checkout it runs from (null: installed), and the instance (null: Debussy runs bare). */
+/** What runs: Debussy's version, the checkout it runs from (null: installed), the instance (null: bare), its state, and whether the
+ * console may update it (`updatable`). */
 export type About = Schemas["About"];
-/** The versions of Debussy above the one that runs: its published tags, or (`by: "commit"`, a dev instance) the commits of the branch
- * its checkout follows. */
+/** Debussy's versions above the running one: its published tags, or (`by: "commit"`, a dev instance) the commits of the branch its
+ * checkout follows. */
 export type UpdateCheck = Schemas["UpdateCheck"];
+/** The instance's upkeep (GET /instance/upkeep): its sessions, its definition and what changed in it, the restart (asked, and how the
+ * last one went), the pause, the Product, and what waits for the Director. */
+export type Upkeep = Schemas["UpkeepState"];
+/** What waits for the Director, with its act. */
+export type Attention = Schemas["Attention"];
+export type AttentionAct = NonNullable<Attention["act"]>;
+/** A field of `debussy.toml` that differs between what runs and the file. */
+export type Change = Schemas["Change"];
+/** The last restart (or update), as `debussy start` recorded it. */
+export type Restarted = Schemas["Restarted"];
+/** Does the Product answer? */
+export type ProductCheck = Schemas["ProductCheck"];
+/** A session of the instance. */
+export type InstanceSession = Schemas["SessionView"];
+/** What starting a session of the instance returns (POST /instance/sessions). */
+export type InstanceTold = Schemas["Told"];
 
-export interface Fact { label: string; value: string; mono?: boolean }
-
-/** The facts of what runs, in the order they are read. */
-export function aboutFacts(a: About): Fact[] {
-  const debussy = [
-    { label: "Debussy", value: a.debussy, mono: true },
-    ...(a.checkout ? [{ label: "Checkout de Debussy", value: a.checkout, mono: true }] : []),
-  ];
-  if (!a.instance) return [{ label: "Instance", value: "aucune : Debussy tourne nu (pas de debussy.toml)" }, ...debussy];
-  const i = a.instance;
-  return [
-    { label: "Instance", value: i.name },
-    { label: "Identifiant", value: i.id, mono: true },
-    { label: "Product", value: i.product ?? "", mono: true },
-    { label: "Version de l'instance", value: i.version, mono: true },
-    ...debussy,
-    { label: "Dossier", value: i.folder, mono: true },
-  ];
-}
+export interface Fact { label: string; value: string; mono?: boolean; changed?: boolean }
 
 /** How many versions (or commits, for a dev instance) Debussy is behind, in words. */
 export function updateLag(c: UpdateCheck): string {
@@ -54,28 +54,103 @@ export function updatePill(c: UpdateCheck | null | undefined): string | null {
   return c.by === "commit" ? `${updateLag(c)} à tirer` : `Debussy ${c.latest} disponible`;
 }
 
+/** A stop on the track of versions: the running one, those above, or how many are skipped. */
+export interface TrackStop { label: string; at: "running" | "behind" | "skipped" }
+
+/** The track of versions: the running one then those above; past three, the first, how many between, the last. */
+export function instanceVersionTrack(c: UpdateCheck): TrackStop[] {
+  const b = c.behind;
+  const above: TrackStop[] = b.length <= 3
+    ? b.map((label) => ({ label, at: "behind" }))
+    : [{ label: b[0]!, at: "behind" }, { label: `+${b.length - 2}`, at: "skipped" }, { label: b.at(-1)!, at: "behind" }];
+  return [{ label: c.running, at: "running" }, ...above];
+}
+
 /** The word set on the console's brand: « dev » for a dev instance, nothing otherwise. */
 export const instanceTag = (a: About | null | undefined): string | undefined => (a?.instance?.dev ? "dev" : undefined);
 
 /** The name the console shows: the instance's, or « Debussy » when it runs bare. */
 export const displayName = (a: About | null | undefined): string => a?.instance?.name ?? "Debussy";
 
-/** The instance's session, as the gateway returns it: what the page shows of it. */
-export interface InstanceSession { id: string; name: string; status: string; title: string; pending: number }
-/** The instance's upkeep (GET /instance/upkeep): its session, its definition as its file says it now, and the restart. */
-export interface Upkeep { session: InstanceSession | null; defined: Instance | null; problem: string; changed: boolean; restarting: boolean; updating: boolean }
-/** What a word to the instance's session returns (POST /instance/session). */
-export interface InstanceTold { outcome: "started" | "resumed" | "queued" | "held"; session: string; name: string; why: string }
+/** The letter that stands for the icon when the instance has none (or it does not load). */
+export const instanceInitial = (a: About | null | undefined): string => displayName(a).trim().charAt(0).toUpperCase() || "D";
 
-/** What the page says of the definition: nothing when the file says what runs, otherwise what is happening or what is to be done. */
-export function upkeepNotice(u: Upkeep | null | undefined): { tone: "bad" | "info"; text: string } | null {
-  if (!u) return null;
-  if (u.updating) return { tone: "info", text: "Mise à jour demandée : Debussy tire son dépôt, se resynchronise et repart sur le nouveau code ; la console revient dans une minute ou deux." };
-  if (u.restarting) return { tone: "info", text: "Redémarrage demandé : la passerelle et la console reviennent dans quelques secondes." };
-  if (u.problem) return { tone: "bad", text: `debussy.toml ne se lit pas : ${u.problem}` };
-  if (u.changed) return { tone: "info", text: "La définition a changé depuis le démarrage : redémarrez pour l'appliquer." };
-  return null;
+/** The address of the instance's icon (served by the gateway from its folder), which changes with it; null: no icon. */
+export function instanceIconUrl(i: Instance | null | undefined): string | null {
+  return i?.icon ? `/api/instance/icon?v=${encodeURIComponent(`${i.icon}@${i.version}`)}` : null;
 }
 
-/** The path of a session's page, where its conversation is. */
+/** The Product's GitHub page. */
+export const instanceProductUrl = (product: string): string => `https://github.com/${product}`;
+
+/** Where Debussy runs from, in a word: a dev instance's checkout, a checkout, or installed (pinned). */
+export function instanceEngine(a: About): string {
+  if (a.instance?.dev) return "instance de dev";
+  return a.checkout ? "checkout" : "installé";
+}
+
+/** The definition's facts (the file as it is now, else what runs), the changed fields marked. */
+export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] = []): Fact[] {
+  const changed = new Set(changes.map((c) => c.field));
+  return [
+    { label: "Nom", value: i.name, changed: changed.has("name") },
+    { label: "Id", value: i.id, mono: true, changed: changed.has("id") },
+    { label: "Version", value: i.version, mono: true, changed: changed.has("version") },
+    { label: "Product", value: i.product ?? "", mono: true, changed: changed.has("product") },
+    { label: "Icône", value: i.icon ?? "", mono: true, changed: changed.has("icon") },
+    { label: "Instance de dev", value: i.dev ? "oui" : "non", changed: changed.has("dev") },
+  ];
+}
+
+/** How the last restart or update went, in a line; null: none yet. `ago` says since when (utils/format.ts, at the page's time). */
+export function instanceLastRestart(r: Restarted | null | undefined, ago: (iso: string) => string): { tone: Tone; text: string } | null {
+  if (!r) return null;
+  const [what, e] = r.kind === "update" ? ["Mise à jour", "e"] : ["Redémarrage", ""];
+  if (!r.done_at) return { tone: "active", text: `${what} en cours, demandé${e} ${ago(r.asked_at)}` };
+  if (r.ok === false) return { tone: "bad", text: `${what} échoué${e} ${ago(r.done_at)}${r.why ? ` : ${r.why}` : ""}` };
+  return { tone: "ok", text: r.kind === "update" ? `Mis à jour ${ago(r.done_at)}, Debussy ${r.debussy}` : `Redémarré ${ago(r.done_at)}` };
+}
+
+/** The label and icon of an act's button; `confirm`: the confirmation's label when the act wants one (it restarts everything). */
+export function instanceActButton(act: AttentionAct): { label: string; icon: string; confirm?: string } | null {
+  switch (act) {
+    case "restart": return { label: "Redémarrer pour l'appliquer", icon: "i-lucide-rotate-cw", confirm: "Confirmer le redémarrage" };
+    case "update": return { label: "Mettre à jour Debussy", icon: "i-lucide-download", confirm: "Confirmer : tirer le dépôt et redémarrer" };
+    case "start": return { label: "Nouvelle session", icon: "i-lucide-message-square-plus" };
+    case "open": return { label: "Voir la session", icon: "i-lucide-arrow-right" };
+    case "check": return { label: "Vérifier encore", icon: "i-lucide-refresh-cw" };
+    default: return null;
+  }
+}
+
+/** A restart or an update seen from the page: asked, going on (the gateway and the console no longer answer), back. */
+export interface Transition { kind: "restart" | "update"; phase: "asked" | "down" | "back" }
+
+/** A transition's steps, each done, going on, or to come. */
+export function instanceTransitionSteps(t: Transition): { label: string; state: "done" | "now" | "todo" }[] {
+  const labels = t.kind === "update"
+    ? ["git pull, uv sync, console construite à côté", "Bascule sur le nouveau code", "Revenue"]
+    : ["Demandé", "Arrêt et relance de la passerelle et de la console", "Revenu"];
+  const at = { asked: 0, down: 1, back: 3 }[t.phase];
+  return labels.map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
+}
+
+/** A transition's title. */
+export const instanceTransitionTitle = (t: Transition): string =>
+  t.phase === "back"
+    ? (t.kind === "update" ? "Debussy est revenu après sa mise à jour" : "Debussy est revenu")
+    : (t.kind === "update" ? "Mise à jour de Debussy" : "Redémarrage de Debussy");
+
+/** The transition followed after a read of the upkeep: `prev` the former one, `u` what the gateway says (null: it does not answer).
+ * Nothing asked and no answer: nothing; asked then no answer: going on; an answer again without the ask: back. */
+export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null): Transition | null {
+  if (u === null) return prev && prev.phase !== "back" ? { ...prev, phase: "down" } : prev;
+  if (u.updating || u.restarting) {
+    const kind = u.updating ? "update" : "restart";
+    return { kind, phase: prev?.phase === "down" ? "down" : "asked" };
+  }
+  return prev && prev.phase !== "back" ? { ...prev, phase: "back" } : prev;
+}
+
+/** The path of a session's page, where its conversation is held. */
 export const instanceSessionPath = (name: string): string => `/sessions/${encodeURIComponent(name)}`;

@@ -2,8 +2,8 @@
 // The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below. Its pages draw themselves in AppPage. The instance (ADR 0015) has its own, last.
-const bricks = [useSessionNav(), useBoardNav(), useCardNav(), useInstanceNav()];
-const nav = computed(() => bricks.map((b) => unref(b)));
+const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useCardNav(), useInstanceNav()];
+const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives one entry, or several (a board defined, an entry)
 
 const route = useRoute();
 const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params));

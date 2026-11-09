@@ -1,13 +1,14 @@
 """model: the words and the pure rules of the Board brick. Nothing here touches a file, a process or the ledger.
 
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
-enter each, how the console groups them in columns, which types of artifact its cards carry, and
-the instructions of its **master**, the session it owns that watches over it as a whole. The core keeps no meaning of its own: a board
+enter each, how the console groups them in columns, which types of artifact its cards carry, the **repository** its cards move
+forward (the instance's Product unless it names another), and the instructions of its **master**, the session it owns that watches over it as a whole. The core keeps no meaning of its own: a board
 is declared by the instance, in a file of its repository (`boards/<id>.toml`), whose grammar is this module's:
 
     [board]
     name = "Livraison"                  # required: what the console shows
     description = "…"                   # optional
+    repository = "acme/livraison"       # optional: the repository its cards move forward, owner/name (default: the instance's Product)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -31,7 +32,7 @@ is declared by the instance, in a file of its repository (`boards/<id>.toml`), w
     instructions = "…"
 
 Every key is known: an unknown one is a mistake, refused. A card at a state the board does not declare (a **stray**, after the
-board was edited) may always go back to the state a card is born in, whatever its `from`.
+board was edited) may move to any state of its board, whatever its `from`; once there, the board's `from` holds again.
 
 There is no condition of entry (`when`) yet: a card carries no artifact, no verdict, no child and no journal line a board could
 declare (ticket #165), so a condition would hold always or never and gate nothing. Conditions come back with the tickets that give a
@@ -47,7 +48,9 @@ from typing import Any
 
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
-ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")  # a board: its file's name, `board:<id>` as an owner
+ID_MAX = 40
+ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # a board: its file's name, `board:<id>` as an owner
+REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")  # a board's repository, owner/name (like the instance's Product)
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type (a card's word)
 LABEL_MAX = 60
 MASTER_ROLE = "board-master"
@@ -98,6 +101,7 @@ class Definition:
     description: str = ""
     artifacts: tuple[ArtifactType, ...] = ()
     master: Master = field(default_factory=Master)
+    repository: str = ""  # owner/name; empty: the instance's Product
 
     def state(self, id: str) -> State | None:
         return next((s for s in self.states if s.id == id), None)
@@ -117,7 +121,7 @@ def checked_id(text: str) -> str:
     """A new board's id, or refused: it names its file and its owner (`board:<id>`)."""
     text = text.strip()
     if not ID.fullmatch(text):
-        raise invalid("ID", f"id de board invalide {text!r} : minuscules, chiffres, . _ - (40 au plus)")
+        raise invalid("ID", f"id de board invalide {text!r} : minuscules, chiffres, . _ - ({ID_MAX} au plus)")
     return text
 
 
@@ -129,17 +133,23 @@ def checked_state(text: str) -> str:
     return text
 
 
+def checked_repository(text: str) -> str:
+    """A repository a caller named (owner/name), or "" for none."""
+    text = text.strip()
+    if text and not REPOSITORY.fullmatch(text):
+        raise invalid("REPOSITORY", f"un dépôt s'écrit owner/name, pas {text!r}")
+    return text
+
+
 def admit(d: Definition, state: str, to: str) -> None:
     """A card at `state` may enter `to`, or the refusal says why: `to` is not a state of the board, or the card may not come from
-    where it is. A stray (at a state the board does not declare, or none) may always go back to the state a card is born in."""
+    where it is. A stray (at a state the board does not declare, or none) may enter any state of its board: `from` holds only for
+    a card at one of its states."""
     s = d.state(to)
     if s is None:
         raise invalid("STATE", f"le board « {d.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in d.states)}")
-    stray = d.state(state) is None
-    if s.sources is not None and state not in s.sources and not (stray and to == d.start):
-        whence = state or "sans état"
-        back = f" ; hors du board, une carte revient d'abord à {d.start}" if stray else ""
-        raise refused("FROM", f"on n'entre dans {to} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {whence}{back}")
+    if s.sources is not None and state not in s.sources and d.state(state) is not None:
+        raise refused("FROM", f"on n'entre dans {to} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {state}")
 
 
 def moves(d: Definition, state: str) -> tuple[tuple[State, str], ...]:
@@ -210,9 +220,12 @@ class _Reader:
     def board(self, data: dict[str, Any]) -> Definition:
         self.keys(data, "", {"board", "states", "columns", "artifacts", "master"})
         head = self.table(data.get("board"), "board")
-        self.keys(head, "board", {"name", "description"})
+        self.keys(head, "board", {"name", "description", "repository"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
+        repository = self.text(head.get("repository", ""), "board.repository")
+        if repository and not REPOSITORY.fullmatch(repository):
+            raise self.bad("board.repository", f"un dépôt, owner/name, pas {repository!r}")
         artifacts = tuple(self.artifact(a, f"artifacts[{i}]") for i, a in enumerate(self.tables(data.get("artifacts", []), "artifacts")))
         self.unique([a.id for a in artifacts], "artifacts")
         raw = self.tables(data.get("states", []), "states")
@@ -232,7 +245,7 @@ class _Reader:
         columns = self.columns(data.get("columns"), states)
         master = self.master(data.get("master", {}))
         start = marked[0] if marked else ids[0]
-        return Definition(name, states, start, columns, description, artifacts, master)
+        return Definition(name, states, start, columns, description, artifacts, master, repository)
 
     def state(self, s: dict[str, Any], at: str) -> State:
         if "when" in s:
@@ -356,9 +369,10 @@ def brief(id: str, d: Definition) -> str:
     return "\n".join(lines)
 
 
-def author_prompt(id: str, name: str, brief: str, instance: str) -> str:
-    """What the session that creates a board is told: the file to write in the instance's repository, what the Director wants, the
-    grammar (this module's) with the starter as an example, how to check the file, and to commit it."""
+def author_prompt(id: str, name: str, brief: str, instance: str, repository: str = "") -> str:
+    """What the session that creates a board is told: the file to write in the instance's repository, what the Director wants (its
+    repository, when it is not the instance's Product), the grammar (this module's) with the starter as an example, how to check the
+    file, and to commit it."""
     path = f"boards/{id}.toml"
     grammar = "\n".join(line.removeprefix("    ") for line in (__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines())
     return "\n".join(
@@ -367,6 +381,10 @@ def author_prompt(id: str, name: str, brief: str, instance: str) -> str:
             "",
             "## Ce que le Directeur veut",
             brief.strip() or f"Un board « {name} » : pars de l'exemple ci-dessous et ajuste-le à son nom.",
+            "",
+            f'Son dépôt : `{repository}` ; écris `repository = "{repository}"` dans `[board]`.'
+            if repository
+            else "Son dépôt est le Product de l'instance : n'écris pas `repository`.",
             "",
             "## La grammaire d'un board (TOML)",
             grammar,

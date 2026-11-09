@@ -4,9 +4,9 @@ import { mount } from "../../../../../test/mount.ts";
 import State from "./State.vue";
 
 test("a card's state is shown as its word, untinted", async () => {
-  const { find } = await mount(State, { state: "en-revue" });
+  const { find } = await mount(State, { state: "on-hold" });
   const pill = find("[data-test=card-state]")!;
-  assert.equal(pill.textContent, "en-revue");
+  assert.equal(pill.textContent, "on-hold");
   assert.equal(pill.getAttribute("data-tone"), null);
   assert.equal(pill.getAttribute("data-outline"), null);
 });

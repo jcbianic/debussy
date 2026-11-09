@@ -13,6 +13,15 @@ export const UIcon = element("UIcon", "span", ["name"], (p) => ({ "data-icon": p
 export const UInput = element("UInput", "input", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
 export const UTextarea = element("UTextarea", "textarea", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
 export const UButton = defineComponent({
-  name: "UButton", props: ["label", "icon", "loading", "disabled", "type"],
-  setup: (p, { slots }) => () => h("button", { type: p.type ?? "button", disabled: p.disabled || p.loading }, [p.label, slots.default?.()]),
+  name: "UButton", props: ["label", "icon", "loading", "disabled", "type", "to"],
+  setup: (p, { slots }) => () => p.to
+    ? h("a", { href: p.to }, [p.label, slots.default?.()])
+    : h("button", { type: p.type ?? "button", disabled: p.disabled || p.loading }, [p.label, slots.default?.()]),
+});
+export const UFormField = element("UFormField", "label", ["label"], (p) => ({ "data-label": p.label }));
+export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert", textContent: p.title }));
+/** A dialog drawn open: its trigger (default slot) then its body. */
+export const UModal = defineComponent({
+  name: "UModal", props: ["open", "title"],
+  setup: (p, { slots }) => () => h("div", { "data-modal": p.title }, [slots.default?.(), slots.body?.()]),
 });

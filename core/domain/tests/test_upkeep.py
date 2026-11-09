@@ -4,11 +4,12 @@ through a file of its state that `debussy start` watches."""
 import pytest
 
 from debussy import instance
-from debussy.instance.upkeep import NAME, RESTART, ROLE, UPDATE, Upkeep, brief
+from debussy.instance.upkeep import NAME, RESTART, RESTARTED, ROLE, UPDATE, Upkeep, brief, failed, last_restart, settled, taken
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
+from debussy.kernel.text import TITLE_MAX
 from debussy.session import Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
@@ -29,50 +30,58 @@ def prompts(world):
 
 def test_bare_there_is_nothing_to_keep(world):
     assert world.instance.state().model_dump() == {
-        "session": None,
+        "sessions": [],
         "defined": None,
         "problem": "",
         "changed": False,
+        "changes": [],
         "restarting": False,
         "updating": False,
+        "last": None,
+        "paused": False,
+        "product": None,
+        "attention": [],  # bare, nothing waits
     }
-    for act in (lambda: world.instance.tell("x"), world.instance.restart):
+    for act in (lambda: world.instance.start("x"), world.instance.restart):
         with pytest.raises(DomainError) as e:
             act()
         assert e.value.kind is Kind.NOT_FOUND and e.value.code == "NO_INSTANCE"
 
 
-def test_the_first_word_starts_the_instance_s_session_in_its_folder_with_its_brief(world, kept, tmp_path):
-    told = kept.tell("  Le Product a changé de nom.  ")
+def test_a_session_of_the_instance_starts_in_its_folder_with_the_brief_then_the_text(world, kept, tmp_path):
+    told = kept.start("  Le Product a changé de nom.\nVérifie-le.  ")
     assert (told.outcome, told.name) == ("started", NAME)
-    s = kept.state().session
-    assert s is not None and (s.role, s.owner, s.cwd, s.title) == (ROLE, "director", str(tmp_path / "demo"), "L'instance Démo")
+    [s] = kept.state().sessions
+    assert (s.role, s.owner, s.cwd, s.title) == (ROLE, "director", str(tmp_path / "demo"), "Le Product a changé de nom.")
     [first] = prompts(world)
-    assert first.startswith("Tu es la session de l'instance « Démo »") and first.endswith("---\n\nLe Product a changé de nom.")
+    assert first.startswith("Tu es la session de l'instance « Démo »") and first.endswith("---\n\nLe Product a changé de nom.\nVérifie-le.")
     assert "acme/app" in first and str(tmp_path / "state") in first and "debussy instance restart" in first
 
 
-def test_then_the_director_speaks_to_the_same_session_without_the_brief(world, kept, tmp_path):
-    first = kept.tell("")  # the brief alone
+def test_the_instance_s_session_title_is_cut_to_the_title_s_limit_whatever_its_name(world, tmp_path):
+    folder = tmp_path / "long"
+    folder.mkdir()
+    (folder / FILE).write_text(TOML.replace('"Démo"', '"' + "D" * 200 + '"'))
+    Upkeep(world.sessions, read(folder), tmp_path / "state").start("")
+    [s] = world.sessions.list().sessions
+    assert s.title.startswith("L'instance DDD") and len(s.title) == TITLE_MAX
+
+
+def test_each_start_is_a_new_session_one_per_subject_newest_first(world, kept, tmp_path):
+    first = kept.start("")  # the brief alone
     assert prompts(world) == [brief(read(tmp_path / "demo"), tmp_path / "state")]
-    assert kept.tell("Écris le README.").outcome == "queued"
-    s = kept.state().session
-    assert s is not None and s.id == first.session
-    with pytest.raises(DomainError) as e:
-        kept.tell("   ")
-    assert e.value.kind is Kind.INVALID and e.value.code == "EMPTY"
-
-
-def test_an_archived_session_of_the_instance_is_followed_by_a_new_one(world, kept):
-    old = kept.tell("x")
-    world.sessions.archive(old.session)
-    new = kept.tell("y")
-    assert new.outcome == "started" and new.session != old.session and new.name == NAME  # the name was freed by the archiving
+    second = kept.start("x" * 200)
+    assert second.session != first.session and second.name != NAME  # the name is held: the brick names it
+    sessions = kept.state().sessions
+    assert [s.id for s in sessions] == [second.session, first.session]
+    assert sessions[1].title == "L'instance Démo" and len(sessions[0].title) == 120 and sessions[0].title.endswith("…")
+    world.sessions.archive(first.session)
+    assert [s.id for s in kept.state().sessions] == [second.session]  # an archived one is no longer the instance's
 
 
 def test_a_name_held_by_another_session_lets_the_brick_name_it(world, kept):
     world.sessions.tell(Tell(name=NAME, text="autre chose", start=Start()))
-    told = kept.tell("x")
+    told = kept.start("x")
     assert told.outcome == "started" and told.name != NAME and world.sessions.get(NAME).session.role == ""
 
 
@@ -82,6 +91,13 @@ def test_the_state_says_when_the_file_differs_from_the_running_definition_or_doe
     (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II"))
     st = kept.state()
     assert st.changed and st.defined is not None and st.defined.name == "Démo II" and not st.problem
+    assert [c.model_dump() for c in st.changes] == [{"field": "name", "running": "Démo", "defined": "Démo II"}]
+    (tmp_path / "demo" / FILE).write_text(TOML.replace('product = "acme/app"', 'icon = "logo.svg"\ndev = true'))
+    assert [(c.field, c.running, c.defined) for c in kept.state().changes] == [
+        ("icon", None, "logo.svg"),
+        ("product", "acme/app", None),
+        ("dev", "false", "true"),
+    ]
     (tmp_path / "demo" / FILE).write_text(TOML.replace('"0.1.0"', '"un"'))
     st = kept.state()
     assert st.defined is None and "BAD_INSTANCE" in st.problem and not st.changed
@@ -98,7 +114,7 @@ def test_a_restart_is_refused_to_another_session_and_while_the_definition_does_n
         with pytest.raises(DomainError) as e:
             kept.restart(who)
         assert e.value.kind is Kind.REFUSED
-    mine = kept.tell("x")
+    mine = kept.start("x")
     assert kept.restart(Caller("session", mine.session)).asked_at
     (tmp_path / "state" / RESTART).unlink()
     (tmp_path / "demo" / FILE).write_text("[instance]\n")
@@ -119,7 +135,7 @@ def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path
 def test_an_update_is_a_file_in_the_state_asked_by_the_director_alone(world, kept, tmp_path):
     assert kept.update().asked_at == "2026-11-08T12:00:00Z"
     assert (tmp_path / "state" / UPDATE).read_text() == "2026-11-08T12:00:00Z" and kept.state().updating is True
-    s = kept.tell("")  # even the instance's own session does not update Debussy: the Director does
+    s = kept.start("")  # even a session of the instance does not update Debussy: the Director does
     with pytest.raises(DomainError) as e:
         kept.update(Caller("session", s.session))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
@@ -136,3 +152,51 @@ def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing
     with pytest.raises(DomainError) as e:
         world.instance.update()
     assert e.value.code == "NO_INSTANCE"
+
+
+# ---- the pause
+
+
+def test_the_state_says_when_debussy_is_paused(world, tmp_path):
+    (tmp_path / FILE).write_text(TOML)
+    settings = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")})
+    k = instance.wire(settings, world.sessions)
+    assert k.state().paused is False
+    (tmp_path / "st").mkdir()
+    (tmp_path / "st" / "PAUSE").write_text("")
+    assert k.state().paused is True and "paused" in [a.kind for a in k.state().attention]
+
+
+# ---- how the last restart went, as `debussy start` records it
+
+
+def test_a_restart_taken_then_settled_went_through(kept, tmp_path):
+    rt = tmp_path / "state"
+    assert last_restart(rt) is None and kept.state().last is None
+    kept.restart()
+    taken(rt, "restart", clock=lambda: "never")  # asked when its file says
+    r = kept.state().last
+    assert r is not None and (r.kind, r.asked_at, r.done_at, r.ok) == ("restart", "2026-11-08T12:00:00Z", None, None)
+    settled(rt, "0.2.0", clock=lambda: "2026-11-08T12:00:09Z")
+    r = kept.state().last
+    assert r is not None and (r.done_at, r.ok, r.debussy, r.why) == ("2026-11-08T12:00:09Z", True, "0.2.0", "")
+    settled(rt, "9.9.9", clock=lambda: "later")  # a start that comes up again later does not rewrite it
+    assert kept.state().last == r
+
+
+def test_an_update_whose_step_failed_says_why_until_the_next_one(kept, tmp_path):
+    rt = tmp_path / "state"
+    taken(rt, "update", clock=lambda: "2026-11-08T12:01:00Z")  # no UPDATE file left: asked now
+    failed(rt, "git pull --ff-only: not a fast-forward")
+    settled(rt, "0.1.0", clock=lambda: "2026-11-08T12:01:30Z")
+    r = kept.state().last
+    assert r is not None and (r.kind, r.asked_at, r.ok, r.why) == (
+        "update",
+        "2026-11-08T12:01:00Z",
+        False,
+        "git pull --ff-only: not a fast-forward",
+    )
+    failed(rt, "too late")  # once settled, nothing changes it
+    assert kept.state().last == r
+    (rt / RESTARTED).write_text("{not json")
+    assert kept.state().last is None  # a record that does not read is none

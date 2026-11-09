@@ -128,11 +128,42 @@ Livré :
 - **`update apply` sur une instance qui tourne** (Debussy tiré d'un checkout : une instance de dev) : il ne s'arrête plus à « debussy
   stop first ». Il demande la mise à jour au `debussy start` qui tourne (`<runtime>/UPDATE`, `Keeper.update`, le Directeur seul : refusé
   à toute session, celle de l'instance comprise), comme le bouton « Mettre à jour Debussy » de la page Instance (`POST
-  /instance/update`). Ce `start` arrête la passerelle et la console, tire le checkout (`git pull --ff-only`), resynchronise le projet
-  dont l'environnement le fait tourner (le `core/` du checkout, `--locked`, ou le dossier de l'instance de dev), puis se relance sur le
-  nouveau code, dans le même processus (`os.execv`) : le nouveau code migre le registre et reconstruit la console si ses sources ont
-  changé. Une étape qui échoue (un pull qui n'est pas une avance rapide) redémarre sur l'ancien code et dit pourquoi. Les sessions qui
+  /instance/update`). Ce `start`, pendant que tout tourne, tire le checkout (`git pull --ff-only`), resynchronise le projet dont
+  l'environnement le fait tourner (le `core/` du checkout, `--locked`, ou le dossier de l'instance de dev) et, si les sources de la
+  console ont changé, construit la prochaine console à côté de celle qui sert (`.output-next`, par `CONSOLE_OUTPUT_DIR` : du
+  blue-green) ; puis il arrête la passerelle et la console, met la nouvelle console à la place de l'ancienne et se relance sur le
+  nouveau code, dans le même processus (`os.execv`), qui migre le registre et trouve sa console déjà construite : une seconde
+  d'interruption environ, au lieu d'une vingtaine quand la console était reconstruite à l'arrêt. Une étape qui échoue (un pull qui
+  n'est pas une avance rapide, un build qui casse) n'arrête rien : Debussy continue de tourner tel qu'il était et dit pourquoi. Les sessions qui
   tournent continuent, comme pour un redémarrage. Arrêté, `update apply` fait tout lui-même, comme avant.
+
+- **Ce qui attend le Directeur, et les sessions de l'instance** (le Directeur, le 2026-11-08 : « go pour A et on livre tout » ; le
+  2026-11-09 : une discussion efficace ne tient pas dans une carte d'un quart de l'écran). Le module calcule ce qui attend le Directeur
+  (`attention.py`, pur ; `UpkeepState.attention`), le plus pressant d'abord, chaque chose avec son acte : `debussy.toml` illisible,
+  le dernier redémarrage ou la dernière mise à jour en échec, une session de l'instance en erreur ou perdue, la pause, le Product qui ne
+  répond pas ou absent, un Debussy plus récent (mise à jour possible depuis un checkout : `About.updatable`), une définition changée
+  (les champs qu'un redémarrage changerait : `UpkeepState.changes`), aucune session encore. La console le montre, ne le calcule pas.
+  - **Une session par sujet** : l'instance n'a plus une session mais une série, toutes de rôle `instance` et non archivées
+    (`UpkeepState.sessions`, la plus récente d'abord). `Keeper.start` en démarre une nouvelle, sa consigne puis le texte du Directeur,
+    titrée de sa première ligne ; le Directeur lui parle ensuite sur sa page de session, en pleine largeur. Le droit de redémarrer va avec
+    le rôle (une garde contre l'erreur, pas une frontière : ADR 0018). `POST /instance/sessions` remplace `POST /instance/session`.
+  - **Le Product vérifié** : `Keeper.product` (`product.py`) demande sa tête au dépôt (`git ls-remote` sur `github.com/<product>`, sans
+    invite de mot de passe), `GET /instance/product` ; un verbe à part, puisqu'il touche le réseau ; le dernier résultat est gardé pour
+    `state`.
+  - **L'icône servie** : `Keeper.icon` (le fichier de `icon`, dans le dossier de l'instance, lien symbolique compris), `GET
+    /instance/icon`.
+  - **Le redémarrage tenu** : `debussy start` tient comment il se passe dans un fichier de l'état, `<runtime>/RESTARTED` (`taken`
+    quand il prend un redémarrage ou une mise à jour, `failed` quand une étape échoue, `settled` une fois tout relancé ;
+    `UpkeepState.last`) ; un échec reste dans ce qui attend jusqu'au suivant qui passe.
+
+- **La page Instance, un poste de contrôle**. Elle répond d'abord à « qu'est-ce qui m'attend ? » : en tête, l'instance (son icône, son
+  nom, sa version, son Product en lien, le Debussy qui la fait tourner et d'où) ; puis ce qui attend le Directeur, chaque chose avec son
+  acte (redémarrer et mettre à jour se confirment d'un second clic) ; puis des panneaux : la définition (les champs qu'un redémarrage
+  changerait marqués, et le redémarrage), Debussy (la frise des versions, la dernière vérification, le dernier redémarrage, la mise à
+  jour), les sessions de l'instance (une ligne par session, qui mène à sa page, et « Nouvelle session », qui l'ouvre) et ses boards. Le
+  rail garde le dépôt, le moteur et l'état. Un redémarrage ou une mise à jour se suit sur la page (demandé ; en cours tant que la
+  passerelle et la console ne répondent plus ; revenu), puis dit ce qu'il a donné. Le Product est vérifié à l'ouverture de la page,
+  jamais en boucle ; l'icône remplace la boîte dans la barre latérale (`NavItem.image`), qui revient si elle ne se charge pas.
 
 À suivre, dans l'ordre :
 1. Démarrer la session de l'instance juste après `init`, et lui donner l'accès au Product (aujourd'hui elle le vérifie et dit ce qui

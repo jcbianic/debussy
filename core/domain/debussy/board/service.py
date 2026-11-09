@@ -5,20 +5,27 @@
                             registers the board once its file is there. In an instance only.
   check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
-  get(key)                  a board: its active definition, its file beside it, the sessions it owns and its master among them
+  get(key)                  a board: its active definition, its clone, the sessions it owns and its master among them; what the
+                            console polls, so it reads no file
+  file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
+                            a verb of its own, read when it is shown rather than on every tick
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
+  designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
+  clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
 
-and, for the Card brick, which asks its card's board before it writes a state:
+and, for the Card brick, which asks its card's board before it writes a state, from the ledger alone (no file, no session):
 
+  view(board)               the board as its active definition reads: its states, its columns (`Cards.on_board` places cards by it)
   first(board)              the state a card of the board is born in
   admit(board, state, to)   a card at `state` may enter `to`, or the refusal says why (`model.admit`)
   moves(board, state)       each other state of the board, and why a card at `state` may not enter it now (empty: it may), by `admit`
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
-mistake never leaves a board without its states. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE).
+mistake never leaves a board without its states, and the path designated for its clone, which is this machine's, not the file's.
+Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE).
 
 The ledger's lock guards its connection, nothing else: the folder is read and written, and `Sessions.tell` called (it launches a
 process once its own transaction is committed), with the lock released. A file is read before the transaction that decides on it,
@@ -30,7 +37,9 @@ from __future__ import annotations
 import builtins
 from collections.abc import Callable
 from functools import lru_cache
+from pathlib import Path
 
+from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.store import BoardEntry, BoardStore
@@ -39,6 +48,7 @@ from debussy.board.views import (
     BoardListing,
     BoardView,
     Checked,
+    CloneView,
     FileView,
     MoveView,
     NewBoard,
@@ -50,6 +60,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.text import clipped_title
 from debussy.session import Sessions, SessionView, Start, Tell, Told
 
 
@@ -68,12 +79,16 @@ class Boards:
         *,
         cwd: str = "",
         instance: str = "",
+        product: str = "",
+        clones_at: Path | None = None,
+        remote: Callable[[str], str] = clones.github,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
-        sessions work; `instance`: its name."""
+        sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
+        Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL."""
         self._store, self._sessions, self._files, self._clock = BoardStore(ledger), sessions, files, clock
-        self._cwd, self._instance = cwd, instance
+        self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -82,15 +97,19 @@ class Boards:
         """A board asked for: its author session starts in the instance's repository, told what to write. The board exists once its
         file is there and valid (the pass registers it); until then the list shows it as pending."""
         id, files = d.checked_id(req.id), self._folder()
+        repository, clone = d.checked_repository(req.repository), _checked_path(req.clone)
         name, on_file = req.name.strip() or id, files.read(id) is not None
         with self._lock:
             if self._store.board(id) is not None or on_file:
                 raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
             if authors := self._authors(id):
                 raise refused("CREATING", f"le board {id} est déjà en création : session {authors[0].name}")
-        start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=f"Création du board {name}", cwd=self._cwd)
-        prompt = d.author_prompt(id, name, req.brief, self._instance)
-        return self._sessions.tell(Tell(name=f"author-{id}", text=prompt, start=start), caller)  # a second author is refused there
+        start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=clipped_title(f"Création du board {name}"), cwd=self._cwd)
+        prompt = d.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
+        told = self._sessions.tell(Tell(name=f"author-{id}", text=prompt, start=start), caller)  # a second author is refused there
+        with self._lock, self._store.transaction():
+            self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
+        return told
 
     @staticmethod
     def check(text: str) -> Checked:
@@ -107,7 +126,7 @@ class Boards:
             b = self._need(id)
             if text != b.definition:
                 self._store.adopt(b.id, x.name, text, self._clock())
-            return BoardView.of(self._need(key), x)
+            return BoardView.of(self._need(key), x, self._product)
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the session the board owns in the role `board-master`, woken even archived; the first
@@ -115,13 +134,49 @@ class Boards:
         b, master = self._master_of(key)
         if master is None:
             x = _parsed(b.definition)
-            start = Start(owner=f"board:{b.id}", role=d.MASTER_ROLE, title=f"Master du board {x.name}", model=x.master.model, cwd=self._cwd)
+            start = Start(
+                owner=f"board:{b.id}",
+                role=d.MASTER_ROLE,
+                title=clipped_title(f"Master du board {x.name}"),
+                model=x.master.model,
+                cwd=self._cwd,
+            )
             try:
                 return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{d.brief(b.id, x)}\n\n---\n\n{text}", start=start), caller)
             except DomainError as e:  # EXISTS: another message started it between the lookup and the start
                 if e.code != "EXISTS" or (master := self._master_of(key)[1]) is None:
                     raise
         return self._sessions.tell(Tell(name=master.id, text=text), caller)
+
+    def designate(self, key: str, path: str, caller: Caller = DIRECTOR) -> CloneView:
+        """The board's clone at `path`, an absolute path of this machine ("": none, Debussy's in the instance's runtime)."""
+        del caller  # a path of this machine, not of the instance's history: nothing keeps who designated it
+        p = _checked_path(path)
+        with self._lock, self._store.transaction():
+            id = self._need(key).id
+            self._store.designate(id, p)
+            where = self._clone_path(id)
+        return _clone_view(where, bool(p))
+
+    def clone(self, key: str, caller: Caller = DIRECTOR) -> CloneView:
+        """The board's clone made where it belongs, if no git clone is there: `git clone` of its repository, with the lock released."""
+        del caller
+        with self._lock:
+            b = self._need(key)
+            repository, where, designated = (
+                _parsed(b.definition).repository or self._product,
+                self._clone_path(b.id),
+                bool(self._store.clone(b.id)),
+            )
+        if not repository:
+            raise not_found(
+                "NO_REPOSITORY", f"le board {b.id} n'a pas de dépôt : son fichier n'en nomme pas, et l'instance n'a pas de Product"
+            )
+        if where is None:
+            raise not_found("NO_INSTANCE", "Debussy tourne pour aucune instance : désignez un chemin pour le clone du board")
+        if not clones.present(where):
+            clones.make(self._remote(repository), where)
+        return _clone_view(where, designated)
 
     def sync(self) -> Synced:
         """The boards' folder read into the ledger: a valid file with no board is registered (by the engine), a valid file that
@@ -153,16 +208,40 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> BoardDetail:
+        """A board as the ledger keeps it, with its clone and the sessions it owns: cheap enough to poll, its file is `file`'s."""
         with self._lock:
             b = self._need(key)
-            owned = self._owned(b.id)
+            owned, where, designated = self._owned(b.id), self._clone_path(b.id), bool(self._store.clone(b.id))
         return BoardDetail(
-            board=BoardView.of(b, _parsed(b.definition)),
+            board=BoardView.of(b, _parsed(b.definition), self._product),
             definition=b.definition,
-            file=self._file(b),
+            clone=_clone_view(where, designated),
             master=self._master(owned),
             sessions=owned,
         )
+
+    def view(self, key: str) -> BoardView:
+        """A board as its active definition reads, from the ledger alone: what a card asks of its board (no file, no session)."""
+        with self._lock:
+            b = self._need(key)
+        return BoardView.of(b, _parsed(b.definition), self._product)
+
+    def file(self, key: str) -> FileView:
+        """The board's file beside its active definition, read with the lock released: dearer than `get`, a read of its own."""
+        with self._lock:
+            b = self._need(key)
+        if self._files is None:
+            return FileView(path="", status="missing")
+        path, text = str(self._files.path(b.id)), self._files.read(b.id)
+        if text is None:
+            return FileView(path=path, status="missing")
+        if text == b.definition:
+            return FileView(path=path, status="same", text=text)
+        try:
+            d.parse(text)
+        except DomainError as e:
+            return FileView(path=path, status="invalid", problem=e.why, text=text)
+        return FileView(path=path, status="changed", text=text)
 
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
         """The boards, by id, narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
@@ -182,7 +261,10 @@ class Boards:
                 if (board := s.owner.removeprefix("board:")) not in known
             ]
         return BoardListing(
-            boards=[BoardView.of(b, _parsed(b.definition)) for b in found], total=total, unloaded=self._unloaded(known), pending=pending
+            boards=[BoardView.of(b, _parsed(b.definition), self._product) for b in found],
+            total=total,
+            unloaded=self._unloaded(known),
+            pending=pending,
         )
 
     def first(self, board: str) -> str:
@@ -237,19 +319,10 @@ class Boards:
         masters = sorted((s for s in owned if s.role == d.MASTER_ROLE), key=lambda s: s.archived)
         return masters[0] if masters else None
 
-    def _file(self, b: BoardEntry) -> FileView:
-        if self._files is None:
-            return FileView(path="", status="missing")
-        path, text = str(self._files.path(b.id)), self._files.read(b.id)
-        if text is None:
-            return FileView(path=path, status="missing")
-        if text == b.definition:
-            return FileView(path=path, status="same", text=text)
-        try:
-            d.parse(text)
-        except DomainError as e:
-            return FileView(path=path, status="invalid", problem=e.why, text=text)
-        return FileView(path=path, status="changed", text=text)
+    def _clone_path(self, id: str) -> Path | None:
+        """Where the board's clone is: the path designated, or Debussy's in the instance's runtime (None without one)."""
+        designated = self._store.clone(id)
+        return Path(designated) if designated else self._clones / id if self._clones else None
 
     def _unloaded(self, known: set[str]) -> builtins.list[Unloaded]:
         """The files of the folder that are no board of `known` (read with the lock released), and why."""
@@ -270,3 +343,19 @@ class Boards:
                 continue
             found.append(Unloaded(id=id, path=path, problem="valide : la prochaine passe du moteur l'enregistre"))
         return found
+
+
+def _clone_view(where: Path | None, designated: bool) -> CloneView:
+    """The clone at `where`, looked at with the lock released (a stat of the folder)."""
+    return CloneView(path=str(where or ""), designated=designated, present=where is not None and clones.present(where))
+
+
+def _checked_path(text: str) -> str:
+    """A path designated for a clone: absolute (`~` is the home), or "" for none."""
+    text = text.strip()
+    if not text:
+        return ""
+    path = Path(text).expanduser()
+    if not path.is_absolute():
+        raise invalid("PATH", f"le chemin d'un clone est absolu, pas {text!r}")
+    return str(path)

@@ -281,6 +281,7 @@ class Sessions:
         name = req.name or (self._free_name() if start is not None else "")
         found = self._store.session(name) if name else None
         s = d.target(name, found, start is not None)
+        title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
         verdict = gates.admit(self._facts(paused))
         if isinstance(verdict, gates.Refused):
             self._store.log(Event(at, caller, "tell", s.id if s else "", outcome="refused", detail=f"{verdict.code} {name}"))
@@ -298,7 +299,7 @@ class Sessions:
                 model=start.model or self._model,
                 effort=start.effort,
                 role=start.role,
-                title=start.title,
+                title=title,
                 thread=start.thread,
             )
             self._store.save_session(s)
