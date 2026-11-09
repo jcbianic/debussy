@@ -5,8 +5,8 @@
 
 `start` creates the ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
 and the console, waits until both answer, runs until Ctrl-C (or `debussy stop`), then stops them; if one dies, it stops the other
-and exits 1. It makes the Director's key the gateway asks for (ADR 0023) before starting it, and prints the console's link that
-gives it to a browser. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
+and exits 1. It makes the Director's key the gateway asks for (ADR 0023) before starting it, and prints the console's door: its
+link with the key while the Director has set no login (`debussy director password`), else the door alone. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
 terminal only, and never in Debussy's checkout; in a folder that holds files, the answer it assumes is no. It says first which
 Debussy runs, for which instance. --init-only stops after the ledger. A restart asked from the console or by the instance's session (`debussy
 instance restart`, `debussy.instance`) stops the gateway and the console, reads the instance's definition again (a definition that
@@ -29,6 +29,7 @@ import typer
 
 from debussy.build import init_ledger
 from debussy.instance import failed, restart_file, settled, taken, update_file
+from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -68,7 +69,7 @@ def start(
     try:
         st = wiring.stack(s)
         # until neither a restart nor an update is asked; the Director's key is made, or read, before each start of the gateway
-        while why := _serve(s, st, settings.director_key(), dev=dev, rebuild=rebuild, console=not no_console):
+        while why := _serve(s, st, settings.director, dev=dev, rebuild=rebuild, console=not no_console):
             if why == "update":  # pulled, synced, the next console built aside: switch to it, and run the new code in this process
                 stack.switch_console(s)
                 wiring.reexec()
@@ -148,9 +149,10 @@ def _an_instance(settings: Settings) -> Settings:
     return Settings.from_env({**settings.env, "DEBUSSY_INSTANCE": str(made.instance.folder)}, cwd=here)
 
 
-def _serve(s: stack.Site, st: stack.Stack, key: str, *, dev: bool, rebuild: bool, console: bool) -> str:
+def _serve(s: stack.Site, st: stack.Stack, director: Credentials, *, dev: bool, rebuild: bool, console: bool) -> str:
     """Run the gateway and the console until Ctrl-C (""), a restart asked ("restart") or an update asked ("update"); a service that
-    dies stops everything (1). `key`: the Director's key, made before the gateway reads it, given by the console's link it prints."""
+    dies stops everything (1). `director`: the Director's credentials; the key is made before the gateway reads it."""
+    key = director.key()
     try:
         if console:
             if dev and s.home is None:
@@ -166,7 +168,10 @@ def _serve(s: stack.Site, st: stack.Stack, key: str, *, dev: bool, rebuild: bool
     restart_file(s.runtime).unlink(missing_ok=True)  # a restart asked is done once everything is up again (or was asked of a start gone)
     settled(s.runtime, debussy_version())  # and how it went is kept, for the console
     typer.echo(f"debussy is up: gateway {s.gateway_url}" + (f", console {s.console_url}" if console else "") + "  (Ctrl-C to stop)")
-    if console:
+    if director.login():
+        if console:
+            typer.echo(f"the console asks the Director's login for a day: {s.console_url}/login")
+    elif console:
         typer.echo(f"the console asks the Director's key for a day: {s.console_url}/login#{key}")
     else:
         typer.echo(f"the gateway asks the Director's key: {s.runtime / 'director.key'}")

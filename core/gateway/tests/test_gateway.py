@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from debussy.board import BoardLimits
 from debussy.kernel.caller import Caller
+from debussy.kernel.director import Credentials
 from debussy.kernel.instance import Instance, debussy_version
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
@@ -191,26 +192,32 @@ def test_main_serves_on_the_gateway_port_and_asks_the_director_s_key(monkeypatch
     assert (seen["host"], seen["port"]) == ("127.0.0.1", 4123)
     c = TestClient(seen["app"])  # type: ignore[arg-type]
     assert c.get("/limits").status_code == 401
-    key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).director_key()  # the one it read, made at its first need
+    key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).director.key()  # the one it read, made at its first need
     assert c.post("/director", json={"key": key}).status_code == 204 and c.get("/limits").status_code == 200
 
 
-def door(world, key="la-cle"):
-    return TestClient(create_app(world.debussy, key=key, sweep_every=0))
+def door(world, tmp_path, monkeypatch=None):
+    """The gateway with the Director's credentials in `tmp_path/director`, its key `la-cle`, no login set; no pause after a wrong try."""
+    credentials = Credentials(tmp_path / "director")
+    (tmp_path / "director").mkdir(exist_ok=True)
+    (tmp_path / "director" / "director.key").write_text("la-cle\n")
+    if monkeypatch:
+        monkeypatch.setattr(director, "PAUSE", 0)
+    return TestClient(create_app(world.debussy, credentials=credentials, sweep_every=0)), credentials
 
 
-def test_without_the_director_s_key_every_route_but_health_and_director_answers_401(world):
-    c = door(world)
+def test_without_the_director_s_key_every_route_but_health_and_director_answers_401(world, tmp_path):
+    c, _ = door(world, tmp_path)
     for method, path in (("get", "/sessions"), ("post", "/sessions"), ("get", "/instance"), ("get", "/nowhere"), ("get", "/docs")):
         r = c.request(method, path, json={"name": "a", "text": "x"})
         assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED", path
     assert c.get("/health").json() == {"ok": True}
-    assert c.get("/director").json() == {"director": False}
+    assert c.get("/director").json() == {"director": False, "asks": "key"}
     assert c.get("/sessions", headers={"cookie": f"{director.cookie('la-cle')}=une-autre"}).status_code == 401
 
 
-def test_the_key_given_sets_the_cookie_that_opens_every_route(world):
-    c = door(world)
+def test_the_key_given_sets_the_cookie_that_opens_every_route(world, tmp_path, monkeypatch):
+    c, _ = door(world, tmp_path, monkeypatch)
     wrong = c.post("/director", json={"key": "une autre"})
     assert wrong.status_code == 401 and wrong.json()["code"] == "WRONG_KEY" and not wrong.cookies
     r = c.post("/director", json={"key": "la-cle"})
@@ -218,20 +225,40 @@ def test_the_key_given_sets_the_cookie_that_opens_every_route(world):
     set_cookie = r.headers["set-cookie"]
     assert set_cookie.startswith(director.cookie("la-cle") + "=") and "HttpOnly" in set_cookie and "samesite=lax" in set_cookie.lower()
     assert "Max-Age=86400" in set_cookie and "la-cle" not in set_cookie  # a day's session, not the key
-    assert c.get("/director").json() == {"director": True}  # the client keeps the cookie, as a browser does
+    assert c.get("/director").json() == {"director": True, "asks": "key"}  # the client keeps the cookie, as a browser does
     assert c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).status_code == 201
 
 
-def test_a_session_lasts_a_day_and_the_gateway_holds_its_end(world):
-    c, name = door(world), director.cookie("la-cle")
+def test_a_session_lasts_a_day_and_the_gateway_holds_its_end(world, tmp_path):
+    (c, _), name = door(world, tmp_path), director.cookie("la-cle")
     over = director.session("la-cle", now=time.time() - director.AGE - 1)  # given a day ago and a second
     assert c.get("/sessions", headers={"cookie": f"{name}={over}"}).status_code == 401  # whatever the browser keeps
     fresh = director.session("la-cle", now=time.time())
     assert c.get("/sessions", headers={"cookie": f"{name}={fresh}"}).status_code == 200
     until, _, signature = fresh.partition(".")
     later = f"{int(until) + director.AGE}.{signature}"  # an end pushed back, without the key to sign it
-    assert c.get("/director", headers={"cookie": f"{name}={later}"}).json() == {"director": False}
-    assert c.get("/director", headers={"cookie": f"{name}=la-cle"}).json() == {"director": False}  # the key itself is no session
+    assert c.get("/director", headers={"cookie": f"{name}={later}"}).json()["director"] is False
+    assert c.get("/director", headers={"cookie": f"{name}=la-cle"}).json()["director"] is False  # the key itself is no session
+
+
+def test_once_the_director_s_login_is_set_it_opens_the_door_and_the_key_no_more(world, tmp_path, monkeypatch):
+    c, credentials = door(world, tmp_path, monkeypatch)
+    credentials.set_login("jc", "un mot de passe")
+    assert c.get("/director").json() == {"director": False, "asks": "login"}
+    for given in ({"key": "la-cle"}, {"name": "jc", "password": "un autre"}, {"name": "quelqu'un", "password": "un mot de passe"}):
+        wrong = c.post("/director", json=given)
+        assert wrong.status_code == 401 and wrong.json()["code"] == "WRONG_LOGIN" and not wrong.cookies, given
+    r = c.post("/director", json={"name": "jc", "password": "un mot de passe"})
+    assert r.status_code == 204 and r.headers["set-cookie"].startswith(director.cookie("la-cle") + "=")  # signed by the key
+    assert c.get("/director").json() == {"director": True, "asks": "login"} and c.get("/sessions").status_code == 200
+
+
+def test_a_wrong_try_waits_before_it_is_answered(world, tmp_path, monkeypatch):
+    c, _ = door(world, tmp_path)
+    monkeypatch.setattr(director, "PAUSE", 0.2)
+    began = time.monotonic()
+    assert c.post("/director", json={"key": "une autre"}).status_code == 401
+    assert time.monotonic() - began >= 0.2
 
 
 def test_two_instances_keep_their_cookies_apart():
@@ -240,7 +267,7 @@ def test_two_instances_keep_their_cookies_apart():
 
 def test_without_a_key_asked_everyone_is_the_director(world):
     c = client(world)
-    assert c.get("/director").json() == {"director": True}
+    assert c.get("/director").json() == {"director": True, "asks": "key"}
     r = c.post("/director", json={"key": "n'importe"})
     assert r.status_code == 204 and "set-cookie" not in r.headers
 

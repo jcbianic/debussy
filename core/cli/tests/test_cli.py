@@ -323,6 +323,38 @@ def test_start_makes_the_director_s_key_before_the_gateway_and_prints_the_consol
     assert "login#" not in alone and f"the gateway asks the Director's key: {tmp_path / 'runtime' / 'director.key'}" in alone
 
 
+def test_once_the_director_s_login_is_set_start_prints_the_console_s_door_without_the_key(monkeypatch, tmp_path):
+    Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}).director.set_login("jc", "un mot de passe")
+    out = start_cmd(monkeypatch, tmp_path, FakeStack()).output
+    assert "the console asks the Director's login for a day: http://127.0.0.1:3150/login\n" in out and "login#" not in out
+    assert "director.key" not in start_cmd(monkeypatch, tmp_path, FakeStack(), "--no-console").output
+
+
+def director_cmd(monkeypatch, tmp_path, *args, tty=True, input=None):
+    env = {"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+    monkeypatch.setattr(wiring, "interactive", lambda: tty)
+    return run.invoke(debussy.app, ["director", *args], input=input)
+
+
+def test_the_director_sets_their_login_on_a_terminal_the_password_asked_twice_hidden(monkeypatch, tmp_path):
+    r = director_cmd(monkeypatch, tmp_path, "password", "--name", "jc", input="un mot de passe\nun mot de passe\n")
+    assert r.exit_code == 0 and "the Director's login is set: jc" in r.output and "un mot de passe" not in r.output
+    login = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}).director.login()
+    assert login is not None and login.opens("jc", "un mot de passe")
+
+
+def test_the_director_s_password_is_never_passed_without_a_terminal(monkeypatch, tmp_path):
+    r = director_cmd(monkeypatch, tmp_path, "password", "--name", "jc", tty=False, input="un mot de passe\nun mot de passe\n")
+    assert r.exit_code == 3 and "NOT_A_TERMINAL" in r.output
+    assert Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}).director.login() is None
+
+
+def test_a_password_too_short_is_refused(monkeypatch, tmp_path):
+    r = director_cmd(monkeypatch, tmp_path, "password", "--name", "jc", input="court\ncourt\n")
+    assert r.exit_code == 2 and "LOGIN" in r.output
+
+
 def test_start_init_only_stops_after_the_ledger(monkeypatch, tmp_path):
     fake = FakeStack()
     r = start_cmd(monkeypatch, tmp_path, fake, "--init-only")

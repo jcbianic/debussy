@@ -104,7 +104,7 @@ test("the console opens to the Director's key alone: the link `debussy start` pr
   assert.equal((await wrong.json()).code, "WRONG_KEY");
   await page.goto(`${BASE}/sessions`);
   await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);
-  await page.locator("[data-test=director-key]").waitFor();
+  await page.locator("[data-test=director-door]").waitFor();
   assert.equal(await page.locator("#rail").count(), 0);   // outside the shell: its header and sidebar would read the gateway
   await page.goto(`${BASE}/login#${key}`);
   await page.waitForURL(/\/sessions$/);   // the link, its key with it, left for the home
@@ -119,10 +119,33 @@ test("a session over, the console goes back to its door, and the key given there
   await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });   // as a day ends
   await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);   // the next read is refused: back to the door
   await page.fill("[data-test=director-key-input]", key);
-  await page.click("[data-test=director-key-give]");
+  await page.click("[data-test=director-give]");
   await page.waitForURL(/\/sessions$/);
   await page.locator("[data-test=capacity]").waitFor();
   errors.splice(before).forEach((e) => assert.match(e, /401/));   // the reads refused, which the browser said
+});
+
+test("once the Director has set their login, the door asks it, and the key no more", async () => {
+  // `debussy director password` asks the password on a terminal: here, the same credentials set through the domain
+  const set = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().director.set_login('jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(set.status, 0, set.stderr);
+  const keyRefused = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
+  assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");
+  const before = errors.length;
+  await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
+  await page.goto(`${BASE}/sessions`);
+  await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);
+  await page.locator("[data-test=director-name]").waitFor();
+  assert.equal(await page.locator("[data-test=director-key-input]").count(), 0);
+  await page.fill("[data-test=director-name]", "jc");
+  await page.fill("[data-test=director-password]", "pas le bon");
+  await page.click("[data-test=director-give]");
+  await page.locator("[role=alert]", { hasText: "WRONG_LOGIN" }).waitFor();   // after a pause
+  await page.fill("[data-test=director-password]", "un mot de passe");
+  await page.click("[data-test=director-give]");
+  await page.waitForURL(/\/sessions$/);
+  await page.getByText("Aucune session.").waitFor();
+  errors.splice(before).forEach((e) => assert.match(e, /401/));   // the wrong password, which the browser said
 });
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
