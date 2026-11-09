@@ -280,8 +280,9 @@ kind it answers waits, among what waits for whoever may answer it, until a line 
 of the same shape, its kinds declared by its lane type.
 A card's journal keeps, on each line, the state the card was at once it was written, and is also read wider, its lines always in
 the journal's order: a **board's** is the lines of its cards (archived ones too), a **state's** the lines written while a card was at
-that state of the board, the **instance's** every card's line. A board is to have lines of its own too: what its agents learn
-from one card to the next, the only memory they share (ADR 0028).
+that state of the board, the **instance's** every card's line. A board has lines of its own too (ADR 0017, A11), the only memory
+its agents share (ADR 0028): it registered, each definition adopted (the states it gained and lost), each message told to its master,
+and the **notes** its master or the Director write in it.
 _Avoid_: Log, history, card log
 
 **State**:
@@ -324,6 +325,15 @@ _Avoid_: Form, survey, poll
 A card's way through its board's states, read from its journal: each state in the board's order, the card's visits to it, the time
 spent there, and whether the card is there, was there, or never went. French: *parcours*.
 _Avoid_: Steps, timeline, history
+
+**Timeline**:
+A card's journal told as time (ADR 0035): a **phase** per visit to a state, from the line that moved the card there to the next, and
+the whole, each split three ways that add up to it: the **work** (a run of one of its sessions, or of their sub-sessions, going), the
+**Director's wait** (a decision only he takes awaited) and the **system** (the rest); in each phase, what happened there (its lines,
+its runs, its waits), what its runs cost, and its **friction** (a run failed, a long wait, a decision not green). It is not the
+**course**, which keeps the card's visits to each state in its board's order: the timeline follows the card through time, visit after
+visit. French: *chronologie*.
+_Avoid_: Log, history, activity
 
 **Decision**:
 What a decider chooses about a card, among the **options** its card type declares for it: the type names it ("Verdict de cadrage"),
@@ -469,7 +479,7 @@ _Avoid_: Stage, lane, swimlane
 
 **Master**:
 The agent a board owns (`board:<id>`) to watch over it as a whole, of the role the board's file names (the core's:
-`board-master`), started by the first message told to it. French: *master du board*.
+`board-master`), started by the first message told to it; what it sees or decides, it notes in the board's journal. French: *master du board*.
 _Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
 
 ### Lanes

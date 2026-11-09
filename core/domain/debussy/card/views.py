@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.board import CardTypeView, DecisionView, IssueGroupView, IssueView, JournalKindView, MoveView, RetypeView
+from debussy.card import timeline as tl
 from debussy.card.model import Activity, CardEntry, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
@@ -502,3 +503,129 @@ class CardsOnBoard(View):
     strays: list[PlacedCard] = []
     total: int = 0
     turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
+
+
+class TimeSplit(View):
+    """A span of time in three parts, in seconds, which add up to it: the work (a run of the card's sessions going), the Director's
+    wait (a decision only he takes awaited), the system (the rest)."""
+
+    work_s: int = 0
+    wait_s: int = 0
+    system_s: int = 0
+
+    @classmethod
+    def of(cls, x: tl.Split) -> TimeSplit:
+        return cls(work_s=x.work, wait_s=x.wait, system_s=x.system)
+
+
+class TimelineRow(View):
+    """What happened in a phase of a card's timeline: a line of its journal (`kind`, `text` and the label of a kind its type declares,
+    who signed it), a run of one of its sessions (`kind` "run": the session, the run's number, its status), or a Director's wait (`kind`
+    "wait": the decisions awaited, in `text`). `seconds`: a run's or a wait's length; `open`: a run still going, a wait not answered;
+    `friction`: a run failed or lost, a wait over 20 minutes, a decision whose option is not green."""
+
+    at: str
+    kind: str
+    text: str = ""
+    label: str = ""
+    actor: str = ""
+    actor_name: str = ""
+    session: str = ""
+    session_name: str = ""
+    run: int = 0
+    status: str = ""
+    seconds: int = 0
+    cost_usd: float | None = None
+    open: bool = False
+    friction: bool = False
+
+    @classmethod
+    def of(cls, r: tl.Row, kinds: Mapping[str, str], names: Mapping[str, str]) -> TimelineRow:
+        if r.run is not None:
+            x = r.run
+            return cls(
+                at=r.at, kind="run", session=x.session, session_name=x.name, run=x.n, status=x.status, seconds=r.seconds,
+                cost_usd=x.cost, open=x.end is None, friction=r.friction,
+            )  # fmt: skip
+        if r.wait is not None:
+            w = r.wait
+            return cls(at=r.at, kind="wait", text=", ".join(w.decisions), seconds=r.seconds, open=w.open, friction=r.friction)
+        assert r.entry is not None
+        e = r.entry
+        return cls(
+            at=r.at, kind=e.kind, text=e.text, label=kinds.get(e.kind, ""), actor=key(e.actor), actor_name=shown(e.actor, names),
+            friction=r.friction,
+        )  # fmt: skip
+
+
+class TimelinePhase(View):
+    """A state the card went through: its label on its board (its word when the board no longer declares it; empty `state`: before its
+    first state), when it entered it and left it (`open`: it is there now), who moved it there, its time in three parts, what its runs
+    cost there, and what happened there, in time."""
+
+    state: str
+    label: str
+    start: str
+    end: str
+    open: bool = False
+    by: str = ""
+    by_name: str = ""
+    total_s: int
+    split: TimeSplit
+    cost_usd: float = 0.0
+    rows: list[TimelineRow] = []
+
+
+class TimelineFriction(View):
+    """A kind of friction and how many times the card met it: `failed` runs, `long_wait`s of the Director, decisions `not_green`."""
+
+    kind: tl.FrictionKind
+    count: int
+
+
+class Timeline(View):
+    """A card's journal told as time (`timeline`): from its first line to its end (now while it goes on, `live`; else when it was
+    archived), its time in three parts, what its sessions' runs cost, how long the Director has been awaited now (`waiting_s`, 0: he is
+    not), its friction, and its phases, one per state it went through, in order."""
+
+    card: int
+    start: str
+    end: str
+    live: bool
+    total_s: int
+    split: TimeSplit
+    cost_usd: float = 0.0
+    waiting_s: int = 0
+    friction: list[TimelineFriction] = []
+    phases: list[TimelinePhase] = []
+
+    @classmethod
+    def of(cls, card: int, t: tl.Timeline, states: Mapping[str, str], kinds: Mapping[str, str], names: Mapping[str, str]) -> Timeline:
+        """`states`: the labels of its board's states; `kinds`: those of the kinds its type declares; `names`: the sessions' names."""
+        return cls(
+            card=card,
+            start=t.start,
+            end=t.end,
+            live=t.live,
+            total_s=sum((t.split.work, t.split.wait, t.split.system)),
+            split=TimeSplit.of(t.split),
+            cost_usd=t.cost,
+            waiting_s=t.waiting,
+            friction=[TimelineFriction(kind=k, count=n) for k, n in t.friction.items()],
+            phases=[
+                TimelinePhase(
+                    state=p.state,
+                    label=states.get(p.state, p.state),
+                    start=p.start,
+                    end=p.end,
+                    open=p.open,
+                    by=key(p.moved.actor) if p.moved else "",
+                    by_name=shown(p.moved.actor, names) if p.moved else "",
+                    total_s=sum((p.split.work, p.split.wait, p.split.system)),
+                    split=TimeSplit.of(p.split),
+                    cost_usd=p.cost,
+                    rows=[TimelineRow.of(r, kinds, names) for r in p.rows],
+                )
+                for p in t.phases
+            ],
+        )

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from debussy.agent import Role
 from debussy.board import model as d
-from debussy.board.store import BoardEntry
+from debussy.board.store import BoardEntry, Line, LineKind
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -402,15 +402,33 @@ class FileView(View):
     text: str = ""  # what the file holds ("" when missing)
 
 
+class BoardLineView(View):
+    """A line of a board's journal: its place, when, who signed it (`actor`, its key, and `actor_name`, what a person reads), what kind,
+    its text (the board's name, what a definition did to its states, what was told to its master, a note)."""
+
+    id: int
+    at: str
+    actor: str
+    actor_name: str
+    kind: LineKind
+    text: str = ""
+
+    @classmethod
+    def of(cls, line: Line, names: Mapping[str, str]) -> BoardLineView:
+        return cls(id=line.id or 0, at=line.at, actor=key(line.actor), actor_name=shown(line.actor, names), kind=line.kind, text=line.text)
+
+
 class BoardDetail(View):
     """A board, the text of its active definition, its clone, and the sessions of its agents (newest first, archived ones too, with
-    those it owns directly), its master's current session among them. Its file is no part of it (`Boards.file`): the console polls it."""
+    those it owns directly), its master's current session among them, and its journal, oldest first. Its file is no part of it
+    (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
     clone: CloneView
     master: SessionView | None = None
     sessions: list[SessionView] = []
+    journal: list[BoardLineView] = []
 
 
 class Unloaded(View):
