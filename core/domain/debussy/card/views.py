@@ -7,7 +7,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from debussy.board import DecisionView, MoveView
-from debussy.card.model import CardEntry, Entry, EntryKind
+from debussy.card.model import CardEntry, EntryKind
 from debussy.kernel.caller import key
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -49,16 +49,38 @@ class CardView(View):
         )
 
 
-class EntryView(View):
-    id: int | None
+class JournalLine(View):
+    """One line of a card's journal, as a person reads it (`journal.read`): when, who wrote it (`actor`, its key; `actor_name`, what a
+    person reads), what kind, its text (a state's word, a title, the name a file was deposited with, a decision in words, a reason), the
+    card it is about (its number, title and board) and the state the card was at once it was written (`state`, the one a `state` line
+    enters; `state_label`, as its board names it now). An artifact's line has its type and the type's label on the board (its `id`
+    fetches its file); a decision's has its id, its option, whether that option was green, and its note."""
+
+    id: int
     at: str
     actor: str
+    actor_name: str
     kind: EntryKind
     text: str = ""
+    card: int
+    card_title: str
+    board: str = ""
+    state: str = ""
+    state_label: str = ""
+    artifact: str = ""
+    label: str = ""
+    decision: str = ""
+    option: str = ""
+    green: bool = False
+    note: str = ""
 
-    @classmethod
-    def of(cls, e: Entry) -> EntryView:
-        return cls(id=e.id, at=e.at, actor=key(e.actor), kind=e.kind, text=e.text)
+
+class JournalPage(View):
+    """A journal read at a scope: a page of its lines, in the journal's order (oldest first), and whether older ones remain (`more`: the
+    next page is `before` the first line's id)."""
+
+    lines: list[JournalLine]
+    more: bool = False
 
 
 class Decide(BaseModel):
@@ -70,8 +92,8 @@ class Decide(BaseModel):
 
 
 class ArtifactView(View):
-    """A file deposited on a card: its place in the journal (`id`, what fetches it), its type and the type's label on the board, the
-    name it was deposited with, when and by whom."""
+    """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
+    on the board, the name it was deposited with, when and by whom."""
 
     id: int
     type: str
@@ -80,14 +102,10 @@ class ArtifactView(View):
     at: str
     actor: str
 
-    @classmethod
-    def of(cls, e: Entry, label: str) -> ArtifactView:
-        return cls(id=e.id or 0, type=e.data["type"], label=label, name=e.text, at=e.at, actor=key(e.actor))
-
 
 class DecisionTaken(View):
-    """A decision taken on a card, as it was taken: the decision and the option (and in words, as the board named them then), whether
-    that option was green, its note, when and by whom."""
+    """A decision taken on a card, as it was taken (`journal.taken`): the decision and the option (and in words, as the board named them
+    then), whether that option was green, its note, when and by whom."""
 
     id: int
     decision: str
@@ -97,20 +115,6 @@ class DecisionTaken(View):
     note: str = ""
     at: str
     actor: str
-
-    @classmethod
-    def of(cls, e: Entry) -> DecisionTaken:
-        x = e.data
-        return cls(
-            id=e.id or 0,
-            decision=x["decision"],
-            option=x["option"],
-            text=e.text,
-            green=bool(x.get("green")),
-            note=x.get("note", ""),
-            at=e.at,
-            actor=key(e.actor),
-        )
 
 
 class Decided(View):
@@ -135,7 +139,7 @@ class CardDetail(View):
     (empty on no board: any word is a state) and the decisions it awaits."""
 
     card: CardView
-    journal: list[EntryView]
+    journal: list[JournalLine]
     sessions: list[SessionView]
     orchestrator: SessionView | None = None
     artifacts: list[ArtifactView] = []

@@ -5,7 +5,8 @@
 import type { Schemas } from "~/utils/gateway.gen";
 
 export type CardView = Schemas["CardView"];
-export type EntryView = Schemas["EntryView"];
+/** A line of a card's journal, as a person reads it: its card, the state it was at, who wrote it, its data. */
+export type CardLine = Schemas["JournalLine"];
 /** A session the card owns, as the gateway gives it. */
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
@@ -31,7 +32,7 @@ export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${car
 export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} — ${m.refused}` : m.label);
 
 /** A journal line in words. */
-export function cardEntryText(e: EntryView): string {
+export function cardEntryText(e: Pick<CardLine, "kind" | "text">): string {
   if (e.kind === "created") return `a créé la carte « ${e.text} »`;
   if (e.kind === "archived") return e.text ? `a archivé la carte : ${e.text}` : "a archivé la carte";
   if (e.kind === "unarchived") return e.text ? `a désarchivé la carte : ${e.text}` : "a désarchivé la carte";

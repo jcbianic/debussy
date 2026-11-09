@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // A card's journal, oldest first: when, who, what. It only grows.
-import type { EntryView } from "../../utils/cards";
+import type { CardLine } from "../../utils/cards";
 
-defineProps<{ journal: EntryView[] }>();
+defineProps<{ journal: CardLine[] }>();
 </script>
 
 <template>

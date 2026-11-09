@@ -6,7 +6,10 @@ import Body from "./Body.vue";
 
 const detail = (brief: string, more: Partial<CardDetail> = {}): CardDetail => ({
   card: { id: 1, title: "T", brief, state: "todo", board: "flux", requester: "director", created_at: "", updated_at: "", archived_at: null },
-  journal: [{ id: 1, at: "2026-11-08T10:00:00Z", actor: "director", kind: "created", text: "T" }],
+  journal: [{
+    id: 1, at: "2026-11-08T10:00:00Z", actor: "director", actor_name: "director", kind: "created", text: "T", card: 1, card_title: "T", board: "flux",
+    state: "", state_label: "", artifact: "", label: "", decision: "", option: "", green: false, note: "",
+  }],
   sessions: [], moves: [], orchestrator: null, artifacts: [], decisions: [], awaited: [],
   ...more,
 });

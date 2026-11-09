@@ -15,7 +15,6 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Literal, get_args
 
@@ -46,8 +45,9 @@ class CardEntry:
 @dataclass(frozen=True)
 class Entry:
     """One line of a card's journal: when, who (declared, never proven), what kind, its text (a state's word, a title, a file's name, a
-    decision in words), and its data: an artifact's `type` and `file` (its name where it is kept); a decision's `decision`, `option`
-    and `note`. `id` is its place in the journal, the order a board reads."""
+    decision in words, a reason), its data as kept (`journal` writes and reads it: an artifact's type and file, a decision's option and
+    note), and the state the card was at once it was written (`state`: the one a `state` line enters). `id` is its place in the journal,
+    the order a board reads."""
 
     card: int
     at: str
@@ -56,6 +56,25 @@ class Entry:
     text: str = ""
     id: int | None = None
     data: dict[str, str] = field(default_factory=dict)
+    state: str = ""
+
+
+@dataclass(frozen=True)
+class Deposit:
+    """What an artifact's line holds: its type (one its board declares) and the name of its file where Debussy keeps it."""
+
+    type: str
+    file: str
+
+
+@dataclass(frozen=True)
+class Choice:
+    """What a decision's line holds: which decision, the option chosen, its note, and whether that option was green when taken."""
+
+    decision: str
+    option: str
+    note: str = ""
+    green: bool = False
 
 
 # ---------------------------------------------------------------------------------------------------------------- the rules
@@ -71,19 +90,6 @@ def key(text: str) -> int:
 def orchestrator(card: int) -> str:
     """The name of a card's orchestrator."""
     return f"card-{card}"
-
-
-def fold(entries: Iterable[Entry]) -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
-    """What a board reads of a journal: the place of the last deposit of each type of artifact, and the last decision of each (its
-    option, its place)."""
-    deposits: dict[str, int] = {}
-    decisions: dict[str, tuple[str, int]] = {}
-    for e in entries:
-        if e.kind == "artifact" and e.id is not None:
-            deposits[e.data["type"]] = e.id
-        elif e.kind == "decision" and e.id is not None:
-            decisions[e.data["decision"]] = (e.data["option"], e.id)
-    return deposits, decisions
 
 
 def briefed(c: CardEntry, board: str) -> str:

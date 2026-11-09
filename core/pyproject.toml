@@ -116,7 +116,7 @@ source_modules = ["debussy_cli", "debussy_gateway", "debussy.build", "debussy.sc
 forbidden_modules = [
     "debussy.session.model", "debussy.session.gates", "debussy.session.store", "debussy.session.runner", "debussy.session._supervise",
     "debussy.session.fake", "debussy.session.service", "debussy.session.views", "debussy.session.trace", "debussy.session.workspace", "debussy.session.tree",
-    "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views", "debussy.card.media",
+    "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views", "debussy.card.media", "debussy.card.journal",
     "debussy.instance.scaffold", "debussy.instance.update", "debussy.instance.upkeep", "debussy.instance.service", "debussy.instance.attention", "debussy.instance.product",
     "debussy.account.model", "debussy.account.claude", "debussy.account.service", "debussy.account.quota",
     "debussy.board.model", "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.views",

@@ -10,14 +10,14 @@ test("a card is seen in its board, and among the cards when it has none", () => 
 });
 
 test("a journal line says what happened", () => {
-  assert.equal(cardEntryText({ id: 1, at: "", actor: "director", kind: "created", text: "Le tableau" }), "a créé la carte « Le tableau »");
-  assert.equal(cardEntryText({ id: 2, at: "", actor: "director", kind: "state", text: "on-hold" }), "a passé l'état à on-hold");
-  assert.equal(cardEntryText({ id: 3, at: "", actor: "director", kind: "archived", text: "" }), "a archivé la carte");
-  assert.equal(cardEntryText({ id: 4, at: "", actor: "director", kind: "archived", text: "en double" }), "a archivé la carte : en double");
-  assert.equal(cardEntryText({ id: 5, at: "", actor: "director", kind: "unarchived", text: "" }), "a désarchivé la carte");
-  assert.equal(cardEntryText({ id: 6, at: "", actor: "director", kind: "unarchived", text: "pas en double" }), "a désarchivé la carte : pas en double");
-  assert.equal(cardEntryText({ id: 7, at: "", actor: "id-1", kind: "artifact", text: "demo.gif" }), "a déposé « demo.gif »");
-  assert.equal(cardEntryText({ id: 8, at: "", actor: "director", kind: "decision", text: "Validation : Corriger" }), "a décidé : Validation : Corriger");
+  assert.equal(cardEntryText({ kind: "created", text: "Le tableau" }), "a créé la carte « Le tableau »");
+  assert.equal(cardEntryText({ kind: "state", text: "on-hold" }), "a passé l'état à on-hold");
+  assert.equal(cardEntryText({ kind: "archived", text: "" }), "a archivé la carte");
+  assert.equal(cardEntryText({ kind: "archived", text: "en double" }), "a archivé la carte : en double");
+  assert.equal(cardEntryText({ kind: "unarchived", text: "" }), "a désarchivé la carte");
+  assert.equal(cardEntryText({ kind: "unarchived", text: "pas en double" }), "a désarchivé la carte : pas en double");
+  assert.equal(cardEntryText({ kind: "artifact", text: "demo.gif" }), "a déposé « demo.gif »");
+  assert.equal(cardEntryText({ kind: "decision", text: "Validation : Corriger" }), "a décidé : Validation : Corriger");
 });
 
 test("an artifact is served by its line, and shown when it is an image", () => {

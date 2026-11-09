@@ -25,12 +25,16 @@ def test_create_list_detail_state_archive(world):
     assert archived["id"] == 1 and archived["archived_at"]
     assert c.get("/cards").json()["cards"] == [] and c.get("/cards", params={"all": True}).json()["total"] == 1
     d = c.get("/cards/1").json()
-    assert d["card"]["archived_at"] == archived["archived_at"] and d["journal"][-1] | {"at": ""} == {
+    last = d["journal"][-1]
+    assert d["card"]["archived_at"] == archived["archived_at"] and {
+        k: last[k] for k in ("id", "actor", "kind", "text", "card", "state")
+    } == {
         "id": 4,
-        "at": "",
         "actor": "director",
         "kind": "archived",
         "text": "en double",
+        "card": 1,
+        "state": "draft",
     }
     assert c.post("/cards/1/state", json={"to": "todo"}).status_code == 409  # an archived card no longer moves
     assert c.post("/cards/1/archive").status_code == 200  # no reason needed, and once is enough
@@ -45,12 +49,14 @@ def test_unarchive_brings_a_card_back_and_the_archived_ones_are_listed_alone(wor
     assert c.get("/cards", params={"archived": True, "all": True}).json()["total"] == 2  # all: every card, whatever `archived`
     back = c.post("/cards/2/unarchive", json={"reason": "pas en double"}).json()
     assert back["id"] == 2 and back["archived_at"] is None
-    assert c.get("/cards/2").json()["journal"][-1] | {"at": ""} == {
+    last = c.get("/cards/2").json()["journal"][-1]
+    assert {k: last[k] for k in ("id", "actor", "actor_name", "kind", "text", "card_title")} == {
         "id": 4,
-        "at": "",
         "actor": "director",
+        "actor_name": "director",
         "kind": "unarchived",
         "text": "pas en double",
+        "card_title": "Rangée",
     }
     assert c.get("/cards").json()["total"] == 2 and c.get("/cards", params={"archived": True}).json()["total"] == 0
     assert c.post("/cards/2/unarchive").status_code == 200  # no reason needed, and a card not archived stays as it is

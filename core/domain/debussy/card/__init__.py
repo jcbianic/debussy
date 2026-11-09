@@ -15,14 +15,15 @@ another brick, an extension):
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
+    cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a lane, the instance): its last lines
 
     wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns and
                                         starts its orchestrator) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1, SCHEMA_V2, SCHEMA_V3     its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1 … SCHEMA_V4               its tables, entries of the one ledger's migrations (`debussy.schema`)
 
-Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its tables), media.py (its artifacts' files),
-service.py (`Cards`), views.py
+Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
+folded from it, pure), store.py (its tables), media.py (its artifacts' files), service.py (`Cards`), views.py
 (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from __future__ import annotations
 from debussy.board import Boards
 from debussy.card.model import ENTRY_KINDS
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
 from debussy.card.views import (
     ArtifactFile,
     ArtifactView,
@@ -43,7 +44,8 @@ from debussy.card.views import (
     Decide,
     Decided,
     DecisionTaken,
-    EntryView,
+    JournalLine,
+    JournalPage,
     NewCard,
     PlacedCard,
 )
@@ -63,6 +65,7 @@ __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "SCHEMA_V4",
     "ArtifactFile",
     "ArtifactView",
     "CardColumn",
@@ -75,7 +78,8 @@ __all__ = [
     "Decide",
     "Decided",
     "DecisionTaken",
-    "EntryView",
+    "JournalLine",
+    "JournalPage",
     "NewCard",
     "PlacedCard",
     "wire",
