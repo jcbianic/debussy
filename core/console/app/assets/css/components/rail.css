@@ -25,6 +25,10 @@
 .rail__badge { margin-left: auto; min-width: 20px; padding: 1px 6px; text-align: center; border-radius: 99px; font: 600 11px/18px var(--sk-font-mono); background: var(--sk-rail-ink); color: var(--sk-rail-bg); }
 .rail[data-collapsed] .rail__chip { position: absolute; bottom: -1px; right: 0; padding: 0 3px; font-size: 8px; line-height: 12px; box-shadow: 0 0 0 2px var(--sk-rail-bg); }
 .rail[data-collapsed] .rail__badge { position: absolute; top: 2px; right: 6px; margin: 0; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+/* The pipeline: a bar, a segment per state, as wide as its cards are many; an empty state is a faint notch. */
+.rail__pipe { display: flex; gap: 2px; width: 100%; height: 5px; margin-top: 7px; }
+.rail__pipe i { min-width: 6px; border-radius: 99px; background: var(--sk-rail-ink2); }
+.rail__pipe i[data-empty] { flex: 0 0 4px !important; min-width: 0; opacity: .28; }
 
 .rail__foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--sk-rail-line); }
 
