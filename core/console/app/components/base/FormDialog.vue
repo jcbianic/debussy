@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Un formulaire dans une fenêtre : le bouton qui l'ouvre, les champs (slot par défaut), l'erreur, le bouton qui l'envoie.
-// Les attributs du composant vont au bouton qui l'ouvre. Il n'envoie rien lui-même : il émet `submit`.
+// A form in a dialog: the button that opens it, the fields (default slot), the error, the button that sends it. The
+// component's attributes go to the button that opens it. It sends nothing itself: it emits `submit`.
 defineOptions({ inheritAttrs: false });
 withDefaults(defineProps<{ title: string; trigger: string; triggerIcon?: string; submit: string; busy?: boolean; error?: string; ready?: boolean }>(),
   { triggerIcon: "i-lucide-plus", busy: false, error: "", ready: true });

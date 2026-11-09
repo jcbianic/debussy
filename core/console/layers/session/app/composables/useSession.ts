@@ -1,6 +1,6 @@
-// Une session ouverte : sa lecture (légère, relue en continu), sa trace (ce que ses runs ont fait : relue tant qu'un run tourne, et quand
-// un run commence ou finit), la conversation qu'on tire des deux, son brouillon de message et ses actes (envoyer, arrêter, archiver,
-// retitrer). La page de détail ne parle à la passerelle que par ici.
+// An open session: its read (light, read again and again), its trace (what its runs did: read again while a run goes, and when a run
+// starts or ends), the conversation drawn from both, its message draft and its acts (send, stop, archive, retitle). The detail page
+// speaks to the gateway only through here.
 export function useSession(key: Ref<string>) {
   const api = useSessionsApi();
   const asyncData = useAsyncData(() => `session-${key.value}`, () => api.detail(key.value), { watch: [key] });
@@ -15,7 +15,8 @@ export function useSession(key: Ref<string>) {
   const traced = useAsyncData(() => `session-trace-${key.value}`, () => api.trace(key.value), { watch: [key] });
   const trace = computed(() => traced.data.value ?? null);
   usePolling(() => (live.value ? traced.refresh() : Promise.resolve()));
-  // Un run qui commence ou finit change ce que la trace dit : on la relit alors, même si plus rien ne tourne.
+  // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any
+  // more.
   const runs = computed(() => data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
   watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
 
@@ -25,10 +26,10 @@ export function useSession(key: Ref<string>) {
   const stop = () => run(async () => { await api.stop(key.value, "arrêtée depuis la console"); await refresh(); });
   const archive = () => run(async () => { await api.archive(key.value, "archivée depuis la console"); await navigateTo("/sessions"); });
 
-  /** Rend true quand le titre est changé (la page relit alors l'arbre, qui le montre aussi). */
+  /** Returns true when the title is changed (the page then reads the tree again, which shows it too). */
   const annotate = (title: string) => run(async () => { await api.annotate(key.value, title); await refresh(); });
 
-  /** À attendre dans `<script setup>` pour que la première lecture soit faite côté serveur. */
+  /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([asyncData, traced]).then(() => undefined);
 
   return { ready, data, trace, error, refresh, now, draft, failure, busy, live, chat, send, stop, archive, annotate };

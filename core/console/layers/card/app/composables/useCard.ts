@@ -1,5 +1,5 @@
-// Une carte ouverte : sa lecture (relue en continu) et ses actes (changer son état, la supprimer). La page de détail ne parle à la
-// passerelle que par ici.
+// An open card: its read (read again and again) and its acts (change its state, archive it). The detail page speaks to the
+// gateway only through here.
 export function useCard(id: Ref<string>) {
   const api = useCardsApi();
   const asyncData = useAsyncData(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id] });
@@ -7,11 +7,11 @@ export function useCard(id: Ref<string>) {
   usePolling(refresh);
 
   const { busy, failure, run } = useAct();
-  /** Rend true quand l'état est changé. */
+  /** Returns true when the state is changed. */
   const setState = (to: string) => run(async () => { await api.setState(id.value, to); await refresh(); });
-  const remove = () => run(async () => { await api.remove(id.value); await navigateTo("/cards"); });
+  const archive = () => run(async () => { await api.archive(id.value); await navigateTo("/cards"); });
 
-  /** À attendre dans `<script setup>` pour que la première lecture soit faite côté serveur. */
+  /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
-  return { ready, data, error, busy, failure, setState, remove };
+  return { ready, data, error, busy, failure, setState, archive };
 }

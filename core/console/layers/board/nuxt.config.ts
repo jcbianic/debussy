@@ -1,6 +1,5 @@
-// La brique Board de la console : une couche Nuxt (enregistrée d'elle-même, comme tout dossier de layers/).
-// Ses pages sont les orchestrateurs, ses composants (components/board/) des présentateurs, ses composables les modules profonds qui
-// parlent à la passerelle, utils/boards.ts son modèle pur. Elle ne porte aucun CSS : l'aspect vit dans app/assets/css/ de la coque.
-// Les cartes d'un board, elle les lit et les déplace par la passerelle (/cards?board=, /cards/{id}/state), sans rien importer de la couche
-// Carte : c'est le board de la carte qui admet ou refuse un déplacement, côté domaine.
+// The console's Board brick: a Nuxt layer (registered on its own, like every folder of layers/). Its pages are the orchestrators, its
+// components (components/board/) presenters, its composables the deep modules that speak to the gateway, utils/boards.ts its pure model.
+// It carries no CSS: the look lives in the shell's app/assets/css/. A board's cards, it reads and moves them through the gateway
+// (/cards?board=, /cards/{id}/state), importing nothing from the Card layer: the card's board admits or refuses a move, in the domain.
 export default defineNuxtConfig({});

@@ -1,14 +1,15 @@
 """`Boards` through its interface, on an in-memory ledger shared with `Sessions` and a folder of files: create, edit, get, list,
-tell (its master), sync (the engine's pass over the files), and what the Card brick asks (first, admit)."""
+tell (its master), sync (the engine's pass over the files), and what the Card brick asks (first, admit, moves)."""
 
 import pytest
 
-from debussy.board import AUTHOR_ROLE, MASTER_ROLE, Boards, Facts, NewBoard, Synced, wire
+from debussy.board import AUTHOR_ROLE, MASTER_ROLE, BoardFiles, Boards, MoveView, NewBoard, Synced, wire
 from debussy.board.model import starter
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
+from debussy.session import Start, Tell
 
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
 
@@ -47,11 +48,11 @@ def test_a_board_being_created_is_pending_until_the_pass_registers_its_file(worl
 def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(world):
     assert kind_of(lambda: world.boards.create(NewBoard(id="Mon Board"))) == (Kind.INVALID, "ID")
     world.define("b", TWO)
-    assert kind_of(lambda: world.boards.create(NewBoard(id="b"))) == (Kind.INVALID, "EXISTS")
+    assert kind_of(lambda: world.boards.create(NewBoard(id="b"))) == (Kind.REFUSED, "EXISTS")
     world.folder.joinpath("c.toml").write_text("# un fichier déjà là")
-    assert kind_of(lambda: world.boards.create(NewBoard(id="c"))) == (Kind.INVALID, "EXISTS")
+    assert kind_of(lambda: world.boards.create(NewBoard(id="c"))) == (Kind.REFUSED, "EXISTS")
     world.boards.create(NewBoard(id="d"))
-    assert kind_of(lambda: world.boards.create(NewBoard(id="d"))) == (Kind.INVALID, "CREATING")
+    assert kind_of(lambda: world.boards.create(NewBoard(id="d"))) == (Kind.REFUSED, "CREATING")
     world.sessions.archive("author-d")  # given up: it may be asked again
     assert world.boards.create(NewBoard(id="d")).outcome == "started"
 
@@ -156,9 +157,27 @@ def test_an_empty_folder_has_no_boards(world):
 def test_a_board_says_where_a_card_is_born_and_which_state_it_may_enter(world):
     world.define("b", TWO)
     assert world.boards.first("b") == "todo"
-    world.boards.admit("b", Facts(state="todo"), "done")
-    assert kind_of(lambda: world.boards.admit("b", Facts(state="done"), "nowhere")) == (Kind.INVALID, "STATE")
+    world.boards.admit("b", "todo", "done")
+    assert kind_of(lambda: world.boards.admit("b", "done", "nowhere")) == (Kind.INVALID, "STATE")
     assert kind_of(lambda: world.boards.first("z")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_the_moves_a_card_is_offered_are_what_its_board_admits(world):
+    world.define("b", TWO + '[[states]]\nid = "late"\nlabel = "En retard"\nfrom = ["done"]\n')
+    assert world.boards.moves("b", "todo") == [
+        MoveView(state="done", label="done"),
+        MoveView(state="late", label="En retard", refused="on n'entre dans late que depuis done, pas depuis todo"),
+    ]
+    assert kind_of(lambda: world.boards.moves("z", "todo")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_board_still_being_created_says_so_to_a_card(world):
+    world.boards.create(NewBoard(id="flux"))
+    with pytest.raises(DomainError) as e:
+        world.boards.first("flux")
+    assert e.value.kind == Kind.NOT_FOUND and "encore en création (session author-flux)" in e.value.why
+    world.define("flux", TWO)  # its author session wrote it
+    assert world.boards.first("flux") == "todo"
 
 
 # ---- its master
@@ -188,6 +207,78 @@ def test_the_next_messages_go_to_the_same_master_even_archived(world):
 
 def test_a_master_is_told_only_for_a_board(world):
     assert kind_of(lambda: world.boards.tell("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_master_started_by_another_message_meanwhile_is_told_not_started_twice(world, monkeypatch):
+    world.define("b", starter("b"))
+    owned, asked, first = world.boards._owned, [False], []
+
+    def late(id):  # another message to the board starts its master between this one's lookup and its start
+        found = owned(id)
+        if not asked[0]:
+            asked[0] = True
+            first.append(world.boards.tell("b", "un"))
+        return found
+
+    monkeypatch.setattr(world.boards, "_owned", late)
+    told = world.boards.tell("b", "deux")
+    assert (first[0].outcome, told.outcome, told.name) == ("started", "queued", "master-b")
+    assert world.sessions.list(owner="board:b", archived=None).total == 1
+    assert world.sessions.get("master-b").messages[-1].body == "deux"
+
+
+def test_a_session_named_like_the_master_but_not_the_boards_is_not_told(world):
+    world.define("b", starter("b"))
+    world.sessions.tell(Tell(name="master-b", text="x", start=Start()))
+    assert kind_of(lambda: world.boards.tell("b", "x")) == (Kind.REFUSED, "EXISTS")
+
+
+# ---- the ledger's lock guards its connection, nothing else
+
+
+class _Watched(BoardFiles):
+    """The boards' folder, noting each use and whether another thread could take the ledger's lock meanwhile."""
+
+    def __init__(self, world):
+        super().__init__(world.folder)
+        self.world, self.used = world, []
+
+    def _use(self, verb):
+        self.used.append((verb, self.world.lock_free()))
+
+    def read(self, id):
+        self._use("read")
+        return super().read(id)
+
+    def write(self, id, text):
+        self._use("write")
+        super().write(id, text)
+
+    def ids(self):
+        self._use("ids")
+        return super().ids()
+
+
+def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(world):
+    files = _Watched(world)
+    boards = Boards(world.store._ledger, world.sessions, files, cwd=str(world.folder.parent), instance="Test", clock=world.clock)
+    launch, launched = world.agent.launch, []
+
+    def watched(x):
+        launched.append(world.lock_free())
+        return launch(x)
+
+    world.agent.launch = watched
+    boards.create(NewBoard(id="a"))
+    world.folder.mkdir()
+    world.folder.joinpath("b.toml").write_text(TWO)
+    boards.list()
+    boards.sync()
+    boards.get("b")
+    boards.edit("b", starter("b"))
+    boards.tell("b", "x")
+    assert {verb for verb, _ in files.used} == {"read", "write", "ids"} and all(free for _, free in files.used)
+    assert launched == [True, True]
 
 
 # ---- wiring

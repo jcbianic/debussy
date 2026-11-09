@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// La pagination d'une liste : « 11–20 sur 87 », précédent, les numéros (la première, la dernière, la courante et ses voisines), suivant,
-// et le choix du nombre par page. Elle ne lit rien : elle émet la page ou la taille demandée.
+// A list's pagination: « 11–20 sur 87 », previous, the numbers (the first, the last, the current one and its neighbours), next, and the
+// choice of how many per page. It reads nothing: it emits the page or the size asked for.
 const props = defineProps<{ page: number; pages: number; from: number; to: number; total: number; size: number; sizes: readonly number[] }>();
 defineEmits<{ page: [page: number]; size: [size: number] }>();
 const numbers = computed(() => pageWindow(props.page, props.pages));

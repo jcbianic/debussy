@@ -1,21 +1,21 @@
-/* Ce qui n'appartient qu'à l'instance (layers/instance/app/components/instance/) ; le reste vient des composants de base (base.css). */
+/* What belongs to the instance alone (layers/instance/app/components/instance/); the rest comes from the base components (base.css). */
 
-/* InstanceUpdatePanel : sous les faits de ce qui tourne, le bouton, le verdict et sa source. */
+/* InstanceUpdatePanel: under the facts of what runs, the button, the verdict and its source. */
 .instance-updates { display: grid; gap: 12px; margin-top: 24px; }
 
-/* La page Instance : ce qu'on dit de la définition (un redémarrage, un fichier qui ne se lit pas, un changement) au-dessus des faits. */
+/* The Instance page: what is said of the definition (a restart, a file that does not read, a change) above the facts. */
 .page__main > .notice + .facts, .page__main > .notice + .notice { margin-top: 12px; }
 
-/* InstanceSessionPanel : la session de l'instance, sous les faits. */
+/* InstanceSessionPanel: the instance's session, under the facts. */
 .instance-section { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
 .instance-section h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .instance-hint { margin: 0; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.55; }
 .instance-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .instance-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* InstanceRestart : le bouton de l'en-tête, puis sa confirmation. */
+/* InstanceRestart: the header's button, then its confirmation. */
 .instance-restart { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* InstanceUpdatePill : dans l'en-tête, la pastille « Debussy x.y.z disponible », un lien vers la page Instance. */
+/* InstanceUpdatePill: in the header, the pill « Debussy x.y.z disponible », a link to the Instance page. */
 .instance-pill { display: inline-flex; text-decoration: none; }
 .instance-pill .pill { gap: 6px; }

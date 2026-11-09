@@ -1,5 +1,5 @@
-// La coque : barre latérale repliable, tiroir de navigation en largeur étroite, skin, utilisés par le layout seul (il les passe en props) ;
-// et le panneau du rail d'une page : AppPage le déclare (useAsideClaim), le layout en tient le comportement et montre son bouton.
+// The shell: the foldable sidebar, the navigation drawer at narrow width, the skin and the mode, used by the layout alone (it passes them as
+// props); and the panel of a page's rail: AppPage declares it (useAsideClaim), the layout holds its behaviour and shows its button.
 export const useSidebar = () => {
   const collapsed = usePref<boolean>("debussy-sidebar-collapsed", false);
   return { collapsed, toggle: () => (collapsed.value = !collapsed.value) };
@@ -7,7 +7,7 @@ export const useSidebar = () => {
 
 export const useNav = () => ({ open: useState("nav-open", () => false), narrow: useState("nav-narrow", () => false) });
 
-/** La navigation devient un tiroir sous 900 px ; il se ferme à chaque navigation et avec Échap, et rend le focus à son bouton. */
+/** The navigation becomes a drawer under 900 px; it closes on every navigation and with Escape, and gives the focus back to its button. */
 export function useNavDrawer() {
   const nav = useNav();
   const route = useRoute();
@@ -27,11 +27,11 @@ export function useNavDrawer() {
   return nav;
 }
 
-/** Le panneau du rail : la page qui le porte (0 : aucune), ouvert ou non, et s'il est un panneau (largeur étroite) ou une colonne. */
+/** The rail's panel: the page that carries it (0: none), open or not, and whether it is a panel (narrow width) or a column. */
 export const useAside = () => ({ owner: useState("aside-owner", () => 0), open: useState("aside-open", () => false),
   narrow: useState("aside-narrow", () => false) });
 
-/** Pour le layout : sous 1100 px le rail d'une page est un panneau ; il se ferme à chaque navigation et avec Échap, et rend le focus à son bouton. */
+/** For the layout: under 1100 px a page's rail is a panel; it closes on every navigation and with Escape, and gives the focus back to its button. */
 export function useAsideDrawer() {
   const aside = useAside();
   const route = useRoute();
@@ -52,7 +52,7 @@ export function useAsideDrawer() {
 }
 
 let owners = 0;
-/** Pour AppPage : une page qui a un rail le déclare à la coque tant qu'elle est montée ; d'une page à l'autre, la suivante le reprend avant que la précédente parte. */
+/** For AppPage: a page that has a rail declares it to the shell while it is mounted; from one page to the next, the next one takes it over before the previous one leaves. */
 export function useAsideClaim() {
   const aside = useAside();
   const me = ++owners;
@@ -61,10 +61,17 @@ export function useAsideClaim() {
   return aside;
 }
 
-/** Le skin actif (cookie), posé sur <html data-skin>. Une valeur mémorisée devenue inconnue retombe sur le skin par défaut. */
+/** The active skin (cookie), set on <html data-skin>. A remembered value that became unknown falls back to the default skin. */
 export function useSkin() {
   const stored = usePref<string>("debussy-skin", DEFAULT_SKIN);
   const skin = computed<SkinId>({ get: () => skinOr(stored.value), set: (v) => (stored.value = skinOr(v)) });
   useHead({ htmlAttrs: { "data-skin": skin } });
   return { skin, skins: SKINS };
+}
+
+/** The light or dark mode, or the system's: @nuxtjs/color-mode remembers it and sets it on <html>. */
+export function useMode() {
+  const colorMode = useColorMode();
+  const mode = computed<ModeId>({ get: () => modeOr(colorMode.preference), set: (v) => (colorMode.preference = v) });
+  return { mode, modes: MODES };
 }

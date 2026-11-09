@@ -9,7 +9,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 `core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; **Session**, **Board** and
 **Card**) and three **edges** that serve it: the CLI, the gateway, the console.
 
-    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py (`Caller`, and how any party is shown: `key`, `shown`), errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), views.py (`View`, the base of every brick's views, read from any object by attribute: no mapper)
+    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py (`Caller`, and how any party is shown: `key`, `shown`), errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), text.py (a title: one line, 120 at most), views.py (`View`, the base of every brick's views, read from any object by attribute: no mapper)
     core/domain/debussy/session/        the Session brick: model.py, gates.py, tree.py, trace.py (pure) · store.py, runner.py + _supervise.py, workspace.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
     core/domain/debussy/board/          the Board brick, above Session: model.py (pure: the grammar of `boards/<id>.toml`, the entry rules) · store.py · files.py · service.py (`Boards`) · views.py · __init__.py (`wire(ledger, settings, sessions)`)
     core/domain/debussy/card/           the Card brick, above Board and Session (a card asks its board which state it may enter): model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions, boards)`)
@@ -46,8 +46,12 @@ is at the bottom.
 
 - **Debussy only.** The package, the commands, the environment variables (`DEBUSSY_*`), the UI and the docs of `core/` name Debussy and
   nothing else. `guildery` survives only as an *instance* name (`instance/guildery/`), never in `core/`.
+- **One language per surface.** What a person reads is French: a `DomainError`'s `why`, the CLI's output and help (a command's
+  docstring is its help), the console's text, a PR's title and body. What the code says is English: identifiers, comments,
+  docstrings, test names, lint messages, commit messages. Error codes (`NOT_FOUND`) stay as they are; the ADRs and the glossary keep theirs.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
-  where it lives, through its interface. Write the test first when you can (`/tdd`).
+  where it lives, through its interface. Write the test first when you can (`/tdd`). A console presenter's test sits beside it
+  (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out.
 - **A new brick lives in four places** (ADR 0014, its checklist): `domain/debussy/<brick>/` (exporting `wire` and its `SCHEMA_V1`, called by `build.py` and `schema.py`), `cli/…/<brick>.py`,
   `gateway/…/<brick>.py`, `console/layers/<brick>/`, and its name in the import contracts (`[tool.importlinter]`, core/pyproject.toml).
   `core/tests/test_architecture.py` checks the four places and that the contracts cover the brick.
@@ -72,16 +76,25 @@ is at the bottom.
 - **What the console polls is cheap.** A read that touches files, streams, processes or `git` is a verb of its own (`trace`, not a
   flag on `get`), done with the brick's lock released (the lock guards the connection, nothing else), and the console reads it when
   something changed rather than on every tick.
-- **Exit codes** of the CLI: 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate. A brick raises a
-  `DomainError` of a kind; `cli/…/common.py` (`EXIT`) and `gateway/…/app.py` (`STATUS`: 404, 422, 409) translate it, nowhere else.
+- **Exit codes** of the CLI: 0 done (a held message too); 1 not found: what the request names does not exist (or what it needs is not
+  there: the instance, the checkout), and `debussy start|stop` failing; 2 invalid: the request is malformed or incomplete, fixing it
+  fixes it; 3 refused: a well-formed request that the current state or the caller's rights forbid (a hard gate, a right, a conflict
+  with what is there: it exists, a session owns it). A brick raises a `DomainError` of that kind (`kernel/errors.py` holds the rule);
+  `cli/…/common.py` (`EXIT`) and `gateway/…/app.py` (`STATUS`: 404, 422, 409) translate it, nowhere else.
 - **One ledger, changed by migration.** Every brick's tables live in `runtime/debussy.sqlite`. A schema change is a new SQL constant in
   the brick's `store.py`, exported by its package, and a new entry at the end of `schema.MIGRATIONS`, never an edit of an old one;
   `debussy start` applies what is missing; a migration runs with the foreign keys off, so it may rebuild a table. A write that decides on what it read does both in one `store.transaction()` (BEGIN IMMEDIATE):
   the gateway and a CLI inside a session are two processes on the same file. A table belongs to one brick, whose store alone writes it; another brick references it and reads it in joins.
 - **A session's sender and requester are derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`)
   it is that session. Its owner is fixed at creation (by default the calling session, or the Director). A message to a running session
-  is queued and read by its next run; an archived session is still woken by a message.
-- **One commit message line per change**: what changed and why.
+  is queued and read by its next run; an archived session is still woken by a message. Identity is declared, never proven (ADR 0018):
+  a right on the caller guards against a mistake, not a hostile session; never present one as a security boundary.
+- **A commit a person can read.** A subject line of at most 72 characters says what changed; after a blank line, a short body says
+  why, when the subject does not.
+- **A pull request a person can review.** One concern per pull request, under about 800 changed lines (lockfiles and generated files
+  aside). A new brick that would pass it goes in stacked pull requests: its domain, then its edges, then its console.
+- **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
+  what it is for, or the rule it holds, in a line or two. The code says how.
 
 ## Check before you push
 
@@ -102,7 +115,7 @@ debussy instance init --dev`, then `uv sync && uv run debussy start` there, and 
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 

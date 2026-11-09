@@ -1,28 +1,28 @@
-// Les règles d'architecture de la console, tenues par ESLint (eslint.config.mjs) :
-//   - un composant présente : il ne lit, ne relit, n'agit ni ne navigue (c'est la page qui orchestre) ;
-//   - la coque (app/) ne nomme aucune brique, sauf le layout, racine de composition du front ;
-//   - une couche (layers/<brique>/) n'importe rien d'une autre couche, la coque rien d'une couche ;
-//   - une page de brique se dessine dans <AppPage> (en-tête, contenu, rail en slots) : la coque tient sa largeur, son en-tête, son rail ;
-//   - le look vit dans app/assets/css/ : ni <style> ni classe utilitaire dans un .vue.
-// Les briques sont lues dans layers/ : une nouvelle couche est couverte sans toucher à ce fichier.
+// The console's architecture rules, held by ESLint (eslint.config.mjs):
+//   - a component presents: it neither reads, reads again, acts nor navigates (the page orchestrates);
+//   - the shell (app/) names no brick, except the layout, the front's composition root;
+//   - a layer (layers/<brick>/) imports nothing from another layer, the shell nothing from a layer;
+//   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
+//   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue.
+// The bricks are read from layers/: a new layer is covered without touching this file.
 import { readdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Les briques : un dossier par couche dans layers/. */
+/** The bricks: a folder per layer in layers/. */
 export const BRICKS = readdirSync(resolve(ROOT, "layers"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-/** Les appels qui ont un effet : lire la passerelle, relire, agir, naviguer. */
+/** The calls that have an effect: read the gateway, read again, act, navigate. */
 export const EFFECTS = ["$fetch", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useNuxtData", "refreshNuxtData", "clearNuxtData",
   "navigateTo", "useRouter", "usePolling", "useAct"];
 const BRICK_CALL = `CallExpression[callee.name=/^use(${BRICKS.map(Cap).join("|")})/]`;
 const EFFECT_CALL = `CallExpression[callee.name=/^(${EFFECTS.map((e) => e.replace("$", "\\$")).join("|")})$/]`;
 
-const PRESENT = "un composant présente : props en entrée, événements en sortie ; c'est la page qui orchestre (lecture, actes, navigation)";
-const SHELL = "la coque ne nomme aucune brique : seul app/layouts/default.vue compose leurs entrées";
+const PRESENT = "a component presents: props in, events out; the page orchestrates (reads, acts, navigation)";
+const SHELL = "the shell names no brick: only app/layouts/default.vue composes their entries";
 
 export const presenterSyntax = [
   { selector: EFFECT_CALL, message: PRESENT },
@@ -30,13 +30,13 @@ export const presenterSyntax = [
 ];
 export const shellSyntax = [{ selector: BRICK_CALL, message: SHELL }];
 
-const FRAME = "une page se dessine dans <AppPage> : titre, méta, actions, contenu et rail en slots ; la coque tient sa largeur, son en-tête et son rail";
+const FRAME = "a page draws itself in <AppPage>: title, meta, actions, content and rail as slots; the shell holds its width, its header and its rail";
 export const pageSyntax = [
   { selector: "VElement[name='template'][parent.type='VDocumentFragment'] > VElement:not([rawName='AppPage'])", message: FRAME },
   { selector: "VElement[rawName='BasePageHeader']", message: FRAME },
 ];
 
-/** Les préfixes des classes utilitaires de Tailwind : le look se décrit dans app/assets/css/, pas dans un gabarit. */
+/** The prefixes of Tailwind's utility classes: the look is described in app/assets/css/, not in a template. */
 export const UTILITY_CLASSES = [
   "/^-?(m|p)[trblxyse]?-/", "/^(w|h|min-w|min-h|max-w|max-h|size)-/", "/^(gap|space)(-[xy])?-/",
   "/^(text|bg|from|via|to|fill|stroke|ring|divide|opacity|decoration|accent|caret|placeholder)-/",
@@ -48,7 +48,7 @@ export const UTILITY_CLASSES = [
   "/^(truncate|uppercase|lowercase|capitalize|italic|underline|antialiased)$/", "/^[a-z0-9-]+:/",
 ];
 
-/** À qui appartient un chemin : une brique (`session`), la coque (`shell`), ou rien d'autre de la console (null). */
+/** Whom a path belongs to: a brick (`session`), the shell (`shell`), or nothing else of the console (null). */
 function owner(path) {
   const rel = relative(ROOT, path).split(sep);
   if (rel[0] === "layers" && rel[1]) return rel[1];
@@ -56,7 +56,7 @@ function owner(path) {
   return null;
 }
 
-/** La cible d'un import, en chemin absolu, quand elle est dans la console (relatif, ~~/, @@/), sinon null. */
+/** An import's target, as an absolute path, when it is in the console (relative, ~~/, @@/), otherwise null. */
 function target(source, file) {
   if (source.startsWith(".")) return resolve(dirname(file), source);
   const m = /^(~~|@@)\/(.*)$/.exec(source);
@@ -64,9 +64,9 @@ function target(source, file) {
 }
 
 const layerBoundary = {
-  meta: { type: "problem", docs: { description: "une couche n'importe rien d'une autre couche, la coque rien d'une couche" }, schema: [],
-    messages: { other: "une couche n'importe rien de la couche « {{to}} » : passez par la passerelle ou par un composant base/",
-                shell: "la coque n'importe rien d'une couche (« {{to}} ») : seul le layout compose les briques, par leurs composables" } },
+  meta: { type: "problem", docs: { description: "a layer imports nothing from another layer, the shell nothing from a layer" }, schema: [],
+    messages: { other: "a layer imports nothing from the layer « {{to}} »: go through the gateway or a base/ component",
+                shell: "the shell imports nothing from a layer (« {{to}} »): only the layout composes the bricks, through their composables" } },
   create(context) {
     const file = context.filename;
     const from = owner(file);

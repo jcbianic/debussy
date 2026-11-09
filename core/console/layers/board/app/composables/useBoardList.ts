@@ -1,5 +1,5 @@
-// La liste des boards, relue en continu, cherchée par `query` (dans l'id et le nom, côté passerelle). Sans recherche, la barre latérale
-// partage la même lecture (même clé) pour son badge.
+// The list of boards, read again and again, searched by `query` (in the id and the name, by the gateway). Without a search, the sidebar
+// shares the same read (same key) for its badge.
 export function useBoardList(query: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const key = computed(() => `boards:${query.value.trim()}`);
@@ -10,7 +10,7 @@ export function useBoardList(query: Ref<string> = ref("")) {
   const total = computed(() => data.value?.total ?? 0);
   const unloaded = computed(() => data.value?.unloaded ?? []);
   const pending = computed(() => data.value?.pending ?? []);
-  /** À attendre dans `<script setup>` pour que la première lecture soit faite côté serveur. */
+  /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
   return { ready, data, boards, total, unloaded, pending, error, refresh };
 }

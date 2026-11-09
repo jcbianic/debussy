@@ -70,7 +70,8 @@ def default_runtime(home: Path | None, inst: Instance | None, env: Mapping[str, 
     if inst is None:
         if home is None:
             raise not_found(
-                "NO_INSTANCE", f"no {_instance.FILE} from {here} up, and DEBUSSY_INSTANCE is not set: run Debussy in an instance's folder"
+                "NO_INSTANCE",
+                f"pas de {_instance.FILE} de {here} vers le haut, et DEBUSSY_INSTANCE n'est pas défini : lancez Debussy dans le dossier d'une instance",
             )
         return home / "runtime"
     state = Path(env.get("XDG_STATE_HOME") or Path(env.get("HOME") or Path.home()) / ".local" / "state")

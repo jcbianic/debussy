@@ -1,9 +1,9 @@
-/* Le point d'entrée du thème, et le seul endroit où vit l'aspect de la console : aucun composant .vue ne porte de <style> ni de classe
-   utilitaire, aucune couche de brique (layers/) ne porte de CSS.
-     theme/       les jetons : un skin = un fichier theme/skins/<id>.css (les jetons --sk-* des deux modes), son @import ci-dessous et son
-                  entrée dans app/utils/skins.ts ; scales.css et bridge.css en dérivent les couleurs de Nuxt UI ; base.css le socle.
-     components/  les classes que les composants utilisent : la coque (shell, rail, topbar, page), les composants de base (base.css),
-                  puis un fichier par brique pour ce qui n'appartient qu'à elle (session.css, board.css, card.css), et celui de l'instance (instance.css). */
+/* The theme's entry point, and the only place where the console's look lives: no .vue component carries a <style> or a utility
+   class, no brick layer (layers/) carries CSS.
+     theme/       the tokens: a skin = a file theme/skins/<id>.css (the --sk-* tokens of both modes), its @import below and its
+                  entry in app/utils/skins.ts; scales.css and bridge.css derive Nuxt UI's colours from them; base.css the groundwork.
+     components/  the classes the components use: the shell (shell, rail, topbar, page), the base components (base.css),
+                  then a file per brick for what belongs to it alone (session.css, board.css, card.css), and the instance's (instance.css). */
 @import "tailwindcss";
 @import "@nuxt/ui";
 

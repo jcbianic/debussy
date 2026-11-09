@@ -1,8 +1,17 @@
 """errors: what a brick says when it does not do what it was asked. One exception, three kinds; the edges translate them.
 
-    NOT_FOUND   nothing answers to that key, or it may not be started      CLI exit 1   HTTP 404
-    INVALID     the request is malformed or contradicts the state          CLI exit 2   HTTP 422
-    REFUSED     a hard gate refuses (PAUSE)                                CLI exit 3   HTTP 409
+    NOT_FOUND   what the request names does not exist: a key nothing answers to (a session, a card, a     CLI exit 1   HTTP 404
+                board, a file), or what it needs is not there (the instance, Debussy's checkout, an
+                upstream that does not answer)
+    INVALID     the request is malformed or incomplete: a missing option, a word out of its grammar, a    CLI exit 2   HTTP 422
+                state its board does not declare, a definition that does not read (a board's TOML,
+                debussy.toml); fixing what was written fixes it, whatever the state
+    REFUSED     a well-formed request that the current state or the caller's rights forbid: a hard gate   CLI exit 3   HTTP 409
+                (PAUSE), a right (NOT_YOURS), a conflict with what is there (EXISTS, CREATING,
+                HAS_SESSIONS, a move its board does not allow from where the card is); the same request
+                may pass later, or for another caller
+
+A held message is no error: exit 0.
 
 A brick raises `DomainError(kind, code, why)`: `code` is a stable word (`NOT_FOUND`, `EXISTS`, `PAUSE`…), `why` one line for a person.
 The bricks never know about exit codes or HTTP statuses: the CLI and the gateway each map the kind in one place."""

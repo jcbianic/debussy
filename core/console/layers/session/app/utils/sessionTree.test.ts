@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, hm, pairCounts, pairIndex, pairItems, pairView, partiesOf, roleKey, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
+import { readFileSync } from "node:fs";
+import { SKINS } from "../../../../app/utils/skins.ts";
+import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, hm, pairCounts, pairIndex, pairItems, pairView, partiesOf, ROLE_HUES, roleHue, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
 
 const T = (min: number, sec = 0) => `2026-11-08T10:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}Z`;
 const node = (o: Partial<TreeNode> & { id: string; name: string }): TreeNode => ({
@@ -10,14 +12,14 @@ const msg = (o: Partial<TreeMessage> & { id: number; sender: string; session: st
   sender_name: o.sender, sender_run: null, run: 1, state: "delivered", delivered_at: o.at, link: null, ...o,
 });
 
-// lead (Directeur) -> impl-a -> rev ; lead -> impl-b ; une sœur parle, le Directeur parle à lead, un inconnu parle à lead. Les liens sont
-// ceux que la brique ferait (core/domain/debussy/session/tree.py) : la console ne les refait pas.
+// lead (Director) -> impl-a -> rev; lead -> impl-b; a sister speaks, the Director speaks to lead, a stranger speaks to lead. The links
+// are those the brick would make (core/domain/debussy/session/tree.py): the console does not make them again.
 const tree: Tree = {
   root: "lead", focus: "rev", partial: false,
   sessions: [
-    node({ id: "lead", name: "lead", role: "orchestrator", title: "Orchestre", status: "running", runs: [{ n: 1, status: "running", started_at: T(0), ended_at: null, cost_usd: null, result: "" }] }),
-    node({ id: "ia", name: "impl-a", role: "implementer", title: "Tranche A", owner: "lead", owner_name: "lead", depth: 1, link: 0, runs: [{ n: 1, status: "done", started_at: T(2), ended_at: T(10), cost_usd: 0.5, result: "A est faite\nplus bas" }] }),
-    node({ id: "rev", name: "rev", role: "reviewer", owner: "ia", owner_name: "impl-a", depth: 2, link: 1 }),
+    node({ id: "lead", name: "lead", role: "conductor", title: "Orchestre", status: "running", runs: [{ n: 1, status: "running", started_at: T(0), ended_at: null, cost_usd: null, result: "" }] }),
+    node({ id: "ia", name: "impl-a", role: "builder", title: "Tranche A", owner: "lead", owner_name: "lead", depth: 1, link: 0, runs: [{ n: 1, status: "done", started_at: T(2), ended_at: T(10), cost_usd: 0.5, result: "A est faite\nplus bas" }] }),
+    node({ id: "rev", name: "rev", role: "checker", owner: "ia", owner_name: "impl-a", depth: 2, link: 1 }),
     node({ id: "ib", name: "impl-b", role: "weird", owner: "lead", owner_name: "lead", depth: 1, link: 2, runs: [{ n: 1, status: "done", started_at: T(3), ended_at: T(4), cost_usd: 0, result: "" }] }),
   ],
   messages: [
@@ -64,9 +66,33 @@ test("the parties: the Director, the tree, and those who speak from outside, who
   assert.deepEqual([...who.keys()], ["director", "lead", "ia", "rev", "ib", "x1"]);
   assert.equal(who.get("x1")?.name, "ailleurs-1");
   assert.equal(who.get("x1")?.inTree, false);
-  assert.equal(roleKey("implementer"), "implementer");
-  assert.equal(roleKey("weird"), "other");
-  assert.equal(roleKey(""), "other");
+});
+
+test("a role's colour is a slot its word always lands in, whatever the word: no role name is known", () => {
+  const slots = Array.from({ length: ROLE_HUES }, (_, i) => String(i + 1));
+  assert.equal(roleHue(""), "none");
+  assert.equal(roleHue("builder"), roleHue("builder"), "the same word, the same colour");
+  const words = Array.from({ length: 200 }, (_, i) => `role-${i}`).concat(["builder", "checker", "weird", "été", "director"]);
+  for (const w of words) assert.ok(slots.includes(roleHue(w)), w);
+  assert.deepEqual(new Set(words.map(roleHue)), new Set(slots), "the words spread over every slot");
+});
+
+test("the Director keeps its own colour; a session whose role is the word « director » does not take it", () => {
+  const t: Tree = { ...tree, sessions: [node({ id: "s", name: "s", role: "director" }), node({ id: "n", name: "n" })], messages: [], links: [] };
+  const l = sequence(t, buildPairs(t));
+  assert.deepEqual(l.columns.map((c) => [c.role, c.hue]), [["", "director"], ["director", roleHue("director")], ["", "none"]]);
+  assert.notEqual(roleHue("director"), "director");
+});
+
+test("every skin gives a colour to the Director, to no role and to each slot, in both modes", () => {
+  const tokens = ["director", "none", ...Array.from({ length: ROLE_HUES }, (_, i) => String(i + 1))].map((t) => `--sk-role-${t}:`);
+  for (const { id } of SKINS) {
+    const css = readFileSync(new URL(`../../../../app/assets/css/theme/skins/${id}.css`, import.meta.url), "utf8");
+    const modes = css.split(/^html/m).filter((b) => b.includes("{"));
+    assert.equal(modes.length, 2, `${id}: a light and a dark mode`);
+    for (const mode of modes) for (const t of tokens) assert.ok(mode.includes(t), `${id}: ${t}`);
+    assert.doesNotMatch(css, /--sk-role-(?!director:|none:)[a-z]+:/, `${id}: no role is named`);
+  }
 });
 
 test("waiting is said in minutes when it is long, and pending counts from now", () => {
@@ -92,7 +118,8 @@ test("the view of a link says every message and result word for word, with who t
   assert.equal(v.items[0]!.body, "tranche A\nligne 2");
   assert.equal(v.items[1]!.wait, "en attente depuis 3 min");
   assert.equal(v.items[2]!.body, "A est faite\nplus bas");
-  assert.equal(v.items[1]!.role, "implementer");
+  assert.equal(v.items[1]!.hue, roleHue("builder"));
+  assert.equal(v.items[2]!.hue, roleHue("builder"), "a result takes the colour of the session that gives it");
   assert.equal(pairView(tree, buildPairs(tree), 99), null);
 });
 
@@ -109,7 +136,8 @@ test("the sequence: a column per party, the Director first, the outsiders last, 
   const { colWidth, left, top, row } = GEOMETRY;
   assert.deepEqual(l.columns.map((c) => c.id), ["director", "lead", "ia", "rev", "ib", "x1"]);
   assert.deepEqual(l.columns.map((c) => c.x), l.columns.map((_, i) => left + i * colWidth + colWidth / 2));
-  assert.equal(l.columns[4]!.role, "other");
+  assert.deepEqual([l.columns[4]!.role, l.columns[4]!.hue], ["weird", roleHue("weird")], "any role word is shown, and coloured");
+  assert.deepEqual([l.columns[0]!.hue, l.columns[5]!.hue], ["director", "none"], "the Director has its colour, an outsider none");
   assert.equal(l.width, left + 6 * colWidth + 10);
   assert.deepEqual(l.arrows.map((a) => a.id), ["m1", "m2", "m3", "m4", "m5", "ia-r1", "m6"]);
   assert.deepEqual(l.arrows.map((a) => a.y), l.arrows.map((_, i) => top + 20 + i * row));

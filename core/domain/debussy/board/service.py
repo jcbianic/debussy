@@ -13,12 +13,17 @@
 and, for the Card brick, which asks its card's board before it writes a state:
 
   first(board)              the state a card of the board is born in
-  targets(board, state)     the states a card there may be moved to, by `from` alone
-  admit(board, facts, to)   a card with these facts may enter `to`, or the refusal says why (`model.admit`)
+  admit(board, state, to)   a card at `state` may enter `to`, or the refusal says why (`model.admit`)
+  moves(board, state)       each other state of the board, and why a card at `state` may not enter it now (empty: it may), by `admit`
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
-mistake never leaves a board without its states. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE)."""
+mistake never leaves a board without its states. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE).
+
+The ledger's lock guards its connection, nothing else: the folder is read and written, and `Sessions.tell` called (it launches a
+process once its own transaction is committed), with the lock released. A file is read before the transaction that decides on it,
+and the ledger it is compared with is read inside; a file is written before the transaction that adopts it, so a ledger that failed
+to adopt it is caught up by the pass."""
 
 from __future__ import annotations
 
@@ -29,10 +34,21 @@ from functools import lru_cache
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.store import BoardEntry, BoardStore
-from debussy.board.views import BoardDetail, BoardListing, BoardView, Checked, FileView, NewBoard, Pending, Synced, Unloaded
+from debussy.board.views import (
+    BoardDetail,
+    BoardListing,
+    BoardView,
+    Checked,
+    FileView,
+    MoveView,
+    NewBoard,
+    Pending,
+    Synced,
+    Unloaded,
+)
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
-from debussy.kernel.errors import DomainError, invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions, SessionView, Start, Tell, Told
 
@@ -66,15 +82,15 @@ class Boards:
         """A board asked for: its author session starts in the instance's repository, told what to write. The board exists once its
         file is there and valid (the pass registers it); until then the list shows it as pending."""
         id, files = d.checked_id(req.id), self._folder()
-        name = req.name.strip() or id
+        name, on_file = req.name.strip() or id, files.read(id) is not None
         with self._lock:
-            if self._store.board(id) is not None or files.read(id) is not None:
-                raise invalid("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
+            if self._store.board(id) is not None or on_file:
+                raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
             if authors := self._authors(id):
-                raise invalid("CREATING", f"le board {id} est déjà en création : session {authors[0].name}")
-            start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=f"Création du board {name}", cwd=self._cwd)
-            prompt = d.author_prompt(id, name, req.brief, self._instance)
-            return self._sessions.tell(Tell(name=f"author-{id}", text=prompt, start=start), caller)
+                raise refused("CREATING", f"le board {id} est déjà en création : session {authors[0].name}")
+        start = Start(owner=f"board:{id}", role=d.AUTHOR_ROLE, title=f"Création du board {name}", cwd=self._cwd)
+        prompt = d.author_prompt(id, name, req.brief, self._instance)
+        return self._sessions.tell(Tell(name=f"author-{id}", text=prompt, start=start), caller)  # a second author is refused there
 
     @staticmethod
     def check(text: str) -> Checked:
@@ -84,9 +100,11 @@ class Boards:
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         del caller  # who edits is kept by the instance's repository, which versions the file
         x, files = d.parse(text), self._folder()
+        with self._lock:
+            id = self._need(key).id
+        files.write(id, text)
         with self._lock, self._store.transaction():
-            b = self._need(key)
-            files.write(b.id, text)
+            b = self._need(id)
             if text != b.definition:
                 self._store.adopt(b.id, x.name, text, self._clock())
             return BoardView.of(self._need(key), x)
@@ -94,14 +112,16 @@ class Boards:
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the session the board owns in the role `board-master`, woken even archived; the first
         message starts it, with the board's instructions and a brief of the board before the message."""
-        with self._lock:
-            b = self._need(key)
-            master = self._master(self._owned(b.id))
-            if master is not None:
-                return self._sessions.tell(Tell(name=master.id, text=text), caller)
+        b, master = self._master_of(key)
+        if master is None:
             x = _parsed(b.definition)
             start = Start(owner=f"board:{b.id}", role=d.MASTER_ROLE, title=f"Master du board {x.name}", model=x.master.model, cwd=self._cwd)
-            return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{d.brief(b.id, x)}\n\n---\n\n{text}", start=start), caller)
+            try:
+                return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{d.brief(b.id, x)}\n\n---\n\n{text}", start=start), caller)
+            except DomainError as e:  # EXISTS: another message started it between the lookup and the start
+                if e.code != "EXISTS" or (master := self._master_of(key)[1]) is None:
+                    raise
+        return self._sessions.tell(Tell(name=master.id, text=text), caller)
 
     def sync(self) -> Synced:
         """The boards' folder read into the ledger: a valid file with no board is registered (by the engine), a valid file that
@@ -111,10 +131,11 @@ class Boards:
         adopted: builtins.list[str] = []
         if self._files is None:
             return Synced()
+        found = [(id, self._files.read(id)) for id in self._files.ids() if d.ID.fullmatch(id)]
         with self._lock, self._store.transaction():
-            for id in self._files.ids():
-                text, b = self._files.read(id), self._store.board(id) if d.ID.fullmatch(id) else None
-                if text is None or not d.ID.fullmatch(id) or (b is not None and text == b.definition):
+            for id, text in found:
+                b = self._store.board(id)
+                if text is None or (b is not None and text == b.definition):
                     continue
                 try:
                     x = d.parse(text)
@@ -135,45 +156,53 @@ class Boards:
         with self._lock:
             b = self._need(key)
             owned = self._owned(b.id)
-            return BoardDetail(
-                board=BoardView.of(b, _parsed(b.definition)),
-                definition=b.definition,
-                file=self._file(b),
-                master=self._master(owned),
-                sessions=owned,
-            )
+        return BoardDetail(
+            board=BoardView.of(b, _parsed(b.definition)),
+            definition=b.definition,
+            file=self._file(b),
+            master=self._master(owned),
+            sessions=owned,
+        )
 
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
         """The boards, by id, narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
         `offset` skipped; `total` says how many match. `pending`: the boards being created (their author session, until the pass
         registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
         if limit < 0 or offset < 0:
-            raise invalid("PAGE", f"limit and offset are counts of boards: {limit}, {offset}")
+            raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
         with self._lock:
-            found, known = self._store.listed(query=query, limit=limit, offset=offset), self._store.ids()
-            return BoardListing(
-                boards=[BoardView.of(b, _parsed(b.definition)) for b in found],
-                total=self._store.counted(query=query),
-                unloaded=self._unloaded(),
-                pending=[
-                    Pending(id=board, session=s.name, status=s.status)
-                    for s in self._sessions.list(role=d.AUTHOR_ROLE).sessions
-                    if (board := s.owner.removeprefix("board:")) not in known
-                ],
+            found, known, total = (
+                self._store.listed(query=query, limit=limit, offset=offset),
+                self._store.ids(),
+                self._store.counted(query=query),
             )
+            pending = [
+                Pending(id=board, session=s.name, status=s.status)
+                for s in self._sessions.list(role=d.AUTHOR_ROLE).sessions
+                if (board := s.owner.removeprefix("board:")) not in known
+            ]
+        return BoardListing(
+            boards=[BoardView.of(b, _parsed(b.definition)) for b in found], total=total, unloaded=self._unloaded(known), pending=pending
+        )
 
     def first(self, board: str) -> str:
+        """The state a card of `board` is born in; a board still being written by its author session is not there yet, and says so."""
         with self._lock:
+            b = self._store.board(d.key(board))
+            if b is None and (authors := self._authors(board)):
+                raise not_found("UNKNOWN", f"le board {board} est encore en création (session {authors[0].name}) : pas encore de carte")
             return _parsed(self._need(board).definition).start
 
-    def targets(self, board: str, state: str) -> builtins.list[str]:
-        """The states a card at `state` may be moved to on `board`, by `from` alone (`admit` judges the rest)."""
+    def admit(self, board: str, state: str, to: str) -> None:
         with self._lock:
-            return builtins.list(d.targets(_parsed(self._need(board).definition), state))
+            d.admit(_parsed(self._need(board).definition), state, to)
 
-    def admit(self, board: str, facts: d.Facts, to: str) -> None:
+    def moves(self, board: str, state: str) -> builtins.list[MoveView]:
+        """Each state of `board` but `state`, with why a card at `state` may not enter it now (`refused`; empty: it may): what the
+        console offers is what `admit` then lets through."""
         with self._lock:
-            d.admit(_parsed(self._need(board).definition), facts, to)
+            x = _parsed(self._need(board).definition)
+        return [MoveView(state=s.id, label=s.label, refused=why) for s, why in d.moves(x, state)]
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
@@ -182,6 +211,11 @@ class Boards:
         if b is None:
             raise not_found("UNKNOWN", f"pas de board {key!r}")
         return b
+
+    def _master_of(self, key: str) -> tuple[BoardEntry, SessionView | None]:
+        with self._lock:
+            b = self._need(key)
+            return b, self._master(self._owned(b.id))
 
     def _folder(self) -> BoardFiles:
         if self._files is None:
@@ -217,10 +251,11 @@ class Boards:
             return FileView(path=path, status="invalid", problem=e.why, text=text)
         return FileView(path=path, status="changed", text=text)
 
-    def _unloaded(self) -> builtins.list[Unloaded]:
+    def _unloaded(self, known: set[str]) -> builtins.list[Unloaded]:
+        """The files of the folder that are no board of `known` (read with the lock released), and why."""
         if self._files is None:
             return []
-        known, found = self._store.ids(), []
+        found = []
         for id in self._files.ids():
             if id in known:
                 continue

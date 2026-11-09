@@ -1,17 +1,17 @@
-// Le relais de la passerelle pour la brique Carte : une fonction par route, aucune règle. Les formes sont dans utils/cards.ts.
-// Seuls les autres composables de la brique l'appellent ; les pages passent par eux.
+// The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
+// other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CardDetail, CardListing, CardView } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
 export const useCardsApi = () => ({
-  /** Les cartes, les plus récentes d'abord, et combien il y en a. */
+  /** The cards, newest first, and how many there are. */
   list: (query: Record<string, string | number> = {}) => $fetch<CardListing>("/api/cards", { query }),
   detail: (id: string) => $fetch<CardDetail>(at(id)),
   create: (body: Schemas["NewCard"]) => $fetch<CardView>("/api/cards", { method: "POST", body }),
-  /** L'état devient `to`, un mot ; le journal dit qui et quand. */
+  /** The state becomes `to`, a word; the journal says who and when. */
   setState: (id: string, to: string) => $fetch<CardView>(`${at(id)}/state`, { method: "POST", body: { to } }),
-  /** La carte et son journal disparaissent ; refusé tant qu'une session lui appartient. */
-  remove: (id: string) => $fetch(at(id), { method: "DELETE" }),
+  /** Out of the lists and off its board, kept with its journal, which says who archived it and why. */
+  archive: (id: string, reason = "") => $fetch<CardView>(`${at(id)}/archive`, { method: "POST", body: { reason } }),
 });

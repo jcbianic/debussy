@@ -1,4 +1,4 @@
-// Les teintes que le thème sait porter (`data-tone`, voir assets/css/components/base.css). Une brique traduit ses états en teintes ;
-// la couleur de chaque teinte vient du skin actif, jamais d'un composant.
+// The tones the theme can wear (`data-tone`, see assets/css/components/base.css). A brick translates its states into tones; each
+// tone's colour comes from the active skin, never from a component.
 export const TONES = ["active", "ok", "warn", "bad", "neutral"] as const;
 export type Tone = (typeof TONES)[number];

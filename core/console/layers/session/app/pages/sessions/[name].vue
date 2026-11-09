@@ -1,13 +1,13 @@
 <script setup lang="ts">
-// Orchestrateur : le détail d'une session. La messagerie (les runs, ce qu'on leur a dit, leurs réponses et leurs outils), le champ pour
-// écrire (même archivée, une session se réveille), et le rail (les actes, l'environnement, les métriques, le résultat), dans le cadre de
-// page (AppPage). Elle seule lit et agit ; les composants présentent. Sous la messagerie, l'arbre de la session (dès qu'elle a des
-// sous-sessions) : la séquence des messages et, à côté, le lien choisi mot pour mot (une feuille du bas sur un écran étroit).
+// Orchestrator: a session's detail. The conversation (the runs, what was said to them, their answers and their tools), the input to
+// write (even archived, a session wakes up), and the rail (the acts, the environment, the metrics, the result), in the page frame
+// (AppPage). It alone reads and acts; the components present. Under the conversation, the session's tree (as soon as it has
+// sub-sessions): the sequence of the messages and, beside it, the chosen link word for word (a bottom sheet on a narrow screen).
 definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "name" }] });
 const route = useRoute();
 const key = computed(() => String(route.params.name));
 const { ready, data, trace, error, now, draft, failure, busy, live, chat, send, stop, archive, annotate } = useSession(key);
-// La largeur de l'arbre, mesurée : les colonnes de la séquence s'y resserrent, et sous BESIDE_MIN le panneau devient une feuille du bas.
+// The tree's width, measured: the sequence's columns narrow to it, and under BESIDE_MIN the panel becomes a bottom sheet.
 const treeEl = ref<HTMLElement | null>(null);
 const treeWidth = ref(0);
 let sizer: ResizeObserver | undefined;
@@ -22,8 +22,8 @@ const { ready: treeReady, tree, refresh: refreshTree, shown, layout, narrow, pai
 await Promise.all([ready, treeReady]);
 const retitle = async (title: string) => { if (await annotate(title)) await refreshTree(); };
 
-// L'arbre : la paire choisie (le premier lien d'abord) et le message cliqué ; sur un écran étroit le panneau est une feuille que le clic
-// ouvre, et que × ou Échap ferment.
+// The tree: the chosen pair (the first link first) and the message clicked; on a narrow screen the panel is a sheet opened by the click,
+// and closed by × or Escape.
 const treeOpen = ref(true);
 const pair = ref<number | null>(0);
 const item = ref<string | null>(null);

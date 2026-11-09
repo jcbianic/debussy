@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aboutFacts, displayName, instanceSessionPath, updatePill, updateVerdict, upkeepNotice, type UpdateCheck } from "./instance.ts";
+import { aboutFacts, displayName, instanceSessionPath, instanceTag, updateLag, updatePill, updateVerdict, upkeepNotice, type UpdateCheck } from "./instance.ts";
 
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
-  ({ running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
+  ({ by: "tag", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
+const commits = (behind: string[]): UpdateCheck =>
+  check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
 
 test("the facts say which instance runs, its version and Debussy's", () => {
   const i = { folder: "/m", id: "mauricio", name: "Mauricio", version: "0.2.0", icon: null, product: "libon/Libon-Tempo" };
@@ -21,6 +23,22 @@ test("the verdict of a check: nothing published, up to date, or behind", () => {
   assert.deepEqual(updateVerdict(check({})), { tone: "ok", text: "À jour (dernière version : 0.1.0)." });
   assert.deepEqual(updateVerdict(check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false })), { tone: "warn", text: "2 versions en retard : 0.2.0, 0.3.0." });
   assert.equal(updateVerdict(check({ latest: "0.2.0", behind: ["0.2.0"], up_to_date: false })).text, "1 version en retard : 0.2.0.");
+});
+
+test("a dev instance is behind by the commits of its checkout's branch", () => {
+  assert.deepEqual(updateVerdict(commits([])), { tone: "ok", text: "À jour avec origin/v5 (h0)." });
+  assert.deepEqual(updateVerdict(commits(["a1", "b2"])), { tone: "warn", text: "2 commits en retard sur origin/v5 (dernier : b2)." });
+  assert.equal(updateLag(commits(["a1"])), "1 commit");
+  assert.equal(updatePill(commits(["a1", "b2"])), "2 commits à tirer");
+  assert.equal(updatePill(commits([])), null);
+});
+
+test("the brand is tagged dev for a dev instance only", () => {
+  const i = { folder: "/", id: "d", name: "Dev", version: "0.0.0", icon: null, product: null };
+  assert.equal(instanceTag({ debussy: "0", instance: { ...i, dev: true } }), "dev");
+  assert.equal(instanceTag({ debussy: "0", instance: i }), undefined);
+  assert.equal(instanceTag({ debussy: "0", instance: null }), undefined);
+  assert.equal(instanceTag(null), undefined);
 });
 
 test("the name shown is the instance's, else Debussy", () => {

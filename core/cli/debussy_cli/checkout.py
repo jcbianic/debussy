@@ -1,7 +1,8 @@
 """checkout: what acts on the checkout itself rather than on a running Debussy.
 
-    debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015); the gateway
-                           answers the same (`GET /instance/update`)
+    debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015), or, for a
+                           dev instance, the commits of the checkout's branch it does not hold yet; the gateway answers the same
+                           (`GET /instance/update`)
     debussy update apply   the code (`git pull --ff-only` in Debussy's checkout), the Python packages (`uv sync` of the project
                            whose environment runs Debussy: the checkout's `core/`, `--locked`, or a dev instance's folder), the
                            console's dependencies and its build. While Debussy is up, it asks the `debussy start` that runs
@@ -29,7 +30,7 @@ from debussy_cli.stack import Command, Site
 def a_checkout(s: Site, verb: str) -> Path:
     """Debussy's checkout, which `update apply` and `test` act on; an installed Debussy has none (it is updated by its pin)."""
     if s.home is None:
-        typer.echo(f"{verb}: this Debussy is installed, not checked out: it has no checkout to act on", err=True)
+        typer.echo(f"{verb}: ce Debussy est installé, pas tiré d'un checkout : il n'a pas de checkout sur lequel agir", err=True)
         raise typer.Exit(1)
     return s.home
 
@@ -70,14 +71,14 @@ def checks(s: Site) -> list[Command]:
 
 
 update_app = typer.Typer(
-    help="Debussy's updates: check (the versions published above the running one), apply (this checkout brought up to date).",
+    help="Les mises à jour de Debussy : check (les versions publiées au-dessus de celle qui tourne), apply (ce checkout mis à jour).",
     invoke_without_command=True,
 )
 
 
 @update_app.callback()
 def update(ctx: typer.Context) -> None:
-    """Debussy's updates; alone, `apply`."""
+    """Les mises à jour de Debussy ; seul, `apply`."""
     if ctx.invoked_subcommand is None:
         apply()
 
@@ -85,41 +86,45 @@ def update(ctx: typer.Context) -> None:
 @update_app.command()
 @guarded
 def check(as_json: Json = False) -> None:
-    """The versions of Debussy published above the one that runs."""
+    """Les versions de Debussy publiées au-dessus de celle qui tourne."""
     output(wiring.debussy().instance.check(), as_json, said)
 
 
 def said(c: UpdateCheck) -> str:
+    unit = "commit" if c.by == "commit" else "version"
     if c.latest is None:
-        state = "nothing published yet"
+        state = "rien n'est encore publié"
     elif c.up_to_date:
-        state = f"up to date (latest {c.latest})"
+        state = f"à jour (le plus récent : {c.latest})"
     else:
-        state = f"{len(c.behind)} behind: {', '.join(c.behind)} (latest {c.latest})"
-    return f"debussy {c.running}\n{state}\nsource {c.source}"
+        state = f"{len(c.behind)} {unit}{'s' if len(c.behind) > 1 else ''} de retard : {', '.join(c.behind)} (le plus récent : {c.latest})"
+    return f"debussy {c.running}" + (" (checkout, dev)" if c.by == "commit" else "") + f"\n{state}\nsource {c.source}"
 
 
 @update_app.command()
 @guarded
 def apply() -> None:
-    """Bring this checkout up to date: the code, the Python packages, the console's dependencies and its build."""
+    """Mettre ce checkout à jour : le code, les paquets Python, les dépendances de la console et son build."""
     s = Site.of(wiring.settings())
     if (pid := stack.running(s)) is not None:
         d = wiring.debussy()
         asked = d.instance.update(caller_of(d))
-        typer.echo(f"update asked ({asked.asked_at}): the debussy start that runs (pid {pid}) pulls, syncs and restarts on the new code")
+        typer.echo(
+            f"mise à jour demandée ({asked.asked_at}) : le debussy start qui tourne (pid {pid}) tire, synchronise et redémarre sur le nouveau code"
+        )
         return
     _run("UPDATE", s, update_steps(s))
-    typer.echo("up to date; `debussy start` applies the ledger's migrations")
+    typer.echo("à jour ; `debussy start` applique les migrations du registre")
 
 
 @guarded
 def test() -> None:
-    """Run every check to pass before pushing (lint, imports, types, tests, the console's, end to end); the first failure stops."""
+    """Lancer chaque vérification à passer avant de pousser (lint, imports, types, tests, ceux de la console, de bout en bout) ; le
+    premier échec arrête la suite."""
     s = Site.of(wiring.settings())
     steps = checks(s)
     _run("TEST", s, steps)
-    typer.echo(f"all {len(steps)} checks passed")
+    typer.echo(f"les {len(steps)} vérifications sont passées")
 
 
 def _run(verb: str, s: Site, steps: list[Command]) -> None:

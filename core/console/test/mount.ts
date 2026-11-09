@@ -1,0 +1,19 @@
+// Mounts a presenter in the test DOM: its props in; what it draws, and the events it emits, out. Its props stay reactive (`set`).
+import { createApp, h, nextTick, reactive, type Component } from "vue";
+
+export async function mount(component: Component, props: Record<string, unknown> = {}) {
+  const emitted: Record<string, unknown[][]> = {};
+  const listen = (e: string) => [`on${e[0]!.toUpperCase()}${e.slice(1)}`, (...args: unknown[]) => (emitted[e] ??= []).push(args)];
+  const listeners = Object.fromEntries(((component as { emits?: string[] }).emits ?? []).map(listen));
+  const state = reactive({ ...props });
+  const el = document.createElement("div");
+  document.body.append(el);
+  createApp({ render: () => h(component, { ...listeners, ...state }) }).mount(el);
+  await nextTick();
+  return {
+    emitted,
+    find: (selector: string) => el.querySelector(selector),
+    findAll: (selector: string) => [...el.querySelectorAll(selector)],
+    set: async (more: Record<string, unknown>) => { Object.assign(state, more); await nextTick(); },
+  };
+}

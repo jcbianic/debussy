@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Orchestrateur : un board. Ses cartes en colonnes (les poser, les déplacer), ou sa définition à éditer ; dans le rail, ses faits, ses
-// états et leurs règles, son master et ce qu'on lui dit. Elle seule lit et agit ; les composants présentent.
+// Orchestrator: a board. Its cards in columns (put them, move them), or its definition to edit; in the rail, its facts, its states and
+// their rules, its master and what is said to it. It alone reads and acts; the components present.
 definePageMeta({ crumbs: [{ label: "Boards", to: "/boards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
@@ -29,7 +29,7 @@ const view = ref<"cards" | "definition">("cards");
     <template v-if="view === 'cards'">
       <BaseToolbar><BoardAddCard :busy="moving.busy.value" @add="b.addCard" /></BaseToolbar>
       <BaseNotice v-if="moving.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-move-error">{{ moving.failure.value }}</BaseNotice>
-      <BoardColumns :board="data.board" :columns="columns" :strays="strays" :busy="moving.busy.value" @move="b.move" />
+      <BoardColumns :columns="columns" :strays="strays" :busy="moving.busy.value" @move="b.move" />
     </template>
     <BoardDefinition v-else v-model="draft" :file="data.file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" @save="b.save" @reset="b.reset" />
     <template #rail>

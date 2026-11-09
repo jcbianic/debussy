@@ -1,4 +1,4 @@
-/* La page (AppPage) : elle prend toute la colonne principale, sur grand écran aussi ; son en-tête (BasePageHeader : titre, méta, actions). */
+/* The page (AppPage): it takes the whole main column, on a wide screen too; its header (BasePageHeader: title, meta, actions). */
 .page { padding: 24px 28px 48px; }
 
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
@@ -6,7 +6,7 @@
 .page-head__actions { display: flex; align-items: center; gap: 12px; flex: none; }
 .page-title { margin: 0; font: var(--sk-title-weight) 26px/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); overflow-wrap: anywhere; }
 
-/* Une page qui a un rail : elle remonte, et son rail part à droite avec le titre ; sous 1100 px, un panneau qui glisse depuis la droite. */
+/* A page that has a rail: it moves up, and its rail goes right with the title; under 1100 px, a panel that slides in from the right. */
 .page[data-rail] { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; padding-top: 16px; padding-bottom: 24px; }
 .page__main { min-width: 0; }
 .page__rail { position: sticky; top: 68px; max-height: calc(100dvh - 84px); overflow-y: auto; padding: 8px 14px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Les mises à jour de Debussy : vérifier (le dépôt de Debussy est interrogé), ce que la dernière vérification a trouvé, et, quand Debussy
-// tourne depuis un checkout (`canApply`), le mettre à jour : en deux temps, rien à faire tant qu'une mise à jour est en cours.
+// Debussy's updates: check (Debussy's repository is queried), what the last check found, and, when Debussy runs from a checkout
+// (`canApply`), update it: in two steps, nothing to do while an update is under way.
 import { updateVerdict, type UpdateCheck } from "../../utils/instance";
 
 defineProps<{ update: UpdateCheck | null; busy: boolean; error: string; canApply: boolean; applying: boolean; updating: boolean; applyError: string }>();

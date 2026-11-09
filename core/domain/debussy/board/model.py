@@ -1,7 +1,7 @@
 """model: the words and the pure rules of the Board brick. Nothing here touches a file, a process or the ledger.
 
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
-enter each and what must hold for it to enter, how the console groups them in columns, which types of artifact its cards carry, and
+enter each, how the console groups them in columns, which types of artifact its cards carry, and
 the instructions of its **master**, the session it owns that watches over it as a whole. The core keeps no meaning of its own: a board
 is declared by the instance, in a file of its repository (`boards/<id>.toml`), whose grammar is this module's:
 
@@ -16,7 +16,6 @@ is declared by the instance, in a file of its repository (`boards/<id>.toml`), w
     [[states]]
     id = "review"
     from = ["doing"]                    # optional: the states a card may come from (default: any)
-    when = { artifact = "diff" }        # optional: what must hold for a card to enter (default: nothing)
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -31,10 +30,12 @@ is declared by the instance, in a file of its repository (`boards/<id>.toml`), w
     model = "sonnet"
     instructions = "…"
 
-A condition (`when`) is one of the four forms the core evaluates, combined: `{ artifact = "<type>" }` an artifact of a declared type is
-on the card; `{ verdict = "<word>", by = "director|session|engine" }` that verdict was given (`by`: optional); `{ children = "<state>" }`
-every child card is at that state (true with no child); `{ event = "<kind>" }` the card's journal holds a line of that kind. `{ all =
-[…] }` and `{ any = […] }` combine them; a list of conditions is `all` of them. Every key is known: an unknown one is a mistake, refused."""
+Every key is known: an unknown one is a mistake, refused. A card at a state the board does not declare (a **stray**, after the
+board was edited) may always go back to the state a card is born in, whatever its `from`.
+
+There is no condition of entry (`when`) yet: a card carries no artifact, no verdict, no child and no journal line a board could
+declare (ticket #165), so a condition would hold always or never and gate nothing. Conditions come back with the tickets that give a
+card what they read; until then a board that writes `when` is refused (ADR 0017, amended)."""
 
 from __future__ import annotations
 
@@ -42,103 +43,19 @@ import json
 import re
 import tomllib
 from dataclasses import dataclass, field
-from typing import Any, get_args
+from typing import Any
 
-from debussy.kernel.caller import CallerKind
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
 ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")  # a board: its file's name, `board:<id>` as an owner
-WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a verdict, a journal kind (a card's word)
-AUTHORS: tuple[str, ...] = get_args(CallerKind.__value__)
+WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type (a card's word)
 LABEL_MAX = 60
 MASTER_ROLE = "board-master"
 AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
-
-
-# ------------------------------------------------------------------------------------------------------------------ conditions
-
-
-@dataclass(frozen=True)
-class Artifact:
-    type: str
-
-
-@dataclass(frozen=True)
-class Verdict:
-    word: str
-    by: str = ""  # an author's kind; empty: anyone
-
-
-@dataclass(frozen=True)
-class Children:
-    state: str
-
-
-@dataclass(frozen=True)
-class Event:
-    kind: str
-
-
-@dataclass(frozen=True)
-class AllOf:
-    of: tuple[Condition, ...]
-
-
-@dataclass(frozen=True)
-class AnyOf:
-    of: tuple[Condition, ...]
-
-
-type Condition = Artifact | Verdict | Children | Event | AllOf | AnyOf
-
-
-@dataclass(frozen=True)
-class Facts:
-    """What a card is, as a board's conditions read it: its state, the kinds of its journal's lines, the types of its artifacts, the
-    verdicts given on it (word, author's kind), the states of its children. The card gathers them; the board judges."""
-
-    state: str = ""
-    events: frozenset[str] = frozenset()
-    artifacts: frozenset[str] = frozenset()
-    verdicts: frozenset[tuple[str, str]] = frozenset()
-    children: tuple[str, ...] = ()
-
-
-def holds(c: Condition, f: Facts) -> bool:
-    match c:
-        case Artifact(type=t):
-            return t in f.artifacts
-        case Verdict(word=w, by=by):
-            return any(v == w and (not by or a == by) for v, a in f.verdicts)
-        case Children(state=s):
-            return all(x == s for x in f.children)
-        case Event(kind=k):
-            return k in f.events
-        case AllOf(of=cs):
-            return all(holds(x, f) for x in cs)
-        case AnyOf(of=cs):
-            return any(holds(x, f) for x in cs)
-
-
-def describe(c: Condition) -> str:
-    """A condition in words, for a person: `un artefact « diff » et un verdict go (director)`."""
-    match c:
-        case Artifact(type=t):
-            return f"un artefact « {t} »"
-        case Verdict(word=w, by=by):
-            return f"un verdict {w}" + (f" ({by})" if by else "")
-        case Children(state=s):
-            return f"toutes les cartes enfants à {s}"
-        case Event(kind=k):
-            return f"une ligne « {k} » au journal"
-        case AllOf(of=cs):
-            return " et ".join(_part(x) for x in cs)
-        case AnyOf(of=cs):
-            return " ou ".join(_part(x) for x in cs)
-
-
-def _part(c: Condition) -> str:
-    return f"({describe(c)})" if isinstance(c, AllOf | AnyOf) and len(c.of) > 1 else describe(c)
+WHEN = (  # why `when` is refused, until a card carries what a condition would read
+    "pas de condition d'entrée (when) : une carte n'a encore ni artefact, ni verdict, ni enfant, ni ligne de journal qu'un board"
+    " puisse lire, elle ne tiendrait jamais ou toujours ; seul `from` dit d'où l'on entre dans un état"
+)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board
@@ -149,7 +66,6 @@ class State:
     id: str
     label: str
     sources: tuple[str, ...] | None = None  # `from`: the states a card may come from; None: any
-    when: Condition | None = None
 
 
 @dataclass(frozen=True)
@@ -205,22 +121,40 @@ def checked_id(text: str) -> str:
     return text
 
 
-def admit(d: Definition, f: Facts, to: str) -> None:
-    """A card at `f.state` may enter `to`, or the refusal says why: `to` is not a state of the board, the card may not come from
-    where it is, or what it takes to enter does not hold."""
+def checked_state(text: str) -> str:
+    """A card's state by its form, trimmed, or refused: one word (`WORD`). Which states exist is each board's; on no board, any word."""
+    text = text.strip()
+    if not WORD.fullmatch(text):
+        raise invalid("STATE", f"état invalide {text!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
+    return text
+
+
+def admit(d: Definition, state: str, to: str) -> None:
+    """A card at `state` may enter `to`, or the refusal says why: `to` is not a state of the board, or the card may not come from
+    where it is. A stray (at a state the board does not declare, or none) may always go back to the state a card is born in."""
     s = d.state(to)
     if s is None:
         raise invalid("STATE", f"le board « {d.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in d.states)}")
-    if s.sources is not None and f.state not in s.sources:
-        whence = f.state or "sans état"
-        raise invalid("FROM", f"on n'entre dans {to} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {whence}")
-    if s.when is not None and not holds(s.when, f):
-        raise invalid("CONDITION", f"pour entrer dans {to}, il faut {describe(s.when)}")
+    stray = d.state(state) is None
+    if s.sources is not None and state not in s.sources and not (stray and to == d.start):
+        whence = state or "sans état"
+        back = f" ; hors du board, une carte revient d'abord à {d.start}" if stray else ""
+        raise refused("FROM", f"on n'entre dans {to} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {whence}{back}")
 
 
-def targets(d: Definition, state: str) -> tuple[str, ...]:
-    """The states a card at `state` may be moved to, by `from` alone (what it takes to enter is judged by `admit`, on the card's facts)."""
-    return tuple(s.id for s in d.states if s.id != state and (s.sources is None or state in s.sources))
+def moves(d: Definition, state: str) -> tuple[tuple[State, str], ...]:
+    """Each state of the board but `state`, with why a card there may not enter it now (empty: it may): `admit`, asked of each."""
+    found: list[tuple[State, str]] = []
+    for s in d.states:
+        if s.id == state:
+            continue
+        try:
+            admit(d, state, s.id)
+        except DomainError as e:
+            found.append((s, e.why))
+        else:
+            found.append((s, ""))
+    return tuple(found)
 
 
 def parse(text: str) -> Definition:
@@ -242,7 +176,7 @@ name = {q(name)}
 description = ""
 
 # Les états d'une carte, dans l'ordre ; une carte naît dans le premier (ou celui qui porte `start = true`).
-# `from` : les états d'où l'on peut venir (sans : de partout) ; `when` : ce qui doit tenir pour entrer (sans : rien).
+# `from` : les états d'où l'on peut venir (sans : de partout).
 [[states]]
 id = "todo"
 label = "À faire"
@@ -272,7 +206,6 @@ class _Reader:
 
     def __init__(self) -> None:
         self.state_ids: set[str] = set()
-        self.artifact_types: set[str] = set()
 
     def board(self, data: dict[str, Any]) -> Definition:
         self.keys(data, "", {"board", "states", "columns", "artifacts", "master"})
@@ -282,7 +215,6 @@ class _Reader:
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         artifacts = tuple(self.artifact(a, f"artifacts[{i}]") for i, a in enumerate(self.tables(data.get("artifacts", []), "artifacts")))
         self.unique([a.id for a in artifacts], "artifacts")
-        self.artifact_types = {a.id for a in artifacts}
         raw = self.tables(data.get("states", []), "states")
         if not raw:
             raise self.bad("states", "un board déclare au moins un état ([[states]])")
@@ -303,13 +235,14 @@ class _Reader:
         return Definition(name, states, start, columns, description, artifacts, master)
 
     def state(self, s: dict[str, Any], at: str) -> State:
-        self.keys(s, at, {"id", "label", "from", "when", "start"})
+        if "when" in s:
+            raise self.bad(f"{at}.when", WHEN)
+        self.keys(s, at, {"id", "label", "from", "start"})
         id = s["id"]
         sources = None
         if "from" in s:
             sources = tuple(self.ref(x, f"{at}.from", self.state_ids, "un état du board") for x in self.items(s["from"], f"{at}.from"))
-        when = self.condition(s["when"], f"{at}.when") if "when" in s else None
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when)
+        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources)
 
     def columns(self, value: Any, states: tuple[State, ...]) -> tuple[Column, ...]:
         if value is None:
@@ -344,39 +277,6 @@ class _Reader:
         return Master(
             self.text(m.get("model", ""), "master.model"), self.text(m.get("instructions", ""), "master.instructions", one_line=False)
         )
-
-    def condition(self, value: Any, at: str) -> Condition:
-        if isinstance(value, list):
-            return AllOf(self.conditions(value, at))
-        c = self.table(value, at)
-        forms = {"artifact", "verdict", "children", "event", "all", "any"} & c.keys()
-        if len(forms) != 1:
-            raise self.bad(at, "une condition est une de : artifact, verdict (by), children, event, all, any")
-        [form] = forms
-        self.keys(c, at, {"verdict", "by"} if form == "verdict" else {form})
-        v = c[form]
-        match form:
-            case "artifact":
-                return Artifact(self.ref(v, f"{at}.artifact", self.artifact_types, "un type d'artefact du board ([[artifacts]])"))
-            case "verdict":
-                by = c.get("by", "")
-                if by and by not in AUTHORS:
-                    raise self.bad(f"{at}.by", f"un auteur : {', '.join(AUTHORS)}, pas {by!r}")
-                return Verdict(self.word(v, f"{at}.verdict"), by)
-            case "children":
-                return Children(self.ref(v, f"{at}.children", self.state_ids, "un état du board"))
-            case "event":
-                return Event(self.word(v, f"{at}.event"))
-            case "all":
-                return AllOf(self.conditions(v, f"{at}.all"))
-            case _:
-                return AnyOf(self.conditions(v, f"{at}.any"))
-
-    def conditions(self, value: Any, at: str) -> tuple[Condition, ...]:
-        items = self.items(value, at)
-        if not items:
-            raise self.bad(at, "au moins une condition")
-        return tuple(self.condition(x, f"{at}[{i}]") for i, x in enumerate(items))
 
     # ---- the shapes
 
@@ -446,12 +346,10 @@ def brief(id: str, d: Definition) -> str:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.start else "")
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
-        if s.when is not None:
-            line += f" ; il faut {describe(s.when)}"
         lines.append(line)
     lines += [
         "",
-        f"Ses cartes : `debussy card list --board {id}` ; une carte : `debussy card show --id N` ; la déplacer : "
+        f"Ses cartes : `debussy card list --board {id}` ; une carte, et où elle peut aller : `debussy card show --id N` ; la déplacer : "
         "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas).",
         f"Le board lui-même : `debussy board show --id {id}`.",
     ]
@@ -480,7 +378,7 @@ def author_prompt(id: str, name: str, brief: str, instance: str) -> str:
             f"1. Écris `{path}` : son id est le nom du fichier, ne le change pas.",
             f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
             f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition"`.',
-            "4. Debussy l'enregistre de lui-même à sa prochaine passe. Réponds en quelques lignes : les états, ce qu'il faut pour entrer dans chacun.",
+            "4. Debussy l'enregistre de lui-même à sa prochaine passe. Réponds en quelques lignes : les états, d'où l'on entre dans chacun.",
             "Ne touche à aucun autre fichier.",
         ]
     )

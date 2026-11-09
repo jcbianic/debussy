@@ -1,5 +1,5 @@
-// L'entrée de la brique Session dans la barre latérale de la coque, avec son badge : les runs en cours. Elle lit la capacité
-// (useSessionCapacity) et la garde fraîche sur toutes les pages, puisque le layout l'appelle.
+// The Session brick's entry in the shell's sidebar, with its badge: the runs going. It reads the capacity
+// (useSessionCapacity) and keeps it fresh on every page, since the layout calls it.
 export function useSessionNav(): ComputedRef<NavItem> {
   const { capacity } = useSessionCapacity();
   return computed(() => {

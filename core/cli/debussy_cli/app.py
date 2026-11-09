@@ -8,21 +8,21 @@
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
     debussy board …       the Board brick (board.py)
     debussy card …        the Card brick (card.py)
-    debussy whoami        the declared session (DEBUSSY_SESSION_ID); 3 when none
+    debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
-Exit codes (common.py): 0 done (a held message too), 1 not found or not allowed to start, 2 invalid, 3 refused by a hard gate."""
+Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state)."""
 
 from __future__ import annotations
 
 import typer
 
-from debussy.kernel.errors import DomainError, refused
+from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy_cli import board, card, checkout, instance, session, start, wiring
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
     name="debussy",
-    help="debussy: start, stop, update, test; a noun per brick (session, board, card); the instance.",
+    help="debussy : start, stop, update, test ; un nom par brique (session, board, card) ; l'instance.",
     no_args_is_help=True,
     add_completion=False,
     context_settings={"help_option_names": ["-h", "--help"]},
@@ -40,16 +40,17 @@ app.add_typer(instance.app, name="instance")
 @app.command()
 @guarded
 def whoami() -> None:
-    """The session this process declared (DEBUSSY_SESSION_ID), as the ledger holds it. 3 when none."""
+    """La session que ce processus a déclarée (DEBUSSY_SESSION_ID), telle que le registre la tient. 2 si aucune n'est déclarée, 1 si
+    elle est inconnue."""
     sid = declared()
     if not sid:
-        raise refused("NO_SESSION", "no declared session (DEBUSSY_SESSION_ID is not set)")
+        raise invalid("NO_SESSION", "aucune session déclarée (DEBUSSY_SESSION_ID n'est pas défini)")
     try:
         d = wiring.debussy().sessions.get(sid)
     except DomainError:
-        raise refused("NO_SESSION", f"{sid}: not in the ledger") from None
+        raise not_found("NO_SESSION", f"{sid} : absente du registre") from None
     s = d.session
-    typer.echo(f"session {s.id}\nname {s.name}\nstatus {s.status}\nowner {s.owner_name}\nrole {s.role or '-'}\nthread {s.thread or '-'}")
+    typer.echo(f"session {s.id}\nnom {s.name}\nstatut {s.status}\npropriétaire {s.owner_name}\nrôle {s.role or '-'}\nfil {s.thread or '-'}")
 
 
 def main() -> None:

@@ -106,8 +106,8 @@ def test_target_is_a_new_session_with_start_options_for_a_free_name():
         ("", None, False, Kind.INVALID, "NAME"),
         ("alpah", None, False, Kind.NOT_FOUND, "UNKNOWN"),
         ("Not Valid", None, True, Kind.INVALID, "NAME"),
-        ("alpha", entry(), True, Kind.INVALID, "EXISTS"),
-        ("s1", entry(archived_at="t"), True, Kind.INVALID, "EXISTS"),  # found by its uuid, not by this name
+        ("alpha", entry(), True, Kind.REFUSED, "EXISTS"),
+        ("s1", entry(archived_at="t"), True, Kind.REFUSED, "EXISTS"),  # found by its uuid, not by this name
     ],
 )
 def test_target_refuses(name, found, starting, kind, code):

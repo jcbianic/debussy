@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { changeTotals, contextShare, contextTone, splitPath } from "./insight.ts";
 
 test("the context share is capped at one and zero when the window is unknown", () => {
-  assert.equal(contextShare({ used: 50_000, window: 200_000 }), 0.25);
-  assert.equal(contextShare({ used: 300_000, window: 200_000 }), 1);
-  assert.equal(contextShare({ used: 10, window: 0 }), 0);
+  assert.equal(contextShare({ used: 50_000, window: 200_000, model: "" }), 0.25);
+  assert.equal(contextShare({ used: 300_000, window: 200_000, model: "" }), 1);
+  assert.equal(contextShare({ used: 10, window: 0, model: "" }), 0);
 });
 
 test("the context tone warns from 70 % and alarms from 85 %", () => {

@@ -3,7 +3,7 @@
     debussy board create --id ID [--name N] [--brief B | --brief-file F] [--json]
         a new board asked for, in an instance only: its author session starts in the instance's repository, writes
         `boards/<id>.toml` from the brief, checks it and commits it; the pass then registers the board. Prints
-        `creating <id>: <outcome> <session> run <n>`
+        `création de <id> : <outcome> <session> run <n>`
     debussy board check --file F [--json]
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition] [--json]
@@ -20,7 +20,7 @@
         the engine's pass over the boards' folder: a new valid file is registered, a valid edited one adopted
 
 A card is put on a board at its creation (`debussy card create --board ID`) and moved with `debussy card state`: its board admits the
-move or refuses it (exit 2)."""
+move or refuses it (exit 3; exit 2 for a state it does not declare)."""
 
 from __future__ import annotations
 
@@ -34,28 +34,30 @@ from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="Boards: ask for one, check a definition, read, list, edit, tell its master.", no_args_is_help=True)
+app = typer.Typer(
+    help="Boards : en demander un, vérifier une définition, lire, lister, modifier, parler à son master.", no_args_is_help=True
+)
 
-Id = Annotated[str, typer.Option("--id", help="A board: its id, the name of its file.")]
-File = Annotated[Path | None, typer.Option("--file", help="The board's definition, a TOML file.")]
+Id = Annotated[str, typer.Option("--id", help="Un board : son id, le nom de son fichier.")]
+File = Annotated[Path | None, typer.Option("--file", help="La définition du board, un fichier TOML.")]
 
 
 def state_line(s: StateView) -> str:
     line = f"  {'*' if s.start else ' '} {s.id:<16} {s.label}"
     if s.sources is not None:
-        line += f"  ← {', '.join(s.sources) or 'nowhere'}"
-    return line + (f"  if {s.when}" if s.when else "")
+        line += f"  ← {', '.join(s.sources) or 'nulle part'}"
+    return line
 
 
 def board_text(b: BoardView) -> str:
-    lines = [f"{b.id}  « {b.name} »  by {b.requester}  updated {b.updated_at}"]
+    lines = [f"{b.id}  « {b.name} »  par {b.requester}  modifié {b.updated_at}"]
     if b.description:
         lines.append(b.description)
-    lines += ["states (* where a card is born, ← whence it may come):", *(state_line(s) for s in b.states)]
+    lines += ["états (* où naît une carte, ← d'où elle peut venir) :", *(state_line(s) for s in b.states)]
     if [c.states for c in b.columns] != [[s.id] for s in b.states]:
-        lines += [f"column {c.id} « {c.label} »: {', '.join(c.states)}" for c in b.columns]
+        lines += [f"colonne {c.id} « {c.label} » : {', '.join(c.states)}" for c in b.columns]
     if b.artifacts:
-        lines.append("artifacts: " + ", ".join(a.id for a in b.artifacts))
+        lines.append("artefacts : " + ", ".join(a.id for a in b.artifacts))
     return "\n".join(lines)
 
 
@@ -63,41 +65,41 @@ def board_text(b: BoardView) -> str:
 @guarded
 def create(
     id: Id = "",
-    name: Annotated[str, typer.Option(help="Its name (default: the id).")] = "",
-    brief: Annotated[str, typer.Option(help="What the board is for: its states, what it takes to enter them…")] = "",
-    brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
+    name: Annotated[str, typer.Option(help="Son nom (par défaut : l'id).")] = "",
+    brief: Annotated[str, typer.Option(help="À quoi sert le board : ses états, ce qu'il faut pour y entrer…")] = "",
+    brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Lire le brief dans ce fichier.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Ask for a board: a session writes its file in the instance's repository."""
+    """Demander un board : une session écrit son fichier dans le dépôt de l'instance."""
     req = NewBoard.model_validate({"id": id, "name": name, "brief": _read(brief_file) if brief_file else brief})
     debussy = wiring.debussy()
     told = debussy.boards.create(req, caller_of(debussy))
-    output(told, as_json, lambda t: f"creating {req.id.strip()}: {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
+    output(told, as_json, lambda t: f"création de {req.id.strip()} : {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
 
 
 @app.command()
 @guarded
 def check(file: File = None, as_json: Json = False) -> None:
-    """Read a file as a board: its name and states, or its first mistake (exit 2)."""
+    """Lire un fichier comme un board : son nom et ses états, ou sa première erreur (exit 2)."""
     if file is None:
-        raise invalid("FILE", "give --file")
-    output(Boards.check(_read(file)), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
+        raise invalid("FILE", "donnez --file")
+    output(Boards.check(_read(file)), as_json, lambda c: f"ok « {c.name} » : {' → '.join(c.states)} (une carte naît à {c.start})")
 
 
 @app.command()
 @guarded
 def show(
     id: Id = "",
-    definition: Annotated[bool, typer.Option("--definition", help="Print the active definition's text.")] = False,
+    definition: Annotated[bool, typer.Option("--definition", help="Afficher le texte de la définition active.")] = False,
     as_json: Json = False,
 ) -> None:
-    """A board: its states, columns, file and master."""
+    """Un board : ses états, ses colonnes, son fichier et son master."""
 
     def text(d: BoardDetail) -> str:
         if definition:
             return d.definition.rstrip()
-        lines = [board_text(d.board), f"file {d.file.path}: {d.file.status}" + (f" ({d.file.problem})" if d.file.problem else "")]
-        lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+        lines = [board_text(d.board), f"fichier {d.file.path} : {d.file.status}" + (f" ({d.file.problem})" if d.file.problem else "")]
+        lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master : pas encore (debussy board tell)")
         return "\n".join(lines)
 
     output(wiring.debussy().boards.get(_needed(id)), as_json, text)
@@ -106,17 +108,17 @@ def show(
 @app.command("list")
 @guarded
 def list_(
-    query: Annotated[str, typer.Option("--query", "-q", help="Only the boards whose id or name contains this text.")] = "",
-    limit: Annotated[int, typer.Option(min=0, help="At most N boards (0: all).")] = 0,
-    offset: Annotated[int, typer.Option(min=0, help="Skip the first N boards.")] = 0,
+    query: Annotated[str, typer.Option("--query", "-q", help="Seulement les boards dont l'id ou le nom contient ce texte.")] = "",
+    limit: Annotated[int, typer.Option(min=0, help="Au plus N boards (0 : tous).")] = 0,
+    offset: Annotated[int, typer.Option(min=0, help="Sauter les N premiers boards.")] = 0,
     as_json: Json = False,
 ) -> None:
-    """The boards, by id, and the files that are no board yet."""
+    """Les boards, par id, et les fichiers qui ne sont pas encore des boards."""
 
     def text(listing: BoardListing) -> str:
-        rows = [f"{b.id:<20} {len(b.states):>2} state(s)  {b.name}" for b in listing.boards]
-        rows += [f"-- {len(listing.boards)} of {listing.total} board(s)"]
-        rows += [f"not a board: {u.path}: {u.problem}" for u in listing.unloaded]
+        rows = [f"{b.id:<20} {len(b.states):>2} état(s)  {b.name}" for b in listing.boards]
+        rows += [f"-- {len(listing.boards)} sur {listing.total} board(s)"]
+        rows += [f"pas un board : {u.path} : {u.problem}" for u in listing.unloaded]
         return "\n".join(rows)
 
     output(wiring.debussy().boards.list(query=query, limit=limit, offset=offset), as_json, text)
@@ -125,25 +127,25 @@ def list_(
 @app.command()
 @guarded
 def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
-    """Replace a board's definition with a file's text, checked whole; a mistake changes nothing."""
+    """Remplacer la définition d'un board par le texte d'un fichier, vérifié en entier ; une erreur ne change rien."""
     if file is None:
-        raise invalid("FILE", "give --file")
+        raise invalid("FILE", "donnez --file")
     debussy = wiring.debussy()
-    output(debussy.boards.edit(_needed(id), _read(file), caller_of(debussy)), as_json, lambda b: f"edited {b.id} « {b.name} »")
+    output(debussy.boards.edit(_needed(id), _read(file), caller_of(debussy)), as_json, lambda b: f"modifié {b.id} « {b.name} »")
 
 
 @app.command()
 @guarded
 def tell(
-    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined); or --prompt-file.")] = None,
+    text: Annotated[list[str] | None, typer.Argument(help="Ce qu'il faut dire (mots joints) ; ou --prompt-file.")] = None,
     id: Id = "",
-    prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
+    prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Lire ce qu'il faut dire dans ce fichier.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Say something to the board's master; the first message starts it."""
+    """Dire quelque chose au master du board ; le premier message le démarre."""
     body = _read(prompt_file) if prompt_file else " ".join(text or [])
     if not body.strip():
-        raise invalid("TEXT", "say something: TEXT… or --prompt-file")
+        raise invalid("TEXT", "dites quelque chose : TEXT… ou --prompt-file")
     debussy = wiring.debussy()
     told = debussy.boards.tell(_needed(id), body, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
@@ -152,9 +154,9 @@ def tell(
 @app.command()
 @guarded
 def sync(as_json: Json = False) -> None:
-    """The engine's pass over the boards' folder."""
+    """La passe du moteur sur le dossier des boards."""
     out = wiring.debussy().boards.sync()
-    output(out, as_json, lambda s: f"registered {', '.join(s.registered) or '-'}; adopted {', '.join(s.adopted) or '-'}")
+    output(out, as_json, lambda s: f"enregistrés {', '.join(s.registered) or '-'} ; adoptés {', '.join(s.adopted) or '-'}")
 
 
 def _read(file: Path) -> str:
@@ -166,5 +168,5 @@ def _read(file: Path) -> str:
 
 def _needed(id: str) -> str:
     if not id:
-        raise invalid("ID", "give --id")
+        raise invalid("ID", "donnez --id")
     return id

@@ -49,7 +49,7 @@ def test_errors_map_to_http(world):
 def test_creating_reuses_the_name_of_an_archived_session(world):
     c = client(world)
     c.post("/sessions", json={"name": "alpha", "text": "x"})
-    assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 422  # not archived
+    assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 409  # not archived
     c.post("/sessions/alpha/archive")
     assert c.post("/sessions", json={"name": "alpha", "text": "y"}).status_code == 201
 
@@ -185,13 +185,14 @@ def test_the_detail_is_light_and_the_trace_is_its_own_route(world):
     run = c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).json()["run"]
     world.agent.call(run, "Read", "/w/a.py", output="42 lignes")
     world.agent.edit(run, "/w/a.py", "x\n", "y\n")
+    world.agent.init(run, model="claude-sonnet-x")
     world.agent.usage(run, used=1000, window=200_000)
     light = c.get("/sessions/alpha").json()
     assert set(light) == {"session", "runs", "messages", "steps"} and "tools" not in light["runs"][0]
     t = c.get("/sessions/alpha/trace").json()
     assert t["runs"][0]["tools"][0]["name"] == "Read" and t["runs"][0]["tools"][0]["output"] == "42 lignes"
     assert t["changes"][0]["path"] == "/w/a.py" and (t["changes"][0]["added"], t["changes"][0]["removed"]) == (1, 1)
-    assert t["context"] == {"used": 1000, "window": 200_000} and t["workspace"]["cwd"] == "/w"
+    assert t["context"] == {"used": 1000, "window": 200_000, "model": "claude-sonnet-x"} and t["workspace"]["cwd"] == "/w"
     assert c.get("/sessions/ghost/trace").status_code == 404
 
 
@@ -284,6 +285,7 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path
         "version": "0.1.0",
         "icon": None,
         "product": None,
+        "dev": False,
     }
 
 
@@ -292,7 +294,7 @@ def test_update_check_lists_the_versions_published_above_the_running_one(world):
     assert c.get("/instance/update").json()["up_to_date"] is True
     world.published[:] = ["0.0.0", "0.1.0", "0.0.1"]
     j = c.get("/instance/update", params={"fresh": True}).json()
-    assert (j["running"], j["latest"], j["behind"], j["up_to_date"]) == ("0.0.0", "0.1.0", ["0.0.1", "0.1.0"], False)
+    assert (j["by"], j["running"], j["latest"], j["behind"], j["up_to_date"]) == ("tag", "0.0.0", "0.1.0", ["0.0.1", "0.1.0"], False)
 
 
 def test_an_unreachable_upstream_is_404(world):

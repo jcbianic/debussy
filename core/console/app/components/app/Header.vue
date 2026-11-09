@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// L'en-tête collé en haut : le bouton du tiroir en largeur étroite, le fil d'Ariane (les miettes que la page a déclarées), les outils
-// à droite (slot `tools`), et tout à droite le bouton du panneau quand la page a un rail replié en panneau (`aside`). Présentateur : il ne
-// sait rien des pages ni des briques.
+// The header stuck at the top: the drawer's button at narrow width, the breadcrumbs (the crumbs the page declared), the tools on the right
+// (slot `tools`), and at the far right the panel's button when the page has a rail folded into a panel (`aside`). Presenter: it knows
+// nothing of the pages or the bricks.
 defineProps<{ crumbs: Crumb[]; narrow: boolean; open: boolean; aside: boolean; asideOpen: boolean }>();
 defineEmits<{ open: []; aside: [] }>();
 </script>

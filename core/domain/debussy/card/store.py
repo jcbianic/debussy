@@ -32,13 +32,20 @@ SCHEMA_V1 = """
     CREATE INDEX card_journal_card ON card_journal(card_id, id);
 """
 
+# A card is archived, never deleted: set, `archived_at` takes it out of the default lists and off its board.
+SCHEMA_V2 = """
+    ALTER TABLE cards ADD COLUMN archived_at TEXT;
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
 
-def _where(board: str, state: str, query: str) -> tuple[str, list[Any]]:
+def _where(board: str, state: str, query: str, archived: bool | None) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
+    if archived is not None:
+        terms.append("archived_at IS NOT NULL" if archived else "archived_at IS NULL")
     for column, value in (("board", board), ("state", state)):
         if value:
             terms.append(f"{column}=?")
@@ -74,17 +81,21 @@ class CardStore:
     def set_state(self, id: int, state: str, at: str) -> None:
         self._db.execute("UPDATE cards SET state=?, updated_at=? WHERE id=?", (state, at, id))
 
-    def delete(self, id: int) -> None:
-        self._db.execute("DELETE FROM cards WHERE id=?", (id,))
+    def archive(self, id: int, at: str) -> None:
+        self._db.execute("UPDATE cards SET archived_at=?, updated_at=? WHERE id=?", (at, at, id))
 
-    def listed(self, *, board: str = "", state: str = "", query: str = "", limit: int = 0, offset: int = 0) -> list[CardEntry]:
-        where, args = _where(board, state, query)
+    def listed(
+        self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False, limit: int = 0, offset: int = 0
+    ) -> list[CardEntry]:
+        """The cards, newest first; `archived` False (the default) or True keeps only the cards not archived or the archived ones, None
+        all of them."""
+        where, args = _where(board, state, query, archived)
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
         args += [limit or -1, offset] if page else []
         return [_card(r) for r in self._db.execute(f"SELECT * FROM cards{where} ORDER BY id DESC{page}", args)]
 
-    def counted(self, *, board: str = "", state: str = "", query: str = "") -> int:
-        where, args = _where(board, state, query)
+    def counted(self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False) -> int:
+        where, args = _where(board, state, query, archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])
 
     def write(self, e: Entry) -> Entry:
@@ -109,4 +120,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         created_at=r["created_at"],
         updated_at=r["updated_at"],
         requester=Caller(r["requester_kind"], r["requester_ref"]),
+        archived_at=r["archived_at"],
     )

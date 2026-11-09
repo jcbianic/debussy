@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// La messagerie d'une session : la navigation par runs, puis le fil qui défile (le plus récent en bas, collé en bas tant qu'on y est), un
-// séparateur par run, ce qui lui a été demandé (à droite), sa réponse (à gauche) avec ses appels d'outils repliés, les messages en
-// attente en pointillé. Le champ de saisie est le slot `footer`. Présentateur : la lecture et les actes sont ceux de la page.
+// A session's conversation: the run navigation, then the thread that scrolls (the most recent at the bottom, stuck to the bottom while
+// one is there), a separator per run, what was asked of it (on the right), its answer (on the left) with its tool calls folded, the
+// waiting messages dotted. The input is the `footer` slot. Presenter: the read and the acts are the page's.
 import type { Chat } from "../../utils/chat";
 
 const props = defineProps<{ chat: Chat; now: number }>();
@@ -14,11 +14,12 @@ function onScroll() {
   current.value = currentRun(anchors(), scroller.value?.scrollTop ?? 0, atBottom.value);
 }
 function jump(n: number) {
-  current.value = n;  // tout de suite : un fil trop court pour défiler ne le ferait jamais changer
+  current.value = n;  // right away: a thread too short to scroll would never change it
   const top = anchors().find((a) => a.n === n)?.top;
   if (top !== undefined) scroller.value?.scrollTo({ top: top - 8, behavior: "smooth" });
 }
-// Du nouveau (une relecture de la passerelle) : on reste collé en bas si on y était, et le run courant suit.
+// Something new (a read of the gateway): it stays stuck to the bottom if it was there, and the current run
+// follows.
 watch(() => props.chat, () => { follow(); void nextTick(onScroll); }, { flush: "post" });
 const head = (sender: string, at: string, more = "") => `${sender} · ${shortTime(at)}${more}`;
 const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length);

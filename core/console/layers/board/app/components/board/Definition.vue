@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// La définition du board, à éditer : le texte TOML de son fichier, que la passerelle vérifie tout entier à l'enregistrement. Une erreur
-// est refusée avec sa place (« states[2].from : … ») et ne change rien : le board reste sur sa définition active. Présentateur : la page
-// tient le brouillon (v-model) et l'enregistre.
+// The board's definition, to edit: the TOML text of its file, which the gateway checks whole when it is saved. A mistake is refused with
+// its place (« states[2].from : … ») and changes nothing: the board stays on its active definition. Presenter: the page holds the draft
+// (v-model) and saves it.
 import type { BoardFile } from "../../utils/boards";
 
 defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean }>();
@@ -24,16 +24,13 @@ defineEmits<{ save: []; reset: [] }>();
     <details class="board-grammar">
       <summary>La grammaire d'un board</summary>
       <pre>[board]                       name (requis), description
-[[states]]                    id (un mot), label, start = true, from = ["…"], when = { … }
+[[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[artifacts]]                 id, label                   (les types d'artefact des cartes)
 [master]                      model, instructions         (la session qui veille sur le board)
 
-when = { artifact = "diff" }               un artefact de ce type est sur la carte
-when = { verdict = "go", by = "director" } ce verdict a été posé (by : facultatif)
-when = { children = "done" }               toutes les cartes enfants sont à cet état
-when = { event = "note" }                  le journal de la carte a une ligne de ce genre
-when = { all = [ … ] }, { any = [ … ] }, [ … ] (une liste : toutes)</pre>
+Pas encore de condition d'entrée (when) : une carte n'a ni artefact, ni verdict, ni enfant
+à lire. Une carte hors du board peut toujours revenir à l'état où une carte naît.</pre>
     </details>
   </section>
 </template>

@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from typing import Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import invalid, not_found, refused
 
 type RunStatus = Literal["starting", "running", "done", "failed", "stopped", "lost"]
 type SessionStatus = Literal["held", "starting", "running", "done", "failed", "stopped", "lost"]
@@ -32,15 +32,10 @@ STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE
 OWN_OWNERS = ("director", "session", "external")
 KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
-TITLE_MAX = 120  # a title is a few words on one line
 
 
 def valid_name(name: str) -> bool:
     return NAME.fullmatch(name) is not None
-
-
-def valid_title(title: str) -> bool:
-    return len(title) <= TITLE_MAX and "\n" not in title and "\r" not in title
 
 
 @dataclass(frozen=True)
@@ -58,7 +53,7 @@ def parse_owner(text: str) -> Owner:
     kind, _, ref = text.partition(":")
     # the engine is a caller, never an owner; the Director and `external` name no one else
     if KIND.fullmatch(kind) is None or kind == "engine" or (kind in ("director", "external")) != (ref == ""):
-        raise ValueError(f"owner: director, external, session:<name> or <kind>:<ref> from another brick, not {text!r}")
+        raise ValueError(f"owner invalide {text!r} : director, external, session:<nom> ou <kind>:<ref> d'une autre brique")
     return Owner(kind, ref)
 
 
@@ -171,7 +166,7 @@ def target(name: str, found: SessionEntry | None, starting: bool) -> SessionEntr
         raise invalid("NAME", "donnez un nom (--name), ou de quoi démarrer une session (--create)")
     if found is not None and not (starting and found.archived and found.name == name):
         if starting:
-            raise invalid("EXISTS", f"{name!r} existe déjà : les options de démarrage ne valent qu'à la création")
+            raise refused("EXISTS", f"{name!r} existe déjà : les options de démarrage ne valent qu'à la création")
         return found
     if not starting:
         raise not_found("UNKNOWN", f"pas de session {name!r} : donnez de quoi la démarrer (--create, --cwd, --model…)")

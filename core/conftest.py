@@ -2,6 +2,7 @@ import dataclasses
 import itertools
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import pytest
@@ -82,6 +83,20 @@ class World:
     @property
     def store(self):
         return self.sessions._store
+
+    def lock_free(self):
+        """Whether another thread may take the ledger's lock now: False while the calling thread holds it."""
+        lock, got = self.store._ledger.lock, []
+
+        def probe():
+            if ok := lock.acquire(blocking=False):
+                lock.release()
+            got.append(ok)
+
+        other = threading.Thread(target=probe)
+        other.start()
+        other.join()
+        return got[0]
 
 
 @pytest.fixture

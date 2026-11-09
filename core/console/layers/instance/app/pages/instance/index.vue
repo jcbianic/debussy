@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Orchestrateur : l'instance qui tourne (son nom, sa version, celle de Debussy), sa session, qui la met en place et la tient à jour avec
-// le Directeur, le redémarrage qui lui fait relire sa définition, et les mises à jour de Debussy, que le Directeur vérifie ici.
+// Orchestrator: the instance that runs (its name, its version, Debussy's), its session, which sets it up and keeps it up to date with
+// the Director, the restart that makes it read its definition again, and Debussy's updates, which the Director checks here.
 import { aboutFacts, displayName, upkeepNotice } from "../../utils/instance";
 
 definePageMeta({ crumbs: [{ label: "Instance" }] });
@@ -15,6 +15,9 @@ const notice = computed(() => upkeepNotice(upkeep.value));
 <template>
   <AppPage>
     <template #title>{{ displayName(about) }}</template>
+    <template v-if="about?.instance?.dev" #meta>
+      <BaseMeta><BasePill tone="active" data-test="dev">instance de dev</BasePill></BaseMeta>
+    </template>
     <template v-if="about?.instance" #actions>
       <InstanceRestart :busy="restarting" :restarting="!!upkeep?.restarting" @restart="restart" />
     </template>

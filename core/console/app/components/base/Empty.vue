@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Rien à montrer.
+// Nothing to show.
 </script>
 
 <template>

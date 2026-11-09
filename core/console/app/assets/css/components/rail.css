@@ -1,18 +1,19 @@
-/* La barre latérale (AppSidebar). */
+/* The sidebar (AppSidebar), and at its foot the appearance (AppAppearance). */
 .rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 6px; padding: 14px 10px 10px; background: var(--sk-rail-bg); color: var(--sk-rail-ink); border-right: 1px solid var(--sk-rail-line); overflow: hidden auto; }
 .rail :focus-visible { outline-color: var(--sk-rail-ink); }
 .rail__brand { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 8px; }
 .rail[data-collapsed] .rail__brand { flex-direction: column; gap: 8px; }
 .rail__id { display: flex; align-items: center; gap: 11px; min-width: 0; color: var(--sk-rail-ink); text-decoration: none; }
-.rail__logo { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: calc(var(--sk-radius) * 1.6); background: var(--sk-logo-tile); box-shadow: 0 0 0 1px var(--sk-logo-ring); }
+.rail__logo { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: calc(var(--sk-radius) * 1.6); background: var(--sk-logo-tile); box-shadow: 0 0 0 1px var(--sk-logo-ring); }
 .rail__logo img { width: 34px; height: 34px; object-fit: contain; }
+.rail__tag { position: absolute; right: -8px; bottom: -6px; padding: 0 5px; border-radius: 99px; font: 700 10px/16px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; background: var(--sk-rail-warn); color: var(--sk-rail-bg); box-shadow: 0 0 0 2px var(--sk-rail-bg); }
 .rail__who { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .rail__who b { font: var(--sk-title-weight) 17px/1.1 var(--sk-font-display); letter-spacing: .14em; text-transform: uppercase; }
 .rail__who small { margin-top: 3px; font: 11px var(--sk-font-mono); color: var(--sk-rail-ink2); letter-spacing: .04em; }
 .rail__fold { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-rail-ink2); cursor: pointer; }
 .rail__fold:hover { background: var(--sk-rail-on); color: var(--sk-rail-ink); }
 .rail__nav { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; }
-.rail__link { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sk-radius); color: var(--sk-rail-ink2); text-decoration: none; position: relative; }
+.rail__link { display: flex; width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sk-radius); color: var(--sk-rail-ink2); text-decoration: none; position: relative; }
 .rail[data-collapsed] .rail__link { justify-content: center; padding: 9px 0; }
 .rail__link:hover, .rail__link[aria-current] { background: var(--sk-rail-on); color: var(--sk-rail-ink); }
 .rail__text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
@@ -21,3 +22,12 @@
 .rail__text small { font-size: 12px; color: var(--sk-rail-ink2); }
 .rail__badge { margin-left: auto; min-width: 20px; padding: 1px 6px; text-align: center; border-radius: 99px; font: 600 11px/18px var(--sk-font-mono); background: var(--sk-rail-ink); color: var(--sk-rail-bg); }
 .rail[data-collapsed] .rail__badge { position: absolute; top: 2px; right: 6px; margin: 0; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+
+.rail__foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--sk-rail-line); }
+
+/* The appearance's panel, opened above its button (outside the sidebar: Nuxt UI mounts it at the root). */
+.appearance { display: grid; gap: 6px; padding: 12px 14px 14px; }
+.appearance__label { font: 600 11px var(--sk-font-mono); color: var(--sk-ink2); letter-spacing: .06em; text-transform: uppercase; }
+.appearance .segmented { display: flex; }
+.appearance .segmented button { flex: 1; }
+.appearance__label ~ .appearance__label { margin-top: 6px; }

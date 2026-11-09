@@ -1,4 +1,4 @@
-/* Échelles des couleurs sémantiques de Nuxt UI (11 pas chacune), dérivées d'une seule ancre par skin : un skin ne déclare qu'une teinte. */
+/* The scales of Nuxt UI's semantic colours (11 steps each), derived from a single anchor per skin: a skin declares only one hue. */
 @theme static {
   --font-sans: var(--sk-font-ui);
   --font-mono: var(--sk-font-mono);
@@ -29,7 +29,7 @@
   --color-skin-neutral-950: color-mix(in oklab, var(--sk-ink) 55%, black);
 }
 
-/* Une échelle par couleur d'état, dérivée de son ancre. */
+/* A scale per state colour, derived from its anchor. */
 @theme static {
   --color-skin-ok-50: color-mix(in oklab, var(--sk-ok) 8%, white);
   --color-skin-ok-100: color-mix(in oklab, var(--sk-ok) 15%, white);

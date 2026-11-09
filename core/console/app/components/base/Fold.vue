@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Une section repliable d'un rail : son titre (et un compte ou un état à droite), son contenu qui se replie. Ouverte par défaut.
+// A foldable section of a rail: its title (and a count or a state on the right), its content that folds. Open by default.
 defineProps<{ title: string; count?: string | number }>();
 const open = defineModel<boolean>("open", { default: true });
 </script>

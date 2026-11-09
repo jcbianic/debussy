@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// La charge de la passerelle : sessions en cours sur le plafond, messages en attente, pause.
+// The gateway's load: sessions running against the cap, messages waiting, pause.
 import type { Capacity } from "../../utils/sessions";
 
 defineProps<{ capacity: Capacity }>();

@@ -17,7 +17,7 @@
         declared session
     debussy session annotate [--name N] --title T [--json]
         change a session's title (empty clears it), and nothing else: for the Director, its owner and the session itself;
-        without --name, the declared session. Prints `annotated <name> « <title> »`
+        without --name, the declared session. Prints `annotée <name> « <title> »`
     debussy session list [-a] [--status S] [--owner O] [--role R] [--thread T] [--limit N] [--json]
         the sessions not archived, newest first (-a: the archived ones too), then the capacity
     debussy session stop --name N [--reason R]       interrupt the live run, the reason kept on it; the session stays
@@ -34,35 +34,40 @@ from typing import Annotated
 
 import typer
 
-from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.errors import invalid, not_found
 from debussy.session import STATUSES, Detail, Listing, Start, Tell, Trace, Tree, TreeNode
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output
 
-app = typer.Typer(help="Sessions: tell one (it starts, resumes or queues as needed), read, list, stop, archive.", no_args_is_help=True)
+app = typer.Typer(
+    help="Sessions : parler à une session (elle démarre, reprend ou attend son tour selon le cas), lire, lister, arrêter, archiver.",
+    no_args_is_help=True,
+)
 
-Name = Annotated[str, typer.Option("--name", "--id", help="A session: its name, its uuid, or a unique prefix of 4+ characters.")]
-Reason = Annotated[str, typer.Option("--reason", help="Why; kept in the ledger.")]
-OWNER = "director, external, session:<name>, or <kind>:<ref> of another brick"
+Name = Annotated[str, typer.Option("--name", "--id", help="Une session : son nom, son uuid, ou un préfixe unique de 4 caractères ou plus.")]
+Reason = Annotated[str, typer.Option("--reason", help="Pourquoi ; gardé au registre.")]
+OWNER = "director, external, session:<nom>, ou <kind>:<ref> d'une autre brique"
 
 
 @app.command()
 @guarded
 def tell(
-    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined); or --prompt-file.")] = None,
+    text: Annotated[list[str] | None, typer.Argument(help="Ce qu'il faut dire (mots joints) ; ou --prompt-file.")] = None,
     name: Name = "",
-    prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
-    create: Annotated[bool, typer.Option("--create", help="START: create the session if the name is new, with the defaults.")] = False,
-    cwd: Annotated[str, typer.Option(help="START: the working directory.")] = "",
-    model: Annotated[str, typer.Option(help="START: the model.")] = "",
-    effort: Annotated[str, typer.Option(help="START: the effort (low, medium, high, xhigh, max).")] = "",
-    role: Annotated[str, typer.Option(help="START: the role.")] = "",
-    title: Annotated[str, typer.Option(help="START: what the session is for, in a few words.")] = "",
-    thread: Annotated[str, typer.Option(help="START: the thread (fil) the session belongs to.")] = "",
-    owner: Annotated[str, typer.Option(help=f"START: who it works for: {OWNER} (default: the calling session).")] = "",
+    prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Lire ce qu'il faut dire dans ce fichier.")] = None,
+    create: Annotated[
+        bool, typer.Option("--create", help="DÉMARRAGE : créer la session si le nom est nouveau, avec les valeurs par défaut.")
+    ] = False,
+    cwd: Annotated[str, typer.Option(help="DÉMARRAGE : le dossier de travail.")] = "",
+    model: Annotated[str, typer.Option(help="DÉMARRAGE : le modèle.")] = "",
+    effort: Annotated[str, typer.Option(help="DÉMARRAGE : l'effort (low, medium, high, xhigh, max).")] = "",
+    role: Annotated[str, typer.Option(help="DÉMARRAGE : le rôle.")] = "",
+    title: Annotated[str, typer.Option(help="DÉMARRAGE : à quoi sert la session, en quelques mots.")] = "",
+    thread: Annotated[str, typer.Option(help="DÉMARRAGE : le fil (thread) auquel la session appartient.")] = "",
+    owner: Annotated[str, typer.Option(help=f"DÉMARRAGE : pour qui elle travaille, {OWNER} (par défaut : la session appelante).")] = "",
     as_json: Json = False,
 ) -> None:
-    """Say something to a session: it starts, resumes, is queued (a run goes) or is held (a gate)."""
+    """Dire quelque chose à une session : elle démarre, reprend, attend son tour (un run tourne) ou est retenue (une porte)."""
     if prompt_file is not None:
         try:
             body = prompt_file.read_text(encoding="utf-8", errors="replace")
@@ -81,35 +86,35 @@ def tell(
 @guarded
 def show(
     name: Name = "",
-    steps: Annotated[int, typer.Option(min=0, help="Also the last N steps of the latest run.")] = 0,
-    wait: Annotated[float | None, typer.Option(min=0, help="First wait S seconds at most for the live run to end.")] = None,
-    runs: Annotated[bool, typer.Option("--runs", help="Also every run, oldest first.")] = False,
+    steps: Annotated[int, typer.Option(min=0, help="Aussi les N dernières étapes du dernier run.")] = 0,
+    wait: Annotated[float | None, typer.Option(min=0, help="Attendre d'abord au plus S secondes la fin du run en cours.")] = None,
+    runs: Annotated[bool, typer.Option("--runs", help="Aussi chaque run, du plus ancien au plus récent.")] = False,
     as_json: Json = False,
 ) -> None:
-    """A session: its owner, requester, role, thread, runs, messages, latest steps."""
+    """Une session : son propriétaire, son demandeur, son rôle, son fil, ses runs, ses messages, ses dernières étapes."""
     target = name or declared()
     if not target:
-        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+        raise invalid("NO_SESSION", "pas de session : donnez --name, ou déclarez-en une (DEBUSSY_SESSION_ID)")
 
     def text(d: Detail) -> str:
         s = d.session
         lines = [
             f"{s.name}  {s.status}  {s.id}",
-            f"owner {s.owner_name}  requester {s.requester_name}  role {s.role or '-'}  thread {s.thread or '-'}",
-            f"cwd {s.cwd or '-'}  model {s.model}  cost ${s.cost_usd:.4f}  pending {s.pending}",
+            f"propriétaire {s.owner_name}  demandeur {s.requester_name}  rôle {s.role or '-'}  fil {s.thread or '-'}",
+            f"dossier {s.cwd or '-'}  modèle {s.model}  coût ${s.cost_usd:.4f}  en attente {s.pending}",
         ]
         if s.archived:
-            lines.append(f"archived {s.archived_reason}".rstrip())
+            lines.append(f"archivée {s.archived_reason}".rstrip())
         last = d.runs[-1] if d.runs else None
         lines.append(f"run {last.n} {last.status}" if last else "run -")
         if runs:
             lines += [f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g}" for r in d.runs]
         lines += [f"[{m.sender_name}] {m.body[:100]} ({m.state})" for m in d.messages]
-        lines += [f"step {x.kind} {x.text[:100]}" for x in d.steps]
+        lines += [f"étape {x.kind} {x.text[:100]}" for x in d.steps]
         if last and last.stop_reason:
-            lines.append(f"stopped: {last.stop_reason}")
+            lines.append(f"arrêtée : {last.stop_reason}")
         if last and last.result:
-            lines += ["--- result", last.result.rstrip()]
+            lines += ["--- résultat", last.result.rstrip()]
         return "\n".join(lines)
 
     output(wiring.debussy().sessions.get(target, steps=steps, wait_s=wait), as_json, text)
@@ -118,22 +123,23 @@ def show(
 @app.command()
 @guarded
 def trace(name: Name = "", as_json: Json = False) -> None:
-    """What a session's runs did: where it works, files changed, skills, connectors, tools, context, and each run's tools."""
+    """Ce qu'ont fait les runs d'une session : où elle travaille, les fichiers changés, les skills, les connecteurs, les outils, le contexte,
+    et les outils de chaque run."""
     target = name or declared()
     if not target:
-        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+        raise invalid("NO_SESSION", "pas de session : donnez --name, ou déclarez-en une (DEBUSSY_SESSION_ID)")
 
     def text(t: Trace) -> str:
         w = t.workspace
-        lines = [f"workspace {w.repo or '-'} {w.branch or '-'} {w.cwd or '-'}" + (" (worktree)" if w.linked else "")]
+        lines = [f"espace {w.repo or '-'} {w.branch or '-'} {w.cwd or '-'}" + (" (worktree)" if w.linked else "")]
         lines += [f"run {r.n} " + (", ".join(c.name for c in r.tools) or "-") for r in t.runs]
-        lines += [f"changes {c.path} +{c.added} -{c.removed} (run {c.run})" for c in t.changes]
+        lines += [f"changement {c.path} +{c.added} -{c.removed} (run {c.run})" for c in t.changes]
         lines += [f"skill {k.name} x{k.count} (run {', '.join(map(str, k.runs))})" for k in t.skills]
-        lines += [f"connector {k.name} {k.status} x{k.calls}" for k in t.connectors]
+        lines += [f"connecteur {k.name} {k.status} x{k.calls}" for k in t.connectors]
         if t.access:
-            lines.append(f"access {t.access.mode or '-'}  " + " ".join(f"{x.name}x{x.uses}" for x in t.access.tools))
+            lines.append(f"accès {t.access.mode or '-'}  " + " ".join(f"{x.name}x{x.uses}" for x in t.access.tools))
         if t.context:
-            lines.append(f"context {t.context.used}/{t.context.window} ({t.context.used * 100 // max(1, t.context.window)}%)")
+            lines.append(f"contexte {t.context.used}/{t.context.window} ({t.context.used * 100 // max(1, t.context.window)}%)")
         return "\n".join(lines)
 
     output(wiring.debussy().sessions.trace(target), as_json, text)
@@ -142,28 +148,33 @@ def trace(name: Name = "", as_json: Json = False) -> None:
 @app.command("list")
 @guarded
 def list_(
-    every: Annotated[bool, typer.Option("-a", "--all", help="Archived sessions too.")] = False,
-    status: Annotated[str, typer.Option(help="Only this status: " + "|".join(STATUSES) + ", or a group: ongoing|ended.")] = "",
-    owner: Annotated[str, typer.Option(help=f"Only this owner: {OWNER}.")] = "",
-    role: Annotated[str, typer.Option(help="Only this role.")] = "",
-    thread: Annotated[str, typer.Option(help="Only this thread.")] = "",
+    every: Annotated[bool, typer.Option("-a", "--all", help="Les sessions archivées aussi.")] = False,
+    status: Annotated[str, typer.Option(help="Seulement ce statut : " + "|".join(STATUSES) + ", ou un groupe : ongoing|ended.")] = "",
+    owner: Annotated[str, typer.Option(help=f"Seulement ce propriétaire : {OWNER}.")] = "",
+    role: Annotated[str, typer.Option(help="Seulement ce rôle.")] = "",
+    thread: Annotated[str, typer.Option(help="Seulement ce fil.")] = "",
     query: Annotated[
-        str, typer.Option("--query", "-q", help="Only the sessions whose name, id, folder, role, thread or owner contains this text.")
+        str,
+        typer.Option(
+            "--query",
+            "-q",
+            help="Seulement les sessions dont le nom, l'id, le dossier, le rôle, le fil ou le propriétaire contient ce texte.",
+        ),
     ] = "",
-    limit: Annotated[int, typer.Option(min=0, help="At most N sessions (0: all).")] = 0,
-    offset: Annotated[int, typer.Option(min=0, help="Skip the first N sessions.")] = 0,
+    limit: Annotated[int, typer.Option(min=0, help="Au plus N sessions (0 : toutes).")] = 0,
+    offset: Annotated[int, typer.Option(min=0, help="Sauter les N premières sessions.")] = 0,
     as_json: Json = False,
 ) -> None:
-    """The sessions not archived, newest first, with the capacity."""
+    """Les sessions non archivées, les plus récentes d'abord, avec la capacité."""
 
     def text(listing: Listing) -> str:
         c = listing.capacity
         rows = [
             f"{s.id[:8]}  {s.name:<24} {s.status:<9} {s.owner_name:<16} {s.role or '-':<12} {s.thread or '-':<14}"
-            f" runs {s.runs:<3} pending {s.pending:<2} ${s.cost_usd:.4f}" + ("  archived" if s.archived else "")
+            f" runs {s.runs:<3} pending {s.pending:<2} ${s.cost_usd:.4f}" + ("  archivée" if s.archived else "")
             for s in listing.sessions
         ]
-        page = [f"-- showing {len(listing.sessions)} of {listing.total}"] if len(listing.sessions) != listing.total else []
+        page = [f"-- {len(listing.sessions)} sur {listing.total}"] if len(listing.sessions) != listing.total else []
         return "\n".join(
             [*rows, *page, f"-- {c.running}/{c.cap} en cours, {c.waiting} message(s) en attente" + (", PAUSE" if c.paused else "")]
         )
@@ -182,13 +193,13 @@ def list_(
 @guarded
 def tree(
     name: Name = "",
-    links: Annotated[bool, typer.Option("--links", help="Also every link in full, word for word, in order.")] = False,
+    links: Annotated[bool, typer.Option("--links", help="Aussi chaque lien en entier, mot pour mot, dans l'ordre.")] = False,
     as_json: Json = False,
 ) -> None:
-    """The family of a session: its root and every sub-session below, with what was said between them."""
+    """La famille d'une session : sa racine et chaque sous-session en dessous, avec ce qu'elles se sont dit."""
     target = name or declared()
     if not target:
-        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+        raise invalid("NO_SESSION", "pas de session : donnez --name, ou déclarez-en une (DEBUSSY_SESSION_ID)")
     output(wiring.debussy().sessions.tree(target), as_json, lambda t: tree_text(t, links))
 
 
@@ -269,42 +280,42 @@ def _indent(text: str) -> str:
 @guarded
 def annotate(
     name: Name = "",
-    title: Annotated[str | None, typer.Option("--title", help="The new title, a few words on one line (empty clears it).")] = None,
+    title: Annotated[str | None, typer.Option("--title", help="Le nouveau titre, quelques mots sur une ligne (vide l'efface).")] = None,
     as_json: Json = False,
 ) -> None:
-    """Change a session's title: nothing else, and it never wakes the session."""
+    """Changer le titre d'une session : rien d'autre, et cela ne la réveille jamais."""
     target = name or declared()
     if not target:
-        raise refused("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
+        raise invalid("NO_SESSION", "pas de session : donnez --name, ou déclarez-en une (DEBUSSY_SESSION_ID)")
     if title is None:
-        raise invalid("TITLE", "give --title (empty clears it)")
+        raise invalid("TITLE", "donnez --title (vide l'efface)")
     debussy = wiring.debussy()
-    output(debussy.sessions.annotate(target, title, caller_of(debussy)), as_json, lambda s: f"annotated {s.name} « {s.title} »")
+    output(debussy.sessions.annotate(target, title, caller_of(debussy)), as_json, lambda s: f"annotée {s.name} « {s.title} »")
 
 
 @app.command()
 @guarded
 def stop(name: Name = "", reason: Reason = "", as_json: Json = False) -> None:
-    """Interrupt the live run of a session; it stays, and a message wakes it."""
+    """Interrompre le run en cours d'une session ; elle reste, et un message la réveille."""
     if not name:
-        raise invalid("NAME", "give --name")
+        raise invalid("NAME", "donnez --name")
     debussy = wiring.debussy()
     stopped = debussy.sessions.stop(name, caller_of(debussy), reason)
-    output(stopped, as_json, lambda x: f"stopped {x.name}" + (f" (run {x.killed})" if x.killed else ""))
+    output(stopped, as_json, lambda x: f"arrêtée {x.name}" + (f" (run {x.killed})" if x.killed else ""))
 
 
 @app.command()
 @guarded
 def archive(name: Name = "", reason: Reason = "", as_json: Json = False) -> None:
-    """Take a session out of the default lists and free its name; a message to its uuid still wakes it."""
+    """Sortir une session des listes par défaut et libérer son nom ; un message à son uuid la réveille encore."""
     if not name:
-        raise invalid("NAME", "give --name")
+        raise invalid("NAME", "donnez --name")
     debussy = wiring.debussy()
-    output(debussy.sessions.archive(name, caller_of(debussy), reason), as_json, lambda x: f"archived {x.name} ({x.session})")
+    output(debussy.sessions.archive(name, caller_of(debussy), reason), as_json, lambda x: f"archivée {x.name} ({x.session})")
 
 
 @app.command()
 @guarded
 def sweep(as_json: Json = False) -> None:
-    """The engine's pass: settle the runs whose process ended, deliver what waits."""
-    output(wiring.debussy().sessions.sweep(), as_json, lambda x: f"settled {x.settled}, delivered {x.delivered}")
+    """La passe du moteur : régler les runs dont le processus a fini, livrer ce qui attend."""
+    output(wiring.debussy().sessions.sweep(), as_json, lambda x: f"réglés {x.settled}, livrés {x.delivered}")

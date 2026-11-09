@@ -9,7 +9,7 @@
     "typecheck": "node scripts/gateway-types.mjs && nuxt typecheck",
     "lint": "eslint --max-warnings 0 . && stylelint \"app/assets/css/**/*.css\"",
     "lint:fix": "eslint --fix . && stylelint --fix \"app/assets/css/**/*.css\"",
-    "test": "node --test --experimental-strip-types \"app/**/*.test.ts\" \"layers/**/*.test.ts\" \"lint/*.test.mjs\"",
+    "test": "node --test --test-force-exit --experimental-strip-types --disable-warning=ExperimentalWarning --import ./test/register.mjs \"app/**/*.test.ts\" \"layers/**/*.test.ts\" \"lint/*.test.mjs\"",
     "postinstall": "nuxt prepare",
     "e2e": "node --test --test-timeout=180000 \"e2e/*.e2e.test.mjs\"",
     "gen:gateway": "node scripts/gateway-types.mjs"
@@ -25,6 +25,7 @@
     "@nuxt/eslint": "1.17.0",
     "@types/node": "^22.0.0",
     "eslint": "10.14.0",
+    "happy-dom": "21.0.4",
     "openapi-typescript": "7.10.1",
     "playwright": "1.63.0",
     "stylelint": "18.0.0",

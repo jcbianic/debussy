@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Un message encadré. `bad` en fait une alerte annoncée par les lecteurs d'écran.
+// A boxed message. `bad` makes it an alert announced by screen readers.
 defineProps<{ tone?: "bad" | "info"; icon?: string }>();
 </script>
 

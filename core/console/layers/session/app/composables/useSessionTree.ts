@@ -1,6 +1,6 @@
-// L'arbre de la session ouverte : sa lecture (relue tant qu'un run de l'arbre tourne), les paires et la séquence qu'on en tire.
-// La page de détail ne lit l'arbre que par ici. `now` (useNow, passé par la page) date les attentes ; `width`, la largeur mesurée de
-// l'arbre (0 avant la mesure), resserre les colonnes pour que le diagramme tienne à côté du panneau.
+// The open session's tree: its read (read again while a run of the tree goes), the pairs and the sequence drawn from it. The detail
+// page reads the tree only through here. `now` (useNow, passed by the page) dates the waits; `width`, the tree's measured width (0
+// before it is measured), narrows the columns so that the diagram fits beside the panel.
 export function useSessionTree(key: Ref<string>, now: Ref<number>, width: Ref<number>) {
   const api = useSessionsApi();
   const asyncData = useAsyncData(() => `session-tree-${key.value}`, () => api.tree(key.value), { watch: [key] });
@@ -10,9 +10,9 @@ export function useSessionTree(key: Ref<string>, now: Ref<number>, width: Ref<nu
 
   const pairs = computed(() => (tree.value ? buildPairs(tree.value) : []));
   const layout = computed(() => (tree.value ? sequence(tree.value, pairs.value, now.value, sequenceWidth(width.value) || undefined) : null));
-  /** L'arbre est trop étroit pour le panneau à côté : le panneau est une feuille du bas. */
+  /** The tree is too narrow for the panel beside it: the panel is a bottom sheet. */
   const narrow = computed(() => width.value < BESIDE_MIN);
-  /** Montrée dès que l'arbre a plus d'une session. */
+  /** Shown as soon as the tree has more than one session. */
   const shown = computed(() => !!tree.value && tree.value.sessions.length > 1);
   const view = (index: number) => (tree.value ? pairView(tree.value, pairs.value, index, now.value) : null);
 

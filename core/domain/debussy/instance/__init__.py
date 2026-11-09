@@ -5,7 +5,8 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
     from debussy.instance import Keeper, wire, create
     keeper = wire(settings, sessions)         # `Debussy.instance`, wired by `debussy.build`
     keeper.about()                            # which Debussy runs, for which instance
-    keeper.check()                            # the versions of Debussy published above the running one
+    keeper.check()                            # the versions of Debussy above the running one: its published tags, or, for a dev
+                                              # instance (`dev = true`), the commits its checkout's branch holds and it does not
     keeper.known()                            # the last check (the gateway checks at start and every 6 h), or one now
     keeper.state(); keeper.tell(text, caller); keeper.restart(caller)
                                               # the instance's session (role `instance`) and the restart (`<runtime>/RESTART`)
@@ -16,7 +17,8 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
     keeper.update(caller)                     # the Director asks the `debussy start` that runs to update Debussy and restart
     update_file(runtime)                      # the file `debussy start` watches to update (pull, sync), then run the new code
 
-Behind it: scaffold.py (a new instance's files), update.py (the versions: tags of Debussy's repository), upkeep.py (the instance's
+Behind it: scaffold.py (a new instance's files), update.py (the versions: tags of Debussy's repository, or commits of its
+checkout), upkeep.py (the instance's
 session and its restart), service.py (`Keeper`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
@@ -29,7 +31,7 @@ from pathlib import Path
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, about
-from debussy.instance.update import UPSTREAM, UpdateCheck, Updates, remote_tags
+from debussy.instance.update import UPSTREAM, UpdateCheck, Updates, commits, releases, remote_tags, run_git
 from debussy.instance.upkeep import ROLE, Restart, Upkeep, UpkeepState, restart_file, update_file
 from debussy.kernel.clock import now
 from debussy.kernel.instance import debussy_version
@@ -46,13 +48,19 @@ def wire(
     sessions: Sessions,
     *,
     tags: Callable[[str], Iterable[str]] = remote_tags,
+    git: Callable[..., str] = run_git,
     clock: Callable[[], str] = now,
     running: str = "",
 ) -> Keeper:
     """The instance's module on the settings: its definition, Debussy's repository (`tags` reads its versions: `git ls-remote` here,
-    any list in the tests), the instance's sessions. `running`: the version updates are counted from (default: Debussy's own, its
-    package's; the tests fix one, so that they do not move with each version)."""
-    updates = Updates(upstream(settings), running=running or debussy_version(), tags=tags, clock=clock)
+    any list in the tests; for a dev instance, `git` reads the commits of Debussy's checkout), the instance's sessions. `running`: the
+    version updates are counted from (default: Debussy's own, its package's; the tests fix one, so that they do not move with each
+    version)."""
+    if settings.instance is not None and settings.instance.dev:
+        look = commits(settings.home, git=git)
+    else:
+        look = releases(upstream(settings), running=running or debussy_version(), tags=tags)
+    updates = Updates(look, clock=clock)
     upkeep = Upkeep(sessions, settings.instance, settings.runtime, clock=clock)
     return Keeper(settings.instance, settings.home, updates, upkeep)
 

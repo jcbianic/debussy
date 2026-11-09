@@ -1,0 +1,74 @@
+// Compiles a .vue file for a presenter's test the way Nuxt would: with Vue's own compiler, and with Nuxt's auto-imports (Vue, the
+// utils, the components) read from the maps `nuxt prepare` writes in .nuxt/. A component from outside the console (Nuxt UI, NuxtLink)
+// is taken from stubs.mjs. Vue itself, wherever it is imported from, first imports window.mjs: it reads `document` as it loads.
+import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const NUXT = resolve(ROOT, ".nuxt");
+const url = (path) => pathToFileURL(resolve(ROOT, path)).href;
+
+function generated(file) {
+  try { return readFileSync(resolve(NUXT, file), "utf8"); }
+  catch { throw new Error(`.nuxt/${file} is missing: run pnpm install (nuxt prepare writes it)`); }
+}
+
+let maps;
+/** What a .vue may name without importing it: the values of Vue and of the utils, and the components of the console; and Vue's
+ * compiler. Read on the first .vue only: the other tests do not pay for it. */
+async function autoImports() {
+  if (maps) return maps;
+  const values = new Map();
+  for (const [, names, src] of generated("imports.d.ts").matchAll(/^export \{ (.+) \} from '(.+)';$/gm)) {
+    const from = src === "vue" ? "vue" : /^\.\.\/(app|layers\/\w+\/app)\/utils\//.test(src) ? pathToFileURL(resolve(NUXT, `${src}.ts`)).href : null;
+    if (!from) continue;
+    const runtime = await import(from);
+    for (const name of names.split(", ")) if (name in runtime) values.set(name, from);
+  }
+  const components = new Map();
+  for (const [, name, path] of generated("components.d.ts").matchAll(/^export const (\w+): typeof import\("(\.\.\/(?:app|layers)\/[^"]+\.vue)"\)\['default'\]$/gm))
+    components.set(name, pathToFileURL(resolve(NUXT, path)).href);
+  const stubs = new Set(Object.keys(await import("./stubs.mjs")));
+  return (maps = { values, components, stubs, ...(await import("vue/compiler-sfc")) });
+}
+
+/** The imports Nuxt would add to this component: each name it uses and does not declare. */
+function imports(source, filename, { values, components, stubs, compileScript, parse }) {
+  const { descriptor } = parse(source, { filename });
+  const declared = compileScript(descriptor, { id: filename }).bindings ?? {};
+  const template = descriptor.template?.content ?? "";
+  const named = new Map();
+  const lines = [];
+  for (const word of new Set(source.match(/[A-Za-z_$][\w$]*/g))) {
+    if (word in declared) continue;
+    if (values.has(word)) named.set(values.get(word), [...(named.get(values.get(word)) ?? []), word]);
+    else if (/^[A-Z]/.test(word) && new RegExp(`<${word}[\\s/>]`).test(template)) {
+      if (components.has(word)) lines.push(`import ${word} from "${components.get(word)}";`);
+      else if (stubs.has(word)) lines.push(`import { ${word} } from "${url("test/stubs.mjs")}";`);
+      else throw new Error(`${filename} : <${word}> n'est ni un composant de la console (relancez nuxt prepare) ni un bouchon de test/stubs.mjs`);
+    }
+  }
+  for (const [from, names] of named) lines.push(`import { ${names.join(", ")} } from "${from}";`);
+  return lines.join("\n");
+}
+
+function compile(raw, filename, maps) {
+  const { compileScript, parse } = maps;
+  const source = parse(raw, { filename }).descriptor.scriptSetup ? raw : `<script setup lang="ts"></script>\n${raw}`;
+  const at = parse(source, { filename }).descriptor.scriptSetup.loc.start.offset;
+  const withImports = `${source.slice(0, at)}\n${imports(source, filename, maps)}\n${source.slice(at)}`;
+  const { content } = compileScript(parse(withImports, { filename }).descriptor, { id: filename, inlineTemplate: true });
+  return stripTypeScriptTypes(content);
+}
+
+export async function load(href, context, next) {
+  if (href.endsWith("/node_modules/vue/index.mjs")) {
+    const vue = await next(href, context);
+    return { ...vue, source: `import "${url("test/window.mjs")}";\n${vue.source}` };
+  }
+  if (!href.endsWith(".vue")) return next(href, context);
+  const filename = fileURLToPath(href);
+  return { format: "module", shortCircuit: true, source: compile(readFileSync(filename, "utf8"), filename, await autoImports()) };
+}

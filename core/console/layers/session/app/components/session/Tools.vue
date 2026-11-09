@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Les appels d'outils d'un run : repliés en une ligne de résumé (« 9 appels d'outils · Read ×3, Edit »), qu'on déplie pour voir chaque
-// appel, qui se déplie à son tour pour montrer ce qu'on a donné à l'outil et ce qu'il a répondu. Rien quand il n'y en a pas.
+// A run's tool calls: folded into a summary line (« 9 appels d'outils · Read ×3, Edit »), unfolded to see each call, which unfolds in
+// turn to show what was given to the tool and what it answered. Nothing when there are none.
 import type { ToolView } from "../../utils/sessions";
 
 defineProps<{ tools: ToolView[] }>();

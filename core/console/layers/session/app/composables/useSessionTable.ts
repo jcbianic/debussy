@@ -1,9 +1,8 @@
-// Le tableau des sessions : ce qu'il montre (recherche, statut, archivées, ordre, page, taille) vit dans l'URL, le serveur filtre, trie et
-// découpe, la liste est relue en continu. Tant que rien ne la restreint, ce sont des arbres : la page porte les racines, une session dépliée
-// fait lire ses sous-sessions (relues avec la liste, dans le même ordre) ; une recherche ou un statut la met à plat. Changer un filtre ou l'ordre
-// ramène à la première page ; changer de page garde le reste. La recherche attend que la frappe s'arrête. Une ligne choisie (sélection)
-// s'aperçoit dans le rail ; sans sélection, le rail montre l'état des sessions. Rend les lignes, le total, la capacité, l'état, et un
-// setter par réglage.
+// The table of sessions: what it shows (search, status, archived, order, page, size) lives in the URL, the server filters, sorts and slices, the
+// list is read again and again. As long as nothing narrows it, these are trees: the page carries the roots, an unfolded session has its
+// sub-sessions read (read again with the list, in the same order); a search or a status makes it flat. Changing a filter or the order goes back
+// to the first page; changing page keeps the rest. The search waits for the typing to stop. A chosen row (selection) is previewed in the rail;
+// without a selection, the rail shows the state of the sessions. Returns the rows, the total, the capacity, the state, and a setter per setting.
 import type { SessionView, SortKey, StatusFilter } from "../utils/sessions";
 
 const TYPING_MS = 250;
@@ -16,7 +15,7 @@ export function useSessionTable() {
   const asyncData = useAsyncData("session-table", () => api.list(toListQuery(state.value)), { watch: [state] });
   const { data: listing, error, refresh } = asyncData;
 
-  // Les sessions dépliées (par id) et les sous-sessions lues de chacune.
+  // The unfolded sessions (by id) and the sub-sessions read for each.
   const open = ref(new Set<string>());
   const subs = ref<Record<string, SessionView[]>>({});
   const readSubs = async (id: string) => { subs.value = { ...subs.value, [id]: (await api.list(subSessionsQuery(id, state.value))).sessions }; };
@@ -42,16 +41,17 @@ export function useSessionTable() {
   const rows = computed(() => (isTree(state.value) ? treeRows(sessions.value, subs.value, open.value) : flatRows(sessions.value)));
   const total = computed(() => listing.value?.total ?? 0);
   const bounds = computed(() => pageBounds(total.value, state.value.page, state.value.size));
-  // Une page au-delà de la dernière (des sessions ont disparu, une adresse ancienne) : on revient à la dernière.
+  // A page beyond the last (sessions disappeared, an old address): go back to the last.
   watch(bounds, (b) => { if (listing.value && b.page !== state.value.page) void show({ ...state.value, page: b.page }); });
 
-  // La sélection : une session de la table (racine ou sous-session lue). Re-cliquer la même, ou la fermer, revient à l'état des sessions.
+  // The selection: a session of the table (a root or a sub-session read). Clicking the same one again, or closing it, goes back to the
+  // state of the sessions.
   const selectedId = ref("");
   const known = computed(() => [...sessions.value, ...Object.values(subs.value).flat()]);
   const selected = computed(() => known.value.find((s) => s.id === selectedId.value));
   const select = (id: string) => { selectedId.value = selectedId.value === id ? "" : id; };
 
-  /** À attendre dans `<script setup>` pour que la première lecture soit faite côté serveur. */
+  /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
 
   return {

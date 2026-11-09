@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// Le formulaire d'une nouvelle carte : un titre (seul requis) et ce qui est demandé. Le board et l'état de départ sont facultatifs et
-// repliés : le board doit exister, et une carte qui y est posée naît dans son premier état ; sans board, l'état est un mot libre. Présentateur : la page tient le formulaire (v-model:form) et
-// l'envoie (useCardCreation).
+// The form of a new card: a title (the only one required) and what is asked. The board and the starting state are optional and folded: the board must exist, and a card put on it is born in
+// its first state; without a board, the state is a free word. Presenter: the page holds the form (v-model:form) and sends it (useCardCreation).
 import type { NewCard } from "../../utils/cards";
 
 defineProps<{ busy: boolean; error: string; ready: boolean }>();

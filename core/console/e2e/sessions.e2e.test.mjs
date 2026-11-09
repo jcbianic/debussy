@@ -1,5 +1,5 @@
-// De bout en bout, les briques Session, Carte et Board : tout est démarré par `debussy start --build` (registre, build neuf de la console, passerelle, console), avec un faux
-// `claude` et un vrai navigateur, et arrêté par `debussy stop`. Prérequis : `uv sync` dans core/ et `pnpm install` ici. Lancer : `pnpm e2e`.
+// End to end, the Session, Card and Board bricks: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
+// `claude` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -15,48 +15,49 @@ const core = join(consoleDir, "..");
 const GATEWAY = Number(process.env.E2E_GATEWAY_PORT ?? 3161);
 const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
-// La version de Debussy qui tourne, celle de ses paquets (ADR 0015 D4) : les tests ne la codent pas en dur.
+// The version of Debussy that runs, its packages' (ADR 0015 D4): the tests do not hard-code it.
 const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1];
 
 const procs = [];
 let tmp, aside, instance, env, browser, page, errors;
 
 async function until(url, what) {
-  for (let i = 0; i < 600; i++) {   // la première fois, `debussy start` construit la console
-    try { if ((await fetch(url)).ok) return; } catch { /* pas encore */ }
+  for (let i = 0; i < 600; i++) {   // the first time, `debussy start` builds the console
+    try { if ((await fetch(url)).ok) return; } catch { /* not yet */ }
     await new Promise((r) => setTimeout(r, 200));
   }
-  throw new Error(`${what} ne répond pas (${url})`);
+  throw new Error(`${what} does not answer (${url})`);
 }
 
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
-  // Le dossier de travail des sessions est un dépôt (sans commit) : le rail dit son dépôt et sa branche.
+  // The sessions' working folder is a repository (without a commit): the rail says its repository and its
+  // branch.
   execFileSync("git", ["init", "-q", "-b", "e2e-branch"], { cwd: tmp });
   execFileSync("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], { cwd: tmp });
-  // À part : une instance « Démo » (son debussy.toml) et un dépôt de Debussy qui a publié deux versions (ses tags), interrogé par
-  // `update check` à la place du vrai.
+  // Aside: an instance « Démo » (its debussy.toml) and a repository of Debussy that published two versions (its tags), queried
+  // by `update check` in place of the real one.
   aside = mkdtempSync(join(tmpdir(), "debussy-e2e-aside-"));
   instance = join(aside, "demo");
   const upstream = join(aside, "upstream");
   mkdirSync(instance);
   writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
-  // Son board « self », un fichier de l'instance (boards/self.toml) : la passe du moteur l'enregistre au démarrage.
+  // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
     '[board]\nname = "Auto-amélioration"\n[[states]]\nid = "cadrage"\nlabel = "Cadrage"\n[[states]]\nid = "en-revue"\nlabel = "En revue"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
-  for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });   // 99.0.0 : au-dessus de toute version qui tourne
-  // L'état (le registre, les journaux des runs) va dans un dossier jetable ; le code reste celui du dépôt.
+  for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
+  // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
     ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"),
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
   };
   procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
-  await until(`http://127.0.0.1:${GATEWAY}/health`, "la passerelle");
-  await until(BASE, "la console");
+  await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
+  await until(BASE, "the console");
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   errors = [];
@@ -66,7 +67,7 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
-  for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // si `debussy stop` n'a pas tout arrêté : Ctrl-C
+  for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // if `debussy stop` did not stop everything: Ctrl-C
   await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
   for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
 });
@@ -87,7 +88,8 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
   assert.equal(await page.locator("#rail nav a").count(), 4);   // the Session brick, the Board brick, the Card brick, then the instance
-  assert.match(page.url(), /\/sessions$/);   // l'accueil mène à la première brique
+  assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
+  assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
 });
 
@@ -229,6 +231,7 @@ test("the rail says where the session works, how full its context is, its permis
   assert.match(await env.innerText(), /example\/demo/);   // the repository, from the folder's remote
   assert.match(await env.innerText(), /e2e-branch/);   // and its branch, though it has no commit yet
   assert.match(await page.locator("[data-test=context]").innerText(), /50 %/);   // 100k of the 200k window
+  assert.match(await env.innerText(), /Modèle\s+Opus 5\.5/);   // the model served (its init: claude-opus-5-5), not the alias asked
   assert.match(await page.locator("[data-test=access]").innerText(), /bypassPermissions/);
   assert.match(await page.locator("[data-test=access]").innerText(), /Bash/);
   assert.match(await page.locator("[data-test=skills]").innerText(), /tdd/);
@@ -370,17 +373,27 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
   assert.equal(await open.count(), 0);
 });
 
-test("the skin is chosen in the header and remembered", async () => {
+test("the skin and the mode are chosen at the foot of the sidebar, not in the header, and remembered", async () => {
   const skin = () => page.evaluate(() => document.documentElement.dataset.skin);
+  assert.equal(await page.locator(".topbar [data-test=skin], .topbar [data-test=mode]").count(), 0);
   assert.equal(await skin(), "strip");
-  await page.locator("[data-test=skin]").getByRole("button", { name: "Partition" }).click();
+  const choose = async (group, name) => {
+    if (!(await page.locator(`[data-test=${group}]`).isVisible())) await page.locator("#rail [data-test=appearance]").click();
+    await page.locator(`[data-test=${group}]`).getByRole("button", { name }).click();
+  };
+  await choose("skin", "Partition");
   await page.waitForFunction(() => document.documentElement.dataset.skin === "partition");
+  await choose("mode", "Sombre");
+  await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
   await page.reload();
   await page.locator("#rail").waitFor();
   assert.equal(await skin(), "partition");
+  await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
   const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert.notEqual(ground, "rgba(0, 0, 0, 0)");
-  await page.locator("[data-test=skin]").getByRole("button", { name: "Strip" }).click();
+  await choose("skin", "Strip");
+  await choose("mode", "Auto");
+  await page.keyboard.press("Escape");
 });
 
 test("a session created without a name gets one, with the chosen model and effort", async () => {
@@ -392,7 +405,7 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL(/\/sessions\/session-[0-9a-f]+$/);
   await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
-  assert.match(await page.locator("[data-test=env]").innerText(), /opus · high/);   // the model and effort are in the rail
+  assert.match(await page.locator("[data-test=env]").innerText(), /Opus 5\.5 · high/);   // asked opus: the model served and the effort are in the rail
 });
 
 test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", async () => {
@@ -542,24 +555,24 @@ test("creating a card lands on its page: what is asked, its state as a plain wor
 });
 
 test("the state is changed from the rail, to a state of its board, and the journal says so", async () => {
-  await page.fill("[data-test=card-next-state]", "en-revue");
+  assert.deepEqual(await page.locator("[data-test=card-move] option").allInnerTexts(), ["déplacer vers…", "En revue"]);   // its board's other states
+  await page.selectOption("[data-test=card-move]", "en-revue");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "en-revue");
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);
   assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à en-revue/);
 });
 
-test("the sessions a card owns are in its rail, and they keep it from being deleted", async () => {
+test("the sessions a card owns are in its rail", async () => {
   const r = await fetch(`http://127.0.0.1:${GATEWAY}/sessions`, {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ name: "orch-1", text: "au travail", start: { owner: "card:1", cwd: tmp } }),
   });
   assert.equal(r.status, 201);
   await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).waitFor();
-  assert.equal(await page.locator("[data-test=card-delete]").isDisabled(), true);
 });
 
-test("the list shows the cards; a card is deleted in two steps and leaves the list", async () => {
+test("the list shows the cards; a card is archived in two steps, leaves the list and keeps its page", async () => {
   await page.goto(`${BASE}/cards`);
   await cardRow("Le tableau des cartes").waitFor();
   assert.match(await cardRow("Le tableau des cartes").innerText(), /en-revue\s+self/);
@@ -569,12 +582,16 @@ test("the list shows the cards; a card is deleted in two steps and leaves the li
   await page.waitForURL("**/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
-  await page.click("[data-test=card-delete]");
-  await page.click("[data-test=card-delete-confirm]");
+  await page.click("[data-test=card-archive]");
+  await page.click("[data-test=card-archive-confirm]");
   await page.waitForURL("**/cards");
   await cardRow("Le tableau des cartes").waitFor();
   assert.equal(await cardRow("Une carte de trop").count(), 0);
   assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
+  await page.goto(`${BASE}/cards/2`);   // kept: its page says it is archived, and its journal says who did it
+  await page.locator("[data-test=card-archived]").waitFor();
+  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a archivé la carte/);
+  assert.equal(await page.locator("[data-test=card-archive]").count(), 0);
 });
 
 // ---- the Board brick
@@ -627,7 +644,8 @@ test("a card is put on the board in its first state, and moved to the states its
   await page.click("[data-test=board-add]");
   await page.locator("[data-test=board-lane-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   const offered = await boardCard("Une carte du flux").locator("[data-test=board-move] option").allInnerTexts();
-  assert.deepEqual(offered, ["déplacer vers…", "En cours"]);   // from todo, the starter allows doing only
+  assert.deepEqual(offered, ["déplacer vers…", "En cours", "Fait (refusé)"]);   // from todo, the starter allows doing only
+  assert.equal(await boardCard("Une carte du flux").locator("[data-test=board-move] option[value=done]").isDisabled(), true);
   await boardCard("Une carte du flux").locator("[data-test=board-move]").selectOption("doing");
   await page.locator("[data-test=board-lane-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
@@ -641,20 +659,27 @@ test("the definition is edited on the page: a mistake is refused with its place,
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].from" }).waitFor();
   expected(422);
+  await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nwhen = { artifact = "proof" }\n');
+  await page.click("[data-test=board-save]");
+  await page.locator("[data-test=board-save-error]", { hasText: "states[1].when : pas de condition d'entrée" }).waitFor();
+  expected(422);
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
-    + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\nwhen = { artifact = "proof" }\n[[artifacts]]\nid = "proof"\n'
+    + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
     + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n');
   await page.click("[data-test=board-save]");
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
-  assert.match(await page.locator("[data-test=board-rules]").innerText(), /il faut un artefact « proof »/);
+  assert.match(await page.locator("[data-test=board-rules]").innerText(), /depuis todo/);
   await page.locator("[data-test=board-view] button", { hasText: "Cartes" }).click();
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["Tout"]);
 });
 
-test("a move the board refuses says why, and the card stays", async () => {
-  await boardCard("Une carte du flux").locator("[data-test=board-move]").selectOption("done");
-  await page.locator("[data-test=board-move-error]", { hasText: "pour entrer dans done, il faut un artefact « proof »" }).waitFor();
-  expected(422);
+test("a move the board refuses is offered disabled, with its reason, and the card stays", async () => {
+  const done = boardCard("Une carte du flux").locator("[data-test=board-move] option[value=done]");
+  await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
+  assert.equal(await done.isDisabled(), true);
+  assert.equal(await done.getAttribute("title"), "on n'entre dans done que depuis todo, pas depuis doing");
+  assert.equal(await done.innerText(), "Fait (refusé)");
+  assert.equal(await page.locator("[data-test=board-move-error]").count(), 0);
   assert.equal(await page.locator("[data-test=board-lane-doing] [data-test=board-card]").count(), 1);
 });
 
@@ -712,7 +737,7 @@ test("no error reached the browser's console", () => assert.deepEqual(errors, []
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);
-  assert.match(stop.stdout, /stopped \(pid \d+\)/);
+  assert.match(stop.stdout, /arrêté \(pid \d+\)/);
   await new Promise((r) => (procs[0].exitCode === null ? procs[0].once("exit", r) : r()));
   assert.equal(procs[0].exitCode, 0);
   for (const url of [`http://127.0.0.1:${GATEWAY}/health`, BASE]) await assert.rejects(fetch(url));

@@ -1,8 +1,9 @@
 """common: what every noun of the CLI shares.
 
-Exit codes, from a `DomainError`'s kind, in one place (`EXIT`): 0 done (a held message too), 1 not found or not allowed to start,
-2 invalid (a bad option, a rejected request), 3 refused by a hard gate. `--json` prints the view as JSON. The caller is derived,
-never claimed: inside a session (DEBUSSY_SESSION_ID) it is that session, else the director."""
+Exit codes, from a `DomainError`'s kind, in one place (`EXIT`; the rule is in `kernel/errors.py`): 0 done (a held message too),
+1 not found, 2 invalid (a bad or missing option, a rejected request), 3 refused (a hard gate, a right, a conflict with the state).
+`--json` prints the view as JSON. The caller is derived, never claimed: inside a session (DEBUSSY_SESSION_ID) it is that session,
+else the director."""
 
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from debussy.kernel.errors import DomainError, Kind
 
 EXIT = {Kind.NOT_FOUND: 1, Kind.INVALID: 2, Kind.REFUSED: 3}
 
-Json = Annotated[bool, typer.Option("--json", help="As JSON.")]
+Json = Annotated[bool, typer.Option("--json", help="En JSON.")]
 
 
 def declared(env: Mapping[str, str] | None = None) -> str:
@@ -50,7 +51,7 @@ def guarded[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
             typer.echo(str(e), err=True)
             raise typer.Exit(EXIT[e.kind]) from None
         except pydantic.ValidationError as e:
-            typer.echo("".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}\n" for x in e.errors()), err=True, nl=False)
+            typer.echo("".join(f"{'.'.join(map(str, x['loc'])) or 'requête'}: {x['msg']}\n" for x in e.errors()), err=True, nl=False)
             raise typer.Exit(2) from None
 
     return wrapper

@@ -8,7 +8,8 @@ words; the code, the commands and the console speak them.
 ### Debussy as a whole
 
 **Director**:
-The person who directs Debussy: they own the intent and take every decision.
+The person who directs Debussy: they own the intent and take every decision. Debussy takes as the Director whoever acts outside
+any session (the console, a terminal), as declared, never proven (ADR 0018).
 _Avoid_: User, operator, admin
 
 **Core**:
@@ -128,7 +129,8 @@ _Avoid_: Topic, project, context
 
 **Caller**:
 Who asks for an act, as declared, never proven: the Director, a session or the engine. A message's **sender** is derived from its
-caller, never claimed.
+caller, never claimed. A right that rests on the caller guards an honest party against a mistake, never Debussy against a party
+that lies about who it is (ADR 0018).
 _Avoid_: User, identity
 
 **Party**:
@@ -154,8 +156,9 @@ _Avoid_: Kill, interrupt, close
 
 **Archive**:
 Taking a session out of the default lists and freeing its name. It is not an end: a tell on the session's id wakes it, with the
-same context and the same owner.
-_Avoid_: Close, delete
+same context and the same owner. A card is archived too, never deleted: it leaves the default lists and its board, keeps its journal,
+whose line says who archived it and why, and its state no longer changes; its number still answers, and its sessions stay its own.
+_Avoid_: Close, delete, remove
 
 **Annotate**:
 Changing a session's title, by the Director, its owner or the session itself; it never wakes the session.
@@ -181,7 +184,7 @@ A piece of work that will be delivered, as the core holds it: what is asked (a t
 it is created), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one parent card (fixed, two
 levels at most), and the sessions whose owner it is (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
-French: *carte*.
+It is never destroyed: it is **archived**. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
 
 **Journal**:
@@ -198,9 +201,9 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 
 **Board**:
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
-Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each and what must
-hold for it to enter (its **conditions**), how they are grouped in **columns**, the types of artifact its cards carry, and its
-**master**. A card sits on one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
+Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
+are grouped in **columns**, the types of artifact its cards carry, and its **master**. A card sits on one board, fixed when it is
+created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
@@ -211,9 +214,20 @@ definition**, the last valid text of its file, so a file edited into a mistake l
 _Avoid_: Config, settings, schema
 
 **Condition**:
-What must hold for a card to enter a state, in one of four forms the core evaluates, combined with *all* and *any*: an artifact of a
-type is on the card, a verdict was given (by an author), every child card is at a state, the card's journal holds a line of a kind.
+What would have to hold, beyond whence it comes, for a card to enter a state (`when`). None exists yet (ADR 0017, amended): a card
+carries no artifact, no verdict, no child and no journal line a board declares, so a condition would hold always or never; a board
+that writes one is refused. Conditions come back with the tickets that give a card what they read.
 _Avoid_: Guard, rule, gate (a gate is a session's)
+
+**Move**:
+A state of its board a card may be moved to, with why the board refuses it now, or nothing when it admits it. The board judges each
+move by the very rule that judges the move itself (`admit`); the card carries its moves, and the console offers a refused one
+disabled, with its reason.
+_Avoid_: Target, transition
+
+**Stray**:
+A card at a state its board does not declare (or at none), after its board was edited. It may always go back to the state a card is
+born in, whatever that state's `from`.
 
 **Column**:
 How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means

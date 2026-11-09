@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Orchestrateur : la vue d'ensemble des sessions. Une page de sessions en arbres (les racines, et sous chacune ses sous-sessions quand on la
-// déplie), de quoi chercher, filtrer, trier, changer de page, en créer une ; à droite le rail : l'état des sessions, ou l'aperçu de celle
-// qu'on a choisie. Ce qu'elle montre (recherche, statut, archivées, ordre, page, taille) est dans l'URL : on la partage, on la recharge.
-// Elle seule parle aux composables de la brique ; les composants session/ ne font que montrer et émettre.
+// Orchestrator: the overview of the sessions. A page of sessions as trees (the roots, and under each its sub-sessions when it is unfolded),
+// a way to search, filter, sort, change page, create one; on the right the rail: the state of the sessions, or the preview of the one
+// chosen. What it shows (search, status, archived, order, page, size) is in the URL: it can be shared, reloaded. It alone speaks to the
+// brick's composables; the session/ components only show and emit.
 definePageMeta({ crumbs: [{ label: "Sessions" }] });
 useHead({ title: "Sessions · Debussy" });
 

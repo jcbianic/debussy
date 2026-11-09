@@ -1,4 +1,4 @@
-/* L'en-tête collé en haut (AppHeader) : fil d'Ariane à gauche, outils (skin, mode) à droite. */
+/* The header stuck at the top (AppHeader): breadcrumbs on the left, tools on the right (the update pill). */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 20px; background: color-mix(in oklab, var(--sk-ground) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--sk-line); }
 .topbar__menu { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -10px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
 .topbar__menu:hover { background: var(--sk-sunk); }

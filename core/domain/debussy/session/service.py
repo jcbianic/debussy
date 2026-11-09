@@ -18,9 +18,11 @@ they need and writes what they decide, in ONE transaction (BEGIN IMMEDIATE), so 
 never decide on the same state. A run's process is launched after the commit, and its failure is written in a second one.
 Reads (`get`, `trace`, `list`, `tree`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits.
 
-The lock serialises this process's use of its one connection, and only that: what is read from the runner (a run's stream, its
-process) or from a folder (`git`) is read with the lock released, so a slow read never holds back the gateway's other routes or
-its pass."""
+The lock serialises this process's use of its one connection, and only that: a run's process is launched after the commit that
+decided it and killed after the commit that stopped it, and what is read from the runner (a run's stream, its process), from a
+folder (`git`) or from the runtime (PAUSE) is read, all with the lock released, so a slow process or read never holds back the
+gateway's other routes or its pass. A brick above calls these verbs with the lock released for the same reason: it is re-entrant,
+and a verb called under it could not release it before its launch or its kill."""
 
 from __future__ import annotations
 
@@ -34,6 +36,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import new_id, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.text import checked_title
 from debussy.session import gates, tree, workspace
 from debussy.session import model as d
 from debussy.session import trace as tr
@@ -89,29 +92,28 @@ class Sessions:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
-        with self._lock:
-            with self._store.transaction():
-                told, launching = self._tell(req, caller)
-            if isinstance(told, DomainError):
-                raise told
-            if launching is not None and not self._launch(launching):  # the message waits for the pass
-                return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
-            return told
+        paused = self._paused()
+        with self._lock, self._store.transaction():
+            told, launching = self._tell(req, caller, paused)
+        if isinstance(told, DomainError):
+            raise told
+        if launching is not None and not self._launch(launching):  # the message waits for the pass
+            return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
+        return told
 
     def stop(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Stopped:
         """Interrupt the live run, if any, and keep `reason` on it: the session stays, and `tell` wakes it."""
-        with self._lock:
-            with self._store.transaction():
-                s = self._need(key)
-                live = [r for r in self._store.runs(s.id) if r.live]
-                at = self._clock()
-                for r in live:
-                    self._store.save_run(replace(r, status="stopped", ended_at=at, stop_reason=reason))
-                self._refresh(s.id)
-                self._store.log(Event(at, caller, "stop", s.id, live[0].id if live else "", detail=reason))
-            for r in live:  # written first: a pass in another process now reads the run as ended, not as lost
-                self._runner.kill(Ref(r.id, r.pid, s.id))
-            return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "")
+        with self._lock, self._store.transaction():
+            s = self._need(key)
+            live = [r for r in self._store.runs(s.id) if r.live]
+            at = self._clock()
+            for r in live:
+                self._store.save_run(replace(r, status="stopped", ended_at=at, stop_reason=reason))
+            self._refresh(s.id)
+            self._store.log(Event(at, caller, "stop", s.id, live[0].id if live else "", detail=reason))
+        for r in live:  # written first: a pass in another process now reads the run as ended, not as lost
+            self._runner.kill(Ref(r.id, r.pid, s.id))
+        return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "")
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Archived:
         """Out of the default lists, its name free for a new session. Idempotent: the first archiving stays. Nothing is stopped."""
@@ -133,28 +135,33 @@ class Sessions:
                 if not d.may_annotate(s, caller):  # the refusal is on the trail, committed before it is raised
                     self._store.log(Event(at, caller, "annotate", s.id, outcome="refused", detail="NOT_YOURS"))
                     denied = refused("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer")
-                elif not d.valid_title(title):
-                    denied = invalid("TITLE", f"titre invalide : une ligne, {d.TITLE_MAX} caractères au plus")
                 else:
-                    self._store.save_session(replace(s, title=title))
-                    self._store.log(Event(at, caller, "annotate", s.id, detail=title))
+                    try:
+                        title = checked_title(title)
+                    except DomainError as e:
+                        denied = e
+                    else:
+                        self._store.save_session(replace(s, title=title))
+                        self._store.log(Event(at, caller, "annotate", s.id, detail=title))
             if denied is not None:
                 raise denied
             [x] = self._store.listed(id=s.id)
             return SessionView.of(x)
 
     def sweep(self) -> Swept:
-        """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages)."""
+        """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages), each in its own
+        transaction, its run launched once that one is committed."""
         with self._lock:
             live = self._store.live_runs()
         settled = sum(self._settle(r) for r in live)
-        delivered = 0
+        delivered, paused = 0, self._paused()
         with self._lock:
-            for s in self._store.waiting():
-                with self._store.transaction():
-                    launching = self._prepare(s, engine("sweep")) if isinstance(gates.admit(self._facts()), gates.Go) else None
-                if launching is not None and self._launch(launching):
-                    delivered += 1
+            waiting = self._store.waiting()
+        for s in waiting:
+            with self._lock, self._store.transaction():
+                launching = self._prepare(s, engine("sweep")) if isinstance(gates.admit(self._facts(paused)), gates.Go) else None
+            if launching is not None and self._launch(launching):
+                delivered += 1
         return Swept(settled=settled, delivered=delivered)
 
     # ------------------------------------------------------------------------------------------------------------------- reads
@@ -215,14 +222,15 @@ class Sessions:
         session says how many sub-sessions it has: they are listed with `owner="session:<name>"`). By default the ones not archived; `archived=None` for all. `sort` orders
         by `started`, `cost`, `status` (what runs first) or `name`, descending unless `asc`. A page: `limit` sessions (0: all) after
         `offset` skipped some; `total` says how many match, whatever the page; `summary` is the state of all the sessions."""
+        paused = self._paused()
         with self._lock:
             groups = d.STATUS_GROUPS
             if status and status not in d.SESSION_STATUSES and status not in groups:
-                raise invalid("STATUS", f"status: one of {'|'.join([*d.SESSION_STATUSES, *groups])}, not {status!r}")
+                raise invalid("STATUS", f"statut invalide {status!r} : {'|'.join([*d.SESSION_STATUSES, *groups])}")
             if limit < 0 or offset < 0:
-                raise invalid("PAGE", f"limit and offset are counts of sessions: {limit}, {offset}")
+                raise invalid("PAGE", f"page invalide : limit et offset comptent des sessions, pas {limit}, {offset}")
             if sort not in SORTS:
-                raise invalid("SORT", f"sort: one of {'|'.join(SORTS)}, not {sort!r}")
+                raise invalid("SORT", f"tri invalide {sort!r} : {'|'.join(SORTS)}")
             narrowed: dict[str, Any] = {
                 "status": "" if status in groups else status,
                 "statuses": groups.get(status, ()),
@@ -237,9 +245,7 @@ class Sessions:
             at = self._clock()
             return Listing(
                 sessions=[SessionView.of(x) for x in found],
-                capacity=Capacity(
-                    running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=self._paused()
-                ),
+                capacity=Capacity(running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=paused),
                 total=self._store.counted(**narrowed),
                 summary=Summary(
                     statuses=self._store.by_status(),
@@ -268,14 +274,14 @@ class Sessions:
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
-    def _tell(self, req: Tell, caller: Caller) -> tuple[Told | DomainError, _Launching | None]:
+    def _tell(self, req: Tell, caller: Caller, paused: bool) -> tuple[Told | DomainError, _Launching | None]:
         """Inside the transaction: decide, write, and say what to launch once committed (a refusal is returned, so that its line of
-        the trail is committed before it is raised)."""
+        the trail is committed before it is raised). `paused`: PAUSE, read before the lock."""
         at, start = self._clock(), req.start
         name = req.name or (self._free_name() if start is not None else "")
         found = self._store.session(name) if name else None
         s = d.target(name, found, start is not None)
-        verdict = gates.admit(self._facts())
+        verdict = gates.admit(self._facts(paused))
         if isinstance(verdict, gates.Refused):
             self._store.log(Event(at, caller, "tell", s.id if s else "", outcome="refused", detail=f"{verdict.code} {name}"))
             return refused(verdict.code, verdict.why), None
@@ -326,17 +332,18 @@ class Sessions:
         )
 
     def _launch(self, x: _Launching) -> bool:
-        """After the commit: start the run's process. A launch that fails ends the run and leaves its messages pending."""
+        """After the commit, with the lock released: start the run's process. A launch that fails ends the run and leaves its messages
+        pending; its pid, or its failure, is written in a second transaction."""
         try:
             ref = self._runner.send(x.run.session, x.launch) if x.resume else self._runner.launch(x.launch)
         except LaunchError as e:
-            with self._store.transaction():
+            with self._lock, self._store.transaction():
                 self._store.save_run(replace(x.run, status="failed", ended_at=self._clock(), result=e.why))
                 self._store.undeliver(x.run.id)
                 self._refresh(x.run.session)
                 self._store.log(Event(self._clock(), x.run.requested_by, "launch", x.run.session, x.run.id, outcome="failed", detail=e.why))
             return False
-        with self._store.transaction():
+        with self._lock, self._store.transaction():
             r = self._store.run(x.run.id)
             if r is not None and r.live:
                 self._store.save_run(replace(r, pid=ref.pid))
@@ -399,8 +406,8 @@ class Sessions:
         ident = self._new_id()
         return next(n for k in range(4, len(ident) + 1) if not self._store.name_taken(n := f"session-{ident[:k]}"))
 
-    def _facts(self) -> gates.Facts:
-        return gates.Facts(paused=self._paused(), running=self._store.count_live_runs(), cap=self._cap)
+    def _facts(self, paused: bool) -> gates.Facts:
+        return gates.Facts(paused=paused, running=self._store.count_live_runs(), cap=self._cap)
 
     def _refresh(self, session: str) -> None:
         """The session's roll-up, from its runs (inside a transaction)."""

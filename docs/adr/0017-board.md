@@ -1,7 +1,9 @@
 # ADR 0017 — Le board : un fichier TOML de l'instance qui pilote, sa définition active dans le registre, la carte qui lui demande
 
 **Statut** : accepté (2026-11-08, le Directeur : « Je confirme l'ADR 0017 et le glossaire »). Première livraison : la brique Board, ses quatre endroits, la grammaire
-de son fichier, les déplacements d'une carte jugés par son board, son master.
+de son fichier, les déplacements d'une carte jugés par son board, son master. *Amendé le 2026-11-08* (voir « Amendement ») : pas
+encore de condition d'entrée (`when`), les déplacements offerts à une carte sont ceux que son board admet, une carte hors du board
+revient toujours à l'état où une carte naît.
 
 La carte est une coquille (ADR 0014, ticket #136) : son état est un mot que le core garde sans le comprendre. Le **board** lui donne
 son sens. Les décisions déjà prises (#76, #134, #136) : une instance est une collection de boards ; un board est **un seul fichier
@@ -76,6 +78,36 @@ dès maintenant, mais tant que la carte n'a ni artefact, ni verdict, ni enfant, 
 les genres de ligne du journal que le board déclare (#165) ; les autres rôles d'un board (orchestrateur, superviseurs, `deliverer`,
 #76) et la lane (#144) ; le réveil du master par la passe (aujourd'hui, seul un message le réveille) ; qui a le droit d'éditer un
 board (le Scope d'un rôle, #76).
+
+## Amendement (2026-11-08, revue « Board et Carte doivent mieux fonctionner ensemble »)
+
+D2 et D4 sont amendés ; le reste tient.
+
+**A1. Pas encore de condition d'entrée.** Une carte n'a aujourd'hui ni artefact, ni verdict, ni enfant, et son journal n'a que deux
+genres de ligne, que le core écrit lui-même (`created` à sa création, `state` à chaque état, y compris le premier sur un board). Les
+quatre formes de D2 jugeaient donc toujours de la même façon : `artifact` et `verdict` ne tenaient jamais (l'état était
+inatteignable), `children` tenait toujours, `event` tenait toujours pour `created` et `state` et jamais pour un autre mot. Un board
+pouvait sembler garder une entrée et ne rien garder. `when` est retiré de la grammaire (et `all`, `any` avec lui) : un fichier qui
+l'écrit est refusé avec sa place et la raison (`states[1].when : pas de condition d'entrée…`). `event` aussi : les genres de ligne
+qu'un board pourrait déclarer sont la question ouverte de #165 ; tant qu'elle n'est pas tranchée, une condition sur le journal ne
+lirait que ce que le core écrit à coup sûr. Les conditions reviennent, chacune avec le ticket qui donne à la carte ce qu'elle lit
+(artefacts, verdicts, graphe de cartes, genres de ligne du board). `[[artifacts]]` reste, déclaratif : il ne garde rien.
+
+**A2. Les déplacements offerts sont ceux que le board admet.** `Boards.targets` calculait les états où une carte pouvait aller par
+`from` seul, quand `Boards.admit` jugeait aussi `when` : la console offrait des déplacements que le board refusait ensuite. La
+brique Board calcule désormais, pour chaque autre état, le jugement de `admit` lui-même (`Boards.moves` : l'état, son libellé, et la
+raison du refus, vide quand il admet) ; la carte le porte dans ses vues (`PlacedCard.moves` sur le board, `CardDetail.moves` pour
+une carte seule), le CLI l'écrit (`debussy card show`), la console grise un déplacement refusé avec sa raison et ne laisse pas
+glisser une carte sur un état refusé. La règle est calculée une fois, dans la brique (ADR 0016). La carte ne rassemble plus de
+faits : le board ne lit que son état (`Boards.admit(board, état, vers)`).
+
+**A3. Une carte hors du board revient à l'état où une carte naît.** Un board édité peut retirer l'état où sont des cartes (elles
+sont alors « hors du board ») ; si tous ses états ont un `from`, aucune ne pouvait plus bouger. Une carte à un état que son board ne
+déclare pas (ou à aucun) peut donc toujours entrer dans son état de naissance, quel que soit son `from` ; les autres états gardent
+leur `from`, et le refus le dit (`… ; hors du board, une carte revient d'abord à todo`).
+
+**A4. Une carte posée sur un board encore en création** est refusée en le disant (la session d'auteur qui l'écrit), et non par un
+simple « pas de board ».
 
 ## Options écartées
 

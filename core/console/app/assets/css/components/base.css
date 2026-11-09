@@ -1,23 +1,23 @@
-/* Les composants de base (components/base/), sans rien de propre à une brique : ce que session, et demain carte et board, composent.
-   Les couleurs viennent des jetons du skin (--sk-*), jamais d'un composant. */
+/* The base components (components/base/), with nothing that belongs to one brick: what session, and tomorrow card and board,
+   compose. The colours come from the skin's tokens (--sk-*), never from a component. */
 
-/* BaseMeta : une ligne de petites informations. */
+/* BaseMeta: a line of small facts. */
 .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 13px; color: var(--sk-ink2); }
 
-/* BaseNotice : un message encadré (erreur, information). */
+/* BaseNotice: a boxed message (error, information). */
 .notice { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .notice[data-tone="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
 
-/* BaseEmpty : rien à montrer. */
+/* BaseEmpty: nothing to show. */
 .empty { padding: 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
 
-/* BaseSegmented : un choix parmi quelques options, en boutons collés. */
+/* BaseSegmented: one choice among a few options, as joined buttons. */
 .segmented { display: inline-flex; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; }
 .segmented button { padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
 .segmented button + button { border-left: 1px solid var(--sk-line2); }
 .segmented button[aria-pressed="true"] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }
 
-/* BasePill : une étiquette arrondie, teintée par `data-tone` (les teintes : app/utils/tone.ts). */
+/* BasePill: a rounded label, tinted by `data-tone` (the tones: app/utils/tone.ts). */
 .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--sk-sunk); font: 600 11.5px/18px var(--sk-font-mono); }
 .pill[data-tone="active"] { background: var(--sk-accent); color: var(--sk-on-accent); }
 .pill[data-tone="ok"] { color: var(--sk-ok); }
@@ -25,15 +25,15 @@
 .pill[data-tone="bad"] { color: var(--sk-bad); }
 .pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
 
-/* BaseShortId : un identifiant abrégé. */
+/* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }
 
-/* BaseToolbar, BaseSearch, BaseCheck : la rangée d'outils au-dessus d'une liste. */
+/* BaseToolbar, BaseSearch, BaseCheck: the row of tools above a list. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
 .search { width: min(340px, 100%); }
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); cursor: pointer; }
 
-/* BaseTable : un tableau ; `data-align="end"` aligne une colonne à droite, `data-dim` estompe une ligne. */
+/* BaseTable: a table; `data-align="end"` aligns a column right, `data-dim` dims a row. */
 .table-wrap { overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .table th { padding: 9px 14px; text-align: left; white-space: nowrap; font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); background: var(--sk-surface); border-bottom: 1px solid var(--sk-line); }
@@ -42,24 +42,24 @@
 .table tbody tr:hover { background: var(--sk-surface); }
 .table tr[data-dim] { opacity: .62; }
 .table [data-align="end"] { text-align: right; }
-/* Un en-tête qui trie, une ligne cliquable (`data-selectable`), la ligne choisie (`data-selected`). */
+/* A header that sorts, a clickable row (`data-selectable`), the chosen row (`data-selected`). */
 .table__sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .table__sort:hover, .table th[aria-sort="ascending"], .table th[aria-sort="descending"] { color: var(--sk-ink); }
 .table[data-selectable] tbody tr { cursor: pointer; }
 .table tbody tr[data-selected] td { background: var(--sk-surface); }
 .table tbody tr[data-selected] td:first-child { box-shadow: inset 3px 0 0 var(--sk-accent); }
 
-/* Formulaires (BaseComposer, BaseFormDialog) : pile de champs, champs pleine largeur. */
+/* Forms (BaseComposer, BaseFormDialog): a stack of fields, fields full width. */
 .form-stack { display: flex; flex-direction: column; gap: 16px; }
 .form-stack--start { align-items: flex-start; }
 .form-stack--start > .field-wide { width: 100%; }
 .field-wide { width: 100%; }
 
-/* Un groupe d'options repliable (<details>) dans un formulaire. */
+/* A foldable group of options (<details>) in a form. */
 .form-more > summary { cursor: pointer; font-size: 13px; color: var(--sk-ink2); margin-bottom: 12px; }
 .form-more > summary:hover { color: var(--sk-ink); }
 
-/* BaseBubble : une bulle de messagerie ; `data-side` in | out, `data-wait` pas encore lu, `data-tone` bad pour un échec. */
+/* BaseBubble: a chat bubble; `data-side` in | out, `data-wait` not read yet, `data-tone` bad for a failure. */
 .bubble { max-width: min(720px, 94%); padding: 10px 14px; border-radius: calc(var(--sk-radius) * 2); white-space: pre-wrap; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 6px; }
 .bubble__head { font: 11px var(--sk-font-mono); opacity: .75; }
 .bubble[data-side="out"] { align-self: flex-end; background: var(--sk-accent); color: var(--sk-on-accent); border-bottom-right-radius: 4px; }
@@ -72,7 +72,7 @@
 .bubble__typing i:nth-child(3) { animation-delay: .4s; }
 @keyframes bubble-blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
 
-/* BaseDisclosure : un détail replié que l'on déplie ; `data-dense` pour une ligne dans une liste. */
+/* BaseDisclosure: a folded detail one unfolds; `data-dense` for a line in a list. */
 .disclosure__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
 .disclosure__head:hover { color: var(--sk-ink); }
 .disclosure__label { flex: none; display: inline-flex; align-items: center; gap: 6px; }
@@ -80,7 +80,7 @@
 .disclosure__body { margin: 2px 0 6px; padding-left: 14px; }
 .disclosure[data-dense] .disclosure__label { color: var(--sk-ink); font-weight: 600; }
 
-/* BaseFold : une section repliable d'un rail. */
+/* BaseFold: a foldable section of a rail. */
 .fold { border-top: 1px solid var(--sk-line); }
 .fold:first-of-type { border-top: 0; }
 .fold__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 0; border: 0; background: none; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; text-align: left; cursor: pointer; }
@@ -88,19 +88,19 @@
 .fold__head b { margin-left: auto; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--sk-ink3); }
 .fold__body { padding: 0 0 12px; }
 
-/* BaseFacts : des faits, étiquette et valeur. */
+/* BaseFacts: facts, label and value. */
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
 .facts dt { color: var(--sk-ink2); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 
-/* BaseTiles : des chiffres clés. */
+/* BaseTiles: key figures. */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
 .tiles > div { padding: 8px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .tiles > [data-wide] { grid-column: 1 / -1; }
 .tiles dt { font: 600 10px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); }
 .tiles dd { margin: 4px 0 0; font: 600 18px/1.1 var(--sk-font-display); }
 
-/* BaseGauge : une jauge en anneau, teintée par `data-tone` (ok, warn, bad). */
+/* BaseGauge: a ring gauge, tinted by `data-tone` (ok, warn, bad). */
 .gauge { position: relative; width: 148px; height: 148px; }
 .gauge__ring { width: 100%; height: 100%; }
 .gauge__track { fill: none; stroke: var(--sk-sunk); stroke-width: 9; }
@@ -112,19 +112,19 @@
 .gauge__center b { font: 600 30px/1 var(--sk-font-display); }
 .gauge__center small { margin-top: 4px; font-size: 11.5px; color: var(--sk-ink2); }
 
-/* BaseDiff : un diff, une ligne par ligne, teintée par `data-kind`. */
+/* BaseDiff: a diff, line by line, tinted by `data-kind`. */
 .diff { margin: 4px 0 8px; padding: 8px 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 11.5px; line-height: 1.5; overflow-x: auto; }
 .diff span { display: block; padding: 0 10px; white-space: pre; }
 .diff [data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 14%, transparent); color: var(--sk-ok); }
 .diff [data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 14%, transparent); color: var(--sk-bad); }
 .diff [data-kind="hunk"] { background: var(--sk-surface); color: var(--sk-info); }
 
-/* BaseTags : des étiquettes avec un compte. */
+/* BaseTags: labels with a count. */
 .tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .tags li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--sk-line); border-radius: 99px; background: var(--sk-raised); font-size: 12px; }
 .tags b { color: var(--sk-ink2); font-weight: 500; }
 
-/* BasePager : la pagination d'une liste (la page courante porte aria-current). */
+/* BasePager: a list's pagination (the current page carries aria-current). */
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 12px; font-size: 13px; color: var(--sk-ink2); }
 .pager__nav { display: inline-flex; align-items: center; gap: 4px; }
 .pager__nav button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; cursor: pointer; }

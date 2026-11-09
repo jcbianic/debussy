@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// La session de l'instance : une session de Claude Code dans le dossier de l'instance, qui la met en place avec le Directeur et la
-// tient à jour. Sans elle, de quoi la démarrer ; avec elle, son nom (qui mène à sa conversation), son statut, et de quoi lui écrire.
+// The instance's session: a Claude Code session in the instance's folder, which sets it up with the Director and keeps it up to
+// date. Without it, a way to start it; with it, its name (which leads to its conversation), its status, and a way to write to it.
 import { instanceSessionPath, type InstanceSession } from "../../utils/instance";
 
 defineProps<{ session: InstanceSession | null; busy: boolean; failure: string }>();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Le rail d'un board : ses faits, ses états (d'où l'on y entre, ce qu'il faut pour y entrer), son fichier, et son master : la session
-// qu'il possède pour veiller sur lui, à qui l'on parle d'ici (le premier message la démarre). Puis les autres sessions qu'il possède.
+// A board's rail: its facts, its states (whence one enters them, what it takes to enter them), its file, and its master: the session
+// it owns to watch over it, spoken to from here (the first message starts it). Then the other sessions it owns.
 import type { BoardDetail } from "../../utils/boards";
 
 const props = defineProps<{ detail: BoardDetail; cards: number; busy: boolean; failure: string }>();
@@ -24,7 +24,6 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
       <li v-for="s in board.states" :key="s.id">
         <b>{{ s.label }}</b> <code>{{ s.id }}</code>
         <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}</small>
-        <small v-if="s.when">il faut {{ s.when }}</small>
       </li>
     </ol>
   </BaseFold>

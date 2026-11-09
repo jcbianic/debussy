@@ -1,5 +1,5 @@
-// ESLint de la console : les règles recommandées de Nuxt (Vue, TypeScript), sans mise en forme, et les règles d'architecture du
-// projet (lint/debussy.mjs). `pnpm lint` ; la preuve que chaque règle mord est dans lint/rules.test.mjs.
+// The console's ESLint: Nuxt's recommended rules (Vue, TypeScript), without formatting, and the project's architecture rules
+// (lint/debussy.mjs). `pnpm lint`; the proof that each rule bites is in lint/rules.test.mjs.
 import withNuxt from "./.nuxt/eslint.config.mjs";
 import { BRICKS, UTILITY_CLASSES, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
 
@@ -9,7 +9,7 @@ export default withNuxt(
     files: ["**/*.vue"],
     plugins: { debussy: plugin },
     rules: {
-      "vue/no-restricted-block": ["error", { element: "style", message: "le CSS vit dans app/assets/css/ (theme/ et components/), jamais dans un .vue" }],
+      "vue/no-restricted-block": ["error", { element: "style", message: "CSS lives in app/assets/css/ (theme/ and components/), never in a .vue" }],
       "vue/no-restricted-class": ["error", ...UTILITY_CLASSES],
     },
   },
@@ -37,7 +37,7 @@ export default withNuxt(
   },
   {
     name: "debussy/no-layout-rules",
-    // Mise en forme : le style dense des gabarits reste (pas de règle stylistique, cf. nuxt.config.ts `eslint.config.stylistic`).
+    // Formatting: the templates' dense style stays (no stylistic rule, cf. nuxt.config.ts `eslint.config.stylistic`).
     rules: { "vue/first-attribute-linebreak": "off" },
   },
 );

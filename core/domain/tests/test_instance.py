@@ -32,6 +32,11 @@ def test_read_gives_the_definition(tmp_path):
     assert (i.folder, i.id, i.name, i.version, i.icon) == (tmp_path, "mauricio", "Mauricio", "0.1.0", "imagery/logo.svg")
 
 
+def test_a_dev_instance_says_so_and_any_other_is_not_one(tmp_path):
+    assert read(define(tmp_path, TOML + "dev = true\n")).dev is True
+    assert read(define(tmp_path)).dev is False and read(define(tmp_path, TOML + "dev = false\n")).dev is False
+
+
 def test_the_icon_is_optional(tmp_path):
     assert read(define(tmp_path, TOML.replace('icon = "imagery/logo.svg"', ""))).icon is None
 
@@ -46,6 +51,7 @@ def test_the_icon_is_optional(tmp_path):
         (TOML.replace('version = "0.1.0"', 'version = "one"'), "BAD_INSTANCE"),
         (TOML.replace("imagery/logo.svg", "/etc/logo.svg"), "BAD_INSTANCE"),
         (TOML.replace("imagery/logo.svg", "../logo.svg"), "BAD_INSTANCE"),
+        (TOML + 'dev = "yes"\n', "BAD_INSTANCE"),
     ],
 )
 def test_a_bad_definition_is_invalid_and_says_why(tmp_path, text, code):
@@ -91,7 +97,7 @@ def test_settings_find_the_instance_from_the_working_folder_and_keep_its_state_o
 
 
 def test_settings_take_the_instance_the_environment_names_over_the_working_folder(tmp_path):
-    named, here = define(tmp_path / "named"), define(tmp_path / "here", TOML.replace("mauricio", "guildery"))
+    named, here = define(tmp_path / "named"), define(tmp_path / "here", TOML.replace("mauricio", "other"))
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(named), "XDG_STATE_HOME": "/st"}, cwd=here)
     assert s.instance is not None and s.instance.id == "mauricio"
     with pytest.raises(DomainError):
@@ -133,7 +139,7 @@ def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_de
     assert made.instance.id == "demo"
     with pytest.raises(DomainError) as e:
         init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
-    assert (e.value.kind, e.value.code) == (Kind.INVALID, "EXISTS")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "EXISTS")
 
 
 @pytest.mark.parametrize(("name", "product"), [("", "acme/app"), ("!!!", "acme/app"), ("Démo", ""), ("Démo", "acme")])
@@ -148,6 +154,8 @@ def test_a_dev_instance_pins_debussy_s_checkout_and_needs_no_tag(tmp_path):
     pin = tomllib.loads((tmp_path / "dev" / "pyproject.toml").read_text())
     assert pin["tool"]["uv"]["sources"]["debussy-cli"] == {"path": "/src/debussy/core/cli", "editable": True}
     assert made.instance.id == "debussy-dev" and "git pull" in (tmp_path / "dev" / "pyproject.toml").read_text()
+    assert made.instance.dev is True  # marked in its debussy.toml: it updates by the checkout's commits
+    assert init(tmp_path / "prod", "Prod", "acme/app", debussy="0.0.0", upstream="u").instance.dev is False
 
 
 def test_about_says_when_debussy_runs_from_a_checkout():

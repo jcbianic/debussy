@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Des faits : une étiquette, une valeur (en chasse fixe si `mono`). Une valeur vide se montre « — ».
+// Facts: a label, a value (in a fixed-width font if `mono`). An empty value shows as « — ».
 defineProps<{ facts: readonly { label: string; value: string | number; mono?: boolean }[] }>();
 </script>
 

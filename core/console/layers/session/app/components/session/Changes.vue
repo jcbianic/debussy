@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Ce que la session a changé : les fichiers, leurs lignes ajoutées et retirées, le run qui les a touchés en dernier ; un fichier se déplie
-// en son diff.
+// What the session changed: the files, their lines added and removed, the run that touched them last; a file unfolds into its diff.
 import type { ChangeView } from "../../utils/sessions";
 
 defineProps<{ changes: ChangeView[] }>();

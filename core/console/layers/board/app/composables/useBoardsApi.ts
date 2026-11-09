@@ -1,25 +1,25 @@
-// Le relais de la passerelle pour la brique Board : une fonction par route, aucune règle. Les formes sont dans utils/boards.ts.
-// Les cartes d'un board passent par les routes de la carte (/cards) : la couche n'importe rien de la couche Carte.
-// Seuls les autres composables de la brique l'appellent ; les pages passent par eux.
+// The gateway's relay for the Board brick: a function per route, no rule. The shapes are in utils/boards.ts. A board's cards go
+// through the card's routes (/cards): the layer imports nothing from the Card layer. Only the brick's other composables call
+// it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardCards, BoardDetail, BoardListing, BoardTold, BoardView } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = () => ({
-  /** Les boards, par id, et les fichiers du dossier qui ne sont pas (encore) des boards. */
+  /** The boards, by id, and the files of the folder that are no boards (yet). */
   list: (q = "") => $fetch<BoardListing>("/api/boards", { query: { q, limit: 200 } }),
   detail: (id: string) => $fetch<BoardDetail>(at(id)),
-  /** Un board demandé : sa session d'auteur démarre dans le dépôt de l'instance et écrit son fichier. */
+  /** A board asked for: its author session starts in the instance's repository and writes its file. */
   create: (body: Schemas["NewBoard"]) => $fetch<BoardTold>("/api/boards", { method: "POST", body }),
-  /** La définition entière remplacée : vérifiée, écrite dans son fichier et adoptée ; une erreur ne change rien. */
+  /** The whole definition replaced: checked, written to its file and adopted; a mistake changes nothing. */
   edit: (id: string, text: string) => $fetch<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
-  /** Un message au master du board, démarré au premier. */
+  /** A message to the board's master, started by the first. */
   tell: (id: string, text: string) => $fetch<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text } }),
-  /** Les cartes du board dans ses colonnes, chacune avec les états où elle peut aller. */
+  /** The board's cards in its columns, each with the states it may go to. */
   cards: (id: string) => $fetch<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
-  /** Une carte posée sur le board : elle naît dans son premier état. */
+  /** A card put on the board: it is born in its first state. */
   addCard: (id: string, title: string) => $fetch<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title, board: id } }),
-  /** Une carte va dans l'état `to`, si son board l'admet ; sinon la passerelle dit pourquoi (422). */
+  /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
   move: (card: number, to: string) => $fetch<Schemas["CardView"]>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
 });
