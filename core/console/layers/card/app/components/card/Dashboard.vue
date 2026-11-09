@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // A card's page under its header: what is asked; its course on its board (a state put forward filters its journal); how long it has
-// taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its journal) and the
-// open one (a type's versions, or its questionnaire, or the journal); and, held at its foot, the decisions it awaits. The page reads
-// and acts; this draws and asks.
-import type { CardAnswer, CardChoice, CardDetail, CardJournalWho, CardLine } from "../../utils/cards";
+// taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its journal and its
+// timeline) and the open one (a type's versions, or its questionnaire, or the journal, or the journal told as time); and, held at its
+// foot, the decisions it awaits. The page reads and acts; this draws and asks.
+import type { CardAnswer, CardChoice, CardDetail, CardJournalWho, CardLine, CardTimelineView } from "../../utils/cards";
 
 const props = defineProps<{
-  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>;
+  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string;
 }>();
@@ -37,6 +37,14 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </header>
           <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
           <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" />
+        </template>
+        <template v-else-if="tab === CARD_TIMELINE_TAB">
+          <header class="card-panel__head">
+            <h2>Chronologie</h2>
+            <small>Le journal de la carte raconté dans le temps, état par état.</small>
+          </header>
+          <CardTimeline v-if="timeline" :timeline="timeline" />
+          <BaseEmpty v-else>La chronologie se lit…</BaseEmpty>
         </template>
         <template v-else>
           <header class="card-panel__head">

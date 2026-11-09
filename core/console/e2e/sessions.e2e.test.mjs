@@ -1183,6 +1183,15 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.selectOption("[data-test=card-move]", "delivered");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
+  // Its journal told as time (its own tab): a phase per state it went through, the Director's wait among what happened, the friction named.
+  await page.click("[data-test=card-tab-timeline]");
+  await page.locator("[data-test=card-timeline-summary]").waitFor();
+  assert.deepEqual(await page.locator("[data-test=card-phase] .timeline__head b").allInnerTexts(), ["En revue", "Livrée"]);
+  await page.locator("[data-test=card-row][data-kind=wait]", { hasText: "Attente du Directeur : Validation" }).first().waitFor();   // the Director was waited for
+  await page.locator("[data-test=card-row]", { hasText: "director a décidé : Validation : Corriger" }).waitFor();
+  assert.match(await page.locator("[data-test=card-friction]").innerText(), /1 décision pas verte/);   // « Corriger » is not green
+  assert.equal(await page.locator("[data-test=card-timeline-wait_s] b").count(), 1);   // the three parts, each with its length
+
   // A questionnaire: its tab, under its category, draws its questions; the Director answers one, and the answer is written.
   const questions = join(tmp, "questions.toml");
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");

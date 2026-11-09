@@ -1,6 +1,8 @@
 // A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, else the one it opens on), the state put forward
-// on its course (its journal then shows what was written while the card was there), its journal, and the texts of the open tab's
-// deposits. Both card pages orchestrate through here; the dashboard draws.
+// on its course (its journal then shows what was written while the card was there), its journal, the texts of the open tab's
+// deposits, and its timeline (its journal told as time), which only its tab reads: it asks for the card's sessions' runs, so it is read
+// when that tab opens, again when a line is written or a session's run starts or ends, and every 10 s while the card goes on.
+// Both card pages orchestrate through here; the dashboard draws.
 export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
@@ -18,7 +20,15 @@ export function useCardPage(id: Ref<string>) {
   };
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
   const texts = useCardTexts(() => id.value, () => shelf.value?.versions.flatMap((v) => v.deposits) ?? []);
+  const api = useCardsApi();
+  const timing = computed(() => tab.value === CARD_TIMELINE_TAB);
+  const timed = usePolledRead(() => `card-timeline-${id.value}:${timing.value}`, () => (timing.value ? api.timeline(id.value) : Promise.resolve(null)), {
+    watch: [id, timing], ms: 10_000, when: () => timing.value && !!data.value && !data.value.card.archived_at,
+  });
+  const timeline = computed(() => timed.data.value ?? null);
+  const changes = computed(() => (data.value ? `${data.value.journal.length}|${data.value.sessions.map((s) => `${s.id}:${s.runs}:${s.status}`).join(",")}` : ""));
+  watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([card.ready, journal.ready]).then(() => undefined);
-  return { ...card, ready, journal, tab, setTab, focus, setFocus, texts };
+  const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
+  return { ...card, ready, journal, tab, setTab, focus, setFocus, texts, timeline };
 }
