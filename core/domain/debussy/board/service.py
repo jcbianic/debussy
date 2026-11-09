@@ -11,6 +11,7 @@
                             a verb of its own, read when it is shown rather than on every tick
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
+  ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
   set_capacity(key, req, caller)  how many of its cards may work at once, kept by the ledger (0: no limit); capacity(key) reads it
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
@@ -66,6 +67,7 @@ from debussy.board.views import (
     IssueListing,
     IssueView,
     NewBoard,
+    NewType,
     Pending,
     SetCapacity,
     Synced,
@@ -196,6 +198,16 @@ class Boards:
             brief=brief,
         )
         return self._agents.tell(AgentTell(name=f"master-{b.id}", text=why + text, birth=birth), caller)
+
+    def ask_type(self, key: str, req: NewType, caller: Caller = DIRECTOR) -> Told:
+        """A card type asked of the board: its master is told to write it in the board's file, with the Director if need be (ADR 0030);
+        the type exists once the pass adopts the file. Refused when the board declares it already."""
+        type = d.checked_state(req.id)
+        with self._lock:
+            b = self._need(key)
+        if not _problem(b.definition) and _parsed(b.definition).cards.type(type) is not None:
+            raise refused("EXISTS", f"le board {b.id} a déjà un type de carte {type}")
+        return self.tell(b.id, d.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
 
     def designate(self, key: str, path: str, caller: Caller = DIRECTOR) -> CloneView:
         """The board's clone at `path`, an absolute path of this machine ("": none, Debussy's in the instance's runtime)."""

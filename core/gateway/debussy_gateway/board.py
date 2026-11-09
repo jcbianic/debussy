@@ -11,6 +11,7 @@ GET    /boards/{id}/file             its file beside its active definition (same
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one
 PUT    /boards/{id}/capacity        {value}  how many of its cards may work at once (0: no limit; 0 to 99, else 422), the ledger's
+POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
 PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?}  one of its issue groups set (kept by the ledger)
@@ -37,6 +38,7 @@ from debussy.board import (
     GroupIssues,
     IssueGroups,
     NewBoard,
+    NewType,
     SetCapacity,
 )
 from debussy.build import Debussy
@@ -78,6 +80,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/{id}/capacity", response_model=CapacityView)
     def set_capacity(id: str, body: SetCapacity) -> CapacityView:
         return bricks().boards.set_capacity(id, body, DIRECTOR)
+
+    @r.post("/{id}/types", response_model=Told)
+    def ask_type(id: str, body: NewType) -> Told:
+        return bricks().boards.ask_type(id, body, DIRECTOR)
 
     @r.put("/{id}/clone", response_model=CloneView)
     def designate_clone(id: str, body: Designate) -> CloneView:

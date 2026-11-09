@@ -18,6 +18,8 @@
     debussy board edit --id ID --file F [--json]
         the board's definition becomes F's text: checked whole, written to its file and adopted; a mistake is refused (exit 2) with
         its place, and nothing changes
+    debussy board type --id ID --type T [--label L] [--brief B | --brief-file F] [--json]
+        a card type asked of the board: its master is told to write it in the board's file, which the pass then adopts
     debussy board tell --id ID (--prompt-file F | TEXT…)
         say TEXT to the board's master, the agent the board owns (`board:<id>`, role board-master); the first message makes it born
     debussy board designate --id ID [--path PATH] [--json]
@@ -57,6 +59,7 @@ from debussy.board import (
     GroupIssues,
     IssueGroups,
     NewBoard,
+    NewType,
     SetCapacity,
     StateView,
 )
@@ -81,7 +84,7 @@ def state_line(s: StateView) -> str:
     if s.when:
         line += f"  if {s.when}"
     if s.end:
-        line += "  (end)"
+        line += f"  (end: {s.end})"
     return line
 
 
@@ -98,6 +101,8 @@ def board_text(b: BoardView) -> str:
         lines += [f"column {c.id} « {c.label} »: {', '.join(c.states)}" for c in b.columns]
     for t in b.types:
         lines += type_lines(t)
+    if not b.types:
+        lines.append("no card type yet: the board takes no card (debussy board type asks its master for one)")
     if b.activity.first != AWAITS or b.activity.late:
         late = f", late after {b.activity.late} min awaiting the Director" if b.activity.late else ""
         lines.append(f"activity: {b.activity.first} first{late}")
@@ -114,7 +119,8 @@ def groups_text(x: IssueGroups) -> str:
 
 def type_lines(t: CardTypeView) -> list[str]:
     """A card type: what a card of it carries (artifacts, decisions, journal kinds) and its orchestrator, a line each."""
-    lines = [f"type {t.id} « {t.label} »"]
+    own = "".join(f"; {s} ← {', '.join(w) or 'nowhere'}" for s, w in t.sources.items())
+    lines = [f"type {t.id} « {t.label} »: {' → '.join(t.states)}{own}"]
     if t.artifacts:
         lines.append("  artifacts: " + ", ".join(a.id for a in t.artifacts))
     for x in t.decisions:
@@ -224,6 +230,23 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
         raise invalid("FILE", "give --file")
     debussy = wiring.debussy()
     output(debussy.boards.edit(_needed(id), read_text(file), caller_of(debussy)), as_json, lambda b: f"edited {b.id} « {b.name} »")
+
+
+@app.command("type")
+@guarded
+def type_(
+    id: Id = "",
+    type: Annotated[str, typer.Option("--type", help="The card type: its id, a word.")] = "",
+    label: Annotated[str, typer.Option(help="Its label (default: its id).")] = "",
+    brief: Annotated[str, typer.Option(help="What the type is for: its path, when to choose it…")] = "",
+    brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Ask the board for a card type: its master writes it in the board's file."""
+    req = NewType.model_validate({"id": type, "label": label, "brief": read_text(brief_file) if brief_file else brief})
+    debussy = wiring.debussy()
+    told = debussy.boards.ask_type(_needed(id), req, caller_of(debussy))
+    output(told, as_json, lambda t: f"type {req.id.strip()}: {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
 
 
 @app.command()

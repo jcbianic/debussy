@@ -40,7 +40,7 @@ when = { decision = "framing" }
 
 [[states]]
 id = "done"
-end = true
+end = "success"
 """
 
 

@@ -188,6 +188,8 @@ from = ["todo"]
 [[states]]
 id = "done"
 from = ["doing"]
+[[types]]
+id = "card"
 """,
     )
     c = str(card(world, board="flux").id)
@@ -208,7 +210,7 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
         "flux",
         '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n'
         '[[states]]\nid = "done"\nfrom = ["doing"]\n[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing"]\n'
-        '[[columns]]\nid = "end"\nlabel = "Fin"\nstates = ["done"]\n',
+        '[[columns]]\nid = "end"\nlabel = "Fin"\nstates = ["done"]\n[[types]]\nid = "card"\n',
     )
     a, b = card(world, "A", board="flux"), card(world, "B", board="flux")
     world.cards.set_state(str(b.id), "doing")
@@ -233,7 +235,7 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
     world.define(
         "flux",
         '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "review"\nfrom = ["todo"]\n'
-        '[[states]]\nid = "done"\nfrom = ["review"]\n',
+        '[[states]]\nid = "done"\nfrom = ["review"]\n[[types]]\nid = "card"\n',
     )
     on = world.cards.on_board("flux")
     assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo", "review", "done"], []))] and a.id in [

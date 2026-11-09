@@ -1,7 +1,10 @@
 """The Board brick over HTTP: each route calls `Boards` as the Director and serves its view; refusals become 404, 422, 409. A card moves
 on its board through `/cards`."""
 
-FLOW = '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
+FLOW = (
+    '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
+    '[[types]]\nid = "card"\n'
+)
 
 
 def test_a_board_asked_for_starts_its_author_session_and_is_listed_as_pending(client, world):
@@ -87,11 +90,11 @@ def test_a_boards_issue_groups_are_set_and_removed(client, world):
 
 
 def test_a_boards_capacity_is_set_read_with_who_waits_and_previewed_before_it_changes(client, world):
-    world.define("b", FLOW + '[[types]]\nid = "w"\n[types.orchestrator]\ninstructions = "go"\n')
+    world.define("b", FLOW + '[types.orchestrator]\ninstructions = "go"\n')
     assert client.put("/boards/b/capacity", json={"value": 1}).json() == {"board": "b", "capacity": 1}
     assert client.get("/boards/b").json()["board"]["capacity"] == 1
     for title in ("un", "deux", "trois"):
-        client.post("/cards", json={"title": title, "board": "b"})
+        r = client.post("/cards", json={"title": title, "board": "b"})
     on = client.get("/cards/board/b").json()
     assert on["turns"] == {"capacity": 1, "active": [1], "queue": [2, 3]}
     queued = [p for col in on["columns"] for s in col["states"] for p in s["cards"] if p["activity"]["word"] == "queued"]
@@ -103,3 +106,14 @@ def test_a_boards_capacity_is_set_read_with_who_waits_and_previewed_before_it_ch
     assert client.put("/boards/zz/capacity", json={"value": 2}).status_code == 404
     assert client.get("/cards/board/b/preview", params={"value": 100}).status_code == 422
     assert client.get("/cards/board/zz/preview", params={"value": 2}).status_code == 404
+
+
+def test_a_card_type_is_asked_of_the_boards_master(client, world):
+    world.define("flux", FLOW)
+    board = client.get("/boards/flux").json()["board"]
+    assert [(t["id"], t["states"], t["birth"]) for t in board["types"]] == [("card", ["todo", "doing", "done"], "todo")]
+    told = client.post("/boards/flux/types", json={"id": "analyse", "label": "Analyse", "brief": "Une question."})
+    assert told.status_code == 200 and told.json()["name"] == "master-flux"
+    exists = client.post("/boards/flux/types", json={"id": "card"})
+    assert exists.status_code == 409 and exists.json()["code"] == "EXISTS"
+    assert client.post("/boards/flux/types", json={"id": ""}).status_code == 422
