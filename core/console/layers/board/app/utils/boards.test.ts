@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import type { BoardPlaced, BoardState, BoardView } from "./boards.ts";
 import { boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
-const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources });
+const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "" });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  artifacts: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true,
+  artifacts: [], decisions: [], orchestrator: null, master: { model: "", instructions: "" }, repository: "acme/p", product: true,
 };
 
 test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
