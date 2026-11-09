@@ -120,8 +120,8 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   aside). A new brick that would pass it enters as a skeleton in its four places (the architecture test asks for them all at once),
   then grows in stacked pull requests, each a vertical slice through the places it touches. A stack is one branch per slice, each cut
   from the one below and named after the first with the slice's suffix (`<branch>`, `<branch>-board`, `<branch>-card`…); each pull
-  request targets the branch below it, the first one `v5`, and they are squash-merged in order, each next one rebased onto `v5` and
-  retargeted to it. (No guard: the review holds it.)
+  request targets the branch below it, the first one `v5`, and they are squash-merged in order, each next one brought up to `v5` by
+  merging it (no force push) and retargeted to it. (No guard: the review holds it.)
 - **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
   what it is for, or the rule it holds, in a line or two. The code says how. (No guard: the review holds it.)
 
