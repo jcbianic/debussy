@@ -40,6 +40,9 @@ whose grammar is this module's:
     [[types.artifacts]]                 # optional: the types of artifact a card of this type may carry (files deposited on it)
     id = "diff"
     label = "Le changement"
+    group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
+    form = "file"                       # optional: file (shown as it is, the default) or questionnaire (a TOML of [[questions]],
+                                        # each answered by the Director: see the Card brick)
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -52,7 +55,7 @@ whose grammar is this module's:
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
-    id = "question"                     # a word, none of the core's (created, state, archived, unarchived, artifact, decision)
+    id = "question"                     # a word, none of the core's (created, state, archived, unarchived, artifact, decision, reply, progress)
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 
@@ -98,9 +101,20 @@ AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in t
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
-CORE_KINDS = ("created", "state", "archived", "unarchived", "artifact", "decision", "progress")  # the kinds the Card brick writes itself
+CORE_KINDS = (
+    "created",
+    "state",
+    "archived",
+    "unarchived",
+    "artifact",
+    "decision",
+    "reply",
+    "progress",
+)  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
+
+FORMS = ("file", "questionnaire")  # an artifact type's `form`
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
 # skin of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
@@ -171,6 +185,8 @@ class Column:
 class ArtifactType:
     id: str
     label: str
+    group: str = ""  # the category the console files it under, with the others of the same group; empty: none
+    form: str = "file"  # FORMS: a file shown as it is, or a questionnaire the Director answers question by question
 
 
 @dataclass(frozen=True)
@@ -477,7 +493,7 @@ end = true  # un état de fin : une carte qui y est a fini
 # Le master du board : une session que le board possède, qui veille sur lui tout entier.
 [master]
 instructions = \"\"\"
-Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board <id>`), où elles en sont et ce qui bloque,
+Tu es le master de ce board. Tu regardes ses cartes, où elles en sont et ce qui bloque,
 et tu en rends compte au Directeur en quelques lignes.
 \"\"\"
 """
@@ -653,9 +669,13 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label"})
+        self.keys(a, at, {"id", "label", "group", "form"})
         id = self.word(a.get("id"), f"{at}.id")
-        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"))
+        group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
+        form = a.get("form", "file")
+        if form not in FORMS:
+            raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
+        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form)
 
     def master(self, value: Any) -> Master:
         m = self.table(value, "master")
@@ -739,16 +759,23 @@ ORCHESTRATION = (
 )
 
 
-def brief(id: str, d: Definition) -> str:
-    """What a board's master is told first: its instructions, the board in a few lines, and how it reads and moves the cards."""
+QUESTIONNAIRE = (
+    "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
+    ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
+    " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
+)
+
+
+def brief(id: str, d: Definition, cards: str = "") -> str:
+    """What a board's master is told first: its instructions, the board in a few lines, how it reads and moves the cards (`cards`, in
+    the Card brick's words: the board names no card command), and how it reads the board."""
     return "\n".join(
         [
             d.master.instructions or INSTRUCTIONS,
             "",
             *_described(id, d),
             "",
-            f"Ses cartes : `debussy card list --board {id}` ; une carte, et où elle peut aller : `debussy card show --id N` ; la déplacer : "
-            "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas).",
+            *([cards] if cards else []),
             f"Le board lui-même : `debussy board show --id {id}`.",
         ]
     )
@@ -781,10 +808,14 @@ def _described(id: str, d: Definition) -> list[str]:
 
 
 def _typed(t: CardType) -> list[str]:
-    """A card type for a session: its artifacts, its decisions and their options, its journal's kinds and who writes them."""
+    """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions and their options, its
+    journal's kinds and who writes them."""
     lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
     if t.artifacts:
-        lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :", *(f"- `{a.id}` {a.label}" for a in t.artifacts)]
+        lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :"]
+        lines += [f"- `{a.id}` {a.label}" + (" (un questionnaire)" if a.form == "questionnaire" else "") for a in t.artifacts]
+        if any(a.form == "questionnaire" for a in t.artifacts):
+            lines += [QUESTIONNAIRE]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:
@@ -795,7 +826,7 @@ def _typed(t: CardType) -> list[str]:
             )
             lines.append(f"- `{x.id}` {x.label}" + (f", sur {on}" if on else "") + f", prise par {who} : {options}")
     if t.journal:
-        lines += ["", "Ce que son journal prend (`debussy card write`) :"]
+        lines += ["", "Ce que son journal prend :"]
         for k in t.journal:
             who = {DIRECTOR_ONLY: "le Directeur seul", SESSION_ONLY: "une session seule"}.get(k.by, "le Directeur ou une session")
             lines.append(f"- `{k.id}` {k.label}, écrit par {who}")

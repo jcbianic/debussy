@@ -433,7 +433,7 @@ class SessionStore:
     def log(self, e: Event) -> None:
         self._db.execute(*_insert("events", _row(e)))
 
-    def events(self, session: str, limit: int = 50) -> list[Event]:
-        """The latest `limit` lines of a session's trail, oldest first."""
-        rows = self._db.execute("SELECT * FROM events WHERE session_id=? ORDER BY id DESC LIMIT ?", (session, limit)).fetchall()
-        return [_load(Event, r) for r in reversed(rows)]
+    def events(self, session: str, limit: int = 0) -> list[Event]:
+        """A session's trail, newest first; the latest `limit` lines (0: all)."""
+        sql = "SELECT * FROM events WHERE session_id=? ORDER BY id DESC" + (" LIMIT ?" if limit else "")
+        return [_load(Event, r) for r in self._db.execute(sql, (session, limit) if limit else (session,)).fetchall()]

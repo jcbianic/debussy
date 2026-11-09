@@ -6,6 +6,7 @@ import pytest
 
 from debussy.board import AUTHOR_ROLE, MASTER_ROLE, BoardFiles, BoardLimits, Boards, Facts, MoveView, NewBoard, Synced, wire
 from debussy.board.model import starter
+from debussy.card import commands_on_board
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
 from debussy.kernel.settings import Settings
@@ -299,6 +300,7 @@ def test_the_first_message_to_the_master_starts_it_owned_by_the_board_and_briefe
     assert (s.session.owner, s.session.role, s.session.model, s.session.title) == ("board:b", MASTER_ROLE, "opus", "Master du board Deux")
     prompt = s.messages[0].body
     assert prompt.startswith("Veille.") and "## Le board « Deux » (`b`)" in prompt and prompt.endswith("---\n\nOù en est-on ?")
+    assert commands_on_board("b") in prompt  # its cards, in the Card brick's words, handed to the board by the composition root
     d = world.boards.get("b")
     assert d.master is not None and d.master.name == "master-b" and [x.name for x in d.sessions] == ["master-b"]
 
@@ -318,6 +320,12 @@ def test_the_next_messages_go_to_the_same_master_even_archived(world):
     assert told.name == "master-b" and told.outcome in ("queued", "resumed")
     assert [m.body for m in world.sessions.get("master-b").messages][-1] == "deux"
     assert world.sessions.list(owner="board:b", archived=None).total == 1
+
+
+def test_a_blank_message_to_the_master_is_refused_even_when_the_board_adds_its_own_words(world):
+    assert kind_of(lambda: world.boards.tell("b", "")) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: world.boards.tell("b", "  \n ")) == (Kind.INVALID, "TEXT")
+    assert world.sessions.list(owner="board:b", archived=None).total == 0
 
 
 def test_a_master_is_told_only_for_a_board(world):
@@ -486,7 +494,9 @@ def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world
 
 def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
-    boards = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r", instance=inst), world.sessions)
+    boards = wire(
+        open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r", instance=inst), world.sessions, cards=commands_on_board
+    )
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
     assert boards.sync().registered == ["b"] and boards.file("b").path == str(tmp_path / "boards" / "b.toml")
@@ -498,7 +508,7 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
 
 
 def test_wire_without_an_instance_has_no_folder(world, tmp_path):
-    bare = wire(open_ledger(":memory:"), Settings(home=tmp_path, runtime=tmp_path / "runtime"), world.sessions)
+    bare = wire(open_ledger(":memory:"), Settings(home=tmp_path, runtime=tmp_path / "runtime"), world.sessions, cards=commands_on_board)
     assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
 

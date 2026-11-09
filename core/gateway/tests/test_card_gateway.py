@@ -1,94 +1,4 @@
-"""The Card brick over HTTP: each route calls `Cards`; refusals become 404, 422, 409."""
-
-from fastapi.testclient import TestClient
-
-from debussy.session import Start, Tell
-from debussy_gateway.app import create_app
-
-
-def client(world):
-    return TestClient(create_app(world.debussy, sweep_every=0))
-
-
-def test_create_list_detail_state_archive(world):
-    c = client(world)
-    world.add_board("self", "todo", "draft")
-    r = c.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})
-    assert r.status_code == 201 and r.json()["id"] == 1 and r.json()["state"] == "todo"
-    listing = c.get("/cards").json()
-    assert listing["total"] == 1 and listing["cards"][0]["title"] == "Le tableau"
-    assert c.post("/cards/1/state", json={"to": "draft"}).json()["state"] == "draft"
-    d = c.get("/cards/1").json()
-    assert d["card"]["brief"] == "Une page." and [e["kind"] for e in d["journal"]] == ["created", "state", "state"] and d["sessions"] == []
-    assert c.post("/cards/1/state", json={"to": "ailleurs"}).status_code == 422  # not a state of its board
-    archived = c.post("/cards/1/archive", json={"reason": "en double"}).json()
-    assert archived["id"] == 1 and archived["archived_at"]
-    assert c.get("/cards").json()["cards"] == [] and c.get("/cards", params={"all": True}).json()["total"] == 1
-    d = c.get("/cards/1").json()
-    assert d["card"]["archived_at"] == archived["archived_at"] and d["journal"][-1] | {"at": ""} == {
-        "id": 4,
-        "at": "",
-        "actor": "director",
-        "actor_name": "director",
-        "kind": "archived",
-        "label": "",
-        "text": "en double",
-    }
-    assert c.post("/cards/1/state", json={"to": "todo"}).status_code == 409  # an archived card no longer moves
-    assert c.post("/cards/1/archive").status_code == 200  # no reason needed, and once is enough
-
-
-def test_unarchive_brings_a_card_back_and_the_archived_ones_are_listed_alone(world):
-    c = client(world)
-    for title in ("Gardée", "Rangée"):
-        c.post("/cards", json={"title": title})
-    c.post("/cards/2/archive")
-    assert [x["title"] for x in c.get("/cards", params={"archived": True}).json()["cards"]] == ["Rangée"]
-    assert c.get("/cards", params={"archived": True, "all": True}).json()["total"] == 2  # all: every card, whatever `archived`
-    back = c.post("/cards/2/unarchive", json={"reason": "pas en double"}).json()
-    assert back["id"] == 2 and back["archived_at"] is None
-    assert c.get("/cards/2").json()["journal"][-1] | {"at": ""} == {
-        "id": 4,
-        "at": "",
-        "actor": "director",
-        "actor_name": "director",
-        "kind": "unarchived",
-        "label": "",
-        "text": "pas en double",
-    }
-    assert c.get("/cards").json()["total"] == 2 and c.get("/cards", params={"archived": True}).json()["total"] == 0
-    assert c.post("/cards/2/unarchive").status_code == 200  # no reason needed, and a card not archived stays as it is
-    assert c.post("/cards/7/unarchive").status_code == 404
-
-
-def test_the_list_narrows_and_pages(world):
-    c = client(world)
-    world.add_board("self", "todo")
-    world.add_board("garden", "todo")
-    for title, board in (("Un", "self"), ("Deux", "garden"), ("Trois", "self")):
-        c.post("/cards", json={"title": title, "board": board})
-    page = c.get("/cards", params={"board": "self", "limit": 1}).json()
-    assert [x["title"] for x in page["cards"]] == ["Trois"] and page["total"] == 2
-    assert [x["title"] for x in c.get("/cards", params={"q": "deu"}).json()["cards"]] == ["Deux"]
-    assert c.get("/cards", params={"limit": 500}).status_code == 422
-
-
-def test_a_card_shows_its_sessions(world):
-    c = client(world)
-    c.post("/cards", json={"title": "T"})
-    world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1")))
-    assert [s["name"] for s in c.get("/cards/1").json()["sessions"]] == ["orch"]
-
-
-def test_errors_map_to_http(world):
-    c = client(world)
-    assert c.get("/cards/7").status_code == 404
-    assert c.get("/cards/abc").status_code == 404
-    assert c.post("/cards", json={"title": ""}).status_code == 422
-    assert c.post("/cards", json={"title": "T", "state": "deux mots"}).status_code == 422
-    assert c.post("/cards/1/state", json={"to": "x"}).status_code == 404
-    assert c.post("/cards/7/archive").status_code == 404
-
+"""The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
 AUTO = """
 [board]
@@ -118,66 +28,102 @@ by = "session"
 id = "answer"
 label = "Réponse"
 by = "director"
-[[types]]
-id = "fix"
-label = "Correction"
 """
 
+QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
 
-def test_a_card_shows_its_artifacts_and_what_it_awaits_and_the_director_decides(world, tmp_path):
-    c = client(world)
+
+def test_a_card_is_created_moved_archived_and_unarchived_as_the_director(client, world):
+    world.add_board("self", "todo", "draft")
+    r = client.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})
+    assert r.status_code == 201 and (r.json()["id"], r.json()["state"]) == (1, "todo")
+    assert client.post("/cards/1/state", json={"to": "draft"}).json()["state"] == "draft"
+    archived = client.post("/cards/1/archive", json={"reason": "en double"}).json()
+    assert archived["id"] == 1 and archived["archived_at"]
+    back = client.post("/cards/1/unarchive", json={"reason": "pas en double"}).json()
+    assert back["id"] == 1 and back["archived_at"] is None
+    assert client.post("/cards/1/archive").status_code == 200  # a reason is optional
+    assert {line["actor"] for line in client.get("/cards/1").json()["journal"]} == {"director"}
+
+
+def test_the_listing_passes_its_filters_and_the_archive_flags_to_the_brick(client, world):
+    world.add_board("self", "todo")
+    world.add_board("garden", "todo")
+    for title, board in (("Un", "self"), ("Deux", "garden"), ("Trois", "self")):
+        client.post("/cards", json={"title": title, "board": board})
+    client.post("/cards/3/archive")
+    titles = lambda **params: [x["title"] for x in client.get("/cards", params=params).json()["cards"]]  # noqa: E731
+    assert titles() == ["Deux", "Un"] and titles(archived=True) == ["Trois"] and sorted(titles(all=True)) == ["Deux", "Trois", "Un"]
+    assert titles(board="self") == ["Un"] and titles(q="deu") == ["Deux"] and titles(state="todo", limit=1, offset=1) == ["Un"]
+    assert client.get("/cards", params={"limit": 200}).status_code == 200
+    assert client.get("/cards", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
+
+
+def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client, world):
     world.define("auto", AUTO)
-    c.post("/cards", json={"title": "T", "board": "auto"})
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    d = client.get("/cards/1").json()
+    assert {"card", "journal", "sessions", "orchestrator", "awaited", "groups", "course", "activity", "moves"} <= set(d)
+    assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["lanes"][0]["cards"]] == [1]
+
+
+def test_a_journal_is_read_at_a_scope(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    client.post("/cards/1/state", json={"to": "draft"})
+    scoped = client.get("/cards/journal", params={"board": "self", "state": "draft", "card": "1", "limit": 5}).json()
+    assert [x["kind"] for x in scoped["lines"]] == ["state"]
+    assert client.get("/cards/journal", params={"limit": 0}).status_code == 422
+    assert client.get("/cards/journal", params={"card": "9"}).status_code == 404
+    assert client.get("/cards/1").status_code == 200  # /journal is no card
+
+
+def test_the_orchestrator_the_journal_and_the_relaunch_are_told_as_the_director(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.post("/cards/1/orchestrator", json={"text": "Merci."}).json()["name"] == "card-1"
+    written = client.post("/cards/1/journal", json={"kind": "answer", "text": "Une seule."}).json()
+    assert (written["entry"]["kind"], written["entry"]["actor"]) == ("answer", "director")
+    assert client.post("/cards/1/relaunch").json()["name"] == "card-1"
+    assert {m.sender for m in world.sessions.get("card-1").messages} == {"director"}
+
+
+def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_path):
+    world.define("auto", AUTO + '[[types.artifacts]]\nid = "questions"\nform = "questionnaire"\n')
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    q = tmp_path / "q.toml"
+    q.write_text(QUESTIONS)
+    deposit, questions = world.cards.deposit("1", "demo", f), world.cards.deposit("1", "questions", q)
+    decided = client.post("/cards/1/decisions", json={"decision": "validation", "option": "ok"}).json()
+    assert decided["taken"]["actor"] == "director" and decided["taken"]["green"] is True
+    answered = client.post("/cards/1/answers", json={"artifact": questions.id, "question": "tri", "option": "c"})
+    assert answered.status_code == 200 and answered.json()["text"] == "Quel tri ? : Création"
+    assert deposit.id != questions.id
+
+
+def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(client, world, tmp_path):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
     a = world.cards.deposit("1", "demo", f)
-    d = c.get("/cards/1").json()
-    assert d["orchestrator"]["name"] == "card-1" and [x["id"] for x in d["awaited"]] == ["validation"]
-    assert d["artifacts"][0] | {"at": ""} == {
-        "id": a.id,
-        "type": "demo",
-        "label": "La démo",
-        "name": "demo.gif",
-        "at": "",
-        "actor": "director",
-        "actor_name": "director",
-    }
-    got = c.get(f"/cards/1/artifacts/{a.id}")
+    got = client.get(f"/cards/1/artifacts/{a.id}")
     assert got.status_code == 200 and got.content == b"GIF89a" and got.headers["content-type"] == "image/gif"
     assert got.headers["content-disposition"].startswith("inline")
-    assert c.get("/cards/1/artifacts/99").status_code == 404
-    assert c.post("/cards/1/decisions", json={"decision": "validation", "option": "fix"}).status_code == 422  # a note is asked for
-    decided = c.post("/cards/1/decisions", json={"decision": "validation", "option": "fix", "note": "Trop lent."}).json()
-    assert decided["taken"]["text"] == "Validation : Corriger" and decided["told"] == "queued"
-    assert c.post("/cards/1/decisions", json={"decision": "validation", "option": "ok"}).json()["taken"]["green"] is True
-    assert c.post("/cards/1/state", json={"to": "delivered"}).json()["state"] == "delivered"
-    assert c.post("/cards/1/orchestrator", json={"text": "Merci."}).json()["name"] == "card-1"
-    assert c.post("/cards/1/orchestrator", json={"text": ""}).status_code == 422
-    assert c.post("/cards/1/relaunch").json()["name"] == "card-1"
-    assert world.sessions.get("card-1").messages[-1].body.startswith("Où en est ta carte 1")
-    assert c.post("/cards/9/relaunch").status_code == 404
+    assert client.get("/cards/1/artifacts/99").status_code == 404
 
 
-def test_a_card_of_a_type_and_the_director_writes_to_its_journal(world):
-    c = client(world)
-    world.define("auto", AUTO)
-    assert c.post("/cards", json={"title": "Un bug", "board": "auto", "type": "fix"}).json()["type"] == "fix"
-    assert c.post("/cards", json={"title": "T", "board": "auto", "type": "bug"}).status_code == 422
-    idea = c.post("/cards", json={"title": "Une idée", "board": "auto"}).json()
-    d = c.get(f"/cards/{idea['id']}").json()
-    assert d["type"]["id"] == "work" and [k["id"] for k in d["writable"]] == ["answer"]
-    written = c.post(f"/cards/{idea['id']}/journal", json={"kind": "answer", "text": "Une seule."}).json()
-    assert (written["entry"]["kind"], written["entry"]["label"], written["told"]) == ("answer", "Réponse", "queued")
-    assert c.post(f"/cards/{idea['id']}/journal", json={"kind": "question", "text": "x"}).status_code == 409
-    assert c.post(f"/cards/{idea['id']}/journal", json={"kind": "answer", "text": ""}).status_code == 422
-
-
-def test_a_board_shows_what_each_of_its_cards_is_doing(world):
-    c = client(world)
-    world.define("auto", AUTO)
-    c.post("/cards", json={"title": "T", "board": "auto"})
-    world.cards.progress("1", "Je commence.")
-    [placed] = c.get("/cards/board/auto").json()["columns"][0]["lanes"][0]["cards"]
-    a = placed["activity"]
-    assert (a["word"], a["orchestrator_name"], a["active"], a["progress"], a["late"]) == ("running", "card-1", 1, "Je commence.", False)
-    assert c.get("/cards/1").json()["activity"]["word"] == "running"
+def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "T", "board": "self"})
+    assert client.get("/cards/7").status_code == 404 and client.get("/cards/abc").status_code == 404  # not found
+    assert client.post("/cards/7/archive").status_code == 404 and client.post("/cards/9/relaunch").status_code == 404
+    assert client.post("/cards/1/answers", json={"artifact": 99, "question": "q", "option": "a"}).status_code == 404
+    assert client.post("/cards", json={"title": ""}).status_code == 422
+    assert client.post("/cards/1/state", json={"to": "ailleurs"}).status_code == 422
+    assert client.post("/cards/1/orchestrator", json={"text": " "}).json()["code"] == "TEXT"
+    client.post("/cards/1/archive")
+    refused = client.post("/cards/1/state", json={"to": "draft"})
+    assert refused.status_code == 409 and refused.json()["detail"]

@@ -446,7 +446,7 @@ def test_an_id_is_a_word_for_a_file_and_an_owner():
 
 
 def test_the_master_is_briefed_on_its_board():
-    text = m.brief("livraison", m.parse(FULL))
+    text = m.brief("livraison", m.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
     assert text.startswith("Veille sur la livraison.") and "## Le board « Livraison » (`livraison`)" in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
     assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
@@ -493,6 +493,21 @@ def test_a_card_types_journal_takes_the_kinds_it_declares_from_the_authors_it_al
     with pytest.raises(DomainError) as e:
         m.allow_write(d, Facts(type="fix"), "phase", "session")
     assert e.value.why.endswith(": aucun")
+
+
+def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
+    typed = (
+        '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "questions"\nlabel = "Questions"\ngroup = "Cadrage"\nform = "questionnaire"\n'
+    )
+    d = m.parse(minimal(typed + '[[types.artifacts]]\nid = "diff"\n'))
+    t = d.types[0]
+    assert [(a.id, a.group, a.form) for a in t.artifacts] == [("questions", "Cadrage", "questionnaire"), ("diff", "", "file")]
+    text = m.orchestration("b", d, t)
+    assert "`questions` Questions (un questionnaire)" in text and "[[questions]]" in text
+    plain = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
+    assert "un questionnaire" not in m.orchestration("b", plain, plain.types[0])
+    assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
+    assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
 
 
 # ---- end states and the activity (ADR 0023)

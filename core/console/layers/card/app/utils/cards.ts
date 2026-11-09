@@ -5,7 +5,8 @@
 import type { Schemas } from "~/utils/gateway.gen";
 
 export type CardView = Schemas["CardView"];
-export type EntryView = Schemas["EntryView"];
+/** A line of a card's journal, as a person reads it: its card, the state it was at, who wrote it, its data. */
+export type CardLine = Schemas["JournalLine"];
 /** A session the card owns, as the gateway gives it. */
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
@@ -22,13 +23,62 @@ export type CardDecided = Schemas["Decided"];
 /** A kind of line the card's journal takes, as its type declares it. */
 export type CardJournalKind = Schemas["JournalKindView"];
 /** A line the Director writes to the journal. */
-export type CardLine = { kind: string; text: string };
-export const emptyCardLine = (): CardLine => ({ kind: "", text: "" });
+export type CardWrite = { kind: string; text: string };
+export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
 export type CardChoice = { decision: string; option: string; note: string };
 /** The list of every card, whatever its board: a tab of the Observabilité page. */
 export const CARDS_LIST = "/observability/cards";
 
+/** A decision the card awaits, since when, and the deposits it is taken on. */
+export type CardAwaited = Schemas["AwaitedView"];
+/** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
+export type CardStep = Schemas["CourseStep"];
+/** A category of artifacts (its board's `group`) and its types. */
+export type CardGroup = Schemas["ArtifactGroup"];
+/** A type of artifact on the card: its versions, whether a decision awaits on it, its open questions. */
+export type CardShelf = Schemas["ArtifactsOfType"];
+export type CardVersion = Schemas["VersionView"];
+export type CardQuestion = Schemas["QuestionView"];
+/** What the Director answers to a question of a questionnaire: an option, a note, or both. */
+export type CardAnswer = { artifact: number; question: string; option: string; note: string };
+
+/** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
+export const CARD_JOURNAL_TAB = "journal";
+
+/** A time spent, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
+export function cardDuration(seconds: number): string {
+  if (!(seconds > 0)) return "—";
+  const m = Math.max(1, Math.round(seconds / 60));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ${String(m % 60).padStart(2, "0")}`;
+  return `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ""}`;
+}
+
+/** The seconds since a stamp of the ledger, at `now` (ms); none for a stamp that cannot be read. */
+export const cardAge = (iso: string, now: number) => Math.max(0, (now - Date.parse(iso)) / 1000) || 0;
+
+/** A step of the course, under its label: « 2 passages · 1 j 14 h »; « — » when the card never went. */
+export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
+  if (!s.visits.length) return "—";
+  return `${s.visits.length} passage${s.visits.length > 1 ? "s" : ""} · ${cardDuration(s.seconds)}`;
+}
+
+/** The tab a card's page opens on: the type a decision awaits, else a questionnaire with open questions, else the type deposited
+ *  last, else its journal. */
+export function cardDefaultTab(groups: readonly CardGroup[]): string {
+  const shelves = groups.flatMap((g) => g.types);
+  const last = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((d) => d.id)));
+  const deposited = shelves.filter((s) => s.count > 0).sort((a, b) => last(b) - last(a));
+  return (shelves.find((s) => s.awaited && s.count > 0) ?? shelves.find((s) => s.open > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
+}
+
+/** The tab `?vue=` asks for when the card has it, else its default one. */
+export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
+  const ids = [CARD_JOURNAL_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
+}
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
 export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : CARDS_LIST);
 
@@ -38,16 +88,71 @@ export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${car
 /** A move in the card's menu: its label, and the board's reason when it refuses it. */
 export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} — ${m.refused}` : m.label);
 
-/** A journal line in words. */
-export function cardEntryText(e: EntryView): string {
-  if (e.kind === "created") return `a créé la carte « ${e.text} »`;
-  if (e.kind === "archived") return e.text ? `a archivé la carte : ${e.text}` : "a archivé la carte";
-  if (e.kind === "unarchived") return e.text ? `a désarchivé la carte : ${e.text}` : "a désarchivé la carte";
-  if (e.kind === "artifact") return `a déposé « ${e.text} »`;
-  if (e.kind === "decision") return `a décidé : ${e.text}`;
-  if (e.kind === "progress") return `a dit où en est la carte : ${e.text}`;
-  if (e.label) return `${e.label} : ${e.text}`;   // a kind its card type declares, as it names it
-  return `a passé l'état à ${e.text}`;
+/** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
+export type CardJournalPage = Schemas["JournalPage"];
+/** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
+export type CardJournalWho = "all" | "director";
+/** What a journal is read for: a card (and, put forward, one of its states), a board (and one of its states), or every
+ *  card (nothing). */
+export type CardJournalScope = { card?: number | string; board?: string; state?: string };
+/** The lines a journal shows at first, then adds at each « plus anciennes »; the gateway gives 500 at most. */
+export const CARD_JOURNAL_PAGE = 50;
+export const CARD_JOURNAL_MAX = 500;
+
+/** A journal's read as the gateway takes it: its scope, whose lines, how many of the last ones. */
+export function cardJournalQuery(scope: CardJournalScope, who: CardJournalWho, limit = CARD_JOURNAL_PAGE): Record<string, string | number> {
+  const q: Record<string, string | number> = { limit: Math.min(limit, CARD_JOURNAL_MAX) };
+  if (scope.card !== undefined && scope.card !== "") q.card = String(scope.card);
+  if (scope.board) q.board = scope.board;
+  if (scope.state && (q.card || scope.board)) q.state = scope.state;
+  if (who === "director") q.actor = "director";
+  return q;
+}
+
+/** A line in words, after who wrote it: « a passé la carte à Construction ». */
+export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<CardLine, "state_label" | "label">>): string {
+  if (l.kind === "created") return `a créé la carte « ${l.text} »`;
+  if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
+  if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
+  if (l.kind === "artifact") return `a déposé « ${l.text} »`;
+  if (l.kind === "decision") return `a décidé : ${l.text}`;
+  if (l.kind === "reply") return `a répondu : ${l.text}`;
+  if (l.kind === "progress") return `a dit où en est la carte : ${l.text}`;
+  if (l.kind === "state") return `a passé la carte à ${l.state_label || l.text}`;
+  return `${l.label || l.kind} : ${l.text}`;   // a kind its card type declares, as it names it
+}
+
+const LINE_ICONS: Record<CardLine["kind"], string> = {
+  created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
+  archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
+};
+/** A line's icon, by its kind. */
+export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";
+
+/** A line's hour, as the ledger writes it (UTC): « 14:02 ». */
+export const cardLineHour = (iso: string) => /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? "—";
+
+const DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+/** A day of the ledger (UTC, `2026-11-07`) in words, from `now`: « Aujourd'hui », « Hier », « samedi 7 novembre ». */
+export function cardDayLabel(day: string, now: number): string {
+  const today = new Date(now).toISOString().slice(0, 10);
+  const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
+  if (day === today) return "Aujourd'hui";
+  if (day === yesterday) return "Hier";
+  const t = Date.parse(`${day}T12:00:00Z`);
+  return Number.isNaN(t) ? day : DAY.format(t);
+}
+
+/** A journal's lines (given oldest first) as they are read: by day, the newest day first, the newest line first in it. */
+export function cardJournalDays(lines: readonly CardLine[], now: number): { day: string; label: string; lines: CardLine[] }[] {
+  const days: { day: string; label: string; lines: CardLine[] }[] = [];
+  for (const l of [...lines].reverse()) {
+    const day = l.at.slice(0, 10);
+    const last = days[days.length - 1];
+    if (last && last.day === day) last.lines.push(l);
+    else days.push({ day, label: cardDayLabel(day, now), lines: [l] });
+  }
+  return days;
 }
 
 /** Which cards the list shows: those not archived (the default), or the archived ones. It lives in the URL (`?archived=1`). */
@@ -69,6 +174,9 @@ export const cardsListQuery = (shown: CardsShown): Record<string, string | numbe
 
 /** Where an artifact's file is served (inline). */
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
+
+/** Whether an artifact is shown as text, by its name (its file is read and drawn as it is). */
+export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|markdown|txt|toml|json|ya?ml|patch|diff|log|csv)$/i.test(a.name);
 
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);
