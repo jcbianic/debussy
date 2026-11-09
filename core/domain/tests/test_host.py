@@ -73,6 +73,7 @@ def test_now_reads_the_machine_and_judges_each_measure():
         "disk": (90.0, "warn"),
     }
     assert v.level == "warn"
+    assert (v.mem_used, v.mem_total) == (24 * GIB, 32 * GIB)  # the total minus what is available, once, here
     assert [(m.warn, m.bad) for m in v.measures if m.key == "swap"] == [(80, None)]
 
 

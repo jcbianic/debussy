@@ -7,7 +7,7 @@ import json
 import pytest
 
 from debussy.account import Quota, QuotaSampled, wire
-from debussy.account.model import STALE_S, Sample, history, probe_due, quota_of, seconds
+from debussy.account.model import STALE_S, QuotaWindow, Reading, Sample, history, probe_due, quota_of, seconds
 from debussy.kernel.errors import DomainError
 from debussy.kernel.settings import Settings
 from debussy.session import RateWindowView, Start, Tell
@@ -218,3 +218,41 @@ def test_the_history_s_rules():
         ("2026-11-09T11:00:00Z", 0.4, False),
         ("2026-11-09T11:50:00Z", 0.46, False),
     ]
+
+
+# ------------------------------------------------------------------------------------------------------------------- the level
+
+
+def window(used=0.5, status="allowed", resets_at=""):
+    return QuotaWindow(kind="seven_day", used=used, resets_at=resets_at, status=status)
+
+
+def reading(*windows):
+    return Reading(seen_at="2026-11-09T09:00:00Z", windows=list(windows), source="probe")
+
+
+def levels(*windows, now="2026-11-09T09:30:00Z"):
+    q = quota_of([reading(*windows)], None, "", now)
+    assert q.reading is not None
+    return [w.level for w in q.reading.windows], q.level
+
+
+def test_a_window_is_judged_by_its_share_and_by_claude_code_s_word():
+    assert levels(window(0.74)) == (["ok"], "ok")
+    assert levels(window(0.75)) == (["warn"], "warn")
+    assert levels(window(0.89)) == (["warn"], "warn")
+    assert levels(window(0.9)) == (["bad"], "bad")
+    assert levels(window(0.1, "allowed_warning")) == (["warn"], "warn")
+    assert levels(window(0.1, "rejected")) == (["bad"], "bad")
+
+
+def test_a_window_that_started_again_is_neutral_whatever_it_held():
+    assert levels(window(0.99, "rejected", resets_at="2026-11-09T09:10:00Z")) == (["neutral"], "neutral")
+
+
+def test_the_quota_s_level_is_its_worst_window_s_and_neutral_without_any():
+    assert levels(window(0.2), window(0.8), window(0.3)) == (["ok", "warn", "ok"], "warn")
+    assert levels(window(0.95), window(0.8)) == (["bad", "warn"], "bad")
+    assert levels(window(0.2), window(0.99, resets_at="2026-11-09T09:10:00Z"))[1] == "ok"
+    assert levels() == ([], "neutral")
+    assert quota_of([None], None, "", "2026-11-09T09:30:00Z").level == "neutral"

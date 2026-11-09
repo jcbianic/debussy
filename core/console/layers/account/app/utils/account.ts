@@ -58,21 +58,8 @@ export const quotaLabel = (w: AccountQuotaWindow) => WINDOW_LABELS[w.kind] ?? w.
 /** The share used, « 77 % »; a window that started again since it was read is not known: « — ». */
 export const quotaPct = (w: AccountQuotaWindow) => (w.reset ? "—" : `${Math.round(w.used * 100)} %`);
 
-/** A window's level: refused by Claude Code or at 90 % and over, bad; warned or at 75 % and over, warn; one that started again since,
- * neutral; else ok. */
-export function quotaTone(w: AccountQuotaWindow): Tone {
-  if (w.reset) return "neutral";
-  if (w.status === "rejected" || w.used >= 0.9) return "bad";
-  if (w.status === "allowed_warning" || w.used >= 0.75) return "warn";
-  return "ok";
-}
-
-/** The quota's level: its worst window's (neutral when there is none). */
-export function quotaLevel(q: AccountQuota | null | undefined): Tone {
-  const order: Tone[] = ["bad", "warn", "ok", "neutral"];
-  const tones = (q?.reading?.windows ?? []).map(quotaTone);
-  return order.find((t) => tones.includes(t)) ?? "neutral";
-}
+/** A level of the quota (a window's, or the quota's: the brick judges them) as a tone. */
+export const accountTone = (level: AccountQuota["level"]): Tone => level;
 
 /** Who read it and when, in words: « lu il y a 12 min par la session alpha », « … par la sonde »; and whether it is stale. */
 export function quotaSeen(q: AccountQuota, now: number = Date.now()): string {

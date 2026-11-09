@@ -32,6 +32,7 @@ class HostView(View):
     cpu_wait: float | None
     mem_total: int | None
     mem_available: int | None
+    mem_used: int | None  # the total minus what is available
     swap_total: int | None
     swap_used: int | None
     disk_used: int | None
@@ -42,7 +43,7 @@ class HostView(View):
     @classmethod
     def of(cls, r: d.Reading) -> HostView:
         ms = d.measures(r)
-        return cls.model_validate({**r.__dict__, "measures": [MeasureView.of(m) for m in ms], "level": d.worst(ms)})
+        return cls.model_validate({**r.__dict__, "mem_used": r.mem_used, "measures": [MeasureView.of(m) for m in ms], "level": d.worst(ms)})
 
 
 class PointView(View):

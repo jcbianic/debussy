@@ -111,10 +111,11 @@ def quota_said(q: Quota) -> str:
         lines = ["quota - (never read: no run reported it, and the probe did not)"]
     else:
         lines = [
-            f"{w.kind} {round(w.used * 100)}% ({w.status or '-'}) resets {w.resets_at or '-'}" + (" (reset since)" if w.reset else "")
+            f"{w.kind} {round(w.used * 100)}% {w.level} ({w.status or '-'}) resets {w.resets_at or '-'}" + (" (reset since)" if w.reset else "")
             for w in r.windows
         ]
         by = f"the session {r.session_name}" if r.source == "run" else "the probe"
+        lines.append(f"level {q.level}")
         lines.append(f"read {r.seen_at} by {by}" + ("" if q.fresh else " (stale)"))
     lines += [f"probe failed {q.probed_at}: {q.problem}"] if q.problem else []
     return "\n".join([*lines, *expected_said(q.expected)])

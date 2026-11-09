@@ -103,6 +103,18 @@ def test_a_reused_name_does_not_confuse_the_owner(world):
     assert world.sessions.tree("mother").root == second.session  # the name is the live one's
 
 
+def test_the_tree_counts_its_sessions_runs_cost_and_those_running(world):
+    family(world)
+    c = world.sessions.tree("lead").counts
+    assert (c.sessions, c.runs, c.running) == (4, 4, 4) and c.cost_usd == 0.0
+
+
+def test_a_tree_of_one_counts_itself(world):
+    say(world, "solo", "x", cwd="/w")
+    c = world.sessions.tree("solo").counts
+    assert (c.sessions, c.runs, c.running, c.cost_usd) == (1, 1, 1, 0.0)
+
+
 def test_an_archived_sub_session_stays_in_the_tree(world):
     lead = say(world, "lead", "go", cwd="/w")
     say(world, "kid", "brief", session_of(lead), cwd="/w")
