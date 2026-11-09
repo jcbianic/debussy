@@ -1331,6 +1331,101 @@ test("the header leads to the next card that awaits the Director, and so does a 
   assert.deepEqual(awaiting(), []);
 });
 
+// ---- captures (ADR 0033): a manifest and its images, consulted key by key, side by side or stacked, zoomed, commented
+
+const ECRANS = `[board]
+name = "Écrans"
+[[types]]
+id = "work"
+[[types.artifacts]]
+id = "screens"
+label = "Les écrans"
+form = "captures"
+[[states]]
+id = "review"
+label = "En revue"
+[types.orchestrator]
+instructions = "Fais avancer la carte."
+`;
+const MANIFEST = `[axes]
+device = ["mobile", "desktop"]
+[[keys]]
+id = "board"
+label = "Le board"
+expect = "La colonne Activité tient sans déborder."
+configs = ["device=mobile", "device=desktop"]
+[[keys]]
+id = "card"
+label = "La carte"
+expect = "Le bandeau de verdict reste visible."
+configs = ["device=desktop"]
+[[shots]]
+file = "avant-mobile.png"
+key = "board"
+config = "device=mobile"
+side = "before"
+ref = "v5"
+[[shots]]
+file = "apres-mobile.png"
+key = "board"
+config = "device=mobile"
+side = "after"
+ref = "card-8"
+[[shots]]
+file = "apres-desktop.png"
+key = "board"
+config = "device=desktop"
+side = "after"
+ref = "card-8"
+`;
+
+test("the captures of a card are consulted key by key, side by side or stacked, zoomed and commented", async () => {
+  writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS);
+  for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des écrans à voir", board: "ecrans" }) });
+  const { id } = await r.json();
+  const files = ["avant-mobile.png", "apres-mobile.png", "apres-desktop.png"].map((n) => { const f = join(tmp, n); writeFileSync(f, PIXEL); return f; });
+  const manifest = join(tmp, "manifeste.toml");
+  writeFileSync(manifest, MANIFEST);
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f]));
+  assert.equal(deposit.status, 0, deposit.stderr);
+  const refused = join(tmp, "refuse.toml");
+  writeFileSync(refused, MANIFEST.replace('config = "device=mobile"\nside = "before"', 'config = "device=tablet"\nside = "before"'));
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", refused, ...files.flatMap((f) => ["--file", f])).status, 2);   // not an axis value
+  await page.goto(`${BASE}/boards/ecrans/cards/${id}?vue=screens`);
+  await page.locator("[data-test=card-captures]").waitFor();
+  assert.match(await page.locator("[data-test=card-expect]").innerText(), /La colonne Activité tient sans déborder/);
+  assert.match(await page.locator("[data-test=card-key-board]").innerText(), /Le board\s+1\/2/);   // one config of two is paired
+  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /Avant\s+v5/);
+  assert.match(await page.locator("[data-test=card-band-after]").innerText(), /Après\s+card-8/);
+  assert.equal(await page.locator("[data-test=card-shot-before] img").count(), 1);
+  await page.click("[data-test=card-config-1]");   // its before is missing
+  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /manque/);
+  await page.click("[data-test=card-config-0]");
+  await page.click("[data-test=card-key-card]");   // a key none of whose captures is deposited
+  assert.match(await page.locator("[data-test=card-expect]").innerText(), /Le bandeau de verdict/);
+  await page.click("[data-test=card-key-prev]");
+  await page.click("button:has-text('Superposition')");
+  await page.locator("[data-test=card-overlay] img").first().waitFor();
+  assert.equal(await page.locator("[data-test=card-overlay] img").count(), 2);
+  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /v5/);   // both refs stay in the stacked view
+  assert.match(await page.locator("[data-test=card-band-after]").innerText(), /card-8/);
+  await page.click("[data-test=card-zoom-in]");
+  assert.equal(await page.locator("[data-test=card-zoom-level]").innerText(), "150 %");
+  await page.click("[data-test=card-full]");   // the whole screen, to navigate and compare there
+  await page.locator("[data-test=card-captures][data-full]").waitFor();
+  assert.ok(await page.evaluate(() => document.fullscreenElement?.getAttribute("data-test") === "card-captures"));
+  await page.click("[data-test=card-key-next]");   // still navigable
+  await page.click("[data-test=card-key-prev]");
+  await page.click("[data-test=card-full]");   // and back
+  await page.locator("[data-test=card-captures]:not([data-full])").waitFor();
+  await page.fill("[data-test=card-comment-after]", "Le bandeau déborde.");
+  await page.click("[data-test=card-comment-send-after]");
+  await page.locator("[data-test=card-comments-after] blockquote", { hasText: "Le bandeau déborde." }).waitFor();
+  await page.click("[data-test=card-tab-journal]");
+  await page.locator("[data-test=card-journal] li", { hasText: "Le bandeau déborde." }).waitFor();
+});
+
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
 
 const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n[[types]]\nid = "carte"\n';

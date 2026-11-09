@@ -48,6 +48,34 @@ export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both. */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
 
+export type CardProof = Schemas["ProofView"];
+/** A comment on a capture: the capture (its line in the journal) and the text. */
+export type CardComment = { artifact: number; text: string };
+
+/** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
+export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
+
+/** The keys of a version's proofs, in the plan's order, each with its configs. */
+export function cardCaptureKeys(proofs: readonly CardProof[]): CardCaptureKey[] {
+  const keys: { key: string; label: string; expect: string; proofs: CardProof[] }[] = [];
+  for (const p of proofs) {
+    const found = keys.find((k) => k.key === p.key);
+    if (found) found.proofs.push(p);
+    else keys.push({ key: p.key, label: p.label, expect: p.expect, proofs: [p] });
+  }
+  return keys;
+}
+
+/** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
+export const cardConfigText = (config: string) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : "sans axe";
+
+/** How many of a version's proofs have both sides. */
+export const cardProofsPaired = (proofs: readonly CardProof[]) => proofs.filter((p) => p.before && p.after).length;
+
+/** The zoom steps of a capture, in per cent of its stage, and the next one up or down (the ends hold; 0: back to the first). */
+export const CARD_ZOOMS = [100, 150, 200, 300, 400] as const;
+export const cardZoomed = (zoom: number, by: 1 | -1 | 0) => by === 0 ? CARD_ZOOMS[0] : CARD_ZOOMS[Math.min(CARD_ZOOMS.length - 1, Math.max(0, CARD_ZOOMS.indexOf(zoom as 100) + by))]!;
+
 /** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
 export const CARD_JOURNAL_TAB = "journal";
 /** The tab of what the card's sessions changed. */

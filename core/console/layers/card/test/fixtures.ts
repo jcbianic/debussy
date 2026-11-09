@@ -43,6 +43,18 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   ...more,
 });
 
+const shot = (id: number, side: string, ref: string, more = {}) => deposit(id, "screens", `${side}.png`, { key: "board", config: "device=mobile,theme=dark", side, ref, ...more });
+export const CAPTURES: CardShelf = {
+  type: "screens", label: "Les écrans", form: "captures", count: 3, awaited: false, open: 0,
+  versions: [{
+    n: 1, decision: null, deposits: [deposit(20, "screens", "plan.toml", { plan: true })],
+    proofs: [
+      { key: "board", label: "Le board", expect: "La colonne Activité tient sans déborder.", config: "device=mobile,theme=dark", before: shot(21, "before", "v5"), after: shot(22, "after", "card-8", { comments: [{ text: "Le bandeau déborde.", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director" }] }) },
+      { key: "board", label: "Le board", expect: "La colonne Activité tient sans déborder.", config: "device=desktop,theme=light", before: null, after: shot(23, "after", "card-8", { config: "device=desktop,theme=light" }) },
+      { key: "card", label: "La page d'une carte", expect: "Le bandeau de verdict reste visible.", config: "", before: null, after: null },
+    ],
+  }],
+};
 /** What the card's sessions changed: two files, one by its orchestrator, one by a session it delegated to. */
 export const CHANGES: CardChange[] = [
   { session: "id-1", session_name: "card-1", path: "/w/core/tri.py", kind: "edit", added: 1, removed: 1, run: 1, diff: ["@@ -1 +1 @@", "-return xs", "+return sorted(xs)"] },
