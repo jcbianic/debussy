@@ -75,7 +75,7 @@ def test_an_installed_debussy_behind_is_said_without_an_act(world, demo, tmp_pat
 
 def test_a_dev_instance_is_behind_by_commits():
     u = UpdateCheck(by="commit", running="a1", latest="c3", behind=["b2", "c3"], source="origin/v5", checked_at="t")
-    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r", dev=True)
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
     [a] = attention(instance=i, updatable=True, problem="", changed=[], sessions=[], cycle=Phase(), paused=False, update=u, product=None)[
         :1
     ]

@@ -11,8 +11,8 @@ const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ by: "tag", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
 const commits = (behind: string[]): UpdateCheck =>
   check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
-const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", dev: false };
-const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", updatable: false, ...o });
+const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo" };
+const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", dev: null, updatable: false, ...o });
 
 test("the verdict of a check: nothing published, up to date, or behind", () => {
   assert.equal(updateVerdict(check({ latest: null })).tone, "neutral");
@@ -50,7 +50,7 @@ test("the track of versions: the running one, then those above, the middle ones 
 });
 
 test("the brand is tagged dev for a dev instance only", () => {
-  assert.equal(instanceTag(about({ instance: { ...demo, dev: true } })), "dev");
+  assert.equal(instanceTag(about({ dev: "/src/debussy" })), "dev");
   assert.equal(instanceTag(about()), undefined);
   assert.equal(instanceTag(about({ instance: null })), undefined);
   assert.equal(instanceTag(null), undefined);
@@ -88,23 +88,22 @@ test("the tab's title is the page's then the instance's, tagged for a dev instan
   assert.equal(instanceTitle("Sessions", about()), "Sessions · Démo");
   assert.equal(instanceTitle(undefined, about()), "Démo");
   assert.equal(instanceTitle("Démo", about()), "Démo");   // a page named as the instance is not named twice
-  assert.equal(instanceTitle("Sessions", about({ instance: { ...demo, dev: true } })), "[dev] Sessions · Démo");
+  assert.equal(instanceTitle("Sessions", about({ dev: "/src/debussy" })), "[dev] Sessions · Démo");
   assert.equal(instanceTitle("Sessions", null), "Sessions · Debussy");
 });
 
 test("where Debussy runs from, in a word, and the Product's page", () => {
   assert.equal(instanceEngine(about()), "installé");
   assert.equal(instanceEngine(about({ checkout: "/src/debussy" })), "checkout");
-  assert.equal(instanceEngine(about({ checkout: "/src/debussy", instance: { ...demo, dev: true } })), "instance de dev");
+  assert.equal(instanceEngine(about({ checkout: "/src/debussy", dev: "/src/debussy" })), "instance de dev");
   assert.equal(instanceProductUrl("acme/demo"), "https://github.com/acme/demo");
 });
 
 test("the definition's facts mark the fields a restart would change", () => {
   const facts = instanceDefinitionFacts({ ...demo, name: "Démo II" }, [{ field: "name", running: "Démo", defined: "Démo II" }]);
-  assert.deepEqual(facts.map((f) => f.label), ["Nom", "Id", "Version", "Product", "Icône", "Instance de dev"]);
+  assert.deepEqual(facts.map((f) => f.label), ["Nom", "Id", "Version", "Product", "Icône"]);   // the mode is this machine's, not the file's
   assert.deepEqual(facts.filter((f) => f.changed).map((f) => f.value), ["Démo II"]);
   assert.equal(facts[4]!.value, "");   // no icon: BaseFacts shows « — »
-  assert.equal(instanceDefinitionFacts({ ...demo, dev: true })[5]!.value, "oui");
 });
 
 test("the last restart or update, in a line", () => {
@@ -186,7 +185,7 @@ test("the steps of a transition, and its title", () => {
 });
 
 test("the instance's link says the commit of a dev instance, the version of the others, the lag when behind", () => {
-  const dev = about({ instance: { ...demo, dev: true }, checkout: "/c", commit: "h0" });
+  const dev = about({ dev: "/c", checkout: "/c", commit: "h0" });
   assert.equal(instanceHint(dev, commits([])), "h0");
   assert.equal(instanceHint(dev, null), "h0");   // the commit that runs is known before any check
   assert.equal(instanceHint({ ...dev, commit: null }, null), "");   // git did not answer: no made-up number
