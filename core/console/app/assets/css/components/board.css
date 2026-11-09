@@ -5,6 +5,7 @@
 .board-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .board-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .board-states { color: var(--sk-ink2); font-size: 12.5px; }
+.board-name { display: inline-flex; align-items: center; gap: 8px; }
 .board-description { margin: 14px 0 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
 
 /* The boards page: the files of the folder that are no boards. */

@@ -23,7 +23,7 @@ defineEmits<{ save: []; reset: [] }>();
     </form>
     <details class="board-grammar">
       <summary>La grammaire d'un board</summary>
-      <pre>[board]                       name (requis), description
+      <pre>[board]                       name (requis), description, repository, icon, color
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[artifacts]]                 id, label                   (les types d'artefact des cartes)

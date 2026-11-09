@@ -31,6 +31,7 @@ def test_list_detail_edit(world):
     file = c.get("/boards/livraison/file").json()
     assert (file["status"], file["path"], file["text"]) == ("same", str(world.folder / "livraison.toml"), d["definition"])
     assert [s["id"] for s in d["board"]["states"]] == ["todo", "doing", "done"] and d["board"]["states"][0]["start"]
+    assert (listing["boards"][0]["icon"], d["board"]["color"]) == ("kanban", "blue")  # its look, which the console draws
     edited = c.put("/boards/livraison/definition", json={"text": FLOW})
     assert edited.status_code == 200 and edited.json()["name"] == "Flux"
     assert c.get("/boards", params={"q": "flu"}).json()["total"] == 1

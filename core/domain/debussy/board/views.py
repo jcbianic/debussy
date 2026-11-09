@@ -163,7 +163,7 @@ class Orchestration(View):
 
 
 class BoardView(View):
-    """A board: who made it and when, and its active definition as the core reads it."""
+    """A board: who made it and when, and its active definition as the core reads it, its look (its icon and its colour) included."""
 
     id: str
     name: str
@@ -178,6 +178,8 @@ class BoardView(View):
     master: MasterView = MasterView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
+    icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
+    color: str = ""  # one of `model.COLORS`; empty: none
 
     @classmethod
     def of(cls, b: BoardEntry, x: d.Definition, product: str = "") -> BoardView:
@@ -195,6 +197,8 @@ class BoardView(View):
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
             repository=x.repository or product,
             product=not x.repository and bool(product),
+            icon=x.icon,
+            color=x.color,
         )
 
 

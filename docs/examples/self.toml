@@ -4,6 +4,8 @@
 [board]
 name = "Auto-amélioration"
 description = "Une idée devient une PR fusionnée : cadrage, verdict du Directeur, construction, démo, validation, livraison."
+icon = "sparkles"
+color = "violet"
 
 [[states]]
 id = "framing"

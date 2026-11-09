@@ -34,6 +34,7 @@ def test_a_board_asked_for_starts_its_author_session_in_the_instances_repository
     assert prompt.startswith("Tu crées le board `livraison` (« Livraison ») de l'instance Test : son fichier `boards/livraison.toml`")
     assert "Trois états, la revue exige un diff." in prompt and "debussy board check --file boards/livraison.toml" in prompt
     assert "git commit" in prompt and "[[states]]" in prompt
+    assert "Les icônes : kanban, rocket, " in prompt and "Les couleurs : red, orange, " in prompt  # its look, to tell it apart
     assert not (world.folder / "livraison.toml").exists() and world.boards.list().boards == []  # nothing until the session writes it
 
 
@@ -437,6 +438,14 @@ def test_wire_without_an_instance_has_no_folder(world, tmp_path):
 
 
 # ---- its repository and its clone
+
+
+def test_a_board_shows_the_look_its_file_declares_or_the_default_one(world):
+    b = world.define("b", TWO.replace('name = "Deux"', 'name = "Deux"\nicon = "rocket"\ncolor = "teal"'))
+    assert (b.icon, b.color) == ("rocket", "teal")
+    assert (world.boards.list().boards[0].icon, world.boards.view("b").color) == ("rocket", "teal")
+    b = world.define("c", TWO)
+    assert (b.icon, b.color) == ("kanban", "")
 
 
 def test_a_boards_repository_is_the_instances_product_unless_its_file_names_one(world):

@@ -14,7 +14,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
 
 <template>
   <AppPage v-if="data" rail-label="Board">
-    <template #title>{{ data.board.name }}</template>
+    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}</template>
     <template #meta>
       <BaseMeta class="num" data-test="board-meta">
         <span>{{ data.board.id }}</span>
