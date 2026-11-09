@@ -111,7 +111,8 @@ def quota_said(q: Quota) -> str:
         lines = ["quota - (never read: no run reported it, and the probe did not)"]
     else:
         lines = [
-            f"{w.kind} {round(w.used * 100)}% {w.level} ({w.status or '-'}) resets {w.resets_at or '-'}" + (" (reset since)" if w.reset else "")
+            f"{w.kind} {round(w.used * 100)}% {w.level} ({w.status or '-'}) resets {w.resets_at or '-'}"
+            + (" (reset since)" if w.reset else "")
             for w in r.windows
         ]
         by = f"the session {r.session_name}" if r.source == "run" else "the probe"
