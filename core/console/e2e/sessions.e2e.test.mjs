@@ -734,7 +734,7 @@ test("the boards are a page of the instance: it lists them, says which files are
   assert.match(await crumbs().innerText(), /Instance\s+Boards/);
 });
 
-test("a board's row opens its configuration; its entry in the sidebar opens its cards, the whole width", async () => {
+test("a board's row opens its configuration; its entry in the sidebar opens its cards, with the board's rail", async () => {
   await page.locator("[data-test=board-row] td", { hasText: "Brouillon" }).click();
   await page.waitForURL("**/instance/boards/self");
   await page.locator("[data-test=board-editor]").waitFor();
@@ -742,7 +742,8 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();
   await page.locator("[data-test=board-columns]").waitFor();
-  assert.equal(await page.locator("[data-test=board-rules]").count(), 0);   // no rail on the cards
+  await page.locator("[data-test=page-rail] [data-test=board-rules]", { hasText: "Brouillon" }).waitFor();   // its states and their rules, beside its cards
+  await page.locator("[data-test=page-rail] [data-test=board-tell]").waitFor();   // its master, spoken to from here too
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/self");
   await page.goto(`${BASE}/instance/boards`);
@@ -781,6 +782,40 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
   await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Fait" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
+});
+
+test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", async () => {
+  const fold = page.locator("[data-test=aside-fold]");
+  const rules = page.locator("[data-test=page-rail] [data-test=board-rules]");
+  const measure = () => page.evaluate(() => {
+    const row = document.querySelector("[data-test=board-columns]");
+    const box = row.getBoundingClientRect();
+    const cols = [...row.querySelectorAll(".board-column")].map((c) => c.getBoundingClientRect());
+    return { widths: cols.map((c) => c.width), start: cols[0].left - box.left, end: box.right - cols.at(-1).right, scrolls: row.scrollWidth > row.clientWidth,
+      main: document.querySelector(".page__main").getBoundingClientRect().width, row: box.width };
+  });
+  try {
+    await page.setViewportSize({ width: 2400, height: 900 });
+    await rules.waitFor();
+    const open = await measure();
+    assert.equal(open.widths.length, 3);
+    assert.ok(Math.abs(open.row - open.main) < 1, JSON.stringify(open));   // the row of columns takes the whole content...
+    assert.ok(Math.abs(open.start) < 1 && Math.abs(open.end) < 1 && !open.scrolls, JSON.stringify(open));   // ...and the columns fill it
+    assert.ok(Math.max(...open.widths) - Math.min(...open.widths) < 1, JSON.stringify(open));   // in equal parts
+    assert.ok(open.widths[0] > 500, JSON.stringify(open));
+    await fold.click();
+    await rules.waitFor({ state: "hidden" });
+    const folded = await measure();
+    assert.ok(folded.widths.every((w) => w > open.widths[0] + 80), JSON.stringify(folded));   // the rail's width, less its gutter, shared by the three
+    assert.ok(Math.abs(folded.end) < 1 && !folded.scrolls, JSON.stringify(folded));
+    await page.setViewportSize({ width: 1440, height: 900 });   // a laptop, the sidebar and the rail unfolded: the three still fit
+    await fold.click();
+    await rules.waitFor();
+    assert.equal((await measure()).scrolls, false);
+  } finally {
+    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
 });
 
 test("a card is put on the board in its first state, and moved to the states its board allows", async () => {
@@ -833,6 +868,8 @@ test("a move the board refuses is offered disabled, with its reason, and the car
 
 test("the board's master is started by a first message from the rail of its configuration", async () => {
   await page.click("[data-test=board-configure]");
+  await page.waitForURL("**/instance/boards/flux");   // the cards' rail speaks to the master too: wait for the configuration's
+  await page.locator("[data-test=board-editor]").waitFor();
   await page.locator("[data-test=board-tell]").fill("Où en est le flux ?");
   await page.click("button:has-text('Dire au master')");
   await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();

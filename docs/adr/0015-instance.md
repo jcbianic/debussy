@@ -111,7 +111,8 @@ Livré :
   commit (`0.1.0+4853a38` ; `About.commit`, lu une fois par processus : le code qui tourne ne change pas sous lui), un point teinté
   par la dernière vérification, et le nombre de versions (ou de commits) au-dessus. Son popover dit cette vérification et quand elle
   a été faite, et offre « Vérifier maintenant » et « Mettre à jour » (depuis un checkout, en deux temps) ; la page Instance suit
-  ensuite la mise à jour. `instance show`, la page Instance et sa barre disent le commit aussi.
+  ensuite la mise à jour. `instance show`, la page Instance, sa barre et le lien de l'instance en bas de la barre latérale disent le
+  commit aussi, connu dès le démarrage, sans attendre une vérification.
 - **La console reconstruite quand ses sources changent** : le build retient l'adresse de la passerelle et l'empreinte des sources
   (`app/`, `layers/`, `public/`, la config, le lockfile) ; après un `git pull`, une modification ou une nouvelle version, `start` le
   refait, et réinstalle les dépendances quand le lockfile change. Avant, un checkout tiré servait l'ancien build. Sans terminal, `start` ne démarre pas (1) ; dans le checkout de

@@ -113,7 +113,8 @@ simple « pas de board ».
 
 ## Amendement (2026-11-09, le Directeur : « le board est une sous-page de l'instance »)
 
-**A5. Dans la console, un board a deux pages, et une carte se crée et se voit dans son board.** Ses cartes (`/boards/<id>`), que son
+**A5. Dans la console, un board a deux pages, et une carte se crée et se voit dans son board.** *(Son « sans rail » est remplacé
+par A7.)* Ses cartes (`/boards/<id>`), que son
 entrée de la barre latérale ouvre (un board défini, une entrée : la plupart des instances n'en ont qu'un), sur toute la largeur, sans
 rail ; une carte y est posée (« Nouvelle carte ») et s'y voit (`/boards/<id>/cards/<n>`, l'entrée du board restant la page courante).
 La liste des boards et la configuration de chacun sont des pages de l'instance (`/instance/boards`, `/instance/boards/<id>` : sa
@@ -129,6 +130,14 @@ runtime de l'instance (`<runtime>/clones/<id>`). Le chemin désigné est propre 
 à la demande (`debussy board clone`, le bouton « Cloner »), verrou relâché ; un échec de git est un refus (409, sortie 3). Les
 sessions des cartes y travailleront quand elles existeront ; aujourd'hui, l'auteur et le master travaillent dans le dépôt de
 l'instance.
+
+## Amendement (2026-11-09, le Directeur : « on aura la plupart du temps trois colonnes, tu peux prévoir un rail à droite rétractable »)
+
+**A7. Les cartes d'un board prennent toute la largeur, à côté d'un rail repliable.** Ses colonnes (la plupart des boards en ont
+trois) se partagent à parts égales la largeur de la page, au lieu d'une largeur fixe, et ne défilent de côté que lorsqu'elles ne
+tiennent plus. À droite, le rail du board, celui de sa configuration sans son dépôt : ses faits, ses états et leurs règles, son
+master (à qui l'on parle d'ici aussi) et les sessions qui le configurent. Son bouton le replie en une gouttière qui rend sa largeur
+aux colonnes ; le pli vaut pour toutes les pages, comme ailleurs. Cela remplace le « sans rail » de A5.
 
 ## Options écartées
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  debussyVersion, instanceActButton, instanceDefinitionFacts, displayName, instanceEngine, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag, instanceLastRestart,
+  debussyVersion, instanceActButton, instanceDefinitionFacts, displayName, instanceEngine, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag, instanceHint, instanceLastRestart,
   nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Restarted, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
@@ -133,4 +133,15 @@ test("the steps of a transition, and its title", () => {
 test("the instance's session is reached by its page", () => {
   assert.equal(instanceSessionPath("instance"), "/sessions/instance");
   assert.equal(instanceSessionPath("a b"), "/sessions/a%20b");
+});
+
+test("the instance's link says the commit of a dev instance, the version of the others, the lag when behind", () => {
+  const dev = about({ instance: { ...demo, dev: true }, checkout: "/c", commit: "h0" });
+  assert.equal(instanceHint(dev, commits([])), "h0");
+  assert.equal(instanceHint(dev, null), "h0");   // the commit that runs is known before any check
+  assert.equal(instanceHint({ ...dev, commit: null }, null), "");   // git did not answer: no made-up number
+  assert.equal(instanceHint(dev, commits(["a1", "b2"])), "2 commits de Debussy en retard");
+  assert.equal(instanceHint(about(), check({})), "Debussy 0.1.0");
+  assert.equal(instanceHint(about({ checkout: "/c", commit: "h0" }), null), "Debussy 0.1.0+h0");
+  assert.equal(instanceHint(null, null), "Debussy");
 });
