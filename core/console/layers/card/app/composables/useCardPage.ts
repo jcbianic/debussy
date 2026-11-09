@@ -7,6 +7,7 @@ export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
   const { data } = card;
+  const waiting = useCardAwaiting(id);
   const focus = ref<string | null>(null);
   watch(id, () => { focus.value = null; });
   const journal = useCardJournal(() => ({ card: id.value, state: focus.value ?? undefined }), { changed: () => data.value?.journal.length });
@@ -28,7 +29,16 @@ export function useCardPage(id: Ref<string>) {
   const timeline = computed(() => timed.data.value ?? null);
   const changes = computed(() => (data.value ? `${data.value.journal.length}|${data.value.sessions.map((s) => `${s.id}:${s.runs}:${s.status}`).join(",")}` : ""));
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
+  /** Decided, the Director is led to the card that has waited longest, if one waits; else the card stays. */
+  const decide: typeof card.decide = async (choice) => {
+    const done = await card.decide(choice);
+    if (done) {
+      await waiting.refresh();
+      if (waiting.next.value) await navigateTo(cardPath(waiting.next.value.card));
+    }
+    return done;
+  };
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
-  return { ...card, ready, journal, tab, setTab, focus, setFocus, texts, timeline };
+  return { ...card, decide, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, timeline };
 }

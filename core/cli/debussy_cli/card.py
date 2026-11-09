@@ -54,6 +54,7 @@ from debussy.card import (
     Arm,
     ArmableIssue,
     ArmableIssues,
+    AwaitingCards,
     CardActivity,
     CardDetail,
     CardListing,
@@ -265,6 +266,18 @@ def list_(
         board=board, state=state, query=query, archived=None if every else False, limit=limit, offset=offset
     )
     output(listing, as_json, text)
+
+
+@app.command()
+@guarded
+def awaiting(as_json: Json = False) -> None:
+    """The cards that await the Director, on every board, the longest wait first."""
+
+    def text(waits: AwaitingCards) -> str:
+        rows = [f"{line(a.card)}  since {a.since}" + ("  late" if a.late else "") for a in waits.cards]
+        return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
+
+    output(wiring.debussy().cards.awaiting(), as_json, text)
 
 
 @app.command()

@@ -12,6 +12,8 @@ export type CardLine = Schemas["JournalLine"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
+/** A card that awaits the Director, since when; the brick lists them, the longest wait first. */
+export type CardAwaiting = Schemas["AwaitingCard"];
 /** A state the card may go to on its board, and why the board refuses it now (`refused`; empty: admitted). */
 export type CardMove = Schemas["MoveView"];
 /** A file deposited on the card. */

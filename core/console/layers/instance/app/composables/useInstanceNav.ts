@@ -1,5 +1,5 @@
 // The instance's entry in the sidebar: its name (or « Debussy » when it runs bare), its icon when it declares one, and a « dev » tag for a dev instance (and its commit under the name), a badge when
-// Debussy is behind (the gateway checks on its own: it is there from the start).
+// Debussy is behind (the gateway checks on its own: it is there from the start), and its shortcut (g i).
 import { displayName, instanceHint, instanceIconUrl, instanceTag } from "../utils/instance";
 
 export function useInstanceNav(): ComputedRef<NavItem> {
@@ -9,6 +9,6 @@ export function useInstanceNav(): ComputedRef<NavItem> {
     const behind = update.value?.behind.length ?? 0;
     const hint = instanceHint(about.value, update.value);
     const image = instanceIconUrl(about.value?.instance, stamp.value) ?? undefined;
-    return { id: "instance", to: "/instance", match: "/instance", label: displayName(about.value), icon: "i-lucide-box", image, hint, badge: behind || undefined, tag: instanceTag(about.value) };
+    return { id: "instance", to: "/instance", match: "/instance", label: displayName(about.value), icon: "i-lucide-box", image, hint, badge: behind || undefined, tag: instanceTag(about.value), keys: ["g i"] };
   });
 }

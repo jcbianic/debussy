@@ -18,7 +18,8 @@ export const UButton = defineComponent({
     ? h("a", { href: p.to }, [p.label, slots.default?.()])
     : h("button", { type: p.type ?? "button", disabled: p.disabled || p.loading }, [p.label, slots.default?.()]),
 });
-export const UTooltip = element("UTooltip", "span", ["text", "content", "disabled", "kbds"], () => ({}));
+export const UTooltip = element("UTooltip", "span", ["text", "content", "disabled", "kbds"], (p) => ({ "data-kbds": p.kbds?.join(" "), "data-disabled": p.disabled ? "" : undefined }));
+export const UKbd = element("UKbd", "kbd", ["value"], (p) => ({ textContent: p.value }));
 export const UFormField = element("UFormField", "label", ["label"], (p) => ({ "data-label": p.label }));
 export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert", textContent: p.title }));
 /** A popover drawn open: its trigger (default slot) then its content. */
@@ -26,10 +27,19 @@ export const UPopover = defineComponent({
   name: "UPopover", props: ["open", "content"], emits: ["update:open"],
   setup: (_, { slots }) => () => h("div", { "data-popover": "" }, [slots.default?.(), slots.content?.()]),
 });
-/** A dialog drawn open: its trigger (default slot) then its body. */
+/** A dialog drawn open: its trigger (default slot) then its body, or its whole content. */
 export const UModal = defineComponent({
-  name: "UModal", props: ["open", "title"],
-  setup: (p, { slots }) => () => h("div", { "data-modal": p.title }, [slots.default?.(), slots.body?.()]),
+  name: "UModal", props: ["open", "title", "description"],
+  setup: (p, { slots }) => () => h("div", { "data-modal": p.title }, [slots.default?.(), slots.body?.(), slots.content?.()]),
+});
+/** A command palette: a list per group (its label), a button per item (its label, its keys) that chooses it, and its close button. */
+export const UCommandPalette = defineComponent({
+  name: "UCommandPalette", props: ["groups", "placeholder", "close"], emits: ["update:modelValue", "update:open"],
+  setup: (p, { emit }) => () => h("div", { "data-palette": "" }, [
+    ...(p.groups ?? []).map((g) => h("section", { "data-group": g.label }, g.items.map((i) =>
+      h("button", { type: "button", "data-item": i.id, "data-icon": i.icon, "data-kbds": i.kbds.join(" "), onClick: () => emit("update:modelValue", i) }, i.label)))),
+    h("button", { type: "button", "data-close": "", onClick: () => emit("update:open", false) }),
+  ]),
 });
 /** A panel drawn open: its trigger (default slot), its description, its actions, then its body. */
 export const USlideover = defineComponent({

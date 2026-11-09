@@ -69,6 +69,17 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
     assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"]] == [1]
 
 
+def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
+    world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.get("/cards/awaiting").json() == {"cards": []}
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    world.cards.deposit("1", "demo", f)
+    waits = client.get("/cards/awaiting").json()["cards"]
+    assert [(a["card"]["id"], a["card"]["board"], a["late"]) for a in waits] == [(1, "auto", False)] and waits[0]["since"]
+
+
 def test_a_journal_is_read_at_a_scope(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Le tableau", "board": "self"})

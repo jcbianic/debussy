@@ -3,6 +3,7 @@
 // board's columns, each with its moves (the board's other states, and why the board refuses some), which the brick computes by the very
 // rule that judges the move; the console greys out a refused move and says why.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { Destination } from "~/utils/keys";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
 import { ago, usd } from "../../../../app/utils/format.ts";
 
@@ -81,14 +82,17 @@ export function boardPipeline(cards: BoardCards): PipelineSegment[] {
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
  * look (its icon, on a tile of its colour when it has one). A board whose cards are read (`cards`, by board id) shows how many, and
- * how they are spread; one whose definition no longer reads says so. */
+ * how they are spread; one whose definition no longer reads says so. The first is reached by « g b » (most instances have one). */
 export const boardNavItems = (boards: readonly BoardView[], cards: Readonly<Record<string, BoardCards>> = {}): NavItem[] =>
-  boards.map((b) => {
+  boards.map((b, n) => {
     const read = cards[b.id];
     const hint = read ? `${read.total} carte(s)` : b.problem ? "définition illisible" : `board ${b.id}`;
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
-      ...(read && { pipeline: boardPipeline(read) }) };
+      ...(read && { pipeline: boardPipeline(read) }), ...(n === 0 && { keys: ["g b"] }) };
   });
+
+/** The page of the instance's boards (asking for one, configuring each): a place to go, from its page and the palette. */
+export const BOARDS_PAGE: Destination = { to: "/instance/boards", label: "Boards de l'instance", icon: "i-lucide-kanban" };
 
 /** Why a board's definition no longer reads (Debussy's grammar changed since it was adopted), as the brick says it, and what to do:
  * its cards wait for its file to be repaired, which its master helps with. Empty: it reads. */

@@ -1,5 +1,5 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
-import type { About, Instance, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
+import type { About, Instance, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   about: () => gateway<About>("/api/instance"),
@@ -13,6 +13,13 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   /** A new session of the instance: its brief, then the text (which may be empty). */
   start: (text: string) => gateway<InstanceTold>("/api/instance/sessions", { method: "POST", body: { text } }),
   restart: () => gateway<{ asked_at: string }>("/api/instance/restart", { method: "POST" }),
+  /** The console's shortcuts the instance chooses, as its debussy.toml says them now (no restart: read at each ask). */
+  shortcuts: () => gateway<InstanceShortcuts>("/api/instance/shortcuts"),
+  /** The Director's shortcuts, by command id, written over the file's `[shortcuts]` tables. */
+  setShortcuts: (chosen: Record<string, string[]>) => gateway<InstanceShortcuts>("/api/instance/shortcuts", { method: "PUT", body: { chosen } }),
+  /** A new session of the instance on its shortcuts: told their grammar and the console's commands, then the text. */
+  startShortcuts: (text: string, commands: InstanceConsoleCommand[]) =>
+    gateway<InstanceTold>("/api/instance/shortcuts/sessions", { method: "POST", body: { text, commands } }),
   /** A new icon, the image as the body: written in the instance's folder and named in its definition, as the file now says it. */
   setIcon: (image: Blob) =>
     gateway<Instance>("/api/instance/icon", { method: "PUT", body: image, headers: { "content-type": image.type || "application/octet-stream" } }),

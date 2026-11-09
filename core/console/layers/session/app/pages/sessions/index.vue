@@ -3,7 +3,9 @@
 // a way to search, filter, sort, change page, create one; on the right the rail: the state of the sessions, or the preview of the one
 // chosen. What it shows (search, status, archived, order, page, size) is in the URL: it can be shared, reloaded. It alone speaks to the
 // brick's composables; the session/ components only show and emit.
-definePageMeta({ crumbs: [{ label: "Sessions" }] });
+import { SESSIONS_COMMANDS } from "../../utils/sessions";
+
+definePageMeta({ crumbs: [{ label: "Sessions" }], commands: SESSIONS_COMMANDS });
 useHead({ title: "Sessions" });
 
 const table = useSessionTable();
@@ -11,6 +13,7 @@ const { listing, rows, total, bounds, error, state, text, open, subs, selected }
 await table.ready;
 const now = useNow();
 const tree = computed(() => isTree(state.value));
+useCommands(() => sessionPageActs(bounds.value.page, bounds.value.pages, table.setPage));   // n, p: the next page, the previous one (ADR 0031)
 
 const creation = useSessionCreation();
 async function create() {

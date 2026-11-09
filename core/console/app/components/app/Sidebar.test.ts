@@ -29,3 +29,8 @@ test("folded, the logo alone, with its tag", async () => {
   assert.equal(find("[data-test=brand-name]"), null);
   assert.equal(find("[data-test=brand-tag]")!.textContent, "dev");
 });
+
+test("the fold's tooltip says the shortcut the keymap binds to it", async () => {
+  const { find } = await mount(Sidebar, props({ name: "Démo", logo: null, by: "Debussy" }, { foldKeys: ["meta", "b"] }));
+  assert.equal(find(".rail__brand [data-kbds]")!.getAttribute("data-kbds"), "meta b");
+});

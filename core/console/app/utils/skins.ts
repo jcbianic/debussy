@@ -1,8 +1,12 @@
-// The skins the console can wear: each one's set of tokens is in assets/css/theme/skins/<id>.css. Adding a
-// skin = its CSS file, its @import in main.css, its entry here.
+// The skins the console can wear: each one's set of tokens is in assets/css/theme/skins/<id>.css: its colours, its fonts, and its
+// shape, depth and texture (borders, shadows, glass, backdrop). Adding a skin = its CSS file, its @import in main.css, its entry here.
 export const SKINS = [
   { id: "strip", label: "Strip", hint: "bandes de progression, dense" },
   { id: "partition", label: "Partition", hint: "éditorial, calme" },
+  { id: "orbite", label: "Orbite", hint: "futuriste : verre, lueurs, grille" },
+  { id: "estampe", label: "Estampe", hint: "affiche sérigraphiée : papier grainé, encre bleue, rose fluo" },
+  { id: "contraste", label: "Contraste", hint: "néo-brutaliste, contraste fort (AAA) : écran projeté, pièce lumineuse" },
+  { id: "clavier", label: "Clavier", hint: "couleurs franches : des touches pour boutons, des sous-verres épais pour cartes" },
 ] as const;
 
 export type SkinId = (typeof SKINS)[number]["id"];

@@ -50,6 +50,13 @@ The screen through which the Director sees and steers Debussy. It decides nothin
 what the Director does.
 _Avoid_: Dashboard, back office, UI
 
+**Shortcut**:
+A key with its modifiers (`meta+k`), or two keys one after the other (`g s`), that does one of the console's commands: go to a page,
+show a view of it, a gesture of the console. Each command has its own; the instance may choose others in its `debussy.toml`
+(`[shortcuts]`, by the command's id), which apply at once, without a restart. The palette lists those of the moment, the Raccourcis page
+every one, and edits the instance's choice (ADR 0031). French: *raccourci*.
+_Avoid_: Hotkey, keybinding
+
 **Ledger**:
 The single record Debussy keeps of what happened in every brick, and the authority on it. A brick owns its share; the shares may
 refer to one another. French: *registre*.
@@ -291,7 +298,7 @@ spent there, and whether the card is there, was there, or never went. French: *p
 _Avoid_: Steps, timeline, history
 
 **Timeline**:
-A card's journal told as time (ADR 0031): a **phase** per visit to a state, from the line that moved the card there to the next, and
+A card's journal told as time (ADR 0032): a **phase** per visit to a state, from the line that moved the card there to the next, and
 the whole, each split three ways that add up to it: the **work** (a run of one of its sessions, or of their sub-sessions, going), the
 **Director's wait** (a decision only he takes awaited) and the **system** (the rest); in each phase, what happened there (its lines,
 its runs, its waits), what its runs cost, and its **friction** (a run failed, a long wait, a decision not green). It is not the

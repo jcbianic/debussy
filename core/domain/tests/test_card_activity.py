@@ -276,3 +276,34 @@ def _file(tmp_path):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
     return f
+
+
+# ---- what awaits the Director, across boards
+
+
+def test_the_cards_awaiting_the_director_are_listed_oldest_wait_first_across_boards(act, tmp_path):
+    act.define("act2", ACT)
+    older, newer, quiet, other = new(act), new(act), new(act), new(act, board="act2")
+    deposit(act, other, tmp_path)
+    deposit(act, older, tmp_path)
+    tick(act, 1)
+    deposit(act, newer, tmp_path)
+    got = act.cards.awaiting().cards
+    assert [(a.card.id, a.card.board) for a in got] == [(int(other), "act2"), (int(older), "act"), (int(newer), "act")]
+    assert [a.since for a in got] == sorted(a.since for a in got)
+    assert int(quiet) not in [a.card.id for a in got]
+
+
+def test_a_card_that_no_longer_awaits_the_director_leaves_the_list(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    assert [a.card.id for a in act.cards.awaiting().cards] == [int(c)]
+    act.cards.decide(c, _go())
+    assert act.cards.awaiting().cards == []
+
+
+def test_an_archived_card_awaits_no_one(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    act.cards.archive(c, DIRECTOR, "en double")
+    assert act.cards.awaiting().cards == []

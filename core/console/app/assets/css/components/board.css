@@ -17,25 +17,25 @@
 /* BoardColumns: the columns side by side, sharing the whole width in equal parts (scrolling sideways only when they no longer fit), the
    states stacked in their column, the cards in their state. */
 .board-columns { display: flex; gap: 14px; margin-top: 4px; padding-bottom: 8px; overflow-x: auto; align-items: flex-start; }
-.board-column { display: flex; flex: 1 1 0; min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.board-column { display: flex; flex: 1 1 0; min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .board-column__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
 .board-column__head .num { color: var(--sk-ink2); font-size: 12px; }
 .board-state { display: flex; flex-direction: column; gap: 8px; min-height: 48px; padding: 6px; border: 1px dashed transparent; border-radius: var(--sk-radius); }
 .board-state[data-over] { border-color: var(--sk-accent); background: var(--sk-sunk); }
 .board-state[data-refused] { border-color: var(--sk-line2); opacity: .6; }
 .board-state__refused { margin: 0; color: var(--sk-ink2); font-size: 12px; }
-.board-state__head { display: flex; align-items: baseline; justify-content: space-between; color: var(--sk-ink2); font: 600 10.5px/1.4 var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.board-state__head { display: flex; align-items: baseline; justify-content: space-between; color: var(--sk-ink2); font: 600 10.5px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
 .board-state__head small { font-weight: 500; letter-spacing: 0; text-transform: none; }
 .board-state__empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
 
 /* BoardCard: a card on its board (ADR 0022). Its band, its message and its look follow its activity (`data-activity`), a word of the
    core, never its state, a word of the instance's board. */
-.board-card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; overflow: clip; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 13.5px; cursor: grab; }
+.board-card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; overflow: clip; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13.5px; cursor: grab; }
 .board-card:active { cursor: grabbing; }
 .board-card__band { display: flex; align-items: center; gap: 7px; min-height: 30px; margin: -10px -12px 0; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--sk-line); color: var(--sk-ink2); font-size: 12px; }
 .board-card__band b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .board-card__since { margin-left: auto; font-size: 11.5px; white-space: nowrap; opacity: .85; }
-.board-card__late { padding: 1px 6px; border-radius: 99px; background: var(--sk-human-on); color: var(--sk-human); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.board-card__late { padding: 1px 6px; border-radius: var(--sk-round); background: var(--sk-human-on); color: var(--sk-human); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .board-card[data-late] { box-shadow: inset 3px 0 0 var(--sk-warn); }
 .board-card[data-late] .board-card__since { font-weight: 700; opacity: 1; }
 .board-card[data-activity="awaits"] .board-card__band { border-bottom-color: transparent; background: var(--sk-human); color: var(--sk-human-on); }
@@ -61,7 +61,7 @@
 .board-card__skeleton { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin: 0; color: var(--sk-ink3); font-size: 11px; }
 .board-card__skeleton span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .board-card__deposits { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
-.board-card__deposit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border: 1px solid var(--sk-line2); border-radius: 99px; color: var(--sk-ink2); font-size: 11px; }
+.board-card__deposit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 11px; }
 .board-card__deposit[data-none] { border-style: dashed; border-color: var(--sk-line); color: var(--sk-ink3); }
 .board-card__foot { display: flex; margin: 3px -12px -10px; border-top: 1px solid var(--sk-line); background: var(--sk-surface); }
 .board-card__cell { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 38px; padding: 4px 8px; border: 0; border-left: 1px solid var(--sk-line); border-radius: 0; background: transparent; color: var(--sk-ink2); font: 600 12px var(--sk-font-ui); text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; }
@@ -78,7 +78,7 @@
 .board-card[data-folded][data-activity="awaits"] .board-card__title { font-weight: 700; }
 .board-card__signals { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
 .board-card__pip { width: 9px; height: 9px; border-radius: 50%; background: var(--sk-human); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-human) 28%, transparent); }
-.board-card__live { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: 99px; background: var(--sk-ok); color: var(--sk-raised); font-weight: 700; }
+.board-card__live { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: var(--sk-round); background: var(--sk-ok); color: var(--sk-raised); font-weight: 700; }
 .board-card__live .board-card__led { background: var(--sk-raised); }
 @media (prefers-reduced-motion: reduce) { .board-card::after, .board-card__led { animation: none; } }
 
@@ -111,7 +111,7 @@
 .board-arm__issue .num, .board-arm__preview h3 .num { color: var(--sk-ink2); font-size: 12px; }
 .board-arm__title { font-weight: 600; overflow-wrap: anywhere; }
 .board-arm__card { flex: 0 0 auto; padding-right: 10px; }
-.board-arm__preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.board-arm__preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .board-arm__preview h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .board-arm__facts { margin: 0; color: var(--sk-ink2); font-size: 12px; }
 .board-arm__body { flex: 1; max-height: 40vh; overflow-y: auto; color: var(--sk-ink); font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
