@@ -19,6 +19,7 @@ test("a gauge per window, who read it, and a measure asked", async () => {
 test("a window says where it stands against its target", async () => {
   const { find } = await mount(Quota, { quota, busy: false, failure: "" });
   assert.equal(find("[data-test=quota-pace-seven_day]")!.textContent, "au-dessus de la cible (cible 50 %)");
+  assert.equal(find("[data-test=quota-seven_day] .gauge__mark")!.getAttribute("transform"), "rotate(90 50 50)");  // half-way round the ring
 });
 
 test("never read, a failed probe, and a failed measure are said", async () => {
