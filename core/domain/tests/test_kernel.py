@@ -1,4 +1,5 @@
-"""The kernel: who asks, the errors and their kinds, the ledger's machinery that every brick's store uses."""
+"""The kernel: who asks, the errors and their kinds, the ledger's machinery that every brick's store uses, the media where files
+deposited on what a brick owns are kept."""
 
 import sqlite3
 
@@ -6,6 +7,7 @@ import pytest
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
+from debussy.kernel.media import Media
 from debussy.kernel.settings import checkout
 from debussy.kernel.sqlite import Ledger, _statements
 
@@ -134,3 +136,46 @@ def test_the_checkout_is_found_from_a_file_inside_it_and_is_none_once_installed(
     home = checkout()
     assert home is not None and (home / "core" / "pyproject.toml").is_file()
     assert checkout(tmp_path / "site-packages" / "debussy" / "settings.py") is None
+
+
+def test_a_file_is_kept_among_its_owners_under_a_name_no_other_deposit_has(tmp_path):
+    media = Media(tmp_path / "media" / "cards")
+    source = tmp_path / "capture écran (1).png"
+    source.write_text("png")
+    first, second = media.keep(12, source), media.keep(12, source)
+    assert first != second and first.endswith("-capture-cran-1-.png")  # a name safe to keep, the deposit's own uid before it
+    assert media.path(12, first) == tmp_path / "media" / "cards" / "12" / first and media.path(12, first).read_text() == "png"
+    source.unlink()  # a copy: the folder it came from may go
+    assert media.path(12, first).read_text() == "png"
+    assert not media.path(13, first).exists()  # one folder per owner
+
+
+def test_a_file_dropped_is_gone_and_dropping_it_again_is_no_mistake(tmp_path):
+    media = Media(tmp_path)
+    source = tmp_path / "a.txt"
+    source.write_text("a")
+    name = media.keep(1, source)
+    media.drop(1, name)
+    media.drop(1, name)
+    assert not media.path(1, name).exists() and source.exists()
+
+
+def test_a_file_that_is_not_there_or_cannot_be_kept_is_refused(tmp_path):
+    media = Media(tmp_path / "media")
+    with pytest.raises(DomainError) as e:
+        media.keep(1, tmp_path / "absent.txt")
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "FILE")
+    (tmp_path / "media").write_text("not a folder")  # the root is a file: nothing can be kept under it
+    source = tmp_path / "a.txt"
+    source.write_text("a")
+    with pytest.raises(DomainError) as e:
+        media.keep(1, source)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "FILE")
+
+
+def test_a_name_is_cut_to_its_last_eighty_characters(tmp_path):
+    media = Media(tmp_path)
+    source = tmp_path / ("x" * 200 + ".md")
+    source.write_text("x")
+    name = media.keep(1, source)
+    assert name.split("-", 1)[1] == ("x" * 77 + ".md")  # NAME_MAX, the end of the name (its extension) kept

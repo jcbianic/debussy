@@ -81,7 +81,6 @@ from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import timeline as tl
 from debussy.card.journal import Words
-from debussy.card.media import Media
 from debussy.card.model import CardEntry, Choice, Deposit, Entry, Reply
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -123,6 +122,7 @@ from debussy.card.views import (
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Sessions, SessionView, Told

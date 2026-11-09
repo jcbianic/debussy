@@ -36,8 +36,8 @@ another brick, an extension):
     SCHEMA_V1…SCHEMA_V7                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
-folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables), media.py (its artifacts' files),
-service.py (`Cards`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables),
+service.py (`Cards`; its artifacts' files are kept by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
