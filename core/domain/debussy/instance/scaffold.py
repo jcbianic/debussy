@@ -1,8 +1,9 @@
 """scaffold: a new instance in a folder (`debussy instance init`, and `debussy start` where it finds none): its `debussy.toml` (id
-from the name, version 0.1.0, and `dev = true` for a dev instance) and, unless one is there, a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
+from the name, version 0.1.0) and, unless one is there, a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
 Debussy's repository, tag v<version>), or, for a dev instance, Debussy's checkout (an editable path: `git pull` there updates it, no
 tag). Refused: in Debussy's checkout (IN_CHECKOUT), a dev instance with no checkout (NO_CHECKOUT), EXISTS when one is defined there
-already. The folder becomes a git repository when it is not in one and was new or empty, or when the caller says so. No ledger."""
+already. The folder becomes a git repository when it is not in one and was new or empty, or when the caller says so. No ledger
+(where a dev instance is marked so: `Keeper.set_dev`)."""
 
 from __future__ import annotations
 
@@ -73,7 +74,7 @@ def init(
     folder.mkdir(parents=True, exist_ok=True)
     (folder / FILE).write_text(
         f"# What Debussy runs for (ADR 0015). Debussy itself is pinned in pyproject.toml.\n[instance]\nid = {q(id_)}\nname = {q(name)}\n"
-        f"version = {q(FIRST_VERSION)}\nproduct = {q(product)}\n" + ("dev = true\n" if checkout is not None else "")
+        f"version = {q(FIRST_VERSION)}\nproduct = {q(product)}\n"
     )
     files = [FILE]
     if not (folder / "pyproject.toml").exists():
