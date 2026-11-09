@@ -13,8 +13,8 @@ any session (the console, a terminal), as declared, never proven (ADR 0018); the
 _Avoid_: User, operator, admin
 
 **Director's key**:
-The secret the gateway asks of whoever reaches it, kept in the instance's runtime: the Director's browser presents it in a cookie,
-given once by the link `debussy start` prints. It makes speaking to the gateway as the Director harder for a session, never
+The secret the gateway asks of whoever reaches it, kept in the instance's runtime: given by the link `debussy start` prints, it
+opens the Director's browser a session of a day, a cookie the gateway signs with it. It makes speaking to the gateway as the Director harder for a session, never
 impossible: a session runs as the Director's user and can read it (ADR 0023). French: *clé du Directeur*.
 _Avoid_: Password, token, login, authentication (it proves nothing)
 

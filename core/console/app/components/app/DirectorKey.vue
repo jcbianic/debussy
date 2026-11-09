@@ -11,8 +11,8 @@ function give() { if (key.value.trim()) emit("give", key.value.trim()); }
     <form class="door__form" @submit.prevent="give">
       <h1 class="door__title">Debussy</h1>
       <p class="door__hint">
-        La console ne s'ouvre qu'au Directeur, qui présente sa clé une fois par navigateur : le lien que <code>debussy start</code> affiche
-        la donne, ou collez-la ici.
+        La console ne s'ouvre qu'au Directeur, qui présente sa clé pour une journée : le lien que <code>debussy start</code> affiche la
+        donne, ou collez-la ici.
       </p>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
       <UInput v-model="key" type="password" placeholder="Clé du Directeur" aria-label="Clé du Directeur" autocomplete="off" data-test="director-key-input" />

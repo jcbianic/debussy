@@ -195,7 +195,7 @@ def test_main_serves_on_the_gateway_port_and_asks_the_director_s_key(monkeypatch
     assert c.post("/director", json={"key": key}).status_code == 204 and c.get("/limits").status_code == 200
 
 
-def door(world, key="la-clé"):
+def door(world, key="la-cle"):
     return TestClient(create_app(world.debussy, key=key, sweep_every=0))
 
 
@@ -206,20 +206,32 @@ def test_without_the_director_s_key_every_route_but_health_and_director_answers_
         assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED", path
     assert c.get("/health").json() == {"ok": True}
     assert c.get("/director").json() == {"director": False}
-    assert c.get("/sessions", headers={"cookie": f"{director.cookie('la-clé')}=une-autre"}).status_code == 401
+    assert c.get("/sessions", headers={"cookie": f"{director.cookie('la-cle')}=une-autre"}).status_code == 401
 
 
 def test_the_key_given_sets_the_cookie_that_opens_every_route(world):
     c = door(world)
     wrong = c.post("/director", json={"key": "une autre"})
     assert wrong.status_code == 401 and wrong.json()["code"] == "WRONG_KEY" and not wrong.cookies
-    r = c.post("/director", json={"key": "la-clé"})
+    r = c.post("/director", json={"key": "la-cle"})
     assert r.status_code == 204
     set_cookie = r.headers["set-cookie"]
-    assert set_cookie.startswith(director.cookie("la-clé") + "=") and "HttpOnly" in set_cookie and "samesite=lax" in set_cookie.lower()
-    assert "Max-Age=34560000" in set_cookie  # kept: the Director gives the key once per browser
+    assert set_cookie.startswith(director.cookie("la-cle") + "=") and "HttpOnly" in set_cookie and "samesite=lax" in set_cookie.lower()
+    assert "Max-Age=86400" in set_cookie and "la-cle" not in set_cookie  # a day's session, not the key
     assert c.get("/director").json() == {"director": True}  # the client keeps the cookie, as a browser does
     assert c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).status_code == 201
+
+
+def test_a_session_lasts_a_day_and_the_gateway_holds_its_end(world):
+    c, name = door(world), director.cookie("la-cle")
+    over = director.session("la-cle", now=time.time() - director.AGE - 1)  # given a day ago and a second
+    assert c.get("/sessions", headers={"cookie": f"{name}={over}"}).status_code == 401  # whatever the browser keeps
+    fresh = director.session("la-cle", now=time.time())
+    assert c.get("/sessions", headers={"cookie": f"{name}={fresh}"}).status_code == 200
+    until, _, signature = fresh.partition(".")
+    later = f"{int(until) + director.AGE}.{signature}"  # an end pushed back, without the key to sign it
+    assert c.get("/director", headers={"cookie": f"{name}={later}"}).json() == {"director": False}
+    assert c.get("/director", headers={"cookie": f"{name}=la-cle"}).json() == {"director": False}  # the key itself is no session
 
 
 def test_two_instances_keep_their_cookies_apart():

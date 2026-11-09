@@ -318,7 +318,7 @@ def test_start_makes_the_director_s_key_before_the_gateway_and_prints_the_consol
     fake = FakeStack()
     r = start_cmd(monkeypatch, tmp_path, fake)
     key = (tmp_path / "runtime" / "director.key").read_text().strip()
-    assert key and f"the console asks the Director's key once per browser: http://127.0.0.1:3150/login#{key}" in r.output
+    assert key and f"the console asks the Director's key for a day: http://127.0.0.1:3150/login#{key}" in r.output
     alone = start_cmd(monkeypatch, tmp_path, FakeStack(), "--no-console").output  # no console, no link: where the key is
     assert "login#" not in alone and f"the gateway asks the Director's key: {tmp_path / 'runtime' / 'director.key'}" in alone
 

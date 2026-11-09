@@ -6,7 +6,7 @@ import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, Boar
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
-export const useBoardsApi = (gateway = useRequestFetch()) => ({   // during SSR, the browser's cookie goes along (ADR 0023)
+export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0023)
   /** The boards, by id, and the files of the folder that are no boards (yet). */
   list: (q = "") => gateway<BoardListing>("/api/boards", { query: { q, limit: 200 } }),
   /** A board as the ledger keeps it, with its clone and its sessions: cheap, read again and again. */

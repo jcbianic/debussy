@@ -10,7 +10,7 @@ DEBUSSY_RUNTIME   the instance's state: the ledger (debussy.sqlite), the logs. D
                   without an instance, <home>/runtime, and installed without one, nothing: NOT_FOUND
 <runtime>/PAUSE   while this file exists, nothing new starts (a hard gate)
 <runtime>/director.key  the Director's key, which the gateway asks of whoever reaches it (ADR 0023): made at first need, readable by
-                  its user alone; the Director may write their own, and deleting it makes a new one (every browser presents it again)
+                  its user alone; the Director may write their own, and deleting it makes a new one (the sessions it signed end)
 """
 
 from __future__ import annotations

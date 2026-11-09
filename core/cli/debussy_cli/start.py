@@ -167,7 +167,7 @@ def _serve(s: stack.Site, st: stack.Stack, key: str, *, dev: bool, rebuild: bool
     settled(s.runtime, debussy_version())  # and how it went is kept, for the console
     typer.echo(f"debussy is up: gateway {s.gateway_url}" + (f", console {s.console_url}" if console else "") + "  (Ctrl-C to stop)")
     if console:
-        typer.echo(f"the console asks the Director's key once per browser: {s.console_url}/login#{key}")
+        typer.echo(f"the console asks the Director's key for a day: {s.console_url}/login#{key}")
     else:
         typer.echo(f"the gateway asks the Director's key: {s.runtime / 'director.key'}")
     try:

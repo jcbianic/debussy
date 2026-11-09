@@ -1,7 +1,7 @@
 // The gateway's relay for the account: a function per route, no rule. The shapes are in utils/account.ts.
 import type { Account, AccountLogin, AccountMethod, AccountQuota, AccountQuotaHistory, AccountQuotaPeriod } from "../utils/account";
 
-export const useAccountApi = (gateway = useRequestFetch()) => ({   // during SSR, the browser's cookie goes along (ADR 0023)
+export const useAccountApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0023)
   /** Claude Code is asked (a process, about a second): read when the page opens and after an act, never on a tick. */
   show: () => gateway<Account>("/api/account"),
   /** `claude auth login` started in the gateway: the address where to sign in; it then waits for the code. */

@@ -20,7 +20,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
     core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks and `instance`), `init_ledger`
     core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, board.py, card.py, host.py, instance.py, account.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
     core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py, host.py, account.py (a router each), instance.py, limits.py (the input limits the console reads once), director.py (the Director's key: the door before every route, ADR 0023), app.py (errors → HTTP, the pass), openapi.py (its contract)
-    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), the door (pages/login.vue, middleware/director.global.ts: the Director's key, ADR 0023), the page Observabilité (a tab per layer page that declares `observability` in its meta: utils/observability.ts), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
+    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), the door (pages/login.vue, middleware/director.global.ts, composables/useGateway.ts: the Director's key and its session of a day, ADR 0023), the page Observabilité (a tab per layer page that declares `observability` in its meta: utils/observability.ts), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
     core/console/layers/board/          the Board brick's Nuxt layer, the same shape (components/board/); a board's cards through the gateway's /cards
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
@@ -96,7 +96,7 @@ is at the bottom, with Host beside it (each names no other); Board and Account a
   is queued and read by its next run; an archived session is still woken by a message. Identity is declared, never proven (ADR 0018):
   a right on the caller guards against a mistake, not a hostile session; never present one as a security boundary. The gateway answers
   whoever presents the Director's key (ADR 0023), an obstacle for a session that reads it, not a proof; the console's reads carry its
-  cookie, during SSR too (`useRequestFetch` in a layer's `use*Api`, never `$fetch`).
+  cookie, during SSR too, and lead back to the door when it is over (`useGateway` in a layer's `use*Api`, never `$fetch`).
 - **A commit a person can read.** A subject line of at most 72 characters says what changed; after a blank line, a short body says
   why, when the subject does not.
 - **A pull request a person can review.** One concern per pull request, under about 800 changed lines (lockfiles and generated files

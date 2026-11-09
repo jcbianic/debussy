@@ -5,7 +5,7 @@ import type { Tree } from "../utils/sessionTree";
 
 const at = (key: string) => `/api/sessions/${encodeURIComponent(key)}`;
 
-export const useSessionsApi = (gateway = useRequestFetch()) => ({   // during SSR, the browser's cookie goes along (ADR 0023)
+export const useSessionsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0023)
   /** A page of sessions (see utils/sessions.ts, toListQuery), its total and the gateway's capacity. */
   list: (query: Record<string, string | number | boolean> = {}) => gateway<Listing>("/api/sessions", { query }),
   /** A session: its runs, its messages (light: the ledger only, read again and again). */

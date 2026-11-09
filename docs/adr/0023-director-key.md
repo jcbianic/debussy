@@ -24,18 +24,22 @@ puis relu d'un démarrage à l'autre (`Settings.director_key`). Supprimée, une 
 navigateur la présente à nouveau. Elle n'entre dans l'environnement d'aucun processus : une session hérite de celui de la passerelle
 qui la lance.
 
-**D2. La passerelle ne répond qu'à qui la présente.** Une porte devant chaque route : sans la clé, 401 (`UNAUTHENTICATED`), sauf
-`/health` (la passerelle est-elle là : `debussy start` et `stop` le demandent) et `/director` (où l'on demande si on la présente, et
-où on la donne). La clé se présente dans un cookie que la passerelle pose quand on la lui donne (`POST /director {key}`) : HttpOnly,
-SameSite=Lax, gardé 400 jours, nommé d'après la clé (`debussy-<empreinte>`) pour que deux instances d'une même machine gardent
-chacune le sien (un navigateur ne distingue pas les ports). La règle est dans la passerelle (`debussy_gateway/director.py`) ; la
-console ne connaît pas la clé.
+**D2. La passerelle ne répond qu'à qui la présente, pour une journée.** Une porte devant chaque route : sans session, 401
+(`UNAUTHENTICATED`), sauf `/health` (la passerelle est-elle là : `debussy start` et `stop` le demandent) et `/director` (où l'on
+demande si on en a une, et où l'on donne la clé). La clé donnée (`POST /director {key}`), la passerelle pose une **session** : un
+cookie qui porte sa fin, dans 24 heures, signée de la clé (HMAC), si bien que c'est la passerelle, pas le navigateur, qui décide
+qu'elle est finie, et que personne ne la prolonge sans la clé ; la clé elle-même ne quitte pas le runtime. Le cookie est HttpOnly,
+SameSite=Lax, nommé d'après la clé (`debussy-<empreinte>`) pour que deux instances d'une même machine gardent chacune le sien (un
+navigateur ne distingue pas les ports). La règle est dans la passerelle (`debussy_gateway/director.py`) ; la console ne connaît pas
+la clé.
 
 **D3. La console relaie le cookie et mène à sa porte.** Le navigateur envoie le cookie à la console, qui le relaie avec chaque
-requête `/api/**` ; pendant le rendu côté serveur, ses lectures le portent aussi (`useRequestFetch` dans les `use*Api`). Avant chaque
+requête `/api/**` ; pendant le rendu côté serveur, ses lectures le portent aussi (`useGateway`, par qui lit chaque `use*Api`). Avant chaque
 page, elle demande à la passerelle si ce navigateur présente la clé (`GET /director`) ; sinon, elle mène à `/login`, hors du cadre
 (son en-tête et sa barre latérale lisent la passerelle), où la clé se colle, ou arrive par le lien que `debussy start` affiche :
 `http://127.0.0.1:3150/login#<clé>`, dans le fragment, qu'aucun serveur ne reçoit. La clé donnée, la page qui était demandée.
+Quand la journée est finie, la lecture suivante est refusée (401) et la console revient à sa porte, la page montrée gardée
+(`useGateway`).
 
 **D4. Un obstacle, jamais une frontière : l'ADR 0018 (D3) tient.** La clé rend plus difficile, pour une session, de parler à la
 passerelle en Directeur ; elle ne l'empêche pas : une session tourne sous l'utilisateur du Directeur et lit `<runtime>/director.key`,
@@ -66,7 +70,8 @@ et un CLI qui, dans une session, passe par la passerelle.
   `app.py` ; `create_app(key=None)` n'en pose aucune, pour les tests qui parlent à la passerelle directement. `debussy start` fait la
   clé avant la passerelle et affiche le lien de la console.
 - La console : `app/pages/login.vue` (et son présentateur `AppDirectorKey`), `app/middleware/director.global.ts`, et chaque `use*Api`
-  lit par `useRequestFetch`, qu'ESLint compte parmi les effets (un composant ne l'appelle pas).
+  lit par `useGateway` (`app/composables/`), qu'ESLint compte parmi les effets (un composant ne l'appelle pas).
 - Qui parle à la passerelle sans la console (les e2e) se présente d'abord : `POST /director {key}`, puis le cookie reçu.
-- Pas de déconnexion : pour changer la clé, le Directeur la supprime et redémarre.
+- Pas de déconnexion : une session finit au bout d'une journée ; pour changer la clé, le Directeur la supprime et redémarre (les
+  sessions qu'elle a signées ne valent plus rien).
 - Le CLI ne change pas : dans une session, `env -u DEBUSSY_SESSION_ID debussy …` reste le Directeur (ADR 0018).

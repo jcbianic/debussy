@@ -98,7 +98,7 @@ test("`debussy start` created the ledger in the runtime folder", () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
 });
 
-test("the console opens to the Director's key alone: the link `debussy start` prints gives it to the browser, once", async () => {
+test("the console opens to the Director's key alone: the link `debussy start` prints gives the browser a session of a day", async () => {
   for (const url of [`http://127.0.0.1:${GATEWAY}/sessions`, `${BASE}/api/sessions`]) assert.equal((await fetch(url)).status, 401, url);
   const wrong = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key: "pas la clé" }) });
   assert.equal((await wrong.json()).code, "WRONG_KEY");
@@ -108,8 +108,21 @@ test("the console opens to the Director's key alone: the link `debussy start` pr
   assert.equal(await page.locator("#rail").count(), 0);   // outside the shell: its header and sidebar would read the gateway
   await page.goto(`${BASE}/login#${key}`);
   await page.waitForURL(/\/sessions$/);   // the link, its key with it, left for the home
-  const [kept] = (await page.context().cookies()).filter((c) => c.value === key);
-  assert.ok(kept?.httpOnly, "the browser keeps the key in a cookie no script reads");
+  const kept = (await page.context().cookies()).find((c) => c.httpOnly && c.name.startsWith("debussy-"));
+  assert.ok(kept && kept.value !== key, "the browser keeps a session, not the key, in a cookie no script reads");
+  assert.ok(Math.abs(kept.expires - (Date.now() / 1000 + 24 * 3600)) < 120, "for a day");
+});
+
+test("a session over, the console goes back to its door, and the key given there leads back to the page", async () => {
+  await page.locator("[data-test=capacity]").waitFor();
+  const before = errors.length;
+  await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });   // as a day ends
+  await page.waitForURL(/\/login\?then=(%2F|\/)sessions$/);   // the next read is refused: back to the door
+  await page.fill("[data-test=director-key-input]", key);
+  await page.click("[data-test=director-key-give]");
+  await page.waitForURL(/\/sessions$/);
+  await page.locator("[data-test=capacity]").waitFor();
+  errors.splice(before).forEach((e) => assert.match(e, /401/));   // the reads refused, which the browser said
 });
 
 test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {

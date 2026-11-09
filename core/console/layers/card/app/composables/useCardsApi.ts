@@ -5,7 +5,7 @@ import type { CardChoice, CardDecided, CardDetail, CardLine, CardListing, CardVi
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
-export const useCardsApi = (gateway = useRequestFetch()) => ({   // during SSR, the browser's cookie goes along (ADR 0023)
+export const useCardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0023)
   /** The cards, newest first, and how many there are. */
   list: (query: Record<string, string | number> = {}) => gateway<CardListing>("/api/cards", { query }),
   detail: (id: string) => gateway<CardDetail>(at(id)),
