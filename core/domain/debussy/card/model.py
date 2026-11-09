@@ -30,7 +30,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.text import TITLE_MAX
 
 # what the core writes, by its verbs
-type EntryKind = Literal["created", "state", "archived", "unarchived", "artifact", "decision", "reply", "progress"]
+type EntryKind = Literal["created", "type", "state", "archived", "unarchived", "artifact", "decision", "reply", "progress"]
 type Activity = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -53,7 +53,9 @@ class CardEntry:
     updated_at: str = ""
     requester: Caller = DIRECTOR
     archived_at: str | None = None
-    type: str = ""  # its card type on its board, fixed at creation; empty: the board's first (a card of before types, or on no board)
+    type: str = (
+        ""  # its card type on its board, which framing may change; empty: the board's first (a card of before types, or on no board)
+    )
     state_at: str = ""
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
 
@@ -302,7 +304,9 @@ def commands_on_board(board: str) -> str:
     may go, and move one (`debussy card`). The Board brick, below, names no card command: the composition root hands it this."""
     return (
         f"Ses cartes : `debussy card list --board {board}` ; une carte, et où elle peut aller : `debussy card show --id N` ; la déplacer : "
-        "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas) ; écrire au journal d'une carte, d'un genre que son "
+        "`debussy card state --id N --to <état>` (le board refuse ce qu'il ne permet pas) ; changer son type, tant que son état est sur le "
+        "chemin du nouveau : `debussy card type --id N --to <type>` ; une carte égarée (hors du chemin de son type) est à part sur le board : "
+        "replace-la ; écrire au journal d'une carte, d'un genre que son "
         'type déclare : `debussy card write --id N --kind <genre> "…"` ; lire les issues d\'un groupe du board : '
         f"`debussy card issues --board {board} --group <groupe>`, et armer une carte d'une issue : "
         f"`debussy card arm --board {board} --group <groupe> --issue N`."

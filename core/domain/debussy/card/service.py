@@ -11,6 +11,8 @@ its verbs:
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
   set_state(key, to, caller)    the card's state becomes `to` (a word its board admits), and the journal says so; the same word again
                                 changes nothing; refused on an archived card
+  set_type(key, to, caller)     the card's type becomes `to`, one its board declares whose path holds the card's state (framing chooses
+                                it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its agents stay its own
   unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
@@ -147,6 +149,25 @@ class Cards:
                 self._store.set_state(c.id, state, at)
                 self._store.write(Entry(c.id, at, caller, "state", state, state=state))
             return self._view(self._need(key))
+
+    def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
+        """The card's type becomes `to`: one its board declares whose path holds the card's state, any for a card off its type (its
+        board's rules, `retype`). What it carries already stays (never rewritten); its new type says what may be added. Told to its
+        orchestrator, unless it changed it itself."""
+        to = checked_state(to)
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            if not c.board:
+                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'a pas de type")
+            if (c.type or self._boards.rules(c.board).cards.type().id) == to:
+                return self._view(c)
+            t = self._boards.rules(c.board).cards.retype(self._facts(c, self._store.journal(c.id)), to)
+            at = self._clock()
+            self._store.set_type(c.id, t.id, at)
+            self._store.write(Entry(c.id, at, caller, "type", t.id, state=c.state))
+            c = self._need(key)
+        self._tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
+        return self._view(c)
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
@@ -309,6 +330,9 @@ class Cards:
             sessions=sessions,
             orchestrator=orchestrator,
             type=t,
+            outcome=rules.cards.outcome(c.state) if rules else "",
+            stray=cycle_rules is not None and not cycle_rules.on_path(facts),
+            retypes=cycle_rules.retypes(facts) if cycle_rules else [],
             writable=cycle_rules.writable(facts, "director") if cycle_rules else [],
             artifacts=j.artifacts(journal, w, names),
             decisions=j.decisions(journal, names),
@@ -362,7 +386,8 @@ class Cards:
     def on_board(self, board: str) -> CardsOnBoard:
         """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
-        (`awaited`); those at a state the board does not declare are `strays`. Its board's rules are asked once (`Boards.rules`), from
+        (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
+        are `strays`, which the board's master puts back. Its board's rules are asked once (`Boards.rules`), from
         the ledger alone: the console polls it."""
         rules = self._boards.rules(board)  # the ledger's, read once: what the board's page polls reads no file
         with self._lock:
@@ -396,12 +421,14 @@ class Cards:
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
+                outcome=rules.cards.outcome(c.state),
             )
             for c in found
         }
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
-            at.setdefault(c.state, []).append(placed[c.id])
+            if rules.cards.on_path(facts[c.id]):
+                at.setdefault(c.state, []).append(placed[c.id])
         states = {s.id: s for s in rules.cards.states}
         columns = [
             CardColumn(
@@ -412,7 +439,7 @@ class Cards:
             )
             for col in rules.columns
         ]
-        strays = [placed[c.id] for c in found if c.state not in states]
+        strays = [placed[c.id] for c in found if not rules.cards.on_path(facts[c.id])]
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total)
 
     def journal(
