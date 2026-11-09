@@ -53,8 +53,8 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from urllib.parse import urlsplit
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from debussy.agent import Agents, AgentTell, AgentView, Birth
