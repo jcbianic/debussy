@@ -1,0 +1,76 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { ref } from "vue";
+import { gateway, mountComposable, start, stop, tick } from "../../test/composable.ts";
+import { usePolledRead } from "./usePolledRead.ts";
+
+beforeEach(start);
+afterEach(stop);
+
+test("it reads at once, then again every period", async () => {
+  gateway.on("GET /api/a", { n: 1 });
+  const { result, unmount } = await mountComposable(() => usePolledRead("a", () => $fetch<{ n: number }>("/api/a"), { ms: 1000 }));
+  assert.deepEqual(result.data.value, { n: 1 });
+  gateway.on("GET /api/a", { n: 2 });
+  await tick(1000);
+  assert.deepEqual(result.data.value, { n: 2 });
+  assert.equal(gateway.to("GET /api/a").length, 2);
+  await unmount();
+  await tick(5000);
+  assert.equal(gateway.to("GET /api/a").length, 2, "nothing is read once unmounted");
+});
+
+test("two readers of one key share one timer", async () => {
+  gateway.on("GET /api/a", { n: 1 });
+  const read = () => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 });
+  const first = await mountComposable(read);
+  const second = await mountComposable(read);
+  const before = gateway.to("GET /api/a").length;
+  await tick(1000);
+  assert.equal(gateway.to("GET /api/a").length - before, 1);
+  await first.unmount();
+  await tick(1000);
+  assert.equal(gateway.to("GET /api/a").length - before, 2, "the timer stays while one reader is there");
+  await second.unmount();
+});
+
+test("a key that changes moves the timer and reads the new data", async () => {
+  gateway.on("GET /api/x", { id: "x" });
+  gateway.on("GET /api/y", { id: "y" });
+  const id = ref("x");
+  const { result, unmount } = await mountComposable(() => usePolledRead(() => id.value, () => $fetch(`/api/${id.value}`), { ms: 1000 }));
+  assert.deepEqual(result.data.value, { id: "x" });
+  id.value = "y";
+  await tick(0);
+  assert.deepEqual(result.data.value, { id: "y" });
+  const x = gateway.to("GET /api/x").length;
+  await tick(1000);
+  assert.equal(gateway.to("GET /api/x").length, x, "the old key is no longer polled");
+  assert.equal(gateway.to("GET /api/y").length, 2);
+  await unmount();
+});
+
+test("a read answered not found is no longer polled; a gateway down is", async () => {
+  gateway.on("GET /api/a", () => { throw gateway.failure(404, "introuvable"); });
+  const { result, unmount } = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
+  assert.equal(gateway.to("GET /api/a").length, 1);
+  await tick(3000);
+  assert.equal(gateway.to("GET /api/a").length, 1);
+  assert.ok(result.error.value);
+  await unmount();
+
+  gateway.calls.length = 0;
+  gateway.on("GET /api/b", () => { throw gateway.failure(502, "passerelle"); });
+  const down = await mountComposable(() => usePolledRead("b", () => $fetch("/api/b"), { ms: 1000 }));
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/b").length, 3);
+  await down.unmount();
+});
+
+test("`when` decides on each tick, from the data as it stands", async () => {
+  gateway.on("GET /api/a", { running: false });
+  const { unmount } = await mountComposable(() => usePolledRead("a", () => $fetch<{ running: boolean }>("/api/a"), { ms: 1000, when: (d) => !!d?.running }));
+  await tick(3000);
+  assert.equal(gateway.to("GET /api/a").length, 1, "not polled while it does not run");
+  await unmount();
+});
