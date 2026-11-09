@@ -1,0 +1,47 @@
+/* Skin « nocturne »: warm and dimmed, dark first: a hall with its lights down, brass for the accent; the sidebar stays night in
+   the light mode too. */
+html[data-skin="nocturne"] {
+  --sk-font-ui: "Schibsted Grotesk", system-ui, sans-serif;
+  --sk-font-display: "Fraunces", Georgia, serif;
+  --sk-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --sk-radius: 8px;
+  --sk-density: 1.1;
+  --sk-title-weight: 500;
+  --sk-title-tracking: -0.01em;
+
+  /* light: ivory under a lamp */
+  --sk-ground: #ebe5da; --sk-surface: #f7f3ec; --sk-sunk: #e0d8ca; --sk-raised: #fffdf9;
+  --sk-ink: #221c15; --sk-ink2: #574d40; --sk-ink3: #655a4c;
+  --sk-line: #d6cdbd; --sk-line2: #b3a794;
+  --sk-accent: #845809; --sk-on-accent: #ffffff;
+  --sk-human: #9e3a60; --sk-human-bg: #f7e0e8;
+  --sk-ok: #3b7538; --sk-warn: #9a4d0e; --sk-bad: #b2372f; --sk-info: #335f9e;
+  --sk-rail-bg: #221c15; --sk-rail-ink: #f1ebe0; --sk-rail-ink2: #b0a592; --sk-rail-line: rgba(241,235,224,.12); --sk-rail-on: rgba(230,195,106,.16);
+  --sk-rail-ok: #93c98d; --sk-rail-warn: #f39a52; --sk-rail-bad: #f27d72; --sk-rail-info: #8fb3f0;
+  --sk-human-on: #ffffff; --sk-logo-tile: #fbf7f0; --sk-bad-solid: #a8322b; --sk-bad-on: #ffffff; --sk-scrim: rgb(20 14 6 / .45); --sk-shadow: rgb(0 0 0 / .3);
+  --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .45);
+  /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
+  --sk-role-director: #574d40; --sk-role-none: #75695a;
+  --sk-role-1: #845809; --sk-role-2: #9e3a60; --sk-role-3: #6a4fb0; --sk-role-4: #335f9e; --sk-role-5: #3b7538; --sk-role-6: #b0561a; --sk-role-7: #1e6f6a;
+  /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
+  --sk-tint-red: #b2372f; --sk-tint-orange: #b0561a; --sk-tint-yellow: #866700; --sk-tint-green: #3b7538; --sk-tint-teal: #1e6f6a; --sk-tint-blue: #335f9e; --sk-tint-violet: #6a4fb0; --sk-tint-pink: #9e3a60; --sk-tint-on: #ffffff;
+  color-scheme: light;
+}
+html.dark[data-skin="nocturne"] {
+  --sk-rail-ok: #93c98d; --sk-rail-warn: #f39a52; --sk-rail-bad: #f27d72; --sk-rail-info: #8fb3f0;
+  --sk-human-on: #1f0c14; --sk-logo-tile: #f3ede2; --sk-bad-solid: #f27d72; --sk-bad-on: #2a0a07; --sk-scrim: rgb(0 0 0 / .6); --sk-shadow: rgb(0 0 0 / .4);
+  --sk-ground: #13110f; --sk-surface: #1b1815; --sk-sunk: #0e0c0a; --sk-raised: #24201c;
+  --sk-ink: #efe8dc; --sk-ink2: #b8ae9f; --sk-ink3: #968b7c;
+  --sk-line: #2e2924; --sk-line2: #453e36;
+  --sk-accent: #e6c36a; --sk-on-accent: #1a1206;
+  --sk-human: #ef94b4; --sk-human-bg: #47202f;
+  --sk-ok: #93c98d; --sk-warn: #f39a52; --sk-bad: #f27d72; --sk-info: #8fb3f0;
+  --sk-rail-bg: #0e0c0a; --sk-rail-ink: #efe8dc; --sk-rail-ink2: #a39886; --sk-rail-line: rgba(239,232,220,.09); --sk-rail-on: rgba(230,195,106,.14);
+  --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .5);
+  /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
+  --sk-role-director: #b8ae9f; --sk-role-none: #968b7c;
+  --sk-role-1: #e6c36a; --sk-role-2: #ef94b4; --sk-role-3: #b9a2f2; --sk-role-4: #8fb3f0; --sk-role-5: #93c98d; --sk-role-6: #f39a52; --sk-role-7: #6fc7c0;
+  /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
+  --sk-tint-red: #f27d72; --sk-tint-orange: #f39a52; --sk-tint-yellow: #e6c36a; --sk-tint-green: #93c98d; --sk-tint-teal: #6fc7c0; --sk-tint-blue: #8fb3f0; --sk-tint-violet: #b9a2f2; --sk-tint-pink: #ef94b4; --sk-tint-on: #15110d;
+  color-scheme: dark;
+}

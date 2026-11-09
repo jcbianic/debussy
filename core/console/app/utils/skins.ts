@@ -3,6 +3,8 @@
 export const SKINS = [
   { id: "strip", label: "Strip", hint: "bandes de progression, dense" },
   { id: "partition", label: "Partition", hint: "éditorial, calme" },
+  { id: "nocturne", label: "Nocturne", hint: "chaud, tamisé, sombre d'abord" },
+  { id: "estampe", label: "Estampe", hint: "encre sur papier, net" },
 ] as const;
 
 export type SkinId = (typeof SKINS)[number]["id"];

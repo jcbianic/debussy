@@ -1,11 +1,69 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { DEFAULT_SKIN, MODES, SKINS, isSkin, modeOr, skinOr } from "./skins.ts";
+
+const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
+
+/** A skin's tokens in each mode: the light one (`html[data-skin]`), and the dark one, which overrides it (`html.dark[data-skin]`). */
+function skinModes(id: string) {
+  const own: Record<string, Record<string, string>> = {};
+  for (const [, dark, of, body = ""] of css(`theme/skins/${id}.css`).matchAll(/^html(\.dark)?\[data-skin="([^"]*)"\]\s*\{([^}]*)\}/gm)) {
+    assert.equal(of, id, `${id}: its file dresses no other skin`);
+    const declared = body.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--sk-[a-z0-9-]+)\s*:\s*([^;]+);/g);
+    own[dark ? "dark" : "light"] = Object.fromEntries([...declared].map(([, name = "", value = ""]) => [name, value.trim()]));
+  }
+  const light = own.light ?? {}, dark = own.dark ?? {};
+  return { light, dark, both: { light, dark: { ...light, ...dark } } };
+}
+
+/** WCAG's contrast ratio of two #rrggbb colours. */
+function contrast(a: string, b: string) {
+  const luminance = (hex: string) => {
+    const [r = 0, g = 0, bl = 0] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 test("every skin has an id and a label, and the default is one of them", () => {
   assert.ok(SKINS.length >= 2);
   for (const s of SKINS) assert.ok(s.id && s.label);
   assert.ok(isSkin(DEFAULT_SKIN));
+});
+
+test("every skin is imported by the theme and declares the default skin's tokens, in both modes", () => {
+  const main = css("main.css");
+  const reference = skinModes(DEFAULT_SKIN);
+  for (const { id } of SKINS) {
+    assert.ok(main.includes(`@import "./theme/skins/${id}.css";`), `${id}: imported by main.css`);
+    const skin = skinModes(id);
+    assert.deepEqual(Object.keys(skin.light).sort(), Object.keys(reference.light).sort(), `${id}: its light mode`);
+    assert.deepEqual(Object.keys(skin.dark).sort(), Object.keys(reference.dark).sort(), `${id}: its dark mode`);
+  }
+});
+
+test("every skin's text reads on what it is drawn on, in both modes (WCAG AA; 3:1 for a role's or a tint's colour)", () => {
+  const text = [
+    ...["ink", "ink2", "ink3"].flatMap((ink) => ["ground", "surface", "raised"].map((on) => [ink, on])),
+    ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
+    ["rail-ink", "rail-bg"], ["rail-ink2", "rail-bg"], ["rail-warn", "rail-bg"],
+  ];
+  const marks = [
+    ...["director", "none", "1", "2", "3", "4", "5", "6", "7"].map((r) => [`role-${r}`, "surface"]),
+    ...["red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"].map((t) => ["tint-on", `tint-${t}`]),
+  ];
+  for (const { id } of SKINS) {
+    for (const [mode, tokens] of Object.entries(skinModes(id).both)) {
+      for (const [pairs, least] of [[text, 4.5], [marks, 3]] as const) {
+        for (const [fg = "", bg = ""] of pairs) {
+          const ratio = contrast(tokens[`--sk-${fg}`] ?? "", tokens[`--sk-${bg}`] ?? "");
+          assert.ok(ratio >= least, `${id} (${mode}): ${fg} on ${bg} is ${ratio.toFixed(2)}, under ${least}`);
+        }
+      }
+    }
+  }
 });
 
 test("only a known id is a skin", () => {

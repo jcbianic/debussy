@@ -1,0 +1,47 @@
+/* Skin « estampe »: a print, light first: ink on paper, Prussian blue for the accent (the wave on the cover of La Mer), vermilion
+   for the seal; square corners, titles set in the mono. */
+html[data-skin="estampe"] {
+  --sk-font-ui: "Schibsted Grotesk", system-ui, sans-serif;
+  --sk-font-display: "JetBrains Mono", ui-monospace, monospace;
+  --sk-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --sk-radius: 0px;
+  --sk-density: 1;
+  --sk-title-weight: 600;
+  --sk-title-tracking: -0.02em;
+
+  /* light: ink on paper */
+  --sk-ground: #ece6d8; --sk-surface: #f8f4ea; --sk-sunk: #e2dbca; --sk-raised: #fffcf4;
+  --sk-ink: #16181d; --sk-ink2: #44474f; --sk-ink3: #5a5d64;
+  --sk-line: #d3ccbb; --sk-line2: #a9a190;
+  --sk-accent: #1f3f7a; --sk-on-accent: #ffffff;
+  --sk-human: #b8401a; --sk-human-bg: #f9e6dd;
+  --sk-ok: #2f6e4e; --sk-warn: #855700; --sk-bad: #a3203f; --sk-info: #2a6688;
+  --sk-rail-bg: #e6dfcf; --sk-rail-ink: #16181d; --sk-rail-ink2: #4c4f57; --sk-rail-line: rgba(22,24,29,.16); --sk-rail-on: rgba(31,63,122,.11);
+  --sk-rail-ok: #2b6648; --sk-rail-warn: #7c5100; --sk-rail-bad: #9b1e3c; --sk-rail-info: #275f7f;
+  --sk-human-on: #ffffff; --sk-logo-tile: #fffcf4; --sk-bad-solid: #a3203f; --sk-bad-on: #ffffff; --sk-scrim: rgb(22 24 29 / .4); --sk-shadow: rgb(0 0 0 / .3);
+  --sk-logo-ring: rgb(22 24 29 / .14); --sk-drawer-shadow: rgb(0 0 0 / .45);
+  /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
+  --sk-role-director: #44474f; --sk-role-none: #6b6e75;
+  --sk-role-1: #1f3f7a; --sk-role-2: #b8401a; --sk-role-3: #6a4a9e; --sk-role-4: #2a6688; --sk-role-5: #2f6e4e; --sk-role-6: #a3203f; --sk-role-7: #7a6400;
+  /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
+  --sk-tint-red: #a3203f; --sk-tint-orange: #b8401a; --sk-tint-yellow: #7a6400; --sk-tint-green: #2f6e4e; --sk-tint-teal: #1d6a6f; --sk-tint-blue: #1f3f7a; --sk-tint-violet: #6a4a9e; --sk-tint-pink: #a3376b; --sk-tint-on: #ffffff;
+  color-scheme: light;
+}
+html.dark[data-skin="estampe"] {
+  --sk-rail-ok: #79c39a; --sk-rail-warn: #e0b04a; --sk-rail-bad: #f07a8c; --sk-rail-info: #6fc0d8;
+  --sk-human-on: #1f0d04; --sk-logo-tile: #f6f1e5; --sk-bad-solid: #f07a8c; --sk-bad-on: #2a0710; --sk-scrim: rgb(0 0 0 / .6); --sk-shadow: rgb(0 0 0 / .35);
+  --sk-ground: #0d1320; --sk-surface: #131a2a; --sk-sunk: #090d17; --sk-raised: #1a2235;
+  --sk-ink: #ece6d8; --sk-ink2: #aeb4c2; --sk-ink3: #8d94a4;
+  --sk-line: #263049; --sk-line2: #38445f;
+  --sk-accent: #8fb0e8; --sk-on-accent: #0b1426;
+  --sk-human: #f08a5d; --sk-human-bg: #46220f;
+  --sk-ok: #79c39a; --sk-warn: #e0b04a; --sk-bad: #f07a8c; --sk-info: #6fc0d8;
+  --sk-rail-bg: #090d17; --sk-rail-ink: #ece6d8; --sk-rail-ink2: #9aa2b4; --sk-rail-line: rgba(236,230,216,.09); --sk-rail-on: rgba(143,176,232,.14);
+  --sk-logo-ring: rgb(255 255 255 / .1); --sk-drawer-shadow: rgb(0 0 0 / .5);
+  /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
+  --sk-role-director: #aeb4c2; --sk-role-none: #8d94a4;
+  --sk-role-1: #8fb0e8; --sk-role-2: #f08a5d; --sk-role-3: #b9a2f2; --sk-role-4: #6fc0d8; --sk-role-5: #79c39a; --sk-role-6: #f07a8c; --sk-role-7: #e0c35a;
+  /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
+  --sk-tint-red: #f07a8c; --sk-tint-orange: #f08a5d; --sk-tint-yellow: #e0c35a; --sk-tint-green: #79c39a; --sk-tint-teal: #5ec4c0; --sk-tint-blue: #8fb0e8; --sk-tint-violet: #b9a2f2; --sk-tint-pink: #ee8fbf; --sk-tint-on: #0d1320;
+  color-scheme: dark;
+}

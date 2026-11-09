@@ -26,6 +26,7 @@ export default defineNuxtConfig({
       { name: "Schibsted Grotesk", provider: "google", weights: [400, 500, 600, 700] },
       { name: "JetBrains Mono", provider: "google", weights: [400, 500, 600] },
       { name: "Newsreader", provider: "google", weights: [400, 500, 600], styles: ["normal", "italic"] },
+      { name: "Fraunces", provider: "google", weights: [400, 500, 600] },
     ],
   },
   // The tab's title and its favicon are the instance's: the layout sets them (its titleTemplate, the favicon under the same key).
