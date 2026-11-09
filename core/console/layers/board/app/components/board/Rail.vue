@@ -23,7 +23,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
     <ol class="board-rules" data-test="board-rules">
       <li v-for="s in board.states" :key="s.id">
         <b>{{ s.label }}</b> <code>{{ s.id }}</code>
-        <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}</small>
+        <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}{{ s.when ? ` · il faut ${s.when}` : "" }}</small>
       </li>
     </ol>
   </BaseFold>
