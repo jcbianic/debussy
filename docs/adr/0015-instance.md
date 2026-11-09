@@ -106,6 +106,12 @@ Livré :
   (`create_app(update_every=)`), et garde la dernière vérification (`Updates.last`) ; `GET /instance/update` la rend,
   `?fresh=true` en refait une (le bouton « Vérifier »). La console la lit dès l'ouverture et la relit toutes les 5 min : une pastille
   dans l'en-tête, « Debussy 0.2.0 disponible », mène à la page Instance, et le badge de la barre est là sans vérification à la main.
+  *Complété le 2026-11-09 (le Directeur : « que la version m'affiche le hash du commit », « que la pill s'affiche dans le header à
+  tout instant ») :* la pastille est sur chaque page, en retard ou non : la version de Debussy qui tourne et, depuis un checkout, son
+  commit (`0.1.0+4853a38` ; `About.commit`, lu une fois par processus : le code qui tourne ne change pas sous lui), un point teinté
+  par la dernière vérification, et le nombre de versions (ou de commits) au-dessus. Son popover dit cette vérification et quand elle
+  a été faite, et offre « Vérifier maintenant » et « Mettre à jour » (depuis un checkout, en deux temps) ; la page Instance suit
+  ensuite la mise à jour. `instance show`, la page Instance et sa barre disent le commit aussi.
 - **La console reconstruite quand ses sources changent** : le build retient l'adresse de la passerelle et l'empreinte des sources
   (`app/`, `layers/`, `public/`, la config, le lockfile) ; après un `git pull`, une modification ou une nouvelle version, `start` le
   refait, et réinstalle les dépendances quand le lockfile change. Avant, un checkout tiré servait l'ancien build. Sans terminal, `start` ne démarre pas (1) ; dans le checkout de

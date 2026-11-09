@@ -4,7 +4,7 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
 
     from debussy.instance import Keeper, wire, create
     keeper = wire(settings, sessions)         # `Debussy.instance`, wired by `debussy.build`
-    keeper.about()                            # which Debussy runs, for which instance
+    keeper.about()                            # which Debussy runs (its version; from a checkout, its commit), for which instance
     keeper.check()                            # the versions of Debussy above the running one: its published tags, or, for a dev
                                               # instance (`dev = true`), the commits its checkout's branch holds and it does not
     keeper.known()                            # the last check (the gateway checks at start and every 6 h), or one now
@@ -74,17 +74,16 @@ def wire(
     running: str = "",
 ) -> Keeper:
     """The instance's module on the settings: its definition, Debussy's repository (`tags` reads its versions: `git ls-remote` here,
-    any list in the tests; for a dev instance, `git` reads the commits of Debussy's checkout; `ls` asks the Product for its head), the
-    instance's sessions. `running`: the
-    version updates are counted from (default: Debussy's own, its package's; the tests fix one, so that they do not move with each
-    version)."""
+    any list in the tests; `git` reads Debussy's checkout: the commit that runs, and for a dev instance the commits to take; `ls` asks
+    the Product for its head), the instance's sessions. `running`: the version updates are counted from (default: Debussy's own, its
+    package's; the tests fix one, so that they do not move with each version)."""
     if settings.instance is not None and settings.instance.dev:
         look = commits(settings.home, git=git)
     else:
         look = releases(upstream(settings), running=running or debussy_version(), tags=tags)
     updates = Updates(look, clock=clock)
     upkeep = Upkeep(sessions, settings.instance, settings.runtime, clock=clock, paused=settings.paused)
-    return Keeper(settings.instance, settings.home, updates, upkeep, runtime=settings.runtime, ls=ls, clock=clock)
+    return Keeper(settings.instance, settings.home, updates, upkeep, runtime=settings.runtime, ls=ls, git=git, clock=clock)
 
 
 def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False) -> Created:

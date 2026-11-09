@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -679,6 +680,18 @@ def test_instance_show_gives_the_definition_and_its_json(world, monkeypatch, tmp
     assert "state /st/debussy/acme" in r.output
     j = json.loads(invoke(world, monkeypatch, "instance", "show", "--json").output)
     assert j["debussy"] == debussy_version() and j["instance"]["id"] == "acme"
+
+
+def test_instance_show_says_which_commit_runs_from_a_checkout(world, monkeypatch, tmp_path):
+    src = tmp_path / "src"
+    git = ["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "init", "-q", str(src)], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "one"], check=True)
+    head = subprocess.run([*git, "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(src)}, cwd=tmp_path))
+    assert f"debussy {debussy_version()} (commit {head})" in invoke(world, monkeypatch, "instance", "show").output
+    j = json.loads(invoke(world, monkeypatch, "instance", "show", "--json").output)
+    assert (j["checkout"], j["commit"]) == (str(src), head)
 
 
 def test_a_bad_definition_is_exit_2(world, monkeypatch, tmp_path):

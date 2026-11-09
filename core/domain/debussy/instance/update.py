@@ -12,6 +12,7 @@ What a version is depends on the instance:
     updates.check()      # UpdateCheck(by="tag", running="0.1.0", latest="0.3.0", behind=["0.2.0", "0.3.0"], …); NOT_FOUND when unreachable
     updates.last         # the last check that answered, kept (the gateway checks on its own, at start and then every few hours)
     updates.known()      # the last check, or one now when none is known
+    head(checkout)       # the commit the checkout is at (its short hash), or None: what `About.commit` says
 
 The repository is read through one function: `tags(url) -> versions` (`remote_tags` on this machine) or `git(checkout, *args) -> output`
 (`run_git`); any other in the tests."""
@@ -27,7 +28,7 @@ from typing import Literal
 from pydantic import BaseModel, computed_field
 
 from debussy.kernel.clock import now
-from debussy.kernel.errors import not_found
+from debussy.kernel.errors import DomainError, not_found
 
 UPSTREAM = "https://github.com/jcbianic/debussy.git"
 TIMEOUT = 20.0
@@ -78,6 +79,16 @@ def run_git(checkout: Path, *args: str) -> str:
     if r.returncode != 0:
         raise not_found("UPSTREAM", f"{checkout}: {(r.stderr.strip().splitlines() or [f'git {args[0]} a échoué'])[-1]}")
     return r.stdout.strip()
+
+
+def head(checkout: Path | None, *, git: Callable[..., str] = run_git) -> str | None:
+    """The short hash of the commit the checkout is at; None: no checkout (installed), or git does not answer there."""
+    if checkout is None:
+        return None
+    try:
+        return git(checkout, "rev-parse", "--short", "HEAD")
+    except DomainError:
+        return None
 
 
 def releases(source: str, *, running: str, tags: Callable[[str], Iterable[str]] = remote_tags) -> Look:

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  instanceActButton, instanceDefinitionFacts, displayName, instanceEngine, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag, instanceLastRestart,
+  debussyVersion, instanceActButton, instanceDefinitionFacts, displayName, instanceEngine, instanceIconUrl, instanceInitial, instanceSessionPath, instanceTag, instanceLastRestart,
   nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, updateLag, updatePill, updateVerdict, instanceVersionTrack,
   type About, type Instance, type Restarted, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
@@ -28,11 +28,16 @@ test("a dev instance is behind by the commits of its checkout's branch", () => {
   assert.equal(updatePill(commits([])), null);
 });
 
-test("the header's pill speaks only when Debussy lags", () => {
+test("the header's pill says a lag only when Debussy lags", () => {
   assert.equal(updatePill(null), null);
   assert.equal(updatePill(check({})), null);
   assert.equal(updatePill(check({ latest: null })), null);
   assert.equal(updatePill(check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false })), "Debussy 0.3.0 disponible");
+});
+
+test("the version of Debussy that runs: its package's, and from a checkout its commit", () => {
+  assert.equal(debussyVersion(about()), "0.1.0");
+  assert.equal(debussyVersion(about({ checkout: "/src/debussy", commit: "4853a38" })), "0.1.0+4853a38");
 });
 
 test("the track of versions: the running one, then those above, the middle ones counted past three", () => {

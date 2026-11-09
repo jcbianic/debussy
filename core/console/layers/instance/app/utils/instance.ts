@@ -48,7 +48,10 @@ export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
   return { tone: "warn", text: `${updateLag(c)} en retard : ${c.behind.join(", ")}.` };
 }
 
-/** What the header's pill says when Debussy is behind; null: nothing to say (up to date, nothing published, not checked yet). */
+/** The version of Debussy that runs: its package's, and from a checkout the commit (`0.1.0+4853a38`), which a dev instance moves by. */
+export const debussyVersion = (a: About): string => (a.commit ? `${a.debussy}+${a.commit}` : a.debussy);
+
+/** What Debussy's lag is, said in the header's pill; null: nothing to say (up to date, nothing published, not checked yet). */
 export function updatePill(c: UpdateCheck | null | undefined): string | null {
   if (!c?.behind.length) return null;
   return c.by === "commit" ? `${updateLag(c)} à tirer` : `Debussy ${c.latest} disponible`;
