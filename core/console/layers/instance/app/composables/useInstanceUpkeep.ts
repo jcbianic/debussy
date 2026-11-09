@@ -1,15 +1,15 @@
 // The instance's upkeep, for its page: what the gateway says of it (read again and again: its sessions, its definition, the restart,
 // the pause, and what waits for the Director), and the acts: start a session of the instance (the page then opens it), restart Debussy,
-// update it (the Director alone), check the Product, change its icon. A restart or an update is followed (`transition`): asked, then
-// going on while the gateway and the console no longer answer (the reads fail, silently), then back: what runs is read again, its name
-// and version may have changed.
-import { nextInstanceTransition, type Transition } from "../utils/instance";
+// check the Product, change its icon. The update is asked from useInstanceUpdate, which owns it (the header's pill asks it too). A
+// restart or an update is followed (`transition`, shared): asked, going, then down while the gateway and the console no longer answer
+// (the reads fail, silently), then back once the phase is done: what runs is read again, its name and version may have changed.
+import { nextInstanceTransition } from "../utils/instance";
 
 export function useInstanceUpkeep() {
   const api = useInstanceApi();
   const asyncData = useAsyncData("instance-upkeep", () => api.upkeep());
   const { data: upkeep } = asyncData;
-  const transition = ref<Transition | null>(null);
+  const transition = useInstanceTransition();
   async function poll() {
     const u = await api.upkeep().catch(() => null);
     const next = nextInstanceTransition(transition.value, u);
@@ -25,8 +25,6 @@ export function useInstanceUpkeep() {
   const start = () => opening.run(async () => { const t = await api.start(draft.value); draft.value = ""; await navigateTo(sessionPath({ id: t.session })); });
   const again = useAct();
   const restart = () => again.run(async () => { await api.restart(); await poll(); });
-  const upgrade = useAct();
-  const apply = () => upgrade.run(async () => { await api.apply(); await poll(); });
   const look = useAct();
   const checkProduct = () => look.run(async () => { await api.product(); await poll(); });
   const stamp = useInstanceIconStamp();
@@ -39,7 +37,6 @@ export function useInstanceUpkeep() {
     ready, upkeep, transition, dismiss: () => { transition.value = null; },
     draft, start, starting: opening.busy, startFailure: opening.failure,
     restart, restarting: again.busy, restartFailure: again.failure,
-    apply, applying: upgrade.busy, applyFailure: upgrade.failure,
     checkProduct, checkingProduct: look.busy, productFailure: look.failure,
     setIcon, settingIcon: drawing.busy, iconFailure: drawing.failure,
   };
