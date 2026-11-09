@@ -17,6 +17,11 @@ export type BoardCards = Schemas["CardsOnBoard"];
 /** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number. */
 export type BoardTurns = Schemas["TurnsView"];
 
+/** A line of a board's journal: when, who signed it, what kind, its text (the brick says which states a definition gained and lost). */
+export type BoardLine = Schemas["BoardLineView"];
+/** A board's master: its current session (`BoardDetail.master`; none until a first message makes it born). */
+export type BoardMaster = Schemas["SessionView"];
+
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
 /** The board's clone on this machine: its path (designated, or Debussy's in the instance's runtime), and whether it is there. */
@@ -168,3 +173,34 @@ export function boardInLine(cards: BoardCards | null | undefined): PlacedCard[] 
   const placed = (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards));
   return (cards?.turns.queue ?? []).flatMap((id) => placed.filter((p) => p.card.id === id));
 }
+
+/** A journal line in words, after who signed it. */
+export function boardLineText(x: BoardLine): string {
+  if (x.kind === "created") return `a enregistré le board « ${x.text} »`;
+  if (x.kind === "defined") return x.text ? `a adopté une définition : états ${x.text}` : "a adopté une définition";
+  if (x.kind === "told") return `a dit au master : ${x.text}`;
+  return `a noté : ${x.text}`;
+}
+
+/** The views of a board's page, chosen in its header: its cards in their columns, or its own journal. It lives in the URL (`?view=journal`). */
+export type BoardTab = "cards" | "journal";
+type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
+
+export const BOARD_TABS: readonly { id: BoardTab; label: string; hint: string }[] = [
+  { id: "cards", label: "Cartes", hint: "ses cartes, dans ses colonnes" },
+  { id: "journal", label: "Journal", hint: "ce qui est arrivé au board, ce que son master y note : chaque ligne signée" },
+];
+
+/** What the URL asks the page to show; an odd value is its cards. */
+export function boardTab(query: RouteQuery): BoardTab {
+  const v = Array.isArray(query.view) ? query.view[0] : query.view;
+  return v === "journal" ? "journal" : "cards";
+}
+
+/** What goes into the URL: nothing for its cards, so that a board has a plain address. */
+export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "journal" ? { view: "journal" } : {});
+
+/** What a click on the master's pill does, in words, for its tooltip. */
+export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>
+  master ? `Parler au master du board ${b.name} (${master.name})` : `Démarrer le master du board ${b.name}`;
+

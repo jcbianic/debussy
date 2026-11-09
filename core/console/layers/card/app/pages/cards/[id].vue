@@ -6,7 +6,7 @@ definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { l
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, commenting, comment, telling, message, tell, writing, line, write, journal, others, tab, setTab, focus, setFocus, texts, links, diff } = page;
+const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, commenting, comment, telling, message, tell, writing, line, write, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -31,7 +31,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
       <BasePill v-if="data.since" outline data-test="card-since">depuis {{ cardDuration(cardAge(data.since, now)) }}</BasePill>
     </template>
     <CardDashboard
-      v-model:who="who" :detail="data" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
+      v-model:who="who" :detail="data" :timeline="timeline" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
       :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value"
       :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       :changes="diff.files.value" :changes-busy="diff.busy.value" :changes-failure="diff.failure.value"

@@ -41,3 +41,8 @@ export const UCommandPalette = defineComponent({
     h("button", { type: "button", "data-close": "", onClick: () => emit("update:open", false) }),
   ]),
 });
+/** A panel drawn open: its trigger (default slot), its description, its actions, then its body. */
+export const USlideover = defineComponent({
+  name: "USlideover", props: ["open", "title", "description", "ui"],
+  setup: (p, { slots }) => () => h("div", { "data-slideover": p.title }, [slots.default?.(), h("p", { "data-description": "" }, p.description), slots.actions?.(), slots.body?.()]),
+});
