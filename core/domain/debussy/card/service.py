@@ -27,6 +27,8 @@ its verbs:
   relaunch(key, caller)         its orchestrator asked, in the brick's words, where the card is; started if it has none
   progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
+  timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
+                                (work, the Director's wait, the system), what happened in each; from the ledger alone
   journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
                                 last lines, as a person reads them
                                 and what it is doing now (its activity, ADR 0023)
@@ -43,6 +45,7 @@ ledger."""
 
 from __future__ import annotations
 
+import builtins
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
@@ -65,6 +68,7 @@ from debussy.board import (
 )
 from debussy.card import journal as j
 from debussy.card import model as d
+from debussy.card import timeline as tl
 from debussy.card.journal import Words
 from debussy.card.media import Media
 from debussy.card.model import CardEntry, Choice, Deposit, Entry, Reply
@@ -91,6 +95,7 @@ from debussy.card.views import (
     JournalPage,
     NewCard,
     PlacedCard,
+    Timeline,
     Write,
     Written,
 )
@@ -479,6 +484,27 @@ class Cards:
         lines = j.read(found, cards, self._names(e.actor for e in found), self._words(cards.values(), known))
         return JournalPage(lines=lines, more=more)
 
+    def timeline(self, key: str) -> Timeline:
+        """The card's journal told as time: its lines; the runs of the sessions it owns (its agents' and those given it by hand) and of
+        their sub-sessions (`Sessions.tree`); and, replayed line after line, the decisions only the Director takes that its board then
+        says it awaits. Its end is now, or when it was archived. From the ledger alone: no file, no process."""
+        with self._lock:
+            c = self._need(key)
+            journal = self._store.journal(c.id)
+            direct = self._sessions.find(owner=f"card:{c.id}", archived=None)
+        owned = [*direct, *self._agents.owned(f"card:{c.id}").sessions]
+        runs: dict[tuple[str, int], tl.Run] = {}
+        for s in owned:
+            for x in self._sessions.tree(s.id).sessions:
+                for r in x.runs:
+                    runs[(x.id, r.n)] = tl.Run(x.id, x.name, r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
+        rules = self._rules(c)
+        t = tl.timeline(
+            journal, list(runs.values()), self._awaits(c, journal, rules), end=c.archived_at or self._clock(), live=c.archived_at is None
+        )
+        words = self._words([c], {c.board: rules} if rules else {}).get((c.board, c.type), Words())
+        return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
+
     # --------------------------------------------------------------------------------------------------------------- internals
 
     def _add(self, c: CardEntry, type: str, caller: Caller) -> CardView:
@@ -588,6 +614,29 @@ class Cards:
             progress=said.text if said is not None else "",
             progress_at=said.at if said is not None else "",
         )
+
+    def _rules(self, c: CardEntry) -> Rules | None:
+        """The card's board's rules, read once; None on no board, or while its definition no longer reads (its words are shown as they are)."""
+        if not c.board:
+            return None
+        try:
+            return self._boards.rules(c.board)
+        except DomainError:
+            return None
+
+    def _awaits(self, c: CardEntry, journal: Sequence[Entry], rules: Rules | None) -> builtins.list[tuple[str, ...]]:
+        """After each line of the journal, the decisions only the Director takes that its board then says the card awaits (none on no
+        board): what the timeline's Director's waits are made of."""
+        found: list[tuple[str, ...]] = []
+        now: tuple[str, ...] = ()
+        state = ""
+        for i, e in enumerate(journal):
+            state = e.text if e.kind == "state" else state
+            if rules is not None and e.kind in ("state", "artifact", "decision"):
+                awaited = rules.cards.awaited(j.facts(state, journal[: i + 1], c.type))
+                now = tuple(x.label for x in awaited if x.by == DIRECTOR_ONLY)
+            found.append(now)
+        return found
 
     def _facts(self, c: CardEntry, journal: Iterable[Entry]) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal."""

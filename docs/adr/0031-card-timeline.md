@@ -1,0 +1,47 @@
+# ADR 0031 — La chronologie d'une carte : son journal raconté dans le temps
+
+**Statut** : proposé (2026-11-09), à confirmer par le Directeur. Vient de sa demande : « le journal a besoin d'être totalement repensé,
+et d'avoir une visualisation probablement plus alignée sur ce que faisait la V4 dans le détail d'une carte » ; ses choix : la carte
+d'abord, une phase par état du board, trois temps comme la V4, le journal du board inchangé pour l'instant.
+
+## Contexte
+
+Le journal d'une carte est la seule vérité sur elle (le glossaire). Depuis l'ADR 0025, la page d'une carte est un tableau de bord :
+son **parcours** dit combien de temps elle a passé à chaque état, dans l'ordre du board, et le **Directeur** a attendu en tout ; son
+journal est une liste de lignes par jour. Mais on n'y voit ni où le temps est passé (le travail des sessions, l'attente du
+Directeur, le reste), ni ce qui a coincé, ni ce que coûte chaque passage. La V4 le montrait dans le journal d'une carte : « où est
+passé le temps » (travail, attente du Directeur, système), une frise de ses phases, chacune aussi longue que sa durée, dépliée en ce
+qui s'y est passé, et ses frictions. La V4 tirait ses phases d'une ligne `phase` que l'orchestrateur écrivait.
+
+## Décisions
+
+**D1. Une phase par état traversé.** La chronologie (`Cards.timeline`, `debussy card timeline`, `GET /cards/{id}/timeline`) découpe
+la vie de la carte par les lignes `state` de son journal : une phase va de la ligne qui l'a mise dans un état à la suivante, la
+dernière jusqu'à la fin de la carte (maintenant, ou quand elle a été archivée). Le board en donne le libellé. Rien de nouveau à écrire
+pour l'orchestrateur : ce qu'il fait déjà (déplacer la carte) suffit.
+
+**D2. Trois temps, qui font toujours le total**, sur la carte et sur chaque phase :
+- **attente du Directeur** : tant que la carte attend une décision `by = "director"` (ce que son board dit, `Boards.awaited`, rejoué
+  après chaque ligne du journal), du dépôt qu'elle demande jusqu'à ce qu'elle soit prise ;
+- **travail** : un run d'une des sessions que la carte possède, ou de leurs sous-sessions, tourne, hors de cette attente ;
+- **système** : le reste (capacité pleine, sessions au repos, carte laissée de côté).
+Le coût d'un run se répartit sur les phases au prorata de son temps dans chacune.
+
+**D3. Ce qui s'est passé dans une phase**, dans l'ordre du temps : les lignes du journal (sauf la ligne `state` qui l'ouvre et dit qui
+a déplacé la carte), les runs qui y ont commencé, les attentes du Directeur qui y ont commencé. **Frictions** : un run en échec ou
+perdu, une attente du Directeur de plus de 20 minutes, une décision dont l'option n'est pas verte.
+
+**D4. La règle est dans la brique Carte, la console la dessine** (ADR 0016). `card/timeline.py` est pur (ni fichier, ni processus) ;
+le service rassemble le journal, les runs (`Sessions.tree` de chaque session que la carte possède, celles de ses agents et celles
+qu'on lui a données à la main) et les attentes. La lecture est un verbe à part, faite du seul ledger ; elle demande les runs des
+sessions de la carte : la console ne la lit que lorsque son onglet est ouvert, la relit quand le journal ou les runs de ses sessions
+changent, et toutes les 10 secondes tant que la carte vit.
+
+**D5. Un onglet du tableau de bord, « Chronologie », à côté du journal.** Il ne remplace ni le parcours (les visites à chaque état,
+dans l'ordre du board, ADR 0025) ni le journal (les lignes, par jour) : le parcours dit combien de temps la carte a passé à chaque
+état ; la chronologie la suit dans le temps, visite après visite, et partage ce temps en trois ; le journal dit ce qui a été écrit.
+
+## Ce qui suit
+
+Le journal du board (ADR 0017, A11) reste tel quel pour l'instant ; il pourrait un jour rassembler les chronologies de ses cartes, une
+vue de la brique Carte, qui est au-dessus du Board.

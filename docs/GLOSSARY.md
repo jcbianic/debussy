@@ -290,6 +290,15 @@ A card's way through its board's states, read from its journal: each state in th
 spent there, and whether the card is there, was there, or never went. French: *parcours*.
 _Avoid_: Steps, timeline, history
 
+**Timeline**:
+A card's journal told as time (ADR 0031): a **phase** per visit to a state, from the line that moved the card there to the next, and
+the whole, each split three ways that add up to it: the **work** (a run of one of its sessions, or of their sub-sessions, going), the
+**Director's wait** (a decision only he takes awaited) and the **system** (the rest); in each phase, what happened there (its lines,
+its runs, its waits), what its runs cost, and its **friction** (a run failed, a long wait, a decision not green). It is not the
+**course**, which keeps the card's visits to each state in its board's order: the timeline follows the card through time, visit after
+visit. French: *chronologie*.
+_Avoid_: Log, history, activity
+
 **Decision**:
 What a decider chooses about a card, among the **options** its card type declares for it: the type names it ("Verdict de cadrage"),
 says which artifacts it is taken on and who takes it (`by = "director"`: the Director only; without, the Director or a session),

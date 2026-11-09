@@ -9,6 +9,9 @@
     debussy card show --id N [--json]
         a card: its board, state, what it is doing now (its activity, its last progress), brief, where it may go, the decisions it
         awaits, its artifacts and decisions, its journal, and its agents' sessions (its orchestrator's among them)
+    debussy card timeline --id N [--json]
+        its journal told as time: a phase per state it went through, its time as work (its sessions' runs), the Director's wait (a
+        decision only he takes, awaited) and system (the rest), what its runs cost, and what happened in each phase
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
@@ -59,6 +62,9 @@ from debussy.card import (
     Decided,
     JournalPage,
     NewCard,
+    Timeline,
+    TimelineRow,
+    TimeSplit,
     Write,
     Written,
 )
@@ -190,6 +196,52 @@ def show(id: Id = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().cards.get(_needed(id)), as_json, text)
+
+
+@app.command()
+@guarded
+def timeline(id: Id = "", as_json: Json = False) -> None:
+    """A card's journal told as time: a phase per state, its time as work, the Director's wait and system, what happened in each."""
+
+    def text(t: Timeline) -> str:
+        head = f"card {t.card}  {'live' if t.live else 'ended'}  {duration(t.total_s)}  {split_text(t.split)}  ${t.cost_usd:.2f}"
+        lines = [head + (f"  awaiting the Director for {duration(t.waiting_s)}" if t.waiting_s else "")]
+        if t.friction:
+            lines.append("friction: " + ", ".join(f"{f.kind} {f.count}" for f in t.friction))
+        for p in t.phases:
+            by = f"  by {p.by_name}" if p.by_name else ""
+            lines.append(
+                f"{p.label or '(no state)'}  {p.start} → {'now' if p.open else p.end}  {duration(p.total_s)}  {split_text(p.split)}  ${p.cost_usd:.2f}{by}"
+            )
+            lines += [f"  {row_text(r)}" for r in p.rows]
+        return "\n".join(lines)
+
+    output(wiring.debussy().cards.timeline(_needed(id)), as_json, text)
+
+
+def duration(s: int) -> str:
+    """Seconds in words: `45s`, `12m`, `1h05`, `2d03h`."""
+    if s < 60:
+        return f"{s}s"
+    m = s // 60
+    if m < 60:
+        return f"{m}m"
+    return f"{m // 60}h{m % 60:02d}" if m < 1440 else f"{m // 1440}d{m % 1440 // 60:02d}h"
+
+
+def split_text(x: TimeSplit) -> str:
+    return f"work {duration(x.work_s)} · wait {duration(x.wait_s)} · system {duration(x.system_s)}"
+
+
+def row_text(r: TimelineRow) -> str:
+    """A row of a phase on one line: when, what, its length and cost, `!` when it is friction."""
+    if r.kind == "run":
+        what = f"run {r.session_name} #{r.run} {r.status}  {duration(r.seconds)}" + (f"  ${r.cost_usd:.2f}" if r.cost_usd else "")
+    elif r.kind == "wait":
+        what = f"wait {r.text}  {duration(r.seconds)}" + ("  (open)" if r.open else "")
+    else:
+        what = f"{r.kind}  {r.actor_name}  {' '.join(r.text.split())}"
+    return f"{r.at}  {what}".rstrip() + ("  !" if r.friction else "")
 
 
 @app.command("list")

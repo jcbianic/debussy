@@ -172,3 +172,13 @@ def test_a_cards_type_changes_through_its_route_and_is_refused_what_its_board_do
     client.post(f"/cards/{made['id']}/state", json={"to": "done"})
     assert client.post(f"/cards/{made['id']}/type", json={"to": "b"}).json()["type"] == "b"
     assert client.get(f"/cards/{made['id']}").json()["outcome"] == "success"
+
+
+def test_a_cards_timeline_is_read_apart(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    client.post("/cards/1/state", json={"to": "draft"})
+    t = client.get("/cards/1/timeline").json()
+    assert (t["card"], t["live"], [p["state"] for p in t["phases"]]) == (1, True, ["todo", "draft"])
+    assert t["total_s"] == sum(t["split"].values()) and t["phases"][1]["open"]
+    assert client.get("/cards/9/timeline").status_code == 404

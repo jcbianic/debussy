@@ -14,6 +14,7 @@ GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
 GET    /cards/board/{board}/issues?group=       the issues of one of its groups, read on GitHub now (a read of its own, never polled),
                                                  each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
+GET    /cards/{id}/timeline                     its journal told as time: a phase per state, its time as work, wait and system
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
 POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
@@ -48,6 +49,7 @@ from debussy.card import (
     Decided,
     JournalPage,
     NewCard,
+    Timeline,
     Write,
     Written,
 )
@@ -105,6 +107,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}", response_model=CardDetail)
     def get_card(id: str) -> CardDetail:
         return bricks().cards.get(id)
+
+    @r.get("/{id}/timeline", response_model=Timeline)
+    def card_timeline(id: str) -> Timeline:
+        return bricks().cards.timeline(id)
 
     @r.post("/{id}/state", response_model=CardView)
     def set_card_state(id: str, body: To) -> CardView:
