@@ -169,6 +169,26 @@ def test_git_that_does_not_run_is_not_found(monkeypatch, tmp_path):
     assert e.value.code == "UPSTREAM"
 
 
+def test_about_says_which_commit_runs_when_debussy_runs_from_a_checkout(checkout, tmp_path):
+    assert instance.about(None, checkout).commit == git(checkout, "rev-parse", "--short", "HEAD")
+    assert instance.about(None).commit is None  # installed
+    assert instance.about(None, tmp_path / "nowhere").commit is None  # git does not answer there: nothing to say, nothing broken
+
+
+def test_the_keeper_reads_the_commit_that_runs_once(world, tmp_path):
+    asked: list[tuple[str, ...]] = []
+
+    def fake_git(checkout, *args):
+        asked.append(args)
+        return "abc1234"
+
+    k = instance.wire(Settings(home=Path("/src/debussy"), runtime=tmp_path / "st"), world.sessions, git=fake_git)
+    assert k.about().commit == "abc1234"
+    k.state()
+    k.about()
+    assert asked == [("rev-parse", "--short", "HEAD")]  # the code that runs does not change under a process, nor its commit
+
+
 def test_wire_checks_a_dev_instance_by_its_commits_and_any_other_by_the_tags(world, tmp_path):
     folder = tmp_path / "dev"
     folder.mkdir()

@@ -1,18 +1,19 @@
 <script setup lang="ts">
-// Orchestrator: a board, its cards; the page its entry in the sidebar opens. Its cards in columns, a way to put one on it (a card is
-// created and seen in its board) and to move them, the whole width (no rail); its configuration is a page of the instance. It alone
-// reads and acts; the components present.
+// Orchestrator: a board, its cards; the page its entry in the sidebar opens. Its cards in columns that share the whole width, a way
+// to put one on it (a card is created and seen in its board) and to move them; in the rail, which folds to give its width back to
+// the columns, its facts, its states and their rules, its master (spoken to from here) and its sessions. Its configuration is a page
+// of the instance. It alone reads and acts; the components present.
 definePageMeta({ crumbs: [{ param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const b = useBoard(id);
-const { data, error, columns, strays, count, moving, newCard, open, adding } = b;
+const { data, error, columns, strays, count, moving, newCard, open, adding, message, telling } = b;
 await b.ready;
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · Debussy`) });
 </script>
 
 <template>
-  <AppPage v-if="data">
+  <AppPage v-if="data" rail-label="Board">
     <template #title>{{ data.board.name }}</template>
     <template #meta>
       <BaseMeta class="num" data-test="board-meta">
@@ -27,6 +28,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · Debuss
     <p v-if="data.board.description" class="board-description">{{ data.board.description }}</p>
     <BaseNotice v-if="moving.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-move-error">{{ moving.failure.value }}</BaseNotice>
     <BoardColumns :columns="columns" :strays="strays" :busy="moving.busy.value" @move="b.move" />
+    <template #rail>
+      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="b.tell" />
+    </template>
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Board introuvable : {{ id }}</BaseNotice>

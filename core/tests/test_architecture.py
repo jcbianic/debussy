@@ -19,12 +19,8 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
-NOT_BRICKS = {
-    "kernel",
-    "instance",
-    "account",
-}  # what every brick shares; modules, not bricks: no table (the instance, ADR 0015; the account)
-MODULES = ["instance", "account"]
+NOT_BRICKS = {"kernel", "instance"}  # what every brick shares; a module, not a brick: no table (the instance, ADR 0015)
+MODULES = ["instance"]
 
 
 def bricks() -> list[str]:

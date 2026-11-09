@@ -48,7 +48,10 @@ export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
   return { tone: "warn", text: `${updateLag(c)} en retard : ${c.behind.join(", ")}.` };
 }
 
-/** What the header's pill says when Debussy is behind; null: nothing to say (up to date, nothing published, not checked yet). */
+/** The version of Debussy that runs: its package's, and from a checkout the commit (`0.1.0+4853a38`), which a dev instance moves by. */
+export const debussyVersion = (a: About): string => (a.commit ? `${a.debussy}+${a.commit}` : a.debussy);
+
+/** What Debussy's lag is, said in the header's pill; null: nothing to say (up to date, nothing published, not checked yet). */
 export function updatePill(c: UpdateCheck | null | undefined): string | null {
   if (!c?.behind.length) return null;
   return c.by === "commit" ? `${updateLag(c)} à tirer` : `Debussy ${c.latest} disponible`;
@@ -68,6 +71,14 @@ export function instanceVersionTrack(c: UpdateCheck): TrackStop[] {
 
 /** The word set on the console's brand: « dev » for a dev instance, nothing otherwise. */
 export const instanceTag = (a: About | null | undefined): string | undefined => (a?.instance?.dev ? "dev" : undefined);
+
+/** What the instance's link says under its name: Debussy's lag when behind; else, for a dev instance, the commit its checkout runs
+ * (`About.commit`; nothing when git does not answer: never a made-up number), otherwise Debussy's version. */
+export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined): string {
+  if (u?.behind.length) return `${updateLag(u)} de Debussy en retard`;
+  if (a?.instance?.dev) return a.commit ?? "";
+  return a ? `Debussy ${debussyVersion(a)}` : "Debussy";
+}
 
 /** The name the console shows: the instance's, or « Debussy » when it runs bare. */
 export const displayName = (a: About | null | undefined): string => a?.instance?.name ?? "Debussy";

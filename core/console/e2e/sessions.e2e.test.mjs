@@ -17,6 +17,8 @@ const CONSOLE = Number(process.env.E2E_CONSOLE_PORT ?? 3160);
 const BASE = `http://127.0.0.1:${CONSOLE}`;
 // The version of Debussy that runs, its packages' (ADR 0015 D4): the tests do not hard-code it.
 const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1];
+// The e2e runs Debussy from its checkout: the console says its version and its commit.
+const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()}`;
 
 const procs = [];
 let tmp, aside, instance, env, browser, page, errors;
@@ -83,6 +85,8 @@ const said = (text) => page.locator("[data-test=chat]").getByText(text);
 const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
 // Choose a row: a click in its first cell's margin, away from its link and its fold.
 const choose = (r) => r.click({ position: { x: 4, y: 4 } });
+// A tab of a session's page, in its header: « Conversation » or « Arbre » (its count after it).
+const tab = (label) => page.locator("[data-test=session-tab] button", { hasText: label });
 
 test("`debussy start` created the ledger in the runtime folder", () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
@@ -93,8 +97,9 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions, the cards, Observabilité, then the instance; a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Cartes", "Observabilité", "Démo"]);
+  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it; the instance's link is at the foot
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité"]);
+  assert.equal(await page.locator("#rail .rail__foot [data-test=nav-instance] b").innerText(), "Démo");
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
@@ -117,6 +122,20 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
+});
+
+test("a session's page has two tabs in its header: the conversation, and the tree, which says so while there is no sub-session", async () => {
+  assert.equal(await tab("Conversation").getAttribute("aria-pressed"), "true");
+  assert.equal(await tab("Arbre").innerText(), "Arbre");   // no count: the session is alone in its tree
+  await tab("Arbre").click();
+  await page.waitForURL("**/sessions/demo?view=tree");
+  await page.locator("[data-test=tree-empty]").waitFor();
+  assert.equal(await page.locator("[data-test=chat]").count(), 0);
+  await page.reload();   // the tab lives in the URL
+  await page.locator("[data-test=tree-empty]").waitFor();
+  await tab("Conversation").click();
+  await page.waitForURL("**/sessions/demo");
+  await said("Réponse à : bonjour la session").waitFor();
 });
 
 test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", async () => {
@@ -157,6 +176,10 @@ test("a sub-session is under its owner, which unfolds; flat, it says whose it is
   const r = await fetch(`${api}/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "aide", text: "aide-moi", start: { cwd: tmp, owner: "session:demo" } }) });
   assert.equal(r.status, 201);
   for (let i = 0; i < 100 && (await (await fetch(`${api}/sessions/aide`)).json()).session.status !== "done"; i++) await new Promise((ok) => setTimeout(ok, 200));
+  // its end is told to its owner, which is woken: demo's second run, read before going on
+  const woken = async () => { const d = await (await fetch(`${api}/sessions/demo`)).json(); return d.runs.length === 2 && d.session.status === "done"; };
+  for (let i = 0; i < 100 && !(await woken()); i++) await new Promise((ok) => setTimeout(ok, 200));
+  assert.ok(await woken(), "demo is woken by the end of its sub-session");
   await page.goto(BASE);
   const owner = row("demo");
   await owner.waitFor();
@@ -198,14 +221,14 @@ test("a message sent from the detail page is answered by a new run", async () =>
   await page.fill("[data-test=message]", "deuxième message");
   await page.click("button:has-text('Envoyer')");
   await said("Réponse à : deuxième message").waitFor({ timeout: 20000 });
-  assert.equal(await page.locator("[data-test=bubble]").count(), 4);   // each run: what was asked, what it answered
+  assert.equal(await page.locator("[data-test=bubble]").count(), 6);   // each run: what was asked, what it answered (run 2: aide's end)
 });
 
 test("the tool calls of every run are folded in its answer, and unfold on a click", async () => {
   await page.goto(`${BASE}/sessions/demo`);
   const all = page.locator("[data-test=tools]");
   await all.first().waitFor();
-  assert.equal(await all.count(), 2);   // demo has two runs: each keeps its own tools, not only the latest
+  assert.equal(await all.count(), 3);   // demo has three runs: each keeps its own tools, not only the latest
   const tools = all.last();
   assert.match(await tools.innerText(), /5 appels d'outils/);
   assert.match(await tools.innerText(), /Read, Skill, Edit, Write, Bash/);   // the summary, while folded
@@ -225,7 +248,7 @@ test("the thread opens on the latest message, and the run bar jumps between runs
   await page.goto(`${BASE}/sessions/demo`);
   await page.locator("[data-test=runnav]").waitFor();
   const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
-  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 2");   // the bottom is the last run
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 3");   // the bottom is the last run
   assert.ok(await gap() < 40, "the latest message is at the bottom");
   await page.locator("[data-test=runnav]").getByRole("button", { name: /run 1/ }).click();
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 1");
@@ -481,8 +504,9 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
   await page.click("button:has-text('Démarrer')");
   await page.waitForURL("**/sessions/mere");
+  await tab("Arbre").click();   // the tree is a tab of the page, from its header
   await page.locator("[data-test=tree]").waitFor({ timeout: 30000 });
-  await page.locator(".fold__head", { hasText: "Arbre" }).waitFor();
+  assert.equal(await tab("Arbre").innerText(), "Arbre · 2");
   assert.equal(await page.locator("[data-test=column]").count(), 3);   // the Director's, the mother's, the sub-session's
   const names = await page.locator("[data-test=column] .seq__name").evaluateAll((els) => els.map((e) => e.textContent));
   assert.deepEqual(names, ["Directeur", "mere", "sous-a"]);
@@ -497,13 +521,13 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   // every column is in view: the diagram tightens its columns to the room the panel leaves
   const svg = await page.locator("[data-test=sequence] svg").boundingBox();
   assert.ok(svg.width <= seq.width + 1, `the sequence fits (${svg.width} ≤ ${seq.width})`);
-  await page.getByText("Réponse à : Écris la partie A").waitFor({ timeout: 30000 });
+  await page.getByText("Réponse à : Écris la partie A : le store, avec ses tests.", { exact: true }).waitFor({ timeout: 30000 });   // its answer, in the link
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
 test("on a narrow screen the link panel is a sheet that a click opens and Escape closes", async () => {
   await page.setViewportSize({ width: 600, height: 800 });
-  await page.goto(`${BASE}/sessions/mere`);
+  await page.goto(`${BASE}/sessions/mere?view=tree`);
   await page.locator("[data-test=tree]").waitFor();
   assert.equal(await page.locator("[data-test=link-panel]").isVisible(), false);
   await page.locator("[data-test=arrow]", { hasText: "Écris la partie A" }).locator(".seq__label").click();
@@ -524,6 +548,7 @@ test("the title is edited from the page header and the tree shows the new one", 
   await page.fill("[data-test=title-input]", "Partie A, revue");
   await page.click("[data-test=title-save]");
   await page.waitForFunction(() => document.querySelector("[data-test=title-text]")?.textContent === "Partie A, revue");
+  await tab("Arbre").click();   // a sub-session's tree is its root's
   await page.locator("[data-test=tree]").waitFor();
   assert.match(await page.locator("[data-test=sequence]").textContent(), /Partie A, revue/);
   await page.click("[data-test=title-edit]");
@@ -563,23 +588,30 @@ test("the table is paged by the gateway, and the page, the search and the size l
   await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
 });
 
-test("the header says at once that a newer Debussy is published, and leads to the instance's page", async () => {
-  await page.goto(BASE);   // nobody checked: the gateway did, on its own, at start
+test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", async () => {
+  await page.goto(`${BASE}/cards`);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
   await pill.waitFor();
-  assert.match(await pill.innerText(), /Debussy 99\.0\.0 disponible/);
+  assert.equal(await pill.getAttribute("aria-label"), `Debussy ${RUNNING} : Debussy 99.0.0 disponible`);
+  assert.equal(await pill.getAttribute("data-tone"), "warn");
   await pill.click();
+  const pop = page.locator("[data-test=update-pop]");
+  assert.match(await pop.locator("[data-test=update-verdict]").innerText(), /1 version en retard : 99\.0\.0\./);
+  await pop.locator("[data-test=check]").click();
+  await pop.locator(".instance-pop__hint", { hasText: "Vérifié à l'instant" }).waitFor();
+  assert.ok(await pop.locator("[data-test=apply]").isVisible());   // from a checkout, the console may update it; not clicked: it would pull
+  await pop.locator("[data-test=update-pop-link]").click();
   await page.waitForURL(/\/instance$/);
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);   // already known there too
 });
 
 test("the instance's page says which instance runs, on which Debussy, and what waits for the Director", async () => {
   await page.goto(BASE);
-  await page.locator("#rail nav a", { hasText: "Démo" }).click();
+  await page.locator("#rail [data-test=nav-instance]").click();
   await page.waitForURL(/\/instance$/);
   const identity = await page.locator("[data-test=identity]").innerText();
   assert.match(identity, /instance 0\.3\.0[\s\S]*acme\/demo[\s\S]*Debussy/);
-  assert.ok(identity.includes(`Debussy ${VERSION} · checkout`));   // the e2e runs Debussy from its checkout
+  assert.ok(identity.includes(`Debussy ${RUNNING} · checkout`));   // the e2e runs Debussy from its checkout
   assert.equal(await page.locator("[data-test=product]").getAttribute("href"), "https://github.com/acme/demo");
   assert.match(await page.locator("[data-test=definition]").innerText(), /appliquée[\s\S]*Nom\s+Démo[\s\S]*Product\s+acme\/demo/);
   // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet.
@@ -600,12 +632,14 @@ test("the instance's page says which instance runs, on which Debussy, and what w
 const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title });
 const crumbs = () => page.locator("nav[aria-label=\"Fil d'Ariane\"]");
 
-test("the cards page is empty at first and reached from the sidebar", async () => {
+test("every card is explored from a tab of Observabilité, none at first", async () => {
   await page.goto(`${BASE}/sessions`);
-  await page.locator("#rail nav a", { hasText: "Cartes" }).click();
-  await page.waitForURL("**/cards");
+  await page.click("#rail nav a:has-text('Observabilité')");
+  await page.click("[data-test=tab-Cartes]");
+  await page.waitForURL(/\/observability\/cards$/);
   await page.getByText("Aucune carte.").waitFor();
-  assert.equal(await crumbs().innerText(), "Cartes");
+  await page.locator("[data-test=nav-observability][aria-current=page]").waitFor();
+  assert.match(await crumbs().innerText(), /^Observabilité\s+Cartes$/);
   assert.equal(await page.locator("[data-test=new-card]").count(), 0);   // a card is created in its board, not here
 });
 
@@ -648,7 +682,7 @@ test("the sessions a card owns are in its rail", async () => {
 });
 
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
-  await page.goto(`${BASE}/cards`);
+  await page.goto(`${BASE}/observability/cards`);
   await cardRow("Le tableau des cartes").waitFor();
   assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\s+self/);
   await cardRow("Le tableau des cartes").locator("a").click();
@@ -665,7 +699,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
-  await page.goto(`${BASE}/cards`);
+  await page.goto(`${BASE}/observability/cards`);
   assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
@@ -675,9 +709,9 @@ test("the list shows the cards, each opening in its board; a card is archived in
 });
 
 test("the archived cards are listed apart; one is unarchived from its page and is back on its board", async () => {
-  await page.goto(`${BASE}/cards`);
+  await page.goto(`${BASE}/observability/cards`);
   await page.locator("[data-test=card-filters] button", { hasText: "Archivées" }).click();
-  await page.waitForURL("**/cards?archived=1");
+  await page.waitForURL("**/observability/cards?archived=1");
   await cardRow("Une carte de trop").waitFor();
   assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s) archivée(s)");
   assert.equal(await cardRow("Le tableau des cartes").count(), 0);
@@ -702,7 +736,7 @@ test("a card with no board is seen among the cards, and archived leads back to t
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
   await page.click("[data-test=card-archive]");
   await page.click("[data-test=card-archive-confirm]");
-  await page.waitForURL(/\/cards$/);
+  await page.waitForURL(/\/observability\/cards$/);
 });
 
 // ---- the Board brick
@@ -725,7 +759,7 @@ test("the boards are a page of the instance: it lists them, says which files are
   assert.match(await crumbs().innerText(), /Instance\s+Boards/);
 });
 
-test("a board's row opens its configuration; its entry in the sidebar opens its cards, the whole width", async () => {
+test("a board's row opens its configuration; its entry in the sidebar opens its cards, with the board's rail", async () => {
   await page.locator("[data-test=board-row] td", { hasText: "Brouillon" }).click();
   await page.waitForURL("**/instance/boards/self");
   await page.locator("[data-test=board-editor]").waitFor();
@@ -733,7 +767,8 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();
   await page.locator("[data-test=board-columns]").waitFor();
-  assert.equal(await page.locator("[data-test=board-rules]").count(), 0);   // no rail on the cards
+  await page.locator("[data-test=page-rail] [data-test=board-rules]", { hasText: "Brouillon" }).waitFor();   // its states and their rules, beside its cards
+  await page.locator("[data-test=page-rail] [data-test=board-tell]").waitFor();   // its master, spoken to from here too
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/self");
   await page.goto(`${BASE}/instance/boards`);
@@ -772,6 +807,40 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
   await page.locator("[data-test=board-columns] .board-column__head b", { hasText: "Fait" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .board-column__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
+});
+
+test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", async () => {
+  const fold = page.locator("[data-test=aside-fold]");
+  const rules = page.locator("[data-test=page-rail] [data-test=board-rules]");
+  const measure = () => page.evaluate(() => {
+    const row = document.querySelector("[data-test=board-columns]");
+    const box = row.getBoundingClientRect();
+    const cols = [...row.querySelectorAll(".board-column")].map((c) => c.getBoundingClientRect());
+    return { widths: cols.map((c) => c.width), start: cols[0].left - box.left, end: box.right - cols.at(-1).right, scrolls: row.scrollWidth > row.clientWidth,
+      main: document.querySelector(".page__main").getBoundingClientRect().width, row: box.width };
+  });
+  try {
+    await page.setViewportSize({ width: 2400, height: 900 });
+    await rules.waitFor();
+    const open = await measure();
+    assert.equal(open.widths.length, 3);
+    assert.ok(Math.abs(open.row - open.main) < 1, JSON.stringify(open));   // the row of columns takes the whole content...
+    assert.ok(Math.abs(open.start) < 1 && Math.abs(open.end) < 1 && !open.scrolls, JSON.stringify(open));   // ...and the columns fill it
+    assert.ok(Math.max(...open.widths) - Math.min(...open.widths) < 1, JSON.stringify(open));   // in equal parts
+    assert.ok(open.widths[0] > 500, JSON.stringify(open));
+    await fold.click();
+    await rules.waitFor({ state: "hidden" });
+    const folded = await measure();
+    assert.ok(folded.widths.every((w) => w > open.widths[0] + 80), JSON.stringify(folded));   // the rail's width, less its gutter, shared by the three
+    assert.ok(Math.abs(folded.end) < 1 && !folded.scrolls, JSON.stringify(folded));
+    await page.setViewportSize({ width: 1440, height: 900 });   // a laptop, the sidebar and the rail unfolded: the three still fit
+    await fold.click();
+    await rules.waitFor();
+    assert.equal((await measure()).scrolls, false);
+  } finally {
+    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
 });
 
 test("a card is put on the board in its first state, and moved to the states its board allows", async () => {
@@ -824,6 +893,8 @@ test("a move the board refuses is offered disabled, with its reason, and the car
 
 test("the board's master is started by a first message from the rail of its configuration", async () => {
   await page.click("[data-test=board-configure]");
+  await page.waitForURL("**/instance/boards/flux");   // the cards' rail speaks to the master too: wait for the configuration's
+  await page.locator("[data-test=board-editor]").waitFor();
   await page.locator("[data-test=board-tell]").fill("Où en est le flux ?");
   await page.click("button:has-text('Dire au master')");
   await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
@@ -985,11 +1056,11 @@ test("a definition changed is announced with its fields, and the restart from th
   await page.click("[data-test=attention-act-restart]");
   await page.locator("[data-test=transition]").waitFor();
   await page.locator("h1.page-title", { hasText: "Démo II" }).waitFor({ timeout: 90_000 });
-  await page.locator("#rail nav a", { hasText: "Démo II" }).waitFor();
+  await page.locator("#rail [data-test=nav-instance]", { hasText: "Démo II" }).waitFor();
   await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor();   // followed until back, and how it went
   assert.equal(await page.locator("[data-test=attention-changed]").count(), 0);
   assert.ok(await page.locator("h1.page-title [data-test=instance-icon]").isVisible());   // the icon, served from the instance's folder
-  assert.ok(await page.locator("#rail nav a .rail__img").isVisible());   // and in the sidebar
+  assert.ok(await page.locator("#rail [data-test=nav-instance] .rail__img").isVisible());   // and in the sidebar
   assert.match(await page.locator("[data-test=last-restart]").innerText(), /Redémarré/);
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
@@ -1015,16 +1086,24 @@ test("the account, reached from the sidebar's foot, is shown, logged out, and lo
   assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
 });
 
-test("the quota the runs reported is in the header, and on the Compte page, where the probe measures it again", async () => {
+test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", async () => {
   await page.goto(`${BASE}/sessions`);
   const card = page.locator("[data-test=quota-card]");
   await card.waitFor();
   assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %/s);
   await card.click();
-  await page.waitForURL(/\/account$/);
+  await page.waitForURL(/\/observability\/quota$/);
+  assert.equal(await page.locator("[data-test=tab-Quota]").getAttribute("aria-current"), "page");
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
+  // The gateway's pass kept what the runs read. Drawn, not « visible »: the fake runs all read 42 %, a flat line has no height.
+  await page.locator("[data-test=quota-history] [data-series=seven_day] :is(polyline, circle)").first().waitFor({ state: "attached" });
+  assert.match(await page.locator("[data-test=quota-history-status]").innerText(), /toutes les 5 min/);
+  await page.getByRole("button", { name: "7 j" }).click();
+  await page.locator("[data-test=quota-history-status]", { hasText: "toutes les 30 min" }).waitFor();
   await page.click("[data-test=quota-measure]");
   await page.locator("[data-test=quota-seen]", { hasText: "par la sonde" }).waitFor();
+  await page.goto(`${BASE}/account`);   // the Compte page shows it too
+  assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

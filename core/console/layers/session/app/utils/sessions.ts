@@ -99,6 +99,21 @@ export function toRouteQuery(s: TableState): Record<string, string> {
   return out;
 }
 
+/** What a session's page shows under its header: its conversation (the default) or its tree. It lives in the URL (`?view=tree`). */
+export type SessionTab = "chat" | "tree";
+
+/** The tab the URL asks for; an odd value is the conversation. */
+export const sessionTab = (query: RouteQuery): SessionTab => (first(query.view) === "tree" ? "tree" : "chat");
+
+/** What goes into the URL: nothing for the conversation, so that a session has a plain address. */
+export const sessionTabQuery = (tab: SessionTab): Record<string, string> => (tab === "tree" ? { view: "tree" } : {});
+
+/** The tabs of a session's page; the tree's counts its sessions once there are sub-sessions. */
+export const sessionTabs = (sessions: number): { id: SessionTab; label: string; hint: string }[] => [
+  { id: "chat", label: "Conversation", hint: "ce que la session a dit et fait, run par run" },
+  { id: "tree", label: sessions > 1 ? `Arbre · ${sessions}` : "Arbre", hint: "la session, ses sous-sessions et ce qu'elles se sont dit" },
+];
+
 type ListQuery = Record<string, string | number | boolean>;
 
 /** The order and the archived, as the gateway reads them: nothing when it is the default. */

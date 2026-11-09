@@ -34,7 +34,7 @@
 .instance-panel__hint { margin: 0; color: var(--sk-ink2); font-size: 12.5px; line-height: 1.5; }
 .instance-panel__hint[data-tone="bad"] { color: var(--sk-bad); }
 .instance-panel__hint[data-tone="ok"] { color: var(--sk-ok); }
-.instance-panel__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.instance-panel__acts, .instance-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .instance-panel .facts dd[data-changed] { color: var(--sk-accent); font-weight: 600; }
 .instance-panel .facts dd[data-changed]::after { content: " · modifié"; color: var(--sk-ink3); font: 400 11px var(--sk-font-ui); }
 
@@ -84,6 +84,17 @@
 /* InstanceRestart: the Definition panel's button, then its confirmation. */
 .instance-restart { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* InstanceUpdatePill: in the header, the pill « Debussy x.y.z disponible », a link to the Instance page. */
-.instance-pill { display: inline-flex; text-decoration: none; }
-.instance-pill .pill { gap: 6px; }
+/* InstanceUpdatePill: in the header, on every page, the Debussy that runs, its dot tinted by the last check, its lag; its popover. */
+.instance-pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); cursor: pointer; }
+.instance-pill:hover, .instance-pill[aria-expanded="true"] { border-color: var(--sk-ink3); color: var(--sk-ink); }
+.instance-pill__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); }
+.instance-pill[data-tone="ok"] .instance-pill__dot { background: var(--sk-ok); }
+.instance-pill[data-tone="warn"] .instance-pill__dot { background: var(--sk-warn); }
+.instance-pill__lag { display: inline-flex; align-items: center; gap: 2px; color: var(--sk-warn); }
+@media (width < 700px) { .instance-pill__version { display: none; } }
+.instance-pop { display: grid; gap: 10px; width: min(320px, calc(100vw - 32px)); padding: 14px; }
+.instance-pop__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 0; font-size: 13px; }
+.instance-pop__text { margin: 0; font-size: 13px; line-height: 1.5; }
+.instance-pop__hint { margin: 0; color: var(--sk-ink3); font-size: 12px; }
+.instance-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
+.instance-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }
