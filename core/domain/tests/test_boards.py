@@ -313,6 +313,12 @@ def test_the_next_messages_go_to_the_same_master_even_archived(world):
     assert world.sessions.list(owner="board:b", archived=None).total == 1
 
 
+def test_a_blank_message_to_the_master_is_refused_even_when_the_board_adds_its_own_words(world):
+    assert kind_of(lambda: world.boards.tell("b", "")) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: world.boards.tell("b", "  \n ")) == (Kind.INVALID, "TEXT")
+    assert world.sessions.list(owner="board:b", archived=None).total == 0
+
+
 def test_a_master_is_told_only_for_a_board(world):
     assert kind_of(lambda: world.boards.tell("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
 

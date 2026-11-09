@@ -22,6 +22,7 @@ import logging
 import os
 from collections.abc import AsyncIterator
 
+import pydantic
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -78,6 +79,11 @@ def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0, upda
     @app.exception_handler(DomainError)
     async def refusal(_: Request, e: DomainError) -> JSONResponse:
         return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
+
+    @app.exception_handler(pydantic.ValidationError)
+    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:  # a request a brick built itself, refused there
+        why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
+        return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
 
     @app.get("/health")
     def health() -> dict[str, bool]:

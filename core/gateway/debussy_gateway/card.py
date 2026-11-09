@@ -21,7 +21,7 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from debussy.build import Debussy
 from debussy.card import CardDetail, CardListing, CardsOnBoard, CardView, Decide, Decided, NewCard, Write, Written
@@ -38,7 +38,7 @@ class CardWhy(BaseModel):
 
 
 class CardText(BaseModel):
-    text: str = Field(min_length=1)
+    text: str
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:

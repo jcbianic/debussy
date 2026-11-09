@@ -77,7 +77,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import clipped_title
+from debussy.kernel.text import checked_text, clipped_title
 from debussy.session import Sessions, SessionView, Start, Tell, Told
 
 
@@ -169,6 +169,7 @@ class Boards:
         """A message to the board's master: the session the board owns in the role `board-master`, woken even archived; the first
         message starts it, with the board's instructions and a brief of the board before the message. While the board's definition
         does not read, the master is told why before each message, and the first starts it to repair the file with the Director."""
+        checked_text(text)
         with self._lock:
             b = self._need(key)
         problem = _problem(b.definition)

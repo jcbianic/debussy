@@ -38,9 +38,9 @@ from typing import Annotated
 import typer
 
 from debussy.board import BoardDetail, BoardListing, Boards, BoardView, CardTypeView, CloneView, FileView, NewBoard, StateView
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, output
+from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(help="Boards: ask for one, check a definition, read, list, edit, tell its master, its clone.", no_args_is_help=True)
 
@@ -109,7 +109,7 @@ def create(
     as_json: Json = False,
 ) -> None:
     """Ask for a board: a session writes its file in the instance's repository."""
-    brief = _read(brief_file) if brief_file else brief
+    brief = read_text(brief_file) if brief_file else brief
     req = NewBoard.model_validate({"id": id, "name": name, "brief": brief, "repository": repository, "clone": clone})
     debussy = wiring.debussy()
     told = debussy.boards.create(req, caller_of(debussy))
@@ -122,7 +122,7 @@ def check(file: File = None, as_json: Json = False) -> None:
     """Read a file as a board: its name and states, or its first mistake (exit 2)."""
     if file is None:
         raise invalid("FILE", "give --file")
-    output(Boards.check(_read(file)), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
+    output(Boards.check(read_text(file)), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
 
 
 @app.command()
@@ -185,7 +185,7 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
     if file is None:
         raise invalid("FILE", "give --file")
     debussy = wiring.debussy()
-    output(debussy.boards.edit(_needed(id), _read(file), caller_of(debussy)), as_json, lambda b: f"edited {b.id} « {b.name} »")
+    output(debussy.boards.edit(_needed(id), read_text(file), caller_of(debussy)), as_json, lambda b: f"edited {b.id} « {b.name} »")
 
 
 @app.command()
@@ -197,9 +197,7 @@ def tell(
     as_json: Json = False,
 ) -> None:
     """Say something to the board's master; the first message starts it."""
-    body = _read(prompt_file) if prompt_file else " ".join(text or [])
-    if not body.strip():
-        raise invalid("TEXT", "say something: TEXT… or --prompt-file")
+    body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.boards.tell(_needed(id), body, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
@@ -231,13 +229,6 @@ def sync(as_json: Json = False) -> None:
     """The engine's pass over the boards' folder."""
     out = wiring.debussy().boards.sync()
     output(out, as_json, lambda s: f"registered {', '.join(s.registered) or '-'}; adopted {', '.join(s.adopted) or '-'}")
-
-
-def _read(file: Path) -> str:
-    try:
-        return file.read_text(encoding="utf-8")
-    except OSError as e:
-        raise not_found("FILE", f"{file}: {e.strerror}") from None
 
 
 def _needed(id: str) -> str:

@@ -44,7 +44,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import new_id, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_title
+from debussy.kernel.text import checked_text, checked_title
 from debussy.session import gates, tree, workspace
 from debussy.session import model as d
 from debussy.session import trace as tr
@@ -331,11 +331,10 @@ class Sessions:
         at = self._clock()
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
-        body = SEPARATOR.join(x for x in ((start.instructions if s is None and start is not None else ""), req.text) if x)
-        if not body:
-            raise invalid(
-                "TEXT", "un message vide : donnez un texte (il ne peut manquer que si le message démarre une session avec des instructions)"
-            )
+        instructions = start.instructions if s is None and start is not None else ""
+        if not instructions.strip():
+            checked_text(req.text)  # a text may be blank only when the tell starts a session with instructions
+        body = SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
         verdict = gates.admit(self._facts(paused))
         if isinstance(verdict, gates.Refused):
             self._store.log(Event(at, caller, "tell", s.id if s else "", outcome="refused", detail=f"{verdict.code} {name}"))

@@ -1,18 +1,20 @@
 """scaffold: a new instance in a folder (`debussy instance init`, and `debussy start` where it finds none): its `debussy.toml` (id
 from the name, version 0.1.0, and `dev = true` for a dev instance) and, unless one is there, a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
 Debussy's repository, tag v<version>), or, for a dev instance, Debussy's checkout (an editable path: `git pull` there updates it, no
-tag). EXISTS when one is defined there already. It writes files only: no ledger, no git."""
+tag). Refused: in Debussy's checkout (IN_CHECKOUT), a dev instance with no checkout (NO_CHECKOUT), EXISTS when one is defined there
+already. The folder becomes a git repository when it is not in one and was new or empty, or when the caller says so. No ledger."""
 
 from __future__ import annotations
 
 import json
 import re
+import subprocess
 import unicodedata
 from pathlib import Path
 
 from pydantic import BaseModel
 
-from debussy.kernel.errors import invalid, refused
+from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.instance import FILE, PRODUCT, Instance, read
 
 FIRST_VERSION = "0.1.0"
@@ -31,7 +33,37 @@ def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
 
 
-def init(folder: Path, name: str, product: str, *, debussy: str, upstream: str, checkout: Path | None = None) -> Created:
+def entries(folder: Path) -> int:
+    """How many entries a folder holds (0 when it does not exist)."""
+    return sum(1 for _ in folder.iterdir()) if folder.is_dir() else 0
+
+
+def in_checkout(folder: Path, home: Path | None) -> bool:
+    """Whether `folder` is inside Debussy's checkout `home` (None when installed), which holds no instance."""
+    return home is not None and folder.resolve().is_relative_to(home.resolve())
+
+
+def init(
+    folder: Path,
+    name: str,
+    product: str,
+    *,
+    debussy: str,
+    upstream: str,
+    home: Path | None = None,
+    dev: bool = False,
+    git_init: bool = False,
+) -> Created:
+    """The instance's files in `folder`; `home`: Debussy's checkout (None when installed); `git_init`: make a folder that already
+    holds files a repository too (a new or empty one always is, unless it is in one)."""
+    if in_checkout(folder, home):
+        raise invalid(
+            "IN_CHECKOUT", f"{folder} est dans le checkout de Debussy, qui ne tient aucune instance : créez-la dans un dossier à part"
+        )
+    if dev and home is None:
+        raise not_found("NO_CHECKOUT", "ce Debussy est installé, pas tiré d'un checkout : une instance de dev tourne depuis un checkout")
+    checkout = home if dev else None
+    fresh = not entries(folder)
     if (folder / FILE).exists():
         raise refused("EXISTS", f"{folder / FILE} : une instance y est déjà définie")
     if not (id_ := slug(name)):
@@ -58,4 +90,8 @@ def init(folder: Path, name: str, product: str, *, debussy: str, upstream: str, 
             f"[tool.uv]\npackage = false\n\n[tool.uv.sources]\ndebussy-cli = {source}\n"
         )
         files.append("pyproject.toml")
+    in_repo = subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True, check=False).returncode == 0
+    if not in_repo and (fresh or git_init):
+        subprocess.run(["git", "init", "-q", str(folder)], check=True)
+        files.append(".git")
     return Created(instance=read(folder), files=files)

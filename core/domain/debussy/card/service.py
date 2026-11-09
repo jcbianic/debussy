@@ -57,7 +57,7 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_title
+from debussy.kernel.text import checked_text, checked_title
 from debussy.session import Sessions, Start, Tell, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
@@ -185,6 +185,7 @@ class Cards:
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the card's orchestrator, woken even archived; when it has none, the message starts it, after what it is told
         first, if its board gives one."""
+        checked_text(text)
         with self._lock:
             c = self._need(key)
         o = self._boards.orchestration(c.board, c.type) if c.board else None

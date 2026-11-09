@@ -115,7 +115,17 @@ def test_tell_starts_then_resumes_the_master(world, monkeypatch, tmp_path):
     p = tmp_path / "msg.md"
     p.write_text("encore")
     assert board(world, monkeypatch, "tell", "--id", "b", "--prompt-file", str(p)).output.startswith("queued master-b")
-    assert board(world, monkeypatch, "tell", "--id", "b").exit_code == 2  # nothing to say
+    assert board(world, monkeypatch, "tell", "--id", "b").exit_code == 2  # nothing to say: the brick refuses
+    assert board(world, monkeypatch, "tell", "--id", "b", "   ").exit_code == 2  # a blank one too
+
+
+def test_a_file_that_is_not_utf8_text_is_invalid_with_its_path(world, monkeypatch, tmp_path):
+    world.define("b", FLOW)
+    f = tmp_path / "latin.toml"
+    f.write_bytes(b'[board]\nname = "Fl\xe9"\n')
+    for args in (("check", "--file", str(f)), ("tell", "--id", "b", "--prompt-file", str(f))):
+        r = board(world, monkeypatch, *args)
+        assert r.exit_code == 2 and str(f) in r.output and "UTF-8" in r.output
 
 
 def test_a_board_whose_definition_no_longer_reads_says_why_and_its_cards_are_refused(world, monkeypatch):
