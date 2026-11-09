@@ -1,6 +1,6 @@
 # ADR 0016 — Session ne connaît aucune brique au-dessus d'elle ; les règles restent dans la brique, les bords les montrent
 
-**Statut** : proposé (2026-11-08), à confirmer par le Directeur dans la pull request. Amende l'ADR 0026 (les liens ; numérotée 0015 jusqu'au 2026-11-09) et précise
+**Statut** : accepté (2026-11-09, le Directeur ; proposé le 2026-11-08). Amende l'ADR 0026 (les liens ; numérotée 0015 jusqu'au 2026-11-09) et précise
 l'ADR 0014 (D1, D2, D5). Vient de la revue de l'architecture de `v5` avant Card et Board.
 
 Session est la première brique, et toutes les autres reposeront sur elle : une carte est menée par une session, un board possède
