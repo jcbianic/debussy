@@ -3,9 +3,9 @@
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below when it has one (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
 // own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance. And the keyboard
-// (ADR 0024): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
-// commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml), bound here once for the whole console; the
-// palette (⌘K, ?) lists them.
+// (ADR 0028): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
+// commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
+// a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
 const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useObservabilityNav()];
 const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives one entry, or several (a board defined, an entry)
 
@@ -32,19 +32,20 @@ const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.v
 useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon }] });
 
 const palette = usePalette();
-const go = (to: string) => void navigateTo(to);
+const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observability = useObservabilityTabs().map((t) => ({ to: t.to, label: `Observabilité · ${t.label}`, icon: OBSERVABILITY_NAV.icon }));
 const parent = computed(() => parentPath(crumbs.value));
-const bound = useKeymap(() => [
-  ...[...nav.value, ...observability, instanceLink.value, BOARDS_PAGE, ACCOUNT_PAGE].map((d) => goCommand(d, go)),
-  ...consoleCommands({
+const bound = useKeymap({
+  destinations: () => [...nav.value, ...observability, instanceLink.value, BOARDS_PAGE, SHORTCUTS_PAGE, ACCOUNT_PAGE],
+  acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     search: () => document.querySelector<HTMLElement>("#main [data-search]")?.focus(),
-    up: parent.value ? () => go(parent.value!) : undefined,
+    up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
     rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : (aside.folded.value = !aside.folded.value)) : undefined,
   }),
-], () => about.value?.instance?.shortcuts);
+  chosen: () => shortcuts.value?.chosen,
+});
 const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
 </script>
 
@@ -62,7 +63,7 @@ const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
-                 @open="drawer.open.value = true" @aside="aside.open.value = true">
+                 :palette-keys="commandKbds(bound, 'palette')" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools>
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" />

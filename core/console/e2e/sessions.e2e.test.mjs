@@ -46,7 +46,7 @@ before(async () => {
   instance = join(aside, "demo");
   const upstream = join(aside, "upstream");
   mkdirSync(instance);
-  // It chooses one shortcut of the console (ADR 0024): « g d » goes to its page, in place of « g i ».
+  // It chooses one shortcut of the console (ADR 0028): « g d » goes to its page, in place of « g i ».
   writeFileSync(join(instance, "debussy.toml"),
     '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[shortcuts]\ngo.instance = "g d"\n');
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
@@ -718,7 +718,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   assert.match(page.url(), /\/observability\/\w+$/);
   await keys("g", "d");
   await page.waitForURL(/\/instance$/);
-  assert.match(await page.locator("[data-test=definition]").innerText(), /Raccourcis\s+go\.instance g d/);
+  assert.equal(await page.locator("[data-test=instance-shortcuts-said]").innerText(), "1 commande aux touches choisies par l'instance");
   // the palette: every command with its shortcut, this page's first; the one chosen runs
   const palette = page.locator("[data-test=palette]");
   await keys("?");
@@ -729,6 +729,11 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await page.waitForURL(/\/account$/);
   await palette.waitFor({ state: "detached" });
   await keys("Control+k");   // meta is Ctrl off macOS
+  await palette.waitFor();
+  await keys("Escape");
+  await palette.waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-test=palette-open] kbd").count(), 2);   // the header's button says ⌘K, and opens it too
+  await page.click("[data-test=palette-open]");
   await palette.waitFor();
   await keys("Escape");
   await palette.waitFor({ state: "detached" });
@@ -1216,6 +1221,38 @@ test("the instance's sessions, one per subject, start from its page and are held
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);   // the newest first, titled by its subject
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*instance/);
+});
+
+test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", async () => {
+  const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
+  await page.goto(`${BASE}/instance`);
+  await page.click("[data-test=instance-shortcuts-link]");
+  await page.waitForURL(/\/instance\/shortcuts$/);
+  const row = (id) => page.locator(`[data-test="shortcut-${id}"]`);
+  const field = (id) => page.locator(`[data-test="shortcut-field-${id}"]`);
+  assert.match(await row("go.instance").innerText(), /GD[\s\S]*instance/);   // the instance's choice, marked
+  assert.match(await row("session.tree").innerText(), /Arbre[\s\S]*A/);   // a page's command, though not on its page
+  assert.equal(await field("go.sessions").getAttribute("placeholder"), "g s");   // empty: its own keys
+  // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
+  await field("go.account").fill("g m");
+  await keys("Control+s");
+  await row("go.account").locator(".shortcuts__key", { hasText: "GM" }).waitFor();
+  assert.match(readFileSync(join(instance, "debussy.toml"), "utf8"), /\[shortcuts\]\n"go\.instance" = "g d"\n"go\.account" = "g m"\n$/);
+  await page.locator("h1.page-title").click();   // the focus out of the field
+  await keys("g", "m");
+  await page.waitForURL(/\/account$/);
+  // a mistake is refused, and says why
+  await page.goto(`${BASE}/instance/shortcuts`);
+  await field("go.account").fill("cmd+m");
+  await page.click("[data-test=shortcuts-save]");
+  await page.locator("[data-test=shortcuts-error]", { hasText: "ne se lit pas" }).waitFor();
+  expected(422);
+  // a session of the instance on its shortcuts: told the console's commands and their keys, then what the Director writes
+  await page.locator("[data-test=shortcuts-ask]").fill("g p pour le board produit");
+  await page.getByRole("button", { name: "Ouvrir la session" }).click();
+  await page.waitForURL(/\/sessions\/[0-9a-f-]{36}$/);
+  await said("Les commandes de la console, et leurs touches").first().waitFor({ timeout: 20000 });
+  await said("g p pour le board produit").first().waitFor();
 });
 
 test("the header's card opens the machine's measures, and leads to its page", async () => {

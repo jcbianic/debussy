@@ -1,27 +1,52 @@
-// The console's keyboard (ADR 0024; app/utils/keys.ts): the commands a page declares while it is shown (useCommands), and the keymap
-// the layout alone resolves and binds, once for the whole console (useKeymap): no other defineShortcuts binds a command. Escape stays
+// The console's keyboard (ADR 0028; app/utils/keys.ts): the acts a page gives the commands its meta declares, while it is shown
+// (useCommands), and the keymap the layout alone resolves and binds, once for the whole console (useKeymap): no other defineShortcuts binds
+// a command. It gives the pages the keymap and the catalogue of every command (useKeyboard: the Raccourcis page lists them). Escape stays
 // what closes what is open (a drawer, a panel, a dialog): no command, and not chosen by the instance.
+import type { InjectionKey } from "vue";
+
+type Acts = Readonly<Record<string, (() => void) | undefined>>;
+interface Keyboard { bound: ComputedRef<BoundCommand[]>; catalogue: ComputedRef<CatalogueEntry[]> }
+const KEYBOARD: InjectionKey<Keyboard> = Symbol("keyboard");
 
 /** The palette, open or not: ⌘K or ? opens it, ⌘K closes it. */
 export const usePalette = () => useState("palette-open", () => false);
 
-/** The commands of the pages shown: each page's own, while it is mounted (in the browser only: the server binds no key). */
-const usePageCommands = () => useState<(() => readonly Command[])[]>("page-commands", () => []);
+/** The acts of the pages shown, by command id: each page's, while it is mounted (in the browser only: the server binds no key). */
+const usePageActs = () => useState<(() => Acts)[]>("page-acts", () => []);
 
-/** For a page: its own commands (a view, a step through what it shows), read again as it changes, bound while it is shown and listed
- * first in the palette. */
-export function useCommands(commands: () => readonly Command[]) {
-  const declared = usePageCommands();
-  onMounted(() => { declared.value = [...declared.value, commands]; });
-  onBeforeUnmount(() => { declared.value = declared.value.filter((c) => c !== commands); });
+/** For a page: the acts of the commands its meta declares (`definePageMeta({ commands })`), by id, read again as they change; a command
+ * without an act now (`undefined`) is neither bound nor in the palette. */
+export function useCommands(acts: () => Acts) {
+  const declared = usePageActs();
+  onMounted(() => { declared.value = [...declared.value, acts]; });
+  onBeforeUnmount(() => { declared.value = declared.value.filter((a) => a !== acts); });
 }
 
-/** For the layout: every command now (the page's first, then those the layout gives: where to go, the console's gestures), each with
- * the keys the instance chooses (`chosen`, its `[shortcuts]`) or its own, bound to the keyboard; the keymap, for the palette and the
- * tooltips. */
-export function useKeymap(commands: () => readonly Command[], chosen: () => Readonly<Record<string, readonly string[]>> | undefined) {
-  const page = usePageCommands();
-  const bound = computed(() => keymap([...page.value.flatMap((c) => c()), ...commands()], chosen() ?? {}));
+/** For the layout: every command now (the page's first, then where to go, then the console's gestures that have an act), each with the
+ * keys the instance chooses (`chosen`, its `[shortcuts]`) or its own, bound to the keyboard; the keymap, for the palette and the
+ * tooltips. It gives the pages the keymap and the catalogue (useKeyboard). */
+export function useKeymap(o: { destinations: () => readonly Destination[]; acts: () => Partial<Record<ConsoleCommandId, () => void>>;
+  chosen: () => Readonly<Record<string, readonly string[]>> | undefined }) {
+  const route = useRoute();
+  const routes = useRouter().getRoutes();
+  const page = usePageActs();
+  const go = (to: string) => void navigateTo(to);
+  const bound = computed(() => keymap([
+    ...pageCommands(route.meta.commands, Object.assign({}, ...page.value.map((a) => a()))),
+    ...o.destinations().map((d) => goCommand(d, go)),
+    ...consoleCommands(o.acts()),
+  ], o.chosen() ?? {}));
+  const pages = [...new Set(routes.flatMap((r) => (r.meta.commands ? [r.meta.commands] : [])))];
+  const catalogue = computed(() => keyCatalogue([
+    ...o.destinations().map((d) => goCommand(d, go)),
+    ...consoleSpecs(),
+  ], pages, o.chosen() ?? {}));
   defineShortcuts(computed(() => shortcuts(bound.value)));
+  provide(KEYBOARD, { bound, catalogue });
   return bound;
+}
+
+/** For a page: the keymap now, and the catalogue of every command (the Raccourcis page); empty out of the layout. */
+export function useKeyboard(): Keyboard {
+  return inject(KEYBOARD, () => ({ bound: computed(() => []), catalogue: computed(() => []) }), true);
 }

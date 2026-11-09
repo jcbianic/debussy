@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONSOLE_COMMANDS, commandKbds, consoleCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
+import { CONSOLE_COMMANDS, catalogueSections, commandKbds, consoleCommands, consoleSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
 
 const ran: string[] = [];
 const command = (id: string, keys?: string[], group: Command["group"] = "console"): Command => ({ id, label: id, group, keys, run: () => ran.push(id) });
@@ -89,4 +89,30 @@ test("the sidebar's entries carry the keys that go to them now, none when the in
   const bound = keymap([command("go.sessions", ["g s"]), command("go.instance", ["g i"])], { "go.instance": [] });
   const items = [{ to: "/sessions", label: "Sessions", keys: ["g s"] }, { to: "/instance", label: "Instance", keys: ["g i"] }, { to: "/elsewhere", label: "?" }];
   assert.deepEqual(navWithKeys(items, bound).map((i) => i.keys), [["g s"], [], []]);
+});
+
+test("a page's commands act while it gives them an act: those without one are neither bound nor listed", () => {
+  const declared = { page: "Session", list: [{ id: "session.chat", label: "Conversation", keys: ["c"] }, { id: "session.link.next", label: "Lien suivant", keys: ["j"] }] };
+  const cs = pageCommands(declared, { "session.chat": () => ran.push("chat"), "session.link.next": undefined });
+  assert.deepEqual(cs.map((c) => [c.id, c.group]), [["session.chat", "page"]]);
+  assert.deepEqual(pageCommands(undefined, {}), []);
+});
+
+test("the catalogue has every command, the console's gestures whether they act here or not, each page's with the keys that act there", () => {
+  assert.deepEqual(consoleSpecs().map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
+  const global = [{ id: "go.sessions", label: "Sessions", group: "go" as const, keys: ["g s"] }, { id: "up", label: "Remonter", group: "go" as const, keys: ["u"] }];
+  const pages = [
+    { page: "Session", list: [{ id: "session.chat", label: "Conversation", keys: ["c", "u"] }] },
+    { page: "Sessions", list: [{ id: "sessions.page.next", label: "Page suivante", keys: ["n"] }] },
+  ];
+  const entries = keyCatalogue(global, pages, { "go.sessions": ["g x"] });
+  assert.deepEqual(entries.map((e) => [e.id, e.page, e.own, e.keys, e.chosen]), [
+    ["go.sessions", "", ["g s"], ["g x"], true],
+    ["up", "", ["u"], ["u"], false],   // everywhere « u » goes up…
+    ["session.chat", "Session", ["c", "u"], ["c", "u"], false],   // …but on a session's page, the page's command takes it first
+    ["sessions.page.next", "Sessions", ["n"], ["n"], false],
+  ]);
+  assert.deepEqual(catalogueSections(entries).map((s) => [s.title, s.entries.map((e) => e.id)]), [
+    ["Aller à", ["go.sessions", "up"]], ["Page Session", ["session.chat"]], ["Page Sessions", ["sessions.page.next"]],
+  ]);
 });

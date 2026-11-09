@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The palette (ADR 0024): every command of the moment, grouped (this page's, where to go, the console's), searched by their label, each
+// The palette (ADR 0028): every command of the moment, grouped (this page's, where to go, the console's), searched by their label, each
 // with its shortcut: the way to go anywhere, and the keyboard's help. A presenter: it emits the command chosen (`run`) and closes.
 const props = defineProps<{ commands: readonly BoundCommand[] }>();
 const open = defineModel<boolean>("open", { required: true });

@@ -1,0 +1,48 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { gateway, mountComposable, nuxt, settle, start, stop } from "../../../../test/composable.ts";
+import { useInstanceShortcuts } from "./useInstanceShortcuts.ts";
+
+beforeEach(start);
+afterEach(stop);
+
+const chosen = (c: Record<string, string[]>) => ({ chosen: c, problem: "" });
+
+test("the instance's shortcuts are read, and read again on each navigation when the layout follows them", async () => {
+  gateway.on("GET /api/instance/shortcuts", chosen({}));
+  const { result, unmount } = await mountComposable(() => useInstanceShortcuts({ follow: true }));
+  assert.deepEqual(result.shortcuts.value, chosen({}));
+  gateway.on("GET /api/instance/shortcuts", chosen({ "go.instance": ["g d"] }));   // a session of the instance edited the file
+  nuxt.route.path = "/sessions";
+  await settle();
+  assert.deepEqual(result.shortcuts.value, chosen({ "go.instance": ["g d"] }));
+  assert.equal(gateway.to("GET /api/instance/shortcuts").length, 2);
+  await unmount();
+});
+
+test("the Director's choice is written, and what the file says then is shown; a refusal says why", async () => {
+  gateway.on("GET /api/instance/shortcuts", chosen({}));
+  gateway.on("PUT /api/instance/shortcuts", (c: { body?: unknown }) => chosen((c.body as { chosen: Record<string, string[]> }).chosen));
+  const { result, unmount } = await mountComposable(() => useInstanceShortcuts());
+  assert.equal(await result.save({ palette: ["meta+p"] }), true);
+  assert.deepEqual(gateway.to("PUT /api/instance/shortcuts")[0]!.body, { chosen: { palette: ["meta+p"] } });
+  assert.deepEqual(result.shortcuts.value, chosen({ palette: ["meta+p"] }));
+  gateway.on("PUT /api/instance/shortcuts", () => { throw gateway.failure(422, "« g s » est donné à a et à b"); });
+  assert.equal(await result.save({ a: ["g s"], b: ["g s"] }), false);
+  assert.equal(result.saveFailure.value, "« g s » est donné à a et à b");
+  assert.deepEqual(result.shortcuts.value, chosen({ palette: ["meta+p"] }));
+  await unmount();
+});
+
+test("a session of the instance on its shortcuts is told the console's commands, then opened; the draft is cleared", async () => {
+  gateway.on("GET /api/instance/shortcuts", chosen({}));
+  gateway.on("POST /api/instance/shortcuts/sessions", { session: "s 9" });
+  const { result, unmount } = await mountComposable(() => useInstanceShortcuts());
+  result.draft.value = "g p pour le produit";
+  const commands = [{ id: "go.sessions", label: "Sessions", page: "", keys: ["g s"] }];
+  assert.equal(await result.ask(commands), true);
+  assert.deepEqual(gateway.to("POST /api/instance/shortcuts/sessions")[0]!.body, { text: "g p pour le produit", commands });
+  assert.equal(result.draft.value, "");
+  assert.deepEqual(nuxt.navigations, ["/sessions/s%209"]);
+  await unmount();
+});

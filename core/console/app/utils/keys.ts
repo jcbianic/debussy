@@ -1,6 +1,7 @@
-// The console's keyboard (ADR 0024), without Vue or Nuxt: its commands, the keys bound to each (its own, or those the instance chooses in
-// its debussy.toml, `[shortcuts]`, read and normalized by the domain), and what Nuxt UI's defineShortcuts and UKbd read. One keymap for
-// the whole console: the layout resolves it and binds it once (useKeymap); the palette lists it. Tested by `pnpm test`.
+// The console's keyboard (ADR 0028), without Vue or Nuxt: its commands, the keys bound to each (its own, or those the instance chooses in
+// its debussy.toml, `[shortcuts]`, read and normalized by the domain at each ask), and what Nuxt UI's defineShortcuts and UKbd read. One
+// keymap for the whole console: the layout resolves it and binds it once (useKeymap); the palette lists it, the Raccourcis page lists
+// every command of every page (`keyCatalogue`). Tested by `pnpm test`.
 //
 // A shortcut, as the domain normalizes it: a key and its modifiers (`meta+k`, `?`, `ctrl+alt+b`; meta is ⌘ on macOS, Ctrl elsewhere)
 // or two plain keys one after the other (`g s`).
@@ -8,9 +9,16 @@
 /** Where a command is shown in the palette: a view or a step of the page shown, going to a page, a gesture of the console. */
 export type CommandGroup = "page" | "go" | "console";
 
-/** Something the console does on request. `id`: stable, how the instance names it to choose its keys (`go.sessions`); `keys`: those
- * bound to it unless the instance chooses others. */
-export interface Command { id: string; label: string; group: CommandGroup; icon?: string; keys?: readonly string[]; run: () => void }
+/** A command as it is declared: `id`, stable, how the instance names it to choose its keys (`go.sessions`); `keys`, those bound to it
+ * unless the instance chooses others. A page declares its own in its meta (`definePageMeta({ commands })`), and gives them their acts
+ * while it is shown (useCommands). */
+export interface CommandSpec { id: string; label: string; icon?: string; keys?: readonly string[] }
+
+/** What a page declares of its commands: its name, as the Raccourcis page says it, and the commands. */
+export interface PageCommands { page: string; list: readonly CommandSpec[] }
+
+/** Something the console does on request, now: a command with its group and its act. */
+export interface Command extends CommandSpec { group: CommandGroup; run: () => void }
 
 /** A command and the keys it answers to now. */
 export interface BoundCommand extends Command { keys: readonly string[] }
@@ -31,15 +39,21 @@ export const CONSOLE_COMMANDS = {
   up: { label: "Remonter d'un niveau", icon: "i-lucide-corner-left-up", keys: ["u"] },
   sidebar: { label: "Barre latérale : replier, déplier", icon: "i-lucide-panel-left", keys: ["meta+b"] },
   rail: { label: "Panneau de la page : replier, déplier", icon: "i-lucide-panel-right", keys: ["meta+shift+b"] },
-} as const satisfies Record<string, Omit<Command, "id" | "group" | "run">>;
-export type ConsoleCommand = keyof typeof CONSOLE_COMMANDS;
+} as const satisfies Record<string, Omit<CommandSpec, "id">>;
+export type ConsoleCommandId = keyof typeof CONSOLE_COMMANDS;
+const consoleGroup = (id: ConsoleCommandId): CommandGroup => (id === "up" ? "go" : "console");   // up goes to a page
 
-/** The console's commands that have an act now, in their order. `up` goes to a page: it is among them. */
-export const consoleCommands = (acts: Partial<Record<ConsoleCommand, () => void>>): Command[] =>
-  (Object.keys(CONSOLE_COMMANDS) as ConsoleCommand[]).flatMap((id) => {
-    const run = acts[id];
-    return run ? [{ id, ...CONSOLE_COMMANDS[id], group: id === "up" ? "go" as const : "console" as const, run }] : [];
-  });
+/** Every gesture of the console, with its group, whether it has an act or not: what the catalogue lists. */
+export const consoleSpecs = (): (CommandSpec & { group: CommandGroup; id: ConsoleCommandId })[] =>
+  (Object.keys(CONSOLE_COMMANDS) as ConsoleCommandId[]).map((id) => ({ id, ...CONSOLE_COMMANDS[id], group: consoleGroup(id) }));
+
+/** The console's commands that have an act now, in their order. */
+export const consoleCommands = (acts: Partial<Record<ConsoleCommandId, () => void>>): Command[] =>
+  consoleSpecs().flatMap((c) => { const run = acts[c.id]; return run ? [{ ...c, run }] : []; });
+
+/** A page's commands that have an act now (those it gives while it is shown), in the order it declared them. */
+export const pageCommands = (declared: PageCommands | undefined, acts: Readonly<Record<string, (() => void) | undefined>>): Command[] =>
+  (declared?.list ?? []).flatMap((c) => { const run = acts[c.id]; return run ? [{ ...c, group: "page" as const, run }] : []; });
 
 /** Pages to go to (the sidebar's entries) with the keys that go there now, once the keymap resolved: what their tooltips show. */
 export const navWithKeys = <T extends Destination>(pages: readonly T[], bound: readonly BoundCommand[]): T[] =>
@@ -47,7 +61,7 @@ export const navWithKeys = <T extends Destination>(pages: readonly T[], bound: r
 
 /** The keymap: each command with its keys, the instance's when it chooses them (it may choose none), else its own, less those the
  * instance gives another command; a key two commands claim of their own goes to the first (the page's commands come first). */
-export function keymap(commands: readonly Command[], chosen: Readonly<Record<string, readonly string[]>> = {}): BoundCommand[] {
+export function keymap<T extends CommandSpec>(commands: readonly T[], chosen: Readonly<Record<string, readonly string[]>> = {}): (T & { keys: readonly string[] })[] {
   const theirs = new Set(commands.flatMap((c) => chosen[c.id] ?? []));
   const used = new Set<string>();
   return commands.map((c) => {
@@ -55,6 +69,35 @@ export function keymap(commands: readonly Command[], chosen: Readonly<Record<str
     keys.forEach((k) => used.add(k));
     return { ...c, keys };
   });
+}
+
+/** A command of the catalogue: where it acts (`page`: a page's name; none, every page), its own keys and those that act. */
+export interface CatalogueEntry { id: string; label: string; icon?: string; group: CommandGroup; page: string; own: readonly string[]; keys: readonly string[]; chosen: boolean }
+
+/** Every command of the console, whatever the page shown: those of every page alike (`global`: where to go, the console's gestures) and
+ * those of each page (`pages`, from their meta), each with its own keys and those that act where it acts, as the keymap resolves them
+ * there. */
+export function keyCatalogue(global: readonly (CommandSpec & { group: CommandGroup })[], pages: readonly PageCommands[],
+  chosen: Readonly<Record<string, readonly string[]>> = {}): CatalogueEntry[] {
+  const own = <T extends CommandSpec>(c: T) => ({ ...c, own: c.keys ?? [] });
+  const entry = (c: CommandSpec & { group: CommandGroup; own: readonly string[]; keys: readonly string[] }, page = ""): CatalogueEntry =>
+    ({ id: c.id, label: c.label, icon: c.icon, group: c.group, page, own: c.own, keys: c.keys, chosen: Object.hasOwn(chosen, c.id) });
+  const everywhere = global.map(own);
+  return [
+    ...keymap(everywhere, chosen).map((c) => entry(c)),
+    ...pages.flatMap((p) => keymap([...p.list.map((c) => own({ ...c, group: "page" as const })), ...everywhere], chosen)
+      .slice(0, p.list.length).map((c) => entry(c, p.page))),
+  ];
+}
+
+/** The catalogue in sections, as the Raccourcis page shows it: where to go, the console's gestures, then each page's commands. */
+export function catalogueSections(entries: readonly CatalogueEntry[]): { title: string; entries: CatalogueEntry[] }[] {
+  const pages = [...new Set(entries.filter((e) => e.page).map((e) => e.page))];
+  return [
+    { title: "Aller à", entries: entries.filter((e) => e.group === "go") },
+    { title: "Console", entries: entries.filter((e) => e.group === "console") },
+    ...pages.map((p) => ({ title: `Page ${p}`, entries: entries.filter((e) => e.page === p) })),
+  ].filter((s) => s.entries.length);
 }
 
 /** The key Nuxt UI's defineShortcuts reads for a shortcut: `meta_k`, `g-s`. */

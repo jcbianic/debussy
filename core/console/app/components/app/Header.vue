@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// The header stuck at the top: the drawer's button at narrow width, the breadcrumbs (the crumbs the page declared), the tools on the right
-// (slot `tools`), and at the far right the panel's button when the page has a rail folded into a panel (`aside`). Presenter: it knows
-// nothing of the pages or the bricks.
-defineProps<{ crumbs: Crumb[]; narrow: boolean; open: boolean; aside: boolean; asideOpen: boolean }>();
-defineEmits<{ open: []; aside: [] }>();
+// The header stuck at the top: the drawer's button at narrow width, the breadcrumbs (the crumbs the page declared), the palette's button
+// with its shortcut (`paletteKeys`, as the keymap binds it: ADR 0028), the tools on the right (slot `tools`), and at the far right the
+// panel's button when the page has a rail folded into a panel (`aside`). Presenter: it knows nothing of the pages or the bricks.
+defineProps<{ crumbs: Crumb[]; narrow: boolean; open: boolean; aside: boolean; asideOpen: boolean; paletteKeys?: string[] }>();
+defineEmits<{ open: []; aside: []; palette: [] }>();
 </script>
 
 <template>
@@ -16,7 +16,12 @@ defineEmits<{ open: []; aside: [] }>();
         <NuxtLink v-else :to="c.to">{{ c.label }}</NuxtLink>
       </template>
     </nav>
-    <div class="topbar__tools"><slot name="tools" /></div>
+    <div class="topbar__tools">
+      <button type="button" class="topbar__keys" aria-label="Commandes et raccourcis clavier" title="Commandes et raccourcis clavier" data-test="palette-open" @click="$emit('palette')">
+        <UIcon name="i-lucide-command" class="icon-m" /><span v-if="paletteKeys?.length" class="topbar__kbds"><UKbd v-for="(k, i) in paletteKeys" :key="i" :value="k" /></span>
+      </button>
+      <slot name="tools" />
+    </div>
     <button v-if="aside" id="aside-menu" type="button" class="topbar__menu topbar__menu--end" aria-label="Ouvrir le panneau" aria-controls="page-rail" :aria-expanded="asideOpen" data-test="aside-open" @click="$emit('aside')"><UIcon name="i-lucide-panel-right-open" class="icon-xl" /></button>
   </header>
 </template>

@@ -2,7 +2,7 @@
 // app/utils/gateway.gen.ts: never written by hand) and the display rules (a status's tint, filter, the thread of the exchange).
 // Tested by `pnpm test`. The utilities shared by every brick are in app/utils/ (format, gateway, tone).
 import type { Schemas } from "~/utils/gateway.gen";
-import type { Command } from "~/utils/keys";
+import type { PageCommands } from "~/utils/keys";
 import type { Tone } from "~/utils/tone";
 
 export type RunStatus = Schemas["RunStatus"];
@@ -120,24 +120,32 @@ export const sessionTabs = (sessions: number): { id: SessionTab; label: string; 
   { id: "tree", label: sessions > 1 ? `Arbre · ${sessions}` : "Arbre", hint: "la session, ses sous-sessions et ce qu'elles se sont dit" },
 ];
 
-/** A session page's commands (ADR 0024): a tab each (c, the conversation; a, the tree) and, in the tree, the next and the previous link
- * (j, k: `step`, given when there are two links or more). */
-export function sessionCommands(tabs: readonly { id: SessionTab; label: string }[], show: (t: SessionTab) => void, step?: (by: number) => void): Command[] {
-  const look = { chat: { icon: "i-lucide-messages-square", keys: ["c"] }, tree: { icon: "i-lucide-network", keys: ["a"] } };
-  return [
-    ...tabs.map((t): Command => ({ id: `session.${t.id}`, label: t.label, group: "page", ...look[t.id], run: () => show(t.id) })),
-    ...(step ? [
-      { id: "session.link.next", label: "Lien suivant", group: "page" as const, icon: "i-lucide-chevron-down", keys: ["j"], run: () => step(1) },
-      { id: "session.link.previous", label: "Lien précédent", group: "page" as const, icon: "i-lucide-chevron-up", keys: ["k"], run: () => step(-1) },
-    ] : []),
-  ];
-}
+/** A session page's commands (ADR 0028): a tab each (c, the conversation; a, the tree) and, in the tree, the next and the previous link
+ * (j, k). The page declares them in its meta and gives them their acts (`sessionActs`). */
+export const SESSION_COMMANDS: PageCommands = { page: "Session", list: [
+  { id: "session.chat", label: "Conversation", icon: "i-lucide-messages-square", keys: ["c"] },
+  { id: "session.tree", label: "Arbre", icon: "i-lucide-network", keys: ["a"] },
+  { id: "session.link.next", label: "Lien suivant, dans l'arbre", icon: "i-lucide-chevron-down", keys: ["j"] },
+  { id: "session.link.previous", label: "Lien précédent, dans l'arbre", icon: "i-lucide-chevron-up", keys: ["k"] },
+] };
 
-/** The sessions' table's commands: the next page (n) and the previous one (p), when there is one. */
-export const sessionPageCommands = (page: number, pages: number, show: (page: number) => void): Command[] => [
-  ...(page < pages ? [{ id: "sessions.page.next", label: "Page suivante", group: "page" as const, icon: "i-lucide-chevron-right", keys: ["n"], run: () => show(page + 1) }] : []),
-  ...(page > 1 ? [{ id: "sessions.page.previous", label: "Page précédente", group: "page" as const, icon: "i-lucide-chevron-left", keys: ["p"], run: () => show(page - 1) }] : []),
-];
+/** Their acts: a tab each, and the links' steps when there is one to take (`step`, given in the tree with two links or more). */
+export const sessionActs = (show: (t: SessionTab) => void, step?: (by: number) => void) => ({
+  "session.chat": () => show("chat"), "session.tree": () => show("tree"),
+  "session.link.next": step && (() => step(1)), "session.link.previous": step && (() => step(-1)),
+});
+
+/** The sessions' table's commands: the next page (n) and the previous one (p). */
+export const SESSIONS_COMMANDS: PageCommands = { page: "Sessions", list: [
+  { id: "sessions.page.next", label: "Page suivante", icon: "i-lucide-chevron-right", keys: ["n"] },
+  { id: "sessions.page.previous", label: "Page précédente", icon: "i-lucide-chevron-left", keys: ["p"] },
+] };
+
+/** Their acts, when there is such a page. */
+export const sessionPageActs = (page: number, pages: number, show: (page: number) => void) => ({
+  "sessions.page.next": page < pages ? () => show(page + 1) : undefined,
+  "sessions.page.previous": page > 1 ? () => show(page - 1) : undefined,
+});
 
 type ListQuery = Record<string, string | number | boolean>;
 
