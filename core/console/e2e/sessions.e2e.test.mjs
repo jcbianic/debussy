@@ -1021,16 +1021,16 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
 
 // ---- the instance's session and the restart
 
-test("the instance's sessions, one per subject, start from its page and are held on their own session page", async () => {
+test("the instance's subjects, a sub-agent each, start from its page and are held on their own session page", async () => {
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=attention-act-start]");   // what waits offers to start one: its brief alone
-  await page.waitForURL(/\/sessions\/instance$/);
+  await page.waitForURL(/\/sessions\/instance-1$/);
   await said("Je lis : Tu es la session de l'instance « Démo »").waitFor();
   await page.goto(`${BASE}/instance`);
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
-  await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second session
-  await page.waitForURL(/\/sessions\/(?!instance$)[^/]+$/);
+  await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second sub-agent
+  await page.waitForURL(/\/sessions\/instance-2$/);
   await said("Écris le README.").first().waitFor();
   await page.goto(`${BASE}/instance`);
   const rows = page.locator("[data-test=instance-session-row]");
