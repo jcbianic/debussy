@@ -46,6 +46,7 @@ from debussy.card import (
     AwaitingCards,
     CardDetail,
     CardLinks,
+    CardDiff,
     CardListing,
     CardsOnBoard,
     CardView,
@@ -116,6 +117,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}", response_model=CardDetail)
     def get_card(id: str) -> CardDetail:
         return bricks().cards.get(id)
+
+    @r.get("/{id}/diff", response_model=CardDiff)
+    def diff(id: str) -> CardDiff:
+        return bricks().cards.diff(id)
 
     @r.post("/{id}/state", response_model=CardView)
     def set_card_state(id: str, body: To) -> CardView:

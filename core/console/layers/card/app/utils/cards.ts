@@ -49,6 +49,11 @@ export type CardAnswer = { artifact: number; question: string; option: string; n
 
 /** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
 export const CARD_JOURNAL_TAB = "journal";
+/** The tab of what the card's sessions changed. */
+export const CARD_DIFF_TAB = "diff";
+/** What a card's sessions changed: the files, each with its diff, the oldest session first. */
+export type CardDiff = Schemas["CardDiff"];
+export type CardChange = Schemas["CardChange"];
 
 /** A time spent, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
 export function cardDuration(seconds: number): string {
@@ -80,7 +85,7 @@ export function cardDefaultTab(groups: readonly CardGroup[]): string {
 
 /** The tab `?vue=` asks for when the card has it, else its default one. */
 export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
-  const ids = [CARD_JOURNAL_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
 }
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
@@ -183,6 +188,12 @@ export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (s
 /** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
   shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
+
+/** A changed file's path as it is drawn: its name, and the folder it is in. */
+export function cardFileName(path: string): { name: string; dir: string } {
+  const i = path.lastIndexOf("/");
+  return i < 0 ? { name: path, dir: "" } : { name: path.slice(i + 1), dir: path.slice(0, i) };
+}
 
 /** Where an artifact's file is served (inline). */
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;

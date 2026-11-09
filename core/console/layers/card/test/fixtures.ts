@@ -1,6 +1,6 @@
 // The shapes a card's presenters are tested with: a card on the board « self » at « À valider », its framing (two versions, the first
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
-import type { CardAwaited, CardDetail, CardGroup, CardShelf } from "../app/utils/cards.ts";
+import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf } from "../app/utils/cards.ts";
 
 const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", ...more });
 
@@ -42,3 +42,9 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940,
   ...more,
 });
+
+/** What the card's sessions changed: two files, one by its orchestrator, one by a session it delegated to. */
+export const CHANGES: CardChange[] = [
+  { session: "id-1", session_name: "card-1", path: "/w/core/tri.py", kind: "edit", added: 1, removed: 1, run: 1, diff: ["@@ -1 +1 @@", "-return xs", "+return sorted(xs)"] },
+  { session: "id-2", session_name: "aide", path: "notes.md", kind: "write", added: 2, removed: 0, run: 1, diff: ["+un", "+deux"] },
+];
