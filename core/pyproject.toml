@@ -106,7 +106,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
     "debussy.card.store", "debussy.card.service",
     "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.clones",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
-    "debussy.account.claude", "debussy.account.service",
+    "debussy.account.claude", "debussy.account.service", "debussy.account.quota",
 ]
 
 [[tool.importlinter.contracts]]
@@ -118,7 +118,7 @@ forbidden_modules = [
     "debussy.session.fake", "debussy.session.service", "debussy.session.views", "debussy.session.trace", "debussy.session.workspace", "debussy.session.tree",
     "debussy.card.model", "debussy.card.store", "debussy.card.service", "debussy.card.views",
     "debussy.instance.scaffold", "debussy.instance.update", "debussy.instance.upkeep", "debussy.instance.service", "debussy.instance.attention", "debussy.instance.product",
-    "debussy.account.model", "debussy.account.claude", "debussy.account.service",
+    "debussy.account.model", "debussy.account.claude", "debussy.account.service", "debussy.account.quota",
     "debussy.board.model", "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.views",
     "debussy.board.clones",
     "debussy.host.model", "debussy.host.store", "debussy.host.probe", "debussy.host.service", "debussy.host.views",

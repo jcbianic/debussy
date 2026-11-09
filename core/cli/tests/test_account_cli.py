@@ -6,6 +6,7 @@ import json
 from typer.testing import CliRunner
 
 from debussy.session import Start, Tell
+from debussy.session.model import RateWindow
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
@@ -84,3 +85,25 @@ def test_logout_and_its_refusal_while_a_session_runs(world, monkeypatch):
     world.sessions.stop("alpha")
     r = account(world, monkeypatch, "logout")
     assert r.exit_code == 0 and r.output.splitlines() == ["logged out", "method none"]
+
+
+WEEK = {"status": "allowed_warning", "rateLimitType": "seven_day", "utilization": 0.76, "resetsAt": 1794236400}
+
+
+def test_quota_has_the_probe_read_it_when_never_read(world, monkeypatch):
+    world.claude(quota=WEEK)
+    r = account(world, monkeypatch, "quota")
+    assert r.exit_code == 0 and r.output.splitlines()[0] == "seven_day 76% (allowed_warning) resets 2026-11-09T15:00:00Z"
+    assert r.output.splitlines()[1] == "read 2026-11-08T10:00:02Z by the probe"
+    assert json.loads(account(world, monkeypatch, "quota", "--json").output)["reading"]["source"] == "probe"
+
+
+def test_quota_from_a_run_never_read_and_a_failed_probe(world, monkeypatch):
+    world.claude(probe_fails=True)
+    r = account(world, monkeypatch, "quota")
+    assert r.output.splitlines()[0].startswith("quota - (never read") and "probe failed" in r.output
+    run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
+    world.agent.rate_limits(run, RateWindow("five_hour", 0.5, "2026-11-08T09:00:00Z", "allowed"))
+    world.sessions.sweep()
+    r = account(world, monkeypatch, "quota", "--fresh")
+    assert "five_hour 50% (allowed) resets 2026-11-08T09:00:00Z (reset since)" in r.output and "by the session alpha" in r.output

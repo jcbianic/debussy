@@ -50,9 +50,24 @@ erreur, pas une frontière (ADR 0018). Et pas de déconnexion tant qu'une sessio
 acte, jamais à chaque tic ; son entrée de navigation ne lit rien. Comme la console n'écoute que sur la machine, l'email se montre en
 clair.
 
+**D6. Le quota se lit dans les runs, jamais avec un jeton** (amendement, 2026-11-09). La V4 lisait le jeton OAuth de Claude Code
+(`~/.claude/.credentials.json`, ou le trousseau) et appelait un point d'accès non documenté. `claude -p "/usage"` ne donne que le coût
+de la session qu'il lance. Mais Claude Code rapporte le quota dans le flux de chaque run (`--output-format stream-json`), un
+`rate_limit_event` : pour chaque fenêtre (5 h, 7 j…), la part utilisée, sa réinitialisation, un statut (`allowed`,
+`allowed_warning`, `rejected`). Session garde la dernière lecture de chaque run, un fait qu'il ne lit pas (`Sessions.rate_limits()`) ;
+le compte montre la plus récente, avec son âge, et une fenêtre dont la réinitialisation est passée depuis est marquée telle.
+
+**D7. À froid, une sonde, quand on regarde.** Sans session récente, la lecture vieillit, et l'usage du Directeur hors de Debussy
+(un terminal, claude.ai) entame le même quota. Une lecture de plus de 30 min est périmée ; quand une personne la regarde (la console,
+`debussy account quota`), la **sonde** la relit : le plus petit `claude -p` qui fasse parler Claude Code (haiku, sans outil, sans
+réglage, sans serveur MCP, dans un dossier vide, rien de gardé ; quelques secondes, de l'ordre du millième de dollar), au plus une
+fois par 30 min, ou tout de suite sur demande. Sa lecture et son dernier essai sont dans `<runtime>/quota.json`, que le CLI et la
+passerelle lisent tous deux. Lire le quota ne lance rien : la console peut le montrer en permanence.
+
 ## Ce qui reste hors de cet ADR
 
-- **Le quota et la consommation** du compte (les fenêtres de 5 h et de 7 j que la V4 sondait) : un prochain pas, sur ce module.
+- **Agir sur le quota** (retenir les sessions quand une fenêtre approche de sa limite, comme les portes de la V4) : le quota est
+  montré, aucune règle ne s'en sert encore.
 - **Un compte par instance** (un `CLAUDE_CONFIG_DIR` dans l'état de l'instance, pour que deux instances d'une même machine tournent
   sous deux comptes) : il changerait D1, et demanderait que le runner des sessions le reçoive aussi.
 - **Un « compte attendu »** (refuser de lancer une session sous un autre compte) : la V4 l'annonçait sans le vérifier.
