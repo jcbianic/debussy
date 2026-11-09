@@ -94,6 +94,8 @@ async function atSession(name) {
   return session.id;
 }
 // The row of the session named `name`: by its link, whole. Never by a substring of the row, which a sub-session's « sous-session de demo » would match too.
+/** Wait until the page is hydrated: what the server drew answers clicks only from then on. */
+const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 const row = (name) => page.locator("[data-test=session-row]").filter({ has: page.getByRole("link", { name, exact: true }) });
 // Choose a row: a click in its first cell's margin, away from its link and its fold.
 const choose = (r) => r.click({ position: { x: 4, y: 4 } });
@@ -267,6 +269,7 @@ test("what every run did is folded beside the agent, and unfolds on a click: its
 test("the thread opens on the latest message, and the run bar jumps between runs", async () => {
   await page.goto(`${BASE}/sessions/demo`);
   await page.locator("[data-test=runnav]").waitFor();
+  await hydrated();   // the bar is drawn by the server: a click before the page is hydrated does nothing
   const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 3");   // the bottom is the last run
   assert.ok(await gap() < 40, "the latest message is at the bottom");
