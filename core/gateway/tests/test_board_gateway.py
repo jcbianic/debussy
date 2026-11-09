@@ -84,3 +84,22 @@ def test_a_boards_issue_groups_are_set_and_removed(client, world):
     assert client.put("/boards/zz/groups", json={"id": "b"}).status_code == 404
     assert [g["id"] for g in client.delete("/boards/p/groups/backlog").json()["groups"]] == ["bugs"]
     assert client.delete("/boards/p/groups/backlog").status_code == 404
+
+
+def test_a_boards_capacity_is_set_read_with_who_waits_and_previewed_before_it_changes(client, world):
+    world.define("b", FLOW + '[[types]]\nid = "w"\n[types.orchestrator]\ninstructions = "go"\n')
+    assert client.put("/boards/b/capacity", json={"value": 1}).json() == {"board": "b", "capacity": 1}
+    assert client.get("/boards/b").json()["board"]["capacity"] == 1
+    for title in ("un", "deux", "trois"):
+        client.post("/cards", json={"title": title, "board": "b"})
+    on = client.get("/cards/board/b").json()
+    assert on["turns"] == {"capacity": 1, "active": [1], "queue": [2, 3]}
+    queued = [p for col in on["columns"] for s in col["states"] for p in s["cards"] if p["activity"]["word"] == "queued"]
+    assert sorted(p["activity"]["turn"] for p in queued) == [1, 2]
+    p = client.get("/cards/board/b/preview", params={"value": 3}).json()
+    assert p == {"capacity": 3, "active": 1, "starts": 2, "over": 0}
+    assert client.get("/boards/b").json()["board"]["capacity"] == 1  # a preview changes nothing
+    assert client.put("/boards/b/capacity", json={"value": -1}).status_code == 422
+    assert client.put("/boards/zz/capacity", json={"value": 2}).status_code == 404
+    assert client.get("/cards/board/b/preview", params={"value": 100}).status_code == 422
+    assert client.get("/cards/board/zz/preview", params={"value": 2}).status_code == 404

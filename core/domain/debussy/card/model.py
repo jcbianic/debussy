@@ -218,10 +218,43 @@ def checked_progress(text: str) -> str:
     return text
 
 
-def activity(*, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int) -> Activity:
+@dataclass(frozen=True)
+class Turns:
+    """A board's capacity held against its cards: how many may work at once (`capacity`, 0: no limit), the cards whose orchestrator
+    works (`active`, a card keeps its place while it awaits the Director, until its end or its archiving) and those that need theirs
+    started (`waiting`), both by card number, oldest first. A card waits its turn, in the order of their numbers: `starts` are the
+    waiting ones a free place is left for, `queue` the others, whose place is their `rank`."""
+
+    capacity: int
+    active: tuple[int, ...] = ()
+    waiting: tuple[int, ...] = ()
+
+    @property
+    def free(self) -> int:
+        """The places left: all the waiting cards' when the board has no limit; none when it is full or over it."""
+        return len(self.waiting) if not self.capacity else max(0, self.capacity - len(self.active))
+
+    @property
+    def starts(self) -> tuple[int, ...]:
+        return self.waiting[: self.free]
+
+    @property
+    def queue(self) -> tuple[int, ...]:
+        return self.waiting[self.free :]
+
+    def rank(self, card: int) -> int:
+        """The card's place in the queue, from 1 (the next to start); 0: not in it."""
+        return self.queue.index(card) + 1 if card in self.queue else 0
+
+    def over(self, capacity: int) -> int:
+        """How many active cards are beyond `capacity`: none is stopped, they leave as they end."""
+        return max(0, len(self.active) - capacity) if capacity else 0
+
+
+def activity(*, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0) -> Activity:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
     Director alone takes) and `failed` (its orchestrator failed or was lost), in the order its board says; `running` when one of its
-    sessions or of their trees is in a run (`active`); `queued` when a soft gate holds its orchestrator; `unstarted` when its type
+    sessions or of their trees is in a run (`active`); `queued` when a soft gate holds its orchestrator, or when its board is full and it waits its turn (`turn`, its place in the queue); `unstarted` when its type
     gives it an orchestrator it does not have; `idle` when its orchestrator rests; `manual` when its type gives it none.
     `orchestrator` is its orchestrator's status, empty when it has none."""
     if end:
@@ -236,6 +269,8 @@ def activity(*, end: bool, awaits: bool, failed_first: bool, orchestrated: bool,
         return "queued"
     if orchestrator:
         return "idle"
+    if turn:
+        return "queued"
     return "unstarted" if orchestrated else "manual"
 
 

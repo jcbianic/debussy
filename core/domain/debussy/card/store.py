@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
@@ -78,7 +78,7 @@ SCHEMA_V7 = """
 _SEARCHED = ("title", "brief")
 
 
-def _where(board: str, state: str, query: str, archived: bool | None) -> tuple[str, list[Any]]:
+def _where(board: str, state: str, query: str, archived: bool | None, outside: Sequence[str] = ()) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
     if archived is not None:
@@ -87,6 +87,9 @@ def _where(board: str, state: str, query: str, archived: bool | None) -> tuple[s
         if value:
             terms.append(f"{column}=?")
             args.append(value)
+    if outside:
+        terms.append(f"state NOT IN ({', '.join('?' * len(outside))})")
+        args += outside
     if query:
         terms.append("(" + " OR ".join(f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED) + ")")
         args += [query] * len(_SEARCHED)
@@ -135,14 +138,27 @@ class CardStore:
         self._db.execute("UPDATE cards SET archived_at=?, updated_at=? WHERE id=?", (archived_at, at, id))
 
     def listed(
-        self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False, limit: int = 0, offset: int = 0
+        self,
+        *,
+        board: str = "",
+        state: str = "",
+        query: str = "",
+        archived: bool | None = False,
+        outside: Sequence[str] = (),
+        limit: int = 0,
+        offset: int = 0,
     ) -> list[CardEntry]:
         """The cards, newest first; `archived` False (the default) or True keeps only the cards not archived or the archived ones, None
-        all of them."""
-        where, args = _where(board, state, query, archived)
+        all of them; `outside`, the states to leave out."""
+        where, args = _where(board, state, query, archived, outside)
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
         args += [limit or -1, offset] if page else []
         return [_card(r) for r in self._db.execute(f"SELECT * FROM cards{where} ORDER BY id DESC{page}", args)]
+
+    def boards(self) -> list[str]:
+        """The boards that have cards not archived, by id."""
+        sql = "SELECT DISTINCT board FROM cards WHERE board<>'' AND archived_at IS NULL ORDER BY board"
+        return [str(r[0]) for r in self._db.execute(sql)]
 
     def counted(self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False) -> int:
         where, args = _where(board, state, query, archived)

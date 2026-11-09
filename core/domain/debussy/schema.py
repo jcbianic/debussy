@@ -34,6 +34,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V1,  # 16. agents: a role held for an owner, played by sessions; the sessions a brick above owned are adopted
     card.SCHEMA_V7,  # 17. cards.issue: the issue a card was armed from
     board.SCHEMA_V3,  # 18. board_issue_groups: a board's issue groups and their filters, this machine's
+    board.SCHEMA_V4,  # 19. board_capacity: how many cards a board lets work at once, this machine's
 )
 
 

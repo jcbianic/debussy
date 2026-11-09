@@ -82,7 +82,8 @@ def line(c: CardView) -> str:
 def activity_lines(a: CardActivity) -> list[str]:
     """What the card is doing now: its activity since when, late or not, its sessions at work and what they cost; its last progress."""
     working = f"  {a.active} session(s) at work" if a.active else ""
-    lines = [f"activity {a.word} since {a.since}" + ("  late" if a.late else "") + working + f"  {a.cost_usd:.2f} $"]
+    waiting = f"  in line, n° {a.turn}" if a.turn else ""
+    lines = [f"activity {a.word} since {a.since}" + waiting + ("  late" if a.late else "") + working + f"  {a.cost_usd:.2f} $"]
     return lines + ([f"progress {a.progress_at}  {a.progress}"] if a.progress else [])
 
 

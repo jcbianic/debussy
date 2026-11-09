@@ -28,11 +28,13 @@ POST   /cards/{id}/journal                      {kind, text}  a line of a kind i
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Annotated
 
 from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from debussy.board import CAPACITY_MAX
 from debussy.build import Debussy
 from debussy.card import (
     Answer,
@@ -47,6 +49,7 @@ from debussy.card import (
     Decided,
     JournalPage,
     NewCard,
+    Preview,
     Write,
     Written,
 )
@@ -100,6 +103,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
     def armable_issues(board: str, group: str = "") -> ArmableIssues:
         return bricks().cards.armable(board, group)
+
+    @r.get("/board/{board}/preview", response_model=Preview)
+    def preview_capacity(board: str, value: Annotated[int, Query(ge=0, le=CAPACITY_MAX)]) -> Preview:
+        return bricks().cards.preview(board, value)
 
     @r.get("/{id}", response_model=CardDetail)
     def get_card(id: str) -> CardDetail:

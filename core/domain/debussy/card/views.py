@@ -317,6 +317,7 @@ class CardActivity(View):
     deposited: list[DepositCount] = []
     progress: str = ""
     progress_at: str = ""
+    turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
 
 
 class CardDetail(View):
@@ -374,10 +375,37 @@ class CardColumn(View):
     count: int = 0  # the cards at its states
 
 
+class TurnsView(View):
+    """A board's capacity held against its cards (what its page shows): the capacity (0: no limit), the cards at work (by number, the
+    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first)."""
+
+    capacity: int = 0
+    active: list[int] = []
+    queue: list[int] = []
+
+
+class Preview(View):
+    """What a new capacity would do to the board, nothing done: the cards at work now (`active`), how many of those in line would start
+    (`starts`) and how many at work stay beyond it (`over`: none is stopped, they leave as they end)."""
+
+    capacity: int
+    active: int
+    starts: int
+    over: int
+
+
+class Released(View):
+    """What the engine's pass did for the cards in line: those it started, by number."""
+
+    started: list[int] = []
+
+
 class CardsOnBoard(View):
-    """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none)."""
+    """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none); `turns`: who
+    works and who waits for a place, among the cards read."""
 
     board: str
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
     total: int = 0
+    turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits

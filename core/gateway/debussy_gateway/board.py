@@ -25,7 +25,19 @@ from collections.abc import Callable
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from debussy.board import BoardDetail, BoardListing, BoardView, CloneView, Designate, FileView, GroupIssues, IssueGroups, NewBoard
+from debussy.board import (
+    BoardDetail,
+    BoardListing,
+    BoardView,
+    Capacity,
+    CapacityView,
+    CloneView,
+    Designate,
+    FileView,
+    GroupIssues,
+    IssueGroups,
+    NewBoard,
+)
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
@@ -61,6 +73,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Text) -> Told:
         return bricks().boards.tell(id, body.text, DIRECTOR)
+
+    @r.put("/{id}/capacity", response_model=CapacityView)
+    def set_capacity(id: str, body: Capacity) -> CapacityView:
+        return bricks().boards.set_capacity(id, body, DIRECTOR)
 
     @r.put("/{id}/clone", response_model=CloneView)
     def designate_clone(id: str, body: Designate) -> CloneView:

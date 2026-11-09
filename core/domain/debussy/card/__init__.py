@@ -10,7 +10,7 @@ another brick, an extension):
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
     cards.arm(Arm(board="self", group="backlog", issue=12), caller)    # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
-    cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023)
+    cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
@@ -21,6 +21,8 @@ another brick, an extension):
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
+    cards.preview("self", 3)                       # what a capacity of 3 would do to the board's cards: who would start, who stays beyond
+    cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
 
     wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
@@ -62,6 +64,9 @@ from debussy.card.views import (
     JournalPage,
     NewCard,
     PlacedCard,
+    Preview,
+    Released,
+    TurnsView,
     Write,
     Written,
 )
@@ -109,6 +114,9 @@ __all__ = [
     "JournalPage",
     "NewCard",
     "PlacedCard",
+    "Preview",
+    "Released",
+    "TurnsView",
     "Write",
     "Written",
     "commands_on_board",

@@ -41,6 +41,20 @@ class GroupIssues(BaseModel):
     milestone: str = ""
 
 
+CAPACITY_MAX = 99
+
+
+class Capacity(BaseModel):
+    """A board's capacity, set: how many of its cards may work at once, from 0 (no limit) to `CAPACITY_MAX`."""
+
+    value: int = Field(ge=0, le=CAPACITY_MAX)
+
+
+class CapacityView(View):
+    board: str
+    capacity: int = 0  # 0: no limit
+
+
 class Designate(BaseModel):
     """The path designated for a board's clone, absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
 
@@ -287,10 +301,11 @@ class BoardView(View):
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
+    capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
-    def unreadable(cls, b: BoardEntry, problem: str, names: Mapping[str, str]) -> BoardView:
+    def unreadable(cls, b: BoardEntry, problem: str, names: Mapping[str, str], capacity: int = 0) -> BoardView:
         return cls(
             id=b.id,
             name=b.name,
@@ -301,15 +316,22 @@ class BoardView(View):
             start="",
             states=[],
             columns=[],
+            capacity=capacity,
             problem=problem,
         )
 
     @classmethod
     def of(
-        cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "", groups: Sequence[d.IssueGroup] = ()
+        cls,
+        b: BoardEntry,
+        x: d.Definition,
+        names: Mapping[str, str],
+        product: str = "",
+        groups: Sequence[d.IssueGroup] = (),
+        capacity: int = 0,
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps."""
+        groups, which the ledger keeps; `capacity`: its capacity, which it keeps too."""
         return cls(
             id=b.id,
             name=x.name,
@@ -323,6 +345,7 @@ class BoardView(View):
             columns=[ColumnView.of(c) for c in x.columns],
             types=[CardTypeView.of(y) for y in x.cards.types],
             issues=[IssueGroupView.of(g) for g in groups],
+            capacity=capacity,
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
             activity=ActivityView.of(x.activity),
             repository=x.repository or product,

@@ -3,13 +3,16 @@ list, tell (its master), sync (the engine's pass over the files), and what the C
 groups read on GitHub)."""
 
 import pytest
+from pydantic import ValidationError
 
 from debussy.board import (
     AUTHOR_ROLE,
+    CAPACITY_MAX,
     MASTER_ROLE,
     BoardFiles,
     BoardLimits,
     Boards,
+    Capacity,
     Facts,
     GroupIssues,
     Issue,
@@ -840,3 +843,28 @@ def test_the_master_is_told_the_boards_issue_groups_and_how_to_arm_a_card(world)
     first = world.sessions.get("master-b").messages[0].body
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in first
     assert "debussy card arm --board b --group <groupe> --issue N" in first
+
+
+# ---- capacity: how many cards work at once, a setting of the machine kept by the ledger
+
+
+def test_a_boards_capacity_is_set_in_the_ledger_shown_by_the_board_and_zero_lifts_it(world):
+    world.define("b", TWO)
+    assert world.boards.get("b").board.capacity == 0 and world.boards.capacity("b") == 0  # no limit by default
+    assert world.boards.set_capacity("b", Capacity(value=3)).capacity == 3
+    assert world.boards.capacity("b") == 3
+    assert world.boards.get("b").board.capacity == 3 and world.boards.list().boards[0].capacity == 3
+    assert world.boards.edit("b", TWO.replace("Deux", "Deux bis")).capacity == 3  # an edited definition leaves it
+    assert not (world.folder / "b.toml").read_text().count("capacity")  # no part of its file: the machine's
+    assert world.boards.set_capacity("b", Capacity(value=0)).capacity == 0
+    assert world.boards.capacity("b") == 0
+
+
+def test_a_capacity_out_of_its_rules_or_on_no_board_is_refused(world):
+    world.define("b", TWO)
+    for value in (-1, CAPACITY_MAX + 1):  # a request malformed is refused before the brick (the edges make it a 422)
+        with pytest.raises(ValidationError):
+            Capacity(value=value)
+    assert kind_of(lambda: world.boards.set_capacity("zz", Capacity(value=2))) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.capacity("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert world.boards.capacity("b") == 0

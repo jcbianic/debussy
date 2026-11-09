@@ -22,6 +22,9 @@
         say TEXT to the board's master, the agent the board owns (`board:<id>`, role board-master); the first message makes it born
     debussy board designate --id ID [--path PATH] [--json]
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
+    debussy board capacity --id ID [--value N] [--json]
+        how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
+        work and those that wait their turn; this machine's, kept by the ledger, never in the board's file
     debussy board clone --id ID [--json]
         the board's clone made where it belongs, if no git clone is there: `git clone` of its repository (exit 3 when git fails)
     debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--json]
@@ -48,6 +51,7 @@ from debussy.board import (
     BoardListing,
     Boards,
     BoardView,
+    Capacity,
     CardTypeView,
     CloneView,
     FileView,
@@ -56,12 +60,14 @@ from debussy.board import (
     NewBoard,
     StateView,
 )
+from debussy.card import TurnsView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
-    help="Boards: ask for one, check a definition, read, list, edit, tell its master, its clone, its issue groups.", no_args_is_help=True
+    help="Boards: ask for one, check a definition, read, list, edit, tell its master, its clone, its issue groups, its capacity.",
+    no_args_is_help=True,
 )
 
 Id = Annotated[str, typer.Option("--id", help="A board: its id, the name of its file.")]
@@ -97,6 +103,8 @@ def board_text(b: BoardView) -> str:
         lines.append(f"activity: {b.activity.first} first{late}")
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
+    if b.capacity:
+        lines.append(f"capacity {b.capacity} card(s) at work at once")
     return "\n".join(lines)
 
 
@@ -243,6 +251,27 @@ def designate(
     """Designate the path of a board's clone on this machine."""
     debussy = wiring.debussy()
     output(debussy.boards.designate(_needed(id), path, caller_of(debussy)), as_json, clone_text)
+
+
+@app.command()
+@guarded
+def capacity(
+    id: Id = "",
+    value: Annotated[int | None, typer.Option(help="How many cards may work at once, 0 for no limit (without: only say it).")] = None,
+    as_json: Json = False,
+) -> None:
+    """Set a board's capacity, or say it with the cards at work and those that wait their turn."""
+    debussy = wiring.debussy()
+    key = _needed(id)
+    if value is not None:
+        debussy.boards.set_capacity(key, Capacity(value=value), caller_of(debussy))
+    output(debussy.cards.on_board(key).turns, as_json, lambda t: turns_text(key, t))
+
+
+def turns_text(id: str, t: TurnsView) -> str:
+    limit = f"{t.capacity} card(s) at work at once" if t.capacity else "no limit"
+    line = f" in line: {', '.join(map(str, t.queue))}" if t.queue else ""
+    return f"capacity {id}: {limit}; at work: {', '.join(map(str, t.active)) or 'none'};{line or ' none in line'}"
 
 
 @app.command("clone")
