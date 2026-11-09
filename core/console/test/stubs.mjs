@@ -18,6 +18,7 @@ export const UButton = defineComponent({
     ? h("a", { href: p.to }, [p.label, slots.default?.()])
     : h("button", { type: p.type ?? "button", disabled: p.disabled || p.loading }, [p.label, slots.default?.()]),
 });
+export const UTooltip = element("UTooltip", "span", ["text", "content", "disabled", "kbds"], () => ({}));
 export const UFormField = element("UFormField", "label", ["label"], (p) => ({ "data-label": p.label }));
 export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert", textContent: p.title }));
 /** A popover drawn open: its trigger (default slot) then its content. */
