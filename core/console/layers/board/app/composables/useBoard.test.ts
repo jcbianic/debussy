@@ -1,0 +1,35 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { ref } from "vue";
+import { gateway, mountComposable, start, stop } from "../../../../test/composable.ts";
+import { useBoard } from "./useBoard.ts";
+
+beforeEach(start);
+afterEach(stop);
+
+const cards = (capacity: number) => ({ board: "b1", columns: [], strays: [], total: 0, turns: { capacity, active: [1], queue: [2] } });
+const open = async (capacity = 1) => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", cards(capacity));
+  return mountComposable(() => useBoard(ref("b1")));
+};
+
+test("the capacity is set to the value asked and the board read again follows it", async () => {
+  const { result, unmount } = await open();
+  assert.equal(result.turns.value.capacity, 1);
+  gateway.on("PUT /api/boards/b1/capacity", { board: "b1", capacity: 2 });
+  gateway.on("GET /api/cards/board/b1", cards(2));
+  await result.setCapacity(2);
+  assert.deepEqual(gateway.to("PUT /api/boards/b1/capacity")[0]?.body, { value: 2 });
+  assert.equal(result.turns.value.capacity, 2);
+  await unmount();
+});
+
+test("a refused capacity is said and the board stays as it was", async () => {
+  const { result, unmount } = await open();
+  gateway.on("PUT /api/boards/b1/capacity", () => { throw gateway.failure(422, "capacité invalide"); });
+  await result.setCapacity(100);
+  assert.match(result.capacitating.failure.value, /capacité invalide/);
+  assert.equal(result.turns.value.capacity, 1);
+  await unmount();
+});

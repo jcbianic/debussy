@@ -1,23 +1,23 @@
 // The shapes a card's presenters are tested with: a card on the board « self » at « À valider », its framing (two versions, the first
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
-import type { CardAwaited, CardDetail, CardGroup, CardShelf } from "../app/utils/cards.ts";
+import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf, CardWaitingLine } from "../app/utils/cards.ts";
 
-const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", ...more });
+const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", comments: [], ...more });
 
 export const FRAMING: CardShelf = {
   type: "framing", label: "Le cadrage", form: "file", count: 2, awaited: false, open: 0,
   versions: [
-    { n: 1, deposits: [deposit(3, "framing", "cadrage.md")], decision: { id: 4, decision: "framing", option: "revise", text: "Verdict de cadrage : Réviser", green: false, note: "Garde le tri actuel.", at: "", actor: "director", actor_name: "director" } },
-    { n: 2, deposits: [deposit(5, "framing", "cadrage.md")], decision: { id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "", actor: "director", actor_name: "director" } },
+    { n: 1, proofs: [], deposits: [deposit(3, "framing", "cadrage.md")], decision: { id: 4, decision: "framing", option: "revise", text: "Verdict de cadrage : Réviser", green: false, note: "Garde le tri actuel.", at: "", actor: "director", actor_name: "director" } },
+    { n: 2, proofs: [], deposits: [deposit(5, "framing", "cadrage.md")], decision: { id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "", actor: "director", actor_name: "director" } },
   ],
 };
 export const DEMO: CardShelf = {
   type: "demo", label: "La démo", form: "file", count: 2, awaited: true, open: 0,
-  versions: [{ n: 1, deposits: [deposit(8, "demo", "avant.png"), deposit(9, "demo", "apres.png")], decision: null }],
+  versions: [{ n: 1, proofs: [], deposits: [deposit(8, "demo", "avant.png"), deposit(9, "demo", "apres.png")], decision: null }],
 };
 export const QUESTIONS: CardShelf = {
   type: "questions", label: "Questions", form: "questionnaire", count: 1, awaited: false, open: 1,
-  versions: [{ n: 1, decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
+  versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
     { id: "mobile", text: "Garder la colonne ?", context: "Elle prend 30 %.", recommend: "keep", why: "Elle sert à trier.",
       options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }],
       answer: { option: "drop", label: "La retirer", note: "Trop large.", at: "", actor: "director", actor_name: "director" } },
@@ -27,18 +27,42 @@ export const QUESTIONS: CardShelf = {
 export const PR_URL = "https://github.com/acme/produit/pull/12";
 export const PR: CardShelf = {
   type: "pr", label: "La PR", form: "link", count: 2, awaited: false, open: 0,
-  versions: [{ n: 1, deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL }), deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null }],
+  versions: [{ n: 1, proofs: [], deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL }), deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null }],
 };
 export const GROUPS: CardGroup[] = [{ label: "Cadrage", types: [FRAMING, QUESTIONS] }, { label: "Revue", types: [DEMO] }];
 export const AWAITED: CardAwaited = {
   id: "validation", label: "Validation", on: ["demo"], by: "director", since: "2026-11-08T10:00:00Z", waiting: 4_320, deposits: DEMO.versions[0]!.deposits,
   options: [{ id: "ok", label: "Validé", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }],
 };
+/** A line of its journal that waits for an answer the Director may write (a second, that a session answers, is `ADVICE`). */
+export const WAITING: CardWaitingLine = {
+  id: 14, kind: "question", label: "Question au Directeur", text: "Une page ou deux ?\n\nLe **tri** change selon le choix.", at: "2026-11-09T10:05:00Z", actor: "id-1", actor_name: "card-42",
+  by: "director", answerable: [{ id: "answer", label: "Réponse du Directeur", by: "director", answers: "question" }],
+};
+export const ADVICE: CardWaitingLine = { ...WAITING, id: 16, label: "Avis demandé", text: "Quel tri ?", by: "session", answerable: [] };
 export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", requester: "director", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "" },
-  activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, orchestrator: "id-1", orchestrator_name: "card-42", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED],
+  activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, orchestrator: "id-1", orchestrator_name: "card-42", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 },
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], waiting: [],
   course: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }, { state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }],
   since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940,
   ...more,
 });
+
+const shot = (id: number, side: string, ref: string, more = {}) => deposit(id, "screens", `${side}.png`, { key: "board", config: "device=mobile,theme=dark", side, ref, ...more });
+export const CAPTURES: CardShelf = {
+  type: "screens", label: "Les écrans", form: "captures", count: 3, awaited: false, open: 0,
+  versions: [{
+    n: 1, decision: null, deposits: [deposit(20, "screens", "plan.toml", { plan: true })],
+    proofs: [
+      { key: "board", label: "Le board", expect: "La colonne Activité tient sans déborder.", config: "device=mobile,theme=dark", before: shot(21, "before", "v5"), after: shot(22, "after", "card-8", { comments: [{ text: "Le bandeau déborde.", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director" }] }) },
+      { key: "board", label: "Le board", expect: "La colonne Activité tient sans déborder.", config: "device=desktop,theme=light", before: null, after: shot(23, "after", "card-8", { config: "device=desktop,theme=light" }) },
+      { key: "card", label: "La page d'une carte", expect: "Le bandeau de verdict reste visible.", config: "", before: null, after: null },
+    ],
+  }],
+};
+/** What the card's sessions changed: two files, one by its orchestrator, one by a session it delegated to. */
+export const CHANGES: CardChange[] = [
+  { session: "id-1", session_name: "card-1", path: "/w/core/tri.py", kind: "edit", added: 1, removed: 1, run: 1, diff: ["@@ -1 +1 @@", "-return xs", "+return sorted(xs)"] },
+  { session: "id-2", session_name: "aide", path: "notes.md", kind: "write", added: 2, removed: 0, run: 1, diff: ["+un", "+deux"] },
+];

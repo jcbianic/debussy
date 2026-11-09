@@ -9,7 +9,8 @@
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition] [--json]
         a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its master, or
-        why its active definition no longer reads; --definition prints the active definition's text
+        why its active definition no longer reads, and its journal (what happened to it, oldest first, each line signed);
+        --definition prints the active definition's text
     debussy board file --id ID [--json]
         its file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
@@ -20,10 +21,15 @@
         its place, and nothing changes
     debussy board type --id ID --type T [--label L] [--brief B | --brief-file F] [--json]
         a card type asked of the board: its master is told to write it in the board's file, which the pass then adopts
+    debussy board note --id ID (--file F | TEXT…) [--json]
+        a line of the board's journal, signed by who writes it: what its master sees or decides, what the Director notes
     debussy board tell --id ID (--prompt-file F | TEXT…)
-        say TEXT to the board's master, the agent the board owns (`board:<id>`, role board-master); the first message makes it born
+        say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--json]
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
+    debussy board capacity --id ID [--value N] [--json]
+        how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
+        work and those that wait their turn; this machine's, kept by the ledger, never in the board's file
     debussy board clone --id ID [--json]
         the board's clone made where it belongs, if no git clone is there: `git clone` of its repository (exit 3 when git fails)
     debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--json]
@@ -47,8 +53,8 @@ import typer
 from debussy.board import (
     AWAITS,
     BoardDetail,
+    BoardLineView,
     BoardListing,
-    Boards,
     BoardView,
     CardTypeView,
     CloneView,
@@ -57,14 +63,17 @@ from debussy.board import (
     IssueGroups,
     NewBoard,
     NewType,
+    SetCapacity,
     StateView,
 )
+from debussy.card import TurnsView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
-    help="Boards: ask for one, check a definition, read, list, edit, tell its master, its clone, its issue groups.", no_args_is_help=True
+    help="Boards: ask for one, check a definition, read, list, edit, tell its master, note its journal, its clone, its issue groups, its capacity.",
+    no_args_is_help=True,
 )
 
 Id = Annotated[str, typer.Option("--id", help="A board: its id, the name of its file.")]
@@ -102,6 +111,8 @@ def board_text(b: BoardView) -> str:
         lines.append(f"activity: {b.activity.first} first{late}")
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
+    if b.capacity:
+        lines.append(f"capacity {b.capacity} card(s) at work at once")
     return "\n".join(lines)
 
 
@@ -122,8 +133,13 @@ def type_lines(t: CardTypeView) -> list[str]:
     for k in t.journal:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
     if t.orchestrator:
-        lines.append("  orchestrator: each card is given one" + (f" ({t.orchestrator.model})" if t.orchestrator.model else ""))
+        lines.append(f"  orchestrator: each card is given one, role {t.orchestrator.role}")
     return lines
+
+
+def line_text(x: BoardLineView) -> str:
+    """A line of the journal on one line: a text written on several is joined."""
+    return f"{x.at}  {x.actor_name:<20} {x.kind:<8} {' '.join(x.text.split())}".rstrip()
 
 
 def clone_text(c: CloneView) -> str:
@@ -158,7 +174,8 @@ def check(file: File = None, as_json: Json = False) -> None:
     """Read a file as a board: its name and states, or its first mistake (exit 2)."""
     if file is None:
         raise invalid("FILE", "give --file")
-    output(Boards.check(read_text(file)), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
+    text = read_text(file)
+    output(wiring.debussy().boards.check(text), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
 
 
 @app.command()
@@ -168,13 +185,14 @@ def show(
     definition: Annotated[bool, typer.Option("--definition", help="Print the active definition's text.")] = False,
     as_json: Json = False,
 ) -> None:
-    """A board: its states, columns, clone and master."""
+    """A board: its states, columns, clone, master and journal."""
 
     def text(d: BoardDetail) -> str:
         if definition:
             return d.definition.rstrip()
         lines = [board_text(d.board), clone_text(d.clone)]
         lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+        lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
         return "\n".join(lines)
 
     output(wiring.debussy().boards.get(_needed(id)), as_json, text)
@@ -258,6 +276,20 @@ def tell(
 
 @app.command()
 @guarded
+def note(
+    text: Annotated[list[str] | None, typer.Argument(help="What to note (words joined); or --file.")] = None,
+    id: Id = "",
+    file: Annotated[Path | None, typer.Option("--file", help="Read the note from this file.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Write a line in the board's journal, signed by who writes it."""
+    body = read_text(file) if file else " ".join(text or [])
+    debussy = wiring.debussy()
+    output(debussy.boards.note(_needed(id), body, caller_of(debussy)), as_json, lambda x: f"noted {x.id}: {line_text(x)}")
+
+
+@app.command()
+@guarded
 def designate(
     id: Id = "",
     path: Annotated[str, typer.Option(help="The path of its clone, absolute (without: Debussy's, in the runtime).")] = "",
@@ -266,6 +298,27 @@ def designate(
     """Designate the path of a board's clone on this machine."""
     debussy = wiring.debussy()
     output(debussy.boards.designate(_needed(id), path, caller_of(debussy)), as_json, clone_text)
+
+
+@app.command()
+@guarded
+def capacity(
+    id: Id = "",
+    value: Annotated[int | None, typer.Option(help="How many cards may work at once, 0 for no limit (without: only say it).")] = None,
+    as_json: Json = False,
+) -> None:
+    """Set a board's capacity, or say it with the cards at work and those that wait their turn."""
+    debussy = wiring.debussy()
+    key = _needed(id)
+    if value is not None:
+        debussy.boards.set_capacity(key, SetCapacity(value=value), caller_of(debussy))
+    output(debussy.cards.on_board(key).turns, as_json, lambda t: turns_text(key, t))
+
+
+def turns_text(id: str, t: TurnsView) -> str:
+    limit = f"{t.capacity} card(s) at work at once" if t.capacity else "no limit"
+    line = f" in line: {', '.join(map(str, t.queue))}" if t.queue else ""
+    return f"capacity {id}: {limit}; at work: {', '.join(map(str, t.active)) or 'none'};{line or ' none in line'}"
 
 
 @app.command("clone")

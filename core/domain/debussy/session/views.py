@@ -30,6 +30,7 @@ class Start(BaseModel):
     thread: str = ""
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
     instructions: str = ""  # what it is told first, before the message, by the tell that starts it (joined with `SEPARATOR`)
+    args: list[str] = []  # what the starter adds to each run's command line (a brick above's words for Claude Code): kept, never read
 
     @field_validator("owner")
     @classmethod

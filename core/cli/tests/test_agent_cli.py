@@ -5,7 +5,7 @@ import json
 
 from typer.testing import CliRunner
 
-from debussy.agent import AgentTell, Birth
+from debussy.agent import AgentTell, Birth, Role
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
@@ -18,7 +18,7 @@ def agent(world, monkeypatch, *args):
 
 
 def born(world):
-    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", model="opus")
+    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", default=Role("lead", model="opus"))
     world.agents.tell(AgentTell(name="lead-7", text="x", birth=lead))
     world.agents.birth("keeper", Birth(role="keeper", owner="ticket:8"))
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import cached_property
 
+from debussy.agent import Role, parse_role
 from debussy.board import model as d
 from debussy.board.views import (
     ActivityView,
@@ -23,8 +24,31 @@ from debussy.board.views import (
     Orchestration,
     RetypeView,
     StateView,
+    WaitingView,
 )
-from debussy.kernel.errors import invalid, refused
+from debussy.kernel.errors import DomainError, invalid, refused
+
+
+def core_role(id: str) -> Role | None:
+    """The core's declaration of a role of a board's agents, None for a role it does not declare (ADR 0032)."""
+    said = {d.MASTER_ROLE: d.INSTRUCTIONS, d.AUTHOR_ROLE: d.AUTHORING, d.ORCHESTRATOR_ROLE: d.ORCHESTRATION}.get(id)
+    return Role(id, instructions=said) if said else None
+
+
+def declared(x: d.Definition, id: str) -> Role | None:
+    """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
+    table = x.role(id)
+    return parse_role(id, table, f"roles.{id}") if table is not None else None
+
+
+def roles_read(x: d.Definition) -> d.Definition:
+    """`x`, once each role it declares reads by the Agent brick's grammar; else the first mistake, with its place."""
+    for id, _ in x.roles:
+        try:
+            declared(x, id)
+        except DomainError as e:
+            raise invalid("DEFINITION", e.why) from None
+    return x
 
 
 class CycleRules:
@@ -67,12 +91,23 @@ class CycleRules:
         x, o = self._cycle.allow(facts, decision, option, note, director)
         return Allowed(decision=x.id, label=x.label, option=o.id, option_label=o.label, green=o.green)
 
-    def allow_write(self, facts: d.Facts, kind: str, author: str) -> JournalKindView:
-        """A kind of line the card's journal takes from an author of this kind, or refused (`model.Cycle.allow_write`)."""
-        return JournalKindView.of(self._cycle.allow_write(facts, kind, author))
+    def allow_write(self, facts: d.Facts, kind: str, author: str, to: int = 0) -> JournalKindView:
+        """A kind of line the card's journal takes from an author of this kind, naming the line it answers (`to`), or refused
+        (`model.Cycle.allow_write`)."""
+        return JournalKindView.of(self._cycle.allow_write(facts, kind, author, to))
+
+    def waiting(self, facts: d.Facts) -> list[WaitingView]:
+        """The lines of the card's journal that wait for an answer (`model.Cycle.waiting`), in the journal's order."""
+        return [WaitingView.of(w) for w in self._cycle.waiting(facts)]
+
+    @property
+    def weighed(self) -> tuple[str, ...]:
+        """The kinds of line, besides the core's, that a card's journal is read for to know what waits (`model.Cycle.weighed`)."""
+        return self._cycle.weighed
 
     def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
-        """The kinds of line an author of this kind may write to the card's journal."""
+        """The kinds of line an author of this kind may write to the card's journal on its own: not those that answer another, which
+        name the line they answer (`waiting` says which lines, and with what the Director may answer them)."""
         return [JournalKindView.of(k) for k in self._cycle.writable(facts, author)]
 
     def type(self, type: str = "") -> CardTypeView:
@@ -120,12 +155,13 @@ class CycleRules:
         return ArtifactTypeView.of(a)
 
     def orchestration(self, type: str = "") -> Orchestration | None:
-        """What a card of this type is given as its orchestrator (its model, its brief), or None when its type gives none. Where it
+        """What a card of this type is given as its orchestrator (its role, its brief), or None when its type gives none. Where it
         works is no rule: the board's `workdir`."""
         t = self._cycle.type_of(d.Facts(type=type))
-        if t.orchestrator is None:
+        if (role := t.orchestrator) is None:
             return None
-        return Orchestration(model=t.orchestrator.model, brief=d.orchestration(self._board, self._x, t))
+        brief = d.orchestration(self._board, self._x, t)
+        return Orchestration(role=role, default=core_role(role), over=declared(self._x, role), brief=brief)
 
 
 @dataclass(frozen=True)

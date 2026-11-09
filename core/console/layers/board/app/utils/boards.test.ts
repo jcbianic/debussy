@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PlacedCard } from "../../../../app/utils/tile.ts";
-import type { BoardCards, BoardState, BoardView } from "./boards.ts";
-import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
+import type { BoardCards, BoardLine, BoardState, BoardView } from "./boards.ts";
+import { boardAwaiting, boardCapacityText, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { model: "", instructions: "" }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "",
+  types: [], issues: [], master: { role: "board-master" }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -71,7 +71,7 @@ test("a board's repository and its clone, in words", () => {
 });
 
 const at = (state: string, n: number) => ({ state, label: state.toUpperCase(), start: false, fold: false, cards: Array.from({ length: n }, () => ({}) as PlacedCard) });
-const CARDS: BoardCards = { board: "flux", total: 3, strays: [], columns: [
+const CARDS: BoardCards = { board: "flux", total: 3, strays: [], turns: { capacity: 0, active: [], queue: [] }, columns: [
   { id: "x", label: "X", count: 2, states: [at("todo", 2), at("doing", 0)] }, { id: "y", label: "Y", count: 1, states: [at("done", 1)] }] };
 
 test("a board's cards are spread by state in its columns' order, empty states included, each placed along the flow", () => {
@@ -125,3 +125,43 @@ test("a type asked of the board needs an id and is sent trimmed", () => {
   assert.equal(canAskBoardType(emptyNewBoardType()), false);
   assert.deepEqual(toBoardTypeRequest({ id: " analyse ", label: " Analyse ", brief: " Une question. " }), { id: "analyse", label: "Analyse", brief: "Une question." });
 });
+
+const TURNS = { capacity: 3, active: [1, 2], queue: [4, 5] };
+test("a capacity is said as the places taken over the places it has and what waits; without a limit, only who works", () => {
+  assert.equal(boardCapacityText(TURNS), "2 / 3 actives · 2 en file");
+  assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [] }), "1 / 3 actives");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [] }), "Capacité : aucune");
+  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [] }), "Capacité : aucune · 2 actives");
+});
+
+test("the cards that await the Director, and the cards in line in the brick's order, are read from the board's cards", () => {
+  const placed = (id: number, word: string, turn = 0) => ({ card: { id }, activity: { word, turn } });
+  const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 3, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits")] }] }] } as unknown as BoardCards;
+  assert.deepEqual(boardAwaiting(cards), [2]);
+  assert.deepEqual(boardInLine(cards).map((p) => [p.card.id, p.activity.turn]), [[4, 1], [5, 2]]);   // the next to start first, whatever the column says
+  assert.deepEqual([boardAwaiting(null), boardInLine(undefined)], [[], []]);
+});
+
+test("a journal line says what happened to the board, after who signed it", () => {
+  const line = (kind: BoardLine["kind"], text: string): BoardLine => ({ id: 1, at: "", actor: "director", actor_name: "director", kind, text });
+  assert.equal(boardLineText(line("created", "Flux")), "a enregistré le board « Flux »");
+  assert.equal(boardLineText(line("defined", "+review -qa")), "a adopté une définition : états +review -qa");
+  assert.equal(boardLineText(line("defined", "")), "a adopté une définition");
+  assert.equal(boardLineText(line("told", "Où en est-on ?")), "a dit au master : Où en est-on ?");
+  assert.equal(boardLineText(line("note", "Deux cartes attendent.")), "a noté : Deux cartes attendent.");
+});
+
+test("a board's page shows its cards unless the URL asks for its journal, which alone goes into the URL", () => {
+  assert.equal(boardTab({}), "cards");
+  assert.equal(boardTab({ view: "journal" }), "journal");
+  assert.equal(boardTab({ view: ["journal", "x"] }), "journal");
+  assert.equal(boardTab({ view: "autre" }), "cards");
+  assert.deepEqual(boardTabQuery("cards"), {});
+  assert.deepEqual(boardTabQuery("journal"), { view: "journal" });
+});
+
+test("a master's pill says in its tooltip what a click does", () => {
+  assert.equal(boardMasterText({ name: "Flux" }, { name: "master-flux" }), "Parler au master du board Flux (master-flux)");
+  assert.equal(boardMasterText({ name: "Flux" }, null), "Démarrer le master du board Flux");
+});
+

@@ -1,18 +1,20 @@
 <script setup lang="ts">
 // A card's page under its header: what is asked; its course on its board (a state put forward filters its journal); how long it has
-// taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its journal) and the
-// open one (a type's versions, or its questionnaire, or the journal); and, held at its foot, the decisions it awaits. The page reads
-// and acts; this draws and asks.
-import type { CardAnswer, CardChoice, CardDetail, CardJournalWho, CardLine, CardLinkState } from "../../utils/cards";
+// taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its diff, its journal and
+// its timeline) and the open one (a type's versions, or its questionnaire, or the diff, or the journal, or the journal told as time);
+// and, held at its foot, what it awaits: the decisions, and the lines of its journal that wait for an answer (two ways to answer,
+// each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
+import type { CardAnswer, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardReply, CardTimelineView } from "../../utils/cards";
 
 const props = defineProps<{
-  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>;
+  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
-  deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string;
+  deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; replying?: boolean; replyFailure?: string;
+  changes?: readonly CardChange[] | null; changesBusy?: boolean; changesFailure?: string;
 }>();
 const who = defineModel<CardJournalWho>("who", { default: "all" });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; older: []; links: [] }>();
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: [] }>();
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
@@ -29,7 +31,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
       <span>Sessions <b>{{ detail.sessions.length }}</b></span>
     </p>
     <div class="card-split">
-      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" @select="(t) => emit('tab', t)" />
+      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" @select="(t) => emit('tab', t)" />
       <section class="card-panel" role="tabpanel" data-test="card-panel">
         <template v-if="shelf">
           <header class="card-panel__head">
@@ -41,7 +43,23 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             />
           </header>
           <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
+          <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(c) => emit('comment', c)" />
           <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" />
+        </template>
+        <template v-else-if="tab === CARD_DIFF_TAB">
+          <header class="card-panel__head">
+            <h2>Diff</h2>
+            <small>Ce que les sessions de la carte ont modifié.</small>
+          </header>
+          <CardChanges :files="changes ?? null" :busy="changesBusy" :failure="changesFailure" />
+        </template>
+        <template v-else-if="tab === CARD_TIMELINE_TAB">
+          <header class="card-panel__head">
+            <h2>Chronologie</h2>
+            <small>Le journal de la carte raconté dans le temps, état par état.</small>
+          </header>
+          <CardTimeline v-if="timeline" :timeline="timeline" />
+          <BaseEmpty v-else>La chronologie se lit…</BaseEmpty>
         </template>
         <template v-else>
           <header class="card-panel__head">
@@ -55,9 +73,12 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
         </template>
       </section>
     </div>
-    <CardDecisions
-      v-if="detail.awaited.length && !detail.card.archived_at" :decisions="detail.awaited" :busy="deciding ?? false" :failure="decideFailure ?? ''"
-      @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
-    />
+    <div v-if="(detail.awaited.length || detail.waiting.length) && !detail.card.archived_at" class="card-foot">
+      <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
+      <CardDecisions
+        v-if="detail.awaited.length" :decisions="detail.awaited" :busy="deciding ?? false" :failure="decideFailure ?? ''"
+        @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
+      />
+    </div>
   </div>
 </template>

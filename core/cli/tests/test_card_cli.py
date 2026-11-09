@@ -3,7 +3,9 @@
 import json
 
 from debussy.board import GroupIssues, Issue, Pull
+from debussy.card import TimelineRow
 from debussy.session import Start, Tell
+from debussy_cli.card import duration, row_text
 
 
 def test_create_show_list_state_archive(world, cli):
@@ -102,6 +104,7 @@ AUTO = """
 name = "Auto"
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "demo"
 label = "La démo"
@@ -120,7 +123,7 @@ id = "review"
 [[states]]
 id = "delivered"
 when = { decision = "validation" }
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]
 id = "question"
@@ -247,6 +250,62 @@ def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli
     assert cli("card", "write", "--id", "2", "--kind", "question", "Moi ?").exit_code == 3  # a session's kind
 
 
+QA = """
+[board]
+name = "QA"
+[[states]]
+id = "todo"
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
+[roles.card-orchestrator]
+instructions = "Pose tes questions."
+"""
+
+
+def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
+    world.define("qa", QA)
+    cli("card", "create", "--title", "T", "--board", "qa")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    assert (
+        cli("card", "write", "--id", "1", "--kind", "question", "Une", "page", "?", env=orchestrator).output.strip() == "written 3 question"
+    )
+    shown = cli("card", "show", "--id", "1").output
+    assert "activity awaits since 2026-" in shown
+    assert "waits for an answer to the line 3 « Question au Directeur » from the Director: Une page ?" in shown
+    assert "its journal takes (card write): question (by session), answer (by director, answers question)" in shown
+    r = cli("card", "write", "--id", "1", "--kind", "answer", "--to", "3", "Une seule.")
+    assert r.exit_code == 0 and r.output.strip() == "written 4 answer  told to the orchestrator (queued)"
+    shown = cli("card", "show", "--id", "1").output
+    assert "waits for an answer" not in shown and "activity running since" in shown
+    assert "answer   Réponse du Directeur: Une seule.  (answers line 3)" in shown
+    assert "Une seule.  (answers line 3)" in cli("card", "journal", "--id", "1").output
+
+
+def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
+    world.define("qa", QA)
+    cli("card", "create", "--title", "T", "--board", "qa")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    cli("card", "write", "--id", "1", "--kind", "question", "Une page ?", env=orchestrator)
+    answer = ("card", "write", "--id", "1", "--kind", "answer", "Une seule.")
+    assert cli(*answer).exit_code == 2  # it names no line
+    assert cli("card", "write", "--id", "1", "--kind", "question", "--to", "3", "Et ?", env=orchestrator).exit_code == 2  # answers nothing
+    assert cli(*answer, "--to", "99").exit_code == 1  # no such line
+    assert cli(*answer, "--to", "1").exit_code == 2  # a line, but not a question
+    assert cli(*answer, "--to", "-1").exit_code == 2  # not a place
+    assert cli(*answer, "--to", "3").exit_code == 0
+    assert cli(*answer, "--to", "3").exit_code == 3  # one answer to a line
+
+
 def test_journal_reads_a_card_a_board_a_state_or_every_card(world, cli):
     world.add_board("self", "draft", "on-hold")
     cli("card", "create", "--title", "Le tableau", "--board", "self")
@@ -284,10 +343,11 @@ name = "Ask"
 id = "todo"
 [[types]]
 id = "idea"
+orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "questions"
 form = "questionnaire"
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Pose tes questions."
 """
 
@@ -343,3 +403,50 @@ def test_type_changes_a_cards_type_and_show_says_its_outcome_and_the_types_it_ma
     assert cli("card", "type", "--id", "1", "--to", "b").output.strip() == "type 1 b"
     assert cli("card", "type", "--id", "1", "--to", "zz").exit_code == 2
     assert "finished: success" in cli("card", "show", "--id", "1").output
+
+
+def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cli):
+    world.define(
+        "auto",
+        AUTO.replace(
+            '[[types.artifacts]]\nid = "demo"', '[[types.artifacts]]\nid = "screens"\nform = "captures"\n[[types.artifacts]]\nid = "demo"'
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
+    plan.write_text(
+        "[[keys]]\nid = 'home'\nlabel = 'Accueil'\nexpect = 'Rien ne déborde.'\n"
+        "[[shots]]\nfile = 'a.png'\nkey = 'home'\nside = 'after'\nref = 'card-16'\n"
+    )
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    r = cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))
+    assert r.exit_code == 0 and r.output.split("\n")[:2] == ["deposited 3 screens « plan.toml »", "deposited 4 screens « a.png »"]
+    assert cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(png)).exit_code == 2  # no manifest
+    r = cli("card", "comment", "--id", "1", "--artifact", "4", "Le bandeau", "déborde.")
+    assert r.exit_code == 0 and r.output.strip() == "commented Le bandeau déborde.  told to the orchestrator (queued)"
+    assert cli("card", "comment", "--id", "1", "--artifact", "3", "x").exit_code == 1  # the manifest is no capture
+    assert cli("card", "comment", "--id", "1", "--artifact", "4").exit_code == 2  # nothing to say
+
+
+def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):
+    world.add_board("self", "draft", "on-hold")
+    cli("card", "create", "--title", "Le tableau", "--board", "self")
+    world.sessions.tell(Tell(name="aide", text="Lis.", start=Start(owner="card:1")))
+    world.agent.finish(world.sessions.get("aide").runs[0].id, cost=0.25, rc=1, error=True)
+    world.sessions.sweep()
+    cli("card", "state", "--id", "1", "--to", "on-hold")
+    out = cli("card", "timeline", "--id", "1").output.splitlines()
+    assert out[0].startswith("card 1  live  ") and "work " in out[0] and "$0.25" in out[0]
+    assert out[1] == "friction: failed 1"
+    assert out[2].startswith("draft  2026-") and "by director" in out[2]
+    assert any("created  director  Le tableau" in x for x in out) and any("run aide #1 failed" in x and x.endswith("$0.25  !") for x in out)
+    assert next(x for x in out if x.startswith("on-hold  ")).split("  ")[1].endswith("→ now")
+    timeline = json.loads(cli("card", "timeline", "--id", "1", "--json").output)
+    assert [p["state"] for p in timeline["phases"]] == ["draft", "on-hold"]
+    assert cli("card", "timeline", "--id", "9").exit_code == 1
+
+
+def test_a_duration_reads_in_seconds_minutes_hours_or_days_and_a_wait_says_whether_it_is_open():
+    assert [duration(s) for s in (45, 720, 3900, 183600)] == ["45s", "12m", "1h05", "2d03h"]
+    wait = TimelineRow(at="2026-11-09T10:00:00Z", kind="wait", text="Validation", seconds=1500, open=True, friction=True)
+    assert row_text(wait) == "2026-11-09T10:00:00Z  wait Validation  25m  (open)  !"

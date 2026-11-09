@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A card's tabs, by category: its types of artifact as its board files them (a count each, a dot when a decision awaits on it or a
-// question is open), then what every card has, its journal. The page says which is open; a click asks for another.
+// question is open), then what every card has: its diff (the files its sessions changed), its journal and its timeline (the journal told
+// as time). The page says which is open; a click asks for another.
 import type { CardGroup } from "../../utils/cards";
 
-defineProps<{ groups: readonly CardGroup[]; active: string; journal: number }>();
+defineProps<{ groups: readonly CardGroup[]; active: string; journal: number; diff?: number | null }>();
 const TAB_ICONS: Record<string, string> = { questionnaire: "i-lucide-list-checks", link: "i-lucide-link" };
 const emit = defineEmits<{ select: [id: string] }>();
 </script>
@@ -30,8 +31,18 @@ const emit = defineEmits<{ select: [id: string] }>();
       <p class="card-tabs__label">La carte</p>
       <ul role="tablist">
         <li>
+          <button type="button" role="tab" class="card-tab" :aria-selected="active === 'diff'" :data-empty="!diff || undefined" data-test="card-tab-diff" @click="emit('select', 'diff')">
+            <UIcon name="i-lucide-git-compare" /><span class="card-tab__label">Diff</span><span v-if="diff != null" class="card-tab__count num">{{ diff }}</span>
+          </button>
+        </li>
+        <li>
           <button type="button" role="tab" class="card-tab" :aria-selected="active === 'journal'" data-test="card-tab-journal" @click="emit('select', 'journal')">
             <UIcon name="i-lucide-scroll-text" /><span class="card-tab__label">Journal</span><span class="card-tab__count num">{{ journal }}</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" role="tab" class="card-tab" :aria-selected="active === CARD_TIMELINE_TAB" data-test="card-tab-timeline" @click="emit('select', CARD_TIMELINE_TAB)">
+            <UIcon name="i-lucide-chart-gantt" /><span class="card-tab__label">Chronologie</span>
           </button>
         </li>
       </ul>

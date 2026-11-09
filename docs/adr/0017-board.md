@@ -173,3 +173,28 @@ d'un module au-dessus d'elle.
   son instance.
 - **Le board au-dessus de la carte** (il lirait ses cartes et les déplacerait) : la carte pourrait alors changer d'état sans lui
   par son propre verbe ; pour l'empêcher, il faudrait injecter la règle du board dans la carte, une dépendance circulaire.
+
+## Amendement (2026-11-09, le Directeur : « le board master un peu plus visible, dans le header, pour ouvrir les discussions avec lui ; que le board se dote d'un journal »)
+
+*Proposé, à confirmer par le Directeur.*
+
+**A10. Le master a sa pastille dans l'en-tête de la page du board, et son panneau est la conversation avec lui.** Le Directeur : « le
+board master un peu plus visible, avec un peu d'espace dans le header, pour pouvoir ouvrir les discussions avec lui », puis, à la
+question de l'endroit : « header de la page du board » — pas celui de l'application, déjà chargé (la machine, le quota, la version) et
+commun à toutes les pages. La page du board (ses cartes, sa configuration) porte donc, en premier de ses actions, la pastille de son
+master : une couronne, « Master », le statut de sa session et ce qui l'attend, ou « à démarrer » ; un clic ouvre un panneau où se lit
+la conversation, dessinée par les composants de la couche Session (une session ne se montre que par eux), avec de quoi lui parler en
+dessous (le premier message le fait naître, par le board) et un lien vers sa page. Le master est celui que la lecture du board porte
+déjà (`BoardDetail.master`) : le panneau ne lit sa session que tant qu'il est ouvert. Le rail du board garde son champ « Dire au master ».
+
+**A11. Un board a un journal.** Comme celui d'une carte, c'est la liste ordonnée, en ajout seul, de ce qui lui est arrivé, chaque ligne
+typée et signée par qui l'a déclarée (`board_journal`, une table de la brique Board). Le core écrit quatre genres : `created` quand la
+passe l'enregistre (les boards déjà là reçoivent la leur à la migration, signée par qui les avait enregistrés), `defined` à chaque
+définition adoptée, par une édition (signée par qui l'édite) ou par la passe (signée par le moteur), avec les états gagnés et perdus
+(`+review -qa`, calculés dans la brique) ; `told` pour chaque message dit à son master, signé par qui le dit ; `note`, une ligne libre
+écrite par son master ou le Directeur (`debussy board note`, `POST /boards/{id}/journal`, la console). Le journal vient avec le board
+(`debussy board show`, `GET /boards/{id}`) ; dans la console, il est une vue de la page du board, choisie dans son en-tête à côté de
+ses cartes (`?view=journal`), avec de quoi y noter. Le brief du master lui dit comment noter. Le journal du board ne lit pas celui de
+ses cartes : la brique Board ne nomme pas la brique Carte (ADR 0016) ; rassembler les deux serait une vue de la Carte. C'est le « journal du board » qu'annonce l'ADR 0028 (D3 : les agents d'un board partagent un rôle, jamais une
+mémoire ; la mémoire qu'ils partagent vit là) : le master y note ce qu'il apprend d'une carte à la suivante.
+

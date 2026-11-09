@@ -4,7 +4,7 @@ answered. On an in-memory ledger shared with `Sessions` and `Boards`."""
 
 import pytest
 
-from debussy.card import Answer, Decide, NewCard
+from debussy.card import Answer, Comment, Decide, NewCard
 from debussy.card import model as d
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -15,6 +15,7 @@ name = "Auto"
 
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 
 [[types.artifacts]]
 id = "framing"
@@ -68,7 +69,7 @@ label = "Livrée"
 from = ["validation"]
 when = { decision = "validation" }
 
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 """
 
@@ -257,7 +258,7 @@ def test_an_answer_is_refused_with_why(auto, tmp_path):
 
 
 def test_an_answer_with_no_orchestrator_to_tell_is_only_written(world, tmp_path):
-    world.define("self", SELF.replace('[types.orchestrator]\ninstructions = "Fais avancer la carte."\n', ""))
+    world.define("self", SELF.replace('orchestrator = "card-orchestrator"\n', ""))
     world.cards.create(NewCard(title="Le tri", board="self"))
     q = deposit(world, "questions", tmp_path, "questions.toml", QUESTIONS)
     assert world.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR).told == ""
@@ -304,3 +305,162 @@ def test_a_questionnaire_mistake_is_refused_with_its_place(text, where):
 def test_a_question_says_its_options_label():
     [q] = d.questionnaire("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='x',label='X'},{id='y',label='Y'}]")
     assert (q.option("y"), q.option("z"), q.context, q.recommend) == ("Y", None, "", "")
+
+
+# ---- captures
+
+SHOTS = SELF.replace(
+    '[[types.artifacts]]\nid = "demo"',
+    '[[types.artifacts]]\nid = "screens"\nlabel = "Les écrans"\ngroup = "Revue"\nform = "captures"\n\n[[types.artifacts]]\nid = "demo"',
+)
+
+PLAN = """
+[axes]
+device = ["mobile", "desktop"]
+theme = ["light", "dark"]
+
+[[keys]]
+id = "home"
+label = "Accueil"
+expect = "La colonne Activité tient sans déborder."
+configs = ["theme=dark,device=mobile", "device=desktop,theme=light"]
+
+[[keys]]
+id = "empty"
+label = "Vide"
+expect = "Le message d'absence de carte."
+configs = ["device=mobile,theme=light"]
+"""
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
+
+
+def shot(file, key="home", config="device=mobile,theme=dark", side="after", ref="card-16"):
+    return f'\n[[shots]]\nfile = "{file}"\nkey = "{key}"\nconfig = "{config}"\nside = "{side}"\nref = "{ref}"\n'
+
+
+@pytest.fixture
+def shots(world):
+    world.define("self", SHOTS)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    return world
+
+
+def put(w, tmp_path, manifest=PLAN, images=(), body=PNG, type="screens"):
+    """One captures deposit: a manifest and its images (`images`: the names of its files, drawn alike)."""
+    m = tmp_path / "plan.toml"
+    m.write_text(manifest)
+    files = [m]
+    for name in images:
+        (tmp_path / name).write_bytes(body)
+        files.append(tmp_path / name)
+    return w.cards.deposit_set("1", type, files, ORCHESTRATOR)
+
+
+def test_a_manifest_alone_is_a_plan_whose_every_proof_is_missing(shots, tmp_path):
+    [plan] = put(shots, tmp_path)
+    assert plan.plan and plan.key == "" and shelves(shots)["screens"].form == "captures"
+    [v] = shelves(shots)["screens"].versions
+    assert [(p.key, p.config, p.expect[:10], p.before, p.after) for p in v.proofs] == [
+        ("home", "device=mobile,theme=dark", "La colonne", None, None),
+        ("home", "device=desktop,theme=light", "La colonne", None, None),
+        ("empty", "device=mobile,theme=light", "Le message", None, None),
+    ]
+
+
+def test_captures_are_paired_by_key_and_config_within_their_version(shots, tmp_path):
+    manifest = (
+        PLAN
+        + shot("v5.png", side="before", ref="v5")
+        + shot("a.png", config="theme=dark, device=mobile")
+        + shot("b.png", config="device=desktop,theme=light")
+    )
+    _, before, after, desktop = put(shots, tmp_path, manifest, ["v5.png", "a.png", "b.png"])
+    assert (before.key, before.config, before.side, before.ref) == ("home", "device=mobile,theme=dark", "before", "v5")
+    assert (after.config, after.ref, desktop.config) == ("device=mobile,theme=dark", "card-16", "device=desktop,theme=light")
+    [home, home_desktop, empty] = shelves(shots)["screens"].versions[-1].proofs
+    assert (home.before.id, home.before.ref, home.after.id) == (before.id, "v5", after.id)
+    assert (home_desktop.before, home_desktop.after.id, empty.after) == (None, desktop.id, None)
+    put(shots, tmp_path)  # a next version asks again: nothing is paired there
+    v1, v2 = shelves(shots)["screens"].versions
+    assert [p.after is not None for p in v1.proofs] == [True, True, False] and [p.after for p in v2.proofs] == [None] * 3
+
+
+def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_path):
+    refuse = lambda manifest, images=(), **kw: kind_of(lambda: put(shots, tmp_path, manifest, images, **kw))  # noqa: E731
+    one = ["a.png"]
+    assert refuse(PLAN + shot("a.png", key="ailleurs"), one) == (Kind.INVALID, "KEY")
+    assert refuse(PLAN + shot("a.png", config="device=mobile"), one) == (Kind.INVALID, "CONFIG")
+    assert refuse(PLAN + shot("a.png", config="device=tablet,theme=dark"), one) == (Kind.INVALID, "CONFIG")
+    assert refuse(PLAN + shot("a.png", config="device=mobile,theme=light"), one) == (Kind.INVALID, "CONFIG")  # not asked for home
+    assert refuse(PLAN + shot("a.png", side="avant"), one) == (Kind.INVALID, "SIDE")
+    assert refuse(PLAN + shot("a.png", ref="une branche"), one) == (Kind.INVALID, "REF")
+    assert refuse(PLAN + shot("absent.png"), one) == (Kind.INVALID, "SHOT")
+    assert refuse(PLAN + shot("a.png"), one, body=b"pas une image") == (Kind.INVALID, "IMAGE")
+    assert refuse(PLAN, one) == (Kind.INVALID, "PLAN")  # an image no shot describes
+    assert refuse(PLAN + shot("a.png") + shot("a.png"), one) == (Kind.INVALID, "PLAN")
+    assert refuse(PLAN + '\n[[shots]]\nfile = "a.png"\nfoo = 1\n', one) == (Kind.INVALID, "PLAN")
+    assert refuse(PLAN + "shots = 3", one) == (Kind.INVALID, "PLAN")
+    assert refuse("pas du toml = =", ()) == (Kind.INVALID, "PLAN")
+    f, g = tmp_path / "a.png", tmp_path / "b.toml"
+    f.write_bytes(PNG)
+    g.write_text(PLAN)
+    h = tmp_path / "sub"
+    h.mkdir()
+    (h / "a.png").write_bytes(PNG)
+    deposit = lambda files: kind_of(lambda: shots.cards.deposit_set("1", "screens", files, ORCHESTRATOR))  # noqa: E731
+    assert deposit([f]) == (Kind.INVALID, "MANIFEST") and deposit([g, g.with_name("c.toml")]) == (Kind.INVALID, "MANIFEST")
+    assert deposit([g, f, h / "a.png"]) == (Kind.INVALID, "SHOT")  # two files of one name
+    g.write_text(PLAN + shot("absent.png"))
+    assert deposit([g, tmp_path / "absent.png"]) == (Kind.NOT_FOUND, "FILE")
+    assert shots.cards.get("1").artifacts == [] and not shots.media.exists()
+
+
+@pytest.mark.parametrize(
+    ("text", "where"),
+    [
+        ("[x]", "clé inconnue 'x'"),
+        ("axes = 3\n[[keys]]", "axes"),
+        ("", "au moins une clé"),
+        ("[axes]\nDevice = ['a']\n[[keys]]\nid='a'", "axes.Device"),
+        ("[axes]\nd = []\n[[keys]]\nid='a'", "axes.d"),
+        ("[[keys]]\nid = 'A'\nlabel = 'l'\nexpect = 'e'", "keys[0].id"),
+        ("[[keys]]\nid = 'a'\nlabel = 'l'", "keys[0].expect"),
+        ("[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\nfoo = 1", "keys[0].foo"),
+        ("[axes]\nd = ['a']\n[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'", "keys[0].configs"),
+        ("[axes]\nd = ['a']\n[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\nconfigs = ['d=z']", "valeur 'z'"),
+        ("[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\nconfigs = ['', '']", "les mêmes"),
+        ("[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\n[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'", "a est demandée deux fois"),
+        ("[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\n" * 51, "50 clés"),
+    ],
+)
+def test_a_plan_mistake_is_refused_with_its_place(text, where):
+    with pytest.raises(DomainError) as e:
+        d.manifest(text, [])
+    assert e.value.kind == Kind.INVALID and where in e.value.why
+
+
+def test_an_image_is_told_by_its_first_bytes():
+    assert all(d.is_image(h) for h in (PNG, b"\xff\xd8\xff\xe0", b"GIF89a", b"RIFF\0\0\0\0WEBP"))
+    assert not d.is_image(b"RIFF\0\0\0\0WAVE") and not d.is_image(b"<svg")
+
+
+def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_path):
+    _, capture = put(shots, tmp_path, PLAN + shot("a.png"), ["a.png"])
+    told = shots.cards.comment("1", Comment(artifact=capture.id, text="  Le bandeau déborde. "), DIRECTOR)
+    assert (told.text, told.told) == ("Le bandeau déborde.", "queued")
+    assert shots.sessions.get("card-1").messages[-1].body.startswith("Commentaire sur une capture de ta carte 1 « Le tri » (a.png)")
+    [c] = shelves(shots)["screens"].versions[-1].proofs[0].after.comments
+    assert (c.text, c.actor_name) == ("Le bandeau déborde.", "director")
+    assert shots.cards.get("1").journal[-1].kind == "comment"
+    assert shots.cards.comment("1", Comment(artifact=capture.id, text="ok"), ORCHESTRATOR).told == ""
+
+
+def test_a_comment_is_refused_with_why(shots, tmp_path):
+    plan, capture = put(shots, tmp_path, PLAN + shot("a.png"), ["a.png"])
+    comment = lambda **kw: shots.cards.comment("1", Comment(**{"artifact": capture.id, "text": "ok", **kw}), DIRECTOR)  # noqa: E731
+    assert kind_of(lambda: comment(artifact=plan.id)) == (Kind.NOT_FOUND, "CAPTURE")
+    assert kind_of(lambda: comment(artifact=999)) == (Kind.NOT_FOUND, "CAPTURE")
+    assert kind_of(lambda: comment(text="x" * 301)) == (Kind.INVALID, "TEXT")
+    shots.cards.archive("1", DIRECTOR, "fini")
+    assert kind_of(lambda: comment()) == (Kind.REFUSED, "ARCHIVED")

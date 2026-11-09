@@ -3,6 +3,7 @@
 // shows as it is, without giving it a meaning: its board admits or refuses a state (in the domain); the card carries the judgement
 // (its moves), and the console greys out a refused state.
 import type { Schemas } from "~/utils/gateway.gen";
+import { shortTime, usd } from "../../../../app/utils/format.ts";
 
 export type CardView = Schemas["CardView"];
 /** A line of a card's journal, as a person reads it: its card, the state it was at, who wrote it, its data. */
@@ -26,8 +27,8 @@ export type CardOption = Schemas["OptionView"];
 export type CardDecided = Schemas["Decided"];
 /** A kind of line the card's journal takes, as its type declares it. */
 export type CardJournalKind = Schemas["JournalKindView"];
-/** A line the Director writes to the journal. */
-export type CardWrite = { kind: string; text: string };
+/** A line the Director writes to the journal; an answer names the line it answers (`to`: its place in the journal). */
+export type CardWrite = { kind: string; text: string; to?: number };
 export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
 export type CardChoice = { decision: string; option: string; note: string };
@@ -36,6 +37,11 @@ export const CARDS_LIST = "/observability/cards";
 
 /** A decision the card awaits, since when, and the deposits it is taken on. */
 export type CardAwaited = Schemas["AwaitedView"];
+/** A line of the card's journal that waits for its answer (its type says which kind answers which), and the kinds the Director may
+ *  answer it with. Not a questionnaire's question: that one is `CardQuestion`, settled by `card answer`. */
+export type CardWaitingLine = Schemas["WaitingLine"];
+/** What the Director writes to answer a waiting line: the kind of his answer, the line it answers (its place), what it says. */
+export type CardReply = { kind: string; to: number; text: string };
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
 export type CardStep = Schemas["CourseStep"];
 /** A category of artifacts (its board's `group`) and its types. */
@@ -47,8 +53,44 @@ export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both. */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
 
+export type CardProof = Schemas["ProofView"];
+/** A comment on a capture: the capture (its line in the journal) and the text. */
+export type CardComment = { artifact: number; text: string };
+
+/** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
+export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
+
+/** The keys of a version's proofs, in the plan's order, each with its configs. */
+export function cardCaptureKeys(proofs: readonly CardProof[]): CardCaptureKey[] {
+  const keys: { key: string; label: string; expect: string; proofs: CardProof[] }[] = [];
+  for (const p of proofs) {
+    const found = keys.find((k) => k.key === p.key);
+    if (found) found.proofs.push(p);
+    else keys.push({ key: p.key, label: p.label, expect: p.expect, proofs: [p] });
+  }
+  return keys;
+}
+
+/** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
+export const cardConfigText = (config: string) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : "sans axe";
+
+/** How many of a version's proofs have both sides. */
+export const cardProofsPaired = (proofs: readonly CardProof[]) => proofs.filter((p) => p.before && p.after).length;
+
+/** The zoom steps of a capture, in per cent of its stage, and the next one up or down (the ends hold; 0: back to the first). */
+export const CARD_ZOOMS = [100, 150, 200, 300, 400] as const;
+export const cardZoomed = (zoom: number, by: 1 | -1 | 0) => by === 0 ? CARD_ZOOMS[0] : CARD_ZOOMS[Math.min(CARD_ZOOMS.length - 1, Math.max(0, CARD_ZOOMS.indexOf(zoom as 100) + by))]!;
+
 /** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
 export const CARD_JOURNAL_TAB = "journal";
+/** The tab of what the card's sessions changed. */
+export const CARD_DIFF_TAB = "diff";
+/** What a card's sessions changed: the files, each with its diff, the oldest session first. */
+export type CardDiff = Schemas["CardDiff"];
+export type CardChange = Schemas["CardChange"];
+
+/** The tab that tells its journal as time (its timeline): where its time went, state by state. */
+export const CARD_TIMELINE_TAB = "timeline";
 
 /** A time spent, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
 export function cardDuration(seconds: number): string {
@@ -80,7 +122,7 @@ export function cardDefaultTab(groups: readonly CardGroup[]): string {
 
 /** The tab `?vue=` asks for when the card has it, else its default one. */
 export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
-  const ids = [CARD_JOURNAL_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
 }
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
@@ -184,6 +226,12 @@ export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (s
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
   shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
 
+/** A changed file's path as it is drawn: its name, and the folder it is in. */
+export function cardFileName(path: string): { name: string; dir: string } {
+  const i = path.lastIndexOf("/");
+  return i < 0 ? { name: path, dir: "" } : { name: path.slice(i + 1), dir: path.slice(0, i) };
+}
+
 /** Where an artifact's file is served (inline). */
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
@@ -192,6 +240,9 @@ export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|mark
 
 /** Whether a text artifact is markdown, drawn formatted unless its source is asked for. */
 export const cardArtifactIsMarkdown = (a: Pick<CardArtifact, "name">) => /\.(md|markdown)$/i.test(a.name);
+
+/** Whether a text artifact is a diff, drawn with its additions and removals tinted. */
+export const cardArtifactIsDiff = (a: Pick<CardArtifact, "name">) => /\.(patch|diff)$/i.test(a.name);
 
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);
@@ -208,3 +259,86 @@ export const cardLinkState = (state: string) => LINK_STATES.get(state as "open")
 
 /** Where a link points, short: its host and path, without the scheme. */
 export const cardLinkWhere = (url: string) => url.replace(/^https:\/\//, "").replace(/\/$/, "");
+
+/** A card's journal told as time (GET /cards/{id}/timeline): a phase per state it went through, its time in three parts. */
+export type CardTimelineView = Schemas["Timeline"];
+export type CardPhase = Schemas["TimelinePhase"];
+export type CardRow = Schemas["TimelineRow"];
+export type CardSplit = Schemas["TimeSplit"];
+
+// ---- the timeline: its three parts (work, the Director's wait, the system) as the brick computed them, in words and in bars.
+
+/** The three parts of a time, in the order they are drawn. */
+export const CARD_PARTS = [
+  { key: "work_s", label: "Travail", hint: "un run de ses sessions tourne" },
+  { key: "wait_s", label: "Attente du Directeur", hint: "une décision qu'il prend seul est attendue" },
+  { key: "system_s", label: "Système", hint: "rien ne tourne, personne n'est attendu" },
+] as const;
+export type CardPart = (typeof CARD_PARTS)[number]["key"];
+
+/** The three parts in whole percents that add up to 100 (the largest remainders round up); none when there is no time. */
+export function cardSplitPct(x: CardSplit): Record<CardPart, number> {
+  const keys = CARD_PARTS.map((p) => p.key);
+  const total = keys.reduce((a, k) => a + x[k], 0);
+  if (total <= 0) return { work_s: 0, wait_s: 0, system_s: 0 };
+  const raw = keys.map((k) => (x[k] * 100) / total);
+  const out = raw.map(Math.floor);
+  let rest = 100 - out.reduce((a, n) => a + n, 0);
+  for (const i of [0, 1, 2].sort((a, b) => raw[b]! - out[b]! - (raw[a]! - out[a]!) || a - b)) if (rest > 0 && x[keys[i]!] > 0) { out[i]!++; rest--; }
+  return { work_s: out[0]!, wait_s: out[1]!, system_s: out[2]! };
+}
+
+/** A phase's bar, in percent of the longest phase: the frieze reads in time; never under 2 %, to stay seen. */
+export const cardPhaseWidth = (s: number, longest: number): number => (longest > 0 && s > 0 ? Math.min(100, Math.max(2, Math.round((s * 100) / longest))) : 0);
+
+/** A sentence in parts, some bold. */
+export type CardSaid = { text: string; bold?: boolean }[];
+
+/** The timeline's first sentence: how long the card has gone on (or went), what it cost, and how long it has awaited the Director. */
+export function cardTimelineSummary(t: CardTimelineView): CardSaid {
+  const out: CardSaid = [{ text: t.live ? "En cours depuis " : "Archivée après " }, { text: cardDuration(t.total_s), bold: true }];
+  if (t.cost_usd > 0) out.push({ text: ", " }, { text: usd(t.cost_usd), bold: true });
+  out.push({ text: "." });
+  if (t.waiting_s > 0) out.push({ text: " Elle t'attend depuis " }, { text: cardDuration(t.waiting_s), bold: true }, { text: "." });
+  return out;
+}
+
+/** A kind of friction, as a chip: its words, its tone, its icon. */
+export type CardFrictionChip = { kind: string; text: string; tone: "bad" | "warn"; icon: string };
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+const FRICTION: Record<string, Omit<CardFrictionChip, "kind" | "text"> & { text: (n: number) => string }> = {
+  failed: { tone: "bad", icon: "i-lucide-circle-x", text: (n) => plural(n, "run en échec", "runs en échec") },
+  long_wait: { tone: "warn", icon: "i-lucide-clock", text: (n) => (n > 1 ? `${n} attentes du Directeur > 20 min` : "Attente du Directeur > 20 min") },
+  not_green: { tone: "warn", icon: "i-lucide-undo-2", text: (n) => plural(n, "décision pas verte", "décisions pas vertes") },
+};
+export const cardFrictionChips = (t: CardTimelineView): CardFrictionChip[] =>
+  t.friction.map((f) => ({ kind: f.kind, tone: FRICTION[f.kind]!.tone, icon: FRICTION[f.kind]!.icon, text: FRICTION[f.kind]!.text(f.count) }));
+
+/** A phase's name: its state's label on its board (before any state, « Avant son premier état »). */
+export const cardPhaseLabel = (p: CardPhase): string => (p.state ? p.label : "Avant son premier état");
+
+/** When a phase began and ended, to the minute (« maintenant » while the card is in it; its end's hour alone, the same day). */
+export function cardPhaseWindow(p: CardPhase): string {
+  const start = shortTime(p.start);
+  const end = shortTime(p.end);
+  return `${start} → ${p.open ? "maintenant" : end.slice(0, 5) === start.slice(0, 5) ? end.slice(6) : end}`;
+}
+
+/** A phase is unfolded at first when it is the card's last (it is in it, or ended there), or when it met friction. */
+export const cardPhaseUnfolded = (p: CardPhase, last: boolean): boolean => last || p.rows.some((r) => r.friction);
+
+/** A row of a phase in words: a line of the journal as the journal says it, a run of a session, a Director's wait. */
+export function cardRowText(r: CardRow): string {
+  if (r.kind === "run") return `${r.session_name} · run ${r.run} ${CARD_RUN[r.status] ?? r.status}`;
+  if (r.kind === "wait") return `Attente du Directeur : ${r.text}${r.open ? " (en cours)" : ""}`;
+  return `${r.actor_name} ${cardLineText(r)}`;
+}
+const CARD_RUN: Record<string, string> = { starting: "qui démarre", running: "en cours", done: "terminé", failed: "en échec", stopped: "arrêté", lost: "perdu" };
+
+/** A row's icon: the journal's for a line, a terminal for a run (a cross when it failed), an hourglass for a wait. */
+export function cardRowIcon(r: CardRow): string {
+  if (r.kind === "run") return r.friction ? "i-lucide-circle-x" : "i-lucide-terminal";
+  if (r.kind === "wait") return "i-lucide-hourglass";
+  return cardLineIcon(r);
+}
+

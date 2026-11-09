@@ -4,8 +4,9 @@ kinds, an orchestrator), the repository its cards move forward (the instance's P
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `model`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for its **clone**, a git clone of its repository on
-this machine (Debussy's, in the instance's runtime, when none is), and its **issue groups**, the issues of its repository on GitHub,
-by their filters, that a card may be armed from (both this machine's, never in the file). Boards live in an instance only.
+this machine (Debussy's, in the instance's runtime, when none is), its **issue groups**, the issues of its repository on GitHub,
+by their filters, that a card may be armed from (both this machine's, never in the file), and its **journal**, what happened to it,
+each line signed. Boards live in an instance only.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
@@ -16,8 +17,10 @@ another brick, an extension):
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
-    boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message
+    boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
+    boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
+    boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
@@ -29,7 +32,9 @@ another brick, an extension):
     rules.cards.outcome("done"); rules.cards.on_path(facts)    # how a card at an end state finished; whether a card stands on its path
     rules.cards.artifact(facts, "diff")          # a type of artifact the card's type declares, or refused
     rules.cards.allow(facts, "framing", "go", "", director=True); rules.cards.allow_write(facts, "question", "session")
-    rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # what its journal takes; its orchestrator, briefed
+    rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # the kinds it may write on its own; its orchestrator, briefed
+    rules.cards.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`, ADR 0024 D13)
+    rules.cards.waiting(facts); rules.cards.weighed    # the lines of its journal that wait for an answer; the kinds read to know it
     boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
@@ -43,7 +48,7 @@ another brick, an extension):
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
     wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V3                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V5                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -72,21 +77,25 @@ from debussy.board.model import (
     Facts,
     Issue,
     IssueGroup,
+    Line,
     Pull,
     checked_id,
     checked_state,
 )
 from debussy.board.rules import CycleRules, Rules
 from debussy.board.service import Boards
-from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
 from debussy.board.views import (
+    CAPACITY_MAX,
     ActivityView,
     Allowed,
     ArtifactTypeView,
     BoardDetail,
     BoardLimits,
+    BoardLineView,
     BoardListing,
     BoardView,
+    CapacityView,
     CardTypeView,
     Checked,
     CloneView,
@@ -109,9 +118,11 @@ from debussy.board.views import (
     OrchestratorView,
     Pending,
     RetypeView,
+    SetCapacity,
     StateView,
     Synced,
     Unloaded,
+    WaitingView,
 )
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -145,25 +156,31 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents,
 __all__ = [
     "AUTHOR_ROLE",
     "AWAITS",
+    "CAPACITY_MAX",
     "COLORS",
     "CORE_KINDS",
     "DIRECTOR_ONLY",
     "FAILED",
     "ICONS",
+    "LINE_KINDS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "SCHEMA_V4",
+    "SCHEMA_V5",
     "ActivityView",
     "Allowed",
     "ArtifactTypeView",
     "BoardDetail",
     "BoardFiles",
     "BoardLimits",
+    "BoardLineView",
     "BoardListing",
     "BoardView",
     "Boards",
+    "CapacityView",
     "CardTypeView",
     "Checked",
     "CloneView",
@@ -181,6 +198,7 @@ __all__ = [
     "IssueListing",
     "IssueView",
     "JournalKindView",
+    "Line",
     "MasterView",
     "MoveView",
     "NewBoard",
@@ -192,9 +210,11 @@ __all__ = [
     "Pull",
     "RetypeView",
     "Rules",
+    "SetCapacity",
     "StateView",
     "Synced",
     "Unloaded",
+    "WaitingView",
     "checked_id",
     "checked_state",
     "wire",

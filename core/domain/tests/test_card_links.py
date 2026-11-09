@@ -14,6 +14,7 @@ name = "Livraison"
 
 [[types]]
 id = "work"
+orchestrator = "card-orchestrator"
 
 [[types.artifacts]]
 id = "pr"
@@ -40,7 +41,7 @@ label = "Atterrissage"
 from = ["build"]
 when = { artifact = "pr" }
 
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 """
 

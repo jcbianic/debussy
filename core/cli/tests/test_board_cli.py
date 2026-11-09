@@ -130,6 +130,32 @@ def test_tell_starts_then_resumes_the_master(world, tmp_path, cli):
     assert cli("board", "tell", "--id", "b", "   ").exit_code == 2  # a blank one too
 
 
+def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world, tmp_path, cli):
+    world.define("b", FLOW)
+    cli("board", "tell", "--id", "b", "où en est-on ?")
+    r = cli("board", "note", "--id", "b", "deux", "cartes", "attendent")
+    assert (
+        r.exit_code == 0
+        and r.output.startswith("noted ")
+        and r.output.rstrip().endswith("director             note     deux cartes attendent")
+    )
+    p = tmp_path / "note.md"
+    p.write_text("sur\ndeux lignes\n")
+    assert cli("board", "note", "--id", "b", "--file", str(p)).exit_code == 0
+    out = cli("board", "show", "--id", "b").output
+    journal = out[out.index("journal:") :].splitlines()[1:]
+    assert [line.split()[1:] for line in journal] == [
+        ["engine:sweep", "created", "Flux"],
+        ["director", "told", "où", "en", "est-on", "?"],
+        ["director", "note", "deux", "cartes", "attendent"],
+        ["director", "note", "sur", "deux", "lignes"],
+    ]
+    noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json").output)
+    assert (noted["kind"], noted["actor"], noted["text"]) == ("note", "director", "vu")
+    assert cli("board", "note", "--id", "b").exit_code == 2  # nothing to note
+    assert cli("board", "note", "--id", "z", "x").exit_code == 1
+
+
 def test_a_file_that_is_not_utf8_text_is_invalid_with_its_path(world, tmp_path, cli):
     world.define("b", FLOW)
     f = tmp_path / "latin.toml"
@@ -177,15 +203,15 @@ def test_a_clone_nowhere_says_so():
 def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli):
     world.define(
         "auto",
-        '[board]\nname = "Auto"\n[[types]]\nid = "work"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
+        '[board]\nname = "Auto"\n[[types]]\nid = "work"\norchestrator = "card-orchestrator"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
         'by = "director"\noptions = [{ id = "ok", green = true }, { id = "fix", note = true }]\n[[states]]\nid = "review"\n'
-        '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n[types.orchestrator]\nmodel = "sonnet"\n',
+        '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n[roles.card-orchestrator]\nmodel = "sonnet"\n',
     )
     shown = cli("board", "show", "--id", "auto").output
     assert "done             done  if une décision verte « Validation »" in shown
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo (the Director only): ok (green), fix (note)" in shown
-    assert "  orchestrator: each card is given one (sonnet)" in shown
+    assert "  orchestrator: each card is given one, role card-orchestrator" in shown
 
 
 def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, cli):
@@ -200,6 +226,26 @@ def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, c
     assert cli("board", "ungroup", "--id", "p", "--group", "bugs").output.strip() == "p: no issue group"
     assert cli("board", "ungroup", "--id", "p", "--group", "bugs").exit_code == 1
     assert cli("board", "ungroup", "--id", "p").exit_code == 2
+
+
+def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(world, cli):
+    world.define(
+        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+    )
+    assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit; at work: none; none in line"
+    assert "card(s) at work at once" not in cli("board", "show", "--id", "b").output
+    r = cli("board", "capacity", "--id", "b", "--value", "1")
+    assert r.exit_code == 0 and r.output.strip() == "capacity b: 1 card(s) at work at once; at work: none; none in line"
+    for title in ("un", "deux", "trois"):
+        assert cli("card", "create", "--title", title, "--board", "b").exit_code == 0
+    assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: 1 card(s) at work at once; at work: 1; in line: 2, 3"
+    assert "capacity 1 card(s) at work at once" in cli("board", "show", "--id", "b").output
+    assert "in line, n° 1" in cli("card", "show", "--id", "2").output
+    assert json.loads(cli("board", "capacity", "--id", "b", "--json").output) == {"capacity": 1, "active": [1], "queue": [2, 3]}
+    assert cli("board", "capacity", "--id", "b", "--value", "0").output.strip() == "capacity b: no limit; at work: 1; none in line"
+    assert cli("board", "capacity", "--id", "b", "--value", "-1").exit_code == 2
+    assert cli("board", "capacity", "--id", "zz", "--value", "2").exit_code == 1
+    assert cli("board", "capacity").exit_code == 2
 
 
 def test_type_asks_the_boards_master_for_a_card_type_and_show_says_when_there_is_none(world, cli, tmp_path):

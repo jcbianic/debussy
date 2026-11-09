@@ -21,9 +21,10 @@ name = "Produit"
 
 [[types]]
 id = "idea"
+orchestrator = "card-orchestrator"
 label = "Idée"
 
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[types]]

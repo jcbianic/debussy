@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PlacedActivity, PlacedCard } from "./tile.ts";
-import { tileActivity, tileAwaitedText, tileCost, tileMessage, tileRefusal, tileSince, tileSpan, tileTime } from "./tile.ts";
+import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileRefusal, tileSince, tileSpan, tileTime } from "./tile.ts";
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "" },
@@ -55,4 +55,11 @@ test("a tile says one thing under its title, by the card's activity", () => {
   assert.equal(tileMessage(on({ word: "idle", progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), NOW)?.kind, "stale");
   assert.deepEqual(tileMessage(on({ word: "running" }, [look]), NOW), { kind: "quiet", text: "attend : Vérification", when: "" });
   assert.equal(tileMessage(on({ word: "manual" }), NOW), null);
+});
+
+test("a card in its board's line says its place in its band and under its title", () => {
+  assert.equal(tileBand({ ...QUIET, word: "queued", turn: 2 }), "En file · n° 2");
+  assert.equal(tileBand({ ...QUIET, word: "running" }), "En cours");
+  assert.equal(tileBand({ ...QUIET, word: "done" }, "Livrée"), "Livrée");   // a card that is done shows its state's label
+  assert.match(tileMessage(on({ word: "queued", turn: 1 }), NOW)!.text, /plein.*n° 1/);
 });

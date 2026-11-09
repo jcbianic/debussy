@@ -9,7 +9,17 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.board import CardTypeView, DecisionView, IssueGroupView, IssueView, JournalKindView, MoveView, RetypeView
+from debussy.board import (
+    CardTypeView,
+    DecisionView,
+    IssueGroupView,
+    IssueView,
+    JournalKindView,
+    MoveView,
+    RetypeView,
+    WaitingView,
+)
+from debussy.card import timeline as tl
 from debussy.card.model import Activity, CardEntry, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
@@ -97,7 +107,8 @@ class JournalLine(View):
     card it is about (its number, title and board) and the state the card was at once it was written (`state`, the one a `state` line
     enters; `state_label`, as its board names it now). An artifact's line has its type and the type's label on the board (its `id`
     fetches its file); a decision's has its id, its option, whether that option was green, and its note; an answer's, its option and
-    note; a line of a kind its card's type declares (ADR 0022), the kind's label."""
+    note; a line of a kind its card's type declares (ADR 0022), the kind's label, and, when its kind answers another (ADR 0024, D13),
+    the place of the line it answers (`to`)."""
 
     id: int
     at: str
@@ -116,6 +127,7 @@ class JournalLine(View):
     option: str = ""
     green: bool = False
     note: str = ""
+    to: int = 0
 
 
 class JournalPage(View):
@@ -127,16 +139,33 @@ class JournalPage(View):
 
 
 class Write(BaseModel):
-    """A line written to a card's journal: a kind its type declares, and its text."""
+    """A line written to a card's journal: a kind its type declares, and its text; `to`, the place in the journal of the line it
+    answers, when its kind answers another (ADR 0024, D13), and for no other kind."""
 
     kind: str = Field(min_length=1)
     text: str = Field(min_length=1)
+    to: int = Field(default=0, ge=0)
 
 
 class Written(View):
     """A line written, and what telling the card's orchestrator came to (as for a decision, `Decided`)."""
 
     entry: JournalLine
+    told: str = ""
+    why: str = ""
+
+
+class Comment(BaseModel):
+    """A comment on a capture deposited on a card (its line in the journal)."""
+
+    artifact: int
+    text: str = Field(min_length=1)
+
+
+class Commented(View):
+    """A comment written in the journal, and what telling the card's orchestrator came to (as `Answered`)."""
+
+    text: str
     told: str = ""
     why: str = ""
 
@@ -177,10 +206,19 @@ class QuestionView(View):
     answer: AnswerView | None = None
 
 
+class CommentView(View):
+    """A comment on a capture: its text, when and by whom."""
+
+    text: str
+    at: str
+    actor: str
+    actor_name: str
+
+
 class ArtifactView(View):
     """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
     on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom; a questionnaire's
-    questions, each with its last answer."""
+    questions, each with its last answer; a proof plan (`plan`), or a capture: its key, config, side and ref, and the comments on it."""
 
     id: int
     type: str
@@ -191,6 +229,24 @@ class ArtifactView(View):
     actor: str
     actor_name: str = ""
     questions: list[QuestionView] = []
+    plan: bool = False
+    key: str = ""
+    config: str = ""
+    side: str = ""
+    ref: str = ""
+    comments: list[CommentView] = []
+
+
+class ProofView(View):
+    """What a proof plan asks, for one key in one config, and what a version holds of it: the key's label and what to expect of the
+    capture, its config (`axis=value,…`), the last capture of each side (None: missing)."""
+
+    key: str
+    label: str
+    expect: str
+    config: str = ""
+    before: ArtifactView | None = None
+    after: ArtifactView | None = None
 
 
 class DecisionTaken(View):
@@ -215,6 +271,7 @@ class VersionView(View):
     n: int
     deposits: list[ArtifactView]
     decision: DecisionTaken | None = None
+    proofs: list[ProofView] = []  # captures: what the plan in force asks, each with its two sides (a missing side is None)
 
 
 class ArtifactsOfType(View):
@@ -259,6 +316,17 @@ class AwaitedView(DecisionView):
     since: str = ""
     waiting: int = 0
     deposits: list[ArtifactView] = []
+
+
+class WaitingLine(WaitingView):
+    """A line of the card's journal that waits for its answer (ADR 0024, D13): what its board's rules say of it (`WaitingView`: its
+    place, its kind, who may answer, the kinds the Director may answer with) and the line itself: what it says, when and by whom. Not
+    a questionnaire's question (`QuestionView`), which an answer of the core's kind `reply` settles."""
+
+    text: str
+    at: str
+    actor: str
+    actor_name: str = ""
 
 
 class Answer(BaseModel):
@@ -336,12 +404,14 @@ class CardActivity(View):
     deposited: list[DepositCount] = []
     progress: str = ""
     progress_at: str = ""
+    turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
 
 
 class CardDetail(View):
     """A card, its journal (oldest first), its agents' sessions (newest first, archived ones too, with those it owns directly) and its
-    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
-    (empty on no board: any word is a state) and the decisions it awaits (since when, on which deposits). What its page draws: its course
+    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
+    state of it with why the board refuses it now (empty on no board: any word is a state), the decisions it awaits (since when, on
+    which deposits) and the lines of its journal that wait for an answer (`waiting`, ADR 0024, D13). What its page draws: its course
     on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
@@ -354,15 +424,38 @@ class CardDetail(View):
     outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
     stray: bool = False  # off its type's path (or its type no longer declared): its board's master puts it back
     retypes: list[RetypeView] = []  # each other type of its board, and why it may not take it now (empty: it may)
-    writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal
+    writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal on his own (not an answer: `waiting`)
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
     awaited: list[AwaitedView] = []
+    waiting: list[WaitingLine] = []
     course: list[CourseStep] = []
     since: str = ""
     groups: list[ArtifactGroup] = []
     waited: int = 0
+
+
+class CardChange(View):
+    """A file one of the card's sessions changed (the session's own `ChangeView`, said with its session): its lines added and removed,
+    the run that touched it last, and its diff."""
+
+    session: str
+    session_name: str
+    path: str
+    kind: Literal["edit", "write"]
+    added: int
+    removed: int
+    run: int
+    diff: list[str]
+
+
+class CardDiff(View):
+    """What a card's sessions changed (`Cards.diff`): the files of its agents' sessions, of those it owns directly and of what they
+    delegated, the oldest session first. Dearer than `get` (it reads each session's stream), so it is read apart."""
+
+    card: int
+    files: list[CardChange] = []
 
 
 class CardListing(View):
@@ -412,10 +505,153 @@ class CardColumn(View):
     count: int = 0  # the cards at its states
 
 
+class TurnsView(View):
+    """A board's capacity held against its cards (what its page shows): the capacity (0: no limit), the cards at work (by number, the
+    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first)."""
+
+    capacity: int = 0
+    active: list[int] = []
+    queue: list[int] = []
+
+
+class Released(View):
+    """What the engine's pass did for the cards in line: those it started, by number."""
+
+    started: list[int] = []
+
+
 class CardsOnBoard(View):
-    """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none)."""
+    """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none); `turns`: who
+    works and who waits for a place, among the cards read."""
 
     board: str
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
     total: int = 0
+    turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
+
+
+class TimeSplit(View):
+    """A span of time in three parts, in seconds, which add up to it: the work (a run of the card's sessions going), the Director's
+    wait (a decision only he takes awaited), the system (the rest)."""
+
+    work_s: int = 0
+    wait_s: int = 0
+    system_s: int = 0
+
+    @classmethod
+    def of(cls, x: tl.Split) -> TimeSplit:
+        return cls(work_s=x.work, wait_s=x.wait, system_s=x.system)
+
+
+class TimelineRow(View):
+    """What happened in a phase of a card's timeline: a line of its journal (`kind`, `text` and the label of a kind its type declares,
+    who signed it), a run of one of its sessions (`kind` "run": the session, the run's number, its status), or a Director's wait (`kind`
+    "wait": the decisions awaited, in `text`). `seconds`: a run's or a wait's length; `open`: a run still going, a wait not answered;
+    `friction`: a run failed or lost, a wait over 20 minutes, a decision whose option is not green."""
+
+    at: str
+    kind: str
+    text: str = ""
+    label: str = ""
+    actor: str = ""
+    actor_name: str = ""
+    session: str = ""
+    session_name: str = ""
+    run: int = 0
+    status: str = ""
+    seconds: int = 0
+    cost_usd: float | None = None
+    open: bool = False
+    friction: bool = False
+
+    @classmethod
+    def of(cls, r: tl.Row, kinds: Mapping[str, str], names: Mapping[str, str]) -> TimelineRow:
+        if r.run is not None:
+            x = r.run
+            return cls(
+                at=r.at, kind="run", session=x.session, session_name=x.name, run=x.n, status=x.status, seconds=r.seconds,
+                cost_usd=x.cost, open=x.end is None, friction=r.friction,
+            )  # fmt: skip
+        if r.wait is not None:
+            w = r.wait
+            return cls(at=r.at, kind="wait", text=", ".join(w.decisions), seconds=r.seconds, open=w.open, friction=r.friction)
+        assert r.entry is not None
+        e = r.entry
+        return cls(
+            at=r.at, kind=e.kind, text=e.text, label=kinds.get(e.kind, ""), actor=key(e.actor), actor_name=shown(e.actor, names),
+            friction=r.friction,
+        )  # fmt: skip
+
+
+class TimelinePhase(View):
+    """A state the card went through: its label on its board (its word when the board no longer declares it; empty `state`: before its
+    first state), when it entered it and left it (`open`: it is there now), who moved it there, its time in three parts, what its runs
+    cost there, and what happened there, in time."""
+
+    state: str
+    label: str
+    start: str
+    end: str
+    open: bool = False
+    by: str = ""
+    by_name: str = ""
+    total_s: int
+    split: TimeSplit
+    cost_usd: float = 0.0
+    rows: list[TimelineRow] = []
+
+
+class TimelineFriction(View):
+    """A kind of friction and how many times the card met it: `failed` runs, `long_wait`s of the Director, decisions `not_green`."""
+
+    kind: tl.FrictionKind
+    count: int
+
+
+class Timeline(View):
+    """A card's journal told as time (`timeline`): from its first line to its end (now while it goes on, `live`; else when it was
+    archived), its time in three parts, what its sessions' runs cost, how long the Director has been awaited now (`waiting_s`, 0: he is
+    not), its friction, and its phases, one per state it went through, in order."""
+
+    card: int
+    start: str
+    end: str
+    live: bool
+    total_s: int
+    split: TimeSplit
+    cost_usd: float = 0.0
+    waiting_s: int = 0
+    friction: list[TimelineFriction] = []
+    phases: list[TimelinePhase] = []
+
+    @classmethod
+    def of(cls, card: int, t: tl.Timeline, states: Mapping[str, str], kinds: Mapping[str, str], names: Mapping[str, str]) -> Timeline:
+        """`states`: the labels of its board's states; `kinds`: those of the kinds its type declares; `names`: the sessions' names."""
+        return cls(
+            card=card,
+            start=t.start,
+            end=t.end,
+            live=t.live,
+            total_s=sum((t.split.work, t.split.wait, t.split.system)),
+            split=TimeSplit.of(t.split),
+            cost_usd=t.cost,
+            waiting_s=t.waiting,
+            friction=[TimelineFriction(kind=k, count=n) for k, n in t.friction.items()],
+            phases=[
+                TimelinePhase(
+                    state=p.state,
+                    label=states.get(p.state, p.state),
+                    start=p.start,
+                    end=p.end,
+                    open=p.open,
+                    by=key(p.moved.actor) if p.moved else "",
+                    by_name=shown(p.moved.actor, names) if p.moved else "",
+                    total_s=sum((p.split.work, p.split.wait, p.split.system)),
+                    split=TimeSplit.of(p.split),
+                    cost_usd=p.cost,
+                    rows=[TimelineRow.of(r, kinds, names) for r in p.rows],
+                )
+                for p in t.phases
+            ],
+        )
