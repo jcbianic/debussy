@@ -5,7 +5,7 @@ import sys
 import pytest
 from typer.testing import CliRunner
 
-from debussy.instance import UpdateCheck
+from debussy.instance import UpdateCheck, last_restart
 from debussy.kernel.caller import Caller
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -417,6 +417,8 @@ def test_a_restart_asked_stops_everything_reads_the_definition_again_and_starts_
         and r.output.count("debussy tourne : passerelle http://127.0.0.1:4000") == 2
     )
     assert "(à jour)" in r.output and not (tmp_path / "runtime" / "RESTART").exists()
+    done = last_restart(tmp_path / "runtime")  # how it went, kept for the console
+    assert done is not None and (done.kind, done.asked_at, done.ok) == ("restart", "now", True) and done.done_at
     again = real(reads[-1])  # what the restart read: the new definition, its state where it was (a changed id does not move it)
     assert (again.instance.name, again.runtime) == ("Démo II", tmp_path / "runtime")  # type: ignore[union-attr]
 
@@ -429,6 +431,8 @@ def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(mon
     r = start_cmd(monkeypatch, tmp_path, fake)
     assert r.exit_code == 0 and "RESTART: " in r.output and "redémarrage avec l'ancienne définition" in r.output
     assert r.output.count("debussy tourne") == 2
+    done = last_restart(tmp_path / "runtime")
+    assert done is not None and done.ok is False and "BAD_INSTANCE" in done.why and done.done_at
 
 
 def test_a_restart_asked_of_a_start_that_is_gone_is_dropped_once_up(monkeypatch, tmp_path):
@@ -907,6 +911,8 @@ def test_an_update_pulls_syncs_and_builds_the_console_aside_while_up_then_switch
     assert switched == [tmp_path / "core" / "console"]
     assert "la console est construite à côté pendant que Debussy tourne" in r.output
     assert not (tmp_path / "runtime" / "UPDATE").exists()  # taken: the new code does not take it again
+    going = last_restart(tmp_path / "runtime")  # the new code settles it once up
+    assert going is not None and (going.kind, going.asked_at, going.ok, going.done_at) == ("update", "now", None, None)
 
 
 def test_an_update_that_fails_stops_nothing_and_debussy_keeps_running(monkeypatch, tmp_path):
@@ -926,6 +932,10 @@ def test_an_update_that_fails_stops_nothing_and_debussy_keeps_running(monkeypatc
     assert "UPDATE: pull a échoué (exit 1) ; Debussy continue de tourner tel qu'il était" in r.output
     assert r.output.count("debussy tourne") == 1  # never stopped: it waited again, until Ctrl-C
     assert ["pull", "sync"] in runs and not (tmp_path / "runtime" / "UPDATE").exists()
+    done = last_restart(tmp_path / "runtime")
+    assert (
+        done is not None and (done.kind, done.ok, done.why) == ("update", False, "pull a échoué (exit 1)") and done.done_at
+    )  # over: nothing restarts
 
 
 def test_in_dev_mode_an_update_builds_no_console_aside(monkeypatch, tmp_path):

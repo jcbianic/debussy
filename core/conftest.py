@@ -27,7 +27,7 @@ UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of t
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
-    Debussy's repository; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`). `world.store` is
+    Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`). `world.store` is
     the brick's store, for the tests that read the trail."""
 
     def __init__(self, cap=4, folder=None):
@@ -64,6 +64,7 @@ class World:
         self.cards = Cards(ledger, self.sessions, self.boards, clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
+        self.product_down = ""  # why the instance's Product does not answer ("" : it does)
         self.clock = clock
         self.instance = self.keeper(Settings(home=None, runtime=Path("/nonexistent/runtime")))  # Debussy runs bare: no instance
         self.debussy = Debussy(sessions=self.sessions, boards=self.boards, cards=self.cards, instance=self.instance)
@@ -71,7 +72,7 @@ class World:
     def keeper(self, settings):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
-        return instance.wire(s, self.sessions, tags=self._tags, clock=self.clock, running="0.0.0")  # updates counted from 0.0.0
+        return instance.wire(s, self.sessions, tags=self._tags, ls=lambda url: self.product_down, clock=self.clock, running="0.0.0")
 
     def _tags(self, url):
         if self.upstream_down:
