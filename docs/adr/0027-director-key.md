@@ -1,4 +1,4 @@
-# ADR 0023 — La passerelle ne répond qu'au Directeur, sa clé ou son login : un obstacle pour une session, pas une preuve
+# ADR 0027 — La passerelle ne répond qu'au Directeur, sa clé ou son login : un obstacle pour une session, pas une preuve
 
 **Statut** : proposé (2026-11-09, le Directeur : « que les agents ne puissent pas contacter le gateway en se faisant passer pour le
 directeur, ou en tout cas leur compliquer un peu la vie » ; « le cookie peut-être avoir une durée de vie de 24h ? après je suis ok

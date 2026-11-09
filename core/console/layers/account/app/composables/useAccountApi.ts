@@ -1,14 +1,16 @@
 // The gateway's relay for the account: a function per route, no rule. The shapes are in utils/account.ts.
-import type { Account, AccountLogin, AccountMethod, AccountQuota, AccountQuotaHistory, AccountQuotaPeriod } from "../utils/account";
+import type { Account, AccountLogin, AccountQuota, AccountQuotaHistory, AccountQuotaPeriod } from "../utils/account";
 
-export const useAccountApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0023)
+export const useAccountApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   /** Claude Code is asked (a process, about a second): read when the page opens and after an act, never on a tick. */
   show: () => gateway<Account>("/api/account"),
   /** `claude auth login` started in the gateway: the address where to sign in; it then waits for the code. */
-  login: (method: AccountMethod) => gateway<AccountLogin>("/api/account/login", { method: "POST", body: { method } }),
+  login: () => gateway<AccountLogin>("/api/account/login", { method: "POST" }),
   /** The code the sign-in page gave (empty: the browser of this machine finished the sign-in): the account, logged in. */
   code: (code: string) => gateway<Account>("/api/account/login/code", { method: "POST", body: { code } }),
   logout: () => gateway<Account>("/api/account/logout", { method: "POST" }),
+  /** The account this instance expects, by its email ("" none): the account, with it. */
+  expect: (email: string) => gateway<Account>("/api/account/expected", { method: "PUT", body: { email } }),
   /** The quota as Debussy last read it: the ledger and a small file, cheap. */
   quota: () => gateway<AccountQuota>("/api/account/quota"),
   /** A person looks: a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds), at most once per 30 min;

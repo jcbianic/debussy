@@ -206,9 +206,19 @@ def test_a_board_may_name_its_repository():
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "REPOSITORY")
 
 
+def test_a_board_may_have_a_look_its_icon_and_its_colour_each_among_those_the_console_draws():
+    d = m.parse('[board]\nname = "B"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "a"\n')
+    assert (d.icon, d.color) == ("rocket", "teal")
+    least = m.parse(minimal())
+    assert (least.icon, least.color) == ("kanban", "")  # none declared: the default icon, no colour
+    assert m.ICONS[0] == m.DEFAULT_ICON == "kanban" and len(set(m.ICONS)) == len(m.ICONS) > 30
+    assert len(set(m.COLORS)) == len(m.COLORS) == 8 and all(m.ID.fullmatch(x) for x in (*m.ICONS, *m.COLORS))
+
+
 def test_the_starter_is_a_valid_board_with_its_name():
     d = m.parse(m.starter('Mon "board"'))
     assert d.name == 'Mon "board"' and [s.id for s in d.states] == ["todo", "doing", "done"] and d.master.instructions
+    assert (d.icon, d.color) == ("kanban", "blue")
 
 
 @pytest.mark.parametrize(
@@ -217,7 +227,11 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ("name = ", "TOML illisible"),
         ('[[states]]\nid = "a"\n', "board : une table est attendue"),
         ('[board]\nname = ""\n[[states]]\nid = "a"\n', "board.name : un texte non vide"),
-        ('[board]\nname = "B"\ncolor = "red"\n[[states]]\nid = "a"\n', "board.color : clé inconnue"),
+        ('[board]\nname = "B"\nemoji = "x"\n[[states]]\nid = "a"\n', "board.emoji : clé inconnue"),
+        ('[board]\nname = "B"\nicon = "fusée"\n[[states]]\nid = "a"\n', "board.icon : une icône parmi kanban, rocket, "),
+        ('[board]\nname = "B"\nicon = ""\n[[states]]\nid = "a"\n', "board.icon : une icône parmi"),
+        ('[board]\nname = "B"\ncolor = "fuchsia"\n[[states]]\nid = "a"\n', "board.color : une couleur parmi red, orange, "),
+        ('[board]\nname = "B"\ncolor = 3\n[[states]]\nid = "a"\n', "pas 3"),
         ('[board]\nname = "B"\n', "au moins un état"),
         (minimal(states='[states]\nid = "a"\n'), "states : une liste de tables"),
         (minimal(states='[[states]]\nid = "Deux Mots"\n'), "states[0].id : un mot"),
@@ -432,7 +446,7 @@ def test_an_id_is_a_word_for_a_file_and_an_owner():
 
 
 def test_the_master_is_briefed_on_its_board():
-    text = m.brief("livraison", m.parse(FULL))
+    text = m.brief("livraison", m.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
     assert text.startswith("Veille sur la livraison.") and "## Le board « Livraison » (`livraison`)" in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
     assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
@@ -479,3 +493,62 @@ def test_a_card_types_journal_takes_the_kinds_it_declares_from_the_authors_it_al
     with pytest.raises(DomainError) as e:
         m.allow_write(d, Facts(type="fix"), "phase", "session")
     assert e.value.why.endswith(": aucun")
+
+
+def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
+    typed = (
+        '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "questions"\nlabel = "Questions"\ngroup = "Cadrage"\nform = "questionnaire"\n'
+    )
+    d = m.parse(minimal(typed + '[[types.artifacts]]\nid = "diff"\n'))
+    t = d.types[0]
+    assert [(a.id, a.group, a.form) for a in t.artifacts] == [("questions", "Cadrage", "questionnaire"), ("diff", "", "file")]
+    text = m.orchestration("b", d, t)
+    assert "`questions` Questions (un questionnaire)" in text and "[[questions]]" in text
+    plain = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
+    assert "un questionnaire" not in m.orchestration("b", plain, plain.types[0])
+    assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
+    assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
+
+
+# ---- end states and the activity (ADR 0023)
+
+
+def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
+    d = m.parse(
+        minimal(
+            '[activity]\nfirst = "failed"\nlate = 60\n',
+            states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n[[states]]\nid = "closed"\nend = true\n',
+        )
+    )
+    assert [s.end for s in d.states] == [False, True, True]
+    assert d.activity == m.Activity(first=m.FAILED, late=60)
+    assert m.parse(minimal()).activity == m.Activity(m.AWAITS, 0) and not m.parse(minimal()).states[0].end  # no threshold: never late
+    assert [s.id for s in m.parse(m.starter("B")).states if s.end] == ["done"]
+
+
+@pytest.mark.parametrize(
+    ("text", "where"),
+    [
+        (minimal(states='[[states]]\nid = "a"\nend = "yes"\n'), "states[0].end : true ou false"),
+        ('activity = "x"\n' + minimal(), "activity : une table est attendue"),
+        (minimal("[activity]\nshow = true\n"), "activity.show : clé inconnue"),
+        (minimal('[activity]\nfirst = "running"\n'), "activity.first : awaits ou failed, pas 'running'"),
+        (minimal("[activity]\nlate = 0\n"), "activity.late : des minutes, de 1 à 10080"),
+        (minimal("[activity]\nlate = 10081\n"), "activity.late : des minutes"),
+        (minimal('[activity]\nlate = "1h"\n'), "activity.late : des minutes"),
+        (minimal("[activity]\nlate = true\n"), "activity.late : des minutes"),
+    ],
+)
+def test_an_activity_out_of_the_grammar_is_refused_with_its_place(text, where):
+    assert where in refused(text)
+
+
+def test_the_orchestrator_is_told_which_states_are_end_states():
+    d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n'))
+    text = m.orchestration("b", d, d.types[0])
+    assert "- `done` done (une carte y a fini)" in text and "- `a` a (une carte y naît)\n" in text + "\n"
+
+
+def test_progress_is_a_kind_of_the_core_a_type_may_not_declare():
+    assert "progress" in m.CORE_KINDS
+    assert "progress" in refused(minimal(TYPE + '[[types.journal]]\nid = "progress"\n'))

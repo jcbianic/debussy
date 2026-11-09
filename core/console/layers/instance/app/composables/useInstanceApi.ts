@@ -1,7 +1,7 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
 import type { About, Instance, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
 
-export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0023)
+export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   about: () => gateway<About>("/api/instance"),
   /** The last check of the updates (the gateway checks on its own, at start then every 6 h); `fresh`: a check now, which
    * queries Debussy's repository (a few seconds). */

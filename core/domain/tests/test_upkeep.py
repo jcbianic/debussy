@@ -4,7 +4,8 @@ through a file of its state that `debussy start` watches."""
 import pytest
 
 from debussy import instance
-from debussy.instance.upkeep import NAME, RESTART, RESTARTED, ROLE, UPDATE, Upkeep, brief, failed, last_restart, settled, taken
+from debussy.instance import Cycle
+from debussy.instance.upkeep import NAME, ROLE, Upkeep, brief
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
@@ -35,9 +36,7 @@ def test_bare_there_is_nothing_to_keep(world):
         "problem": "",
         "changed": False,
         "changes": [],
-        "restarting": False,
-        "updating": False,
-        "last": None,
+        "phase": {"state": "nothing", "kind": None, "asked_at": "", "done_at": None, "why": "", "debussy": ""},
         "paused": False,
         "product": None,
         "attention": [],  # bare, nothing waits
@@ -103,9 +102,10 @@ def test_the_state_says_when_the_file_differs_from_the_running_definition_or_doe
     assert st.defined is None and "BAD_INSTANCE" in st.problem and not st.changed
 
 
-def test_a_restart_is_a_file_in_the_state_until_debussy_start_takes_it(kept, tmp_path):
+def test_a_restart_stays_asked_until_debussy_start_takes_it(kept, tmp_path):
     assert kept.restart().asked_at == "2026-11-08T12:00:00Z"
-    assert (tmp_path / "state" / RESTART).read_text() == "2026-11-08T12:00:00Z" and kept.state().restarting
+    p = kept.state().phase
+    assert (p.state, p.kind, p.asked_at) == ("asked", "restart", "2026-11-08T12:00:00Z")
 
 
 def test_a_restart_is_refused_to_another_session_and_while_the_definition_does_not_read(world, kept, tmp_path):
@@ -116,25 +116,25 @@ def test_a_restart_is_refused_to_another_session_and_while_the_definition_does_n
         assert e.value.kind is Kind.REFUSED
     mine = kept.start("x")
     assert kept.restart(Caller("session", mine.session)).asked_at
-    (tmp_path / "state" / RESTART).unlink()
+    Cycle(tmp_path / "state").take()
     (tmp_path / "demo" / FILE).write_text("[instance]\n")
     with pytest.raises(DomainError) as e:
         kept.restart()
-    assert e.value.kind is Kind.INVALID and not (tmp_path / "state" / RESTART).exists()
+    assert e.value.kind is Kind.INVALID and kept.state().phase.state == "going"  # nothing new was asked
 
 
 def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path):
     (tmp_path / FILE).write_text(TOML)
     u = instance.wire(Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")}), world.sessions)
-    assert u.restart().asked_at and (tmp_path / "st" / RESTART).is_file()
+    assert u.restart().asked_at and Cycle(tmp_path / "st").phase().state == "asked"
 
 
 # ---- the update, asked of the `debussy start` that runs
 
 
-def test_an_update_is_a_file_in_the_state_asked_by_the_director_alone(world, kept, tmp_path):
+def test_an_update_is_asked_by_the_director_alone(world, kept, tmp_path):
     assert kept.update().asked_at == "2026-11-08T12:00:00Z"
-    assert (tmp_path / "state" / UPDATE).read_text() == "2026-11-08T12:00:00Z" and kept.state().updating is True
+    assert (kept.state().phase.state, kept.state().phase.kind) == ("asked", "update")
     s = kept.start("")  # even a session of the instance does not update Debussy: the Director does
     with pytest.raises(DomainError) as e:
         kept.update(Caller("session", s.session))
@@ -148,7 +148,7 @@ def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing
     installed = instance.wire(Settings(home=None, runtime=tmp_path / "state", instance=read(folder)), world.sessions)
     with pytest.raises(DomainError) as e:
         installed.update()
-    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "INSTALLED") and not (tmp_path / "state" / UPDATE).exists()
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "INSTALLED") and installed.state().phase.state == "nothing"
     with pytest.raises(DomainError) as e:
         world.instance.update()
     assert e.value.code == "NO_INSTANCE"
@@ -165,38 +165,3 @@ def test_the_state_says_when_debussy_is_paused(world, tmp_path):
     (tmp_path / "st").mkdir()
     (tmp_path / "st" / "PAUSE").write_text("")
     assert k.state().paused is True and "paused" in [a.kind for a in k.state().attention]
-
-
-# ---- how the last restart went, as `debussy start` records it
-
-
-def test_a_restart_taken_then_settled_went_through(kept, tmp_path):
-    rt = tmp_path / "state"
-    assert last_restart(rt) is None and kept.state().last is None
-    kept.restart()
-    taken(rt, "restart", clock=lambda: "never")  # asked when its file says
-    r = kept.state().last
-    assert r is not None and (r.kind, r.asked_at, r.done_at, r.ok) == ("restart", "2026-11-08T12:00:00Z", None, None)
-    settled(rt, "0.2.0", clock=lambda: "2026-11-08T12:00:09Z")
-    r = kept.state().last
-    assert r is not None and (r.done_at, r.ok, r.debussy, r.why) == ("2026-11-08T12:00:09Z", True, "0.2.0", "")
-    settled(rt, "9.9.9", clock=lambda: "later")  # a start that comes up again later does not rewrite it
-    assert kept.state().last == r
-
-
-def test_an_update_whose_step_failed_says_why_until_the_next_one(kept, tmp_path):
-    rt = tmp_path / "state"
-    taken(rt, "update", clock=lambda: "2026-11-08T12:01:00Z")  # no UPDATE file left: asked now
-    failed(rt, "git pull --ff-only: not a fast-forward")
-    settled(rt, "0.1.0", clock=lambda: "2026-11-08T12:01:30Z")
-    r = kept.state().last
-    assert r is not None and (r.kind, r.asked_at, r.ok, r.why) == (
-        "update",
-        "2026-11-08T12:01:00Z",
-        False,
-        "git pull --ff-only: not a fast-forward",
-    )
-    failed(rt, "too late")  # once settled, nothing changes it
-    assert kept.state().last == r
-    (rt / RESTARTED).write_text("{not json")
-    assert kept.state().last is None  # a record that does not read is none

@@ -1,4 +1,4 @@
-"""director: the Director's credentials over HTTP (ADR 0023, `kernel.director`). The gateway answers the Director alone: the console's
+"""director: the Director's credentials over HTTP (ADR 0027, `kernel.director`). The gateway answers the Director alone: the console's
 browser presents a session of a day, a cookie set here when the door is opened, which carries its end signed with the key (so the
 gateway, not the browser, holds when it ends), and which the console relays with every request it makes to the gateway.
 
@@ -80,7 +80,7 @@ def opens(request: Request, key: str | None) -> bool:
 
 
 def refused(code: str, why: str) -> JSONResponse:
-    return JSONResponse({"detail": f"{code}: {why}", "code": code}, status_code=401)
+    return JSONResponse({"detail": why, "code": code}, status_code=401)
 
 
 def router(credentials: Credentials | None) -> APIRouter:

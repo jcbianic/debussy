@@ -56,7 +56,9 @@ def test_a_title_at_creation_is_one_line_trimmed_or_refused_and_nothing_is_writt
     for bad in ("deux\nlignes", "x" * 121):
         assert kind_of(lambda bad=bad: tell(world, "beta", "y", Start(cwd="/w", title=bad))) == (Kind.INVALID, "TITLE")
     assert [s.name for s in world.sessions.list(archived=None).sessions] == ["alpha"] and len(world.agent.launches) == 1
-    assert world.store.events("") == []  # no line of the trail either: an invalid request is not an act
+    assert (
+        world.store.events("") == []
+    )  # no line of the trail either: an invalid request is not an act (a session that is not there has no trail to read)
 
 
 def test_message_during_a_run_is_queued_then_read_by_the_next_run(world):
@@ -102,7 +104,7 @@ def test_a_message_told_while_paused_to_an_existing_session_is_refused_not_kept(
     world.paused = True
     assert kind_of(lambda: tell(world, "a", "y"))[0] == Kind.REFUSED
     assert world.sessions.get("a").session.pending == 0
-    assert [(e.verb, e.outcome) for e in world.store.events(world.sessions.get("a").session.id)][-1] == ("tell", "refused")
+    assert next((e.verb, e.outcome) for e in world.sessions.trail("a")) == ("tell", "refused")
 
 
 def test_failed_launch_keeps_the_message_for_the_pass(world):
@@ -247,6 +249,13 @@ def test_archive_takes_it_out_of_the_lists_and_frees_its_name(world):
     assert new.outcome == "started" and new.session != t.session
 
 
+def test_names_reads_sessions_by_their_ids_for_a_brick_that_shows_them(world):
+    a, b = tell(world, "alpha", "x", START), tell(world, "beta", "x", START)
+    world.sessions.archive("alpha")  # archived, it is still read by its name
+    assert world.sessions.names([a.session, b.session, "id-gone"]) == {a.session: "alpha", b.session: "beta"}
+    assert world.sessions.names([]) == {}
+
+
 def test_an_archived_session_can_always_be_woken(world):
     t = tell(world, "alpha", "x", START)
     settle(world, t)
@@ -369,21 +378,126 @@ def test_list_counts_runs_pending_and_capacity(world):
     assert (c.running, c.cap, c.waiting, c.paused) == (1, 4, 1, False)
 
 
+def test_capacity_alone_is_the_lists_capacity(world):
+    tell(world, "a", "x", START)
+    tell(world, "a", "y")
+    assert world.sessions.capacity() == world.sessions.list().capacity
+
+
+def test_find_gives_a_brick_above_the_sessions_it_asks_for_and_nothing_else(world):
+    tell(world, "lead", "x", Start(owner="ticket:12", role="lead"))
+    tell(world, "help", "x", Start(owner="ticket:12"))
+    tell(world, "other", "x", Start(owner="ticket:13", role="lead"))
+    tell(world, "old", "x", Start(owner="ticket:12", role="lead"))
+    world.sessions.archive("old")
+    assert [s.name for s in world.sessions.find(owner="ticket:12")] == ["help", "lead"]  # newest first, not archived
+    assert [s.name for s in world.sessions.find(owner="ticket:12", archived=None)] == ["old", "help", "lead"]
+    assert [s.name for s in world.sessions.find(role="lead")] == ["other", "lead"]
+    assert [s.name for s in world.sessions.find(owner="ticket:12", role="lead", archived=None, limit=1)] == ["old"]
+    assert [s.name for s in world.sessions.find(owner="session:lead")] == []
+    assert kind_of(lambda: world.sessions.find(limit=-1)) == (Kind.INVALID, "PAGE")
+    assert kind_of(lambda: world.sessions.find(owner="engine:x")) == (Kind.INVALID, "OWNER")
+
+
+def test_sessions_started_in_the_same_second_are_listed_newest_first(world):
+    ids = (f"id-{n}" for n in range(900, 0, -1))  # ids that go down while the sessions are created, as uuids follow no order
+    world.sessions._new_id = lambda: next(ids)
+    world.sessions._clock = lambda: "2026-11-08T11:00:00Z"
+    for name in ("first", "second", "third"):
+        tell(world, name, "x", Start(owner="ticket:12"))
+    assert [s.name for s in world.sessions.find(owner="ticket:12")] == ["third", "second", "first"]
+    assert [s.name for s in world.sessions.list().sessions] == ["third", "second", "first"]
+
+
 def test_the_trail_records_what_happened(world):
     t = tell(world, "a", "x", START)
     settle(world, t)
     world.sessions.stop("a", reason="fin")
     world.sessions.archive("a", reason="rangé")
-    verbs = [(e.verb, e.outcome, e.detail) for e in world.store.events(t.session)]
+    verbs = [(e.verb, e.outcome, e.detail) for e in reversed(world.sessions.trail(t.session))]
     assert verbs == [("create", "ok", ""), ("tell", "ok", ""), ("settle", "done", ""), ("stop", "ok", "fin"), ("archive", "ok", "rangé")]
+
+
+def acts(world, name):
+    """The trail of a session, oldest first, as (actor, verb, outcome, run?)."""
+    return [(e.actor, e.verb, e.outcome, bool(e.run)) for e in reversed(world.sessions.trail(name))]
+
+
+def test_every_tell_outcome_leaves_one_line_with_its_run(world):
+    small = type(world)(cap=1)
+    a = tell(small, "a", "x", START)
+    b = tell(small, "b", "y", START)  # held
+    tell(small, "a", "z")  # queued
+    assert acts(small, "a") == [("director", "create", "ok", False), ("director", "tell", "ok", True), ("director", "tell", "ok", True)]
+    assert acts(small, "b") == [("director", "create", "ok", False), ("director", "tell", "ok", False)] and b.outcome == "held"
+    small.agent.finish(a.run)
+    small.sessions.sweep()  # settles a, delivers its queued message
+    assert [(x[0], x[1]) for x in acts(small, "a")][3:] == [("engine:sweep", "settle"), ("engine:sweep", "deliver")]
+    small.agent.finish(small.sessions.get("a").runs[-1].id)
+    small.sessions.sweep()
+    small.agent.finish(small.sessions.get("b").runs[-1].id)
+    small.sessions.sweep()
+    assert tell(small, "a", "again").outcome == "resumed" and acts(small, "a")[-1] == ("director", "tell", "ok", True)
+
+
+def test_the_pass_writes_a_line_for_the_run_it_starts(world):
+    small = type(world)(cap=1)
+    a = tell(small, "a", "x", START)
+    tell(small, "b", "y", START)  # held
+    small.agent.finish(a.run)
+    small.sessions.sweep()  # settles a, delivers b
+    [first, *_] = small.sessions.trail("b")
+    assert (first.verb, first.actor, first.actor_name, first.outcome) == ("deliver", "engine:sweep", "engine:sweep", "ok")
+    assert first.run == small.sessions.get("b").runs[0].id
+    assert [x.verb for x in small.sessions.trail("b")] == ["deliver", "tell", "create"]
+    assert [x.verb for x in small.sessions.trail("a")][:1] == ["settle"]
+
+
+def test_queued_messages_delivered_by_the_pass_are_on_the_trail(world):
+    t = tell(world, "alpha", "un", START)
+    tell(world, "alpha", "deux")
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    assert [(x.verb, x.actor) for x in world.sessions.trail("alpha")][:2] == [("deliver", "engine:sweep"), ("settle", "engine:sweep")]
+
+
+def test_the_trail_is_newest_first_limited_and_shows_parties(world):
+    mother = tell(world, "mother", "x", START)
+    tell(world, "kid", "y", Start(cwd="/w", owner="session:mother"))
+    world.sessions.annotate("mother", "T", Caller("session", mother.session))
+    [line, *_] = world.sessions.trail("mother")
+    assert (line.verb, line.actor, line.actor_name, line.detail) == ("annotate", mother.session, "mother", "T")
+    assert [x.verb for x in world.sessions.trail("mother", limit=2)] == ["annotate", "tell"]
+    assert len(world.sessions.trail("mother", limit=0)) == 3
+    assert kind_of(lambda: world.sessions.trail("mother", limit=-1)) == (Kind.INVALID, "PAGE")
+    assert kind_of(lambda: world.sessions.trail("ghost")) == (Kind.NOT_FOUND, "NOT_FOUND")
+
+
+def test_a_failed_launch_is_on_the_trail(world):
+    world.agent.refuse = "no claude"
+    t = tell(world, "alpha", "x", START)
+    assert t.outcome == "held"
+    assert [(x.verb, x.outcome) for x in world.sessions.trail("alpha")][:2] == [("launch", "failed"), ("tell", "ok")]
 
 
 # ---- the request
 
 
-def test_empty_text_is_a_validation_error():
-    with pytest.raises(ValidationError):
-        Tell(name="a", text="")
+def test_an_empty_text_is_refused_unless_the_tell_starts_a_session_with_instructions(world):
+    assert kind_of(lambda: tell(world, "a", "", START)) == (Kind.INVALID, "TEXT")
+    tell(world, "a", "x", START)
+    assert kind_of(lambda: tell(world, "a", "")) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: tell(world, "a", "", Start(cwd="/w", instructions="ignorée"))) == (Kind.REFUSED, "EXISTS")
+    assert tell(world, "b", "", Start(cwd="/w", instructions="Tu fais b.")).outcome == "started"
+    assert world.agent.launches[-1][0].prompt == "Tu fais b."
+
+
+def test_a_text_of_whitespace_is_as_empty_as_none(world):
+    assert kind_of(lambda: tell(world, "a", "  \n\t ", START)) == (Kind.INVALID, "TEXT")
+    tell(world, "a", "x", START)
+    assert kind_of(lambda: tell(world, "a", "   ")) == (Kind.INVALID, "TEXT")
+    assert tell(world, "b", "  ", Start(cwd="/w", instructions="Tu fais b.")).outcome == "started"
+    assert world.agent.launches[-1][0].prompt == "Tu fais b."  # the blank text is not said after the instructions
 
 
 def test_a_session_started_without_a_name_gets_a_unique_one(world):
@@ -428,7 +542,7 @@ def test_get_reads_no_stream_trace_does(world):
     world.agent.observe = watching
     world.sessions.get("alpha")
     assert seen == []  # cheap: the ledger only
-    assert world.sessions.trace("alpha").runs[0].tools[0].name == "Read" and seen == [t.run]
+    assert (step := world.sessions.trace("alpha").runs[0].steps[0]).tool is not None and step.tool.name == "Read" and seen == [t.run]
 
 
 def test_trace_is_read_with_the_lock_released(world):
@@ -488,8 +602,9 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
 
     d = world.sessions.trace("alpha")
     assert d.session == t1.session and [r.n for r in d.runs] == [1, 2]
-    assert [(c.name, c.output) for c in d.runs[0].tools] == [("Skill", ""), ("Read", "42 lignes")] and d.runs[0].says == ["je lis"]
-    assert [c.name for c in d.runs[1].tools] == ["mcp__github__get_me"]
+    steps = [(s.say, s.tool and (s.tool.name, s.tool.output)) for s in d.runs[0].steps]
+    assert steps == [("je lis", None), ("", ("Skill", "")), ("", ("Read", "42 lignes")), ("", ("Edit", ""))]  # as they came
+    assert [s.tool.name for s in d.runs[1].steps if s.tool] == ["mcp__github__get_me", "Edit"]
     assert {c.path: (c.kind, c.added, c.removed, c.run) for c in d.changes} == {
         "/w/a.py": ("edit", 1, 1, 1),
         "/w/new.py": ("write", 2, 0, 2),
@@ -499,7 +614,7 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
     assert (
         d.access is not None
         and d.access.mode == "bypassPermissions"
-        and {t.name: t.uses for t in d.access.tools} == {"Skill": 1, "Read": 1, "mcp__github__get_me": 1}
+        and {t.name: t.uses for t in d.access.tools} == {"Skill": 1, "Read": 1, "Edit": 2, "mcp__github__get_me": 1}
     )
     assert d.context is not None and (d.context.used, d.context.window) == (80_000, 200_000)
 
@@ -581,6 +696,31 @@ def test_list_roots_keeps_the_sessions_no_session_owns_and_each_says_how_many_su
     assert [s.name for s in world.sessions.list(owner="session:root").sessions] == ["sub"]
 
 
+def test_each_session_says_what_its_tree_does_and_costs(world):
+    root = tell(world, "root", "x", START)
+    sub = tell(world, "sub", "x", Start(owner="session:root"))
+    subsub = tell(world, "subsub", "x", Start(owner="session:sub"))
+    world.agent.finish(root.run, cost=1.0)
+    world.agent.finish(sub.run, cost=0.25)
+    world.agent.spend(subsub.run, 0.5)
+    world.sessions.sweep()
+    world.sessions.archive("sub")  # archived, it still counts: what it cost was spent for the tree
+    trees = {s.name: (s.tree_active, s.tree_cost_usd) for s in world.sessions.list(archived=None).sessions}
+    assert trees == {"root": (1, 1.75), "sub": (1, 0.75), "subsub": (0, 0.5)}  # subsub runs: it is active below root and sub
+    assert (world.sessions.get("root").session.tree_active, world.sessions.get("subsub").session.tree_cost_usd) == (1, 0.5)
+
+
+def test_find_by_several_owners_keeps_the_sessions_of_any_of_them(world):
+    tell(world, "a", "x", Start(owner="ticket:1"))
+    tell(world, "b", "x", Start(owner="ticket:2"))
+    tell(world, "c", "x", Start(owner="ticket:3"))
+    tell(world, "d", "x", START)
+    tell(world, "e", "x", Start(owner="session:d"))
+    found = world.sessions.find(owners=["ticket:1", "ticket:3", "session:d"])
+    assert sorted(s.name for s in found) == ["a", "c", "e"]
+    assert kind_of(lambda: world.sessions.find(owners=["nobody:"])) == (Kind.INVALID, "OWNER")
+
+
 def test_an_archived_sub_session_is_not_counted(world):
     tell(world, "root", "x", START)
     tell(world, "sub", "x", Start(owner="session:root"))
@@ -617,3 +757,11 @@ def test_list_sums_up_the_sessions_by_status_and_what_was_spent_whatever_the_pag
     summary = world.sessions.list(status="done", limit=1).summary
     assert summary.statuses == {"done": 1, "running": 1}  # the archived ones are left out
     assert summary.spent_day == summary.spent_week == 1.5
+
+
+def test_names_gives_each_session_by_id_its_name_and_leaves_out_the_unknown(world):
+    a = tell(world, "alpha", "un", START)
+    b = tell(world, "beta", "deux", START)
+    world.sessions.archive("beta", DIRECTOR)
+    assert world.sessions.names([a.session, b.session, "id-inconnu"]) == {a.session: "alpha", b.session: "beta"}
+    assert world.sessions.names([]) == {}

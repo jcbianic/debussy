@@ -21,6 +21,7 @@ export type Detail = Schemas["Detail"];
 /** What its runs did (`GET /sessions/{key}/trace`): dearer, read again while a run goes. */
 export type Trace = Schemas["Trace"];
 export type TracedRun = Schemas["TracedRun"];
+export type TraceStep = Schemas["TraceStep"];
 export type Capacity = Schemas["Capacity"];
 /** The state of every session, whatever the page: how many (not archived) in each status, what the runs cost. */
 export type Summary = Schemas["Summary"];
@@ -42,6 +43,10 @@ export const STATUS_FILTERS: readonly StatusFilter[] = ["all", "ongoing", "ended
 /** The list's orders; each goes down by default (the newest, the dearest, the most pressing), except the name. */
 export type SortKey = "started" | "cost" | "status" | "name";
 export const SORT_KEYS: readonly SortKey[] = ["started", "cost", "status", "name"];
+
+/** A session's page. Its link follows its id, never its name, which archiving frees for another session (docs/GLOSSARY.md,
+ * « Party »): the one place the console builds it (ESLint's `debussy/session-link` holds it). */
+export const sessionPath = (s: Pick<SessionView, "id">): string => `/sessions/${encodeURIComponent(s.id)}`;
 
 /** An empty creation form. */
 export const emptyNewSession = (): NewSession => ({ name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "" });

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardArtifactIsImage, cardArtifactUrl, cardCanChoose, cardEntryText, cardHome, cardMoveText, cardPath, cardsListQuery, cardsShown, cardsShownQuery } from "./cards.ts";
+import { cardArtifactIsImage, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardPath, cardsListQuery, cardsShown, cardsShownQuery } from "./cards.ts";
+import type { CardGroup, CardLine, CardShelf } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
   assert.equal(cardPath({ id: 3, board: "le flux" }), "/boards/le%20flux/cards/3");
@@ -10,15 +11,19 @@ test("a card is seen in its board, and among the cards when it has none", () => 
 });
 
 test("a journal line says what happened", () => {
-  assert.equal(cardEntryText({ id: 1, at: "", actor: "director", kind: "created", text: "Le tableau", label: "" }), "a créé la carte « Le tableau »");
-  assert.equal(cardEntryText({ id: 2, at: "", actor: "director", kind: "state", text: "on-hold", label: "" }), "a passé l'état à on-hold");
-  assert.equal(cardEntryText({ id: 3, at: "", actor: "director", kind: "archived", text: "", label: "" }), "a archivé la carte");
-  assert.equal(cardEntryText({ id: 4, at: "", actor: "director", kind: "archived", text: "en double", label: "" }), "a archivé la carte : en double");
-  assert.equal(cardEntryText({ id: 5, at: "", actor: "director", kind: "unarchived", text: "", label: "" }), "a désarchivé la carte");
-  assert.equal(cardEntryText({ id: 6, at: "", actor: "director", kind: "unarchived", text: "pas en double", label: "" }), "a désarchivé la carte : pas en double");
-  assert.equal(cardEntryText({ id: 7, at: "", actor: "id-1", kind: "artifact", text: "demo.gif", label: "" }), "a déposé « demo.gif »");
-  assert.equal(cardEntryText({ id: 8, at: "", actor: "director", kind: "decision", text: "Validation : Corriger", label: "" }), "a décidé : Validation : Corriger");
-  assert.equal(cardEntryText({ id: 9, at: "", actor: "id-1", kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");
+  assert.equal(cardLineText({ kind: "created", text: "Le tableau" }), "a créé la carte « Le tableau »");
+  assert.equal(cardLineText({ kind: "state", text: "on-hold" }), "a passé la carte à on-hold");
+  assert.equal(cardLineText({ kind: "state", text: "build", state_label: "Construction" }), "a passé la carte à Construction");
+  assert.equal(cardLineText({ kind: "archived", text: "" }), "a archivé la carte");
+  assert.equal(cardLineText({ kind: "archived", text: "en double" }), "a archivé la carte : en double");
+  assert.equal(cardLineText({ kind: "unarchived", text: "" }), "a désarchivé la carte");
+  assert.equal(cardLineText({ kind: "unarchived", text: "pas en double" }), "a désarchivé la carte : pas en double");
+  assert.equal(cardLineText({ kind: "artifact", text: "demo.gif" }), "a déposé « demo.gif »");
+  assert.equal(cardLineText({ kind: "decision", text: "Validation : Corriger" }), "a décidé : Validation : Corriger");
+  assert.equal(cardLineText({ kind: "reply", text: "Quel tri ? : Activité" }), "a répondu : Quel tri ? : Activité");
+  assert.equal(cardLineText({ kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");   // a kind its type declares
+  assert.equal(cardLineText({ kind: "phase", text: "On code." }), "phase : On code.");
+  assert.equal(cardLineText({ kind: "progress", text: "Plan validé." }), "a dit où en est la carte : Plan validé.");
 });
 
 test("an artifact is served by its line, and shown when it is an image", () => {
@@ -48,4 +53,56 @@ test("the list shows the cards not archived, or the archived ones alone, as the 
   assert.deepEqual(cardsShownQuery("archived"), { archived: "1" });
   assert.deepEqual(cardsListQuery("current"), { limit: 200 });
   assert.deepEqual(cardsListQuery("archived"), { limit: 200, archived: "true" });
+});
+
+const line = (id: number, at: string, more: Partial<CardLine> = {}): CardLine => ({
+  id, at, actor: "director", actor_name: "director", kind: "state", text: "x", card: 1, card_title: "T", board: "", state: "x",
+  state_label: "x", artifact: "", label: "", decision: "", option: "", green: false, note: "", ...more,
+});
+
+test("a journal is read by day, the newest day and the newest line first", () => {
+  const now = Date.parse("2026-11-09T10:17:00Z");
+  const days = cardJournalDays([line(1, "2026-11-07T14:02:00Z"), line(2, "2026-11-08T10:40:00Z"), line(3, "2026-11-09T09:05:00Z"), line(4, "2026-11-09T09:06:00Z")], now);
+  assert.deepEqual(days.map((d) => [d.label, d.lines.map((l) => l.id)]), [["Aujourd'hui", [4, 3]], ["Hier", [2]], ["samedi 7 novembre", [1]]]);
+  assert.deepEqual(cardJournalDays([], now), []);
+  assert.equal(cardDayLabel("pas une date", now), "pas une date");
+  assert.equal(cardLineHour("2026-11-07T14:02:00Z"), "14:02");
+  assert.equal(cardLineHour(""), "—");
+  assert.equal(cardLineIcon({ kind: "decision" }), "i-lucide-gavel");
+});
+
+test("a journal's read names its scope, whose lines and how many", () => {
+  assert.deepEqual(cardJournalQuery({ card: 12 }, "all"), { limit: 50, card: "12" });
+  assert.deepEqual(cardJournalQuery({ board: "self", state: "build" }, "director", 100), { limit: 100, board: "self", state: "build", actor: "director" });
+  assert.deepEqual(cardJournalQuery({ state: "build" }, "all", 900), { limit: 500 });   // a state alone names no board; 500 at most
+  assert.deepEqual(cardJournalQuery({ card: 12, state: "build" }, "all"), { limit: 50, card: "12", state: "build" });   // a card's state put forward
+});
+
+test("a time spent is said short", () => {
+  assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map(cardDuration), ["—", "1 min", "51 min", "4 h 09", "1 j 14 h", "1 j"]);
+  assert.equal(cardStepText({ visits: [], seconds: 0 }), "—");
+  assert.equal(cardStepText({ visits: [{ entered: "", left: null }, { entered: "", left: "" }], seconds: 3600 }), "2 passages · 1 h 00");
+  assert.equal(cardStepText({ visits: [{ entered: "", left: null }], seconds: 60 }), "1 passage · 1 min");
+});
+
+const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
+  type, label: type, form: "file", count: ids.length, awaited: false, open: 0,
+  versions: ids.length ? [{ n: 1, decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [] })) }] : [],
+  ...more,
+});
+const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
+
+test("a card's page opens on what waits for the Director, else on what was deposited last, else on its journal", () => {
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("demo", [7]))), "demo");   // deposited last
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), shelf("demo", [7]))), "framing");
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), shelf("questions", [5], { form: "questionnaire", open: 2 }))), "questions");
+  assert.equal(cardDefaultTab(groups(shelf("framing", [], { awaited: true }))), "journal");   // nothing deposited yet
+  assert.equal(cardDefaultTab([]), "journal");
+  assert.equal(cardTab("framing", groups(shelf("framing", []), shelf("demo", [7]))), "framing");
+  assert.equal(cardTab("ailleurs", groups(shelf("demo", [7]))), "demo");
+  assert.equal(cardTab("journal", groups(shelf("demo", [7]))), "journal");
+});
+
+test("an artifact is drawn as text by its name", () => {
+  assert.deepEqual(["cadrage.md", "q.toml", "x.patch", "demo.png", "rapport.pdf"].map((name) => cardArtifactIsText({ name })), [true, true, true, false, false]);
 });

@@ -4,13 +4,14 @@ gateway serves them as JSON, the console mirrors them (`core/console/layers/boar
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from debussy.board import model as d
 from debussy.board.store import BoardEntry
-from debussy.kernel.caller import key
+from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
 
@@ -41,6 +42,7 @@ class StateView(View):
     start: bool = False  # where a card of the board is born
     sources: list[str] | None = None  # `from`: the states a card may come from; None: any
     when: str = ""  # what it takes to enter, in words; empty: nothing
+    end: bool = False  # an end state: a card there is done
 
     @classmethod
     def of(cls, s: d.State, x: d.Definition) -> StateView:
@@ -50,6 +52,7 @@ class StateView(View):
             start=s.id == x.start,
             sources=list(s.sources) if s.sources is not None else None,
             when=" et ".join(d.describe(x, c) for c in s.when),
+            end=s.end,
         )
 
 
@@ -71,6 +74,8 @@ class ColumnView(View):
 class ArtifactTypeView(View):
     id: str
     label: str
+    group: str = ""  # the category the console files it under; empty: none
+    form: str = "file"  # file, or questionnaire
 
 
 class OptionView(View):
@@ -99,6 +104,14 @@ class DecisionView(View):
             by=x.by,
             options=[OptionView(id=o.id, label=o.label, green=o.green, note=o.note) for o in x.options],
         )
+
+
+class ActivityView(View):
+    """How the board weighs its cards' activity (ADR 0023): which comes first when a card awaits the Director and its orchestrator
+    failed (`awaits` or `failed`), and after how many minutes a card awaiting the Director is late (0: never)."""
+
+    first: str = d.AWAITS
+    late: int = 0
 
 
 class MasterView(View):
@@ -136,7 +149,7 @@ class CardTypeView(View):
         return cls(
             id=t.id,
             label=t.label,
-            artifacts=[ArtifactTypeView(id=a.id, label=a.label) for a in t.artifacts],
+            artifacts=[ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form) for a in t.artifacts],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView(id=k.id, label=k.label, by=k.by) for k in t.journal],
             orchestrator=OrchestratorView(model=o.model, instructions=o.instructions) if o else None,
@@ -163,7 +176,9 @@ class Orchestration(View):
 
 
 class BoardView(View):
-    """A board: who made it and when, and its active definition as the core reads it."""
+    """A board: who made it and when, and its active definition as the core reads it, its look (its icon and its colour) included; or,
+    when that definition no longer reads (Debussy's grammar changed since it was adopted), why (`problem`), with nothing of it but its
+    name: no state, no column, no type, the default look, until its file is repaired."""
 
     id: str
     name: str
@@ -171,16 +186,37 @@ class BoardView(View):
     created_at: str
     updated_at: str
     requester: str = "director"
+    requester_name: str = "director"
     start: str
     states: list[StateView]
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     master: MasterView = MasterView()
+    activity: ActivityView = ActivityView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
+    icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
+    color: str = ""  # one of `model.COLORS`; empty: none
+    problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
-    def of(cls, b: BoardEntry, x: d.Definition, product: str = "") -> BoardView:
+    def unreadable(cls, b: BoardEntry, problem: str, names: Mapping[str, str]) -> BoardView:
+        return cls(
+            id=b.id,
+            name=b.name,
+            created_at=b.created_at,
+            updated_at=b.updated_at,
+            requester=key(b.requester),
+            requester_name=shown(b.requester, names),
+            start="",
+            states=[],
+            columns=[],
+            problem=problem,
+        )
+
+    @classmethod
+    def of(cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "") -> BoardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's."""
         return cls(
             id=b.id,
             name=x.name,
@@ -188,13 +224,17 @@ class BoardView(View):
             created_at=b.created_at,
             updated_at=b.updated_at,
             requester=key(b.requester),
+            requester_name=shown(b.requester, names),
             start=x.start,
             states=[StateView.of(s, x) for s in x.states],
             columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
             types=[CardTypeView.of(y) for y in x.types],
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
+            activity=ActivityView(first=x.activity.first, late=x.activity.late),
             repository=x.repository or product,
             product=not x.repository and bool(product),
+            icon=x.icon,
+            color=x.color,
         )
 
 
@@ -208,8 +248,8 @@ class CloneView(View):
 
 
 class FileView(View):
-    """The board's file beside its active definition: `same`, `changed` (valid, adopted at the engine's next pass), `invalid` (the
-    board stays on its active definition; `problem` says why), `missing`."""
+    """The board's file beside its active definition: `same` (with a `problem` when that definition no longer reads), `changed`
+    (valid, adopted at the engine's next pass), `invalid` (the board stays on its active definition; `problem` says why), `missing`."""
 
     path: str
     status: FileStatus
@@ -240,7 +280,8 @@ class Pending(View):
     """A board being created: the session writing its file (role `board-author`), until the pass registers it."""
 
     id: str
-    session: str  # the author session's name
+    session: str  # the author session's id, what its page's link follows
+    session_name: str  # its name, for a person
     status: str
 
 

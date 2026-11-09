@@ -10,7 +10,7 @@
     debussy card …        the Card brick (card.py)
     debussy host …        the Host brick: the machine now, and its history (host.py)
     debussy account …     the Claude Code account the sessions run under: show, login, logout (account.py)
-    debussy director …    the Director's login, which the console's door asks: password (director.py, ADR 0023)
+    debussy director …    the Director's login, which the console's door asks: password (director.py, ADR 0027)
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
 Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state)."""

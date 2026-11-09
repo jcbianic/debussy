@@ -1,6 +1,6 @@
 # ADR 0016 — Session ne connaît aucune brique au-dessus d'elle ; les règles restent dans la brique, les bords les montrent
 
-**Statut** : proposé (2026-11-08), à confirmer par le Directeur dans la pull request. Amende l'ADR 0015 (les liens) et précise
+**Statut** : proposé (2026-11-08), à confirmer par le Directeur dans la pull request. Amende l'ADR 0026 (les liens ; numérotée 0015 jusqu'au 2026-11-09) et précise
 l'ADR 0014 (D1, D2, D5). Vient de la revue de l'architecture de `v5` avant Card et Board.
 
 Session est la première brique, et toutes les autres reposeront sur elle : une carte est menée par une session, un board possède
@@ -62,12 +62,12 @@ tous leurs champs comme présents (`json_schema_serialization_defaults_required`
 ## Options écartées
 
 - **Garder la liste des propriétaires en dur et l'allonger à chaque brique** : chaque nouvelle brique modifierait Session, sa table
-  et sa migration, la brique du dessous dépendrait de celles du dessus, et l'ADR 0015 (« Session never knows the card ») serait
+  et sa migration, la brique du dessous dépendrait de celles du dessus, et l'ADR 0026 (« Session never knows the card ») serait
   faux dans le code.
 - **Pousser des événements de Session vers les autres briques** (des rappels, un bus) : Session connaîtrait ses lecteurs. Un
   événement en mémoire se perdrait aussi entre deux processus (la passerelle, un CLI dans une session), alors que le registre, lui,
   est partagé.
-- **Laisser chaque lecteur faire les liens** (le choix de l'ADR 0015) : deux implémentations de la même règle, en Python et en
+- **Laisser chaque lecteur faire les liens** (le choix de l'ADR 0026) : deux implémentations de la même règle, en Python et en
   TypeScript, qui divergeaient déjà dans leur façon de les ordonner.
 - **Écrire les types de la console à la main, en miroir de `views.py`** : la dérive avait commencé (un commentaire pointait vers un
   chemin supprimé).

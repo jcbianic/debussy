@@ -12,7 +12,7 @@ import pytest
 from debussy import account, instance
 from debussy.board import BoardFiles, Boards
 from debussy.build import Debussy
-from debussy.card import Cards
+from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found
 from debussy.kernel.settings import Settings
@@ -22,6 +22,11 @@ from debussy.session import FakeAgent, Sessions
 # The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
 for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/debussy_*")):
     sys.path.insert(0, str(_ext.parent))
+
+# The edges' harnesses (fixtures; modules of their own, no new `conftest`: mypy would take them for one module).
+for _tests in ("cli", "gateway"):
+    sys.path.insert(0, str(Path(__file__).resolve().parent / _tests / "tests"))
+pytest_plugins = ["cli_harness", "gateway_harness"]
 
 UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of the tests
 FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"  # Claude Code's `auth`, played
@@ -41,7 +46,7 @@ class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
-    `world.claude(...)` sets). `world.store` is the brick's store, for the tests that read the trail; `world.ledger` the one ledger."""
+    `world.claude(...)` sets). `world.store` is the brick's store, only for what `Sessions.trail` cannot show (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
         self.agent = FakeAgent()
@@ -72,6 +77,7 @@ class World:
             product="acme/produit",
             clones_at=self.folder.parent / "runtime" / "clones",
             remote=lambda repo: str(self.remotes / repo),
+            cards=commands_on_board,
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
@@ -83,6 +89,7 @@ class World:
         self.product_down = ""  # why the instance's Product does not answer ("" : it does)
         self.clock = clock
         self.instance = self.keeper(Settings(home=None, runtime=Path("/nonexistent/runtime")))  # Debussy runs bare: no instance
+        self.ledger = ledger
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
             sessions=self.sessions, boards=self.boards, cards=self.cards, host=self.host, instance=self.instance, account=self.accounts
@@ -144,6 +151,12 @@ class World:
         (self.folder / f"{id}.toml").write_text(text)
         self.boards.sync()
         return self.boards.get(id).board
+
+    def outdate(self, id, text):
+        """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads
+        (the pass adopts only what reads: the ledger is written by hand)."""
+        (self.folder / f"{id}.toml").write_text(text)
+        self.ledger.db.execute("UPDATE boards SET definition=? WHERE id=?", (text, id))
 
     def add_board(self, id, *states, name=""):
         """A board whose states are `states`, in order, free to enter from anywhere: the first is where its cards are born."""

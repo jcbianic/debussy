@@ -7,6 +7,7 @@ of the machine finishes the sign-in), `logout_fails`. The probe reports `quota` 
 counts itself in `probes`; `probe_fails` makes it fail."""
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -15,9 +16,16 @@ state_file, args = Path(sys.argv[1]), sys.argv[2:]
 state = json.loads(state_file.read_text())
 
 
+def write(content):
+    """The file replaced whole: a `status` that starts meanwhile reads the old state or the new, never a file being written."""
+    tmp = state_file.with_name(f"{state_file.name}.{os.getpid()}")
+    tmp.write_text(json.dumps(content))
+    os.replace(tmp, state_file)
+
+
 def save(account):
     state["account"] = account
-    state_file.write_text(json.dumps(state))
+    write(state)
 
 
 if args[:2] == ["auth", "status"]:
@@ -37,7 +45,7 @@ elif args[:2] == ["auth", "login"]:
         print("Error: network unreachable")
         sys.exit(1)
     print("Opening browser to sign in…")
-    print(f"If the browser didn't open, visit: https://claude.example/oauth/authorize?console={int('--console' in args)}&state=x")
+    print("If the browser didn't open, visit: https://claude.example/oauth/authorize?state=x")
     print("Paste code here if prompted > ", end="", flush=True)
     if state.get("by_itself"):
         time.sleep(0.1)
@@ -51,7 +59,7 @@ elif args[:2] == ["auth", "login"]:
     print("Login successful.")
 elif args[:1] == ["-p"]:
     state["probes"] = state.get("probes", 0) + 1
-    state_file.write_text(json.dumps(state))
+    write(state)
     if state.get("probe_fails"):
         print("Error: not logged in", file=sys.stderr)
         sys.exit(1)

@@ -1,0 +1,49 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { BoardDetail } from "../../utils/boards.ts";
+import Rail from "./Rail.vue";
+
+const session = (id: string, name: string, archived = false) =>
+  ({ id, name, status: "done", role: "", archived } as unknown as BoardDetail["sessions"][number]);
+const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"], problem = ""): BoardDetail => ({
+  board: {
+    id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: problem ? "" : "todo",
+    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: false }], columns: [], types: [],
+    master: { model: "", instructions: "" }, activity: { first: "awaits", late: 0 }, repository: "", product: false, problem, icon: "kanban", color: "",
+  },
+  definition: "", clone: { path: "", present: false, designated: false }, master, sessions,
+});
+
+test("its master and the other sessions it owns lead to their pages by their ids, and read by their names", async () => {
+  const master = session("m1", "master-flux");
+  const { find, findAll } = await mount(Rail, { detail: detail(master, [master, session("a1", "author-flux", true)]), busy: false, failure: "", message: "" });
+  assert.equal(find("[data-test=board-master] a")!.getAttribute("href"), "/sessions/m1");
+  assert.equal(find("[data-test=board-master] a")!.textContent, "master-flux");
+  const others = findAll("[data-test=board-sessions] li");
+  assert.deepEqual(others.map((li) => li.querySelector("a")!.getAttribute("href")), ["/sessions/a1"]); // the master is not listed twice
+  assert.match(others[0]!.textContent!, /author-flux[\s\S]*archivée/);
+  assert.match(find("[data-test=board-facts]")!.textContent!, /author-flux/); // who asked for it, by its name
+});
+
+test("without a master, the first message starts it", async () => {
+  const { find } = await mount(Rail, { detail: detail(null, []), busy: false, failure: "", message: "" });
+  assert.match(find(".board-none")!.textContent!, /premier message le démarre/);
+  assert.equal(find("[data-test=board-sessions]"), null);
+});
+
+test("a board's rail shows its states, and its master is told from it", async () => {
+  const { find, emitted } = await mount(Rail, { detail: detail(null, []), busy: false, failure: "", message: "Où en est-on ?" });
+  assert.match(find("[data-test=board-rules]")!.textContent!, /À faire\s*todo/);
+  assert.equal(find("[data-test=board-rules-unreadable]"), null);
+  assert.equal(find("[data-test=board-tell]")!.getAttribute("placeholder"), "Où en est le board ?");
+  find("[data-test=board-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.tell, [[]]);
+});
+
+test("a board whose definition no longer reads has no state to show, and its master is asked to help repair it", async () => {
+  const { find } = await mount(Rail, { detail: detail(null, [], "decisions : se déclare dans un type de carte"), busy: false, failure: "", message: "" });
+  assert.equal(find("[data-test=board-rules]"), null);
+  assert.equal(find("[data-test=board-rules-unreadable]")!.textContent, "Aucun : sa définition ne se lit plus.");
+  assert.equal(find("[data-test=board-tell]")!.getAttribute("placeholder"), "Aide-moi à réparer sa définition.");
+});

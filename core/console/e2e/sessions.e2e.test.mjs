@@ -22,7 +22,7 @@ const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--s
 
 const procs = [];
 let tmp, aside, instance, env, browser, page, errors, key, cookie;
-// The gateway answers only whoever presents the Director's key (ADR 0023): the tests that speak to it directly carry its cookie.
+// The gateway answers only whoever presents the Director's session (ADR 0027): the tests that speak to it directly carry its cookie.
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
 const json = { "content-type": "application/json" };
 
@@ -50,7 +50,7 @@ before(async () => {
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
-    '[board]\nname = "Auto-amélioration"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n');
+    '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -76,7 +76,8 @@ before(async () => {
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // A failed resource says its address, so that an error in the console is traced to the request that caused it.
+  page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url})` : m.text()));
 });
 
 after(async () => {
@@ -88,7 +89,20 @@ after(async () => {
 
 // The answer is also in the rail ("Résultat"): look for it in the thread.
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
-const row = (name) => page.locator("[data-test=session-row]", { hasText: name });
+/** Wait for the page of the session named `name`: its link follows its id, never its name (sessionPath), and it is read by its name. */
+async function atSession(name) {
+  let session;
+  for (let i = 0; i < 100 && !session; i++) {   // the session may be started a moment after the click that asks for it
+    session = (await (await gateway(`/sessions/${name}`)).json()).session;
+    if (!session) await new Promise((r) => setTimeout(r, 100));
+  }
+  await page.waitForURL(`**/sessions/${session.id}`);
+  return session.id;
+}
+// The row of the session named `name`: by its link, whole. Never by a substring of the row, which a sub-session's « sous-session de demo » would match too.
+/** Wait until the page is hydrated: what the server drew answers clicks only from then on. */
+const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+const row = (name) => page.locator("[data-test=session-row]").filter({ has: page.getByRole("link", { name, exact: true }) });
 // Choose a row: a click in its first cell's margin, away from its link and its fold.
 const choose = (r) => r.click({ position: { x: 4, y: 4 } });
 // A tab of a session's page, in its header: « Conversation » or « Arbre » (its count after it).
@@ -140,7 +154,7 @@ test("once the Director has set their login, the door asks it, and the key no mo
   await page.fill("[data-test=director-name]", "jc");
   await page.fill("[data-test=director-password]", "pas le bon");
   await page.click("[data-test=director-give]");
-  await page.locator("[role=alert]", { hasText: "WRONG_LOGIN" }).waitFor();   // after a pause
+  await page.locator("[role=alert]", { hasText: "identifiant ou mot de passe incorrect" }).waitFor();   // after a pause
   await page.fill("[data-test=director-password]", "un mot de passe");
   await page.click("[data-test=director-give]");
   await page.waitForURL(/\/sessions$/);
@@ -175,8 +189,10 @@ test("creating a session lands on its page and the answer comes", async () => {
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
   await page.fill("input[placeholder=facultatif]", "fil-1");
   await page.click("button:has-text('Démarrer')");
-  await page.waitForURL("**/sessions/demo");
+  await atSession("demo");
   await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("nav.crumbs").innerText(), /Sessions[\s\S]*demo/);   // reached by its id, shown by its name
+  assert.equal(await page.title(), "demo · Démo");
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
   assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
   const head = await page.locator("[data-test=meta]").innerText();
@@ -189,13 +205,13 @@ test("a session's page has two tabs in its header: the conversation, and the tre
   assert.equal(await tab("Conversation").getAttribute("aria-pressed"), "true");
   assert.equal(await tab("Arbre").innerText(), "Arbre");   // no count: the session is alone in its tree
   await tab("Arbre").click();
-  await page.waitForURL("**/sessions/demo?view=tree");
+  await page.waitForURL(/\/sessions\/[^/?]+\?view=tree$/);   // by its id
   await page.locator("[data-test=tree-empty]").waitFor();
   assert.equal(await page.locator("[data-test=chat]").count(), 0);
   await page.reload();   // the tab lives in the URL
   await page.locator("[data-test=tree-empty]").waitFor();
   await tab("Conversation").click();
-  await page.waitForURL("**/sessions/demo");
+  await page.waitForURL(/\/sessions\/[^/?]+$/);
   await said("Réponse à : bonjour la session").waitFor();
 });
 
@@ -277,36 +293,38 @@ test("the rail filters the table by a status, and the headers sort it", async ()
 
 test("a message sent from the detail page is answered by a new run", async () => {
   await row("demo").locator("a").click();
-  await page.waitForURL("**/sessions/demo");
+  await atSession("demo");
   await page.fill("[data-test=message]", "deuxième message");
   await page.click("button:has-text('Envoyer')");
   await said("Réponse à : deuxième message").waitFor({ timeout: 20000 });
   assert.equal(await page.locator("[data-test=bubble]").count(), 6);   // each run: what was asked, what it answered (run 2: aide's end)
 });
 
-test("the tool calls of every run are folded in its answer, and unfold on a click", async () => {
+test("what every run did is folded beside the agent, and unfolds on a click: its words and its tools, in order", async () => {
   await page.goto(`${BASE}/sessions/demo`);
-  const all = page.locator("[data-test=tools]");
+  const all = page.locator("[data-test=work]");
   await all.first().waitFor();
-  assert.equal(await all.count(), 3);   // demo has three runs: each keeps its own tools, not only the latest
-  const tools = all.last();
-  assert.match(await tools.innerText(), /5 appels d'outils/);
-  assert.match(await tools.innerText(), /Read, Skill, Edit, Write, Bash/);   // the summary, while folded
-  assert.equal(await tools.locator("[data-test=tool]").count(), 0);
-  await tools.getByRole("button", { name: /5 appels d'outils/ }).click();
-  assert.equal(await tools.locator("[data-test=tool]").count(), 5);
-  await tools.locator("[data-test=tool]").first().getByRole("button").click();
-  await tools.getByText("/work/notes.md").last().waitFor();   // what the tool was given, in full
-  await tools.getByText("contenu de notes.md").waitFor();   // and what it answered
-  const bash = tools.locator("[data-test=tool]").last();
-  assert.match(await bash.innerText(), /échec/);   // a failed call says so
+  assert.equal(await all.count(), 3);   // demo has three runs: each keeps its own steps, not only the latest
+  const work = all.last();
+  assert.match(await work.textContent(), /1 remarque · 5 outils · 1 échec/);
+  assert.match(await work.textContent(), /Read, Skill, Edit, Write, Bash/);   // the summary, while folded
+  assert.equal(await work.locator("[data-test=tool]").count(), 0);
+  await work.getByRole("button", { name: /Travail/ }).click();
+  assert.equal(await work.locator("[data-test=tool]").count(), 5);
+  await work.getByText(/^Je lis : /).waitFor();   // what it said on the way, before its tools
+  await work.locator("[data-test=tool]").first().getByRole("button").click();
+  await work.getByText("/work/notes.md").last().waitFor();   // what the tool was given, in full
+  await work.getByText("contenu de notes.md").waitFor();   // and what it answered
+  const bash = work.locator("[data-test=tool]").last();
+  assert.match(await bash.textContent(), /échec/);   // a failed call says so
   await bash.getByRole("button").first().click();
-  await tools.getByText("boom").waitFor();
+  await work.getByText("boom").waitFor();
 });
 
 test("the thread opens on the latest message, and the run bar jumps between runs", async () => {
   await page.goto(`${BASE}/sessions/demo`);
   await page.locator("[data-test=runnav]").waitFor();
+  await hydrated();   // the bar is drawn by the server: a click before the page is hydrated does nothing
   const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] [aria-current] b")?.textContent === "run 3");   // the bottom is the last run
   assert.ok(await gap() < 40, "the latest message is at the bottom");
@@ -394,7 +412,7 @@ test("stopping interrupts the run and keeps the session; archiving takes it off 
 
 test("an archived session is woken by a message, and stays archived", async () => {
   await row("demo").locator("a").click();
-  await page.waitForURL("**/sessions/demo");
+  await atSession("demo");
   await page.fill("[data-test=message]", "réveille-toi");
   await page.click("button:has-text('Envoyer')");
   await said("Réponse à : réveille-toi").waitFor({ timeout: 20000 });
@@ -549,8 +567,9 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.locator("[data-test=model]").getByRole("button", { name: "Opus" }).click();
   await page.locator("[data-test=effort]").getByRole("button", { name: "Haut", exact: true }).click();
   await page.click("button:has-text('Démarrer')");
-  await page.waitForURL(/\/sessions\/session-[0-9a-f]+$/);
+  await page.waitForURL(/\/sessions\/[0-9a-f-]{36}$/);   // its page, by its id
   await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("nav.crumbs").innerText(), /session-[0-9a-f]+/);   // and the name the brick gave it
   assert.match(await page.locator("[data-test=env]").innerText(), /Opus 5\.5 · high/);   // asked opus: the model served and the effort are in the rail
 });
 
@@ -563,7 +582,7 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   await page.fill("[data-test=name]", "mere");
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
   await page.click("button:has-text('Démarrer')");
-  await page.waitForURL("**/sessions/mere");
+  await atSession("mere");
   await tab("Arbre").click();   // the tree is a tab of the page, from its header
   await page.locator("[data-test=tree]").waitFor({ timeout: 30000 });
   assert.equal(await tab("Arbre").innerText(), "Arbre · 2");
@@ -727,8 +746,8 @@ test("the state is changed from the rail, to a state of its board, and the journ
   await page.selectOption("[data-test=card-move]", "on-hold");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
-  assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à on-hold/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=card-journal] li").length === 3);   // its journal, read again once the card is
+  assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a passé la carte à En attente/);   // the newest first
 });
 
 test("the sessions a card owns are in its rail", async () => {
@@ -747,6 +766,13 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.goto(`${BASE}/boards/self`);
+  // The board's journal, in its rail: its cards' lines, each naming its card; a state keeps those written while a card was there.
+  const journal = page.locator("[data-test=page-rail] [data-test=card-journal]");
+  await journal.locator("[data-test=card-line-card]", { hasText: "n° 1 · Le tableau des cartes" }).first().waitFor();
+  await page.selectOption("[data-test=board-journal-state]", "on-hold");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=card-journal] li").length === 1);
+  assert.match(await journal.locator("li").first().innerText(), /director a passé la carte à En attente/);
+  await page.selectOption("[data-test=board-journal-state]", "");
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
   await page.click("button:has-text('Poser')");
@@ -763,7 +789,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a archivé la carte/);
+  assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a archivé la carte/);
   assert.equal(await page.locator("[data-test=card-archive]").count(), 0);
 });
 
@@ -779,7 +805,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.click("[data-test=card-unarchive]");
   await page.locator("[data-test=card-archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a désarchivé la carte/);
+  await page.waitForFunction(() => /director a désarchivé la carte/.test(document.querySelector("[data-test=card-journal] li")?.textContent ?? ""));   // the newest first
   await page.goto(`${BASE}/boards/self`);
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
 });
@@ -825,6 +851,12 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.locator("#rail nav a[data-test=nav-board-self]", { hasText: "Auto-amélioration" }).click();
   await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();
+  // its look, its file's: its icon on a tile of its colour, in its entry of the sidebar and beside its title
+  assert.equal(await page.locator("[data-test=nav-board-self-mark]").getAttribute("data-tint"), "teal");
+  await page.locator("[data-test=board-mark][data-tint=teal][data-size=l]").waitFor();
+  const tile = await page.locator("[data-test=board-mark]").evaluate((m) => [getComputedStyle(m).backgroundColor, m.querySelector(".mark__icon").getBoundingClientRect().width]);
+  assert.notEqual(tile[0], "rgba(0, 0, 0, 0)");   // a tint of the skin, not transparent
+  assert.ok(tile[1] > 0);   // its icon drawn
   await page.locator("[data-test=board-columns]").waitFor();
   await page.locator("[data-test=page-rail] [data-test=board-rules]", { hasText: "Brouillon" }).waitFor();   // its states and their rules, beside its cards
   await page.locator("[data-test=page-rail] [data-test=board-tell]").waitFor();   // its master, spoken to from here too
@@ -842,7 +874,7 @@ test("asking for a board starts its author session in the instance's repository,
   await page.getByText("Dépôt et clone").click();
   await page.fill("[data-test=new-board-repository]", "acme/flux");
   await page.click("button:has-text('Demander')");
-  await page.waitForURL("**/sessions/author-flux");
+  await atSession("author-flux");
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
   await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: the author writes it
   await page.goto(`${BASE}/instance/boards`);
@@ -958,7 +990,7 @@ test("the board's master is started by a first message from the rail of its conf
   await page.click("button:has-text('Dire au master')");
   await page.locator("[data-test=board-master] a", { hasText: "master-flux" }).waitFor();
   await page.locator("[data-test=board-master] a").click();
-  await page.waitForURL("**/sessions/master-flux");
+  await atSession("master-flux");
   await said("Où en est le flux ?").first().waitFor();
 });
 
@@ -999,8 +1031,11 @@ test("an unknown board says so, on its cards and on its configuration", async ()
 });
 
 test("an unknown card says so", async () => {
+  const before = errors.length;
   await page.goto(`${BASE}/cards/99`);
   await page.getByText("Carte introuvable : 99").waitFor();
+  await page.goto("about:blank");   // its page reads it again every 2 s, a 404 the browser logs each time, until it is left
+  errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
 });
 
 // ---- artifacts and decisions (ADR 0019): the orchestrator deposits, the Director decides from the card's page
@@ -1010,8 +1045,14 @@ name = "Livraison"
 [[types]]
 id = "work"
 [[types.artifacts]]
+id = "questions"
+label = "Questions"
+group = "Cadrage"
+form = "questionnaire"
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
+group = "Revue"
 [[types.decisions]]
 id = "validation"
 label = "Validation"
@@ -1050,14 +1091,23 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator("[data-test=card-orchestrator] a", { hasText: `card-${id}` }).waitFor();   // started with the card
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
+  // Its page opens on the type a decision awaits on, its demo: the version drawn, and at the page's foot the decision, since when.
+  assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
+  await page.locator("[data-test=card-versions] img").waitFor();
+  assert.ok(await page.locator("[data-test=card-versions] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  assert.match(await page.locator("[data-test=card-course]").innerText(), /En revue\s+1 passage/);
+  await page.locator("[data-test=card-decision-since]").waitFor();
+  // A line of a kind its type declares, written from the rail: its journal says it, with its label.
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
   await page.click("button:has-text('Écrire : Réponse')");
+  await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
-  await page.locator("[data-test=card-artifacts] img").waitFor();
-  assert.ok(await page.locator("[data-test=card-artifacts] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  await page.click("[data-test=card-tab-demo]");
   assert.ok(await page.locator("[data-test=card-option-validation-fix]").isDisabled());   // « Corriger » asks for a note
   await page.fill("[data-test=card-note-validation]", "Trop petit.");
   await page.click("[data-test=card-option-validation-fix]");
+  await page.locator("[data-test=card-version-1] summary", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
+  await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
   assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
   assert.match(await page.locator("[data-test=card-move] option", { hasText: "Livrée" }).innerText(), /il faut une décision verte « Validation »/);
@@ -1068,6 +1118,36 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.selectOption("[data-test=card-move]", "delivered");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
+  // A questionnaire: its tab, under its category, draws its questions; the Director answers one, and the answer is written.
+  const questions = join(tmp, "questions.toml");
+  writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
+  await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
+  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["CADRAGE", "REVUE", "LA CARTE"]);
+  await page.click("[data-test=card-tab-questions]");
+  await page.click("[data-test=card-answer-tri-a]");
+  await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
+});
+
+test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", async () => {
+  const r = await gateway(`/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte qui avance", board: "livraison" }),
+  });
+  const { id } = await r.json();
+  assert.equal(debussy("card", "progress", "--id", String(id), "Je", "lis", "la", "carte.").status, 0);
+  await page.goto(`${BASE}/boards/livraison`);
+  const tile = boardCard("Une carte qui avance");
+  await tile.locator("[data-test=board-card-message]", { hasText: "Je lis la carte." }).waitFor();   // its orchestrator's last word
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);
+  await tile.locator("[data-test=board-decide]").waitFor();   // the Director's turn, read on the next poll
+  assert.equal(await tile.getAttribute("data-activity"), "awaits");
+  assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /attend : Validation/);
+  await tile.locator("[data-test=board-decide]").click();
+  await page.waitForURL(`**/boards/livraison/cards/${id}`);
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
 // ---- the instance's session and the restart
@@ -1075,13 +1155,13 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
 test("the instance's sessions, one per subject, start from its page and are held on their own session page", async () => {
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=attention-act-start]");   // what waits offers to start one: its brief alone
-  await page.waitForURL(/\/sessions\/instance$/);
-  await said("Je lis : Tu es la session de l'instance « Démo »").waitFor();
+  const first = await atSession("instance");
+  await said("Réponse à : Tu es la session de l'instance « Démo »").waitFor({ timeout: 20000 });
   await page.goto(`${BASE}/instance`);
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
   await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second session
-  await page.waitForURL(/\/sessions\/(?!instance$)[^/]+$/);
+  await page.waitForURL((url) => /^\/sessions\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.endsWith(first));   // another session, by its id
   await said("Écris le README.").first().waitFor();
   await page.goto(`${BASE}/instance`);
   const rows = page.locator("[data-test=instance-session-row]");
@@ -1147,12 +1227,15 @@ test("an icon sent from the page and a definition changed are announced, and the
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
-test("the account, reached from the sidebar's foot, is shown, logged out, and logged in again with the code its page gives", async () => {
+test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
   await page.goto(`${BASE}/sessions`);
   await page.click("[data-test=account-link]");   // not an entry of the navigation: a link at the foot, beside the appearance
   await page.waitForURL(/\/account$/);
   assert.match(await page.locator("[data-test=account-verdict]").innerText(), /Connecté : jean@example\.org/);
   assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Max/);
+  assert.equal(await page.locator("[data-test=account-login]").count(), 0);   // logged in: no login offered; to change, log out
+  await page.click("[data-test=account-expect]");   // this instance expects this account (its ledger keeps it)
+  await page.locator("[data-test=account-expected]", { hasText: "attend ce compte" }).waitFor();
   // No logout while a session runs (its next turn would fail): wait for the sessions the tests above started to end.
   for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));
   await page.click("[data-test=account-logout]");
@@ -1164,6 +1247,12 @@ test("the account, reached from the sidebar's foot, is shown, logged out, and lo
   await page.click("[data-test=account-login-send]");
   await page.locator("[data-test=account-verdict]", { hasText: "marie@example.org" }).waitFor();
   assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
+  // Logged in to another account than the expected one: the page and the header's card warn of it, until this one is expected.
+  assert.match(await page.locator("[data-test=account-verdict]").innerText(), /attendu : jean@example\.org/);
+  await page.locator("[data-test=quota-card-other]").waitFor();
+  await page.click("[data-test=account-expect]");
+  await page.locator("[data-test=account-verdict]", { hasText: /^Connecté : marie@example\.org$/ }).waitFor();
+  await page.locator("[data-test=quota-card-other]").waitFor({ state: "detached" });
 });
 
 test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", async () => {

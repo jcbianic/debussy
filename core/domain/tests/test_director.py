@@ -1,4 +1,4 @@
-"""The Director's credentials in the runtime (ADR 0023): the key that signs a session, and the login that opens one once it is set."""
+"""The Director's credentials in the runtime (ADR 0027): the key that signs a session, and the login that opens one once it is set."""
 
 import pytest
 

@@ -6,7 +6,7 @@ demandeur est à part, le rôle existe. Ce qui reste : le titre, et l'expéditeu
 Le glossaire de `v5` écarte *parent* pour le propriétaire : dans le code et le glossaire, on dit *propriétaire* (*owner*) ; *mère*
 ne reste qu'une façon de parler, dans cette note.
 
-**Statut** : accepté (2026-11-08, le Directeur : « go pour le plan »). Le placement est l'ADR 0015 ; *sous-session*, *lien*, *titre*
+**Statut** : accepté (2026-11-08, le Directeur : « go pour le plan »). Le placement est l'ADR 0023 ; *sous-session*, *lien*, *titre*
 et *rôle* sont au glossaire. Le rendu console retenu est la **séquence** (variante C du prototype,
 https://claude.ai/artifact/MXcj2jSDvrH4zdWKCaGvHH), avec le panneau du lien **à côté** du diagramme, pas dessous.
 
@@ -250,7 +250,7 @@ Retenue après prototype (variante C) : une **ligne de vie par session**, le tem
 
 ## 7. Décisions (2026-11-08)
 
-1. **Module privé de Session, pas brique** : oui (« go pour le plan ») ; ADR 0015.
+1. **Module privé de Session, pas brique** : oui (« go pour le plan ») ; ADR 0023.
 2. **L'arbre suit le propriétaire** : la recommandation est prise par défaut (une session créée pour une carte est à la carte) ; à
    revoir avec la brique Carte.
 3. **Titre et rôle** : donnés à la création (`--title`, `--role`) ; le titre peut ensuite changer par le verbe `annotate` (accepté par le Directeur, 2026-11-08 : un sixième verbe, amendement de l'ADR 0013). Le rôle reste fixé à la création, comme le propriétaire.

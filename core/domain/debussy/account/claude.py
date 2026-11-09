@@ -3,7 +3,7 @@
     claude = Claude("claude")
     claude.status()                  Answer(code, out, err) of `claude auth status --json`
     claude.logout()                  Answer of `claude auth logout`
-    prompt = claude.login("console") `claude auth login` started, its sign-in address read (`prompt.url`), waiting for the code
+    prompt = claude.login()          `claude auth login` started, its sign-in address read (`prompt.url`), waiting for the code
     prompt.answer(code)              the code written on its input, which is then closed: Answer once it has ended
     prompt.ended()                   whether it has ended on its own (the browser on this machine finished the sign-in), and how
     prompt.cancel()                  it is stopped
@@ -20,7 +20,6 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy.account.model import Method
 from debussy.kernel.errors import not_found
 
 TIMEOUT = 30.0
@@ -54,8 +53,8 @@ class Claude:
     def logout(self) -> Answer:
         return self._run("auth", "logout")
 
-    def login(self, method: Method) -> Prompt:
-        argv = [self._claude, "auth", "login", *(["--console"] if method == "console" else [])]
+    def login(self) -> Prompt:
+        argv = [self._claude, "auth", "login"]
         try:
             proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         except OSError as e:

@@ -71,3 +71,18 @@ test("a component's CSS takes its colours from the skin's tokens, never written 
   assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { color: var(--sk-ink); background: color-mix(in oklab, var(--sk-ground) 92%, transparent); }\n"), []);
   assert.deepEqual(await styleRules("app/assets/css/theme/skins/any.css", 'html[data-skin="any"] { --sk-ink: #1b2236; }\n'), []);   // a skin is where colours are written
 });
+
+test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused", async () => {
+  for (const [script, template] of [
+    ["", '<NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`">x</NuxtLink>'],
+    ["", '<NuxtLink to="/sessions/demo">x</NuxtLink>'],
+    ['await navigateTo("/sessions/" + name);', "<AppPage />"],
+    ["await navigateTo(`/sessions/${name}`);", "<AppPage />"],
+  ]) {
+    const path = template === "<AppPage />" ? "layers/card/app/pages/cards/bad.vue" : "layers/card/app/components/card/Bad.vue";
+    assert.ok((await eslintRules(path, vue(script, template))).includes("debussy/session-link"), script || template);
+  }
+  assert.ok((await eslintRules("layers/instance/app/utils/bad.ts", "export const p = (n: string) => `/sessions/${n}`;\n")).includes("debussy/session-link"));
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("defineProps<{ s: { id: string } }>();", '<NuxtLink :to="sessionPath(s)">x</NuxtLink>')), []);
+  assert.deepEqual(await eslintRules("layers/session/app/utils/sessions.ts", "export const sessionPath = (s: { id: string }) => `/sessions/${encodeURIComponent(s.id)}`;\n"), []);
+});

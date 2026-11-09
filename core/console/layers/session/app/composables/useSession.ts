@@ -3,18 +3,19 @@
 // speaks to the gateway only through here.
 export function useSession(key: Ref<string>) {
   const api = useSessionsApi();
-  const asyncData = useAsyncData(() => `session-${key.value}`, () => api.detail(key.value), { watch: [key] });
-  const { data, refresh, error } = asyncData;
-  usePolling(refresh);
+  const detail = usePolledRead(() => `session-${key.value}`, () => api.detail(key.value), { watch: [key] });
+  const { data, refresh, error } = detail;
 
   const now = useNow();
   const draft = ref("");
-  const { busy, failure, run } = useAct();
+  const sending = useAct();
+  const stopping = useAct();
+  const archiving = useAct();
+  const annotating = useAct();
   const live = computed(() => !!data.value && isOngoing(data.value.session.status));
 
-  const traced = useAsyncData(() => `session-trace-${key.value}`, () => api.trace(key.value), { watch: [key] });
+  const traced = usePolledRead(() => `session-trace-${key.value}`, () => api.trace(key.value), { watch: [key], when: () => live.value });
   const trace = computed(() => traced.data.value ?? null);
-  usePolling(() => (live.value ? traced.refresh() : Promise.resolve()));
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any
   // more.
   const runs = computed(() => data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
@@ -22,15 +23,16 @@ export function useSession(key: Ref<string>) {
 
   const chat = computed(() => (data.value ? buildChat(data.value, trace.value) : null));
 
-  const send = () => run(async () => { await api.tell(key.value, draft.value); draft.value = ""; await refresh(); });
-  const stop = () => run(async () => { await api.stop(key.value, "arrêtée depuis la console"); await refresh(); });
-  const archive = () => run(async () => { await api.archive(key.value, "archivée depuis la console"); await navigateTo("/sessions"); });
+  // One act, one state: each has its own busy and failure, shown by the presenter of that act.
+  const send = () => sending.run(async () => { await api.tell(key.value, draft.value); draft.value = ""; await refresh(); });
+  const stop = () => stopping.run(async () => { await api.stop(key.value, "arrêtée depuis la console"); await refresh(); });
+  const archive = () => archiving.run(async () => { await api.archive(key.value, "archivée depuis la console"); await navigateTo("/sessions"); });
 
   /** Returns true when the title is changed (the page then reads the tree again, which shows it too). */
-  const annotate = (title: string) => run(async () => { await api.annotate(key.value, title); await refresh(); });
+  const annotate = (title: string) => annotating.run(async () => { await api.annotate(key.value, title); await refresh(); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([asyncData, traced]).then(() => undefined);
+  const ready = Promise.all([detail.ready, traced.ready]).then(() => undefined);
 
-  return { ready, data, trace, error, refresh, now, draft, failure, busy, live, chat, send, stop, archive, annotate };
+  return { ready, data, trace, error, refresh, now, draft, live, chat, sending, stopping, archiving, annotating, send, stop, archive, annotate };
 }

@@ -1,5 +1,5 @@
-"""model: the account, as `claude auth status --json` reports it, a login under way, its quota as Debussy last read it, and the
-quota's history (pure).
+"""model: the account, as `claude auth status --json` reports it, a login under way, the account the instance expects, its quota as
+Debussy last read it, and the quota's history (pure).
 
 Only what a person needs is kept: whether Claude Code is logged in, how (its method and provider), who (email, organization) and on
 which plan (its subscription). The organization's id, Claude Code's folders and its tokens never cross: nothing here reads them."""
@@ -15,15 +15,42 @@ from typing import Any, Literal
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.views import View
 
-type Method = Literal["claudeai", "console"]  # a Claude subscription (the default), or the Anthropic Console (billed by API usage)
-
 
 class Login(View):
     """A login under way: `claude auth login` waits for the code the page at `url` gives once the person has signed in there."""
 
     url: str
-    method: Method
     started_at: str
+
+
+class Expected(View):
+    """The account this instance expects Claude Code to be logged in to, and the one Claude Code was last seen logged in to: they
+    differ when it is logged in to another. A warning, never a gate: the sessions still run (ADR 0020, D9)."""
+
+    email: str = ""  # the expected account's email; "" none is expected
+    seen: str = ""  # the email Claude Code was last seen logged in to; "" logged out, or never asked
+    seen_at: str | None = None  # when Claude Code was last asked
+    differs: bool = False  # an account is expected, and Claude Code is logged in to another
+
+
+def expected_of(email: str, seen: str, seen_at: str | None) -> Expected:
+    """The expected account against the one seen; an email is compared without its case."""
+    return Expected(email=email, seen=seen, seen_at=seen_at, differs=bool(email and seen) and email.casefold() != seen.casefold())
+
+
+def email_of(said: str) -> str:
+    """The email of an account to expect, trimmed; "" expects none. INVALID when it is not an email."""
+    email = said.strip()
+    if email and (
+        len(email) > 200 or email.count("@") != 1 or any(c.isspace() for c in email) or email.startswith("@") or email.endswith("@")
+    ):
+        raise invalid("EMAIL", f"« {email[:60]} » n'est pas l'email d'un compte")
+    return email
+
+
+def look_due(e: Expected, now: str) -> bool:
+    """An account is expected and Claude Code was not asked who is logged in for STALE_S: ask it again (a process, about a second)."""
+    return bool(e.email) and (e.seen_at is None or seconds(e.seen_at, now) >= STALE_S)
 
 
 class Account(View):
@@ -37,6 +64,7 @@ class Account(View):
     plan: str = ""  # the subscription (`subscriptionType`: pro, max, team…)
     expires_at: str = ""  # when the login ends (`loginExpiresAt`), when it does
     login: Login | None = None  # a login under way, waiting for its code
+    expected: Expected = Expected()  # the account the instance expects, against this one
 
 
 def parse(code: int, out: str) -> Account:
@@ -68,16 +96,31 @@ def text(v: object, most: int) -> str:
 STALE_S = 30 * 60  # a reading older than this is stale: a person looking at it may have the probe read it again, once per STALE_S
 
 
+type Level = Literal["ok", "warn", "bad", "neutral"]  # `neutral`: not known (a window that started again, no window at all)
+
+LEVELS: tuple[Level, ...] = ("neutral", "ok", "warn", "bad")  # from the least to the worst
+WARN_AT, BAD_AT = 0.75, 0.9  # the share used from which a window is to watch, then bad
+
+
 class QuotaWindow(View):
     """A window of the account's rate limit: its kind (five_hour, seven_day…), the share used (0 to 1), when it starts again, Claude
     Code's word on it (allowed, allowed_warning, rejected). `reset`: it started again since it was read, so what it holds now is not
-    known."""
+    known. `level`: refused by Claude Code or at BAD_AT and over, bad; warned or at WARN_AT and over, warn; `neutral` when reset."""
 
     kind: str
     used: float
     resets_at: str
     status: str
     reset: bool = False
+    level: Level = "ok"
+
+
+def window_level(w: QuotaWindow) -> Level:
+    if w.reset:
+        return "neutral"
+    if w.status == "rejected" or w.used >= BAD_AT:
+        return "bad"
+    return "warn" if w.status == "allowed_warning" or w.used >= WARN_AT else "ok"
 
 
 class Reading(View):
@@ -94,19 +137,25 @@ class Quota(View):
     fresh (read less than STALE_S ago), and how the probe last went."""
 
     reading: Reading | None = None
+    level: Level = "neutral"  # the worst of the reading's windows (neutral: none)
     fresh: bool = False
     probed_at: str | None = None  # when the probe last tried
     problem: str = ""  # why it failed then; "" it read the quota
+    expected: Expected = Expected()  # the account the instance expects, against the one Claude Code was last seen logged in to
 
 
 def quota_of(readings: list[Reading | None], probed_at: str | None, problem: str, now: str) -> Quota:
-    """The newest of the readings, each window marked `reset` when its reset has passed since."""
+    """The newest of the readings, each window marked `reset` when its reset has passed since, and judged; the quota's level is its
+    worst window's."""
     newest = max((r for r in readings if r is not None), key=lambda r: r.seen_at, default=None)
+    level: Level = "neutral"
     if newest is not None:
         windows = [w.model_copy(update={"reset": bool(w.resets_at) and w.resets_at <= now}) for w in newest.windows]
+        windows = [w.model_copy(update={"level": window_level(w)}) for w in windows]
+        level = max((w.level for w in windows), key=LEVELS.index, default="neutral")
         newest = newest.model_copy(update={"windows": windows})
     fresh = newest is not None and seconds(newest.seen_at, now) < STALE_S
-    return Quota(reading=newest, fresh=fresh, probed_at=probed_at, problem=problem)
+    return Quota(reading=newest, level=level, fresh=fresh, probed_at=probed_at, problem=problem)
 
 
 def probe_due(q: Quota, now: str) -> bool:

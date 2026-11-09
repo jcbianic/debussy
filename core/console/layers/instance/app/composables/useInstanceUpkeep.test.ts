@@ -1,0 +1,79 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { gateway, mountComposable, nuxt, settle, start, stop, tick } from "../../../../test/composable.ts";
+import { useInstanceUpkeep } from "./useInstanceUpkeep.ts";
+
+beforeEach(start);
+afterEach(stop);
+
+const upkeep = (state: string, kind: string | null = null) => ({ phase: { state, kind }, sessions: [] });
+const open = () => mountComposable(() => useInstanceUpkeep());
+
+test("a restart asked is followed: asked, going, down while the gateway is silent, back once done", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  gateway.on("POST /api/instance/restart", { asked_at: "now" });
+  const { result, unmount } = await open();
+  assert.equal(result.transition.value, null);
+
+  gateway.on("GET /api/instance/upkeep", upkeep("asked", "restart"));
+  assert.equal(await result.restart(), true);
+  assert.deepEqual(result.transition.value, { kind: "restart", phase: "asked" });
+
+  gateway.on("GET /api/instance/upkeep", upkeep("going", "restart"));
+  await tick(2000);
+  assert.deepEqual(result.transition.value, { kind: "restart", phase: "going" });
+
+  gateway.on("GET /api/instance/upkeep", () => { throw gateway.failure(502, "passerelle arrêtée"); });
+  await tick(2000);
+  assert.deepEqual(result.transition.value, { kind: "restart", phase: "down" });
+
+  gateway.on("GET /api/instance/upkeep", upkeep("going", "restart"));
+  await tick(2000);
+  assert.deepEqual(result.transition.value, { kind: "restart", phase: "down" }, "going again does not take back what the console saw down");
+
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  await tick(2000);
+  assert.deepEqual(result.transition.value, { kind: "restart", phase: "back" });
+  assert.deepEqual(nuxt.refreshed, [["instance", "instance-update"]], "what runs is read again, once");
+  await tick(2000);
+  assert.equal(nuxt.refreshed.length, 1);
+
+  result.dismiss();
+  assert.equal(result.transition.value, null);
+  await unmount();
+});
+
+test("an update asked by another page is followed here too: the transition is shared", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  const { result, unmount } = await open();
+  gateway.on("GET /api/instance/upkeep", upkeep("going", "update"));
+  await tick(2000);
+  assert.deepEqual(result.transition.value, { kind: "update", phase: "going" });
+  assert.deepEqual(result.upkeep.value, upkeep("going", "update"));
+  await unmount();
+});
+
+test("a restart the gateway refuses says why under the restart alone", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  gateway.on("POST /api/instance/restart", () => { throw gateway.failure(409, "déjà en cours"); });
+  const { result, unmount } = await open();
+  assert.equal(await result.restart(), false);
+  assert.equal(result.restartFailure.value, "déjà en cours");
+  assert.equal(result.productFailure.value, "");
+  assert.equal(result.startFailure.value, "");
+  assert.equal(result.transition.value, null);
+  await unmount();
+});
+
+test("a session started opens its page, and the draft is cleared", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  gateway.on("POST /api/instance/sessions", { session: "s 7" });
+  const { result, unmount } = await open();
+  result.draft.value = "regarde le dépôt";
+  await result.start();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/instance/sessions")[0]!.body, { text: "regarde le dépôt" });
+  assert.equal(result.draft.value, "");
+  assert.deepEqual(nuxt.navigations, ["/sessions/s%207"]);
+  await unmount();
+});

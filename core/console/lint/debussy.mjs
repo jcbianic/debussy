@@ -3,7 +3,8 @@
 //   - the shell (app/) names no brick, except the layout, the front's composition root;
 //   - a layer (layers/<brick>/) imports nothing from another layer, the shell nothing from a layer;
 //   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
-//   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue.
+//   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
+//   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees.
 // The bricks are read from layers/: a new layer is covered without touching this file.
 import { readdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
@@ -82,4 +83,22 @@ const layerBoundary = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary } };
+/** Where the console builds a session's page: the only file allowed to write its path. */
+export const SESSION_PATH_HOME = "layers/session/app/utils/sessions.ts";
+
+const sessionLink = {
+  meta: { type: "problem", docs: { description: "a session's page is sessionPath(session): its link follows its id, never its name" }, schema: [],
+    messages: { path: "a session's page is `sessionPath(session)`: its link follows its id, never its name, which archiving frees (docs/GLOSSARY.md, « Party »)" } },
+  create(context) {
+    const check = (node, text) => { if (typeof text === "string" && text.startsWith("/sessions/")) context.report({ node, messageId: "path" }); };
+    const script = {
+      Literal: (node) => check(node, node.value),
+      TemplateLiteral: (node) => check(node, node.quasis[0]?.value.cooked),
+    };
+    const services = context.sourceCode.parserServices;
+    if (!services?.defineTemplateBodyVisitor) return script;
+    return services.defineTemplateBodyVisitor({ ...script, VLiteral: (node) => check(node, node.value) }, script);
+  },
+};
+
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "session-link": sessionLink } };

@@ -14,8 +14,8 @@ const tree = computed(() => isTree(state.value));
 
 const creation = useSessionCreation();
 async function create() {
-  const name = await creation.submit();
-  if (name) await navigateTo(`/sessions/${encodeURIComponent(name)}`);
+  const id = await creation.submit();
+  if (id) await navigateTo(sessionPath({ id }));
 }
 </script>
 

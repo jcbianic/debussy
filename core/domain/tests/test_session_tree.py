@@ -103,6 +103,18 @@ def test_a_reused_name_does_not_confuse_the_owner(world):
     assert world.sessions.tree("mother").root == second.session  # the name is the live one's
 
 
+def test_the_tree_counts_its_sessions_runs_cost_and_those_running(world):
+    family(world)
+    c = world.sessions.tree("lead").counts
+    assert (c.sessions, c.runs, c.running) == (4, 4, 4) and c.cost_usd == 0.0
+
+
+def test_a_tree_of_one_counts_itself(world):
+    say(world, "solo", "x", cwd="/w")
+    c = world.sessions.tree("solo").counts
+    assert (c.sessions, c.runs, c.running, c.cost_usd) == (1, 1, 1, 0.0)
+
+
 def test_an_archived_sub_session_stays_in_the_tree(world):
     lead = say(world, "lead", "go", cwd="/w")
     say(world, "kid", "brief", session_of(lead), cwd="/w")
@@ -175,8 +187,8 @@ def test_annotate_changes_the_title_only_and_logs_it(world):
     d = world.sessions.get("alpha")
     assert d.session.title == "après" and d.runs == runs_before and len(d.messages) == 1
     assert len(world.agent.launches) == 1  # nothing was woken
-    [e] = [e for e in world.store.events(v.id) if e.verb == "annotate"]
-    assert (e.detail, e.actor, e.outcome) == ("après", DIRECTOR, "ok")
+    [e] = [e for e in world.sessions.trail(v.id) if e.verb == "annotate"]
+    assert (e.detail, e.actor, e.outcome) == ("après", "director", "ok")
     assert world.sessions.annotate("alpha", "").title == ""  # empty clears it
     with pytest.raises(DomainError):
         world.sessions.annotate("ghost", "x")
@@ -213,7 +225,13 @@ def test_the_owner_and_the_session_itself_may_annotate_a_stranger_may_not(world)
             world.sessions.annotate("kid", "intrus", who)
         assert e.value.kind == Kind.REFUSED and e.value.code == "NOT_YOURS"
     assert world.sessions.get("kid").session.title == "par le Directeur"
-    assert [e.outcome for e in world.store.events(kid.session) if e.verb == "annotate"] == ["ok", "ok", "ok", "refused", "refused"]
+    assert [e.outcome for e in reversed(world.sessions.trail(kid.session)) if e.verb == "annotate"] == [
+        "ok",
+        "ok",
+        "ok",
+        "refused",
+        "refused",
+    ]
     with pytest.raises(DomainError):  # a child does not retitle her mother
         world.sessions.annotate("mother", "x", session_of(kid))
 
@@ -270,6 +288,7 @@ def test_the_brick_makes_the_links_one_per_sub_session_in_the_trees_order(world)
         (ended.id, None),
     ]
     assert (first.down, first.up, first.results) == (1, 2, 1)
+    assert [k.owner_name for k in t.links] == ["lead", "impl-a", "lead"]  # a party: its key, and its name for a person
     assert [s.link for s in t.sessions] == [None, 0, 1, 2]
     assert [(m.body, m.link) for m in t.messages] == [
         ("pilote", None),  # the Director: outside any link

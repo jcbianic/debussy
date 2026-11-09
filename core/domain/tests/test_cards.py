@@ -58,6 +58,19 @@ def test_a_card_may_be_created_in_a_state_the_core_does_not_interpret(world):
     assert [(e.kind, e.text, e.actor) for e in world.cards.get(str(c.id)).journal][1] == ("state", "draft", "id-0001")
 
 
+def test_a_session_that_creates_and_moves_a_card_is_keyed_by_its_id_and_read_by_its_name(world):
+    world.add_board("self", "draft", "shipped")
+    lead = Caller("session", world.sessions.tell(Tell(name="lead", text="x", start=Start())).session)
+    c = card(world, board="self", caller=lead)
+    assert (c.requester, c.requester_name) == (lead.ref, "lead")
+    assert world.cards.set_state(str(c.id), "shipped", lead).requester_name == "lead"
+    assert {(e.actor, e.actor_name) for e in world.cards.get(str(c.id)).journal} == {(lead.ref, "lead")}
+    assert [x.requester_name for x in world.cards.list().cards] == ["lead"]
+    assert world.cards.on_board("self").columns[1].lanes[0].cards[0].card.requester_name == "lead"
+    assert card(world, caller=Caller("session", "id-gone")).requester_name == "id-gone"  # no such session: shown as it is
+    assert card(world).requester_name == "director"
+
+
 def test_cards_are_numbered_in_order(world):
     assert [card(world, f"carte {i}").id for i in range(3)] == [1, 2, 3]
 
@@ -143,6 +156,16 @@ def test_the_state_becomes_any_word_and_the_journal_says_who_and_when(world):
     assert moved.state == "on-hold" and moved.updated_at > c.updated_at
     last = world.cards.get(str(c.id)).journal[-1]
     assert (last.kind, last.text, last.actor) == ("state", "on-hold", "id-0009")
+
+
+def test_a_card_keeps_when_it_entered_its_state_and_archiving_does_not_move_it(world):
+    world.add_board("self", "draft", "shipped")
+    c = card(world, board="self")
+    assert c.state_at == c.created_at and card(world).state_at == ""  # on no board, no state: no moment
+    moved = world.cards.set_state(str(c.id), "shipped")
+    assert moved.state_at == moved.updated_at and moved.state_at > c.state_at
+    assert world.cards.archive(str(c.id)).state_at == moved.state_at
+    assert world.cards.unarchive(str(c.id)).state_at == moved.state_at
 
 
 def test_the_same_state_again_writes_nothing(world):
@@ -369,3 +392,14 @@ def test_the_migration_that_brings_archiving_keeps_every_card_and_archives_none(
     del old
     [c] = CardStore(open_ledger(path)).listed()
     assert (c.title, c.archived_at) == ("Ancienne", None)
+
+
+def test_the_migration_that_brings_state_at_reads_it_from_the_journal(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V5)])
+    for title in ("Avec", "Sans"):
+        old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES (?, 't0', 't0', 'director')", (title,))
+    for at, kind, text in (("t1", "state", "draft"), ("t2", "state", "doing"), ("t3", "archived", "")):
+        old.db.execute("INSERT INTO card_journal (card_id, at, actor_kind, kind, text) VALUES (1, ?, 'director', ?, ?)", (at, kind, text))
+    del old
+    assert {c.title: c.state_at for c in CardStore(open_ledger(path)).listed(archived=None)} == {"Avec": "t2", "Sans": ""}

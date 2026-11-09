@@ -1,0 +1,86 @@
+// Stand-ins for the Nuxt auto-imports a composable uses, and the fake gateway behind `$fetch`: what a composable's test (test/composable.ts)
+// runs against. Not Nuxt: only what the composables ask of it, kept as near its contract as a test needs. `reset()` between tests.
+import { reactive, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
+
+export interface Call { method: string; path: string; query?: Record<string, unknown>; body?: unknown }
+type Answer = unknown | ((call: Call) => unknown);
+
+/** The fake gateway: routes `"METHOD /path"` to an answer (a value, or a function of the call); a thrown error is a failed request. */
+export const gateway = {
+  routes: new Map<string, Answer>(),
+  calls: [] as Call[],
+  /** Answers `route` with `answer` from now on. */
+  on(route: string, answer: Answer) { this.routes.set(route, answer); },
+  /** A gateway error as `$fetch` throws it. */
+  failure(statusCode: number, detail: string) { return Object.assign(new Error(detail), { statusCode, data: { detail } }); },
+  /** The calls made to `route` (`"METHOD /path"`), oldest first. */
+  to(route: string) { return this.calls.filter((c) => `${c.method} ${c.path}` === route); },
+};
+
+async function fetcher(path: string, o: { method?: string; query?: Record<string, unknown>; body?: unknown } = {}) {
+  const call: Call = { method: o.method ?? "GET", path, query: o.query, body: o.body };
+  gateway.calls.push(call);
+  const route = `${call.method} ${path}`;
+  if (!gateway.routes.has(route)) throw gateway.failure(404, `no route ${route}`);
+  const answer = gateway.routes.get(route);
+  const out = typeof answer === "function" ? (answer as (c: Call) => unknown)(call) : answer;
+  await Promise.resolve();
+  return structuredClone(out);
+}
+/** ofetch's `create`: the same gateway, which calls `onResponseError` on a failed request before it throws, as ofetch does. */
+fetcher.create = (o: { onResponseError?: (ctx: { response: { status: number } }) => unknown }) =>
+  async (path: string, opts?: Parameters<typeof fetcher>[1]) => {
+    try { return await fetcher(path, opts); } catch (e) {
+      await o.onResponseError?.({ response: { status: (e as { statusCode: number }).statusCode } });
+      throw e;
+    }
+  };
+(globalThis as Record<string, unknown>).$fetch = fetcher;
+
+/** The route, where the composables sent the browser, and the data they keep. */
+export const nuxt = {
+  route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]> }),
+  navigations: [] as unknown[],
+  states: new Map<string, Ref<unknown>>(),
+  data: new Map<string, { data: Ref<unknown>; error: Ref<unknown> }>(),
+  refreshed: [] as string[][],
+};
+
+export function reset() {
+  gateway.routes.clear(); gateway.calls.length = 0;
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {} }); nuxt.navigations.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0;
+}
+
+export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
+export const useRoute = () => nuxt.route;
+export const useRouter = () => ({ replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
+export function useState<T>(key: string, init: () => T): Ref<T> {
+  if (!nuxt.states.has(key)) nuxt.states.set(key, ref(init()) as Ref<unknown>);
+  return nuxt.states.get(key) as Ref<T>;
+}
+/** Nuxt's `refreshNuxtData`: only records the keys asked for. */
+export const refreshNuxtData = async (keys: string[]) => { nuxt.refreshed.push(keys); };
+
+/** Nuxt's `useAsyncData`: a read under a key, its `data` and `error` shared by whoever reads that key, read again when `watch` or the
+ * key changes. It reads at once, as on the server; the result is thenable for the first read, and `refresh` never throws. */
+export function useAsyncData<T, D = undefined>(
+  key: MaybeRefOrGetter<string>, handler: () => Promise<T>,
+  o: { watch?: WatchSource[]; default?: () => D } = {},
+) {
+  const entry = () => {
+    const k = toValue(key);
+    if (!nuxt.data.has(k)) nuxt.data.set(k, { data: shallowRef(o.default?.()), error: shallowRef(undefined) });
+    return nuxt.data.get(k)!;
+  };
+  const data = shallowRef<T | D | undefined>(entry().data.value as T | D | undefined);
+  const error = shallowRef<unknown>(undefined);
+  const sync = () => { data.value = entry().data.value as T | D | undefined; error.value = entry().error.value; };
+  async function refresh() {
+    const own = entry();
+    try { own.data.value = await handler(); own.error.value = undefined; } catch (e) { own.error.value = e; }
+    sync();
+  }
+  const first = refresh();
+  watch([...(o.watch ?? []), () => toValue(key)], () => { void refresh(); });
+  return { data, error, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
+}

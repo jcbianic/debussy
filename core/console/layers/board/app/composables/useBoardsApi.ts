@@ -6,7 +6,7 @@ import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, Boar
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
-export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0023)
+export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   /** The boards, by id, and the files of the folder that are no boards (yet). */
   list: (q = "") => gateway<BoardListing>("/api/boards", { query: { q, limit: 200 } }),
   /** A board as the ledger keeps it, with its clone and its sessions: cheap, read again and again. */
@@ -28,6 +28,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A card put on the board: it is born in its first state. */
   addCard: (id: string, card: NewBoardCard) =>
     gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title: card.title.trim(), brief: card.brief.trim(), board: id, type: card.type } }),
+  /** A card relaunched: its orchestrator asked where it is, or started when it has none. */
+  relaunch: (card: number) => gateway<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
   move: (card: number, to: string) => gateway<Schemas["CardView"]>(`/api/cards/${card}/state`, { method: "POST", body: { to } }),
 });

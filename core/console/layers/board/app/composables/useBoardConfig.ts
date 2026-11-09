@@ -4,9 +4,8 @@
 // configuration page speaks to the gateway only through here.
 export function useBoardConfig(id: Ref<string>) {
   const api = useBoardsApi();
-  const detail = useAsyncData(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
+  const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
   const { data, error, refresh } = detail;
-  usePolling(refresh);
 
   const filed = useAsyncData(() => `board-file-${id.value}`, () => api.file(id.value), { watch: [id] });
   const file = computed(() => filed.data.value ?? null);
@@ -33,6 +32,6 @@ export function useBoardConfig(id: Ref<string>) {
   const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail, filed]).then(() => undefined);
+  const ready = Promise.all([detail.ready, filed]).then(() => undefined);
   return { ready, data, error, file, reread, draft, dirty, reset, message, editing, telling, save, tell, path, cloning, designate, clone };
 }

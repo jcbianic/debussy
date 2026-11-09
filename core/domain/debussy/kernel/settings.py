@@ -10,7 +10,7 @@ DEBUSSY_RUNTIME   the instance's state: the ledger (debussy.sqlite), the logs. D
                   without an instance, <home>/runtime, and installed without one, nothing: NOT_FOUND
 <runtime>/PAUSE   while this file exists, nothing new starts (a hard gate)
 <runtime>/director.key, director.login   the Director's credentials, which the gateway asks of whoever reaches it (`director`,
-                  `kernel.director`, ADR 0023)
+                  `kernel.director`, ADR 0027)
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ class Settings:
 
     @property
     def director(self) -> Credentials:
-        """The Director's key and login (ADR 0023): what the gateway asks of whoever reaches it."""
+        """The Director's key and login (ADR 0027): what the gateway asks of whoever reaches it."""
         return Credentials(self.runtime)
 
 

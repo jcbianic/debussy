@@ -7,6 +7,7 @@
 /* BaseNotice: a boxed message (error, information). */
 .notice { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .notice[data-tone="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
+.notice[data-tone="warn"] { border-color: var(--sk-warn); color: var(--sk-warn); }
 
 /* BaseEmpty: nothing to show. */
 .empty { padding: 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
@@ -25,6 +26,22 @@
 .pill[data-tone="bad"] { color: var(--sk-bad); }
 .pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
 .pill[data-outline][data-tone="active"] { color: var(--sk-accent); }   /* without its fill, the accent is the ink, not its contrast */
+
+/* BaseMark: an icon on a tile, of its tint (`data-tint`, a colour of the skin's palette: --sk-tint-<colour>, --sk-tint-on drawn on it)
+   or of the neutral without one; `data-size` s, as big as an icon in a line, or l, beside a page's title. */
+.mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; background: var(--sk-sunk); color: var(--sk-ink2); vertical-align: middle; }
+.mark__icon { width: 12px; height: 12px; }
+.mark[data-size="l"] { width: 32px; height: 32px; margin-right: 12px; border-radius: max(5px, var(--sk-radius)); vertical-align: -5px; }
+.mark[data-size="l"] .mark__icon { width: 19px; height: 19px; }
+.mark[data-tint] { color: var(--sk-tint-on); }
+.mark[data-tint="red"] { background: var(--sk-tint-red); }
+.mark[data-tint="orange"] { background: var(--sk-tint-orange); }
+.mark[data-tint="yellow"] { background: var(--sk-tint-yellow); }
+.mark[data-tint="green"] { background: var(--sk-tint-green); }
+.mark[data-tint="teal"] { background: var(--sk-tint-teal); }
+.mark[data-tint="blue"] { background: var(--sk-tint-blue); }
+.mark[data-tint="violet"] { background: var(--sk-tint-violet); }
+.mark[data-tint="pink"] { background: var(--sk-tint-pink); }
 
 /* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }
@@ -61,17 +78,43 @@
 .form-more > summary:hover { color: var(--sk-ink); }
 
 /* BaseBubble: a chat bubble; `data-side` in | out, `data-wait` not read yet, `data-tone` bad for a failure. */
-.bubble { max-width: min(720px, 94%); padding: 10px 14px; border-radius: calc(var(--sk-radius) * 2); white-space: pre-wrap; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 6px; }
-.bubble__head { font: 11px var(--sk-font-mono); opacity: .75; }
-.bubble[data-side="out"] { align-self: flex-end; background: var(--sk-accent); color: var(--sk-on-accent); border-bottom-right-radius: 4px; }
-.bubble[data-side="in"] { align-self: flex-start; background: var(--sk-raised); border: 1px solid var(--sk-line); border-bottom-left-radius: 4px; }
-.bubble[data-wait] { background: none; color: var(--sk-ink); border: 1px dashed var(--sk-accent); }
-.bubble[data-tone="bad"] { border-color: var(--sk-bad); }
+.bubble { max-width: min(720px, 94%); padding: 10px 14px; border-radius: calc(var(--sk-radius) * 2); overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 6px; }
+.bubble[data-side="out"] { align-self: flex-end; background: var(--sk-accent); color: var(--sk-on-accent); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.bubble[data-side="in"] { align-self: flex-start; max-width: min(80ch, 100%); padding: 12px 16px; background: var(--sk-raised); border: 1px solid var(--sk-line); border-top-left-radius: 4px; box-shadow: 0 1px 2px color-mix(in oklab, var(--sk-shadow) 20%, transparent); }
+.bubble[data-wait] { background: none; color: var(--sk-ink); border: 1.5px dashed var(--sk-accent); }
+.bubble[data-tone="bad"] { border-color: color-mix(in oklab, var(--sk-bad) 60%, var(--sk-line)); background: color-mix(in oklab, var(--sk-bad) 5%, var(--sk-raised)); }
 .bubble__typing { display: inline-flex; gap: 4px; }
 .bubble__typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); animation: bubble-blink 1.2s infinite; }
 .bubble__typing i:nth-child(2) { animation-delay: .2s; }
 .bubble__typing i:nth-child(3) { animation-delay: .4s; }
 @keyframes bubble-blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+
+/* BaseMarkdown: a markdown text drawn, at a reading size; its code on the sunk ground, a wide table scrolls on its own. */
+.md { color: var(--sk-ink); font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p { margin: 0 0 .75em; }
+.md h3, .md h4, .md h5, .md h6 { margin: 1.15em 0 .35em; font-size: 1em; font-weight: 600; line-height: 1.3; }
+.md h3 { font-size: 1.2em; }
+.md h4 { font-size: 1.08em; }
+.md ul, .md ol { margin: 0 0 .75em; padding-left: 1.4em; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md li { margin: .2em 0; padding-left: .15em; }
+.md li > ul, .md li > ol { margin: .2em 0 0; }
+.md li::marker { color: var(--sk-ink3); }
+.md code { padding: .1em .35em; border-radius: 5px; background: var(--sk-sunk); font-family: var(--sk-font-mono); font-size: .86em; }
+.md pre { margin: 0 0 .85em; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-sunk); white-space: pre; }
+.md pre code { padding: 0; background: none; font-size: 12.5px; line-height: 1.55; }
+.md blockquote { margin: 0 0 .75em; padding: 2px 0 2px 12px; border-left: 3px solid var(--sk-line2); color: var(--sk-ink2); }
+.md__table { margin: 0 0 .85em; overflow-x: auto; }
+.md table { border-collapse: collapse; font-size: .93em; }
+.md th, .md td { padding: 5px 16px 5px 0; border-bottom: 1px solid var(--sk-line); text-align: left; vertical-align: top; }
+.md th { color: var(--sk-ink2); font-size: .92em; font-weight: 600; }
+.md hr { margin: 1em 0; border: 0; border-top: 1px solid var(--sk-line); }
+.md a { color: var(--sk-accent); text-decoration: underline; text-underline-offset: 2px; }
+.md strong { font-weight: 600; }
+.md em { font-style: italic; }
 
 /* BaseDisclosure: a folded detail one unfolds; `data-dense` for a line in a list. */
 .disclosure__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }

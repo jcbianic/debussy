@@ -1,4 +1,4 @@
-"""director: the Director's login in the CLI, `debussy director` (ADR 0023, `kernel.director`): the name and the password the console's
+"""director: the Director's login in the CLI, `debussy director` (ADR 0027, `kernel.director`): the name and the password the console's
 door asks, once they are set, in place of the key `debussy start` prints. The password is typed on a terminal, never passed: a session,
 which has none, is refused (3).
 

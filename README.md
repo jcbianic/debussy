@@ -50,6 +50,31 @@ address changes. A second `start` is refused while one is up. If the gateway or 
 Their logs are in `runtime/logs/`. Options: `--dev` (the console with hot reload), `--build` (rebuild the console), `--no-console`
 (the gateway alone), `--init-only` (the ledger, then stop), `--gateway-port`, `--console-port`.
 
+### The console's door
+
+The gateway answers the Director alone (ADR 0027): the console asks who you are, and opens for a day; then it asks again, and takes
+you back to the page you were on. Run the commands below where you run `debussy start` (the instance's folder), on a terminal.
+
+- **The first time**, `debussy start` prints the console's link with the Director's key in it
+  (`the console asks the Director's key for a day: http://127.0.0.1:3150/login#…`): open it, and the console opens.
+- **Set your login**, a name and a password, which the console asks from then on in place of the key (your browser may remember
+  them). The password is asked twice, hidden; it is kept hashed. It takes effect at once, with no restart:
+
+```bash
+uv run debussy director password --name <your name>
+```
+
+- **Reset it**, when you forgot the password or want another one: run the same command again. It replaces the login without asking
+  the former one; the browsers already open stay open until their day ends.
+- **Go back to the key**, with no login: delete `<runtime>/director.login`. The key opens the door again, and the next `debussy start`
+  prints its link.
+- **Close every open console**, a browser you no longer trust for instance: delete `<runtime>/director.key` and restart Debussy
+  (`debussy stop`, then `debussy start`). A new key is made, and every session the former one signed is over.
+
+`<runtime>` is the instance's state, `~/.local/state/debussy/<id>/`: `debussy start` names it on its `ledger …/debussy.sqlite` line.
+The command is refused off a terminal (exit 3), so a session cannot set the password by mistake. The key and the login make it harder
+for an agent to speak to the gateway as you, never impossible: a session runs as your user, and can read the files above.
+
 ### For an instance
 
 `debussy start` runs for an instance, found by `DEBUSSY_INSTANCE` or a `debussy.toml` from the working folder up. Where there is

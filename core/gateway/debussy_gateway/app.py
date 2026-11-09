@@ -1,7 +1,7 @@
 """app: the gateway, assembled. It knows the bricks only by their routers; it holds no rule.
 
     GET  /health
-    /director       the Director's door: does a request present a session; opened by their login or key (director.py, ADR 0023)
+    /director       the Director's door: does a request present a session; opened by their login or key (director.py, ADR 0027)
     /instance…      which Debussy runs, for which instance, the newer versions published, its session and its restart (instance.py, ADR 0015)
     /sessions/…     the Session brick (session.py)
     /boards/…       the Board brick (board.py)
@@ -10,12 +10,12 @@
     GET  /limits    the most a person may type where the console asks it, each brick's (limits.py)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
-The director is the caller of every route, and whoever presents the Director's session alone reaches one: to anyone else,
-every route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one
-place, `STATUS`: not found 404, invalid 422, refused 409, with `detail` = "CODE: why". A background pass (`Debussy.sweep`, every
-`sweep_every` seconds) settles runs and delivers what waits, so the console needs no other tick. Another checks Debussy's published
-versions at start and then every `update_every` seconds (6 h), so the console knows at once when the instance lags (`GET
-/instance/update`)."""
+The director is the caller of every route, and whoever presents the Director's session alone reaches one: to anyone else, every
+route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
+`STATUS`: not found 404, invalid 422, refused 409, as `{"detail": why, "code": CODE}` (a `pydantic.ValidationError` a brick lets out
+is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every` seconds) settles runs and delivers what waits,
+so the console needs no other tick. Another checks Debussy's published versions at start and then every `update_every` seconds
+(6 h), so the console knows at once when the instance lags (`GET /instance/update`)."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ import logging
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 
+import pydantic
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
@@ -98,6 +99,11 @@ def create_app(
     @app.exception_handler(DomainError)
     async def refusal(_: Request, e: DomainError) -> JSONResponse:
         return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
+
+    @app.exception_handler(pydantic.ValidationError)
+    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:  # a request a brick built itself, refused there
+        why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
+        return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
 
     @app.get("/health")
     def health() -> dict[str, bool]:

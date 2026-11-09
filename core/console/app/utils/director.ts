@@ -1,4 +1,4 @@
-// The Director's key in the console (ADR 0023): where a link brings it, and where the console goes once it is given. The gateway
+// The Director's key in the console (ADR 0027): where a link brings it, and where the console goes once it is given. The gateway
 // decides who presents it; the console only carries it there. Tested by `pnpm test`.
 
 /** The key a link brings in its fragment (`/login#<key>`, which `debussy start` prints): a fragment never reaches a server. */

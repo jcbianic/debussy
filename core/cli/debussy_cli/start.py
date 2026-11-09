@@ -5,7 +5,7 @@
 
 `start` creates the ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
 and the console, waits until both answer, runs until Ctrl-C (or `debussy stop`), then stops them; if one dies, it stops the other
-and exits 1. It makes the Director's key the gateway asks for (ADR 0023) before starting it, and prints the console's door: its
+and exits 1. It makes the Director's key the gateway asks for (ADR 0027) before starting it, and prints the console's door: its
 link with the key while the Director has set no login (`debussy director password`), else the door alone. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
 terminal only, and never in Debussy's checkout; in a folder that holds files, the answer it assumes is no. It says first which
 Debussy runs, for which instance. --init-only stops after the ledger. A restart asked from the console or by the instance's session (`debussy
@@ -28,7 +28,7 @@ from typing import Annotated
 import typer
 
 from debussy.build import init_ledger
-from debussy.instance import failed, restart_file, settled, taken, update_file
+from debussy.instance import Cycle, entries, inside_checkout
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import debussy_version
@@ -80,16 +80,15 @@ def start(
         signal.signal(signal.SIGTERM, previous)
 
 
-def _update(s: stack.Site, st: stack.Stack, *, console: bool) -> bool:
-    """An update asked (`debussy update apply`, the console), done as far as it can be while Debussy runs: its checkout pulled, its
+def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, *, console: bool) -> bool:
+    """An update taken (`debussy update apply`, the console), done as far as it can be while Debussy runs: its checkout pulled, its
     packages synced, and, if the console's sources changed, the next console built beside the one that serves (blue-green). True:
     ready to stop, switch and run the new code (`wiring.reexec`), so the gateway and the console are down a second or so. A step that
     fails stops nothing: Debussy keeps running as it was, and says why."""
-    update_file(s.runtime).unlink(missing_ok=True)  # taken: the new code must not take it again
     if s.home is None:
         typer.echo("UPDATE: this Debussy is installed, not checked out; it keeps running as it was", err=True)
-        failed(s.runtime, "ce Debussy est installé, pas tiré d'un checkout")
-        settled(s.runtime, debussy_version())  # nothing restarts: it is over
+        cycle.fail("ce Debussy est installé, pas tiré d'un checkout")
+        cycle.settle(debussy_version())  # nothing restarts: it is over
         return False
     typer.echo("updating: Debussy's checkout pulled and synced, the console built aside while Debussy runs")
     try:
@@ -98,8 +97,8 @@ def _update(s: stack.Site, st: stack.Stack, *, console: bool) -> bool:
             st.run(stack.next_console_steps(s), logged=False)
     except stack.StartError as e:
         typer.echo(f"UPDATE: {e}; Debussy keeps running as it was", err=True)
-        failed(s.runtime, str(e))
-        settled(s.runtime, debussy_version())  # nothing restarts: it is over
+        cycle.fail(str(e))
+        cycle.settle(debussy_version())  # nothing restarts: it is over
         return False
     typer.echo("update ready: Debussy stops a moment and runs again on the new code")
     return True
@@ -113,7 +112,7 @@ def _again(settings: Settings, s: stack.Site) -> Settings:
         again = Settings.from_env(env)
     except DomainError as e:
         typer.echo(f"RESTART: {e}; restarting with the former definition", err=True)
-        failed(s.runtime, str(e))
+        Cycle(s.runtime).fail(str(e))
         return settings
     ledger = init_ledger(again)
     typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
@@ -130,13 +129,13 @@ def _an_instance(settings: Settings) -> Settings:
             err=True,
         )
         raise typer.Exit(1)
-    if settings.home is not None and here.is_relative_to(settings.home.resolve()):
+    if inside_checkout(here, settings):
         typer.echo(
             "START: no instance here, and Debussy's checkout holds none: `debussy instance init --folder <a folder of its own>`, then start there",
             err=True,
         )
         raise typer.Exit(1)
-    n = instance.entries(here)
+    n = entries(here)
     ask = (
         f"No instance in {here}, which holds {n} entries already. Create one here anyway?"
         if n
@@ -165,8 +164,8 @@ def _serve(s: stack.Site, st: stack.Stack, director: Credentials, *, dev: bool, 
         typer.echo(f"START: {e}", err=True)
         raise typer.Exit(1) from None
     stack.mark_up(s)
-    restart_file(s.runtime).unlink(missing_ok=True)  # a restart asked is done once everything is up again (or was asked of a start gone)
-    settled(s.runtime, debussy_version())  # and how it went is kept, for the console
+    cycle = Cycle(s.runtime)
+    cycle.settle(debussy_version())  # what was taken is done once everything is up again; how it went is kept, for the console
     typer.echo(f"debussy is up: gateway {s.gateway_url}" + (f", console {s.console_url}" if console else "") + "  (Ctrl-C to stop)")
     if director.login():
         if console:
@@ -177,17 +176,15 @@ def _serve(s: stack.Site, st: stack.Stack, director: Credentials, *, dev: bool, 
         typer.echo(f"the gateway asks the Director's key: {s.runtime / 'director.key'}")
     try:
         while True:
-            died = st.wait(until=lambda: restart_file(s.runtime).is_file() or update_file(s.runtime).is_file())
-            if died != stack.RESTART or not update_file(s.runtime).is_file():
+            died = st.wait(until=lambda: cycle.phase().state == "asked")
+            if died != stack.RESTART or cycle.take() != "update":
                 break
-            taken(s.runtime, "update")  # before `_update` takes its file: asked when it says
-            if _update(s, st, console=console and not dev):  # nuxt dev serves the sources: nothing to build aside
+            if _update(s, st, cycle, console=console and not dev):  # nuxt dev serves the sources: nothing to build aside
                 return "update"  # the finally below stops everything first
     finally:
         st.down()
         stack.mark_down(s)
     if died == stack.RESTART:
-        taken(s.runtime, "restart")
         typer.echo("restarting: the instance's definition is read again")
         return "restart"
     if died:

@@ -4,8 +4,8 @@ import { mount } from "../../../../../test/mount.ts";
 import Quota from "./Quota.vue";
 
 const quota = {
-  reading: { seen_at: "2026-11-09T09:00:00Z", windows: [{ kind: "seven_day", used: 0.77, resets_at: "", status: "allowed_warning", reset: false }], source: "run", session_name: "alpha" },
-  fresh: true, probed_at: null, problem: "",
+  reading: { seen_at: "2026-11-09T09:00:00Z", windows: [{ kind: "seven_day", used: 0.77, resets_at: "", status: "allowed_warning", reset: false, level: "warn" }], source: "run", session_name: "alpha" },
+  level: "warn", fresh: true, probed_at: null, problem: "",
 };
 
 test("a gauge per window, who read it, and a measure asked", async () => {
@@ -17,7 +17,7 @@ test("a gauge per window, who read it, and a measure asked", async () => {
 });
 
 test("never read, a failed probe, and a failed measure are said", async () => {
-  const { find, findAll } = await mount(Quota, { quota: { reading: null, fresh: false, probed_at: "x", problem: "pas connecté" }, busy: false, failure: "erreur" });
+  const { find, findAll } = await mount(Quota, { quota: { reading: null, level: "neutral", fresh: false, probed_at: "x", problem: "pas connecté" }, busy: false, failure: "erreur" });
   assert.equal(find("[data-test^=quota-seven]"), null);
   assert.match(find("[data-test=quota-seen]")!.textContent!, /^jamais lu/);
   assert.deepEqual(findAll("[role=alert]").map((n) => n.textContent!.trim()), ["La sonde a échoué : pas connecté", "erreur"]);

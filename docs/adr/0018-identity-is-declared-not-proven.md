@@ -2,7 +2,7 @@
 
 **Statut** : accepté (2026-11-09, le Directeur ; proposé le 2026-11-08). Vient de la revue de la qualité du code de
 `v5`. Ne change aucun code : il dit ce que les droits d'aujourd'hui valent, et ce que les prochains devront dire d'eux-mêmes.
-Amendé par l'ADR 0023 : la passerelle demande désormais la clé du Directeur, un obstacle pour une session, pas une preuve.
+Amendé par l'ADR 0027 : la passerelle demande désormais la clé du Directeur, un obstacle pour une session, pas une preuve.
 
 Le glossaire dit déjà de l'**appelant** qu'il est « déclaré, jamais prouvé », et le journal d'une carte signe chaque ligne de « qui
 (déclaré, jamais prouvé) ». Mais Session a commencé à refuser selon l'appelant, et l'instance aussi : un lecteur peut croire que ces
@@ -85,6 +85,6 @@ de l'hôte du code (les jetons, les branches protégées).
 - Les droits d'aujourd'hui restent, avec leurs tests, et leurs refus restent dans la trace : une erreur d'agent se voit.
 - Le CLI et la passerelle ne changent pas : la passerelle locale sans authentification et le Directeur par défaut du CLI sont
   cohérents avec D1.
-  (Amendé par l'ADR 0023 : la passerelle demande la clé du Directeur, que son navigateur présente ; une session qui la lit
+  (Amendé par l'ADR 0027 : la passerelle demande la clé du Directeur, que son navigateur présente ; une session qui la lit
   passe, et D1 à D3 tiennent.)
 - Le glossaire (Directeur, Appelant), `kernel/caller.py` et `AGENTS.md` le disent là où on écrit un droit.

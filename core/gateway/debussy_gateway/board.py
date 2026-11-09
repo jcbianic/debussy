@@ -5,7 +5,7 @@ GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most
 POST   /boards                       {id, name?, brief?, repository?, clone?}  a board asked for (201): its author session starts in
                                      the instance's repository and writes its file; 404 NO_INSTANCE without an instance
 GET    /boards/{id}                  one board: its active definition, its clone, its master and the sessions it owns (no file:
-                                     the console polls it)
+                                     the console polls it); `problem` says why its active definition no longer reads
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
                                      folder: the console reads it when it shows it, not on every tick
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
@@ -14,14 +14,14 @@ PUT    /boards/{id}/clone            {path}  the path of its clone on this machi
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
 
 A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422
-for a state it does not declare)."""
+for a state it does not declare; 409 UNREADABLE while its definition no longer reads)."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from debussy.board import BoardDetail, BoardListing, BoardView, CloneView, Designate, FileView, NewBoard
 from debussy.build import Debussy
@@ -30,7 +30,7 @@ from debussy.session import Told
 
 
 class Text(BaseModel):
-    text: str = Field(min_length=1)
+    text: str
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:

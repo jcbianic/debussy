@@ -1,4 +1,4 @@
-"""director: the Director's credentials, in the instance's runtime, readable by their user alone (ADR 0023). The **key** signs the
+"""director: the Director's credentials, in the instance's runtime, readable by their user alone (ADR 0027). The **key** signs the
 sessions of the console (the gateway checks them), and opens one while no login is set (the link `debussy start` prints). The
 **login**, the Director's name and a password kept hashed, opens one once the Director has set it (`debussy director password`).
 Shared by the gateway, which checks them, and the CLI, which makes them; never a proof: a session runs as the same user (ADR 0018).
