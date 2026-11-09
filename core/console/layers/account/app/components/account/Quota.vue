@@ -14,6 +14,7 @@ defineEmits<{ measure: [] }>();
       <li v-for="w in quota.reading.windows" :key="w.kind" class="account-quota__window" :data-test="`quota-${w.kind}`">
         <BaseGauge :value="w.reset ? 0 : w.used" :tone="accountTone(w.level)" :label="quotaPct(w)" :caption="quotaLabel(w)" />
         <p class="account-quota__resets">{{ quotaResets(w) }}</p>
+        <p v-if="quotaPace(w)" class="account-quota__pace" :data-pace="w.pace" :data-test="`quota-pace-${w.kind}`">{{ quotaPace(w) }}</p>
       </li>
     </ul>
     <p class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota) : "Le quota ne se lit pas : la passerelle ne répond pas." }}</p>

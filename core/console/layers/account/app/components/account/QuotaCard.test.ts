@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import QuotaCard from "./QuotaCard.vue";
 
 const reading = (windows: object[]) => ({ seen_at: "2026-11-09T09:00:00Z", windows, source: "probe", session_name: "" });
-const win = (kind: string, used: number, status = "allowed") => ({ kind, used, resets_at: "", status, reset: false, level: status === "allowed_warning" ? "warn" : "ok" });
+const win = (kind: string, used: number, status = "allowed") => ({ kind, used, resets_at: "", status, reset: false, level: status === "allowed_warning" ? "warn" : "ok", target: null, pace: "unknown" });
 const NONE = { email: "", seen: "", seen_at: null, differs: false };
 const ACCOUNT = { logged_in: true, email: "jean@example.org", organization: "", plan: "max", provider: "", method: "", expires_at: "", expected: NONE, login: null };
 const base = { account: null, leaving: false, failure: "" };
@@ -41,6 +41,13 @@ test("another account than the expected one is said, with a reading or without",
 });
 
 const mounted = (extra: object = {}) => mount(QuotaCard, { ...base, quota: { reading: reading([win("five_hour", 0.2), win("seven_day", 0.77, "allowed_warning")]), level: "warn", fresh: true, probed_at: null, problem: "", expected: NONE }, ...extra });
+
+test("its popover marks each window's target on its bar and says the pace", async () => {
+  const w = { ...win("seven_day", 0.77, "allowed_warning"), target: 0.5, pace: "above" };
+  const { find, findAll } = await mounted({ account: ACCOUNT, quota: { reading: reading([win("five_hour", 0.2), w]), level: "warn", fresh: true, probed_at: null, problem: "", expected: NONE } });
+  assert.deepEqual(findAll(".quota-pop__target").map((l) => l.getAttribute("x1")), ["50"]);
+  assert.match(find("[data-test=quota-pop-seven_day] .quota-pop__detail")!.textContent!, /au-dessus de la cible \(cible 50 %\)/);
+});
 
 test("its popover gives the account, each window's bar and the way to the consumption", async () => {
   const { find, findAll } = await mounted({ account: ACCOUNT });

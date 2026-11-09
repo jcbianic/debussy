@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import Quota from "./Quota.vue";
 
 const quota = {
-  reading: { seen_at: "2026-11-09T09:00:00Z", windows: [{ kind: "seven_day", used: 0.77, resets_at: "", status: "allowed_warning", reset: false, level: "warn" }], source: "run", session_name: "alpha" },
+  reading: { seen_at: "2026-11-09T09:00:00Z", windows: [{ kind: "seven_day", used: 0.77, resets_at: "", status: "allowed_warning", reset: false, level: "warn", target: 0.5, pace: "above" }], source: "run", session_name: "alpha" },
   level: "warn", fresh: true, probed_at: null, problem: "",
 };
 
@@ -14,6 +14,11 @@ test("a gauge per window, who read it, and a measure asked", async () => {
   assert.match(find("[data-test=quota-seen]")!.textContent!, /par la session alpha$/);
   (find("[data-test=quota-measure]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.measure, [[]]);
+});
+
+test("a window says where it stands against its target", async () => {
+  const { find } = await mount(Quota, { quota, busy: false, failure: "" });
+  assert.equal(find("[data-test=quota-pace-seven_day]")!.textContent, "au-dessus de la cible (cible 50 %)");
 });
 
 test("never read, a failed probe, and a failed measure are said", async () => {
