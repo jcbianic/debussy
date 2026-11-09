@@ -93,8 +93,9 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions, Observabilité, then the instance; a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité", "Démo"]);
+  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it; the instance's link is at the foot
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité"]);
+  assert.equal(await page.locator("#rail .rail__foot [data-test=nav-instance] b").innerText(), "Démo");
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
@@ -575,7 +576,7 @@ test("the header says at once that a newer Debussy is published, and leads to th
 
 test("the instance's page says which instance runs, on which Debussy, and what waits for the Director", async () => {
   await page.goto(BASE);
-  await page.locator("#rail nav a", { hasText: "Démo" }).click();
+  await page.locator("#rail [data-test=nav-instance]").click();
   await page.waitForURL(/\/instance$/);
   const identity = await page.locator("[data-test=identity]").innerText();
   assert.match(identity, /instance 0\.3\.0[\s\S]*acme\/demo[\s\S]*Debussy/);
@@ -1024,11 +1025,11 @@ test("a definition changed is announced with its fields, and the restart from th
   await page.click("[data-test=attention-act-restart]");
   await page.locator("[data-test=transition]").waitFor();
   await page.locator("h1.page-title", { hasText: "Démo II" }).waitFor({ timeout: 90_000 });
-  await page.locator("#rail nav a", { hasText: "Démo II" }).waitFor();
+  await page.locator("#rail [data-test=nav-instance]", { hasText: "Démo II" }).waitFor();
   await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor();   // followed until back, and how it went
   assert.equal(await page.locator("[data-test=attention-changed]").count(), 0);
   assert.ok(await page.locator("h1.page-title [data-test=instance-icon]").isVisible());   // the icon, served from the instance's folder
-  assert.ok(await page.locator("#rail nav a .rail__img").isVisible());   // and in the sidebar
+  assert.ok(await page.locator("#rail [data-test=nav-instance] .rail__img").isVisible());   // and in the sidebar
   assert.match(await page.locator("[data-test=last-restart]").innerText(), /Redémarré/);
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
