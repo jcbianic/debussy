@@ -271,6 +271,28 @@ def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
     assert cards.set_state(str(c.id), "done").state == "done"
 
 
+class Asked(Boards):
+    """The Board brick, counting the times a card asks for a board's rules: each reads the board's active definition."""
+
+    def __init__(self, world):
+        super().__init__(world.store._ledger, world.sessions, None)
+        self.asked = 0
+
+    def rules(self, board):
+        self.asked += 1
+        return super().rules(board)
+
+
+def test_a_boards_cards_are_placed_on_its_definition_read_once_whatever_their_number(world):
+    world.add_board("self", "todo", "done")
+    for title in ("A", "B", "C"):
+        card(world, title, board="self")
+    boards = Asked(world)
+    cards = Cards(world.store._ledger, world.sessions, boards, media=world.media, clock=world.clock)
+    on = cards.on_board("self")
+    assert (on.total, on.columns[0].count, boards.asked) == (3, 3, 1)  # each card placed and given its moves: one read
+
+
 def test_a_state_is_a_word_and_a_card_must_exist(world):
     c = card(world)
     assert kind_of(lambda: world.cards.set_state(str(c.id), "")) == (Kind.INVALID, "STATE")

@@ -262,21 +262,17 @@ class Activity:
 
 
 @dataclass(frozen=True)
-class Definition:
-    """A board as its file declares it, checked whole. `columns` is always filled (a column per state when the file gives none), and
-    `types` (the implicit one when the file gives none)."""
+class Cycle:
+    """The life cycle of a board's cards (`Definition.cards`): its states, in order, the one a card is born in, those where it is done
+    (its end states, `State.end`), and its card types (what a card of each carries; the implicit one when none is declared). Its rules
+    judge a card on its facts: which state it may enter (`admit`, `moves`; a stray, at a state the board does not declare, may enter
+    any), the decisions it awaits and may be given (`awaited`, `allow`), the kinds of line its journal takes (`writable`,
+    `allow_write`)."""
 
-    name: str
+    name: str  # the board's name, which its refusals name
     states: tuple[State, ...]
     start: str
-    columns: tuple[Column, ...]
-    description: str = ""
-    master: Master = field(default_factory=Master)
-    repository: str = ""  # owner/name; empty: the instance's Product
     types: tuple[CardType, ...] = (IMPLICIT,)
-    icon: str = DEFAULT_ICON
-    color: str = ""  # empty: none
-    activity: Activity = field(default_factory=Activity)
 
     def state(self, id: str) -> State | None:
         return next((s for s in self.states if s.id == id), None)
@@ -286,8 +282,120 @@ class Definition:
         return self.types[0] if not id else next((t for t in self.types if t.id == id), None)
 
     def type_of(self, f: Facts) -> CardType:
-        """A card's type: its own, or the board's first when its board no longer declares it."""
+        """A card's type: its own, or the board's first when the board no longer declares it."""
         return self.type(f.type) or self.types[0]
+
+    def describe(self, c: Condition) -> str:
+        """A condition in words, for a person (and for the orchestrator): `un artefact « Le cadrage »`."""
+        match c:
+            case Deposited(type=a):
+                found = next((x for t in self.types if (x := t.artifact(a))), None)
+                return f"un artefact « {found.label if found else a} »"
+            case Decided(decision=x):
+                dx = next((y for t in self.types if (y := t.decision(x))), None)
+                return f"une décision verte « {dx.label if dx else x} »"
+
+    def admit(self, f: Facts, to: str) -> None:
+        """A card with these facts may enter `to`, or the refusal says why: `to` is not a state of the board, the card may not come
+        from where it is, or what it takes to enter does not hold."""
+        s = self.state(to)
+        if s is None:
+            raise invalid("STATE", f"le board « {self.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in self.states)}")
+        if why := self._whence(f.state, s):
+            raise refused("FROM", why)
+        t = self.type_of(f)
+        if missing := [self.describe(c) for c in s.when if not holds(t, c, f)]:
+            raise refused("CONDITION", f"pour entrer dans {to}, il faut {' et '.join(missing)}")
+
+    def _whence(self, state: str, s: State) -> str:
+        """Why a card at `state` may not come to `s` by its `from` (empty: it may). A stray (at a state the board does not declare, or
+        none) may enter any state of its board: `from` holds only for a card at one of its states."""
+        if s.sources is None or state in s.sources or self.state(state) is None:
+            return ""
+        return f"on n'entre dans {s.id} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {state}"
+
+    def moves(self, f: Facts) -> tuple[tuple[State, str], ...]:
+        """Each state of the board but the card's, with why the card may not enter it now (empty: it may): `admit`, asked of each."""
+        found: list[tuple[State, str]] = []
+        for s in self.states:
+            if s.id == f.state:
+                continue
+            try:
+                self.admit(f, s.id)
+            except DomainError as e:
+                found.append((s, e.why))
+            else:
+                found.append((s, ""))
+        return tuple(found)
+
+    def awaited(self, f: Facts) -> tuple[Decision, ...]:
+        """The decisions a card awaits: of its type, asked by a condition of a state it may come to (by `from`), the artifacts they are
+        on deposited, and none taken since their last deposit. In the order its type declares them."""
+        asked = {
+            c.decision for s in self.states if s.id != f.state and not self._whence(f.state, s) for c in s.when if isinstance(c, Decided)
+        }
+        found: list[Decision] = []
+        for x in self.type_of(f).decisions:
+            if x.id not in asked or any(a not in f.deposits for a in x.on):
+                continue
+            last = f.decisions.get(x.id)
+            if last is None or last[1] < max((f.deposits[a] for a in x.on), default=0):
+                found.append(x)
+        return tuple(found)
+
+    def allow(self, f: Facts, decision: str, option: str, note: str, director: bool) -> tuple[Decision, Option]:
+        """A decision the card may be given, or the refusal says why: its type declares it and the option, the note it asks for is
+        there, the artifacts it is on were deposited, and `by = "director"` is taken by the Director (`director`: the caller is)."""
+        t = self.type_of(f)
+        x = t.decision(decision)
+        if x is None:
+            known = ", ".join(y.id for y in t.decisions) or "aucune"
+            raise invalid("DECISION", f"le type « {t.label} » n'a pas de décision {decision!r} : {known}")
+        o = x.option(option)
+        if o is None:
+            raise invalid("OPTION", f"la décision « {x.label} » n'a pas d'option {option!r} : {', '.join(y.id for y in x.options)}")
+        if o.note and not note.strip():
+            raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour l'orchestrateur")
+        if x.by == DIRECTOR_ONLY and not director:
+            raise refused("DIRECTOR_ONLY", f"la décision « {x.label} » est prise par le Directeur seul")
+        if missing := [a for a in x.on if a not in f.deposits]:
+            labels = ", ".join(f"« {a.label} »" for a in t.artifacts if a.id in missing)
+            raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")
+        return x, o
+
+    def writable(self, f: Facts, author: str) -> tuple[JournalKind, ...]:
+        """The kinds of line a caller of this kind may write to the card's journal, in the order its type declares them."""
+        return tuple(k for k in self.type_of(f).journal if may_write(k, author))
+
+    def allow_write(self, f: Facts, kind: str, author: str) -> JournalKind:
+        """A kind of line the card's journal takes from this author, or the refusal says why: its type declares it (the core's own
+        kinds are its verbs'), and its `by` lets this author write it."""
+        t = self.type_of(f)
+        k = t.kind(kind)
+        if k is None:
+            known = ", ".join(x.id for x in t.journal) or "aucun"
+            raise invalid("KIND", f"le journal d'une carte « {t.label} » ne prend pas de ligne {kind!r} : {known}")
+        if not may_write(k, author):
+            who = "le Directeur" if k.by == DIRECTOR_ONLY else "une session"
+            raise refused("NOT_YOURS", f"une ligne « {k.label} » s'écrit par {who} seulement")
+        return k
+
+
+@dataclass(frozen=True)
+class Definition:
+    """A board as its file declares it, checked whole: the cycle of its cards (`cards`: its states, the one a card is born in, its end
+    states, its card types, the implicit one when the file gives none), its `columns`, always filled (a column per state when the file
+    gives none), and how it weighs its cards' `activity` (the board's, not a cycle's: ADR 0024, D14)."""
+
+    name: str
+    cards: Cycle
+    columns: tuple[Column, ...]
+    description: str = ""
+    master: Master = field(default_factory=Master)
+    repository: str = ""  # owner/name; empty: the instance's Product
+    icon: str = DEFAULT_ICON
+    color: str = ""  # empty: none
+    activity: Activity = field(default_factory=Activity)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
@@ -345,110 +453,9 @@ def holds(t: CardType, c: Condition, f: Facts) -> bool:
             return dx is None or green(dx, f)
 
 
-def describe(d: Definition, c: Condition) -> str:
-    """A condition in words, for a person (and for the orchestrator): `un artefact « Le cadrage »`."""
-    match c:
-        case Deposited(type=a):
-            found = next((x for t in d.types if (x := t.artifact(a))), None)
-            return f"un artefact « {found.label if found else a} »"
-        case Decided(decision=x):
-            dx = next((y for t in d.types if (y := t.decision(x))), None)
-            return f"une décision verte « {dx.label if dx else x} »"
-
-
-def admit(d: Definition, f: Facts, to: str) -> None:
-    """A card with these facts may enter `to`, or the refusal says why: `to` is not a state of the board, the card may not come from
-    where it is, or what it takes to enter does not hold."""
-    s = d.state(to)
-    if s is None:
-        raise invalid("STATE", f"le board « {d.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in d.states)}")
-    if why := _whence(d, f.state, s):
-        raise refused("FROM", why)
-    t = d.type_of(f)
-    if missing := [describe(d, c) for c in s.when if not holds(t, c, f)]:
-        raise refused("CONDITION", f"pour entrer dans {to}, il faut {' et '.join(missing)}")
-
-
-def _whence(d: Definition, state: str, s: State) -> str:
-    """Why a card at `state` may not come to `s` by its `from` (empty: it may). A stray (at a state the board does not declare, or
-    none) may enter any state of its board: `from` holds only for a card at one of its states."""
-    if s.sources is None or state in s.sources or d.state(state) is None:
-        return ""
-    return f"on n'entre dans {s.id} que depuis {', '.join(s.sources) or 'aucun état'}, pas depuis {state}"
-
-
-def moves(d: Definition, f: Facts) -> tuple[tuple[State, str], ...]:
-    """Each state of the board but the card's, with why the card may not enter it now (empty: it may): `admit`, asked of each."""
-    found: list[tuple[State, str]] = []
-    for s in d.states:
-        if s.id == f.state:
-            continue
-        try:
-            admit(d, f, s.id)
-        except DomainError as e:
-            found.append((s, e.why))
-        else:
-            found.append((s, ""))
-    return tuple(found)
-
-
-def awaited(d: Definition, f: Facts) -> tuple[Decision, ...]:
-    """The decisions a card awaits: of its type, asked by a condition of a state it may come to (by `from`), the artifacts they are on
-    deposited, and none taken since their last deposit. In the order its type declares them."""
-    asked = {c.decision for s in d.states if s.id != f.state and not _whence(d, f.state, s) for c in s.when if isinstance(c, Decided)}
-    found: list[Decision] = []
-    for x in d.type_of(f).decisions:
-        if x.id not in asked or any(a not in f.deposits for a in x.on):
-            continue
-        last = f.decisions.get(x.id)
-        if last is None or last[1] < max((f.deposits[a] for a in x.on), default=0):
-            found.append(x)
-    return tuple(found)
-
-
-def allow(d: Definition, f: Facts, decision: str, option: str, note: str, director: bool) -> tuple[Decision, Option]:
-    """A decision the card may be given, or the refusal says why: its type declares it and the option, the note it asks for is there,
-    the artifacts it is on were deposited, and `by = "director"` is taken by the Director (`director`: the caller is)."""
-    t = d.type_of(f)
-    x = t.decision(decision)
-    if x is None:
-        known = ", ".join(y.id for y in t.decisions) or "aucune"
-        raise invalid("DECISION", f"le type « {t.label} » n'a pas de décision {decision!r} : {known}")
-    o = x.option(option)
-    if o is None:
-        raise invalid("OPTION", f"la décision « {x.label} » n'a pas d'option {option!r} : {', '.join(y.id for y in x.options)}")
-    if o.note and not note.strip():
-        raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour l'orchestrateur")
-    if x.by == DIRECTOR_ONLY and not director:
-        raise refused("DIRECTOR_ONLY", f"la décision « {x.label} » est prise par le Directeur seul")
-    if missing := [a for a in x.on if a not in f.deposits]:
-        labels = ", ".join(f"« {a.label} »" for a in t.artifacts if a.id in missing)
-        raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")
-    return x, o
-
-
 def may_write(k: JournalKind, author: str) -> bool:
     """Whether a caller of this kind (director, session, engine) may write a line of `k`."""
     return not k.by or k.by == author
-
-
-def writable(d: Definition, f: Facts, author: str) -> tuple[JournalKind, ...]:
-    """The kinds of line a caller of this kind may write to the card's journal, in the order its type declares them."""
-    return tuple(k for k in d.type_of(f).journal if may_write(k, author))
-
-
-def allow_write(d: Definition, f: Facts, kind: str, author: str) -> JournalKind:
-    """A kind of line the card's journal takes from this author, or the refusal says why: its type declares it (the core's own kinds
-    are its verbs'), and its `by` lets this author write it."""
-    t = d.type_of(f)
-    k = t.kind(kind)
-    if k is None:
-        known = ", ".join(x.id for x in t.journal) or "aucun"
-        raise invalid("KIND", f"le journal d'une carte « {t.label} » ne prend pas de ligne {kind!r} : {known}")
-    if not may_write(k, author):
-        who = "le Directeur" if k.by == DIRECTOR_ONLY else "une session"
-        raise refused("NOT_YOURS", f"une ligne « {k.label} » s'écrit par {who} seulement")
-    return k
 
 
 def parse(text: str) -> Definition:
@@ -548,7 +555,8 @@ class _Reader:
         master = self.master(data.get("master", {}))
         start = marked[0] if marked else ids[0]
         activity = self.activity(data.get("activity", {}))
-        return Definition(name, states, start, columns, description, master, repository, types, icon, color, activity)
+        cards = Cycle(name, states, start, types)
+        return Definition(name, cards, columns, description, master, repository, icon, color, activity)
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
         self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator"})
@@ -789,21 +797,21 @@ def orchestration(id: str, d: Definition, t: CardType) -> str:
 
 
 def _described(id: str, d: Definition) -> list[str]:
-    """The board for a session: its states (whence, what it takes to enter), and its card types."""
+    """The board for a session: its cards' states (whence, what it takes to enter), and its card types."""
     lines = [f"## Le board « {d.name} » (`{id}`)"]
     if d.description:
         lines += [d.description]
     lines += ["", "Ses états, dans l'ordre :"]
-    for s in d.states:
-        line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.start else "")
+    for s in d.cards.states:
+        line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
         line += " (une carte y a fini)" if s.end else ""
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:
-            line += f" ; il faut {' et '.join(describe(d, c) for c in s.when)}"
+            line += f" ; il faut {' et '.join(d.cards.describe(c) for c in s.when)}"
         lines.append(line)
-    if d.types != (IMPLICIT,):
-        lines += ["", "Ses types de carte : " + ", ".join(f"`{x.id}` {x.label}" for x in d.types)]
+    if d.cards.types != (IMPLICIT,):
+        lines += ["", "Ses types de carte : " + ", ".join(f"`{x.id}` {x.label}" for x in d.cards.types)]
     return lines
 
 
