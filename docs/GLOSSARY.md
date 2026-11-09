@@ -226,8 +226,8 @@ _Avoid_: Ticket, task, issue, proposal
 **Journal**:
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
 card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, state,
-archived, unarchived, artifact, decision), written by its verbs, and those its card type declares (a phase, a question…), written
-through one verb, by the authors the type allows (ADR 0022).
+archived, unarchived, artifact, decision, progress), written by its verbs, and those its card type declares (a phase, a question…),
+written through one verb, by the authors the type allows (ADR 0022, 0023).
 _Avoid_: Log, history, card log
 
 **State**:
@@ -258,18 +258,41 @@ _Avoid_: Template, kind (a journal line's), category, label
 
 **Orchestrator**:
 The session a card owns (`card:<id>`, role `card-orchestrator`) to make it move forward: it delegates the work, deposits the
-artifacts, asks for the decisions and moves the card. Started when the card is created, if its card type declares one
-(`[types.orchestrator]`); each decision taken and each journal line written by another is told to it. French: *orchestrateur*.
+artifacts, asks for the decisions, says the card's progress and moves the card. Started when the card is created, if its card type
+declares one (`[types.orchestrator]`); each decision taken and each journal line written by another is told to it. French:
+*orchestrateur*.
 _Avoid_: Card session, worker, taskmaster
+
+**Progress**:
+A line of a card's journal, of a kind the core fixes, in which whoever works on it, its orchestrator first, says in a few words where
+the card is; the last one is what is shown of a card at work. French: *avancement*.
+_Avoid_: Status, phase, note (a decision's), comment
+
+**Activity**:
+What a card is doing now, in one word the core computes from its state, the decisions it awaits and the sessions it owns: *done*,
+*awaits* (the Director), *failed*, *running*, *queued*, *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+state. French: *activité*.
+_Avoid_: Status (a session's), state, stage, health
+
+**Late**:
+Said of a card that has awaited the Director longer than its board allows; a board that sets no threshold has no late card.
+French: *en retard*.
+_Avoid_: Overdue, stale
+
+**Relaunch**:
+Asking a card's orchestrator, in Debussy's words, where its card is: it wakes the orchestrator, or starts it when the card has none.
+French: *relancer*.
+_Avoid_: Retry, restart, nudge
 
 ### Boards
 
 **Board**:
 What gives a card's states their meaning, declared by the instance in a file of its repository (`boards/<id>.toml`), which the
 Director edits and which drives Debussy: the states, in order, the one a card is born in, whence a card may enter each, how they
-are grouped in **columns**, what it takes to enter each (its **conditions**), its **card types** (what its cards carry: artifacts,
-decisions, journal kinds, an orchestrator), its look (an icon and a colour, each among those Debussy knows, to tell it apart at a
-glance), and its **master**. A board has a **repository**, the one its
+are grouped in **columns**, what it takes to enter each (its **conditions**), which are **end states**, its **card types** (what its
+cards carry: artifacts, decisions, journal kinds, an orchestrator), how long a card may await the Director before it is **late** and
+which comes first between that wait and a failed orchestrator, its look (an icon and a colour, each among those Debussy knows, to tell
+it apart at a glance), and its **master**. A board has a **repository**, the one its
 cards move forward (the instance's **Product** unless its file names another), and a **clone** of it on the machine. A card sits on
 one board, fixed when it is created, and enters only a state its board admits. An instance is a collection
 of boards, and a board exists in an instance only. Creating one is asking a session (its **author**, role `board-author`) to write its
@@ -300,6 +323,11 @@ A state of its board a card may be moved to, with why the board refuses it now, 
 move by the very rule that judges the move itself (`admit`); the card carries its moves, and the console offers a refused one
 disabled, with its reason.
 _Avoid_: Target, transition
+
+**End state**:
+A state its board marks as the end of a card's work: a card there is done, whatever its sessions do. A board has none, one or
+several. French: *état de fin*.
+_Avoid_: Terminal, final
 
 **Stray**:
 A card at a state its board does not declare (or at none), after its board was edited. It may move to any state of its board,
