@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Le journal d'une carte, du plus ancien au plus récent : quand, qui, quoi. Il ne fait que s'allonger.
+// A card's journal, oldest first: when, who, what. It only grows.
 import type { EntryView } from "../../utils/cards";
 
 defineProps<{ journal: EntryView[] }>();

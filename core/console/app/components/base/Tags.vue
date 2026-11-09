@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Des étiquettes avec un compte : un nom, un nombre (d'usages, d'appels). Rien quand il n'y en a pas.
+// Labels with a count: a name, a number (of uses, of calls). Nothing when there are none.
 defineProps<{ tags: readonly { label: string; count: number; icon?: string }[] }>();
 </script>
 

@@ -1,5 +1,5 @@
-// Les colonnes d'un BaseTable : un identifiant (qui nomme aussi le slot `cell-<id>`), un en-tête, un alignement, une classe du thème, et
-// l'ordre que l'en-tête demande quand on le clique (`sort`), s'il trie.
+// A BaseTable's columns: an identifier (which also names the `cell-<id>` slot), a header, an alignment, a theme class, and the order the
+// header asks for when clicked (`sort`), if it sorts.
 export interface TableColumn { id: string; label: string; align?: "end"; class?: string; sort?: string }
-/** L'ordre d'un tableau : la clé d'une colonne, montant ou descendant. */
+/** A table's order: a column's key, ascending or descending. */
 export interface TableSort { key: string; asc: boolean }

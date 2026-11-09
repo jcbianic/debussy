@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Orchestrateur : les boards. Leur tableau (par id), une recherche dans l'id et le nom, de quoi en demander un (une session d'auteur écrit
-// son fichier : on va la voir travailler), ceux en création, et les fichiers du dossier des boards qui n'en sont pas (encore), avec la
-// raison. Elle seule parle aux composables de la brique ; les composants board/ montrent.
+// Orchestrator: the boards. Their table (by id), a search in the id and the name, a way to ask for one (an author session writes its file:
+// one goes to watch it work), those being created, and the files of the boards' folder that are no boards (yet), with the reason. It alone
+// speaks to the brick's composables; the board/ components show.
 definePageMeta({ crumbs: [{ label: "Boards" }] });
 useHead({ title: "Boards · Debussy" });
 

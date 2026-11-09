@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Le formulaire d'un nouveau board : son id (seul requis : il nomme son fichier, boards/<id>.toml), son nom, et ce qu'il doit faire, en
-// mots. Une session écrit son fichier dans le dépôt de l'instance à partir de là. Présentateur : la page tient le formulaire
-// (v-model:form) et l'envoie (useBoardCreation).
+// The form of a new board: its id (the only one required: it names its file, boards/<id>.toml), its name, and what it must do, in
+// words. A session writes its file in the instance's repository from there. Presenter: the page holds the form (v-model:form) and sends
+// it (useBoardCreation).
 import type { NewBoard } from "../../utils/boards";
 
 defineProps<{ busy: boolean; error: string; ready: boolean }>();

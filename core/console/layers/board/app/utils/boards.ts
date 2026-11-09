@@ -1,7 +1,7 @@
-// Le modèle de la brique Board côté console, sans Vue ni Nuxt : les formes de la passerelle (générées depuis son OpenAPI, voir
-// app/utils/gateway.gen.ts) et les règles d'affichage. Testé par `pnpm test`. La console ne décide rien : les cartes lui arrivent rangées
-// dans les colonnes du board, chacune avec ses déplacements (les autres états du board, et pourquoi le board en refuse), que la brique
-// calcule par la règle même qui juge le déplacement ; la console grise un déplacement refusé et dit pourquoi.
+// The Board brick's model in the console, without Vue or Nuxt: the gateway's shapes (generated from its OpenAPI, see
+// app/utils/gateway.gen.ts) and the display rules. Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the
+// board's columns, each with its moves (the board's other states, and why the board refuses some), which the brick computes by the very
+// rule that judges the move; the console greys out a refused move and says why.
 import type { Schemas } from "~/utils/gateway.gen";
 
 
@@ -11,41 +11,41 @@ export type BoardFile = Schemas["FileView"];
 export type BoardDetail = Schemas["BoardDetail"];
 export type BoardListing = Schemas["BoardListing"];
 export type BoardPending = Schemas["Pending"];
-/** Les cartes d'un board dans ses colonnes, chacune avec ses déplacements (calculés par la brique, GET /cards/board/{id}). */
+/** A board's cards in its columns, each with its moves (computed by the brick, GET /cards/board/{id}). */
 export type BoardCards = Schemas["CardsOnBoard"];
 export type BoardColumn = Schemas["CardColumn"];
 export type BoardPlaced = Schemas["PlacedCard"];
-/** Un déplacement offert à une carte : un autre état du board, et pourquoi le board le refuse maintenant (`refused` ; vide : admis). */
+/** A move offered to a card: another state of the board, and why the board refuses it now (`refused`; empty: admitted). */
 export type BoardMove = Schemas["MoveView"];
-/** Ce que la passerelle répond quand on demande un board (sa session d'auteur) ou qu'on parle à son master. */
+/** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
-/** Le formulaire d'un nouveau board ; la passerelle en reçoit un `Schemas["NewBoard"]` (POST /boards) : une session écrit son fichier. */
+/** The form of a new board; the gateway receives a `Schemas["NewBoard"]` of it (POST /boards): a session writes its file. */
 export interface NewBoard { id: string; name: string; brief: string }
 
 export const emptyNewBoard = (): NewBoard => ({ id: "", name: "", brief: "" });
 
-/** Un id suffit ; sa forme est une règle du board, que la passerelle juge (la console montre son refus). */
+/** An id is enough; its shape is a rule of the board, which the gateway judges (the console shows its refusal). */
 export const canCreateBoard = (f: NewBoard) => f.id.trim().length > 0;
 
-/** Ce que la passerelle reçoit : les champs taillés. */
+/** What the gateway receives: the fields trimmed. */
 export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({ id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim() });
 
-/** Pourquoi le board refuse que la carte entre dans `to` ; vide quand il l'admet, ou que c'est déjà son état. */
+/** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
 
-/** La carte a-t-elle au moins un déplacement que son board admet ? */
+/** Does the card have at least one move its board admits? */
 export const boardCanMove = (p: BoardPlaced): boolean => p.moves.some((m) => !m.refused);
 
-/** Un déplacement dans le menu « déplacer vers » : son libellé, marqué quand le board le refuse. */
+/** A move in the « déplacer vers » menu: its label, marked when the board refuses it. */
 export const boardMoveText = (m: BoardMove): string => (m.refused ? `${m.label} (refusé)` : m.label);
 
-/** D'où l'on entre dans un état, en mots. */
+/** Whence a state is entered, in words. */
 export function boardSources(s: BoardState): string {
   if (s.sources === null) return "depuis tout état";
   return s.sources.length ? `depuis ${s.sources.join(", ")}` : "depuis aucun état";
 }
 
-/** Le fichier du board à côté de sa définition active, en mots. */
+/** The board's file beside its active definition, in words. */
 export function boardFileText(f: BoardFile): string {
   switch (f.status) {
     case "same": return "à jour : la définition active est celle du fichier";
@@ -55,5 +55,5 @@ export function boardFileText(f: BoardFile): string {
   }
 }
 
-/** Le texte à éditer : celui du fichier quand il existe (le brouillon du Directeur), sinon la définition active. */
+/** The text to edit: the file's when it exists (the Director's draft), otherwise the active definition. */
 export const boardDraft = (d: BoardDetail): string => (d.file.status === "missing" ? d.definition : d.file.text);

@@ -113,7 +113,7 @@ class Cards:
         default the cards not archived, True the archived ones, None all). A page: `limit` cards (0: all) after `offset` skipped;
         `total` says how many match, whatever the page."""
         if limit < 0 or offset < 0:
-            raise invalid("PAGE", f"limit and offset are counts of cards: {limit}, {offset}")
+            raise invalid("PAGE", f"page invalide : limit et offset comptent des cartes, pas {limit}, {offset}")
         with self._lock:
             found = self._store.listed(board=board, state=state, query=query, archived=archived, limit=limit, offset=offset)
             total = self._store.counted(board=board, state=state, query=query, archived=archived)

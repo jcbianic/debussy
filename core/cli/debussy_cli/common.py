@@ -22,7 +22,7 @@ from debussy.kernel.errors import DomainError, Kind
 
 EXIT = {Kind.NOT_FOUND: 1, Kind.INVALID: 2, Kind.REFUSED: 3}
 
-Json = Annotated[bool, typer.Option("--json", help="As JSON.")]
+Json = Annotated[bool, typer.Option("--json", help="En JSON.")]
 
 
 def declared(env: Mapping[str, str] | None = None) -> str:
@@ -51,7 +51,7 @@ def guarded[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
             typer.echo(str(e), err=True)
             raise typer.Exit(EXIT[e.kind]) from None
         except pydantic.ValidationError as e:
-            typer.echo("".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}\n" for x in e.errors()), err=True, nl=False)
+            typer.echo("".join(f"{'.'.join(map(str, x['loc'])) or 'requête'}: {x['msg']}\n" for x in e.errors()), err=True, nl=False)
             raise typer.Exit(2) from None
 
     return wrapper

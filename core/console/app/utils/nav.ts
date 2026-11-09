@@ -1,17 +1,17 @@
-// La navigation de la coque, sans Vue ni Nuxt : l'entrée qu'une brique donne à la barre latérale, et les miettes qu'une page déclare
-// (`definePageMeta({ crumbs })`, résolues par le layout). Testé par `pnpm test`.
+// The shell's navigation, without Vue or Nuxt: the entry a brick gives the sidebar, and the crumbs a page declares
+// (`definePageMeta({ crumbs })`, resolved by the layout). Tested by `pnpm test`.
 
-/** L'entrée d'une brique dans la barre latérale. `match` : le début des chemins où elle est la page courante. */
+/** A brick's entry in the sidebar. `match`: the start of the paths where it is the current page. */
 export interface NavItem { id: string; to: string; label: string; icon: string; hint?: string; badge?: number; match: string }
 
-/** Une miette déclarée par une page : un libellé fixe, ou la valeur d'un paramètre de la route. */
+/** A crumb declared by a page: a fixed label, or the value of a route parameter. */
 export type CrumbSpec = { label: string; to?: string } | { param: string; to?: string };
-/** Une miette affichée. */
+/** A crumb as shown. */
 export interface Crumb { label: string; to?: string }
 
 type Params = Record<string, string | string[] | undefined>;
 
-/** Les miettes d'une page, les paramètres de la route remplacés par leur valeur. */
+/** A page's crumbs, the route's parameters replaced by their value. */
 export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: Params): Crumb[] {
   return (specs ?? []).map((s) => {
     const label = "label" in s ? s.label : [params[s.param] ?? ""].flat().join("/");
@@ -19,7 +19,7 @@ export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: P
   });
 }
 
-/** L'entrée est la page courante sur son chemin et en dessous (à la frontière d'un segment), pas sur un simple préfixe. */
+/** The entry is the current page on its path and below it (at a segment's boundary), not on a mere prefix. */
 export function isCurrent(item: Pick<NavItem, "match">, path: string): boolean {
   return path === item.match || path.startsWith(item.match.endsWith("/") ? item.match : `${item.match}/`);
 }

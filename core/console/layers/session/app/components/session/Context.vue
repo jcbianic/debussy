@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Le remplissage du contexte, bien visible : un anneau teinté par son niveau, ce qu'il contient, ce qu'il reste.
+// How full the context is, plainly: a ring tinted by its level, what it holds, what is left.
 import type { ContextView } from "../../utils/sessions";
 
 const props = defineProps<{ context: ContextView }>();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// La barre latérale de la V2 (marque, repli, navigation, et à son pied le slot `foot` : l'apparence). Présentateur : les entrées viennent
-// des briques par le layout, l'état de repli et de tiroir aussi, et `tag`, un mot posé sur la marque (une instance de dev : « dev ») ;
-// elle ne fait qu'émettre `toggle` (replier, déplier) et `close` (fermer le tiroir).
+// The V2 sidebar (brand, fold, navigation, and at its foot the `foot` slot: the appearance). Presenter: the entries come from the bricks
+// through the layout, the fold and drawer state too, and `tag`, a word set on the brand (a dev instance: « dev »); it only emits `toggle`
+// (fold, unfold) and `close` (close the drawer).
 defineProps<{ items: NavItem[]; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string }>();
 defineEmits<{ toggle: []; close: [] }>();
 </script>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Orchestrateur : un board. Ses cartes en colonnes (les poser, les déplacer), ou sa définition à éditer ; dans le rail, ses faits, ses
-// états et leurs règles, son master et ce qu'on lui dit. Elle seule lit et agit ; les composants présentent.
+// Orchestrator: a board. Its cards in columns (put them, move them), or its definition to edit; in the rail, its facts, its states and
+// their rules, its master and what is said to it. It alone reads and acts; the components present.
 definePageMeta({ crumbs: [{ label: "Boards", to: "/boards" }, { param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));

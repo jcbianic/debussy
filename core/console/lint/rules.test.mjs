@@ -1,5 +1,5 @@
-// Les règles d'architecture de la console mordent : chaque faute connue est signalée par ESLint ou stylelint, un fichier conforme ne
-// l'est pas. Les fichiers sont donnés en mémoire, sous un chemin qui dit où ils vivraient (la portée des règles en dépend).
+// The console's architecture rules bite: each known fault is reported by ESLint or stylelint, a compliant file is not. The files are
+// given in memory, under a path that says where they would live (the rules' scope depends on it).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
@@ -9,7 +9,7 @@ import { ROOT } from "./debussy.mjs";
 
 const eslint = new ESLint({ cwd: ROOT });
 
-/** Les règles qui se plaignent de `code` placé en `path`. */
+/** The rules that complain about `code` placed at `path`. */
 async function eslintRules(path, code) {
   const [r] = await eslint.lintText(code, { filePath: resolve(ROOT, path) });
   return r.messages.map((m) => m.ruleId ?? m.message);

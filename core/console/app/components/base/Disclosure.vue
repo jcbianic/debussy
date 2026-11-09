@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Un détail replié par défaut, qu'on déplie d'un clic : une ligne (un libellé, un indice qui se coupe) et son contenu dessous.
-// `dense` : la version d'une ligne dans une liste. Le libellé peut être un slot.
+// A detail folded by default, unfolded with a click: a line (a label, a hint that gets cut) and its content below. `dense`:
+// the version for a line in a list. The label can be a slot.
 defineProps<{ label?: string; hint?: string; dense?: boolean }>();
 const open = defineModel<boolean>("open", { default: false });
 </script>

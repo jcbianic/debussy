@@ -1,4 +1,4 @@
-// L'instance dans la console : une couche Nuxt, comme une brique, sans en être une (ADR 0015). Sa page est l'orchestrateur, ses
-// composants (components/instance/) des présentateurs, ses composables le relais de la passerelle (/instance), utils/instance.ts son
-// modèle pur. Aucun CSS ici : l'aspect vit dans app/assets/css/ de la coque.
+// The instance in the console: a Nuxt layer, like a brick, without being one (ADR 0015). Its page is the orchestrator, its
+// components (components/instance/) presenters, its composables the gateway's relay (/instance), utils/instance.ts its pure model.
+// No CSS here: the look lives in the shell's app/assets/css/.
 export default defineNuxtConfig({});

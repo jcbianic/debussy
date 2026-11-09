@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Une jauge en anneau : `value` de 0 à 1, teintée par le niveau (`tone`), une valeur au centre (`label`) et sa légende dessous (`caption`).
+// A ring gauge: `value` from 0 to 1, tinted by the level (`tone`), a value in the centre (`label`) and its caption below (`caption`).
 const props = defineProps<{ value: number; tone?: Tone; label: string; caption?: string }>();
 const R = 44;
 const C = 2 * Math.PI * R;

@@ -33,11 +33,11 @@ def slug(name: str) -> str:
 
 def init(folder: Path, name: str, product: str, *, debussy: str, upstream: str, checkout: Path | None = None) -> Created:
     if (folder / FILE).exists():
-        raise refused("EXISTS", f"{folder / FILE}: an instance is defined there already")
+        raise refused("EXISTS", f"{folder / FILE} : une instance y est déjà définie")
     if not (id_ := slug(name)):
-        raise invalid("BAD_INSTANCE", f"{name!r}: a name needs a letter or a digit")
+        raise invalid("BAD_INSTANCE", f"nom invalide {name!r} : il faut au moins une lettre ou un chiffre")
     if not PRODUCT.fullmatch(product):
-        raise invalid("BAD_INSTANCE", f"{product!r}: the Product is a repository, owner/name")
+        raise invalid("BAD_INSTANCE", f"Product invalide {product!r} : un dépôt, owner/name")
     q = json.dumps  # a TOML basic string
     folder.mkdir(parents=True, exist_ok=True)
     (folder / FILE).write_text(

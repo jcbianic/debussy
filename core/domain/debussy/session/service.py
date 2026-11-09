@@ -226,11 +226,11 @@ class Sessions:
         with self._lock:
             groups = d.STATUS_GROUPS
             if status and status not in d.SESSION_STATUSES and status not in groups:
-                raise invalid("STATUS", f"status: one of {'|'.join([*d.SESSION_STATUSES, *groups])}, not {status!r}")
+                raise invalid("STATUS", f"statut invalide {status!r} : {'|'.join([*d.SESSION_STATUSES, *groups])}")
             if limit < 0 or offset < 0:
-                raise invalid("PAGE", f"limit and offset are counts of sessions: {limit}, {offset}")
+                raise invalid("PAGE", f"page invalide : limit et offset comptent des sessions, pas {limit}, {offset}")
             if sort not in SORTS:
-                raise invalid("SORT", f"sort: one of {'|'.join(SORTS)}, not {sort!r}")
+                raise invalid("SORT", f"tri invalide {sort!r} : {'|'.join(SORTS)}")
             narrowed: dict[str, Any] = {
                 "status": "" if status in groups else status,
                 "statuses": groups.get(status, ()),

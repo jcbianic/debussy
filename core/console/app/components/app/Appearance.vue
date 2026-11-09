@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// L'apparence de la console, au pied de la barre latérale : le skin et le mode (Auto, Clair, Sombre), dans un panneau qu'ouvre un bouton.
-// Les listes et les valeurs viennent du layout (useSkin, useMode) ; la barre repliée, le bouton n'est plus qu'une icône.
+// The console's appearance, at the foot of the sidebar: the skin and the mode (Auto, Clair, Sombre), in a panel opened by a button. The
+// lists and the values come from the layout (useSkin, useMode); with the sidebar folded, the button is only an icon.
 defineProps<{ skins: readonly { id: SkinId; label: string; hint?: string }[]; modes: readonly { id: ModeId; label: string; hint?: string }[]; collapsed: boolean }>();
 const skin = defineModel<SkinId>("skin", { required: true });
 const mode = defineModel<ModeId>("mode", { required: true });

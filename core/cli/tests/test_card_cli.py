@@ -22,19 +22,19 @@ def card(world, monkeypatch, *args, env=None):
 def test_create_show_list_state_archive(world, monkeypatch):
     world.add_board("self", "cadrage", "en-revue")
     r = card(world, monkeypatch, "create", "--title", "Le tableau", "--brief", "Une page.", "--board", "self", "--state", "cadrage")
-    assert r.exit_code == 0 and r.output.strip() == "created 1 « Le tableau »"
+    assert r.exit_code == 0 and r.output.strip() == "créée 1 « Le tableau »"
     shown = card(world, monkeypatch, "show", "--id", "1").output
-    assert "board self  state cadrage  by director" in shown and "Une page." in shown and "created" in shown
-    assert "may move to en-revue" in shown
-    assert card(world, monkeypatch, "state", "--id", "1", "--to", "en-revue").output.strip() == "state 1 en-revue"
+    assert "board self  état cadrage  par director" in shown and "Une page." in shown and "created" in shown
+    assert "peut aller à en-revue" in shown
+    assert card(world, monkeypatch, "state", "--id", "1", "--to", "en-revue").output.strip() == "état 1 en-revue"
     listed = card(world, monkeypatch, "list").output
-    assert "en-revue" in listed and "Le tableau" in listed and "-- 1 of 1 card(s)" in listed
-    assert card(world, monkeypatch, "archive", "--id", "1", "--reason", "en double").output.strip() == "archived 1 « Le tableau »"
+    assert "en-revue" in listed and "Le tableau" in listed and "-- 1 sur 1 carte(s)" in listed
+    assert card(world, monkeypatch, "archive", "--id", "1", "--reason", "en double").output.strip() == "archivée 1 « Le tableau »"
     shown = card(world, monkeypatch, "show", "--id", "1").output
-    assert "archived 2026-" in shown and "archived en double" in shown  # when, then who and why in the journal
-    assert "-- 0 of 0 card(s)" in card(world, monkeypatch, "list").output
+    assert "archivée 2026-" in shown and "archived en double" in shown  # when, then who and why in the journal
+    assert "-- 0 sur 0 carte(s)" in card(world, monkeypatch, "list").output
     listed = card(world, monkeypatch, "list", "--all").output
-    assert "Le tableau  archived" in listed and "-- 1 of 1 card(s)" in listed
+    assert "Le tableau  archivée" in listed and "-- 1 sur 1 carte(s)" in listed
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "cadrage").exit_code == 3  # an archived card no longer moves
 
 
@@ -44,14 +44,14 @@ def test_list_narrows_and_pages(world, monkeypatch):
     for title, board in (("Un", "self"), ("Deux", "inklyne"), ("Trois", "self")):
         card(world, monkeypatch, "create", "--title", title, "--board", board)
     out = card(world, monkeypatch, "list", "--board", "self", "--limit", "1").output
-    assert "Trois" in out and "Un" not in out and "-- 1 of 2 card(s)" in out
+    assert "Trois" in out and "Un" not in out and "-- 1 sur 2 carte(s)" in out
     assert "Deux" in card(world, monkeypatch, "list", "-q", "deu").output
 
 
 def test_show_says_why_the_board_refuses_a_move(world, monkeypatch):
     world.define("flux", '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\n')
     card(world, monkeypatch, "create", "--title", "T", "--board", "flux")
-    assert "may not move to done: on n'entre dans done que depuis aucun état" in card(world, monkeypatch, "show", "--id", "1").output
+    assert "ne peut pas aller à done : on n'entre dans done que depuis aucun état" in card(world, monkeypatch, "show", "--id", "1").output
 
 
 def test_show_lists_the_sessions_a_card_owns(world, monkeypatch):

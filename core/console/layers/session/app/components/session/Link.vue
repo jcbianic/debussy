@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Le nom d'une session, qui mène à sa page ; « archivée » dessous si elle l'est.
+// A session's name, which leads to its page; « archivée » below if it is.
 import type { SessionView } from "../../utils/sessions";
 
 defineProps<{ session: SessionView }>();

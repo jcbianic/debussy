@@ -1,7 +1,7 @@
-// Les pages d'une liste, sans Vue ni Nuxt : où commence et finit la page, combien il y en a, quels numéros montrer. Commun à toutes les
-// briques (chacune pagine ses listes de la même façon). Testé par `pnpm test`.
+// The pages of a list, without Vue or Nuxt: where the page starts and ends, how many there are, which numbers to show. Shared by every
+// brick (each pages its lists the same way). Tested by `pnpm test`.
 
-/** La page `page` (bornée) d'une liste de `total` éléments, `size` par page : son décalage, ses bornes « de … à … » (1-based). */
+/** The page `page` (kept in range) of a list of `total` items, `size` per page: its offset, its bounds « from … to … » (1-based). */
 export function pageBounds(total: number, page: number, size: number) {
   const pages = Math.max(1, Math.ceil(total / size));
   const current = Math.min(Math.max(1, Math.trunc(page) || 1), pages);
@@ -9,7 +9,7 @@ export function pageBounds(total: number, page: number, size: number) {
   return { page: current, pages, offset, from: total ? offset + 1 : 0, to: Math.min(offset + size, total) };
 }
 
-/** Les numéros de page à montrer : la première, la dernière, la page courante et ses voisines ; un trou devient « … ». */
+/** The page numbers to show: the first, the last, the current page and its neighbours; a gap becomes « … ». */
 export function pageWindow(page: number, pages: number): (number | "…")[] {
   const out: (number | "…")[] = [];
   for (let p = 1; p <= pages; p++) {

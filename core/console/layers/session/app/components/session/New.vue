@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Le formulaire d'une nouvelle session : un premier message, un modèle et un effort (choix fermés). Le nom, le dossier de travail, le
-// rôle et le fil sont facultatifs et repliés : le plus souvent le Directeur n'en donne pas, et le nom est alors généré. Il est l'owner.
-// Présentateur : la page tient le formulaire (v-model:form) et l'envoie (useSessionCreation).
+// The form of a new session: a first message, a model and an effort (closed choices). The name, the working folder, the role and the
+// thread are optional and folded: most often the Director gives none, and the name is then generated. They are the owner. Presenter:
+// the page holds the form (v-model:form) and sends it (useSessionCreation).
 import type { NewSession } from "../../utils/sessions";
 
 defineProps<{ busy: boolean; error: string; ready: boolean }>();

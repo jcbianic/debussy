@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Le statut d'une session, et les messages qui l'attendent. Partout où l'on montre une session, on montre ça.
+// A session's status, and the messages that wait for it. Wherever a session is shown, this is shown.
 import type { SessionStatus } from "../../utils/sessions";
 
 defineProps<{ status: SessionStatus; pending?: number }>();

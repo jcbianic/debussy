@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Le titre d'une session (ce à quoi elle sert, en quelques mots) et de quoi le changer sur place. L'état d'édition est celui du seul
-// formulaire ; l'enregistrement est un événement, c'est la page qui l'envoie.
+// A session's title (what it is for, in a few words) and a way to change it in place. The editing state is the form's alone; saving
+// is an event, the page sends it.
 const props = defineProps<{ title: string; busy: boolean; failure: string }>();
 const emit = defineEmits<{ save: [title: string] }>();
 

@@ -1,4 +1,4 @@
-/* Le socle : polices, surfaces du navigateur, utilitaires de texte et d'accessibilité. Rien qui dépende d'un composant. */
+/* The groundwork: fonts, browser surfaces, text and accessibility utilities. Nothing that depends on a component. */
 @theme static {
   --font-sans: var(--sk-font-ui);
   --font-mono: var(--sk-font-mono);
@@ -17,13 +17,13 @@ body { font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antial
 .display { font-family: var(--sk-font-display); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-/* Tailles d'icône : les gabarits de la console, au lieu de classes utilitaires dans les gabarits Vue. */
+/* Icon sizes: the console's sizes, instead of utility classes in the Vue templates. */
 .icon-s { width: 14px; height: 14px; }
 .icon-m { width: 16px; height: 16px; }
 .icon-l { width: 18px; height: 18px; }
 .icon-xl { width: 20px; height: 20px; }
 
-/* Mouvement réduit : plus de boucles ni de déplacements, mais les changements d'état restent perceptibles (couleur, opacité). */
+/* Reduced motion: no more loops or movements, but state changes stay perceptible (colour, opacity). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-iteration-count: 1 !important; animation-duration: .01ms !important; scroll-behavior: auto !important;
@@ -31,5 +31,5 @@ body { font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antial
   }
 }
 
-/* Toasts : sous l'en-tête collé en haut (52 px) plutôt qu'à 16 px. !important : la classe top-4 de Nuxt UI passe sinon après tout décalage de variante. */
+/* Toasts: under the header stuck at the top (52 px) rather than at 16 px. !important: Nuxt UI's top-4 class otherwise comes after any variant offset. */
 [role="region"][aria-label^="Notifications"] > ol { top: 64px !important; }

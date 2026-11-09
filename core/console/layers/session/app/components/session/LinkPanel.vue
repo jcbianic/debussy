@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Le panneau d'un lien : tout ce que la paire s'est dit, mot pour mot. ◀ ▶ passent d'une paire à l'autre ; le message choisi est mis en
-// évidence et amené en vue. Sur un écran étroit le panneau est une feuille du bas : × la ferme (la page l'ouvre et l'écoute).
+// A link's panel: everything the pair said to each other, word for word. ◀ ▶ go from one pair to the next; the chosen message is
+// highlighted and brought into view. On a narrow screen the panel is a bottom sheet: × closes it (the page opens it and listens to it).
 import type { PairView } from "../../utils/sessionTree";
 
 const props = defineProps<{ view: PairView; item: string | null }>();

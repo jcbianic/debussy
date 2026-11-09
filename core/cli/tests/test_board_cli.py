@@ -36,7 +36,7 @@ def board(world, monkeypatch, *args):
 
 def test_create_starts_the_author_session_and_check_reads_a_file(world, monkeypatch, tmp_path):
     r = board(world, monkeypatch, "create", "--id", "flux", "--name", "Le flux", "--brief", "Deux états.")
-    assert r.exit_code == 0 and r.output.strip() == "creating flux: started author-flux run 1"
+    assert r.exit_code == 0 and r.output.strip() == "création de flux : started author-flux run 1"
     assert "Deux états." in world.sessions.get("author-flux").messages[0].body
     f = tmp_path / "brief.md"
     f.write_text("depuis un fichier")
@@ -45,7 +45,7 @@ def test_create_starts_the_author_session_and_check_reads_a_file(world, monkeypa
     assert board(world, monkeypatch, "create", "--id", "flux").exit_code == 3  # being created
     d = tmp_path / "flux.toml"
     d.write_text(FLOW)
-    assert board(world, monkeypatch, "check", "--file", str(d)).output.strip() == "ok « Flux »: todo → doing (born in todo)"
+    assert board(world, monkeypatch, "check", "--file", str(d)).output.strip() == "ok « Flux » : todo → doing (une carte naît à todo)"
     d.write_text("[board]\n")
     r = board(world, monkeypatch, "check", "--file", str(d))
     assert r.exit_code == 2 and "board.name" in r.output
@@ -55,17 +55,17 @@ def test_create_starts_the_author_session_and_check_reads_a_file(world, monkeypa
 def test_show_list_edit(world, monkeypatch, tmp_path):
     world.define("livraison", starter("Livraison"))
     shown = board(world, monkeypatch, "show", "--id", "livraison").output
-    assert "livraison  « Livraison »  by engine:sweep" in shown and "  * todo" in shown and "← doing" in shown
-    assert "file " in shown and ": same" in shown and "master: none yet" in shown
+    assert "livraison  « Livraison »  par engine:sweep" in shown and "  * todo" in shown and "← doing" in shown
+    assert "fichier " in shown and ": same" in shown and "master : pas encore" in shown
     assert board(world, monkeypatch, "show", "--id", "livraison", "--definition").output.startswith("# Un board de Debussy")
     f = tmp_path / "flux.toml"
     f.write_text(FLOW)
-    assert board(world, monkeypatch, "edit", "--id", "livraison", "--file", str(f)).output.strip() == "edited livraison « Flux »"
+    assert board(world, monkeypatch, "edit", "--id", "livraison", "--file", str(f)).output.strip() == "modifié livraison « Flux »"
     shown = board(world, monkeypatch, "show", "--id", "livraison").output
-    assert "Un flux court." in shown and "doing            doing  ← todo" in shown and "column all « Tout »: todo, doing" in shown
-    assert "artifacts: diff" in shown
+    assert "Un flux court." in shown and "doing            doing  ← todo" in shown and "colonne all « Tout » : todo, doing" in shown
+    assert "artefacts : diff" in shown
     listed = board(world, monkeypatch, "list").output
-    assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 1 of 1 board(s)" in listed
+    assert "livraison" in listed and "2 état(s)  Flux" in listed and "-- 1 sur 1 board(s)" in listed
     assert json.loads(board(world, monkeypatch, "list", "-q", "zzz", "--json").output)["total"] == 0
 
 
@@ -87,12 +87,12 @@ def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_one
     (world.folder / "flux.toml").write_text(FLOW)
     (world.folder / "casse.toml").write_text("[board]\n")
     out = board(world, monkeypatch, "list").output
-    assert "-- 0 of 0 board(s)" in out and "not a board:" in out and "casse.toml" in out
-    assert board(world, monkeypatch, "sync").output.strip() == "registered flux; adopted -"
-    assert board(world, monkeypatch, "sync").output.strip() == "registered -; adopted -"
+    assert "-- 0 sur 0 board(s)" in out and "pas un board :" in out and "casse.toml" in out
+    assert board(world, monkeypatch, "sync").output.strip() == "enregistrés flux ; adoptés -"
+    assert board(world, monkeypatch, "sync").output.strip() == "enregistrés - ; adoptés -"
     (world.folder / "flux.toml").write_text(FLOW + "\n# édité\n")
     assert "edited" not in (out := board(world, monkeypatch, "show", "--id", "flux").output) and ": changed" in out
-    assert board(world, monkeypatch, "sync").output.strip() == "registered -; adopted flux"
+    assert board(world, monkeypatch, "sync").output.strip() == "enregistrés - ; adoptés flux"
 
 
 def test_tell_starts_then_resumes_the_master(world, monkeypatch, tmp_path):

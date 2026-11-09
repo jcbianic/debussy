@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Un diff, ligne à ligne : l'ajout, le retrait, l'en-tête de bloc et le contexte ont chacun leur teinte (data-kind).
+// A diff, line by line: the addition, the removal, the hunk header and the context each have their tint (data-kind).
 defineProps<{ lines: readonly string[] }>();
 </script>
 

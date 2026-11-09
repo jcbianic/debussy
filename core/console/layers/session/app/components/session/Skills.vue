@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Les skills que la session a mobilisés, et dans quels runs.
+// The skills the session called on, and in which runs.
 import type { SkillView } from "../../utils/sessions";
 
 defineProps<{ skills: SkillView[] }>();

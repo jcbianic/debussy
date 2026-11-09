@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Sous le titre : de quoi reconnaître la session (ID, owner et qui l'a demandée s'il diffère, rôle, fil). Le reste (dossier, modèle, coût) est dans le rail.
+// Under the title: what identifies the session (ID, owner and who asked for it if different, role, thread). The rest (folder, model, cost) is in the rail.
 import type { SessionView } from "../../utils/sessions";
 
 defineProps<{ session: SessionView }>();

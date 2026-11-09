@@ -1,5 +1,5 @@
-// Demander un board depuis la console : le formulaire, la fenêtre ouverte ou non, l'envoi. Une session d'auteur écrit son fichier dans le
-// dépôt de l'instance ; rend le nom de cette session, ou null si la passerelle a refusé (l'erreur est dans `failure`).
+// Ask for a board from the console: the form, the dialog open or not, the sending. An author session writes its file in the instance's
+// repository; returns that session's name, or null if the gateway refused (the error is in `failure`).
 export function useBoardCreation() {
   const api = useBoardsApi();
   const form = ref(emptyNewBoard());

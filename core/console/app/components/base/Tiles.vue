@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Des chiffres clés en tuiles : une étiquette, une valeur ; `wide` prend toute la largeur.
+// Key figures as tiles: a label, a value; `wide` takes the whole width.
 defineProps<{ tiles: readonly { label: string; value: string | number; wide?: boolean }[] }>();
 </script>
 

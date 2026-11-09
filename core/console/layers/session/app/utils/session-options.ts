@@ -1,5 +1,5 @@
-// Les choix fermés de la création d'une session, et ce que la console en tire. Le modèle est un alias de Claude Code ; l'effort, son
-// `--effort`. La valeur vide est « le défaut » : la passerelle applique alors celui de l'instance (modèle) ou celui de Claude (effort).
+// The closed choices of a session's creation, and what the console draws from them. The model is a Claude Code alias; the effort, its
+// `--effort`. The empty value is « the default »: the gateway then applies the instance's (model) or Claude's (effort).
 import type { NewSession, NewSessionRequest } from "./sessions";
 
 export interface Choice { id: string; label: string; hint?: string }
@@ -21,20 +21,20 @@ export const EFFORTS: readonly Choice[] = [
   { id: "max", label: "Max" },
 ];
 
-/** Ce que la passerelle reçoit : les champs sont rognés ; un nom vide reste vide, le service le génère. */
+/** What the gateway receives: the fields are trimmed; an empty name stays empty, the service generates it. */
 export const toRequest = (f: NewSession): NewSessionRequest => ({
   name: f.name.trim(), text: f.text.trim(),
   start: { cwd: f.cwd.trim(), model: f.model, effort: f.effort, role: f.role.trim(), thread: f.thread.trim() },
 });
 
-/** Seul le premier message est obligatoire. */
+/** Only the first message is required. */
 export const canStart = (f: NewSession) => !!f.text.trim();
 
-/** « sonnet · high » : le modèle et, s'il a été choisi, l'effort. */
+/** « sonnet · high »: the model and, if it was chosen, the effort. */
 export const modelLabel = (s: { model: string; effort?: string }) => (s.effort ? `${s.model} · ${s.effort}` : s.model);
 
-/** « Sonnet 5.5 » pour « claude-sonnet-5-5 » (une date finale, « -20251001 », se tait) : un identifiant que Claude Code annonce, lu comme
- * on le dit. Ce qui n'a pas cette forme (un alias, un ancien nom) reste tel quel. */
+/** « Sonnet 5.5 » for « claude-sonnet-5-5 » (a final date, « -20251001 », is dropped): an identifier Claude Code announces, read as one
+ * says it. What does not have this shape (an alias, an old name) stays as it is. */
 export const modelName = (id: string) => {
   const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id);
   if (!m) return id;

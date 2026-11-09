@@ -1,4 +1,4 @@
-/* Pont vers Nuxt UI : les --ui-* se lisent sur les jetons du skin actif, quel qu'il soit. */
+/* Bridge to Nuxt UI: the --ui-* read the active skin's tokens, whichever it is. */
 html[data-skin] {
   --ui-radius: var(--sk-radius);
   --ui-bg: var(--sk-surface);

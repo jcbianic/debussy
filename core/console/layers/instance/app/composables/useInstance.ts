@@ -1,10 +1,10 @@
-// L'instance qui tourne (lue une fois, partagée sous la clé "instance" : la page et l'entrée de navigation la lisent toutes deux), et
-// ses mises à jour (useInstanceUpdate).
+// The instance that runs (read once, shared under the key "instance": the page and the navigation entry both read it), and its
+// updates (useInstanceUpdate).
 export function useInstance() {
   const api = useInstanceApi();
   const asyncData = useAsyncData("instance", () => api.about());
   const { data: about, error } = asyncData;
-  /** À attendre dans `<script setup>` pour que la première lecture soit faite côté serveur. */
+  /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
 
   return { ready, about, error, ...useInstanceUpdate() };

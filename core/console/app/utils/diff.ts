@@ -1,4 +1,4 @@
-// Un diff, sans Vue ni Nuxt : la nature d'une ligne, pour la teinter. Testé par `pnpm test`.
+// A diff, without Vue or Nuxt: the nature of a line, to tint it. Tested by `pnpm test`.
 
-/** Ajout, retrait, en-tête de bloc (« @@ ») ou contexte. */
+/** Addition, removal, hunk header (« @@ ») or context. */
 export const diffKind = (line: string) => (line.startsWith("@@") ? "hunk" : line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "ctx");

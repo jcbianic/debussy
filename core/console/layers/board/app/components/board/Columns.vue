@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// Le board en colonnes, telles que la brique les donne : chaque colonne porte ses états, chaque état ses cartes, chaque carte ses
-// déplacements, jugés par son board. Une carte se déplace en la glissant sur un autre état, ou par son menu « déplacer vers » ; un état que
-// le board lui refuse est grisé dans le menu, et ne la reçoit pas quand on la glisse : il dit pourquoi. Les cartes dont l'état n'est pas
-// du board sont à part.
+// The board in columns, as the brick gives them: each column carries its states, each state its cards, each card its moves, judged by its
+// board. A card is moved by dragging it onto another state, or through its « déplacer vers » menu; a state the board refuses it is greyed
+// out in the menu, and does not take it when it is dragged there: it says why. The cards whose state is not the board's are apart.
 import type { BoardColumn, BoardPlaced } from "../../utils/boards";
 
 defineProps<{ columns: BoardColumn[]; strays: BoardPlaced[]; busy: boolean }>();

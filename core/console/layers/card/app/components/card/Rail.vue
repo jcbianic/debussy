@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Le rail d'une carte : ses faits (board, état, qui l'a créée, quand), de quoi changer son état (sur un board, un de ses états, ceux qu'il
-// refuse grisés avec leur raison ; sans board, un mot), les sessions qu'elle possède (chacune mène à sa page), et l'archiver (en deux
-// temps ; elle est gardée avec son journal, mais son état ne change plus).
+// A card's rail: its facts (board, state, who created it, when), a way to change its state (on a board, one of its states, those it
+// refuses greyed out with their reason; without a board, a word), the sessions it owns (each leads to its page), and archiving it (in two
+// steps; it is kept with its journal, but its state no longer changes).
 import type { CardDetail } from "../../utils/cards";
 
 const props = defineProps<{ detail: CardDetail; busy: boolean; failure: string }>();

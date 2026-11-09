@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Un champ de recherche, nommé pour les lecteurs d'écran par `label`. Les attributs du composant vont au champ.
+// A search field, named for screen readers by `label`. The component's attributes go to the field.
 defineOptions({ inheritAttrs: false });
 defineProps<{ label: string; placeholder?: string }>();
 const query = defineModel<string>({ required: true });

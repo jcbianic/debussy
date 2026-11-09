@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Les sessions en tableau : statut, nom, fil, dossier · modèle, coût, départ · durée (l'ID entier est dans l'aperçu du rail). En arbre, une
-// sous-session est rangée sous sa session owner, décalée d'un cran (la pastille de statut avec le nom) ; une session qui a des sous-sessions se
-// déplie et se replie, et repliée elle dit combien. À plat (une recherche, un statut), une sous-session dit de qui sous son nom. Les en-têtes trient ; cliquer une ligne la
-// choisit (`selected`). La durée d'une session qui tourne court jusqu'à `now`.
+// The sessions as a table: status, name, thread, folder · model, cost, start · duration (the whole ID is in the rail's preview). As a tree, a sub-session sits under its
+// owner session, shifted one notch (the status pill with the name); a session that has sub-sessions unfolds and folds, and folded it says how many. Flat (a search, a
+// status), a sub-session says whose it is under its name. The headers sort; clicking a row chooses it (`selected`). The duration of a session that runs goes on until
+// `now`.
 import type { SessionRow, SortKey } from "../../utils/sessions";
 
 const props = defineProps<{ rows: SessionRow[]; now: number; sort: TableSort; tree: boolean; selected?: string }>();

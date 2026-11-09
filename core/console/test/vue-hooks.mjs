@@ -12,7 +12,7 @@ const url = (path) => pathToFileURL(resolve(ROOT, path)).href;
 
 function generated(file) {
   try { return readFileSync(resolve(NUXT, file), "utf8"); }
-  catch { throw new Error(`.nuxt/${file} manque : lancez pnpm install (nuxt prepare l'écrit)`); }
+  catch { throw new Error(`.nuxt/${file} is missing: run pnpm install (nuxt prepare writes it)`); }
 }
 
 let maps;

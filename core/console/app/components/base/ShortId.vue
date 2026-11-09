@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Un identifiant : abrégé à huit caractères, entier en infobulle (`full` l'affiche en entier).
+// An identifier: shortened to eight characters, whole in a tooltip (`full` shows it whole).
 defineProps<{ id: string; full?: boolean }>();
 </script>
 

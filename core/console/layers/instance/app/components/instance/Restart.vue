@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Redémarrer Debussy (la passerelle et la console), pour qu'il relise la définition de l'instance : en deux temps, et rien à faire
-// tant qu'un redémarrage est en cours. Les sessions qui tournent continuent.
+// Restart Debussy (the gateway and the console), for it to read the instance's definition again: in two steps, and nothing to do
+// while a restart is under way. The sessions that run go on.
 defineProps<{ busy: boolean; restarting: boolean }>();
 const emit = defineEmits<{ restart: [] }>();
 const confirming = ref(false);

@@ -1,19 +1,19 @@
-// Le modèle pur de l'instance dans la console : les formes que rend la passerelle (GET /instance, /instance/update, /instance/upkeep) et ce qu'on
-// en dit. Sans Vue ni Nuxt ; testé par `pnpm test`.
+// The instance's pure model in the console: the shapes the gateway returns (GET /instance, /instance/update, /instance/upkeep) and what is said
+// of them. Without Vue or Nuxt; tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 
-/** La définition d'une instance (son `debussy.toml`) ; `dev` : une instance de dev, qui fait tourner Debussy depuis son checkout. */
+/** An instance's definition (its `debussy.toml`); `dev`: a dev instance, which runs Debussy from its checkout. */
 export type Instance = Schemas["Instance"];
-/** Ce qui tourne : la version de Debussy, le checkout d'où il tourne (null : installé), et l'instance (null : Debussy tourne nu). */
+/** What runs: Debussy's version, the checkout it runs from (null: installed), and the instance (null: Debussy runs bare). */
 export type About = Schemas["About"];
-/** Les versions de Debussy au-dessus de celle qui tourne : ses tags publiés, ou (`by: "commit"`, une instance de dev) les commits de la
- * branche que suit son checkout. */
+/** The versions of Debussy above the one that runs: its published tags, or (`by: "commit"`, a dev instance) the commits of the branch
+ * its checkout follows. */
 export type UpdateCheck = Schemas["UpdateCheck"];
 
 export interface Fact { label: string; value: string; mono?: boolean }
 
-/** Les faits de ce qui tourne, dans l'ordre où on les lit. */
+/** The facts of what runs, in the order they are read. */
 export function aboutFacts(a: About): Fact[] {
   const debussy = [
     { label: "Debussy", value: a.debussy, mono: true },
@@ -31,13 +31,13 @@ export function aboutFacts(a: About): Fact[] {
   ];
 }
 
-/** Combien de versions (ou de commits, pour une instance de dev) Debussy a de retard, en mots. */
+/** How many versions (or commits, for a dev instance) Debussy is behind, in words. */
 export function updateLag(c: UpdateCheck): string {
   const n = c.behind.length;
   return `${n} ${c.by === "commit" ? "commit" : "version"}${n > 1 ? "s" : ""}`;
 }
 
-/** Ce que dit une vérification : à jour, en retard de N versions (ou commits), ou rien de publié encore. */
+/** What a check says: up to date, N versions (or commits) behind, or nothing published yet. */
 export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
   if (c.latest === null) return { tone: "neutral", text: "Aucune version de Debussy n'est encore publiée." };
   if (c.by === "commit") {
@@ -48,26 +48,26 @@ export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
   return { tone: "warn", text: `${updateLag(c)} en retard : ${c.behind.join(", ")}.` };
 }
 
-/** Ce que dit la pastille de l'en-tête quand Debussy est en retard ; null : rien à dire (à jour, rien de publié, pas encore vérifié). */
+/** What the header's pill says when Debussy is behind; null: nothing to say (up to date, nothing published, not checked yet). */
 export function updatePill(c: UpdateCheck | null | undefined): string | null {
   if (!c?.behind.length) return null;
   return c.by === "commit" ? `${updateLag(c)} à tirer` : `Debussy ${c.latest} disponible`;
 }
 
-/** Le mot posé sur la marque de la console : « dev » pour une instance de dev, rien sinon. */
+/** The word set on the console's brand: « dev » for a dev instance, nothing otherwise. */
 export const instanceTag = (a: About | null | undefined): string | undefined => (a?.instance?.dev ? "dev" : undefined);
 
-/** Le nom que la console montre : celui de l'instance, ou « Debussy » quand il tourne nu. */
+/** The name the console shows: the instance's, or « Debussy » when it runs bare. */
 export const displayName = (a: About | null | undefined): string => a?.instance?.name ?? "Debussy";
 
-/** La session de l'instance, telle que la passerelle la rend : ce que la page en montre. */
+/** The instance's session, as the gateway returns it: what the page shows of it. */
 export interface InstanceSession { id: string; name: string; status: string; title: string; pending: number }
-/** L'entretien de l'instance (GET /instance/upkeep) : sa session, sa définition telle que son fichier la dit maintenant, et le redémarrage. */
+/** The instance's upkeep (GET /instance/upkeep): its session, its definition as its file says it now, and the restart. */
 export interface Upkeep { session: InstanceSession | null; defined: Instance | null; problem: string; changed: boolean; restarting: boolean; updating: boolean }
-/** Ce que rend une parole à la session de l'instance (POST /instance/session). */
+/** What a word to the instance's session returns (POST /instance/session). */
 export interface InstanceTold { outcome: "started" | "resumed" | "queued" | "held"; session: string; name: string; why: string }
 
-/** Ce que la page dit de la définition : rien quand le fichier dit ce qui tourne, sinon ce qui se passe ou ce qu'il faut faire. */
+/** What the page says of the definition: nothing when the file says what runs, otherwise what is happening or what is to be done. */
 export function upkeepNotice(u: Upkeep | null | undefined): { tone: "bad" | "info"; text: string } | null {
   if (!u) return null;
   if (u.updating) return { tone: "info", text: "Mise à jour demandée : Debussy tire son dépôt, se resynchronise et repart sur le nouveau code ; la console revient dans une minute ou deux." };
@@ -77,5 +77,5 @@ export function upkeepNotice(u: Upkeep | null | undefined): { tone: "bad" | "inf
   return null;
 }
 
-/** Le chemin de la page d'une session, où se tient sa conversation. */
+/** The path of a session's page, where its conversation is. */
 export const instanceSessionPath = (name: string): string => `/sessions/${encodeURIComponent(name)}`;

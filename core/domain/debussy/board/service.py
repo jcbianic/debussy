@@ -169,7 +169,7 @@ class Boards:
         `offset` skipped; `total` says how many match. `pending`: the boards being created (their author session, until the pass
         registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
         if limit < 0 or offset < 0:
-            raise invalid("PAGE", f"limit and offset are counts of boards: {limit}, {offset}")
+            raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
         with self._lock:
             found, known, total = (
                 self._store.listed(query=query, limit=limit, offset=offset),
