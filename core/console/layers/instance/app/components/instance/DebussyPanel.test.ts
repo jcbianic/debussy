@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { UpdateCheck } from "../../utils/instance.ts";
+import DebussyPanel from "./DebussyPanel.vue";
+
+const NOW = Date.parse("2026-11-08T12:00:00Z");
+const behind: UpdateCheck = { by: "tag", running: "0.1.0", latest: "0.2.0", behind: ["0.2.0"], up_to_date: false, source: "/up", checked_at: "2026-11-08T10:00:00Z" };
+const props = (o: Record<string, unknown> = {}) => ({
+  update: behind, checking: false, checkError: "", last: null, now: NOW, updatable: true, applying: false, updating: false, applyError: "", ...o,
+});
+
+test("the track of versions, the verdict and when it was checked", async () => {
+  const { find, findAll } = await mount(DebussyPanel, props());
+  assert.deepEqual(findAll(".instance-track li").map((li) => [li.textContent, li.getAttribute("data-at")]), [["0.1.0", "running"], ["0.2.0", "behind"]]);
+  assert.equal(find("[data-test=verdict]")!.textContent, "1 version en retard : 0.2.0.");
+  assert.match(find(".instance-panel__hint")!.textContent!, /Vérifié il y a 2 h/);
+  assert.equal(find(".pill")!.textContent, "en retard");
+});
+
+test("how the last restart went", async () => {
+  const last = { kind: "update", asked_at: "2026-11-08T11:58:00Z", done_at: "2026-11-08T11:59:30Z", ok: false, why: "not a fast-forward", debussy: "0.1.0" };
+  const { find } = await mount(DebussyPanel, props({ last }));
+  assert.equal(find("[data-test=last-restart]")!.textContent, "Mise à jour échouée à l'instant : not a fast-forward");
+  assert.equal(find("[data-test=last-restart]")!.getAttribute("data-tone"), "bad");
+});
+
+test("check now; update, from a checkout, in two steps", async () => {
+  const { find, emitted } = await mount(DebussyPanel, props());
+  (find("[data-test=check]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.check, [[]]);
+  (find("[data-test=apply]") as HTMLButtonElement).click();
+  await Promise.resolve();
+  (find("[data-test=apply-confirm]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.apply, [[]]);
+});
+
+test("installed, or not checked yet: no update here, no verdict", async () => {
+  const { find } = await mount(DebussyPanel, props({ updatable: false, update: null }));
+  assert.equal(find("[data-test=apply]"), null);
+  assert.equal(find("[data-test=verdict]"), null);
+  assert.equal(find(".instance-track"), null);
+});

@@ -1,38 +1,72 @@
 <script setup lang="ts">
-// Orchestrator: the instance that runs (its name, its version, Debussy's), its session, which sets it up and keeps it up to date with
-// the Director, the restart that makes it read its definition again, its boards (a page apart), and Debussy's updates, which the
-// Director checks here.
-import { aboutFacts, displayName, upkeepNotice } from "../../utils/instance";
+// Orchestrator: the Instance page, a control room. At the top, the instance (its icon, name, version, Product, the Debussy that runs
+// it); then what waits for the Director, each thing with its act (computed by the domain); then its panels: the definition (and the
+// restart), Debussy (its versions, its update), its boards (a page apart), and its sessions, one per subject, each held on its own
+// session page; the rail keeps the repository, the engine and the state. A restart or an update is followed on the page.
+import type { AttentionAct } from "../../utils/instance";
 
 definePageMeta({ crumbs: [{ label: "Instance" }] });
 const { ready, about, error, update, check, checking, failure } = useInstance();
 const upkept = useInstanceUpkeep();
-const { upkeep, draft, tell, telling, tellFailure, restart, restarting, restartFailure, apply, applying, applyFailure } = upkept;
+const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, applying, applyFailure, checkingProduct, productFailure } = upkept;
 await Promise.all([ready, upkept.ready]);
+const now = useNow();
 useHead({ title: () => `${displayName(about.value)} · Debussy` });
-const notice = computed(() => upkeepNotice(upkeep.value));
+onMounted(() => { if (about.value?.instance?.product) void upkept.checkProduct(); });   // once as it opens: it touches the network
+
+const busyAct = computed<AttentionAct | "">(() =>
+  restarting.value ? "restart" : applying.value ? "update" : starting.value ? "start" : checkingProduct.value ? "check" : "");
+
+async function act(a: AttentionAct) {
+  const broken = upkeep.value?.sessions?.find((s) => s.status === "failed" || s.status === "lost");
+  if (a === "restart") await upkept.restart();
+  else if (a === "update") await upkept.apply();
+  else if (a === "start") await upkept.start();
+  else if (a === "open" && broken) await navigateTo(instanceSessionPath(broken.name));
+  else if (a === "check") await upkept.checkProduct();
+}
 </script>
 
 <template>
-  <AppPage>
-    <template #title>{{ displayName(about) }}</template>
-    <template v-if="about?.instance?.dev" #meta>
-      <BaseMeta><BasePill tone="active" data-test="dev">instance de dev</BasePill></BaseMeta>
+  <AppPage rail-label="Instance">
+    <template #title>
+      <span class="instance-title"><InstanceLogo :src="instanceIconUrl(about?.instance)" :initial="instanceInitial(about)" />{{ displayName(about) }}</span>
     </template>
-    <template v-if="about?.instance" #actions>
-      <InstanceRestart :busy="restarting" :restarting="!!upkeep?.restarting" @restart="restart" />
+    <template v-if="about" #meta>
+      <BaseMeta data-test="identity">
+        <span v-if="about.instance">instance <span class="mono">{{ about.instance.version }}</span></span>
+        <a v-if="about.instance?.product" :href="instanceProductUrl(about.instance.product)" target="_blank" rel="noopener" class="instance-link mono" data-test="product">
+          {{ about.instance.product }} <UIcon name="i-lucide-external-link" class="icon-s" />
+        </a>
+        <span>Debussy <span class="mono">{{ about.debussy }}</span> · {{ instanceEngine(about) }}</span>
+        <BasePill v-if="about.instance?.dev" tone="active" data-test="dev">instance de dev</BasePill>
+      </BaseMeta>
     </template>
+
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="about">
-      <BaseNotice v-if="notice" :tone="notice.tone" :icon="notice.tone === 'bad' ? 'i-lucide-circle-alert' : 'i-lucide-info'" data-test="upkeep-notice">
-        {{ notice.text }}
-      </BaseNotice>
-      <BaseNotice v-if="restartFailure" tone="bad" icon="i-lucide-circle-alert">{{ restartFailure }}</BaseNotice>
-      <BaseFacts :facts="aboutFacts(about)" data-test="about" />
-      <InstanceSessionPanel v-if="about.instance" v-model="draft" :session="upkeep?.session ?? null" :busy="telling" :failure="tellFailure" @tell="tell" />
-      <InstanceBoards v-if="about.instance" />
-      <InstanceUpdatePanel :update="update" :busy="checking" :error="failure" :can-apply="!!about.instance && !!about.checkout" :applying="applying"
-                           :updating="!!upkeep?.updating" :apply-error="applyFailure" @check="check" @apply="apply" />
+      <div class="instance-page">
+        <InstanceTransition v-if="transition" :transition="transition" :last="upkeep?.last ?? null" :now="now" @dismiss="upkept.dismiss" />
+        <BaseNotice v-if="!about.instance" icon="i-lucide-info">Aucune instance : Debussy tourne nu (pas de <code>debussy.toml</code>).</BaseNotice>
+        <template v-else>
+          <BaseNotice v-for="f in [restartFailure, productFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
+          <InstanceAttention :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" />
+        </template>
+        <div class="instance-panels">
+          <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes ?? []"
+                                   :problem="upkeep?.problem ?? ''" :busy="restarting" :restarting="!!upkeep?.restarting" @restart="upkept.restart" />
+          <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :last="upkeep?.last ?? null" :now="now"
+                                :updatable="about.updatable" :applying="applying" :updating="!!upkeep?.updating" :apply-error="applyFailure"
+                                @check="check" @apply="upkept.apply" />
+          <InstanceSessions v-if="about.instance" v-model="draft" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
+                            @start="upkept.start" />
+          <InstanceBoards v-if="about.instance" />
+        </div>
+      </div>
+    </template>
+
+    <template v-if="about" #rail>
+      <InstanceRail :about="about" :upkeep="upkeep ?? null" :update="update" :now="now" />
     </template>
   </AppPage>
 </template>

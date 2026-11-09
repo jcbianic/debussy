@@ -1,8 +1,9 @@
 // The shell's navigation, without Vue or Nuxt: the entry a brick gives the sidebar, and the crumbs a page declares
 // (`definePageMeta({ crumbs })`, resolved by the layout). Tested by `pnpm test`.
 
-/** A brick's entry in the sidebar. `match`: the start of the paths where it is the current page. */
-export interface NavItem { id: string; to: string; label: string; icon: string; hint?: string; badge?: number; match: string }
+/** A brick's entry in the sidebar. `match`: the start of the paths where it is the current page; `image`: an image in place of the
+ * icon (the instance's icon), the icon coming back when it does not load. */
+export interface NavItem { id: string; to: string; label: string; icon: string; image?: string; hint?: string; badge?: number; match: string }
 
 /** A crumb declared by a page: a fixed label, or the value of a route parameter; its link may name a parameter in brackets
  * (`/boards/[board]`), replaced by its value. */

@@ -1,0 +1,37 @@
+<script setup lang="ts">
+// What waits for the Director, the most pressing first (computed by the domain): a tinted line per thing, with its act. The acts that
+// restart everything (restart, update) are confirmed by a second click. Nothing to do: « Rien ne vous attend. »
+import type { Attention, AttentionAct } from "../../utils/instance";
+
+defineProps<{ items: readonly Attention[]; busy: AttentionAct | "" }>();
+const emit = defineEmits<{ act: [act: AttentionAct] }>();
+const confirming = ref<string | null>(null);
+function press(a: Attention) {
+  const act = a.act ?? "";
+  if (instanceActButton(act)?.confirm && confirming.value !== a.kind) { confirming.value = a.kind; return; }
+  confirming.value = null;
+  emit("act", act);
+}
+</script>
+
+<template>
+  <section class="instance-attention" data-test="attention">
+    <header class="instance-attention__head">
+      <h2>À votre attention</h2>
+      <BasePill v-if="items.length" tone="warn">{{ items.length }}</BasePill>
+    </header>
+    <p v-if="!items.length" class="instance-attention__none" data-test="attention-none">Rien ne vous attend.</p>
+    <ul v-else>
+      <li v-for="a in items" :key="a.kind" class="instance-attention__row" :data-tone="a.tone" :data-test="`attention-${a.kind}`">
+        <div class="instance-attention__text"><b>{{ a.text }}</b><span v-if="a.detail">{{ a.detail }}</span></div>
+        <div v-if="instanceActButton(a.act ?? '')" class="instance-attention__acts">
+          <UButton size="sm" :color="a.act === 'update' ? 'primary' : 'neutral'" :variant="a.act === 'update' || confirming === a.kind ? 'solid' : 'outline'"
+                   :icon="instanceActButton(a.act ?? '')!.icon" :loading="busy === a.act"
+                   :label="confirming === a.kind ? instanceActButton(a.act ?? '')!.confirm : instanceActButton(a.act ?? '')!.label"
+                   :data-test="`attention-act-${a.act}`" @click="press(a)" />
+          <UButton v-if="confirming === a.kind" size="sm" color="neutral" variant="ghost" label="Annuler" data-test="attention-cancel" @click="confirming = null" />
+        </div>
+      </li>
+    </ul>
+  </section>
+</template>

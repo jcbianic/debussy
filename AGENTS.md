@@ -22,7 +22,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
     core/console/layers/board/          the Board brick's Nuxt layer, the same shape (components/board/); a board's cards through the gateway's /cards
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
-    core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (versions, update check, its session, restart), its nav entry
+    core/console/layers/instance/       the instance's layer, shaped like a brick's (not one): its page (a control room: what waits for the Director, its definition, Debussy's versions and update, its sessions, its boards, the restart), its nav entry
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,

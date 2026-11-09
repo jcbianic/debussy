@@ -50,10 +50,16 @@ before(async () => {
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
   for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", ["tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
+  // Its Product, acme/demo: a local repository git finds in place of github.com/acme/ (its config, through the environment), so that
+  // the Instance page checks it without the network.
+  const product = join(aside, "github", "acme", "demo.git");
+  execFileSync("git", ["init", "-q", product]);
+  execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
     ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"),
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
+    GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
   procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
@@ -567,18 +573,26 @@ test("the header says at once that a newer Debussy is published, and leads to th
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);   // already known there too
 });
 
-test("the instance's page says which Debussy runs, for which instance, and checks for updates", async () => {
+test("the instance's page says which instance runs, on which Debussy, and what waits for the Director", async () => {
   await page.goto(BASE);
   await page.locator("#rail nav a", { hasText: "Démo" }).click();
   await page.waitForURL(/\/instance$/);
-  const about = await page.locator("[data-test=about]").innerText();
-  assert.match(about, /Démo[\s\S]*demo[\s\S]*acme\/demo[\s\S]*0\.3\.0/);
-  assert.ok(about.split("0.3.0")[1].includes(VERSION));   // then the version of Debussy that runs
-  assert.match(await page.locator("[data-test=about]").innerText(), /Checkout de Debussy/);   // the e2e runs Debussy from its checkout
-  assert.ok(await page.locator("[data-test=apply]").isVisible());   // from a checkout, the Director can update it (not clicked: it would pull)
+  const identity = await page.locator("[data-test=identity]").innerText();
+  assert.match(identity, /instance 0\.3\.0[\s\S]*acme\/demo[\s\S]*Debussy/);
+  assert.ok(identity.includes(`Debussy ${VERSION} · checkout`));   // the e2e runs Debussy from its checkout
+  assert.equal(await page.locator("[data-test=product]").getAttribute("href"), "https://github.com/acme/demo");
+  assert.match(await page.locator("[data-test=definition]").innerText(), /appliquée[\s\S]*Nom\s+Démo[\s\S]*Product\s+acme\/demo/);
+  // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet.
+  assert.deepEqual(await page.locator("[data-test=attention] li").evaluateAll((li) => li.map((l) => l.dataset.test)), ["attention-behind", "attention-no_session"]);
+  assert.match(await page.locator("[data-test=attention-behind]").innerText(), /Debussy 99\.0\.0 est publié/);
+  assert.ok(await page.locator("[data-test=attention-act-update]").isVisible());   // not clicked: it would pull
+  assert.ok(await page.locator("[data-test=apply]").isVisible());
   await page.click("[data-test=check]");
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);
-  assert.match(await page.locator("[data-test=updates]").innerText(), /upstream/);   // the source checked
+  assert.match(await page.locator("[data-test=rail-engine]").innerText(), /Suit\s+…\/debussy-e2e-aside-\w+\/upstream/);   // the source checked
+  assert.equal(await page.locator("[data-test=attention-unreachable]").count(), 0);   // the Product, checked as the page opened, answers
+  assert.match(await page.locator("[data-test=rail-repo]").innerText(), /Id\s+demo[\s\S]*…\/debussy-e2e-aside-\w+\/demo/);
+  assert.match(await page.locator("[data-test=rail-state]").innerText(), /Pause\s+non/);
 });
 
 // ---- the Card brick
@@ -830,29 +844,44 @@ test("an unknown card says so", async () => {
 
 // ---- the instance's session and the restart
 
-test("the instance's session is started from its page, with its brief, in the instance's folder", async () => {
+test("the instance's sessions, one per subject, start from its page and are held on their own session page", async () => {
   await page.goto(`${BASE}/instance`);
-  await page.click("[data-test=instance-session-start]");
+  await page.click("[data-test=attention-act-start]");   // what waits offers to start one: its brief alone
   await page.waitForURL(/\/sessions\/instance$/);
   await said("Je lis : Tu es la session de l'instance « Démo »").waitFor();
   await page.goto(`${BASE}/instance`);
-  assert.match(await page.locator("[data-test=instance-session-meta]").innerText(), /instance/);
-  await page.locator("[data-test=instance-session-composer]").fill("Écris le README.");
-  await page.getByRole("button", { name: "Envoyer" }).click();
-  await page.waitForURL(/\/sessions\/instance$/);
+  assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
+  await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
+  await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second session
+  await page.waitForURL(/\/sessions\/(?!instance$)[^/]+$/);
   await said("Écris le README.").first().waitFor();
+  await page.goto(`${BASE}/instance`);
+  const rows = page.locator("[data-test=instance-session-row]");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
+  assert.match(await rows.first().innerText(), /Écris le README\./);   // the newest first, titled by its subject
+  assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*instance/);
 });
 
-test("a definition changed is announced, and the restart from the page applies it", async () => {
+test("a definition changed is announced with its fields, and the restart from the page applies it and is followed", async () => {
   await page.goto(`${BASE}/instance`);
-  writeFileSync(join(aside, "demo", "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo II"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
-  await page.locator("[data-test=upkeep-notice]", { hasText: "redémarrez" }).waitFor();
+  writeFileSync(join(aside, "demo", "logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="teal"/></svg>');
+  writeFileSync(join(aside, "demo", "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo II"\nversion = "0.3.0"\nproduct = "acme/demo"\nicon = "logo.svg"\n');
+  const changed = page.locator("[data-test=attention-changed]");
+  await changed.waitFor();
+  assert.match(await changed.innerText(), /name : Démo → Démo II · icon : — → logo\.svg/);
+  assert.match(await page.locator("[data-test=definition]").innerText(), /modifiée/);
   const before = errors.length;
-  await page.click("[data-test=instance-restart]");
-  await page.click("[data-test=instance-restart-confirm]");
+  await page.click("[data-test=attention-act-restart]");
+  assert.match(await page.locator("[data-test=attention-act-restart]").innerText(), /Confirmer le redémarrage/);   // a second click
+  await page.click("[data-test=attention-act-restart]");
+  await page.locator("[data-test=transition]").waitFor();
   await page.locator("h1.page-title", { hasText: "Démo II" }).waitFor({ timeout: 90_000 });
   await page.locator("#rail nav a", { hasText: "Démo II" }).waitFor();
-  assert.equal(await page.locator("[data-test=upkeep-notice]").count(), 0);
+  await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor();   // followed until back, and how it went
+  assert.equal(await page.locator("[data-test=attention-changed]").count(), 0);
+  assert.ok(await page.locator("h1.page-title [data-test=instance-icon]").isVisible());   // the icon, served from the instance's folder
+  assert.ok(await page.locator("#rail nav a .rail__img").isVisible());   // and in the sidebar
+  assert.match(await page.locator("[data-test=last-restart]").innerText(), /Redémarré/);
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));

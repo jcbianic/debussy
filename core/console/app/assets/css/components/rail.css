@@ -16,6 +16,7 @@
 .rail__link { display: flex; width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sk-radius); color: var(--sk-rail-ink2); text-decoration: none; position: relative; }
 .rail[data-collapsed] .rail__link { justify-content: center; padding: 9px 0; }
 .rail__link:hover, .rail__link[aria-current] { background: var(--sk-rail-on); color: var(--sk-rail-ink); }
+.rail__img { width: 18px; height: 18px; flex: none; border-radius: 4px; object-fit: contain; }
 .rail__text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .rail__text b { font-weight: 500; font-size: 14px; }
 .rail__link[aria-current] .rail__text b { font-weight: 600; }

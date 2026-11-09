@@ -25,3 +25,20 @@ export function duration(start: string, end: string | null, now: number = Date.n
 
 /** A number of tokens, short: « 950 », « 118.4k », « 1.0M ». */
 export const tokens = (n: number) => (n < 1000 ? String(n) : n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(1)}M`);
+
+/** Since when, in words: « à l'instant », « il y a 5 min », « il y a 2 h », « il y a 3 j »; « — » without a readable date. */
+export function ago(iso: string | null | undefined, now: number = Date.now()): string {
+  const t = Date.parse(iso ?? "");
+  if (Number.isNaN(t)) return "—";
+  const s = Math.max(0, Math.round((now - t) / 1000));
+  if (s < 60) return "à l'instant";
+  if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
+  if (s < 86_400) return `il y a ${Math.floor(s / 3600)} h`;
+  return `il y a ${Math.floor(s / 86_400)} j`;
+}
+
+/** A long path, short: its last two segments behind « … » (the whole path is read on hover, and copied). */
+export function shortPath(path: string | null | undefined): string {
+  const parts = (path ?? "").split("/").filter(Boolean);
+  return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : (path ?? "");
+}
