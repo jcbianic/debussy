@@ -131,7 +131,7 @@ def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     assert refused.status_code == 409 and refused.json()["detail"]
 
 
-ISSUES = '[board]\nname = "P"\n[[states]]\nid = "todo"\n'
+ISSUES = '[board]\nname = "P"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n'
 
 
 def test_a_groups_issues_are_read_and_one_arms_a_card(client, world):

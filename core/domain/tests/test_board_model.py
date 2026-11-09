@@ -169,7 +169,7 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
     assert d.cards.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
     assert d.master == m.Master() and d.repository == "" and d.cards.states[0].when == ()
-    assert d.cards.types == (m.IMPLICIT,) and m.CardType("card", "Carte") == m.IMPLICIT  # no type declared: one that carries nothing
+    assert d.cards.types == () and d.cards.type("") is None  # no type declared: the board takes no card (ADR 0030)
 
 
 def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orchestrator_and_its_conditions():
@@ -177,7 +177,7 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
     idea, fix = d.cards.types
     assert (idea.id, idea.label, fix.id, fix.label) == ("idea", "Idée", "fix", "Correction") and d.cards.type("") is idea
     assert fix.artifacts == () and fix.decisions == () and fix.journal == () and fix.orchestrator is None
-    assert d.cards.type("nope") is None and d.cards.type_of(Facts(type="nope")) is idea and d.cards.type_of(Facts(type="fix")) is fix
+    assert d.cards.type("nope") is None and d.cards.type_of(Facts(type="nope")) is m.OFF and d.cards.type_of(Facts(type="fix")) is fix
     framing, validation = idea.decisions
     assert (framing.id, framing.label, framing.on, framing.by) == ("framing", "Verdict de cadrage", ("framing",), "director")
     assert framing.options == (m.Option("go", "Go", green=True), m.Option("revise", "Réviser le cadrage", note=True))
@@ -508,14 +508,15 @@ def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_d
         in text
     )
     assert "- `validation` validation, sur La démo, prise par le Directeur ou une session" in text
-    assert "Ses types de carte : `idea` Idée, `fix` Correction" in text and "## Le type de carte « Idée » (`idea`)" in text
+    assert "- `idea` Idée : framing → build → review → delivered" in text and "## Le type de carte « Idée » (`idea`)" in text
     assert (
         "- `question` Question au Directeur, écrit par une session seule" in text
         and "- `answer` Réponse, écrit par le Directeur seul" in text
     )
     assert "- `phase` phase, écrit par le Directeur ou une session" in text
-    plain = m.parse(minimal())
-    assert m.orchestration("b", plain, plain.cards.types[0]).startswith(m.ORCHESTRATION) and "Ses types de carte" not in m.brief("b", plain)
+    plain = m.parse(minimal(TYPE))
+    assert m.orchestration("b", plain, plain.cards.types[0]).startswith(m.ORCHESTRATION)
+    assert "Pas encore de type de carte : aucune carte ne s'y pose" in m.brief("b", m.parse(minimal()))
 
 
 def test_a_card_types_journal_takes_the_kinds_it_declares_from_the_authors_it_allows():
@@ -561,10 +562,10 @@ def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
     d = m.parse(
         minimal(
             '[activity]\nfirst = "failed"\nlate = 60\n',
-            states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n[[states]]\nid = "closed"\nend = true\n',
+            states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = "success"\n[[states]]\nid = "closed"\nend = "success"\n',
         )
     )
-    assert [s.end for s in d.cards.states] == [False, True, True]
+    assert [s.end for s in d.cards.states] == ["", "success", "success"]
     assert d.activity == m.Activity(first=m.FAILED, late=60)
     assert m.parse(minimal()).activity == m.Activity(m.AWAITS, 0) and not m.parse(minimal()).cards.states[0].end  # no threshold: never late
     assert [s.id for s in m.parse(m.starter("B")).cards.states if s.end] == ["done"]
@@ -573,7 +574,11 @@ def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
 @pytest.mark.parametrize(
     ("text", "where"),
     [
-        (minimal(states='[[states]]\nid = "a"\nend = "yes"\n'), "states[0].end : true ou false"),
+        (minimal(states='[[states]]\nid = "a"\nend = "yes"\n'), 'states[0].end : comment une carte y finit : "success" ou "failure", pas'),
+        (
+            minimal(states='[[states]]\nid = "a"\nend = true\n'),
+            'states[0].end : comment une carte y finit : "success" ou "failure", pas True',
+        ),
         ('activity = "x"\n' + minimal(), "activity : une table est attendue"),
         (minimal("[activity]\nshow = true\n"), "activity.show : clé inconnue"),
         (minimal('[activity]\nfirst = "running"\n'), "activity.first : awaits ou failed, pas 'running'"),
@@ -588,11 +593,140 @@ def test_an_activity_out_of_the_grammar_is_refused_with_its_place(text, where):
 
 
 def test_the_orchestrator_is_told_which_states_are_end_states():
-    d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n'))
+    d = m.parse(
+        minimal(TYPE, states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = "success"\n[[states]]\nid = "x"\nend = "failure"\n')
+    )
     text = m.orchestration("b", d, d.cards.types[0])
-    assert "- `done` done (une carte y a fini)" in text and "- `a` a (une carte y naît)\n" in text + "\n"
+    assert (
+        "- `done` done (une carte y a fini, réussie)" in text
+        and "- `x` x (une carte y a fini, échouée)" in text
+        and "- `a` a (une carte y naît)\n" in text + "\n"
+    )
 
 
 def test_progress_is_a_kind_of_the_core_a_type_may_not_declare():
     assert "progress" in m.CORE_KINDS
     assert "progress" in refused(minimal(TYPE + '[[types.journal]]\nid = "progress"\n'))
+
+
+# ---- a card type's path (ADR 0030)
+
+PATHS = """
+[board]
+name = "Livraison"
+
+[[states]]
+id = "todo"
+[[states]]
+id = "doing"
+from = ["todo", "review"]
+[[states]]
+id = "review"
+from = ["doing"]
+[[states]]
+id = "done"
+from = ["review"]
+end = "success"
+[[states]]
+id = "dropped"
+end = "failure"
+
+[[types]]
+id = "evolution"
+label = "Évolution"
+
+[[types]]
+id = "analyse"
+label = "Analyse"
+states = ["todo", "doing", "done", "dropped"]
+from = { done = ["doing"] }
+
+[[types]]
+id = "suite"
+states = ["doing", "review", "done"]
+"""
+
+
+def test_a_type_goes_through_its_path_every_state_unless_it_names_some():
+    d = m.parse(PATHS)
+    evolution, analyse, suite = d.cards.types
+    assert evolution.states == ("todo", "doing", "review", "done", "dropped") and evolution.sources == ()
+    assert (analyse.states, analyse.sources) == (("todo", "doing", "done", "dropped"), (("done", ("doing",)),))
+    assert [d.cards.birth(t) for t in (evolution, analyse, suite)] == ["todo", "todo", "doing"]  # off its path, the board's first
+    assert [d.cards.outcome(s) for s in ("todo", "done", "dropped", "gone")] == ["", "success", "failure", ""]
+
+
+def test_a_card_enters_a_state_of_its_path_from_where_its_type_or_else_the_board_allows():
+    cards = m.parse(PATHS).cards
+    cards.admit(Facts("doing", type="analyse"), "done")  # its own `from` replaces the board's
+    cards.admit(Facts("review", type="suite"), "doing")  # the board's `from` (todo, review), kept to its path
+    with pytest.raises(DomainError) as e:
+        cards.admit(Facts("doing", type="analyse"), "review")
+    assert (e.value.code, e.value.why) == (
+        "PATH",
+        "une carte « Analyse » ne passe pas par review : son chemin est todo → doing → done → dropped",
+    )
+    with pytest.raises(DomainError) as e:
+        cards.admit(Facts("doing", type="evolution"), "done")
+    assert e.value.code == "FROM"
+
+
+def test_a_stray_goes_anywhere_on_its_path_and_a_card_off_its_type_by_the_board_alone():
+    cards = m.parse(PATHS).cards
+    cards.admit(Facts("todo", type="suite"), "done")  # todo is off the path of a suite: it goes anywhere on it
+    cards.admit(Facts("gone", type="analyse"), "done")
+    cards.admit(Facts("todo", type="gone"), "dropped")  # off its type: the board alone, every state
+    assert [(s.id, why) for s, why in cards.moves(Facts("todo", type="suite"))][:2] == [
+        ("doing", ""),
+        ("review", ""),
+    ]
+
+
+def test_a_card_takes_a_type_whose_path_holds_its_state():
+    cards = m.parse(PATHS).cards
+    assert cards.retype(Facts("todo", type="evolution"), "analyse").id == "analyse"
+    assert cards.retype(Facts("review", type="gone"), "analyse").id == "analyse"  # off its type: any
+    with pytest.raises(DomainError) as e:
+        cards.retype(Facts("review", type="evolution"), "analyse")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PATH")
+    assert e.value.why == "une carte « Analyse » ne passe pas par review : depuis review, une carte peut devenir suite"
+    with pytest.raises(DomainError) as e:
+        cards.retype(Facts("todo", type="evolution"), "bug")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "TYPE")
+    assert [(t.id, why) for t, why in cards.retypes(Facts("todo", type="evolution"))] == [
+        ("analyse", ""),
+        ("suite", "une carte « suite » ne passe pas par todo : depuis todo, une carte peut devenir analyse"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("types", "where"),
+    [
+        ('[[types]]\nid = "t"\nstates = []\n', "types[0].states : un type passe par au moins un état"),
+        ('[[types]]\nid = "t"\nstates = ["todo", "x"]\n', "types[0].states : 'x' n'est pas un état du board"),
+        ('[[types]]\nid = "t"\nstates = ["done", "todo"]\n', "types[0].states : un chemin suit l'ordre du board : todo, done"),
+        ('[[types]]\nid = "t"\nstates = ["todo", "todo"]\n', "types[0].states : todo est déclaré deux fois"),
+        (
+            '[[types]]\nid = "t"\nstates = ["todo", "done"]\nfrom = { x = ["todo"] }\n',
+            "types[0].from.x : 'x' n'est pas un état de son chemin",
+        ),
+        ('[[types]]\nid = "t"\nstates = ["todo", "done"]\nfrom = { done = ["doing"] }\n', "'doing' n'est pas un état de son chemin"),
+        (
+            '[[types]]\nid = "t"\nstates = ["todo", "done"]\n',
+            "types[0].states : done est inatteignable depuis todo, où naît une carte « t » : le from du board, réduit au chemin, est vide",
+        ),
+        ('[[types]]\nid = "t"\nfrom = { done = [] }\n', "types[0].states : done est inatteignable depuis todo, où naît une carte « t »"),
+    ],
+)
+def test_a_path_out_of_the_grammar_is_refused_with_its_place(types, where):
+    states = '[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
+    assert where in refused(minimal(types, states=states))
+
+
+def test_a_board_without_a_type_tells_its_sessions_and_the_master_is_asked_for_one():
+    text = m.type_prompt("livraison", "analyse", "Analyse", "Une question, une réponse.")
+    assert text.startswith("Le Directeur demande un type de carte pour ce board : `analyse` (« Analyse »)")
+    assert "Une question, une réponse." in text and "à la fin de `boards/livraison.toml`" in text
+    assert 'git commit -m "board livraison : le type analyse"' in text
+    assert "propose-lui son chemin" in m.type_prompt("b", "analyse", "Analyse", "")
+    assert [t.id for t in m.parse(m.starter("B")).cards.types] == ["carte"]

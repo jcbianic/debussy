@@ -438,19 +438,19 @@ class Cards:
     # --------------------------------------------------------------------------------------------------------------- internals
 
     def _add(self, c: CardEntry, type: str, caller: Caller) -> CardView:
-        """`c` written as a new card, in one transaction: on a board, born in its first state (another is refused) with a type it
-        declares; armed from an issue, refused if that issue armed a card not archived. The journal says who created it (and its first
-        state); then its orchestrator is started, if its type gives one."""
+        """`c` written as a new card, in one transaction: on a board, of a type it declares (the one named, else its first), born at the
+        state its type is born in (another is refused); armed from an issue, refused if that issue armed a card not archived. The journal
+        says who created it (and its first state); then its orchestrator is started, if its type gives one."""
         rules = None
         with self._lock, self._store.transaction():
             if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
                 raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
             if c.board:
                 rules = self._boards.rules(c.board)
-                first = rules.cards.start
-                if c.state and c.state != first:
-                    raise invalid("STATE", f"une carte du board {c.board} naît à {first}, pas à {c.state}")
-                c = replace(c, state=first, type=rules.cards.type(type.strip()).id)
+                t = rules.cards.type(type.strip())
+                if c.state and c.state != t.birth:
+                    raise invalid("STATE", f"une carte « {t.label} » du board {c.board} naît à {t.birth}, pas à {c.state}")
+                c = replace(c, state=t.birth, type=t.id)
             at = self._clock()
             c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
             self._store.write(Entry(c.id, at, caller, "created", c.title))

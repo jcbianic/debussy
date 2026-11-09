@@ -48,7 +48,9 @@ def test_list_narrows_and_pages(world, cli):
 
 
 def test_show_says_why_the_board_refuses_a_move(world, cli):
-    world.define("flux", '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\n')
+    world.define(
+        "flux", '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\n[[types]]\nid = "c"\nstates = ["todo"]\n'
+    )
     cli("card", "create", "--title", "T", "--board", "flux")
     assert "may not move to done: " in cli("card", "show", "--id", "1").output  # the board's reason is printed as it gives it
 

@@ -22,7 +22,7 @@ from = ["todo", "done"]
 id = "done"
 label = "Fait"
 from = ["doing"]
-end = true
+end = "success"
 """
 
 FLOW = """
@@ -69,7 +69,7 @@ def test_show_list_edit(world, tmp_path, cli, verb):
     assert "livraison  « Livraison »  by engine:sweep" in shown and "  * todo" in shown and "← doing" in shown
     assert "master: none yet" in shown and ": same" not in shown  # its file is a verb of its own
     assert "icon kanban, color blue" in shown  # its look, as its file declares it
-    assert "    done             Fait  ← doing  (end)" in shown and "activity:" not in shown
+    assert "    done             Fait  ← doing  (end: success)" in shown and "activity:" not in shown
     assert cli("board", "file", "--id", "livraison").output.strip() == f"file {world.folder / 'livraison.toml'}: same"
     assert json.loads(cli("board", "file", "--id", "livraison", "--json").output)["status"] == "same"
     assert cli("board", "show", "--id", "livraison", "--definition").output.startswith("# Un board de la livraison")
@@ -200,3 +200,15 @@ def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, c
     assert cli("board", "ungroup", "--id", "p", "--group", "bugs").output.strip() == "p: no issue group"
     assert cli("board", "ungroup", "--id", "p", "--group", "bugs").exit_code == 1
     assert cli("board", "ungroup", "--id", "p").exit_code == 2
+
+
+def test_type_asks_the_boards_master_for_a_card_type_and_show_says_when_there_is_none(world, cli, tmp_path):
+    world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
+    assert "no card type yet: the board takes no card" in cli("board", "show", "--id", "nu").output
+    r = cli("board", "type", "--id", "nu", "--type", "analyse", "--label", "Analyse", "--brief", "Une question.")
+    assert r.exit_code == 0 and r.output.strip() == "type analyse: started master-nu run 1"
+    assert "Une question." in world.sessions.get("master-nu").messages[0].body
+    f = tmp_path / "brief.md"
+    f.write_text("depuis un fichier")
+    assert cli("board", "type", "--id", "nu", "--type", "bug", "--brief-file", str(f)).exit_code == 0
+    assert cli("board", "type", "--id", "nu", "--type", "Deux mots").exit_code == 2
