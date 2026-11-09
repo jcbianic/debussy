@@ -2,11 +2,12 @@ import time
 
 from fastapi.testclient import TestClient
 
+from debussy.board import BoardLimits
 from debussy.kernel.caller import Caller
 from debussy.kernel.instance import Instance, debussy_version
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
-from debussy.session import Start, Tell
+from debussy.session import SessionLimits, Start, Tell
 from debussy_gateway import openapi
 from debussy_gateway.app import create_app
 
@@ -57,6 +58,13 @@ def test_creating_reuses_the_name_of_an_archived_session(world):
 
 def test_health(world):
     assert client(world).get("/health").json() == {"ok": True}
+
+
+def test_the_limits_are_the_bricks_own_and_hide_no_session(world):
+    c = client(world)
+    assert c.get("/limits").json() == {"session": {"title": SessionLimits().title}, "board": {"id": BoardLimits().id}}
+    c.post("/sessions", json={"name": "limits", "text": "x", "start": {"cwd": "/w"}})
+    assert c.get("/sessions/limits").json()["session"]["name"] == "limits"
 
 
 def test_the_listing_carries_id_owner_role_thread_and_archived_ones_on_demand(world):
@@ -380,7 +388,7 @@ def test_the_instance_s_icon_is_served_from_its_folder(world, tmp_path):
 
 def test_the_openapi_says_every_field_of_a_view_is_there():
     schemas = openapi.document()["components"]["schemas"]
-    for view in ("SessionView", "Tree", "Trace", "CardView"):
+    for view in ("SessionView", "Tree", "Trace", "CardView", "Limits", "SessionLimits"):
         assert set(schemas[view]["required"]) == set(schemas[view]["properties"]), view  # the console never guesses a missing field
     assert "owner" not in schemas["Start"].get("required", [])  # a request's defaults stay optional
 

@@ -3,7 +3,7 @@ list, tell (its master), sync (the engine's pass over the files), and what the C
 
 import pytest
 
-from debussy.board import AUTHOR_ROLE, MASTER_ROLE, BoardFiles, Boards, MoveView, NewBoard, Synced, wire
+from debussy.board import AUTHOR_ROLE, MASTER_ROLE, BoardFiles, BoardLimits, Boards, MoveView, NewBoard, Synced, wire
 from debussy.board.model import starter
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -62,6 +62,12 @@ def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(wor
     assert kind_of(lambda: world.boards.create(NewBoard(id="d"))) == (Kind.REFUSED, "CREATING")
     world.sessions.archive("author-d")  # given up: it may be asked again
     assert world.boards.create(NewBoard(id="d")).outcome == "started"
+
+
+def test_the_id_limit_served_is_the_one_a_new_board_is_held_to(world):
+    most = BoardLimits().id
+    assert kind_of(lambda: world.boards.create(NewBoard(id="b" * (most + 1)))) == (Kind.INVALID, "ID")
+    assert world.boards.create(NewBoard(id="b" * most)).outcome == "started"
 
 
 def test_without_an_instance_no_board_is_created_or_edited(world):

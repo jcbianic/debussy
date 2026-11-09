@@ -20,6 +20,7 @@ another brick, an extension):
     boards.moves("livraison", "todo")            # each other state, and why a card at todo may not enter it now (empty: it may)
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
     boards.sync()                                # the engine's pass over the boards' folder
+    BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
     wire(ledger, settings, sessions)    the brick on the ledger and on the instance's `boards/` folder, beside the Session brick
     SCHEMA_V1, SCHEMA_V2                its tables, entries of the one ledger's migrations (`debussy.schema`)
@@ -36,6 +37,7 @@ from debussy.board.store import SCHEMA_V1, SCHEMA_V2
 from debussy.board.views import (
     ArtifactTypeView,
     BoardDetail,
+    BoardLimits,
     BoardListing,
     BoardView,
     Checked,
@@ -81,6 +83,7 @@ __all__ = [
     "ArtifactTypeView",
     "BoardDetail",
     "BoardFiles",
+    "BoardLimits",
     "BoardListing",
     "BoardView",
     "Boards",

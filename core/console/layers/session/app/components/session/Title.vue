@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A session's title (what it is for, in a few words) and a way to change it in place. The editing state is the form's alone; saving
-// is an event, the page sends it.
-const props = defineProps<{ title: string; busy: boolean; failure: string }>();
+// is an event, the page sends it. `max`: the most a title holds, the gateway's (GET /limits); unknown, the gateway alone holds it.
+const props = defineProps<{ title: string; busy: boolean; failure: string; max?: number }>();
 const emit = defineEmits<{ save: [title: string] }>();
 
 const editing = ref(false);
@@ -13,7 +13,7 @@ const save = () => { emit("save", draft.value.trim()); editing.value = false; };
 <template>
   <div class="sess-title" data-test="title">
     <form v-if="editing" class="sess-title__form" @submit.prevent="save">
-      <UInput v-model="draft" class="sess-title__input" maxlength="120" placeholder="Ce à quoi sert la session" aria-label="Titre" autofocus data-test="title-input" />
+      <UInput v-model="draft" class="sess-title__input" :maxlength="max" placeholder="Ce à quoi sert la session" aria-label="Titre" autofocus data-test="title-input" />
       <UButton type="submit" size="sm" label="Enregistrer" :loading="busy" data-test="title-save" />
       <UButton type="button" size="sm" color="neutral" variant="ghost" label="Annuler" @click="editing = false" />
     </form>
