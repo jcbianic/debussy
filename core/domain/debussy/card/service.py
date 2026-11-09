@@ -434,7 +434,10 @@ class Cards:
             CardColumn(
                 id=col.id,
                 label=col.label,
-                states=[CardsAtState(state=s, label=states[s].label, start=states[s].start, cards=at.get(s, [])) for s in col.states],
+                states=[
+                    CardsAtState(state=s, label=states[s].label, start=states[s].start, fold=states[s].fold, cards=at.get(s, []))
+                    for s in col.states
+                ],
                 count=sum(len(at.get(s, [])) for s in col.states),
             )
             for col in rules.columns

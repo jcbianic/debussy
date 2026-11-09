@@ -404,6 +404,10 @@ A state its board marks as the end of a card's work, and how it ends: a success 
 whatever its sessions do. A board has none, one or several, for its cards and for its lanes. French: *état de fin*.
 _Avoid_: Terminal, final
 
+**Folded state**:
+A state its board marks `fold = true`: the console shows its cards folded to a line by default. The reader may unfold one card; the
+board does not tie it to the end states. French: *état replié*.
+
 **Stray**:
 A card at a state off its type's path, or that its board does not declare (or at none), after its board was edited or its type
 changed: it may move to any state of its path, whatever that state's `from`; once there, the `from` holds again. A card whose type its
