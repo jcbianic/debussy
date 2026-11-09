@@ -4,7 +4,7 @@
 /* The title keeps at least 240 px: where the actions would squeeze it (a phone), they go under it. */
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .page-head__main { flex: 1 1 240px; min-width: 0; }
-.page-head__actions { display: flex; align-items: center; gap: 12px; flex: none; }
+.page-head__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; flex: none; max-width: 100%; }
 .page-title { margin: 0; font: var(--sk-title-weight) 26px/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); overflow-wrap: anywhere; }
 
 /* A page that has a rail: it moves up, and its rail goes right with the title; folded, it becomes a gutter that keeps only its button

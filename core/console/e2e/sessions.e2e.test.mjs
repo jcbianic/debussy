@@ -183,13 +183,13 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
 
 test("creating a session lands on its page and the answer comes", async () => {
   await page.click("[data-test=new-session]");
-  assert.equal(await page.locator("button:has-text('Démarrer')").isDisabled(), true);   // the first message is the only required field
+  assert.equal(await page.locator("button[type=submit]:has-text('Démarrer')").isDisabled(), true);   // the first message is the only required field
   await page.fill("textarea", "bonjour la session");
   await page.getByText("Plus d'options").click();
   await page.fill("[data-test=name]", "demo");
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
   await page.fill("input[placeholder=facultatif]", "fil-1");
-  await page.click("button:has-text('Démarrer')");
+  await page.click("button[type=submit]:has-text('Démarrer')");
   await atSession("demo");
   await said("Réponse à : bonjour la session").waitFor({ timeout: 20000 });
   assert.match(await page.locator("nav.crumbs").innerText(), /Sessions[\s\S]*demo/);   // reached by its id, shown by its name
@@ -567,7 +567,7 @@ test("a session created without a name gets one, with the chosen model and effor
   await page.fill("textarea", "sans nom");
   await page.locator("[data-test=model]").getByRole("button", { name: "Opus" }).click();
   await page.locator("[data-test=effort]").getByRole("button", { name: "Haut", exact: true }).click();
-  await page.click("button:has-text('Démarrer')");
+  await page.click("button[type=submit]:has-text('Démarrer')");
   await page.waitForURL(/\/sessions\/[0-9a-f-]{36}$/);   // its page, by its id
   await said("Réponse à : sans nom").waitFor({ timeout: 20000 });
   assert.match(await page.locator("nav.crumbs").innerText(), /session-[0-9a-f]+/);   // and the name the brick gave it
@@ -582,7 +582,7 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   await page.getByText("Plus d'options").click();
   await page.fill("[data-test=name]", "mere");
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
-  await page.click("button:has-text('Démarrer')");
+  await page.click("button[type=submit]:has-text('Démarrer')");
   await atSession("mere");
   await tab("Arbre").click();   // the tree is a tab of the page, from its header
   await page.locator("[data-test=tree]").waitFor({ timeout: 30000 });
@@ -988,6 +988,37 @@ test("the board's master is started by a first message from the rail of its conf
   await page.locator("[data-test=board-master] a").click();
   await atSession("master-flux");
   await said("Où en est le flux ?").first().waitFor();
+});
+
+test("each board's master has its card in the header, on any page: its panel shows the talk and tells it", async () => {
+  await page.goto(`${BASE}/sessions`);   // not a board's page
+  const card = page.locator("[data-test=board-master-flux]");
+  await card.locator("[data-test=status]").waitFor();   // its master, started from the rail above
+  assert.match(await card.innerText(), /Le flux/);   // several boards: each card carries its board's name
+  await page.locator("[data-test=board-master-self]", { hasText: "à démarrer" }).waitFor();   // another board's: its first message not yet told
+  await card.click();
+  const panel = page.locator("[role=dialog]");
+  await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();   // what was said, in the panel
+  await panel.locator("[data-test=board-talk]").fill("Et la revue ?");
+  await panel.locator("button:has-text('Dire au master')").click();
+  await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
+  await panel.locator("[data-test=board-master-page]").waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+});
+
+test("a board's journal, a view of its page, keeps what happened to it, and the Director notes in it", async () => {
+  await page.goto(`${BASE}/boards/flux`);
+  await page.click("[data-test=board-tab] button:has-text('Journal')");
+  await page.waitForURL(/\/boards\/flux\?view=journal$/);
+  const lines = page.locator("[data-test=board-line]");
+  await lines.filter({ hasText: "a dit au master : Où en est le flux ?" }).waitFor();
+  assert.match(await lines.first().innerText(), /engine:sweep\s+a enregistré le board « Le flux »/);
+  await page.locator("[data-test=board-note]").fill("Le flux tourne.");
+  await page.click("button:has-text('Noter au journal')");
+  await lines.filter({ hasText: "director a noté : Le flux tourne." }).waitFor();
+  await page.click("[data-test=board-tab] button:has-text('Cartes')");
+  await page.locator("[data-test=board-columns]").waitFor();
 });
 
 test("a board's repository is the instance's Product by default, and a path is designated for its clone", async () => {

@@ -485,6 +485,18 @@ def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_
     assert world.sessions.get("master-b").messages[-1].body == "Merci."  # it reads again: the message alone
 
 
+def test_the_list_carries_each_boards_master_for_the_console_s_header(world):
+    world.define("a", TWO)
+    world.define("b", TWO)
+    assert world.boards.list().masters == {}  # none yet: the first message makes one
+    world.boards.tell("b", "Veille.")
+    masters = world.boards.list().masters
+    assert list(masters) == ["b"] and (masters["b"].name, masters["b"].role) == ("master-b", MASTER_ROLE)
+    world.sessions.archive("master-b")  # an archived master is still the board's, and is woken by a message
+    archived = world.boards.list(query="zzz").masters  # the page asked for narrows the boards, not the masters
+    assert list(archived) == ["b"] and archived["b"].archived and world.boards.get("b").master == archived["b"]
+
+
 # ---- its journal
 
 

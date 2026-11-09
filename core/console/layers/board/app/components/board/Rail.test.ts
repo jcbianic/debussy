@@ -12,7 +12,7 @@ const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"]
     states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false }], columns: [], types: [], issues: [],
     master: { model: "", instructions: "" }, activity: { first: "awaits", late: 0 }, repository: "", product: false, problem, icon: "kanban", color: "",
   },
-  definition: "", clone: { path: "", present: false, designated: false }, master, sessions,
+  definition: "", clone: { path: "", present: false, designated: false }, master, sessions, journal: [],
 });
 
 test("its master and the other sessions it owns lead to their pages by their ids, and read by their names", async () => {

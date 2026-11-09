@@ -58,6 +58,14 @@ def test_the_journal_is_read_with_the_board_and_the_director_notes_in_it(client,
     assert client.post("/boards/absent/journal", json={"text": "x"}).status_code == 404
 
 
+def test_the_list_gives_the_masters_by_board(client, world):
+    world.define("b", FLOW)
+    assert client.get("/boards").json()["masters"] == {}
+    client.post("/boards/b/master", json={"text": "Où en est-on ?"})
+    masters = client.get("/boards").json()["masters"]
+    assert list(masters) == ["b"] and masters["b"]["name"] == "master-b" and masters["b"]["status"] in ("starting", "running", "done")
+
+
 def test_a_boards_repository_and_its_clone_are_asked_through_their_routes(client, world, tmp_path):
     assert client.post("/boards", json={"id": "site", "repository": "acme/site", "clone": str(tmp_path / "site")}).status_code == 201
     world.remote("acme/produit")

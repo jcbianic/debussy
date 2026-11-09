@@ -178,12 +178,14 @@ d'un module au-dessus d'elle.
 
 *Proposé, à confirmer par le Directeur.*
 
-**A10. Le master est dans l'en-tête des pages du board, et son panneau est la conversation avec lui.** Sur ses cartes comme sur sa
-configuration, l'en-tête montre le master (son statut, les messages qui l'attendent, ou « à démarrer ») ; son bouton ouvre un panneau
-où se lit la conversation, dessinée par les composants de la couche Session (une session ne se montre que par eux), avec de quoi lui
-parler en dessous (le premier message le démarre, toujours par le board) et un lien vers sa page. Le panneau ne lit la session que
-tant qu'il est ouvert. Le rail ne lui parle plus : il garde ses faits, ses états et les sessions que le board possède, son master
-compris. Cela remplace « son master (à qui l'on parle d'ici aussi) » de A7.
+**A10. Le master a sa carte dans l'en-tête de la console, sur toutes les pages, et son panneau est la conversation avec lui.** Le
+Directeur : « le board master un peu plus visible, avec un peu d'espace dans le header, pour pouvoir ouvrir les discussions avec lui ».
+Le header de l'application (celui qui porte la machine, le quota et la version) montre, pour chaque board défini, une carte du master :
+la marque du board, « Master » (le nom du board quand l'instance en a plusieurs), le statut de sa session et ce qui l'attend, ou « à
+démarrer » ; un clic ouvre un panneau où se lit la conversation, dessinée par les composants de la couche Session (une session ne se
+montre que par eux), avec de quoi lui parler en dessous (le premier message le fait naître, par le board) et un lien vers sa page. La
+liste des boards (`GET /boards`, que la barre latérale lit déjà) porte le master de chacun (`masters`, par id de board) : une seule
+lecture. Le panneau ne lit la session que tant qu'il est ouvert. Le rail du board garde son champ « Dire au master ».
 
 **A11. Un board a un journal.** Comme celui d'une carte, c'est la liste ordonnée, en ajout seul, de ce qui lui est arrivé, chaque ligne
 typée et signée par qui l'a déclarée (`board_journal`, une table de la brique Board). Le core écrit quatre genres : `created` quand la

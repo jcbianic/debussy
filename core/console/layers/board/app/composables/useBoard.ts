@@ -1,7 +1,8 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
-// the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its groups, read on GitHub when it opens, never polled), and its
-// acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail). The board's cards page
-// speaks to the gateway only through here; its configuration, through useBoardConfig.
+// the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its
+// groups, read on GitHub when it opens, never polled), and its acts (put a card on it, arm one from an issue, move one, relaunch one,
+// speak to its master from the rail, note its journal). The board's cards page speaks to the gateway only through here; its
+// configuration, through useBoardConfig; talking to its master from the header, through useBoardTalk.
 export function useBoard(id: Ref<string>) {
   const api = useBoardsApi();
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
@@ -15,6 +16,7 @@ export function useBoard(id: Ref<string>) {
   const moving = useAct();
   const adding = useAct();
   const telling = useAct();
+  const noting = useAct();
   const relaunching = useAct();
   const newCard = ref(emptyNewBoardCard());
   const open = ref(false);
@@ -27,6 +29,7 @@ export function useBoard(id: Ref<string>) {
   const newType = ref(emptyNewBoardType());
   const typing = ref(false);
   const asking = useAct();
+  const note = ref("");
 
   /** Returns true when the card changed state; otherwise the board's refusal is in `moving.failure`. */
   const move = (card: number, to: string) => moving.run(async () => { await api.move(card, to); await refresh(); });
@@ -47,6 +50,8 @@ export function useBoard(id: Ref<string>) {
   const arm = () => armed.run(async () => { await api.arm(id.value, arming.value); armOpen.value = false; arming.value = emptyBoardArming(); await refresh(); });
   /** The message to the board's master, which the first one starts. */
   const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await detail.refresh(); });
+  /** The note written in the board's journal. */
+  const addNote = () => noting.run(async () => { await api.note(id.value, note.value); note.value = ""; await detail.refresh(); });
 
   /** The form's type asked of the board's master; the page goes to the master's session, where it writes it with the Director. */
   const askType = () => asking.run(async () => {
@@ -60,6 +65,6 @@ export function useBoard(id: Ref<string>) {
   const ready = Promise.all([detail.ready, cards.ready]).then(() => undefined);
   return {
     ready, data, error, columns, strays, count, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
-    readIssues, armed, arm, message, telling, tell, newType, typing, asking, askType,
+    readIssues, armed, arm, message, telling, tell, newType, typing, asking, askType, note, noting, addNote,
   };
 }
