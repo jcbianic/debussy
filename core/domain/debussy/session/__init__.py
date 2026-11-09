@@ -13,11 +13,13 @@ another brick, an extension):
     sessions.archive("demo", caller); sessions.sweep()
     sessions.annotate("demo", "Un titre", caller)    # the title only
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
+    sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
+    rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
     wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
     FakeAgent                 the runner that runs nothing, for tests: Sessions(open_ledger(":memory:"), FakeAgent())
-    SCHEMA_V1…SCHEMA_V3       its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V4       its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), fake.py, service.py
@@ -38,15 +40,17 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
-from debussy.session.runner import ClaudeLocal
+from debussy.session.runner import ClaudeLocal, parse_stream
 from debussy.session.service import Sessions
-from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
 from debussy.session.views import (
     Archived,
     Capacity,
     Detail,
     Listing,
     MessageView,
+    RateLimits,
+    RateWindowView,
     RunView,
     SessionLimits,
     SessionView,
@@ -68,6 +72,12 @@ from debussy.session.views import (
 )
 
 
+def rate_windows_of(lines: list[str]) -> list[RateWindowView]:
+    """The windows of the account's rate limit a stream of Claude Code (`--output-format stream-json`) reports last; [] for none."""
+    summary, _, _ = parse_stream(lines)
+    return [RateWindowView(**w.__dict__) for w in summary.rate_limits]
+
+
 def wire(ledger: Ledger, settings: Settings) -> Sessions:
     """The brick on the ledger and on Claude Code on this machine, as the environment says."""
     env = settings.env
@@ -84,6 +94,7 @@ __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "SCHEMA_V4",
     "STATUSES",
     "Archived",
     "Capacity",
@@ -91,6 +102,8 @@ __all__ = [
     "FakeAgent",
     "Listing",
     "MessageView",
+    "RateLimits",
+    "RateWindowView",
     "RunView",
     "SessionLimits",
     "SessionView",
@@ -110,5 +123,6 @@ __all__ = [
     "TreeMessage",
     "TreeNode",
     "TreeRun",
+    "rate_windows_of",
     "wire",
 ]
