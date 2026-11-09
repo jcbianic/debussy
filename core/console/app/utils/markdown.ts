@@ -1,0 +1,172 @@
+// Markdown as an agent writes it (headings, paragraphs, lists, code, tables, quotes, emphasis, links), read into a tree that BaseMarkdown
+// draws as elements: never HTML text, so nothing in it can run. What it does not know stays text. Without Vue or Nuxt; tested by
+// `pnpm test`.
+
+export type MdInline =
+  | { kind: "text"; text: string }
+  | { kind: "code"; text: string }
+  | { kind: "br" }
+  | { kind: "strong"; children: MdInline[] }
+  | { kind: "em"; children: MdInline[] }
+  | { kind: "link"; href: string; children: MdInline[] };
+
+export interface MdList { kind: "list"; ordered: boolean; start: number; items: MdItem[] }
+export interface MdItem { inline: MdInline[]; sub: MdList | null }
+
+export type MdBlock =
+  | { kind: "heading"; level: number; inline: MdInline[] }
+  | { kind: "paragraph"; inline: MdInline[] }
+  | { kind: "code"; lang: string; text: string }
+  | { kind: "quote"; inline: MdInline[] }
+  | { kind: "table"; head: MdInline[][]; rows: MdInline[][][] }
+  | { kind: "rule" }
+  | MdList;
+
+const FENCE = /^\s*(`{3,}|~{3,})\s*([\w+-]*)/;
+const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)(\s+#+)?\s*$/;
+const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+const QUOTE = /^\s{0,3}>\s?(.*)$/;
+const ITEM = /^(\s*)([-*+]|(\d{1,9})[.)])\s+(.*)$/;
+const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const ESCAPED = /[\\`*_[\]()#+\-.!|>~]/;
+const WORD = /[\p{L}\p{N}]/u;
+const SAFE = /^(https?:\/\/|mailto:)/i;
+
+/** The inline marks of one line: code spans, strong, emphasis (an underscore only at a word's edge), links, bare web addresses. */
+export function parseInline(s: string): MdInline[] {
+  const out: MdInline[] = [];
+  let text = "";
+  const push = (node: MdInline) => {
+    if (text) out.push({ kind: "text", text });
+    text = "";
+    out.push(node);
+  };
+  const edge = (at: number) => at < 0 || at >= s.length || !WORD.test(s[at]!);
+  let i = 0;
+  while (i < s.length) {
+    const rest = s.slice(i);
+    let m: RegExpExecArray | null;
+    if (s[i] === "\\" && ESCAPED.test(s[i + 1] ?? "")) {
+      text += s[i + 1];
+      i += 2;
+    } else if ((m = /^(`+)([\s\S]*?[^`])\1(?!`)/.exec(rest))) {
+      push({ kind: "code", text: m[2]!.replace(/^ (.+) $/, "$1") });
+      i += m[0].length;
+    } else if ((m = /^(\*\*|__)(?=\S)([\s\S]*?\S)\1/.exec(rest)) && (m[1] === "**" || (edge(i - 1) && edge(i + m[0].length)))) {
+      push({ kind: "strong", children: parseInline(m[2]!) });
+      i += m[0].length;
+    } else if ((m = /^([*_])(?=[^\s*_])([\s\S]*?[^\s\\])\1/.exec(rest)) && (m[1] === "*" || (edge(i - 1) && edge(i + m[0].length)))) {
+      push({ kind: "em", children: parseInline(m[2]!) });
+      i += m[0].length;
+    } else if ((m = /^\[([^\]]+)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)/.exec(rest))) {
+      if (SAFE.test(m[2]!)) push({ kind: "link", href: m[2]!, children: parseInline(m[1]!) });
+      else text += m[1];
+      i += m[0].length;
+    } else if (edge(i - 1) && (m = /^https?:\/\/[^\s<>]+/.exec(rest))) {
+      const href = m[0].replace(/[.,;:!?'"»)\]]+$/, "");
+      push({ kind: "link", href, children: [{ kind: "text", text: href }] });
+      i += href.length;
+    } else {
+      text += s[i];
+      i += 1;
+    }
+  }
+  if (text) out.push({ kind: "text", text });
+  return out;
+}
+
+/** Lines that read as one: each one's marks, a line break between them. */
+const joined = (lines: string[]): MdInline[] => lines.flatMap((l, k) => (k ? [{ kind: "br" } as const, ...parseInline(l)] : parseInline(l)));
+
+/** A table row's cells, without the pipes at its edges. */
+const cells = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => parseInline(c.trim()));
+
+const listOf = (m: RegExpExecArray): MdList => ({ kind: "list", ordered: m[3] !== undefined, start: Number(m[3] ?? 1), items: [] });
+
+/** The list that starts at line `start`: its items, an indented item under the one before (one level), a blank line between items
+ * kept, an indented line the rest of its item. Returns it and the line after it. */
+function parseList(lines: string[], start: number): [MdList, number] {
+  const first = ITEM.exec(lines[start]!)!;
+  const base = first[1]!.length;
+  const list = listOf(first);
+  let i = start;
+  while (i < lines.length) {
+    const line = lines[i]!;
+    const m = ITEM.exec(line);
+    const last = list.items[list.items.length - 1];
+    if (m && m[1]!.length > base + 1 && last) {
+      last.sub ??= listOf(m);
+      last.sub.items.push({ inline: parseInline(m[4]!), sub: null });
+    } else if (m && (m[3] !== undefined) === list.ordered) list.items.push({ inline: parseInline(m[4]!), sub: null });
+    else if (m) break;
+    else if (!line.trim()) {
+      let j = i;
+      while (j < lines.length && !lines[j]!.trim()) j++;
+      if (j === lines.length || !ITEM.test(lines[j]!) || ITEM.exec(lines[j]!)![1]!.length < base) break;
+      i = j;
+      continue;
+    } else if (/^\s/.test(line) && last) {
+      const item = last.sub?.items[last.sub.items.length - 1] ?? last;
+      item.inline.push({ kind: "br" }, ...parseInline(line.trim()));
+    } else break;
+    i++;
+  }
+  return [list, i];
+}
+
+/** A text's blocks, in order. */
+export function parseMarkdown(source: string): MdBlock[] {
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  const blocks: MdBlock[] = [];
+  let para: string[] = [];
+  const flush = () => {
+    if (para.length) blocks.push({ kind: "paragraph", inline: joined(para) });
+    para = [];
+  };
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i]!;
+    let m: RegExpExecArray | null;
+    if (!line.trim()) {
+      flush();
+      i++;
+      continue;
+    }
+    if (!(m = FENCE.exec(line)) && !HEADING.test(line) && !RULE.test(line) && !QUOTE.test(line) && !ITEM.test(line) && !table(lines, i)) {
+      para.push(line.trim());
+      i++;
+      continue;
+    }
+    flush();
+    if (m) {
+      const code: string[] = [];
+      while (++i < lines.length && !lines[i]!.trim().startsWith(m[1]!)) code.push(lines[i]!);
+      blocks.push({ kind: "code", lang: m[2] ?? "", text: code.join("\n") });
+      i++;
+    } else if ((m = HEADING.exec(line))) {
+      blocks.push({ kind: "heading", level: m[1]!.length, inline: parseInline(m[2]!) });
+      i++;
+    } else if (RULE.test(line)) {
+      blocks.push({ kind: "rule" });
+      i++;
+    } else if (QUOTE.test(line)) {
+      const quoted: string[] = [];
+      for (; i < lines.length && (m = QUOTE.exec(lines[i]!)); i++) quoted.push(m[1]!);
+      blocks.push({ kind: "quote", inline: joined(quoted) });
+    } else if (ITEM.test(line)) {
+      const [list, next] = parseList(lines, i);
+      blocks.push(list);
+      i = next;
+    } else {
+      const head = cells(line);
+      const rows: MdInline[][][] = [];
+      for (i += 2; i < lines.length && lines[i]!.includes("|"); i++) rows.push(cells(lines[i]!));
+      blocks.push({ kind: "table", head, rows });
+    }
+  }
+  flush();
+  return blocks;
+}
+
+/** Line `i` starts a table: it has cells, and the line after it is a divider (`| --- | :-: |`). */
+const table = (lines: string[], i: number) => lines[i]!.includes("|") && (lines[i + 1] ?? "").includes("|") && DIVIDER.test(lines[i + 1]!);

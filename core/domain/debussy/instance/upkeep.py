@@ -9,7 +9,7 @@ Three acts, one read:
                                 (`changed`) and in which fields (`changes`), where the restart and update cycle is (`phase`, cycle.py),
                                 and whether Debussy is paused (`paused`). `Keeper.state` adds the
                                 Product's last check and what waits for the Director (`attention`)
-    upkeep.start(text, caller)  a new subject: a sub-agent of the instance's master (ADR 0025), role `instance`, in its folder, its first
+    upkeep.start(text, caller)  a new subject: a sub-agent of the instance's master (ADR 0027), role `instance`, in its folder, its first
                                 session told the brief (`brief`: what the instance is made of, what to set up, how to restart) followed by
                                 the text, which may be empty. One agent per subject: the Director then speaks to it on its session page.
                                 The master, `instance:<id>` its owner, is born with the first subject, with no session of its own yet
@@ -31,7 +31,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import Field
 
 from debussy.agent import Agents, AgentTell, Birth
 from debussy.instance.attention import Attention, Change, changes
@@ -42,6 +42,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title
+from debussy.kernel.views import View
 from debussy.session import Sessions, SessionView, Told
 
 ROLE = "instance"  # a subject's: a sub-agent of the instance's master
@@ -49,19 +50,21 @@ MASTER = "instance-master"  # the role of the instance's master, and its name
 SHOWN = 50  # the instance's sessions a state lists, newest first
 
 
-class UpkeepState(BaseModel):
-    sessions: list[SessionView] = []  # the instance's sessions not archived, newest first
+class UpkeepState(View):
+    sessions: list[SessionView] = Field(default_factory=list)  # the instance's sessions not archived, newest first
     defined: Instance | None = None  # the definition as its file says it now; None: no instance, or a file that does not read
     problem: str = ""  # why the file does not read
     changed: bool = False  # the file says something else than the definition Debussy runs with: a restart applies it
-    changes: list[Change] = []  # the fields that differ
-    phase: Phase = Phase()  # where the restart and update cycle is (asked, going, done, failed), and how the last one went
+    changes: list[Change] = Field(default_factory=list)  # the fields that differ
+    phase: Phase = Field(
+        default_factory=Phase
+    )  # where the restart and update cycle is (asked, going, done, failed), and how the last one went
     paused: bool = False  # <runtime>/PAUSE: nothing new starts
     product: ProductCheck | None = None  # the Product's last check (`Keeper.product`)
-    attention: list[Attention] = []  # what waits for the Director, the most pressing first (`Keeper.state`)
+    attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
 
 
-class Restart(BaseModel):
+class Restart(View):
     asked_at: str
 
 

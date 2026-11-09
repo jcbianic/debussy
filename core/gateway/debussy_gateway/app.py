@@ -11,7 +11,7 @@
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
 The director is the caller of every route. A refusal (`kernel.errors.DomainError`) becomes HTTP in one place, `STATUS`:
-not found 404, invalid 422, refused 409, with `detail` = "CODE: why". A background pass (`Debussy.sweep`, every `sweep_every`
+not found 404, invalid 422, refused 409, as `{"detail": why, "code": CODE}` (a `pydantic.ValidationError` a brick lets out is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every`
 seconds) settles runs and delivers what waits, so the console needs no other tick. Another checks Debussy's published versions at
 start and then every `update_every` seconds (6 h), so the console knows at once when the instance lags (`GET /instance/update`)."""
 
@@ -23,6 +23,7 @@ import logging
 import os
 from collections.abc import AsyncIterator
 
+import pydantic
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -80,6 +81,11 @@ def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0, upda
     @app.exception_handler(DomainError)
     async def refusal(_: Request, e: DomainError) -> JSONResponse:
         return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
+
+    @app.exception_handler(pydantic.ValidationError)
+    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:  # a request a brick built itself, refused there
+        why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
+        return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
 
     @app.get("/health")
     def health() -> dict[str, bool]:

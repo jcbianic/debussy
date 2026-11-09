@@ -15,11 +15,13 @@ another brick, an extension):
     sessions.trace("demo")     # what its runs did: their words and tools, the files changed, skills, connectors, context, its folder
     sessions.archive("demo", caller); sessions.sweep()
     sessions.annotate("demo", "Un titre", caller)    # the title only
+    sessions.trail("demo", limit=20)   # its trail, newest first: every act on it, who declared it, how it went (a refusal too)
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
     sessions.find(owner="ticket:12", role="lead")    # the sessions a brick above asks for, no more (no count, no capacity)
     sessions.capacity()        # the runs going, the cap, what waits, the pause
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
+    sessions.names(["id-1"])   # the name of each session by id: a party shown by a brick above (`kernel.caller.shown`)
     rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
@@ -72,6 +74,7 @@ from debussy.session.views import (
     Told,
     Trace,
     TracedRun,
+    TrailLine,
     Tree,
     TreeLink,
     TreeLinkStep,
@@ -128,6 +131,7 @@ __all__ = [
     "Told",
     "Trace",
     "TracedRun",
+    "TrailLine",
     "Tree",
     "TreeLink",
     "TreeLinkStep",

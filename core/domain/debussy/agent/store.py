@@ -9,6 +9,7 @@ cost, whether all are archived) is read from Session's table in a join, never ke
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
@@ -20,7 +21,7 @@ from debussy.kernel.sqlite import Ledger
 # The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a new
 # constant here and a new entry at the end of that tuple, never an edit of an old one.
 #
-# 1. The agents, and the adoption of what was there (ADR 0025): each session that something of a brick above owned (neither a session,
+# 1. The agents, and the adoption of what was there (ADR 0027): each session that something of a brick above owned (neither a session,
 # nor the Director, nor `external`) is given an agent born with its name, role, owner, model, effort, folder, title and date, and is then
 # owned by it. The one time a brick writes another's table: a line of the ledger's history, never a verb.
 SCHEMA_V1 = """
@@ -134,12 +135,13 @@ class AgentStore:
         id: int | None = None,
         name: str = "",
         owner: Owner | None = None,
+        owners: Sequence[Owner] = (),
         role: str = "",
         archived: bool | None = None,
         limit: int = 0,
         offset: int = 0,
     ) -> list[Listed]:
-        sql, args = self._where(id=id, name=name, owner=owner, role=role, archived=archived)
+        sql, args = self._where(id=id, name=name, owner=owner, owners=owners, role=role, archived=archived)
         sql = f"SELECT * FROM ({_LISTED}) x{sql} ORDER BY x.born_at DESC, x.id DESC"
         if limit:
             sql += " LIMIT ? OFFSET ?"
@@ -159,7 +161,13 @@ class AgentStore:
 
     @staticmethod
     def _where(
-        *, id: int | None = None, name: str = "", owner: Owner | None = None, role: str = "", archived: bool | None = None
+        *,
+        id: int | None = None,
+        name: str = "",
+        owner: Owner | None = None,
+        owners: Sequence[Owner] = (),
+        role: str = "",
+        archived: bool | None = None,
     ) -> tuple[str, list[Any]]:
         terms: list[str] = []
         args: list[Any] = []
@@ -172,6 +180,9 @@ class AgentStore:
         if owner is not None:
             terms.append("x.owner_kind = ? AND x.owner_ref = ?")
             args += [owner.kind, owner.ref]
+        if owners:
+            terms.append("(" + " OR ".join("(x.owner_kind = ? AND x.owner_ref = ?)" for _ in owners) + ")")
+            args += [v for o in owners for v in (o.kind, o.ref)]
         if role:
             terms.append("x.role = ?")
             args.append(role)

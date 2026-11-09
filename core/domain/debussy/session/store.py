@@ -147,6 +147,7 @@ def _where(
     archived: bool | None,
     query: str,
     roots: bool = False,
+    owners: tuple[Owner, ...] = (),
 ) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
@@ -160,6 +161,9 @@ def _where(
     if owner is not None:
         terms.append("s.owner_kind=? AND s.owner_ref=?")
         args += [owner.kind, owner.ref]
+    if owners:
+        terms.append("(" + " OR ".join("(s.owner_kind=? AND s.owner_ref=?)" for _ in owners) + ")")
+        args += [x for o in owners for x in (o.kind, o.ref)]
     if roots:
         terms.append("s.owner_kind != 'session'")
     if archived is not None:
@@ -277,6 +281,7 @@ class SessionStore:
         status: str = "",
         statuses: tuple[str, ...] = (),
         owner: Owner | None = None,
+        owners: tuple[Owner, ...] = (),
         role: str = "",
         thread: str = "",
         archived: bool | None = None,
@@ -288,10 +293,11 @@ class SessionStore:
         offset: int = 0,
     ) -> list[Listed]:
         """Sessions as a read shows them, newest first, in one query. Each argument given narrows the list: `status` is one status,
-        `statuses` any of several; `archived` True or False keeps only the archived or the other ones; `query` is a text searched in
-        the name, id, folder, role, thread and owner (case ignored); `roots` keeps the roots of their trees (no session owns them). `sort` is a key of `SORTS`,
-        descending unless `asc`, the newest first among equals. `limit` caps the count (0: all) after `offset` skipped some."""
-        where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots)
+        `statuses` any of several; `owners` any of several; `archived` True or False keeps only the archived or the other ones; `query`
+        is a text searched in the name, id, folder, role, thread and owner (case ignored); `roots` keeps the roots of their trees (no
+        session owns them). `sort` is a key of `SORTS`, descending unless `asc`, the newest first among equals. `limit` caps the count
+        (0: all) after `offset` skipped some. Each says what its tree does and costs (`trees`)."""
+        where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots, owners)
         sql = _LISTED + where + f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}, s.started_at DESC, s.rowid DESC"
         if limit:
             sql += " LIMIT ?"
@@ -301,6 +307,8 @@ class SessionStore:
         if offset:
             sql += " OFFSET ?"
             args.append(offset)
+        rows = self._db.execute(sql, args).fetchall()
+        trees = self.trees([r["id"] for r in rows])
         return [
             Listed(
                 _load(SessionEntry, r),
@@ -309,9 +317,25 @@ class SessionStore:
                 sub_sessions=r["n_sub_sessions"],
                 owner_name=r["owner_name"],
                 requester_name=r["requester_name"],
+                tree_active=trees[r["id"]][0],
+                tree_cost=trees[r["id"]][1],
             )
-            for r in self._db.execute(sql, args)
+            for r in rows
         ]
+
+    def trees(self, ids: list[str]) -> dict[str, tuple[int, float]]:
+        """What the tree of each of these sessions does and costs: how many sessions below it (archived ones too) are in a run, and
+        what the whole tree cost, itself included. One recursive query."""
+        if not ids:
+            return {}
+        rows = self._db.execute(
+            "WITH RECURSIVE t(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)"
+            " UNION SELECT t.root, s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
+            f" SELECT t.root, SUM(t.depth > 0 AND s.status IN {_LIVE}) AS active, SUM(s.cost_usd) AS cost"
+            " FROM t JOIN sessions s ON s.id=t.id GROUP BY t.root",
+            (json.dumps(ids),),
+        )
+        return {r["root"]: (int(r["active"]), round(float(r["cost"]), 6)) for r in rows}
 
     def counted(
         self,
@@ -319,6 +343,7 @@ class SessionStore:
         status: str = "",
         statuses: tuple[str, ...] = (),
         owner: Owner | None = None,
+        owners: tuple[Owner, ...] = (),
         role: str = "",
         thread: str = "",
         archived: bool | None = None,
@@ -326,7 +351,7 @@ class SessionStore:
         roots: bool = False,
     ) -> int:
         """How many sessions `listed` would find with the same arguments, whatever its limit and offset."""
-        where, args = _where("", status, statuses, owner, role, thread, archived, query, roots)
+        where, args = _where("", status, statuses, owner, role, thread, archived, query, roots, owners)
         return int(self._db.execute("SELECT COUNT(*)" + _FROM + where, args).fetchone()[0])
 
     def by_status(self) -> dict[str, int]:
@@ -408,7 +433,7 @@ class SessionStore:
     def log(self, e: Event) -> None:
         self._db.execute(*_insert("events", _row(e)))
 
-    def events(self, session: str, limit: int = 50) -> list[Event]:
-        """The latest `limit` lines of a session's trail, oldest first."""
-        rows = self._db.execute("SELECT * FROM events WHERE session_id=? ORDER BY id DESC LIMIT ?", (session, limit)).fetchall()
-        return [_load(Event, r) for r in reversed(rows)]
+    def events(self, session: str, limit: int = 0) -> list[Event]:
+        """A session's trail, newest first; the latest `limit` lines (0: all)."""
+        sql = "SELECT * FROM events WHERE session_id=? ORDER BY id DESC" + (" LIMIT ?" if limit else "")
+        return [_load(Event, r) for r in self._db.execute(sql, (session, limit) if limit else (session,)).fetchall()]

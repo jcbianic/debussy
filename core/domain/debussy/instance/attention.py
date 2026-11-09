@@ -5,7 +5,7 @@
 
         unreadable      bad    debussy.toml does not read                      start (a session of the instance, to fix it)
         not_restarted   bad    the last restart or update failed               —
-        session_failed  bad    a session of the instance ended failed or lost  open (its page)
+        session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         unreachable     warn   the Product does not answer                     check (again)
         no_product      warn   the instance has no Product                     start
@@ -19,9 +19,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel
-
 from debussy.kernel.instance import FILE, Instance
+from debussy.kernel.views import View
 
 if TYPE_CHECKING:
     from debussy.instance.cycle import Phase
@@ -34,18 +33,20 @@ FIELDS = ("id", "name", "version", "icon", "product", "dev")  # what a person wr
 Act = Literal["", "restart", "update", "start", "open", "check"]
 
 
-class Change(BaseModel):
+class Change(View):
     field: str
     running: str | None  # the value Debussy runs with; None: not set
     defined: str | None  # the value the file says now
 
 
-class Attention(BaseModel):
+class Attention(View):
     kind: Literal["unreadable", "not_restarted", "session_failed", "paused", "unreachable", "no_product", "behind", "changed", "no_session"]
     tone: Literal["bad", "warn", "info"]
     text: str
     detail: str = ""
     act: Act = ""
+    session: str = ""  # the session an act `open` opens: its id, and its name for a person (a party, as every view shows one)
+    session_name: str = ""
 
 
 def _value(v: object) -> str | None:
@@ -112,7 +113,11 @@ def attention(
     if broken := next((s for s in sessions if s.status in ("failed", "lost")), None):
         how = "s'est arrêtée en erreur" if broken.status == "failed" else "a été perdue (son processus a disparu)"
         text = f"La session de l'instance {broken.name} {how}"
-        out.append(Attention(kind="session_failed", tone="bad", text=text, detail=broken.title, act="open"))
+        out.append(
+            Attention(
+                kind="session_failed", tone="bad", text=text, detail=broken.title, act="open", session=broken.id, session_name=broken.name
+            )
+        )
     if paused:
         out.append(
             Attention(

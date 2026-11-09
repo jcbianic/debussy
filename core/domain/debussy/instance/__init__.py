@@ -17,8 +17,10 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
     Cycle(runtime)                            # the restart and update cycle `debussy start` and the Upkeep share, which owns its files
                                               # (RESTART, UPDATE, RESTARTED): ask, take, fail, settle, and `phase()`, which the state carries
-    create(folder, name, product, settings, dev=False)
-                                              # a new instance: its debussy.toml, a pyproject.toml that pins this Debussy
+    create(folder, name, product, settings, dev=False, git_init=False)
+                                              # a new instance: its debussy.toml, a pyproject.toml that pins this Debussy, a repository
+                                              # (a new or empty folder; else if `git_init`); `entries(folder)` counts what it holds,
+                                              # `inside_checkout(folder, settings)` says where `create` refuses
     about(definition, checkout)               # what `keeper.about()` says, without a ledger (`debussy instance show`)
     keeper.update(caller)                     # the Director asks the `debussy start` that runs to update Debussy and restart
 
@@ -38,6 +40,8 @@ from debussy.instance.attention import Attention, Change
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck, remote_head
 from debussy.instance.scaffold import Created
+from debussy.instance.scaffold import entries as _entries
+from debussy.instance.scaffold import in_checkout as _in_checkout
 from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, about
 from debussy.instance.update import UPSTREAM, UpdateCheck, Updates, commits, releases, remote_tags, run_git
@@ -81,9 +85,23 @@ def wire(
     return Keeper(settings.instance, settings.home, updates, upkeep, runtime=settings.runtime, ls=ls, git=git, clock=clock)
 
 
-def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False) -> Created:
-    """A new instance in `folder`, pinned to the Debussy that runs: its published version, or with `dev` its checkout."""
-    return _init(folder, name, product, debussy=debussy_version(), upstream=upstream(settings), checkout=settings.home if dev else None)
+def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False, git_init: bool = False) -> Created:
+    """A new instance in `folder`, pinned to the Debussy that runs: its published version, or with `dev` its checkout, and a
+    repository when the folder was new or empty, or `git_init`. Refused in Debussy's checkout (INVALID `IN_CHECKOUT`); a dev
+    instance needs one (NOT_FOUND `NO_CHECKOUT`)."""
+    return _init(
+        folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev, git_init=git_init
+    )
+
+
+def inside_checkout(folder: Path, settings: Settings) -> bool:
+    """Whether `folder` is in Debussy's checkout: what a caller asks before offering to create an instance there (`create` refuses it)."""
+    return _in_checkout(folder, settings.home)
+
+
+def entries(folder: Path) -> int:
+    """How many entries a folder holds (0 when it does not exist): what a caller asks before offering `git_init`."""
+    return _entries(folder)
 
 
 __all__ = [
@@ -102,6 +120,8 @@ __all__ = [
     "UpkeepState",
     "about",
     "create",
+    "entries",
+    "inside_checkout",
     "upstream",
     "wire",
 ]

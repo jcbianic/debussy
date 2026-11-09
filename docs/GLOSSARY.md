@@ -22,7 +22,7 @@ _Avoid_: Backend, business layer
 
 **Brick**:
 A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session*,
-*Board*, *Card* and *Lane*. Every instance has every brick. French: *brique*.
+*Agent*, *Board*, *Card*, *Lane*, *Host* and *Account*. Every instance has every brick. French: *brique*.
 _Avoid_: Module, feature, plugin, domain (one brick is not the whole domain)
 
 **Edge**:
@@ -74,7 +74,7 @@ The Claude Code account Debussy's sessions run under: the one the `claude` of th
 keeps it; Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
 rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately), keeps the quota's history (its
 **consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and the **expected account**, and asks Claude Code
-to log in or out, the Director's act alone. A brick above Session: its tables are the quota's history and the expected account
+to log in or out, the Director's act alone. A brick, beside Board and above Session: its tables are the quota's history and the expected account
 (ADR 0020).
 _Avoid_: User, login, profile
 
@@ -109,7 +109,7 @@ _Avoid_: Prompt, mail
 Who a session works for, one and only one, given when it is created and never changed: the Director, another session, *external* (a
 session started outside Debussy's model, whose owner is told nothing), or something of another brick, such as an agent, a card, a board
 or a lane. The Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps, shows and
-filters on, and never reads (ADR 0016). An agent owns its sessions (ADR 0025); a session owns the sessions it
+filters on, and never reads (ADR 0016). An agent owns its sessions (ADR 0027); a session owns the sessions it
 starts unless it names another owner. An agent has an owner too, in the same words: a card (its orchestrator), a board (its master),
 a lane, the instance, the Director, or another agent.
 _Avoid_: Parent, holder, creator, requester
@@ -199,7 +199,7 @@ session is an agent's. An agent works for one owner, given at its birth, and car
 orchestrators of card 12 and of card 15 share a role, never a memory. One of its sessions is its **current session** (the newest not
 archived), the one that hears what is said to the agent and bears its name; seeing that session's context fill, the agent may start
 a new one to go on. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes it. It
-keeps no journal of its own (ADR 0025). French: *agent*.
+keeps no journal of its own (ADR 0027). French: *agent*.
 _Avoid_: Session (one of its sessions), subagent (Claude Code's), worker, bot
 
 **Sub-agent**:
@@ -243,11 +243,14 @@ _Avoid_: Ticket, task, issue, proposal
 **Journal**:
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
 card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, state,
-archived, unarchived, artifact, decision, progress), written by its verbs, and those its card type declares (a phase, a question…),
-written through one verb, by the authors the type allows (ADR 0022, 0023). A kind may **answer** another (`answers`): a line of the
+archived, unarchived, artifact, decision, reply, progress), written by its verbs, and those its card type declares (a phase, a question…),
+written through one verb, by the authors the type allows (ADR 0022, 0023, 0025). A kind may **answer** another (`answers`): a line of the
 kind it answers waits, among what waits for whoever may answer it, until a line answering it names it (ADR 0024). A lane has a journal
-of the same shape, its kinds declared by its lane type. A board is to have one too: the only memory its agents share, from one card
-to the next (ADR 0025).
+of the same shape, its kinds declared by its lane type.
+A card's journal keeps, on each line, the state the card was at once it was written, and is also read wider, its lines always in
+the journal's order: a **board's** is the lines of its cards (archived ones too), a **state's** the lines written while a card was at
+that state of the board, the **instance's** every card's line. A board is to have lines of its own too: what its agents learn
+from one card to the next, the only memory they share (ADR 0027).
 _Avoid_: Log, history, card log
 
 **State**:
@@ -258,8 +261,21 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 **Artifact**:
 A file deposited on a card, of a type its card type declares (`[[types.artifacts]]`), copied where Debussy keeps its state
 (`<runtime>/media/cards/<id>/`) and written in the journal. A deposit replaces nothing: several files of a type are several
-deposits, and the last one dates the type. French: *artefact*.
+deposits, and the last one dates the type. A type may be filed under a **category** (`group`), which only the console reads, and
+has a **form**: a file shown as it is, or a **questionnaire**. A **version** of a type is its deposits since the last decision taken
+on it (ADR 0025). French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
+
+**Questionnaire**:
+An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
+the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
+both; an answer is a line of the journal, told to the orchestrator, and moves nothing (ADR 0025). French: *questionnaire*.
+_Avoid_: Form, survey, poll
+
+**Course**:
+A card's way through its board's states, read from its journal: each state in the board's order, the card's visits to it, the time
+spent there, and whether the card is there, was there, or never went. French: *parcours*.
+_Avoid_: Steps, timeline, history
 
 **Decision**:
 What a decider chooses about a card, among the **options** its card type declares for it: the type names it ("Verdict de cadrage"),

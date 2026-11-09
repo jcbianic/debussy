@@ -1,6 +1,6 @@
-# ADR 0025 — L'agent : un rôle tenu pour un owner, joué par des sessions ; une brique au-dessus de Session
+# ADR 0027 — L'agent : un rôle tenu pour un owner, joué par des sessions ; une brique au-dessus de Session
 
-**Statut** : proposé (2026-11-09), à confirmer par le Directeur dans la pull request. Vient de sa question : « conceptualiser la
+**Statut** : accepté (2026-11-09, le Directeur : « squash merge »). Vient de sa question : « conceptualiser la
 notion d'agent, et comment elle pourrait s'insérer dans les briques existantes ». Ses mots : « une session est forcément celle d'un
 agent. Carte => Orchestrateur, Board => Board Master. Instance => Instance Master » ; « [l'orchestrateur d'un board peut avoir une
 identité, Ravel, voire une personnalité, mais] aucun intérêt qu'il garde une mémoire entre la carte 12 et 15 » ; « le journal pour un
@@ -23,7 +23,7 @@ n'est pas la session, des sous-agents.
 | la session d'instance, une par sujet | `instance` | `director` | libre | `instance/upkeep.py` (`start`) |
 
 Une règle d'AGENTS.md veut qu'une abstraction arrive à son deuxième usage : on en est au quatrième. Et la forme d'aujourd'hui a un
-défaut qui grandira : une sous-session dit sa fin à la session qui l'a lancée (ADR 0015), dont l'owner ne change jamais. Le jour où
+défaut qui grandira : une sous-session dit sa fin à la session qui l'a lancée (ADR 0026), dont l'owner ne change jamais. Le jour où
 l'agent prend une nouvelle session parce que son contexte se remplit, ce qu'il avait délégué rend compte à l'ancienne.
 
 ## Les décisions

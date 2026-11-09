@@ -27,7 +27,8 @@ another brick, an extension):
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
 
-    wire(ledger, settings, sessions, agents)    the brick on the ledger and on the instance's `boards/` folder, above Agent and Session
+    wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
+                                         Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
     SCHEMA_V1, SCHEMA_V2                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the grammar and the rules, pure), store.py (its tables), files.py (the definitions' files),
@@ -35,12 +36,28 @@ clones.py (its clone, a git clone of its repository), service.py (`Boards`), vie
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from debussy.agent import Agents
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.model import AUTHOR_ROLE, COLORS, CORE_KINDS, ICONS, MASTER_ROLE, ORCHESTRATOR_ROLE, Facts, checked_id, checked_state
+from debussy.board.model import (
+    AUTHOR_ROLE,
+    AWAITS,
+    COLORS,
+    CORE_KINDS,
+    DIRECTOR_ONLY,
+    FAILED,
+    ICONS,
+    MASTER_ROLE,
+    ORCHESTRATOR_ROLE,
+    Facts,
+    checked_id,
+    checked_state,
+)
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2
 from debussy.board.views import (
+    ActivityView,
     Allowed,
     ArtifactTypeView,
     BoardDetail,
@@ -71,12 +88,13 @@ from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents) -> Boards:
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents, *, cards: Callable[[str], str]) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its agents work too.
-    Without an instance, there is no folder: boards are read from the ledger, none is created or edited."""
+    Without an instance, there is no folder: boards are read from the ledger, none is created or edited. `cards`: what a board's
+    master is told of its cards, in the Card brick's words, which the composition root hands it (a brick names none above it)."""
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, agents, None)
+        return Boards(ledger, sessions, agents, None, cards=cards)
     return Boards(
         ledger,
         sessions,
@@ -86,18 +104,23 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents)
         instance=inst.name,
         product=inst.product or "",
         clones_at=settings.runtime / "clones",
+        cards=cards,
     )
 
 
 __all__ = [
     "AUTHOR_ROLE",
+    "AWAITS",
     "COLORS",
     "CORE_KINDS",
+    "DIRECTOR_ONLY",
+    "FAILED",
     "ICONS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "ActivityView",
     "Allowed",
     "ArtifactTypeView",
     "BoardDetail",

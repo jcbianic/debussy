@@ -1,4 +1,4 @@
-"""agent: the Agent brick. An agent is a role held for an owner, played by sessions (ADR 0025): the bricks above give it its role
+"""agent: the Agent brick. An agent is a role held for an owner, played by sessions (ADR 0027): the bricks above give it its role
 and its owner (an orchestrator, a master, the instance's master and its sub-agents). Its sessions are owned by `agent:<id>`, the one kind of owner it gives Session; its
 current session, the newest not archived, hears what is said to it and bears its name. It stands on Session and names no brick above it:
 its owner is an opaque `<kind>:<ref>` it keeps and never reads, as Session does (ADR 0016).

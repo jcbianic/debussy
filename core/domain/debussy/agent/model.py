@@ -1,6 +1,6 @@
 """model: the words and the pure rules of the Agent brick. Nothing here touches a file, a process or the ledger.
 
-An **agent** is a role held for an owner, played by sessions (ADR 0025). Its **owner** is who it works for, given at its birth and never
+An **agent** is a role held for an owner, played by sessions (ADR 0027). Its **owner** is who it works for, given at its birth and never
 changed: the Director, another agent (it is then a **sub-agent**), or something of a brick above, which Agent keeps as an opaque
 `<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `agent:<id>`; the one it holds in its role
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
@@ -9,7 +9,9 @@ when all its sessions are."""
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found, refused
@@ -90,3 +92,19 @@ def target(name: str, found: Listed | None, role: str, owner: Owner | None) -> L
     if name and NAME.fullmatch(name) is None:
         raise invalid("NAME", f"nom invalide {name!r} : minuscules, chiffres, . _ - (64 au plus)")
     return None
+
+
+class Played(Protocol):
+    """A session as an agent's pick reads it: its role, whether it is archived."""
+
+    @property
+    def role(self) -> str: ...
+    @property
+    def archived(self) -> bool: ...
+
+
+def held[S: Played](sessions: Sequence[S], role: str) -> S | None:
+    """An agent's current session among its sessions read newest first: the pick `Sessions.held` makes (the one in its role not
+    archived, else the newest archived), for a page that has already read them."""
+    mine = [s for s in sessions if s.role == role]
+    return next((s for s in mine if not s.archived), mine[0] if mine else None)

@@ -158,6 +158,16 @@ def test_the_state_becomes_any_word_and_the_journal_says_who_and_when(world):
     assert (last.kind, last.text, last.actor) == ("state", "on-hold", "id-0009")
 
 
+def test_a_card_keeps_when_it_entered_its_state_and_archiving_does_not_move_it(world):
+    world.add_board("self", "draft", "shipped")
+    c = card(world, board="self")
+    assert c.state_at == c.created_at and card(world).state_at == ""  # on no board, no state: no moment
+    moved = world.cards.set_state(str(c.id), "shipped")
+    assert moved.state_at == moved.updated_at and moved.state_at > c.state_at
+    assert world.cards.archive(str(c.id)).state_at == moved.state_at
+    assert world.cards.unarchive(str(c.id)).state_at == moved.state_at
+
+
 def test_the_same_state_again_writes_nothing(world):
     c = card(world, state="draft")
     world.cards.set_state(str(c.id), "draft")
@@ -383,3 +393,14 @@ def test_the_migration_that_brings_archiving_keeps_every_card_and_archives_none(
     del old
     [c] = CardStore(open_ledger(path)).listed()
     assert (c.title, c.archived_at) == ("Ancienne", None)
+
+
+def test_the_migration_that_brings_state_at_reads_it_from_the_journal(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V5)])
+    for title in ("Avec", "Sans"):
+        old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES (?, 't0', 't0', 'director')", (title,))
+    for at, kind, text in (("t1", "state", "draft"), ("t2", "state", "doing"), ("t3", "archived", "")):
+        old.db.execute("INSERT INTO card_journal (card_id, at, actor_kind, kind, text) VALUES (1, ?, 'director', ?, ?)", (at, kind, text))
+    del old
+    assert {c.title: c.state_at for c in CardStore(open_ledger(path)).listed(archived=None)} == {"Avec": "t2", "Sans": ""}

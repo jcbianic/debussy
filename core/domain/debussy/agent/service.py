@@ -7,6 +7,7 @@
   get(key)                   an agent, archived or not, with its current session (`Sessions.held`), and all its sessions
   list(owner=, role=, archived=)   the agents not archived (by default), newest first, a page of them and how many match
   owned(owner)               what an owner has through its agents: its agents, archived ones too, and all their sessions
+  owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
 
 An agent's sessions are owned by `agent:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
 ledger's lock guards its connection, nothing else: `Sessions.tell` is called with it released (it launches a process once its own
@@ -15,7 +16,7 @@ role, which picks its current session or starts it (two first messages at once e
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import cast
 
 from debussy.agent import model as d
@@ -26,7 +27,7 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.sqlite import Ledger
-from debussy.session import Effort, Sessions, Start, Tell, Told
+from debussy.session import Effort, Sessions, SessionView, Start, Tell, Told
 
 
 class Agents:
@@ -67,12 +68,27 @@ class Agents:
     def owned(self, owner: str) -> Owned:
         """What `owner` has through its agents (archived ones too, newest first) and all their sessions, newest first: what a brick
         above shows of the agents it owns, and through `Owned.current`, the session of the one in a role."""
-        o = self._owner(owner)
+        return self.owned_by([owner])[owner]
+
+    def owned_by(self, owners: Sequence[str]) -> dict[str, Owned]:
+        """`owned` for each of `owners`, in two reads of the ledger whatever their number: what a page that polls many owners at once
+        reads. Each agent's current session is the pick `Sessions.held` makes, applied to the sessions read."""
+        parsed = {o: self._owner(o) for o in dict.fromkeys(owners)}
         with self._lock:
-            found = self._store.listed(owner=o)
-            sessions = [s for a in found for s in self._sessions.find(owner=_own(a), archived=None)]
-            agents = [self._view(a) for a in found]
-        return Owned(agents=agents, sessions=sorted(sessions, key=lambda s: s.started_at, reverse=True))
+            found = self._store.listed(owners=list(parsed.values())) if parsed else []
+            sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
+            asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
+            names = self._sessions.names(asked) if asked else {}
+        of: dict[str, list[SessionView]] = {}
+        for s in sessions:
+            of.setdefault(s.owner, []).append(s)
+        result = {}
+        for text, o in parsed.items():
+            mine = [a for a in found if a.entry.owner == o]
+            agents = [AgentView.of(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in mine]
+            theirs = [s for a in mine for s in of.get(_own(a), [])]
+            result[text] = Owned(agents=agents, sessions=sorted(theirs, key=lambda s: s.started_at, reverse=True))
+        return result
 
     # --------------------------------------------------------------------------------------------------------------- internals
 

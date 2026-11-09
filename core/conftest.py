@@ -13,7 +13,7 @@ from debussy import account, instance
 from debussy.agent import Agents
 from debussy.board import BoardFiles, Boards
 from debussy.build import Debussy
-from debussy.card import Cards
+from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found
 from debussy.kernel.settings import Settings
@@ -23,6 +23,11 @@ from debussy.session import FakeAgent, Sessions
 # The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
 for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/debussy_*")):
     sys.path.insert(0, str(_ext.parent))
+
+# The edges' harnesses (fixtures; modules of their own, no new `conftest`: mypy would take them for one module).
+for _tests in ("cli", "gateway"):
+    sys.path.insert(0, str(Path(__file__).resolve().parent / _tests / "tests"))
+pytest_plugins = ["cli_harness", "gateway_harness"]
 
 UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of the tests
 FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"  # Claude Code's `auth`, played
@@ -42,7 +47,7 @@ class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.agents`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
-    `world.claude(...)` sets). `world.store` is the brick's store, for the tests that read the trail; `world.ledger` the one ledger."""
+    `world.claude(...)` sets). `world.store` is the brick's store, only for what `Sessions.trail` cannot show (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
         self.agent = FakeAgent()
@@ -75,6 +80,7 @@ class World:
             product="acme/produit",
             clones_at=self.folder.parent / "runtime" / "clones",
             remote=lambda repo: str(self.remotes / repo),
+            cards=commands_on_board,
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
