@@ -1,17 +1,18 @@
 """upkeep: the instance kept from the console (ADR 0015), behind `Keeper.state`, `start` and `restart`. It acts on the instance through
-the Session brick's interface and the instance's state, and owns no table.
+the Agent and Session bricks' interfaces and the instance's state, and owns no table.
 
 Three acts, one read:
 
-    upkeep = Upkeep(sessions, definition, runtime, paused=settings.paused)
+    upkeep = Upkeep(sessions, agents, definition, runtime, paused=settings.paused)
     upkeep.state()              UpkeepState: the instance's sessions (newest first), the definition as its `debussy.toml` says it now
                                 (`defined`, or `problem` when it does not read), whether it differs from the one Debussy runs with
                                 (`changed`) and in which fields (`changes`), whether a restart is asked and not done yet (`restarting`),
                                 how the last one went (`last`), and whether Debussy is paused (`paused`). `Keeper.state` adds the
                                 Product's last check and what waits for the Director (`attention`)
-    upkeep.start(text, caller)  a new session of the instance: in its folder, role `instance`, owned by the Director, its first message the
-                                brief (`brief`: what the instance is made of, what to set up, how to restart) followed by the text, which
-                                may be empty. One conversation per subject: the Director then speaks to it on its session page
+    upkeep.start(text, caller)  a new subject: a sub-agent of the instance's master (ADR 0023), role `instance`, in its folder, its first
+                                session told the brief (`brief`: what the instance is made of, what to set up, how to restart) followed by
+                                the text, which may be empty. One agent per subject: the Director then speaks to it on its session page.
+                                The master, `instance:<id>` its owner, is born with the first subject, with no session of its own yet
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
                                 definition again: a file in the instance's state, `RESTART`, which `debussy start` watches and removes once
                                 everything is up again. Refused to a session other than the instance's; invalid while the definition
@@ -24,7 +25,7 @@ How the last restart went is a file of the state too, `RESTARTED`, which `debuss
 restart or an update, `failed` when a step fails (Debussy then keeps the former code, or restarts on the former definition), `settled` once everything is
 up again. A restart asked of a `start` that is not running leaves no record.
 
-The instance's sessions are the sessions not archived whose role is `instance`: the right to restart goes with the role. They may edit
+The instance's sessions are the sessions not archived whose role is `instance`, its subjects': the right to restart goes with the role. They may edit
 the instance's repository (the instance "may edit itself", docs/GLOSSARY.md), never its state, which changes only through Debussy."""
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
+from debussy.agent import Agents, AgentTell, Birth
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.product import ProductCheck
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -42,10 +44,10 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title
-from debussy.session import Sessions, SessionView, Start, Tell, Told
+from debussy.session import Sessions, SessionView, Told
 
-ROLE = "instance"
-NAME = "instance"  # the name its session is given, when no other session holds it
+ROLE = "instance"  # a subject's: a sub-agent of the instance's master
+MASTER = "instance-master"  # the role of the instance's master, and its name
 RESTART = "RESTART"  # in the instance's state: a restart asked, removed by `debussy start` once it is done
 UPDATE = "UPDATE"  # in the instance's state: an update asked, removed by `debussy start` once it has run it
 SHOWN = 50  # the instance's sessions a state lists, newest first
@@ -159,13 +161,15 @@ class Upkeep:
     def __init__(
         self,
         sessions: Sessions,
+        agents: Agents,
         instance: Instance | None,
         runtime: Path,
         *,
         clock: Callable[[], str] = now,
         paused: Callable[[], bool] = lambda: False,
     ):
-        self._sessions, self._instance, self._runtime, self._clock, self._paused = sessions, instance, runtime, clock, paused
+        self._sessions, self._agents, self._instance, self._runtime = sessions, agents, instance, runtime
+        self._clock, self._paused = clock, paused
 
     def state(self) -> UpkeepState:
         rt = self._runtime
@@ -186,9 +190,10 @@ class Upkeep:
 
     def start(self, text: str, caller: Caller = DIRECTOR) -> Told:
         i, text = self._need(), text.strip()
-        first = brief(i, self._runtime) + (f"\n\n---\n\n{text}" if text else "")
-        start = Start(cwd=str(i.folder), role=ROLE, title=title(i, text), owner="director")
-        return self._sessions.tell(Tell(name=self._free_name(), text=first, start=start), caller)
+        master = Birth(role=MASTER, owner=f"instance:{i.id}", title=clipped_title(f"Master de l'instance {i.name}"), cwd=str(i.folder))
+        owner = self._agents.birth(MASTER, master, caller).key
+        subject = Birth(role=ROLE, owner=owner, title=title(i, text), cwd=str(i.folder), brief=brief(i, self._runtime))
+        return self._agents.tell(AgentTell(text=text, birth=subject), caller)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         i = self._need()
@@ -222,8 +227,3 @@ class Upkeep:
             return self._sessions.get(ref).session.role == ROLE
         except DomainError:
             return False
-
-    def _free_name(self) -> str:
-        """NAME, unless a session not archived holds it (then the brick names the new one)."""
-        held = self._sessions.list(query=NAME).sessions
-        return "" if any(s.name == NAME for s in held) else NAME

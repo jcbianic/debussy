@@ -1,5 +1,5 @@
 """card: the Card brick. A card carries a piece of work that will be delivered: what is asked, the board it sits on, a state (a word
-the core keeps without understanding it), an append-only journal, and the sessions it owns. The core holds its shape; what its states
+the core keeps without understanding it), an append-only journal, and the agents it owns (its orchestrator). The core holds its shape; what its states
 mean is the board's, declared by the instance (the Board brick).
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
@@ -17,8 +17,8 @@ another brick, an extension):
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
 
-    wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns and
-                                        starts its orchestrator) and the Board brick (a card's board says which state it may enter,
+    wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
+                                        agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
     SCHEMA_V1…SCHEMA_V4                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
@@ -28,6 +28,7 @@ service.py (`Cards`), views.py
 
 from __future__ import annotations
 
+from debussy.agent import Agents
 from debussy.board import Boards
 from debussy.card.model import ENTRY_KINDS
 from debussy.card.service import Cards
@@ -55,10 +56,10 @@ from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, boards: Boards) -> Cards:
-    """The brick on the ledger, reading the sessions it owns through the Session brick and its boards' rules through the Board brick,
-    its artifacts kept in the runtime. It reads no variable of its own yet."""
-    return Cards(ledger, sessions, boards, media=settings.runtime / "media" / "cards")
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents, boards: Boards) -> Cards:
+    """The brick on the ledger, its orchestrator an agent of the Agent brick, its boards' rules read through the Board brick, the
+    names of the sessions it shows through the Session brick, its artifacts kept in the runtime. It reads no variable of its own yet."""
+    return Cards(ledger, sessions, agents, boards, media=settings.runtime / "media" / "cards")
 
 
 __all__ = [

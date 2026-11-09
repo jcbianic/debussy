@@ -162,9 +162,9 @@ class ArtifactFile(View):
 
 
 class CardDetail(View):
-    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too) and its orchestrator among them, its
-    artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
-    (empty on no board: any word is a state) and the decisions it awaits."""
+    """A card, its journal (oldest first), its agents' sessions (newest first, archived ones too, with those it owns directly) and its
+    orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
+    state of it with why the board refuses it now (empty on no board: any word is a state) and the decisions it awaits."""
 
     card: CardView
     journal: list[EntryView]

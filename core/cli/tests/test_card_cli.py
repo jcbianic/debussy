@@ -171,7 +171,7 @@ def test_an_artifact_a_decision_and_the_orchestrator(world, monkeypatch, tmp_pat
 def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, monkeypatch, tmp_path):
     world.define("auto", AUTO)
     world.paused = True
-    card(world, monkeypatch, "create", "--title", "T", "--board", "auto")  # the pause: no orchestrator
+    card(world, monkeypatch, "create", "--title", "T", "--board", "auto")  # the pause: its orchestrator is born with no session
     world.paused = False
     assert card(world, monkeypatch, "artifact", "--id", "1", "--type", "demo").exit_code == 2  # no --file
     assert card(world, monkeypatch, "artifact", "--id", "1", "--type", "demo", "--file", str(tmp_path / "x")).exit_code == 1
@@ -183,7 +183,7 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, monk
     f.write_text("gif")
     card(world, monkeypatch, "artifact", "--id", "1", "--type", "demo", "--file", str(f))
     r = card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "ok")
-    assert r.output.strip() == "decided Validation : Validé (green)"  # no orchestrator: told to no one
+    assert r.output.strip() == "decided Validation : Validé (green)  told to the orchestrator (started)"  # its first session
     world.paused = True
     assert card(world, monkeypatch, "tell", "--id", "1", "Commence.").exit_code == 3
 

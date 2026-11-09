@@ -3,13 +3,13 @@ no table; its definition (`debussy.toml`, read by `Settings`) is in the kernel (
 and nothing else may be imported from outside the module (the CLI, the gateway, `debussy.build`):
 
     from debussy.instance import Keeper, wire, create
-    keeper = wire(settings, sessions)         # `Debussy.instance`, wired by `debussy.build`
+    keeper = wire(settings, sessions, agents)  # `Debussy.instance`, wired by `debussy.build`
     keeper.about()                            # which Debussy runs (its version; from a checkout, its commit), for which instance
     keeper.check()                            # the versions of Debussy above the running one: its published tags, or, for a dev
                                               # instance (`dev = true`), the commits its checkout's branch holds and it does not
     keeper.known()                            # the last check (the gateway checks at start and every 6 h), or one now
     keeper.state(); keeper.start(text, caller); keeper.restart(caller)
-                                              # the instance's sessions (role `instance`, one per subject), the restart (`<runtime>/RESTART`);
+                                              # the instance's subjects (agents of role `instance`, under its master), the restart (`<runtime>/RESTART`);
                                               # the state also says what waits for the Director (`attention`)
     keeper.product()                          # whether the Product answers, checked now
     keeper.icon()                             # the file of the instance's icon
@@ -36,6 +36,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from debussy.agent import Agents
 from debussy.instance.attention import Attention, Change
 from debussy.instance.product import ProductCheck, remote_head
 from debussy.instance.scaffold import Created
@@ -68,6 +69,7 @@ def upstream(settings: Settings) -> str:
 def wire(
     settings: Settings,
     sessions: Sessions,
+    agents: Agents,
     *,
     tags: Callable[[str], Iterable[str]] = remote_tags,
     git: Callable[..., str] = run_git,
@@ -77,14 +79,14 @@ def wire(
 ) -> Keeper:
     """The instance's module on the settings: its definition, Debussy's repository (`tags` reads its versions: `git ls-remote` here,
     any list in the tests; `git` reads Debussy's checkout: the commit that runs, and for a dev instance the commits to take; `ls` asks
-    the Product for its head), the instance's sessions. `running`: the version updates are counted from (default: Debussy's own, its
+    the Product for its head), the instance's sessions and agents. `running`: the version updates are counted from (default: Debussy's own, its
     package's; the tests fix one, so that they do not move with each version)."""
     if settings.instance is not None and settings.instance.dev:
         look = commits(settings.home, git=git)
     else:
         look = releases(upstream(settings), running=running or debussy_version(), tags=tags)
     updates = Updates(look, clock=clock)
-    upkeep = Upkeep(sessions, settings.instance, settings.runtime, clock=clock, paused=settings.paused)
+    upkeep = Upkeep(sessions, agents, settings.instance, settings.runtime, clock=clock, paused=settings.paused)
     return Keeper(settings.instance, settings.home, updates, upkeep, runtime=settings.runtime, ls=ls, git=git, clock=clock)
 
 
