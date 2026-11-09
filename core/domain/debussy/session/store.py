@@ -224,6 +224,20 @@ class SessionStore:
             row = rows[0] if len(rows) == 1 else None
         return _load(SessionEntry, row) if row else None
 
+    def held(self, owner: Owner, role: str) -> SessionEntry | None:
+        """The session `owner` holds in `role`: the one not archived first (the newest started), else the newest archived."""
+        row = self._db.execute(
+            "SELECT * FROM sessions WHERE owner_kind=? AND owner_ref=? AND role=?"
+            " ORDER BY archived_at IS NOT NULL, started_at DESC, id DESC LIMIT 1",
+            (owner.kind, owner.ref, role),
+        ).fetchone()
+        return _load(SessionEntry, row) if row else None
+
+    def named(self, name: str) -> SessionEntry | None:
+        """The session not archived that carries exactly this name: never a uuid, never a prefix."""
+        row = self._db.execute("SELECT * FROM sessions WHERE name=? AND archived_at IS NULL", (name,)).fetchone()
+        return _load(SessionEntry, row) if row else None
+
     def names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these session ids that exists (the others are left out)."""
         rows = self._db.execute(

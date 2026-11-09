@@ -1,11 +1,13 @@
 """service: `Sessions`, the deep module of the Session brick. Its verbs for callers, one pass for the engine; everything else (the
 ledger, the gates, the runner, the batching of messages, the roll-up, the links of a tree) sits behind them.
 
-  tell(req, caller)          one act: start, resume, queue or hold, as the session's state asks
+  tell(req, caller)          one act: start, resume, queue or hold, as the session's state asks; to a name, or to the session an
+                             owner holds in a role (started by the tell if none, its start options and instructions used then only)
   get(key, steps=, wait_s=)  a session: its runs, its messages, its latest steps; cheap, read again and again by the console
   trace(key)                 what its runs did, read from their streams and its folder: dearer, asked for when it is shown
   list(status=, owner=, …)   a page of sessions for the console: with their count, the capacity and the summary
   find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
+  held(owner, role)          the session an owner holds in a role, or None: what a tell addressed by owner and role speaks to
   capacity()                 the runs going, the cap, what waits, the pause
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
@@ -59,6 +61,7 @@ from debussy.session.views import (
     RateWindowView,
     RunView,
     SessionView,
+    Start,
     StepView,
     Stopped,
     Summary,
@@ -201,6 +204,13 @@ class Sessions:
             steps=seen,
         )
 
+    def held(self, owner: str, role: str) -> SessionView | None:
+        """The session `owner` holds in `role` (`session:<name>`, `<kind>:<ref>`…), or None: the one not archived first, the newest
+        started, else the newest archived. The pick a `tell` addressed by owner and role makes, for a brick above that shows it."""
+        with self._lock:
+            found = self._store.held(self._owner(owner), role) if owner and role else None
+            return SessionView.of(self._store.listed(id=found.id)[0]) if found else None
+
     def trace(self, key: str) -> Trace:
         """What a session's runs did, read from their streams: each run's words and tools, and for the session where it works, the
         files changed, the skills, the tools, the connectors, the permission mode and how full the context is. Dearer than `get`
@@ -318,11 +328,14 @@ class Sessions:
     def _tell(self, req: Tell, caller: Caller, paused: bool) -> tuple[Told | DomainError, _Launching | None]:
         """Inside the transaction: decide, write, and say what to launch once committed (a refusal is returned, so that its line of
         the trail is committed before it is raised). `paused`: PAUSE, read before the lock."""
-        at, start = self._clock(), req.start
-        name = req.name or (self._free_name() if start is not None else "")
-        found = self._store.session(name) if name else None
-        s = d.target(name, found, start is not None)
+        at = self._clock()
+        s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
+        body = SEPARATOR.join(x for x in ((start.instructions if s is None and start is not None else ""), req.text) if x)
+        if not body:
+            raise invalid(
+                "TEXT", "un message vide : donnez un texte (il ne peut manquer que si le message démarre une session avec des instructions)"
+            )
         verdict = gates.admit(self._facts(paused))
         if isinstance(verdict, gates.Refused):
             self._store.log(Event(at, caller, "tell", s.id if s else "", outcome="refused", detail=f"{verdict.code} {name}"))
@@ -346,7 +359,7 @@ class Sessions:
             self._store.save_session(s)
             self._store.log(Event(at, caller, "create", s.id))
         live = next((r for r in self._store.runs(s.id) if r.live), None)
-        self._store.add_message(Message(s.id, at, req.text, by=caller))
+        self._store.add_message(Message(s.id, at, body, by=caller))
         self._store.log(Event(at, caller, "tell", s.id, live.id if live else ""))
         if live is not None:
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
@@ -356,6 +369,31 @@ class Sessions:
         assert launching is not None  # a message was just added and no run is live
         run = launching.run
         return Told(outcome="started" if created else "resumed", session=s.id, name=s.name, run=run.id, n=run.n), launching
+
+    def _destination(self, req: Tell, caller: Caller) -> tuple[SessionEntry | None, str, Start | None]:
+        """Inside the transaction: the session a tell speaks to (None: a new one), the name a new one takes, and the start options it
+        has. By owner and role the holder is told whatever the start options say; by name, `model.target` decides."""
+        start = req.start
+        if not (req.owner or req.role):
+            name = req.name or (self._free_name() if start is not None else "")
+            found = self._store.named(name) if start is not None else self._store.session(name)
+            return d.target(name, found, start is not None), name, start
+        if not (req.owner and req.role):
+            raise invalid("ADDRESS", "une adresse par propriétaire et rôle donne les deux : owner et role")
+        owner = self._owner(req.owner, caller)
+        held = self._store.held(owner, req.role)
+        if held is not None:
+            return held, held.name, start
+        if start is None:
+            raise not_found(
+                "UNKNOWN", f"pas de session {req.role!r} pour {req.owner!r} : donnez de quoi la démarrer (--create, --cwd, --model…)"
+            )
+        if (start.owner and self._owner(start.owner, caller) != owner) or (start.role and start.role != req.role):
+            raise invalid("ADDRESS", "les options de démarrage contredisent l'adresse : owner et role sont ceux de l'adresse")
+        if req.name and not d.valid_name(req.name):
+            raise invalid("NAME", f"nom invalide {req.name!r} : minuscules, chiffres, . _ - (64 au plus)")
+        name = req.name if req.name and not self._store.name_taken(req.name) else self._free_name()
+        return None, name, start.model_copy(update={"owner": req.owner, "role": req.role})
 
     def _prepare(self, s: SessionEntry, caller: Caller) -> _Launching | None:
         """Inside a transaction: a new run of `s` reading everything pending in one batch, written with the delivery; None when there

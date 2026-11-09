@@ -8,6 +8,9 @@ another brick, an extension):
 
     from debussy.session import Sessions, Tell, Start
     sessions.tell(Tell(name="demo", text="bonjour", start=Start(cwd=".")), caller)     # started | resumed | queued | held
+    sessions.tell(Tell(owner="ticket:12", role="reviewer", name="review-12", text="où en es-tu ?", start=Start(instructions="Tu relis…")), caller)
+                               # to the session ticket:12 holds as reviewer; started by this tell, with its start options, if none
+    sessions.held("ticket:12", "reviewer")   # that session (SessionView), the one not archived first, or None
     sessions.get("demo", steps=5); sessions.list(owner="ticket:12"); sessions.stop("demo", caller, reason="assez")
     sessions.trace("demo")     # what its runs did: their words and tools, the files changed, skills, connectors, context, its folder
     sessions.archive("demo", caller); sessions.sweep()
