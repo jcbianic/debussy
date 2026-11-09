@@ -69,6 +69,14 @@ export function instanceVersionTrack(c: UpdateCheck): TrackStop[] {
 /** The word set on the console's brand: « dev » for a dev instance, nothing otherwise. */
 export const instanceTag = (a: About | null | undefined): string | undefined => (a?.instance?.dev ? "dev" : undefined);
 
+/** What the instance's link says under its name: Debussy's lag when behind; else, for a dev instance, the commit its checkout runs
+ * (nothing until the first check answers: never a made-up number), otherwise Debussy's version. */
+export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined): string {
+  if (u?.behind.length) return `${updateLag(u)} de Debussy en retard`;
+  if (a?.instance?.dev) return u?.by === "commit" ? u.running : "";
+  return `Debussy ${a?.debussy ?? ""}`.trim();
+}
+
 /** The name the console shows: the instance's, or « Debussy » when it runs bare. */
 export const displayName = (a: About | null | undefined): string => a?.instance?.name ?? "Debussy";
 
