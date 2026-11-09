@@ -273,11 +273,12 @@ def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_o
 
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
-    assert client(world).get("/instance").json() == {"debussy": debussy_version(), "checkout": None, "instance": None}
+    bare = {"debussy": debussy_version(), "checkout": None, "instance": None, "runtime": "/nonexistent/runtime", "updatable": False}
+    assert client(world).get("/instance").json() == bare
     i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
     d = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=i))
     j = TestClient(create_app(d, sweep_every=0)).get("/instance").json()
-    assert j["checkout"] == str(tmp_path / "src")
+    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(tmp_path / "src"), str(tmp_path / "state"), True)
     assert j["instance"] == {
         "folder": str(tmp_path),
         "id": "mauricio",
@@ -311,22 +312,30 @@ def kept_client(world, tmp_path):
     return TestClient(create_app(d, sweep_every=0))
 
 
-def test_the_instance_s_session_is_started_then_told_from_the_console(world, tmp_path):
+def test_the_console_starts_sessions_of_the_instance_one_per_subject(world, tmp_path):
     c = kept_client(world, tmp_path)
     defined = c.get("/instance").json()["instance"]
-    assert c.get("/instance/upkeep").json() == {
-        "session": None,
+    st = c.get("/instance/upkeep").json()
+    assert st == {
+        "sessions": [],
         "defined": defined,
         "problem": "",
         "changed": False,
+        "changes": [],
         "restarting": False,
         "updating": False,
+        "last": None,
+        "paused": False,
+        "product": None,
+        "attention": st["attention"],
     }
-    first = c.post("/instance/session", json={})
+    assert [(a["kind"], a["act"]) for a in st["attention"]] == [("no_product", "start"), ("no_session", "start")]
+    first = c.post("/instance/sessions", json={})
     assert first.status_code == 200 and first.json()["outcome"] == "started"
-    assert c.get("/instance/upkeep").json()["session"]["role"] == "instance"
-    assert c.post("/instance/session", json={"text": "Et le README ?"}).json()["outcome"] == "queued"
-    assert c.post("/instance/session", json={"text": ""}).status_code == 422
+    second = c.post("/instance/sessions", json={"text": "Et le README ?"}).json()
+    assert second["outcome"] == "started" and second["session"] != first.json()["session"]
+    sessions = c.get("/instance/upkeep").json()["sessions"]
+    assert [(s["role"], s["title"]) for s in sessions] == [("instance", "Et le README ?"), ("instance", "L'instance Démo")]
 
 
 def test_the_console_asks_a_restart_and_sees_it_asked(world, tmp_path):
@@ -339,8 +348,33 @@ def test_the_console_asks_a_restart_and_sees_it_asked(world, tmp_path):
 
 def test_bare_there_is_no_instance_to_keep(world):
     c = client(world)
-    assert c.post("/instance/session", json={"text": "x"}).status_code == 404
+    assert c.post("/instance/sessions", json={"text": "x"}).status_code == 404
     assert c.post("/instance/restart").status_code == 404
+    assert c.get("/instance/icon").status_code == 404 and c.get("/instance/product").status_code == 404
+
+
+def test_the_console_checks_the_product_and_finds_it_in_what_waits(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    assert c.get("/instance/product").json()["code"] == "NO_PRODUCT"  # « Démo » has none
+    (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/demo"\n')
+    d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
+    c = TestClient(create_app(d, sweep_every=0))
+    world.product_down = "remote: Repository not found."
+    j = c.get("/instance/product").json()
+    assert (j["product"], j["reachable"], j["why"]) == ("acme/demo", False, "remote: Repository not found.") and j["checked_at"]
+    st = c.get("/instance/upkeep").json()
+    assert st["product"] == j and st["attention"][0]["kind"] == "unreachable"
+
+
+def test_the_instance_s_icon_is_served_from_its_folder(world, tmp_path):
+    c = kept_client(world, tmp_path)
+    assert c.get("/instance/icon").json()["code"] == "NO_ICON"
+    (tmp_path / "demo" / "logo.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    with (tmp_path / "demo" / "debussy.toml").open("a") as f:
+        f.write('icon = "logo.svg"\n')
+    d = world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=read_instance(tmp_path / "demo")))
+    r = TestClient(create_app(d, sweep_every=0)).get("/instance/icon")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg") and r.text.startswith("<svg")
 
 
 def test_the_openapi_says_every_field_of_a_view_is_there():

@@ -1,25 +1,34 @@
 """service: `Keeper`, the instance as Debussy acts on it from its edges. One object for the console, the gateway and the CLI; behind
 it, the instance's versions (`update`) and its upkeep (`upkeep`: its session, its restart).
 
-    about()             which Debussy runs (its version, the checkout it runs from), for which instance (None: bare)
+    about()             which Debussy runs (its version, the checkout it runs from, whether the console may update it), for which
+                        instance (None: bare), its state's folder
     check()             the versions of Debussy published above the running one, checked now (and kept)
     known()             the last check, or one now when none is known (the gateway checks on its own, at start and every 6 h)
-    state()             the instance's session, the definition as its file says it now, whether a restart would change it, a restart asked
-    tell(text, caller)  to the instance's session, started the first time with its brief
+    state()             the instance's sessions, the definition as its file says it now and what a restart would
+                        change, a restart asked and how the last one went, the pause, the Product's last check, and what waits for the
+                        Director (`attention`, computed from all of it and the last update check: nothing here touches the network)
+    product()           whether the Product answers, checked now (`git ls-remote`, a few seconds) and kept for `state`
+    icon()              the file of the instance's icon (`icon` in its definition), inside its folder
+    start(text, caller) a new session of the instance, its first message the brief and the text
     restart(caller)     ask the `debussy start` that runs to restart
     update(caller)      ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and restart on the new code; the
                         Director's alone; refused to an installed Debussy, which an update moves to another published version"""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
+from debussy.instance.attention import attention
+from debussy.instance.product import ProductCheck, reach, remote_head
 from debussy.instance.update import UpdateCheck, Updates
 from debussy.instance.upkeep import Restart, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import refused
+from debussy.kernel.clock import now
+from debussy.kernel.errors import not_found, refused
 from debussy.kernel.instance import Instance, debussy_version
 from debussy.session import Told
 
@@ -30,18 +39,37 @@ class About(BaseModel):
     debussy: str
     checkout: Path | None = None  # Debussy runs from this checkout (a dev instance, or Debussy's own work); None: installed
     instance: Instance | None
+    runtime: Path | None = None  # the instance's state (its Data: the ledger, the runs' files), out of its repository
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def updatable(self) -> bool:
+        """The console may update this Debussy (`Keeper.update`): it runs for an instance, from a checkout."""
+        return self.instance is not None and self.checkout is not None
 
 
-def about(instance: Instance | None, checkout: Path | None = None) -> About:
-    return About(debussy=debussy_version(), checkout=checkout, instance=instance)
+def about(instance: Instance | None, checkout: Path | None = None, runtime: Path | None = None) -> About:
+    return About(debussy=debussy_version(), checkout=checkout, instance=instance, runtime=runtime)
 
 
 class Keeper:
-    def __init__(self, definition: Instance | None, checkout: Path | None, updates: Updates, upkeep: Upkeep):
+    def __init__(
+        self,
+        definition: Instance | None,
+        checkout: Path | None,
+        updates: Updates,
+        upkeep: Upkeep,
+        *,
+        runtime: Path | None = None,
+        ls: Callable[[str], str] = remote_head,
+        clock: Callable[[], str] = now,
+    ):
         self.definition, self._checkout, self._updates, self._upkeep = definition, checkout, updates, upkeep
+        self._runtime, self._ls, self._clock = runtime, ls, clock
+        self._product: ProductCheck | None = None  # the Product's last check
 
     def about(self) -> About:
-        return about(self.definition, self._checkout)
+        return about(self.definition, self._checkout, self._runtime)
 
     def check(self) -> UpdateCheck:
         return self._updates.check()
@@ -50,13 +78,47 @@ class Keeper:
         return self._updates.known()
 
     def state(self) -> UpkeepState:
-        return self._upkeep.state()
+        st = self._upkeep.state()
+        waits = attention(
+            instance=self.definition,
+            updatable=self.about().updatable,
+            problem=st.problem,
+            changed=st.changes,
+            sessions=st.sessions,
+            last=st.last,
+            paused=st.paused,
+            update=self._updates.last,
+            product=self._product,
+        )
+        return st.model_copy(update={"product": self._product, "attention": waits})
 
-    def tell(self, text: str, caller: Caller = DIRECTOR) -> Told:
-        return self._upkeep.tell(text, caller)
+    def product(self) -> ProductCheck:
+        i = self._need()
+        if i.product is None:
+            raise not_found("NO_PRODUCT", "l'instance n'a pas de Product (product = \"owner/name\" dans debussy.toml)")
+        self._product = reach(i.product, at=self._clock(), ls=self._ls)
+        return self._product
+
+    def icon(self) -> Path:
+        i = self._need()
+        if i.icon is None:
+            raise not_found("NO_ICON", "l'instance ne déclare pas d'icône (icon dans debussy.toml)")
+        folder = i.folder.resolve()
+        path = (folder / i.icon).resolve()
+        if not path.is_relative_to(folder) or not path.is_file():
+            raise not_found("NO_ICON", f"{i.icon}: aucun fichier de ce nom dans le dossier de l'instance")
+        return path
+
+    def start(self, text: str = "", caller: Caller = DIRECTOR) -> Told:
+        return self._upkeep.start(text, caller)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)
+
+    def _need(self) -> Instance:
+        if self.definition is None:
+            raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
+        return self.definition
 
     def update(self, caller: Caller = DIRECTOR) -> Restart:
         if self.definition is not None and self._checkout is None:
