@@ -109,6 +109,12 @@ export function cardJournalQuery(scope: CardJournalScope, who: CardJournalWho, l
   return q;
 }
 
+/** A type in the card's menu: its label, and its board's reason when it refuses it. */
+export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.refused ? `${t.label} — ${t.refused}` : t.label);
+
+/** Where a card stands, in words: finished and how, or in progress. */
+export const cardOutcomeText = (o: string): string => (o === "success" ? "finie, réussie" : o === "failure" ? "finie, échouée" : "en cours");
+
 /** A line in words, after who wrote it: « a passé la carte à Construction ». */
 export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<CardLine, "state_label" | "label">>): string {
   if (l.kind === "created") return `a créé la carte « ${l.text} »`;
