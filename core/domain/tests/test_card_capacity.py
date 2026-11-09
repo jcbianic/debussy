@@ -3,7 +3,6 @@ the board is full is created whole but waits, in order, for a place, and the eng
 Through the interface, on an in-memory ledger shared with `Sessions`, `Agents` and `Boards`."""
 
 import pytest
-from pydantic import ValidationError
 
 from debussy.board import SetCapacity
 from debussy.card import NewCard
@@ -148,20 +147,3 @@ def test_a_card_in_line_may_be_moved_but_its_orchestrator_is_not_started_by_hand
     assert kind_of(lambda: cap.cards.relaunch(str(held))) == (Kind.REFUSED, "QUEUED")
     assert kind_of(lambda: cap.cards.tell(str(held), "vas-y")) == (Kind.REFUSED, "QUEUED")
     assert cap.cards.get(str(held)).orchestrator is None
-
-
-def test_a_preview_says_what_a_new_capacity_would_do_without_doing_it(cap):
-    capacity(cap, 1)
-    ids = [new(cap) for _ in range(4)]
-    p = cap.cards.preview("cap", 3)
-    assert (p.capacity, p.active, p.starts, p.over) == (3, 1, 2, 0)  # two of the three in line would start
-    p = cap.cards.preview("cap", 0)
-    assert (p.starts, p.over) == (3, 0)  # no limit: all start
-    capacity(cap, 4)
-    cap.cards.sweep()
-    p = cap.cards.preview("cap", 2)
-    assert (p.active, p.starts, p.over) == (4, 0, 2)  # two stay beyond it: none is stopped
-    assert turns(cap)[0] == 4 and len(ids) == 4  # a preview changes nothing
-    with pytest.raises(ValidationError):
-        cap.cards.preview("cap", -1)
-    assert kind_of(lambda: cap.cards.preview("zz", 1)) == (Kind.NOT_FOUND, "UNKNOWN")

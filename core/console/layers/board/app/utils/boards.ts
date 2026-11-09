@@ -23,7 +23,6 @@ export type BoardMove = Schemas["MoveView"];
  * work and what they cost, its deposits, its last progress. */
 export type BoardActivity = Schemas["CardActivity"];
 export type BoardTurns = Schemas["TurnsView"];
-export type BoardPreview = Schemas["Preview"];
 export type BoardActivityWord = BoardActivity["word"];
 
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
@@ -216,13 +215,6 @@ export function boardMessage(p: BoardPlaced, now: number): BoardMessage | null {
 export function boardCapacityText(t: BoardTurns): string {
   const waiting = t.queue.length ? ` · ${t.queue.length} en file` : "";
   return t.capacity ? `${t.active.length} / ${t.capacity} actives${waiting}` : `Capacité : aucune${t.active.length ? ` · ${t.active.length} actives` : ""}`;
-}
-
-/** What a new capacity would do, from the numbers the brick gave for it (nothing is done until it is set). */
-export function boardPreviewText(p: BoardPreview): string {
-  if (p.starts) return `${p.starts} carte(s) en file vont démarrer.`;
-  if (p.over) return `${p.over} carte(s) restent actives au-delà : aucune n'est interrompue, elles sortent en finissant.`;
-  return "Aucune carte ne change.";
 }
 
 /** The cards of the board that await the Director, by number: their place in the board's capacity is drawn with a ring. */

@@ -384,16 +384,6 @@ class TurnsView(View):
     queue: list[int] = []
 
 
-class Preview(View):
-    """What a new capacity would do to the board, nothing done: the cards at work now (`active`), how many of those in line would start
-    (`starts`) and how many at work stay beyond it (`over`: none is stopped, they leave as they end)."""
-
-    capacity: int
-    active: int
-    starts: int
-    over: int
-
-
 class Released(View):
     """What the engine's pass did for the cards in line: those it started, by number."""
 

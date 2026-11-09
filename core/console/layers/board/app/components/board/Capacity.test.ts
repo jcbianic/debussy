@@ -4,42 +4,33 @@ import { mount } from "../../../../../test/mount.ts";
 import Capacity from "./Capacity.vue";
 
 const TURNS = { capacity: 3, active: [1, 2], queue: [4] };
-const props = (more = {}) => ({ turns: TURNS, awaiting: [2], preview: null, busy: false, failure: "", draft: 3, ...more });
+const props = (more = {}) => ({ turns: TURNS, awaiting: [2], busy: false, ...more });
+const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement;
 
-test("a square per place: a card at work (ringed when it awaits the Director) and the free places, with what waits", async () => {
+test("the pill has a square per place: a card at work (ringed when it awaits the Director) and the free places, with what waits", async () => {
   const { find, findAll } = await mount(Capacity, props());
   assert.equal(find("[data-test=board-capacity-text]")!.textContent, "2 / 3 actives · 1 en file");
   assert.deepEqual(findAll("[data-test=board-capacity-slot]").map((s) => s.hasAttribute("data-awaits")), [false, true]);
   assert.equal(findAll("[data-test=board-capacity-free]").length, 1);
 });
 
-test("a board without a limit draws no place, only who works", async () => {
-  const { find, findAll } = await mount(Capacity, props({ turns: { capacity: 0, active: [1], queue: [] }, draft: 0 }));
+test("a board without a limit draws no place, only who works, and its minus has nothing to take away", async () => {
+  const { find, findAll } = await mount(Capacity, props({ turns: { capacity: 0, active: [1], queue: [] } }));
   assert.equal(find("[data-test=board-capacity-text]")!.textContent, "Capacité : aucune · 1 actives");
   assert.equal(findAll("[data-test=board-capacity-free]").length, 0);
+  assert.equal(button(find, "board-capacity-less").disabled, true);
 });
 
-test("the lever moves its value by one, never below 0, and applies it only once it differs from the capacity", async () => {
-  const drafts: number[] = [];
-  const { find, emitted, set } = await mount(Capacity, props({ "onUpdate:draft": (n: number) => drafts.push(n) }));
-  assert.equal((find("[data-test=board-lever-save]") as HTMLButtonElement).disabled, true);   // nothing changed
-  (find("[data-test=board-lever-more]") as HTMLButtonElement).click();
-  (find("[data-test=board-lever-less]") as HTMLButtonElement).click();
-  assert.deepEqual(drafts, [4, 2]);
-  await set({ draft: 4 });
-  assert.equal(find("[data-test=board-lever-value]")!.textContent, "4");
-  (find("[data-test=board-lever-save]") as HTMLButtonElement).click();
-  assert.equal(emitted.save?.length, 1);
-  await set({ draft: 0 });
-  assert.equal((find("[data-test=board-lever-less]") as HTMLButtonElement).disabled, true);
+test("the plus and the minus beside the pill ask for the capacity one card more or less", async () => {
+  const { find, emitted } = await mount(Capacity, props());
+  button(find, "board-capacity-more").click();
+  button(find, "board-capacity-less").click();
+  assert.deepEqual(emitted.set, [[4], [2]]);
 });
 
-test("the preview of a value moved, and a failure, are shown; the preview of the value in force is not", async () => {
-  const preview = { capacity: 5, active: 2, starts: 1, over: 0 };
-  const { find, set } = await mount(Capacity, props({ draft: 5, preview }));
-  assert.equal(find("[data-test=board-lever-preview]")!.textContent, "1 carte(s) en file vont démarrer.");
-  await set({ draft: 3 });
-  assert.equal(find("[data-test=board-lever-preview]"), null);
-  await set({ failure: "capacité invalide" });
-  assert.match(find("[data-test=board-lever-error]")!.textContent!, /capacité invalide/);
+test("while the capacity is being set, neither button answers", async () => {
+  const { find, set } = await mount(Capacity, props({ busy: true }));
+  assert.deepEqual([button(find, "board-capacity-less").disabled, button(find, "board-capacity-more").disabled], [true, true]);
+  await set({ busy: false });
+  assert.deepEqual([button(find, "board-capacity-less").disabled, button(find, "board-capacity-more").disabled], [false, false]);
 });

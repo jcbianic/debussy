@@ -1319,17 +1319,14 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
 });
 
-test("a board's capacity is set from its header: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
+test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
   writeFileSync(join(instance, "boards", "capacite.toml"),
     '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\n[types.orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/capacite")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   await page.goto(`${BASE}/boards/capacite`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
   await text("Capacité : aucune").waitFor();
-  await page.click("[data-test=board-capacity]");
-  await page.click("[data-test=board-lever-more]");
-  await page.locator("[data-test=board-lever-preview]", { hasText: "Aucune carte ne change" }).waitFor();   // the brick's preview, before it is set
-  await page.click("[data-test=board-lever-save]");
+  await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
   await text("0 / 1 actives").waitFor();
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "capacite" }) }).then((r) => r.json());
   const first = await put("Première");

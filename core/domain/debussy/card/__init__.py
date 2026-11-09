@@ -21,7 +21,6 @@ another brick, an extension):
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
-    cards.preview("self", 3)                       # what a capacity of 3 would do to the board's cards: who would start, who stays beyond
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
 
@@ -64,7 +63,6 @@ from debussy.card.views import (
     JournalPage,
     NewCard,
     PlacedCard,
-    Preview,
     Released,
     TurnsView,
     Write,
@@ -114,7 +112,6 @@ __all__ = [
     "JournalPage",
     "NewCard",
     "PlacedCard",
-    "Preview",
     "Released",
     "TurnsView",
     "Write",

@@ -2,7 +2,7 @@
 // through the card's routes (/cards): the layer imports nothing from the Card layer. Only the brick's other composables call
 // it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardPreview, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
+import type { BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -25,8 +25,6 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   clone: (id: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "POST" }),
   /** How many of the board's cards may work at once (0: no limit); this machine's, kept by the ledger. */
   capacity: (id: string, value: number) => gateway<Schemas["CapacityView"]>(`${at(id)}/capacity`, { method: "PUT", body: { value } }),
-  /** What a capacity would do to the board's cards, nothing done: a read of the brick, never a rule of the console. */
-  preview: (id: string, value: number) => gateway<BoardPreview>(`/api/cards/board/${encodeURIComponent(id)}/preview`, { query: { value } }),
   /** The board's cards in its columns, each with the states it may go to. */
   cards: (id: string) => gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
   /** A card put on the board: it is born in its first state. */

@@ -26,7 +26,6 @@ its verbs:
   progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
                                 and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
-  preview(board, value)         what a capacity of `value` would do to the board's cards, nothing done
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
                                 place (its capacity, `Boards.capacity`; none: no limit)
   journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
@@ -63,7 +62,6 @@ from debussy.board import (
     Facts,
     Orchestration,
     Rules,
-    SetCapacity,
     checked_id,
     checked_state,
 )
@@ -95,7 +93,6 @@ from debussy.card.views import (
     JournalPage,
     NewCard,
     PlacedCard,
-    Preview,
     Released,
     TurnsView,
     Write,
@@ -434,14 +431,6 @@ class Cards:
         strays = [placed[c.id] for c in found if c.state not in states]
         shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue))
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown)
-
-    def preview(self, board: str, value: int) -> Preview:
-        """What a capacity of `value` (0: no limit) would do to the board's cards: those at work now, how many in line would start, how
-        many at work stay beyond it. A read: nothing changes."""
-        n = SetCapacity(value=value).value
-        turns, _ = self._line(board, self._boards.rules(board))
-        changed = replace(turns, capacity=n)
-        return Preview(capacity=n, active=len(turns.active), starts=len(changed.starts), over=changed.over(n))
 
     def sweep(self) -> Released:
         """The engine's pass over the cards in line: on each board with a place left, the oldest cards that wait are started, each as the

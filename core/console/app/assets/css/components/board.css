@@ -138,19 +138,13 @@
 /* BoardJournalState: which lines of the board's journal its rail shows, all of its cards' or those written at one of its states. */
 .board-journal-state { width: 100%; margin-bottom: 8px; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
 
-/* A board's capacity: a square per place (a card at work, ringed when it awaits the Director; a free place, empty), what waits, and the lever. */
-.board-capacity { display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--sk-line); border-radius: 999px; background: transparent; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }
-.board-capacity:hover { border-color: var(--sk-line2); color: var(--sk-ink); }
+/* A board's capacity: a pill with a square per place (a card at work, ringed when it awaits the Director; a free place, empty) and what waits, a minus and a plus beside it. */
+.board-capacity { display: inline-flex; align-items: center; gap: 6px; }
+.board-capacity__pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line); border-radius: 999px; color: var(--sk-ink2); font-size: 12px; }
 .board-capacity__slots { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .board-capacity__slot { width: 9px; height: 9px; border-radius: 2px; background: var(--sk-ok); }
 .board-capacity__slot[data-awaits] { background: var(--sk-human); box-shadow: 0 0 0 2px color-mix(in oklab, var(--sk-human) 35%, transparent); }
 .board-capacity__slot[data-free] { background: transparent; box-shadow: inset 0 0 0 1px var(--sk-line2); }
-.board-lever { display: flex; flex-direction: column; gap: 10px; min-width: 240px; padding: 12px; }
-.board-lever__title { display: flex; flex-direction: column; gap: 2px; margin: 0; }
-.board-lever__title small { color: var(--sk-ink2); font-size: 12px; }
-.board-lever__row { display: flex; align-items: center; gap: 12px; }
-.board-lever__value { min-width: 2ch; font-size: 20px; text-align: center; }
-.board-lever__preview { margin: 0; color: var(--sk-warn); font-size: 12.5px; }
 .board-line { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 12.5px; }
 .board-line li { display: flex; gap: 8px; align-items: baseline; }
 .board-card[data-activity="queued"] .board-card__band { color: var(--sk-warn); }

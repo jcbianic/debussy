@@ -8,8 +8,6 @@ POST   /cards/arm                               {board, group?, issue, type?}  a
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
                                                  why refused; `turns`: its capacity, who works and who waits for a place
-GET    /cards/board/{board}/preview?value=      what a capacity of `value` would do to the board's cards, nothing done: the cards at work,
-                                                 how many in line would start, how many stay beyond it (`value`: 0 to 99, else 422)
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
                                                  a journal, its last lines oldest first (limit: 100): a card's, a board's, one of its states'
                                                  (board and state), or every card's; actor: only the lines that party wrote
@@ -30,13 +28,11 @@ POST   /cards/{id}/journal                      {kind, text}  a line of a kind i
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Annotated
 
 from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from debussy.board import CAPACITY_MAX
 from debussy.build import Debussy
 from debussy.card import (
     Answer,
@@ -51,7 +47,6 @@ from debussy.card import (
     Decided,
     JournalPage,
     NewCard,
-    Preview,
     Write,
     Written,
 )
@@ -105,10 +100,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
     def armable_issues(board: str, group: str = "") -> ArmableIssues:
         return bricks().cards.armable(board, group)
-
-    @r.get("/board/{board}/preview", response_model=Preview)
-    def preview_capacity(board: str, value: Annotated[int, Query(ge=0, le=CAPACITY_MAX)]) -> Preview:
-        return bricks().cards.preview(board, value)
 
     @r.get("/{id}", response_model=CardDetail)
     def get_card(id: str) -> CardDetail:

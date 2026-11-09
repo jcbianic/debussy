@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardActivity, BoardCards, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardAwaiting, boardBand, boardCapacityText, boardInLine, boardPreviewText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardActivity, boardCost, boardMessage, boardSince, boardSpan, boardTime, boardAwaitedText, boardIcon, boardCloneText, boardRepositoryText, boardAwaiting, boardBand, boardCapacityText, boardInLine, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardRefusal, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "" });
 const BOARD: BoardView = {
@@ -188,12 +188,6 @@ test("a capacity is said as the places taken over the places it has and what wai
   assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [] }), "1 / 3 actives");
   assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [] }), "Capacité : aucune");
   assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [] }), "Capacité : aucune · 2 actives");
-});
-
-test("a preview says what would start or what stays beyond, from the brick's numbers", () => {
-  assert.equal(boardPreviewText({ capacity: 4, active: 2, starts: 2, over: 0 }), "2 carte(s) en file vont démarrer.");
-  assert.match(boardPreviewText({ capacity: 1, active: 3, starts: 0, over: 2 }), /2 carte\(s\) restent actives au-delà : aucune n'est interrompue/);
-  assert.equal(boardPreviewText({ capacity: 3, active: 3, starts: 0, over: 0 }), "Aucune carte ne change.");
 });
 
 test("the cards that await the Director, and the cards in line in the brick's order, are read from the board's cards", () => {

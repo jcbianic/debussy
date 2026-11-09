@@ -246,10 +246,6 @@ class Turns:
         """The card's place in the queue, from 1 (the next to start); 0: not in it."""
         return self.queue.index(card) + 1 if card in self.queue else 0
 
-    def over(self, capacity: int) -> int:
-        """How many active cards are beyond `capacity`: none is stopped, they leave as they end."""
-        return max(0, len(self.active) - capacity) if capacity else 0
-
 
 def activity(*, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0) -> Activity:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the

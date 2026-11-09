@@ -34,10 +34,10 @@ attend (`card relaunch`, `card tell`) est refusé (`QUEUED`) : ce serait passer 
 (`turn` > 0), en plus de « une gate souple retient son orchestrateur ». `unstarted` reste pour une carte qui a une place et pas encore
 son orchestrateur (la pause l'a refusé) : la passe le démarre dès que la pause est levée.
 
-**D5. Baisser la capacité n'interrompt rien.** Sous le nombre de cartes actives, plus aucune ne démarre jusqu'à repasser sous le
-plafond ; les cartes actives sortent en finissant. Un aperçu (`Cards.preview`, une lecture) dit avant d'appliquer ce que ferait une
-valeur : combien de cartes en file démarreraient, combien restent actives au-delà. La console le demande à la brique, elle ne le
-recalcule pas.
+**D5. Baisser la capacité n'interrompt rien, et elle se règle d'une carte à la fois, sur le board.** Sous le nombre de cartes actives,
+plus aucune ne démarre jusqu'à repasser sous le plafond ; les cartes actives sortent en finissant. Un plus et un moins posés à côté de
+la pastille qui montre les places (au verdict de validation : « un plus et un moins directement à côté de la pill ») règlent la capacité
+d'un cran, sans levier ni aperçu : l'effet d'un cran se lit aussitôt sur les places et sur la file.
 
 ## Ce qui n'est pas décidé
 
