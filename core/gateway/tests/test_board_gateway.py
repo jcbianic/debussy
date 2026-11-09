@@ -30,7 +30,7 @@ def test_a_card_is_moved_on_its_board_through_the_cards_routes_and_read_there(cl
     card = client.post("/cards", json={"title": "T", "board": "flux"}).json()
     assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).json()["state"] == "doing"
     on = client.get("/cards/board/flux").json()
-    assert [[lane["state"] for lane in col["lanes"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
+    assert [[s["state"] for s in col["states"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
     assert [x["id"] for x in client.get("/cards", params={"board": "flux"}).json()["cards"]] == [card["id"]]
 
 

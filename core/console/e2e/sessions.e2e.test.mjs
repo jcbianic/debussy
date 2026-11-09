@@ -729,7 +729,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.fill("[data-test=board-new-card-title]", "Le tableau des cartes");
   await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
   await page.click("button:has-text('Poser')");
-  await page.locator("[data-test=board-lane-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
+  await page.locator("[data-test=board-state-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
@@ -938,12 +938,12 @@ test("a card is put on the board in its first state, and moved to the states its
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
   await page.click("button:has-text('Poser')");
-  await page.locator("[data-test=board-lane-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
+  await page.locator("[data-test=board-state-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   const offered = await boardCard("Une carte du flux").locator("[data-test=board-move] option").allInnerTexts();
   assert.deepEqual(offered, ["déplacer vers…", "En cours", "Fait (refusé)"]);   // from todo, the starter allows doing only
   assert.equal(await boardCard("Une carte du flux").locator("[data-test=board-move] option[value=done]").isDisabled(), true);
   await boardCard("Une carte du flux").locator("[data-test=board-move]").selectOption("doing");
-  await page.locator("[data-test=board-lane-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
+  await page.locator("[data-test=board-state-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
 });
 
@@ -979,7 +979,7 @@ test("a move the board refuses is offered disabled, with its reason, and the car
   assert.equal(await done.getAttribute("title"), "on n'entre dans done que depuis todo, pas depuis doing");
   assert.equal(await done.innerText(), "Fait (refusé)");
   assert.equal(await page.locator("[data-test=board-move-error]").count(), 0);
-  assert.equal(await page.locator("[data-test=board-lane-doing] [data-test=board-card]").count(), 1);
+  assert.equal(await page.locator("[data-test=board-state-doing] [data-test=board-card]").count(), 1);
 });
 
 test("the board's master is started by a first message from the rail of its configuration", async () => {

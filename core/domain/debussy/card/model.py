@@ -264,7 +264,7 @@ def fold(entries: Iterable[Entry]) -> tuple[dict[str, int], dict[str, tuple[str,
 
 
 def briefed(c: CardEntry, board: str) -> str:
-    """What a card's orchestrator is told first: what its board says (`Boards.orchestration`), then its card and how to move it."""
+    """What a card's orchestrator is told first: what its board says (its rules' `orchestration`), then its card and how to move it."""
     n = c.id
     return "\n".join(
         [

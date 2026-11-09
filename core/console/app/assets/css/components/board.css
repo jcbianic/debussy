@@ -20,13 +20,13 @@
 .board-column { display: flex; flex: 1 1 0; min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
 .board-column__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
 .board-column__head .num { color: var(--sk-ink2); font-size: 12px; }
-.board-lane { display: flex; flex-direction: column; gap: 8px; min-height: 48px; padding: 6px; border: 1px dashed transparent; border-radius: var(--sk-radius); }
-.board-lane[data-over] { border-color: var(--sk-accent); background: var(--sk-sunk); }
-.board-lane[data-refused] { border-color: var(--sk-line2); opacity: .6; }
-.board-lane__refused { margin: 0; color: var(--sk-ink2); font-size: 12px; }
-.board-lane__head { display: flex; align-items: baseline; justify-content: space-between; color: var(--sk-ink2); font: 600 10.5px/1.4 var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; }
-.board-lane__head small { font-weight: 500; letter-spacing: 0; text-transform: none; }
-.board-lane__empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
+.board-state { display: flex; flex-direction: column; gap: 8px; min-height: 48px; padding: 6px; border: 1px dashed transparent; border-radius: var(--sk-radius); }
+.board-state[data-over] { border-color: var(--sk-accent); background: var(--sk-sunk); }
+.board-state[data-refused] { border-color: var(--sk-line2); opacity: .6; }
+.board-state__refused { margin: 0; color: var(--sk-ink2); font-size: 12px; }
+.board-state__head { display: flex; align-items: baseline; justify-content: space-between; color: var(--sk-ink2); font: 600 10.5px/1.4 var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.board-state__head small { font-weight: 500; letter-spacing: 0; text-transform: none; }
+.board-state__empty { margin: 0; color: var(--sk-ink3); font-size: 12px; text-align: center; }
 
 /* BoardCard: a card on its board (ADR 0022). Its band, its message and its look follow its activity (`data-activity`), a word of the
    core, never its state, a word of the instance's board. */
