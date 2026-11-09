@@ -1,0 +1,73 @@
+// The card's tile and the columns that hold it, without Vue or Nuxt: the gateway's shapes (generated from its OpenAPI, see
+// app/utils/gateway.gen.ts) and the display rules of BaseCardTile and BaseColumns, which every page that draws a board's cards shares.
+// Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the board's columns, each with its moves (the
+// board's other states, and why the board refuses some) and what it is doing, which the brick computes; the console words them.
+import type { Schemas } from "~/utils/gateway.gen";
+import { ago, usd } from "./format.ts";
+
+/** A column of a board, its states and their cards (GET /cards/board/{id}). */
+export type CardColumn = Schemas["CardColumn"];
+/** A card as its board places it: its moves (computed by the brick), what it is doing and what it awaits. */
+export type PlacedCard = Schemas["PlacedCard"];
+/** A move offered to a card: another state of the board, and why the board refuses it now (`refused`; empty: admitted). */
+export type PlacedMove = Schemas["MoveView"];
+/** What a card is doing now, as the brick computed it (ADR 0022): its activity (`word`), since when, late or not, its sessions at
+ * work and what they cost, its deposits, its last progress. */
+export type PlacedActivity = Schemas["CardActivity"];
+export type PlacedActivityWord = PlacedActivity["word"];
+
+/** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
+export const tileRefusal = (p: PlacedCard, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
+
+/** What a card on the board awaits, in words (empty: nothing): the decisions its board names, as the brick computed them. */
+export const tileAwaitedText = (p: Pick<PlacedCard, "awaited">): string =>
+  p.awaited.length ? `attend : ${p.awaited.map((x) => x.label).join(", ")}` : "";
+
+/** How the tile draws each activity the brick computes: its band's words and icon (a card that is done shows its state's label), and
+ * the gesture its foot offers: decide (the Director's turn), relaunch (ask its orchestrator where it is), start (its orchestrator),
+ * or open the card. */
+const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act: "decide" | "relaunch" | "start" | "open" }> = {
+  done: { label: "", icon: "i-lucide-circle-check", act: "open" },
+  awaits: { label: "À toi", icon: "i-lucide-hand", act: "decide" },
+  failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
+  running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
+  queued: { label: "En attente", icon: "i-lucide-clock", act: "open" },
+  unstarted: { label: "Sans orchestrateur", icon: "i-lucide-play", act: "start" },
+  idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
+  manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
+};
+export const tileActivity = (word: PlacedActivityWord) => ACTIVITIES[word];
+
+/** A span of time, short, for a tile: « 40 s », « 12 min », « 3 h », « 2 j ». */
+export function tileSpan(start: string, end: string | null, now: number): string {
+  const from = Date.parse(start);
+  const to = end === null ? now : Date.parse(end);
+  if (Number.isNaN(from) || Number.isNaN(to)) return "—";
+  const s = Math.max(0, Math.round((to - from) / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  return s < 86_400 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86_400)} j`;
+}
+
+/** Since when the card does what its band says: « depuis 12 min »; a card that is done, « il y a 2 j ». */
+export const tileSince = (a: PlacedActivity, now: number) => (a.word === "done" ? ago(a.since, now) : `depuis ${tileSpan(a.since, null, now)}`);
+
+/** The card's time, from its creation to its end state, or until now. */
+export const tileTime = (p: PlacedCard, now: number) => tileSpan(p.card.created_at, p.activity.word === "done" ? p.activity.since : null, now);
+
+/** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
+export const tileCost = (a: PlacedActivity) => (a.orchestrator || a.cost_usd ? usd(a.cost_usd) : "—");
+
+export type TileMessage = { kind: "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
+/** The one thing a tile says under its title, by the card's activity: what it awaits, its orchestrator's failure, the gate that holds
+ * it, or its last progress (else what it awaits from anyone); null when there is nothing to say. */
+export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
+  const a = p.activity;
+  const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
+  if (a.word === "awaits") return say("awaits", tileAwaitedText(p));
+  if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
+  if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
+  if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
+  if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);
+  return p.awaited.length ? say("quiet", tileAwaitedText(p)) : null;
+}

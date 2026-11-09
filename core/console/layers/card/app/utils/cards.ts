@@ -50,6 +50,12 @@ export type CardAnswer = { artifact: number; question: string; option: string; n
 
 /** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
 export const CARD_JOURNAL_TAB = "journal";
+/** The tab of what the card's sessions changed. */
+export const CARD_DIFF_TAB = "diff";
+/** What a card's sessions changed: the files, each with its diff, the oldest session first. */
+export type CardDiff = Schemas["CardDiff"];
+export type CardChange = Schemas["CardChange"];
+
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
 export const CARD_TIMELINE_TAB = "timeline";
 
@@ -83,7 +89,7 @@ export function cardDefaultTab(groups: readonly CardGroup[]): string {
 
 /** The tab `?vue=` asks for when the card has it, else its default one. */
 export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
-  const ids = [CARD_JOURNAL_TAB, CARD_TIMELINE_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
 }
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
@@ -187,6 +193,12 @@ export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (s
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
   shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
 
+/** A changed file's path as it is drawn: its name, and the folder it is in. */
+export function cardFileName(path: string): { name: string; dir: string } {
+  const i = path.lastIndexOf("/");
+  return i < 0 ? { name: path, dir: "" } : { name: path.slice(i + 1), dir: path.slice(0, i) };
+}
+
 /** Where an artifact's file is served (inline). */
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
@@ -195,6 +207,9 @@ export const cardArtifactIsText = (a: Pick<CardArtifact, "name">) => /\.(md|mark
 
 /** Whether a text artifact is markdown, drawn formatted unless its source is asked for. */
 export const cardArtifactIsMarkdown = (a: Pick<CardArtifact, "name">) => /\.(md|markdown)$/i.test(a.name);
+
+/** Whether a text artifact is a diff, drawn with its additions and removals tinted. */
+export const cardArtifactIsDiff = (a: Pick<CardArtifact, "name">) => /\.(patch|diff)$/i.test(a.name);
 
 /** Whether an artifact is shown as an image, by its name. */
 export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);

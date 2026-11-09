@@ -23,6 +23,9 @@ const at = ref("");
 const journal = useCardJournal(() => ({ board: id.value, state: at.value }), { poll: true });
 const { who, lines, more, older } = journal;
 const now = useNow();
+// The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
+const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
+const sessionTo = (key: string) => sessionPath({ id: key });
 // Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
 const talk = useBoardMaster(computed(() => data.value?.master?.id ?? ""));
 const tell = async () => { if (await b.tell()) await talk.refresh(); };
@@ -56,13 +59,13 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son master.</BaseNotice>
       <BaseNotice v-if="moving.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-move-error">{{ moving.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BoardColumns :columns="columns" :strays="strays" :busy="moving.busy.value || relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
-                    @move="b.move" @relaunch="b.relaunch" @fold="fold">
+      <BaseColumns :columns="columns" :strays="strays" :busy="moving.busy.value || relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
+                   :card-to="cardTo" :session-to="sessionTo" @move="b.move" @relaunch="b.relaunch" @fold="fold">
         <template #start>
           <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
           <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :born="data.board.states.find((s) => s.start)?.label" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
         </template>
-      </BoardColumns>
+      </BaseColumns>
     </template>
     <template #rail>
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />

@@ -66,7 +66,7 @@ et s'il en a un, un **persona** : un nom, un visage, une personnalité (les orch
 lancement, il se traduit dans ce que Claude Code sait déjà (`claude --agents '{…}' --agent <rôle>`, `--allowed-tools`, `--effort`).
 **Pas dans cette première livraison** : la brique du dessus donne le rôle à la naissance comme elle le fait aujourd'hui (un mot, le
 modèle, l'effort, le dossier, le titre), et le premier message porte les instructions, comme avant. Les skills et les permissions
-n'ont pas encore d'usage ; le niveau de l'agent, si.
+n'ont pas encore d'usage ; le niveau de l'agent, si. (Précisé par l'ADR 0032 : les rôles déclarés, leurs trois couches, leur traduction.)
 
 **D6. Les agents d'aujourd'hui.**
 - L'orchestrateur d'une carte : owner `card:<id>`, rôle `card-orchestrator`, nommé `card-<id>`, né avec la carte.
@@ -111,7 +111,7 @@ jusqu'à ce que ses sessions passent par un agent.
 ## Ce qui suit
 
 1. Les rôles déclarés : ceux de l'instance dans son dépôt, ceux d'un board dans son fichier, leur persona, traduits pour Claude Code ;
-   la politique de l'ADR 0011 (D5-D9) y trouve sa place.
+   la politique de l'ADR 0011 (D5-D9) y trouve sa place. Tranché par l'ADR 0032.
 2. La délégation par sous-agents : une session qui délègue fait naître un agent, dont l'owner est le sien ; la passe d'Agent lit la fin
    de ses runs (ADR 0016, D2) et la dit à la session courante de l'owner. La sous-session de Session s'efface alors.
 3. Les sessions que le Directeur ouvre depuis la console : un agent, du rôle qu'il choisit (à trancher).

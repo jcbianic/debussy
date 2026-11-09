@@ -4,10 +4,10 @@ import { mount } from "../../../../../test/mount.ts";
 import { GROUPS, PR } from "../../../test/fixtures.ts";
 import Tabs from "./Tabs.vue";
 
-test("the tabs are the board's types of artifact by category, then the card's journal; the open one is marked", async () => {
+test("the tabs are the board's types of artifact by category, then the card's own tabs, diff and journal; the open one is marked", async () => {
   const { findAll, find } = await mount(Tabs, { groups: GROUPS, active: "demo", journal: 15 });
   assert.deepEqual(findAll(".card-tabs__label").map((p) => p.textContent), ["Cadrage", "Revue", "La carte"]);
-  assert.deepEqual(findAll("[role=tab]").map((b) => b.getAttribute("data-test")), ["card-tab-framing", "card-tab-questions", "card-tab-demo", "card-tab-journal", "card-tab-timeline"]);
+  assert.deepEqual(findAll("[role=tab]").map((b) => b.getAttribute("data-test")), ["card-tab-framing", "card-tab-questions", "card-tab-demo", "card-tab-diff", "card-tab-journal", "card-tab-timeline"]);
   assert.equal(find("[data-test=card-tab-demo]")!.getAttribute("aria-selected"), "true");
   assert.match(find("[data-test=card-tab-journal]")!.textContent!, /Journal15/);
   assert.ok(find("[data-test=card-tab-demo] .card-tab__dot"));   // a decision awaits on it
@@ -36,4 +36,15 @@ test("a category with no name is the artifacts', a type with nothing deposited i
 test("a type of artifact that is a link has its own icon, a questionnaire its own", async () => {
   const { find } = await mount(Tabs, { groups: [...GROUPS, { label: "Livraison", types: [PR] }], active: "pr", journal: 0 });
   assert.deepEqual(["pr", "questions", "demo"].map((t) => find(`[data-test=card-tab-${t}] [data-icon]`)!.getAttribute("data-icon")), ["i-lucide-link", "i-lucide-list-checks", "i-lucide-file-text"]);
+});
+
+test("the card's diff tab comes before its journal, counts its files once they are read, and a click asks for it", async () => {
+  const unread = await mount(Tabs, { groups: GROUPS, active: "diff", journal: 3 });
+  assert.deepEqual(unread.findAll("[role=tab]").map((b) => b.getAttribute("data-test")).slice(-3, -1), ["card-tab-diff", "card-tab-journal"]);
+  assert.equal(unread.find("[data-test=card-tab-diff]")!.getAttribute("aria-selected"), "true");
+  assert.equal(unread.find("[data-test=card-tab-diff] .card-tab__count"), null);   // not read: no count
+  const read = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 3, diff: 2 });
+  assert.match(read.find("[data-test=card-tab-diff]")!.textContent!, /Diff2/);
+  (read.find("[data-test=card-tab-diff]") as HTMLButtonElement).click();
+  assert.deepEqual(read.emitted.select?.at(-1), ["diff"]);
 });
