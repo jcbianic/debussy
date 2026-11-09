@@ -202,6 +202,24 @@ def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, c
     assert cli("board", "ungroup", "--id", "p").exit_code == 2
 
 
+def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(world, cli):
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\n[types.orchestrator]\ninstructions = "go"\n')
+    assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit; at work: none; none in line"
+    assert "card(s) at work at once" not in cli("board", "show", "--id", "b").output
+    r = cli("board", "capacity", "--id", "b", "--value", "1")
+    assert r.exit_code == 0 and r.output.strip() == "capacity b: 1 card(s) at work at once; at work: none; none in line"
+    for title in ("un", "deux", "trois"):
+        assert cli("card", "create", "--title", title, "--board", "b").exit_code == 0
+    assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: 1 card(s) at work at once; at work: 1; in line: 2, 3"
+    assert "capacity 1 card(s) at work at once" in cli("board", "show", "--id", "b").output
+    assert "in line, n° 1" in cli("card", "show", "--id", "2").output
+    assert json.loads(cli("board", "capacity", "--id", "b", "--json").output) == {"capacity": 1, "active": [1], "queue": [2, 3]}
+    assert cli("board", "capacity", "--id", "b", "--value", "0").output.strip() == "capacity b: no limit; at work: 1; none in line"
+    assert cli("board", "capacity", "--id", "b", "--value", "-1").exit_code == 2
+    assert cli("board", "capacity", "--id", "zz", "--value", "2").exit_code == 1
+    assert cli("board", "capacity").exit_code == 2
+
+
 def test_type_asks_the_boards_master_for_a_card_type_and_show_says_when_there_is_none(world, cli, tmp_path):
     world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
     assert "no card type yet: the board takes no card" in cli("board", "show", "--id", "nu").output

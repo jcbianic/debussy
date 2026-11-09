@@ -25,6 +25,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   designate: (id: string, path: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path } }),
   /** The board's clone made where it belongs, if it is not there (`git clone` of its repository). */
   clone: (id: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "POST" }),
+  /** How many of the board's cards may work at once (0: no limit); this machine's, kept by the ledger. */
+  capacity: (id: string, value: number) => gateway<Schemas["CapacityView"]>(`${at(id)}/capacity`, { method: "PUT", body: { value } }),
   /** The board's cards in its columns, each with the states it may go to. */
   cards: (id: string) => gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
   /** A card put on the board: it is born in its first state. */

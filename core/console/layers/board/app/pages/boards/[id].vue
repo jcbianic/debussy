@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Orchestrator: a board, its cards; the page its entry in the sidebar opens. Its cards in columns that share the whole width, a way
 // to put one on it, in the column of the state a card is born in (a card is created and seen in its board), to arm one from an issue of
-// its groups when it declares some, to move them, to relaunch one and to fold them to a line; in the rail, which folds to give its width back to
+// its groups when it declares some, its capacity (the places of the cards at work, a minus and a plus that set it; the cards that
+// wait their turn in the rail), to move them, to relaunch one and to fold them to a line; in the rail, which folds to give its width back to
 // the columns, its facts, its states and their rules, its master (spoken to from here), its sessions, and its journal (its cards' lines,
 // all of them or those written at one of its states). A board whose definition no
 // longer reads is still opened: why, in place of its cards, which wait for it to be repaired, and its master to help. Its
@@ -10,7 +11,7 @@ definePageMeta({ crumbs: [{ param: "id" }] });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const b = useBoard(id);
-const { data, error, columns, strays, count, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking } = b;
+const { data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking } = b;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
@@ -32,6 +33,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
         <span v-if="data.board.problem">définition illisible</span>
         <template v-else><span>{{ data.board.states.length }} état(s)</span><span>{{ count }} carte(s)</span></template>
       </BaseMeta>
+      <BoardCapacity v-if="!data.board.problem" :turns="turns" :awaiting="awaiting" :busy="capacitating.busy.value" @set="setCapacity" />
     </template>
     <template #actions>
       <UButton v-if="!data.board.problem" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
@@ -46,6 +48,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template v-else>
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son master.</BaseNotice>
       <BaseNotice v-if="moving.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-move-error">{{ moving.failure.value }}</BaseNotice>
+      <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :columns="columns" :strays="strays" :busy="moving.busy.value || relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
                    :card-to="cardTo" :session-to="sessionTo" @move="b.move" @relaunch="b.relaunch" @fold="fold">
@@ -56,6 +59,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseColumns>
     </template>
     <template #rail>
+      <BaseFold v-if="!data.board.problem && (turns.capacity || inLine.length)" title="File d'attente" icon="i-lucide-clock" :count="inLine.length">
+        <BoardLine :cards="inLine" />
+      </BaseFold>
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="b.tell" />
       <BaseFold title="Journal" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />

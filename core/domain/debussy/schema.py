@@ -35,6 +35,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V7,  # 17. cards.issue: the issue a card was armed from
     board.SCHEMA_V3,  # 18. board_issue_groups: a board's issue groups and their filters, this machine's
     instance.SCHEMA_V1,  # 19. instance_mode: the instance's mode on this machine (dev from a checkout, or production)
+    board.SCHEMA_V4,  # 20. board_capacity: how many cards a board lets work at once, this machine's
 )
 
 

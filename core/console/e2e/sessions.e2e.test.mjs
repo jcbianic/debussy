@@ -1589,6 +1589,28 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
 });
 
+test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
+  writeFileSync(join(instance, "boards", "capacite.toml"),
+    '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\n[types.orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/capacite")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  await page.goto(`${BASE}/boards/capacite`);
+  const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
+  await text("Capacité : aucune").waitFor();
+  await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
+  await text("0 / 1 actives").waitFor();
+  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "capacite" }) }).then((r) => r.json());
+  const first = await put("Première");
+  await put("Seconde");
+  await text("1 / 1 actives · 1 en file").waitFor();
+  await page.locator("[data-test=board-line] li", { hasText: "Seconde" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-line] li .num").innerText(), "n° 1");
+  assert.match(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]").innerText(), /en file · n° 1/i);   // the band is drawn in capitals
+  await gateway(`/cards/${first.id}/archive`, { method: "POST", headers: json, body: "{}" });   // a place frees up: the pass starts the next
+  await text("1 / 1 actives").waitFor();
+  await page.locator("[data-test=board-line-none]").waitFor();
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]", { hasText: "En file" }).count(), 0);
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
