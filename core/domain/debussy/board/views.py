@@ -111,7 +111,7 @@ class ArtifactTypeView(View):
     id: str
     label: str
     group: str = ""  # the category the console files it under; empty: none
-    form: str = "file"  # file, or questionnaire
+    form: str = "file"  # file, questionnaire, link or captures
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:

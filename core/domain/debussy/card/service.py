@@ -17,8 +17,11 @@ its verbs:
                                 stopped, its agents stay its own
   unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
                                 state free to change again; the journal says who and why
-  deposit(key, type, file, caller)   a file deposited on the card, of a type its board declares: kept in the media, written in the journal
+  deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
+                                board declares: a file is kept in the media, a link's address stays in its journal line
+  links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
   decide(key, req, caller)      a decision its board declares taken on the card, written in the journal and told to its orchestrator
+  comment(key, req, caller)     a comment on a capture deposited on the card, written in the journal and told to its orchestrator
   answer(key, req, caller)      an answer to a question of a questionnaire deposited on the card, written in the journal and told to
                                 its orchestrator; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
@@ -47,6 +50,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from debussy.agent import Agents, AgentTell, AgentView, Birth
@@ -54,6 +58,7 @@ from debussy.board import (
     DIRECTOR_ONLY,
     FAILED,
     ORCHESTRATOR_ROLE,
+    ArtifactTypeView,
     Boards,
     CardTypeView,
     DecisionView,
@@ -80,17 +85,23 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     CardActivity,
+    CardChange,
     CardColumn,
     CardDetail,
+    CardDiff,
+    CardLinks,
     CardListing,
     CardsAtState,
     CardsOnBoard,
     CardView,
+    Comment,
+    Commented,
     Decide,
     Decided,
     DepositCount,
     JournalLine,
     JournalPage,
+    LinkState,
     NewCard,
     PlacedCard,
     Write,
@@ -194,22 +205,40 @@ class Cards:
                 self._store.write(Entry(c.id, at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
 
-    def deposit(self, key: str, type: str, file: Path, caller: Caller = DIRECTOR) -> ArtifactView:
-        """One file deposited: a version of its type (see `deposit_set`)."""
-        return self.deposit_set(key, type, [file], caller)[0]
+    def deposit(
+        self, key: str, type: str, file: Path | None = None, caller: Caller = DIRECTOR, *, url: str = "", title: str = ""
+    ) -> ArtifactView:
+        """One file, or one link, deposited: a version of its type (see `deposit_set`)."""
+        return self.deposit_set(key, type, [file] if file else [], caller, url=url, title=title)[0]
 
-    def deposit_set(self, key: str, type: str, files: Sequence[Path], caller: Caller = DIRECTOR) -> list[ArtifactView]:
-        """`files` deposited together on the card as artifacts of `type`, which its board declares: one version of that type. Each is
-        copied into the media (with the lock released), then all are written in the journal, or none. A deposit replaces nothing; the
-        last version of a type is the one the card shows. A questionnaire is read and checked first: its questions go into its line."""
-        if not files:
-            raise invalid("FILE", "aucun fichier à déposer")
+    def deposit_set(
+        self, key: str, type: str, files: Sequence[Path], caller: Caller = DIRECTOR, *, url: str = "", title: str = ""
+    ) -> list[ArtifactView]:
+        """`files`, or the link `url`, deposited on the card as artifacts of `type`, which its board declares: one version of that type.
+        The type's form says which: a link takes an address (https, `URL_MAX` characters at most) and a title for its line (default:
+        the address), the other forms files. Each file is copied into the media (with the lock released), then all are written in the
+        journal, or none. A deposit replaces nothing; the last version of a type is the one the card shows. A questionnaire is read and
+        checked first: its questions go into its line."""
         with self._lock:
             c = self._live(key)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = self._boards.rules(c.board).cards.artifact(Facts(type=c.type), type)
+        if a.form == "link":
+            if files or not url.strip():
+                raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
+            address = _checked_url(url)
+            with self._lock, self._store.transaction():
+                c = self._live(key)
+                what = Deposit(a.id, "", url=address, set=uuid4().hex[:8])
+                e = self._store.write(j.deposit(c.id, self._clock(), caller, checked_title(title) or address, what, c.state))
+            return j.artifacts([e], Words(types=(a,)), self._names([caller]))
+        if url.strip() or title.strip():
+            raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
+        if not files:
+            raise invalid("FILE", "aucun fichier à déposer")
         asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
+        plans, shots = self._captures(a, files)
         names: list[str] = []
         try:
             for f in files:
@@ -218,7 +247,11 @@ class Cards:
             with self._lock, self._store.transaction():
                 c = self._live(key)
                 lines = [
-                    self._store.write(j.deposit(c.id, self._clock(), caller, f.name, Deposit(a.id, n, q, token), c.state))
+                    self._store.write(
+                        j.deposit(
+                            c.id, self._clock(), caller, f.name, Deposit(a.id, n, q, token, plan=plans.get(f), shot=shots.get(f)), c.state
+                        )
+                    )
                     for f, n, q in zip(files, names, asked, strict=True)
                 ]
         except BaseException:
@@ -226,6 +259,58 @@ class Cards:
                 self._media.drop(c.id, n)
             raise
         return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
+
+    def _captures(self, a: ArtifactTypeView, files: Sequence[Path]) -> tuple[dict[Path, d.Plan], dict[Path, d.Shot]]:
+        """Of the form captures, a deposit is its manifest (one TOML: the plan and the captures it describes) and those images: each file
+        is told its plan or its capture, and is checked to be an image. Of another form, nothing."""
+        if a.form != "captures":
+            return {}, {}
+        names = [f.name for f in files]
+        if len(set(names)) < len(names):
+            raise invalid("SHOT", "deux fichiers portent le même nom : le manifeste les désigne par leur nom")
+        toml = [f for f in files if f.suffix == ".toml"]
+        if len(toml) != 1:
+            raise invalid(
+                "MANIFEST",
+                f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste (le plan et ses captures), et les images",
+            )
+        m = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+        by = {f.name: f for f in files}
+        shots = {by[n]: s for n, s in m.shots}
+        for f in shots:
+            if not d.is_image(_head(f)):
+                raise invalid("IMAGE", f"{f.name} n'est pas une image (PNG, JPEG, GIF ou WebP)")
+        return {toml[0]: m.plan}, shots
+
+    def comment(self, key: str, req: Comment, caller: Caller = DIRECTOR) -> Commented:
+        """A comment on a capture deposited on the card, written in the journal (the core's kind `comment`); then told to its
+        orchestrator, unless it commented itself. A comment moves nothing."""
+        text = req.text.strip()
+        if len(text) > d.TEXT_MAX:
+            raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            e = self._store.entry(c.id, req.artifact)
+            if e is None or e.kind != "artifact" or j.deposited(e).shot is None:
+                raise not_found("CAPTURE", f"carte {c.id} : pas de capture à la ligne {req.artifact}")
+            self._store.write(j.commented(c.id, self._clock(), caller, text, req.artifact, c.state))
+        told, why = self._tell_orchestrator(c, f"Commentaire sur une capture de ta carte {c.id} « {c.title} » ({e.text}) :\n{text}", caller)
+        return Commented(text=text, told=told, why=why)
+
+    def links(self, key: str) -> CardLinks:
+        """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
+        GitHub says now of it, read on demand with the lock released (`Boards.pull`): a link it cannot say anything of (not a pull
+        request, no `gh`) comes with no state. The state is not kept: it would go stale."""
+        with self._lock:
+            c = self._need(key)
+            lines = self._store.journal(c.id)
+        deposits = [(e.id or 0, x) for e in lines if e.kind == "artifact" and (x := j.deposited(e)).url]
+        last = {x.type: n for n, x in deposits}
+        links = []
+        for n, x in deposits:
+            p = self._boards.pull(x.url) if last[x.type] == n else None
+            links.append(LinkState(id=n, pull=self._boards.is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
+        return CardLinks(links=links)
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision taken on the card, if its board's rules allow it, written in the journal; then told to its orchestrator, unless it
@@ -360,6 +445,24 @@ class Cards:
             waited=j.waited(journal, w),
         )
 
+    def diff(self, key: str) -> CardDiff:
+        """What the card's sessions changed: the files each one's trace says (its agents' sessions, those it owns directly, and what they
+        delegated, at any depth), the oldest session first. Read apart from `get`: a trace reads streams and asks `git`, with the lock released."""
+        with self._lock:
+            c = self._need(key)
+            direct = self._sessions.find(owner=f"card:{c.id}", archived=None)
+        level = [*direct, *self._agents.owned(f"card:{c.id}").sessions]
+        found = list(level)
+        while any(s.sub_sessions for s in level):
+            level = self._sessions.find(owners=[f"session:{s.id}" for s in level if s.sub_sessions], archived=None)
+            found += level
+        files = [
+            CardChange(session=s.id, session_name=s.name, **ch.model_dump())
+            for s in sorted({s.id: s for s in found}.values(), key=lambda s: s.started_at)
+            for ch in self._sessions.trace(s.id).changes
+        ]
+        return CardDiff(card=c.id, files=files)
+
     def artifact(self, key: str, n: str) -> ArtifactFile:
         """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""
         with self._lock:
@@ -367,7 +470,9 @@ class Cards:
             e = self._store.entry(c.id, int(n)) if n.isdigit() else None
         if e is None or e.kind != "artifact":
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n!r}")
-        path = self._media.path(c.id, j.deposited(e).file)
+        if not (file := j.deposited(e).file):
+            raise not_found("ARTIFACT", f"carte {c.id} : l'artefact {n} est un lien, pas un fichier")
+        path = self._media.path(c.id, file)
         if not path.is_file():
             raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
         return ArtifactFile(path=str(path), name=e.text)
@@ -660,6 +765,17 @@ class Cards:
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
 
 
+def _head(file: Path) -> bytes:
+    """The first bytes of a file, to tell an image."""
+    if not file.is_file():
+        raise not_found("FILE", f"pas de fichier {file}")
+    try:
+        with file.open("rb") as f:
+            return f.read(12)
+    except OSError as e:
+        raise invalid("FILE", f"{file} : {e.strerror}") from None
+
+
 def _text(file: Path) -> str:
     """A questionnaire's file, read as text."""
     try:
@@ -668,6 +784,21 @@ def _text(file: Path) -> str:
         raise not_found("FILE", f"pas de fichier {file}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise invalid("FILE", f"{file} : {e}") from None
+
+
+URL_MAX = 2000  # the longest address of a link
+
+
+def _checked_url(text: str) -> str:
+    """A link's address, trimmed, or refused: https, no blank in it, `URL_MAX` characters at most."""
+    url = text.strip()
+    try:
+        ok = urlsplit(url).scheme == "https" and bool(urlsplit(url).netloc) and not any(c.isspace() for c in url)
+    except ValueError:
+        ok = False
+    if not ok or len(url) > URL_MAX:
+        raise invalid("URL", f"une adresse https d'au plus {URL_MAX} caractères, sans espace")
+    return url
 
 
 def _party(text: str) -> Caller:

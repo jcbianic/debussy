@@ -1,8 +1,10 @@
-"""github: the issues of a board's repository, read on GitHub through its command line (`gh`), logged in on this machine: Debussy keeps
+"""github: the issues of a board's repository and the state of a pull request, read on GitHub through its command line (`gh`), logged in on this machine: Debussy keeps
 no token of it. The only file of the brick that asks GitHub.
 
     Gh("gh").issues("acme/app", group)    the issues of an issue group (`model.IssueGroup`), as `gh issue list` gives them: the
                                           newest first, `LIMIT` at most
+    Gh("gh").pull(url)                    the state and the title of the pull request at `url`, or None when `url` is not one of
+                                          GitHub's (nothing is asked then)
 
 A `gh` that cannot run, or does not answer in time, is NOT_FOUND (GITHUB): it is not there to ask. One that answers an error (not
 logged in, a repository it cannot read, a milestone that does not exist) is REFUSED (GITHUB), with what it said."""
@@ -14,7 +16,7 @@ import os
 import subprocess
 from typing import Any
 
-from debussy.board.model import Issue, IssueGroup
+from debussy.board.model import Issue, IssueGroup, Pull, is_pull
 from debussy.kernel.errors import not_found, refused
 
 LIMIT = 100
@@ -36,6 +38,21 @@ class Gh:
         except ValueError:
             raise refused("GITHUB", f"gh issue list --repo {repository} : une réponse illisible") from None
         return tuple(_issue(x) for x in found if isinstance(x, dict) and isinstance(x.get("number"), int))
+
+    def pull(self, url: str) -> Pull | None:
+        """The pull request at `url`, as `gh pr view` says it; None when `url` is no pull request of GitHub or its state is not one
+        of open, merged, closed. Raises as `issues` does when `gh` cannot say."""
+        if not is_pull(url):
+            return None
+        said = self._run(["pr", "view", url, "--json", "state,title"], f"gh pr view {url}")
+        try:
+            found = json.loads(said)
+        except ValueError:
+            raise refused("GITHUB", f"gh pr view {url} : une réponse illisible") from None
+        state = str(found.get("state", "")).lower() if isinstance(found, dict) else ""
+        if state not in ("open", "merged", "closed"):
+            return None
+        return Pull(state, str(found.get("title") or "").strip())
 
     def _run(self, args: list[str], what: str) -> str:
         env = {**os.environ, "GH_PROMPT_DISABLED": "1", "NO_COLOR": "1"}  # never waits on a question, never colours its words

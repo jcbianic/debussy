@@ -11,7 +11,7 @@ import pytest
 
 from debussy import account, instance
 from debussy.agent import Agents
-from debussy.board import BoardFiles, Boards, Issue, IssueGroup
+from debussy.board import BoardFiles, Boards, Issue, IssueGroup, Pull
 from debussy.build import Debussy
 from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
@@ -48,7 +48,7 @@ class World:
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
     `world.claude(...)` sets; GitHub is played too: `world.on_github[repo]` the issues it gives for any group of `repo`, `world.github_asked`
-    what it was asked, `world.github_down` why it refuses). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
+    what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
@@ -75,6 +75,7 @@ class World:
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroup]] = []
         self.github_down = ""  # why GitHub refuses ("": it answers)
+        self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         self.boards = Boards(
             ledger,
             self.sessions,
@@ -87,6 +88,7 @@ class World:
             remote=lambda repo: str(self.remotes / repo),
             cards=commands_on_board,
             github=self._github,
+            pulls=self._pull,
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
@@ -136,11 +138,16 @@ class World:
         self.github_asked.append((repository, group))
         return tuple(self.on_github.get(repository, []))
 
+    def _pull(self, url):
+        if self.github_down:
+            raise refused("GITHUB", self.github_down)
+        return self.on_pulls.get(url)
+
     def keeper(self, settings):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
         return instance.wire(
-            s, self.sessions, self.agents, tags=self._tags, ls=lambda url: self.product_down, clock=self.clock, running="0.0.0"
+            self.ledger, s, self.sessions, self.agents, tags=self._tags, ls=lambda url: self.product_down, clock=self.clock, running="0.0.0"
         )
 
     def _tags(self, url):

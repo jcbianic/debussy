@@ -2,7 +2,8 @@
 and returns its view. The director is the caller.
 
 GET  /instance          {debussy: "0.0.0", checkout, commit: the checkout's (its short hash) | null, instance: {folder, id, name,
-                        version, icon, product, dev} | null, runtime, updatable: the console may update this Debussy}
+                        version, icon, product} | null, runtime, dev: the checkout of Debussy the instance runs from on this
+                        machine (a dev instance; its mode, in the ledger) | null, updatable: the console may update this Debussy}
 GET  /instance/icon     the file of the instance's icon (`icon` in its definition); 404 when none is declared or found
 PUT  /instance/icon     the image as the body: the Director's new icon, written in the instance's folder and named in its
                         `debussy.toml` (a restart applies it when its name changed); the definition as the file says it now; 422 for

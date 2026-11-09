@@ -1,19 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mount } from "../../../../../test/mount.ts";
-import type { BoardActivity, BoardColumn, BoardMove, BoardPlaced } from "../../utils/boards.ts";
+import { mount } from "../../../test/mount.ts";
+import type { PlacedActivity, CardColumn, PlacedMove, PlacedCard } from "../../utils/tile.ts";
 import { defineComponent, h } from "vue";
 import Columns from "./Columns.vue";
 
 const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", review: "En revue" };
 /** A move to `state`, refused with `why` (empty: admitted), as the brick judged it. */
-const move = (state: string, why = ""): BoardMove => ({ state, label: LABELS[state] ?? state, refused: why });
-const quiet: BoardActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" };
-const placed = (id: number, at: string, moves: BoardMove[], awaited: BoardPlaced["awaited"] = [], activity: Partial<BoardActivity> = {}): BoardPlaced => ({
+const move = (state: string, why = ""): PlacedMove => ({ state, label: LABELS[state] ?? state, refused: why });
+const quiet: PlacedActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" };
+const placed = (id: number, at: string, moves: PlacedMove[], awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "" },
   activity: { ...quiet, ...activity }, moves, awaited, outcome: "",
 });
-const COLUMNS: BoardColumn[] = [
+const COLUMNS: CardColumn[] = [
   { id: "todo", label: "À faire", count: 1, states: [
     { state: "todo", label: "À faire", start: true, fold: false, cards: [placed(1, "todo", [move("doing"), move("review", "pas depuis todo")])] },
   ] },
@@ -22,7 +22,10 @@ const COLUMNS: BoardColumn[] = [
     { state: "review", label: "En revue", start: false, fold: false, cards: [] },
   ] },
 ];
-const props = (more = {}) => ({ columns: COLUMNS, strays: [], busy: false, ...more });
+/** The page names the links: a card's page on its board, and a session's page by its id. */
+const props = (more = {}) => ({
+  columns: COLUMNS, strays: [], busy: false, cardTo: (c: PlacedCard["card"]) => `/boards/${c.board}/cards/${c.id}`, sessionTo: (id: string) => `/sessions/${id}`, ...more,
+});
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 const fire = (el: Element, type: string) => el.dispatchEvent(new Event(type, { cancelable: true }));
 
@@ -30,15 +33,15 @@ test("each column shows its count, and the heads of its states only when it has 
   const { find } = await mount(Columns, props());
   assert.equal(text(find("[data-test=board-column-todo] header b")), "À faire");
   assert.equal(text(find("[data-test=board-column-work] header .num")), "1");
-  assert.equal(find("[data-test=board-state-todo] .board-state__head"), null);
-  assert.equal(text(find("[data-test=board-state-doing] .board-state__head")), "En cours");
-  assert.equal(text(find("[data-test=board-state-review] .board-state__empty")), "—");
+  assert.equal(find("[data-test=board-state-todo] .columns__state-head"), null);
+  assert.equal(text(find("[data-test=board-state-doing] .columns__state-head")), "En cours");
+  assert.equal(text(find("[data-test=board-state-review] .columns__state-empty")), "—");
 });
 
-test("a card links to its page in its board", async () => {
-  const { findAll } = await mount(Columns, props());
+test("a card links to the page the link names", async () => {
+  const { findAll } = await mount(Columns, props({ cardTo: (c: PlacedCard["card"]) => `/else/${c.id}` }));
   const [, second] = findAll("[data-test=board-card]");
-  assert.equal(second!.querySelector("a")!.getAttribute("href"), "/boards/flux/cards/2");
+  assert.equal(second!.querySelector("a")!.getAttribute("href"), "/else/2");
 });
 
 test("dropping a card on another state asks to move it; on its own state, or one its board refuses, nothing", async () => {
@@ -73,7 +76,7 @@ test("cards at a state the board does not declare are set apart, with their stat
 
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], by: "director", options: [{ id: "ok", label: "Validé", green: true, note: false }] };
-  const columns: BoardColumn[] = [{ id: "review", label: "En revue", count: 2, states: [
+  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, states: [
     { state: "review", label: "En revue", start: true, fold: false, cards: [placed(1, "review", [], [validation], { word: "awaits" }), placed(2, "review", [])] },
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
@@ -82,9 +85,10 @@ test("a card shows what it awaits, as its board names it, and nothing when it aw
 
 test("each card is drawn as it is doing, and its relaunch is the page's to do", async () => {
   const failed = placed(2, "doing", [move("todo")], [], { word: "failed", orchestrator: "id-2", orchestrator_name: "card-2" });
-  const columns: BoardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, cards: [failed] }] }];
+  const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, cards: [failed] }] }];
   const { find, emitted } = await mount(Columns, props({ columns }));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "failed");
+  assert.equal(find("[data-test=board-card-message] a")!.getAttribute("href"), "/sessions/id-2");   // its session's page is the page's to name
   (find("[data-test=board-relaunch]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.relaunch, [[2]]);
 });
@@ -101,7 +105,7 @@ test("the cards are folded to a line when the page says so, all at once or one b
 });
 
 test("a state its board folds shows its cards folded by default, which the reader may still unfold one by one", async () => {
-  const columns: BoardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, fold: true }, COLUMNS[1]!.states[1]!] }];
+  const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, fold: true }, COLUMNS[1]!.states[1]!] }];
   const lines = async (more = {}) => (await mount(Columns, props({ columns, ...more }))).findAll("[data-test=board-card]").map((c) => c.hasAttribute("data-folded"));
   assert.deepEqual(await lines(), [true]);
   assert.deepEqual(await lines({ folded: { 2: false } }), [false]);

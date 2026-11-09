@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { PlacedActivity, PlacedCard } from "./tile.ts";
+import { tileActivity, tileAwaitedText, tileCost, tileMessage, tileRefusal, tileSince, tileSpan, tileTime } from "./tile.ts";
+
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" };
+const NOW = Date.parse("2026-11-09T12:00:00Z");
+const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = []): PlacedCard => ({
+  card: { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "" },
+  activity: { ...QUIET, ...activity }, moves: [], awaited, outcome: "",
+});
+
+test("a board says why it refuses a card a state, and nothing for a state it admits or the card already holds", () => {
+  const p: PlacedCard = { ...on({}), moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }] };
+  assert.deepEqual([tileRefusal(p, "doing"), tileRefusal(p, "done"), tileRefusal(p, "todo")], ["", "pas depuis todo", ""]);
+});
+
+test("what a card awaits reads as its decisions' labels, and nothing when it awaits nothing", () => {
+  const x = (label: string) => ({ id: label, label, on: [], by: "", options: [] });
+  assert.equal(tileAwaitedText({ awaited: [] }), "");
+  assert.equal(tileAwaitedText({ awaited: [x("Verdict de cadrage"), x("Validation")] }), "attend : Verdict de cadrage, Validation");
+});
+
+test("each activity has its band's words and the one gesture the tile offers", () => {
+  assert.deepEqual(tileActivity("awaits"), { label: "À toi", icon: "i-lucide-hand", act: "decide" });
+  assert.deepEqual(["failed", "idle", "unstarted", "running", "queued", "manual", "done"].map((w) => tileActivity(w as PlacedActivity["word"]).act),
+    ["relaunch", "relaunch", "start", "open", "open", "open", "open"]);
+  assert.equal(tileActivity("done").label, "");   // a card that is done shows its state's label
+});
+
+test("a span of time is short; since when, a card that is done says when", () => {
+  assert.deepEqual(["2026-11-09T11:59:20Z", "2026-11-09T11:48:00Z", "2026-11-09T09:00:00Z", "2026-11-07T12:00:00Z"].map((s) => tileSpan(s, null, NOW)), ["40 s", "12 min", "3 h", "2 j"]);
+  assert.equal(tileSpan("x", null, NOW), "—");
+  assert.equal(tileSince({ ...QUIET, word: "running", since: "2026-11-09T11:48:00Z" }, NOW), "depuis 12 min");
+  assert.equal(tileSince({ ...QUIET, word: "done", since: "2026-11-07T12:00:00Z" }, NOW), "il y a 2 j");
+  assert.equal(tileTime(on({ word: "running" }), NOW), "3 h");
+  assert.equal(tileTime(on({ word: "done", since: "2026-11-09T10:00:00Z" }), NOW), "1 h");   // until its end state
+});
+
+test("what its sessions cost, « — » when it owns none", () => {
+  assert.equal(tileCost({ ...QUIET, orchestrator: "id-1", cost_usd: 0 }), "$0.00");
+  assert.equal(tileCost({ ...QUIET, cost_usd: 1.5 }), "$1.50");
+  assert.equal(tileCost(QUIET), "—");
+});
+
+test("a tile says one thing under its title, by the card's activity", () => {
+  const verdict = { id: "framing", label: "Verdict de cadrage", on: [], by: "director", options: [] };
+  const look = { id: "check", label: "Vérification", on: [], by: "", options: [] };
+  assert.deepEqual(tileMessage(on({ word: "awaits" }, [verdict]), NOW), { kind: "awaits", text: "attend : Verdict de cadrage", when: "" });
+  assert.equal(tileMessage(on({ word: "failed" }), NOW)?.kind, "failed");
+  assert.match(tileMessage(on({ word: "queued" }), NOW)!.text, /créneau/);
+  assert.match(tileMessage(on({ word: "unstarted" }), NOW)!.text, /n'a pas démarré/);
+  assert.deepEqual(tileMessage(on({ word: "running", progress: "Plan validé", progress_at: "2026-11-09T11:55:00Z" }), NOW),
+    { kind: "progress", text: "Plan validé", when: "avancement · il y a 5 min" });
+  assert.equal(tileMessage(on({ word: "idle", progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), NOW)?.kind, "stale");
+  assert.deepEqual(tileMessage(on({ word: "running" }, [look]), NOW), { kind: "quiet", text: "attend : Vérification", when: "" });
+  assert.equal(tileMessage(on({ word: "manual" }), NOW), null);
+});

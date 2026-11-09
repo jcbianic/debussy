@@ -4,7 +4,8 @@ What a version is depends on the instance:
 
 - a published version is a tag `vX.Y.Z` of Debussy's repository (`releases`): the published ones are read (`git ls-remote`, nothing
   is fetched into any checkout) and compared, as numbers, with the version that runs (its package's);
-- a dev instance runs Debussy from its checkout (`dev = true`), and a `git pull` there is its update (`commits`): the commits of the
+- a dev instance runs Debussy from its checkout (its mode on this machine, `Keeper.set_dev`), and a `git pull` there is its update
+  (`commits`): the commits of the
   branch the checkout follows that it does not hold yet, fetched (`git fetch`: its remote branches only, never its work tree), oldest
   first, a version being a commit's short hash.
 
@@ -35,9 +36,11 @@ UPSTREAM = "https://github.com/jcbianic/debussy.git"
 TIMEOUT = 20.0
 RELEASE = re.compile(r"refs/tags/v(\d+\.\d+\.\d+)$")
 
+By = Literal["tag", "commit"]
+
 
 class UpdateCheck(View):
-    by: Literal["tag", "commit"]  # what a version is: a published tag vX.Y.Z, or (a dev instance) a commit of the checkout's branch
+    by: By  # what a version is: a published tag vX.Y.Z, or (a dev instance) a commit of the checkout's branch
     running: str
     latest: str | None  # the highest version published, or the head of the branch; None: none yet
     behind: list[str]  # the versions above the running one, oldest first
@@ -110,7 +113,9 @@ def commits(checkout: Path | None, *, git: Callable[..., str] = run_git) -> Look
     def look(at: str) -> UpdateCheck:
         if checkout is None:
             raise not_found(
-                "NO_CHECKOUT", "une instance de dev se met à jour par les commits du checkout de Debussy, et ce Debussy est installé"
+                "NO_CHECKOUT",
+                "une instance de dev se met à jour par les commits du checkout de Debussy, et ce Debussy est installé : "
+                "arrêtez-le et relancez-le (debussy stop, debussy start), il tournera depuis le checkout que nomme son registre",
             )
         branch = git(checkout, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
         git(checkout, "fetch", "--quiet")

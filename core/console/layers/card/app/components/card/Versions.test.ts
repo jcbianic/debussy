@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { DEMO, FRAMING } from "../../../test/fixtures.ts";
+import { DEMO, FRAMING, PR, PR_URL } from "../../../test/fixtures.ts";
 import Versions from "./Versions.vue";
 
 test("a type's versions are drawn the newest first and open, each with the decision that closed it and its note", async () => {
@@ -39,4 +39,21 @@ test("a markdown can be read as its source, and a text that is not markdown is a
   const other = await mount(Versions, { shelf: txt, card: 1, texts: { 5: "# brut" } });
   assert.equal(other.find("pre")!.textContent, "# brut");
   assert.equal(other.find(".segmented"), null);
+});
+
+test("a link type draws each deposit as a row with its state, opens it in another tab, and counts links, not files", async () => {
+  const { find, findAll } = await mount(Versions, { shelf: PR, card: 1, texts: {}, links: { 15: { id: 15, pull: true, state: "merged", title: "" } } });
+  assert.match(find("[data-test=card-version-1] summary")!.textContent!, /2 liens/);
+  assert.deepEqual(findAll(".card-linkrow__title").map((t) => t.textContent), ["Le tableau", "Le tableau, corrigé"]);
+  assert.deepEqual(findAll("[data-test=card-link-open]").map((a) => a.getAttribute("href")), [PR_URL, `${PR_URL}0`]);
+  assert.deepEqual(findAll("[data-test=card-link-state]").map((s) => s.textContent), ["Fusionnée"], "only the link read has a state");
+  assert.equal(find("figure"), null);
+});
+
+test("a diff is drawn with its additions, removals and hunks tinted, and stays out of the markdown view", async () => {
+  const patch = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, name: "changes.patch" }] }] };
+  const { find, findAll } = await mount(Versions, { shelf: patch, card: 1, texts: { 5: "@@ -1 +1 @@\n-vieux\n+neuf\n reste" } });
+  assert.deepEqual(findAll("pre.diff span").map((s) => s.getAttribute("data-kind")), ["hunk", "del", "add", "ctx"]);
+  assert.equal(find(".segmented"), null);
+  assert.equal(find("pre.card-doc"), null);
 });

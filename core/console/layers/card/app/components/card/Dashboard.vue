@@ -1,17 +1,19 @@
 <script setup lang="ts">
 // A card's page under its header: what is asked; its course on its board (a state put forward filters its journal); how long it has
 // taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its journal) and the
-// open one (a type's versions, or its questionnaire, or the journal); and, held at its foot, the decisions it awaits. The page reads
+// open one (a type's versions, or its questionnaire, or the diff, or the journal); and, held at its foot, the decisions it awaits. The page reads
 // and acts; this draws and asks.
-import type { CardAnswer, CardChoice, CardDetail, CardJournalWho, CardLine } from "../../utils/cards";
+import type { CardAnswer, CardChange, CardChoice, CardDetail, CardJournalWho, CardLine, CardLinkState } from "../../utils/cards";
 
 const props = defineProps<{
   detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
+  links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string;
+  changes?: readonly CardChange[] | null; changesBusy?: boolean; changesFailure?: string;
 }>();
 const who = defineModel<CardJournalWho>("who", { default: "all" });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; older: [] }>();
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; older: []; links: [] }>();
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
@@ -28,15 +30,26 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
       <span>Sessions <b>{{ detail.sessions.length }}</b></span>
     </p>
     <div class="card-split">
-      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" @select="(t) => emit('tab', t)" />
+      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" @select="(t) => emit('tab', t)" />
       <section class="card-panel" role="tabpanel" data-test="card-panel">
         <template v-if="shelf">
           <header class="card-panel__head">
             <h2>{{ shelf.label }}</h2>
-            <small>{{ shelf.versions.length }} version{{ shelf.versions.length > 1 ? "s" : "" }} · {{ shelf.count }} fichier{{ shelf.count > 1 ? "s" : "" }}<template v-if="shelf.open"> · {{ shelf.open }} question{{ shelf.open > 1 ? "s" : "" }} ouverte{{ shelf.open > 1 ? "s" : "" }}</template></small>
+            <small>{{ shelf.versions.length }} version{{ shelf.versions.length > 1 ? "s" : "" }} · {{ shelf.count }} {{ shelf.form === "link" ? "lien" : "fichier" }}{{ shelf.count > 1 ? "s" : "" }}<template v-if="shelf.open"> · {{ shelf.open }} question{{ shelf.open > 1 ? "s" : "" }} ouverte{{ shelf.open > 1 ? "s" : "" }}</template></small>
+            <UButton
+              v-if="shelf.form === 'link' && shelf.count" size="xs" color="neutral" variant="outline" icon="i-lucide-refresh-cw" label="Actualiser"
+              :loading="linksBusy" data-test="card-links-refresh" @click="emit('links')"
+            />
           </header>
           <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
-          <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" />
+          <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" />
+        </template>
+        <template v-else-if="tab === CARD_DIFF_TAB">
+          <header class="card-panel__head">
+            <h2>Diff</h2>
+            <small>Ce que les sessions de la carte ont modifié.</small>
+          </header>
+          <CardChanges :files="changes ?? null" :busy="changesBusy" :failure="changesFailure" />
         </template>
         <template v-else>
           <header class="card-panel__head">

@@ -44,8 +44,9 @@ whose grammar is this module's:
     id = "diff"
     label = "Le changement"
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
-    form = "file"                       # optional: file (shown as it is, the default) or questionnaire (a TOML of [[questions]],
-                                        # each answered by the Director: see the Card brick)
+    form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
+                                        # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for)
+                                        # or link (an https address, a PR, a ticket); see the Card brick
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -122,12 +123,13 @@ CORE_KINDS = (
     "artifact",
     "decision",
     "reply",
+    "comment",
     "progress",
 )  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 
-FORMS = ("file", "questionnaire")  # an artifact type's `form`
+FORMS = ("file", "questionnaire", "link", "captures")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
@@ -201,7 +203,7 @@ class ArtifactType:
     id: str
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
-    form: str = "file"  # FORMS: a file shown as it is, or a questionnaire the Director answers question by question
+    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, or captures (a proof plan, then screenshots)
 
 
 @dataclass(frozen=True)
@@ -297,6 +299,22 @@ class Issue:
     milestone: str = ""
     labels: tuple[str, ...] = ()
     updated_at: str = ""
+
+
+PULL_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+(?:[/?#]\S*)?")
+
+
+def is_pull(url: str) -> bool:
+    """Whether `url` is the address of a pull request of GitHub: the one rule that says a link is a pull request."""
+    return PULL_URL.fullmatch(url) is not None
+
+
+@dataclass(frozen=True)
+class Pull:
+    """A pull request as GitHub tells it, when it is read: whether it is open, merged or closed, and its title."""
+
+    state: str  # open | merged | closed
+    title: str = ""
 
 
 @dataclass(frozen=True)
@@ -963,6 +981,14 @@ QUESTIONNAIRE = (
     " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
 )
 
+CAPTURES = (
+    "Des captures se déposent en un seul dépôt, une version : un fichier TOML, le manifeste, et les images qu'il décrit. Le manifeste est le"
+    " plan de preuves que tu écris avec le Directeur : des `[[keys]]` (`id`, `label`, `expect` : ce qu'on doit voir sur la capture, et"
+    ' `configs` : les combinaisons attendues, `"axe=valeur,…"`), `[axes]` si elles varient (`axe = ["valeur", …]`), et un `[[shots]]` par'
+    " image (`file`, `key`, `config`, `side` : before ou after, `ref` : le commit ou la branche dont elle est tirée). Un dépôt sans `[[shots]]`"
+    " ne pose que le plan : ce qui manque se voit. Le Directeur commente une capture ; chaque commentaire t'est dit par un message."
+)
+
 
 def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...] = ()) -> str:
     """What a board's master is told first, its role saying what it is (ADR 0032): the board in a few lines (and its issue groups, which
@@ -1020,15 +1046,21 @@ def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
     ]
 
 
+_FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)"}
+
+
 def _typed(t: CardType) -> list[str]:
     """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions and their options, its
     journal's kinds and who writes them."""
     lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
     if t.artifacts:
-        lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :"]
-        lines += [f"- `{a.id}` {a.label}" + (" (un questionnaire)" if a.form == "questionnaire" else "") for a in t.artifacts]
+        lines += ["", "Ses artefacts (des fichiers, ou des liens, déposés sur une carte) :"]
+        shown = {"questionnaire": " (un questionnaire)", "link": " (un lien : `--url`, pas `--file`)", "captures": " (des captures)"}
+        lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
+        if any(a.form == "captures" for a in t.artifacts):
+            lines += [CAPTURES]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:

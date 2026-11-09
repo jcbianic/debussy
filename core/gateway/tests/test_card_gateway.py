@@ -1,6 +1,6 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
-from debussy.board import Issue
+from debussy.board import Issue, Pull
 
 AUTO = """
 [board]
@@ -10,6 +10,10 @@ id = "work"
 [[types.artifacts]]
 id = "demo"
 label = "La démo"
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+form = "link"
 [[types.decisions]]
 id = "validation"
 label = "Validation"
@@ -128,6 +132,18 @@ def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(cli
     assert client.get("/cards/1/artifacts/99").status_code == 404
 
 
+def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console_carries_no_state(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    url = "https://github.com/acme/produit/pull/12"
+    a = world.cards.deposit("1", "pr", url=url, title="Le tableau")
+    world.on_pulls[url] = Pull("open", "Le tableau")
+    assert client.get("/cards/1/links").json() == {"links": [{"id": a.id, "pull": True, "state": "open", "title": "Le tableau"}]}
+    assert client.get("/cards/1").json()["artifacts"][-1]["url"] == url and "state" not in client.get("/cards/1").json()["artifacts"][-1]
+    assert client.get(f"/cards/1/artifacts/{a.id}").status_code == 404  # a link is no file
+    assert client.get("/cards/9/links").status_code == 404
+
+
 def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "T", "board": "self"})
@@ -183,3 +199,41 @@ def test_a_cards_type_changes_through_its_route_and_is_refused_what_its_board_do
     client.post(f"/cards/{made['id']}/state", json={"to": "done"})
     assert client.post(f"/cards/{made['id']}/type", json={"to": "b"}).json()["type"] == "b"
     assert client.get(f"/cards/{made['id']}").json()["outcome"] == "success"
+
+
+def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture_is_404(client, world, tmp_path):
+    world.define(
+        "auto",
+        AUTO.replace(
+            '[[types.artifacts]]\nid = "demo"', '[[types.artifacts]]\nid = "screens"\nform = "captures"\n[[types.artifacts]]\nid = "demo"'
+        ),
+    )
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
+    plan.write_text(
+        "[[keys]]\nid = 'home'\nlabel = 'Accueil'\nexpect = 'Rien ne déborde.'\n"
+        "[[shots]]\nfile = 'a.png'\nkey = 'home'\nside = 'before'\nref = 'v5'\n"
+    )
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    _, shot = world.cards.deposit_set("1", "screens", [plan, png])
+    ok = client.post("/cards/1/comments", json={"artifact": shot.id, "text": "Le bandeau déborde."})
+    assert ok.status_code == 200 and ok.json()["text"] == "Le bandeau déborde."
+    [screens] = [t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens"]
+    [proof] = screens["versions"][0]["proofs"]
+    assert (proof["key"], proof["before"]["ref"], proof["before"]["comments"][0]["actor"], proof["after"]) == (
+        "home",
+        "v5",
+        "director",
+        None,
+    )
+    assert client.post("/cards/1/comments", json={"artifact": 99, "text": "x"}).status_code == 404
+
+
+def test_a_cards_diff_is_what_its_sessions_changed(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.get("/cards/1/diff").json() == {"card": 1, "files": []}
+    world.agent.edit(world.sessions.get("card-1").runs[-1].id, "/w/a.py", "x\n", "y\n")
+    [f] = client.get("/cards/1/diff").json()["files"]
+    assert (f["session_name"], f["path"], f["added"], f["removed"]) == ("card-1", "/w/a.py", 1, 1) and f["diff"][-2:] == ["-x", "+y"]
+    assert client.get("/cards/9/diff").status_code == 404

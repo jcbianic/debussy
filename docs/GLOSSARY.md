@@ -79,8 +79,11 @@ _Avoid_: Module, plugin, integration
 What configures Debussy for one context so that its behaviour can be reproduced, kept in a repository of its own, outside
 Debussy's: its definition (`debussy.toml`: id, name, version, icon, Product), its configuration, and the version of Debussy it runs, a uv
 dependency pinned to a tag. It is versioned (its own tags `vX.Y.Z`) and may edit itself. Its data live out of its repository
-(`~/.local/state/debussy/<id>`) and change through Debussy only. Not a brick: every brick runs for it (ADR 0015). The Guildery
-is one, Mauricio another.
+(`~/.local/state/debussy/<id>`) and change through Debussy only. On each machine it runs in production (the pinned Debussy) or as
+a **dev instance** (Debussy run from a checkout of that machine, updated by its commits rather than its tags): that machine's
+choice, kept in its ledger, not in the definition, so that the same instance, pinned to a tag, runs in dev for one person and in
+production for the others. Not a brick: every brick runs
+for it (ADR 0015). The Guildery is one, Mauricio another.
 _Avoid_: Deployment, project, fork
 
 **Product**:
@@ -287,12 +290,29 @@ board's, and which of them a card goes through is its card type's (its **path**)
 _Avoid_: Stage, step, column, status (a session's status is another thing)
 
 **Artifact**:
-A file deposited on a card, of a type its card type declares (`[[types.artifacts]]`), copied where Debussy keeps its state
-(`<runtime>/media/cards/<id>/`) and written in the journal. A deposit replaces nothing: several files of a type are several
-deposits, and the last one dates the type. A type may be filed under a **category** (`group`), which only the console reads, and
-has a **form**: a file shown as it is, or a **questionnaire**. A **version** of a type is one deposit (one call, one or several files);
+A file or a link deposited on a card, of a type its card type declares (`[[types.artifacts]]`); a file is copied where Debussy keeps
+its state (`<runtime>/media/cards/<id>/`), a link's address stays in the journal line, which is where it is written. A deposit
+replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
+**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, or a **link**. A **version** of a type is one deposit (one call, one or several files);
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
+
+**Link**:
+An artifact whose type's form is `link`: an https address (a pull request, a ticket), deposited with `--url` where a file takes
+`--file`, with a title for its journal line (by default the address). What GitHub says now of a pull request (open, merged,
+closed) is read on demand and never kept: it would go stale. A link GitHub cannot say anything of is shown without a state.
+French: *lien*.
+_Avoid_: PR (a pull request is one kind of link, not a form of its own)
+
+**Captures**:
+An artifact type whose form is `captures` (ADR 0033): a deposit, one version, is a **manifest** (a TOML) and the images it describes.
+The manifest is the **proof plan** the orchestrator writes with the Director: **axes** (a word and its values, the core knows none),
+**keys** (each with what to expect of its capture, `expect`, and the **configs** it is asked in, one value per axis) and a **shot** per
+image: its key, its config, its **side** (`before` or `after`) and its **ref** (the commit or branch it was taken from). The brick pairs
+the two sides of a (key, config) in each version and says what is missing. A **comment**, a line of the journal of the core's kind
+`comment`, is made on one capture and told to the orchestrator; it moves nothing. French: *captures*, *plan de preuves*, *clé*, *config*,
+*côté*, *commentaire*.
+_Avoid_: Screenshot set, proof, evidence
 
 **Questionnaire**:
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and

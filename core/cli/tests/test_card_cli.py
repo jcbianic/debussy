@@ -2,7 +2,7 @@
 
 import json
 
-from debussy.board import GroupIssues, Issue
+from debussy.board import GroupIssues, Issue, Pull
 from debussy.session import Start, Tell
 
 
@@ -105,6 +105,10 @@ id = "work"
 [[types.artifacts]]
 id = "demo"
 label = "La démo"
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+form = "link"
 [[types.decisions]]
 id = "validation"
 label = "Validation"
@@ -179,12 +183,34 @@ def test_progress_and_relaunch(world, cli):
     assert cli("card", "relaunch").exit_code == 2  # no --id
 
 
+def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    url = "https://github.com/acme/produit/pull/12"
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    r = cli("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau", env=orchestrator)
+    assert r.exit_code == 0 and r.output.strip() == "deposited 3 pr « Le tableau »"
+    assert f"artifact 3  La PR: Le tableau  {url}  by card-1" in cli("card", "show", "--id", "1").output
+    assert cli("card", "links", "--id", "1").output.strip() == "link 3  -"
+    world.on_pulls[url] = Pull("merged", "Le tableau, enfin")
+    assert cli("card", "links", "--id", "1").output.strip() == "link 3  merged  Le tableau, enfin"
+    assert json.loads(cli("card", "links", "--id", "1", "--json").output)["links"] == [
+        {"id": 3, "pull": True, "state": "merged", "title": "Le tableau, enfin"}
+    ]
+    cli("card", "create", "--title", "U", "--board", "auto")
+    assert cli("card", "links", "--id", "2").output.strip() == "no link"
+    assert cli("card", "links", "--id", "9").exit_code == 1
+
+
 def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_path, cli):
     world.define("auto", AUTO)
     world.paused = True
     cli("card", "create", "--title", "T", "--board", "auto")  # the pause: its orchestrator is born with no session
     world.paused = False
     assert cli("card", "artifact", "--id", "1", "--type", "demo").exit_code == 2  # no --file
+    assert cli("card", "artifact", "--id", "1").exit_code == 2  # no --type
+    assert cli("card", "artifact", "--id", "1", "--type", "pr", "--url", "http://x.org").exit_code == 2  # not https
+    assert cli("card", "artifact", "--id", "1", "--type", "demo", "--url", "https://x.org").exit_code == 2  # a file's type
     assert cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(tmp_path / "x")).exit_code == 1
     assert cli("card", "decide", "--id", "1", "--decision", "validation").exit_code == 2  # no --option
     assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok").exit_code == 3  # no demo
@@ -317,3 +343,26 @@ def test_type_changes_a_cards_type_and_show_says_its_outcome_and_the_types_it_ma
     assert cli("card", "type", "--id", "1", "--to", "b").output.strip() == "type 1 b"
     assert cli("card", "type", "--id", "1", "--to", "zz").exit_code == 2
     assert "finished: success" in cli("card", "show", "--id", "1").output
+
+
+def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cli):
+    world.define(
+        "auto",
+        AUTO.replace(
+            '[[types.artifacts]]\nid = "demo"', '[[types.artifacts]]\nid = "screens"\nform = "captures"\n[[types.artifacts]]\nid = "demo"'
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
+    plan.write_text(
+        "[[keys]]\nid = 'home'\nlabel = 'Accueil'\nexpect = 'Rien ne déborde.'\n"
+        "[[shots]]\nfile = 'a.png'\nkey = 'home'\nside = 'after'\nref = 'card-16'\n"
+    )
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    r = cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))
+    assert r.exit_code == 0 and r.output.split("\n")[:2] == ["deposited 3 screens « plan.toml »", "deposited 4 screens « a.png »"]
+    assert cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(png)).exit_code == 2  # no manifest
+    r = cli("card", "comment", "--id", "1", "--artifact", "4", "Le bandeau", "déborde.")
+    assert r.exit_code == 0 and r.output.strip() == "commented Le bandeau déborde.  told to the orchestrator (queued)"
+    assert cli("card", "comment", "--id", "1", "--artifact", "3", "x").exit_code == 1  # the manifest is no capture
+    assert cli("card", "comment", "--id", "1", "--artifact", "4").exit_code == 2  # nothing to say

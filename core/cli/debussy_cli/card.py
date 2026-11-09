@@ -19,8 +19,11 @@
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
-    debussy card artifact --id N --type T --file F [--file F2 …] [--json]
-        the file F deposited on the card as an artifact of type T (its board declares it): kept by Debussy, written in the journal
+    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--json]
+        the file F, or the https address U (a pull request, a ticket; X its title), deposited on the card as an artifact of type T (its
+        board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it
+    debussy card links --id N [--json]
+        what GitHub says now of the links deposited on the card (open, merged, closed; none when it cannot say): read on demand
     debussy card decide --id N --decision D --option O [--note TEXT] [--json]
         a decision its board declares taken on the card; told to its orchestrator
     debussy card write --id N --kind K TEXT… | --file F [--json]
@@ -56,6 +59,8 @@ from debussy.card import (
     CardDetail,
     CardListing,
     CardView,
+    Comment,
+    Commented,
     Decide,
     Decided,
     JournalPage,
@@ -69,7 +74,7 @@ from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
     help=(
-        "Cards: create one or arm one from an issue, read, list, change its state, archive, unarchive, deposit an artifact, take a"
+        "Cards: create one or arm one from an issue, read, list, change its state, archive, unarchive, deposit an artifact (a file or a link), take a"
         " decision, answer a question, write to its journal, tell or relaunch its orchestrator, say where it is, read a journal."
     ),
     no_args_is_help=True,
@@ -181,7 +186,9 @@ def show(id: Id = "", as_json: Json = False) -> None:
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
         for a in d.artifacts:
-            lines.append(f"artifact {a.id}  {a.label}: {a.name}  by {a.actor_name}")
+            lines.append(
+                f"artifact {a.id}  {a.label}: {a.name}" + (f"  {a.url}" if a.url and a.url != a.name else "") + f"  by {a.actor_name}"
+            )
             for q in a.questions:
                 answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
                 lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
@@ -270,14 +277,27 @@ def artifact(
     file: Annotated[
         list[Path] | None, typer.Option("--file", help="The file to deposit (Debussy keeps a copy); repeat it: the files make one version.")
     ] = None,
+    url: Annotated[str, typer.Option("--url", help="The https address to deposit, for a type that is a link.")] = "",
+    title: Annotated[str, typer.Option("--title", help="The title of a link, on one line (default: its address).")] = "",
     as_json: Json = False,
 ) -> None:
-    """Deposit files on a card, as one version of an artifact type its board declares."""
-    if not type or not file:
-        raise invalid("ARTIFACT", "give --type and --file")
+    """Deposit files, or a link, on a card, as one version of an artifact type its board declares."""
+    if not type or not (file or url):
+        raise invalid("ARTIFACT", "give --type, and --file or --url")
     debussy = wiring.debussy()
-    for a in debussy.cards.deposit_set(_needed(id), type, file, caller_of(debussy)):
+    for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
+
+
+@app.command()
+@guarded
+def links(id: Id = "", as_json: Json = False) -> None:
+    """What GitHub says now of the links deposited on a card."""
+    output(
+        wiring.debussy().cards.links(_needed(id)),
+        as_json,
+        lambda c: "\n".join(f"link {x.id}  {x.state or '-'}  {x.title}".rstrip() for x in c.links) or "no link",
+    )
 
 
 @app.command()
@@ -344,6 +364,25 @@ def answer(
         return f"answered {x.text}" + (f"  {told}" if told else "")
 
     output(debussy.cards.answer(_needed(id), req, caller_of(debussy)), as_json, text)
+
+
+@app.command()
+@guarded
+def comment(
+    text: Annotated[list[str] | None, typer.Argument(help="The comment (words joined).")] = None,
+    id: Id = "",
+    artifact: Annotated[int, typer.Option("--artifact", help="The capture: its line in the card's journal (card show lists it).")] = 0,
+    as_json: Json = False,
+) -> None:
+    """Comment a capture deposited on a card; it is told to its orchestrator, and moves nothing."""
+    req = Comment.model_validate({"artifact": artifact, "text": " ".join(text or [])})
+    debussy = wiring.debussy()
+
+    def line(x: Commented) -> str:
+        told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        return f"commented {x.text}" + (f"  {told}" if told else "")
+
+    output(debussy.cards.comment(_needed(id), req, caller_of(debussy)), as_json, line)
 
 
 @app.command()
