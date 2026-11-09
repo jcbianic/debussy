@@ -13,6 +13,8 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
                                               # the state also says what waits for the Director (`attention`)
     keeper.product()                          # whether the Product answers, checked now
     keeper.icon()                             # the file of the instance's icon
+    keeper.favicon()                          # the favicon drawn from it (an SVG)
+    keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
     taken(runtime, kind); failed(runtime, why); settled(runtime, debussy)
                                               # `debussy start` records how a restart or an update goes (`<runtime>/RESTARTED`),
     last_restart(runtime)                     # which the state reads
@@ -23,7 +25,7 @@ and nothing else may be imported from outside the module (the CLI, the gateway, 
     keeper.update(caller)                     # the Director asks the `debussy start` that runs to update Debussy and restart
     update_file(runtime)                      # the file `debussy start` watches to update (pull, sync), then run the new code
 
-Behind it: scaffold.py (a new instance's files), update.py (the versions: tags of Debussy's repository, or commits of its
+Behind it: scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), update.py (the versions: tags of Debussy's repository, or commits of its
 checkout), product.py (the Product answers or not), upkeep.py (the instance's sessions and its restart), attention.py (what waits for the
 Director, pure), service.py (`Keeper`).
 

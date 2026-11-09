@@ -41,7 +41,7 @@ const step = (by: number) => { if (pairs.value.length) { pair.value = ((pair.val
 const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") sheet.value = false; };
 onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
-useHead({ title: computed(() => `${key.value} · Debussy`) });
+useHead({ title: computed(() => `${key.value}`) });
 </script>
 
 <template>

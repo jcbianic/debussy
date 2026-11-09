@@ -56,7 +56,7 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.equal(boardCardPath("le flux", 3), "/boards/le%20flux/cards/3");
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux" }]);
   assert.deepEqual(boardNavItems([]), []);
-  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "" });
+  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "" });
 });
 
 test("a board's repository and its clone, in words", () => {

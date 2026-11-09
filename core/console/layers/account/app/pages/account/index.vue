@@ -8,7 +8,7 @@ definePageMeta({ crumbs: [{ label: "Compte" }] });
 const { ready, account, unreadable, reload, login, starting, send, sending, loginFailure, logout, leaving, logoutFailure } = useAccount();
 const { quota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
 await ready;
-useHead({ title: "Compte · Debussy" });
+useHead({ title: "Compte" });
 </script>
 
 <template>

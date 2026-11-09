@@ -1,6 +1,6 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
-    debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--json]
+    debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--json]
         a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`
     debussy card show --id N [--json]
         a card: its board, state, brief, where it may go, the decisions it awaits, its artifacts and decisions, its journal, and the
@@ -17,6 +17,8 @@
         the file F deposited on the card as an artifact of type T (its board declares it): kept by Debussy, written in the journal
     debussy card decide --id N --decision D --option O [--note TEXT] [--json]
         a decision its board declares taken on the card; told to its orchestrator
+    debussy card write --id N --kind K TEXT… | --file F [--json]
+        a line of a kind its type declares written to its journal; told to its orchestrator
     debussy card tell --id N TEXT… | --prompt-file F [--json]
         a message to its orchestrator (the first one starts it, if it has none)
 
@@ -29,13 +31,13 @@ from typing import Annotated
 
 import typer
 
-from debussy.card import CardDetail, CardListing, CardView, Decide, Decided, NewCard
+from debussy.card import CardDetail, CardListing, CardView, Decide, Decided, NewCard, Write, Written
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(
-    help="Cards: create one, read, list, change its state, archive, unarchive, deposit an artifact, take a decision, tell its orchestrator.",
+    help="Cards: create one, read, list, change its state, archive, unarchive, deposit an artifact, take a decision, write to its journal, tell its orchestrator.",
     no_args_is_help=True,
 )
 
@@ -54,6 +56,7 @@ def create(
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     board: Annotated[str, typer.Option(help="The board it sits on, by name (fixed at creation).")] = "",
     state: Annotated[str, typer.Option(help="Its first state, a word.")] = "",
+    type: Annotated[str, typer.Option("--type", help="Its card type, one its board declares (default: the board's first).")] = "",
     as_json: Json = False,
 ) -> None:
     """Create a card."""
@@ -62,7 +65,7 @@ def create(
             brief = brief_file.read_text(encoding="utf-8", errors="replace")
         except OSError as e:
             raise not_found("FILE", f"{brief_file}: {e.strerror}") from None
-    req = NewCard.model_validate({"title": title, "brief": brief, "board": board, "state": state})
+    req = NewCard.model_validate({"title": title, "brief": brief, "board": board, "state": state, "type": type})
     debussy = wiring.debussy()
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"created {c.id} « {c.title} »")
 
@@ -74,7 +77,11 @@ def show(id: Id = "", as_json: Json = False) -> None:
 
     def text(d: CardDetail) -> str:
         c = d.card
-        lines = [f"{c.id}  « {c.title} »", f"board {c.board or '-'}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}"]
+        kind = f"  type {c.type}" if c.type else ""
+        lines = [
+            f"{c.id}  « {c.title} »",
+            f"board {c.board or '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
+        ]
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
@@ -83,11 +90,14 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"awaits the decision {x.id} « {x.label} »" + (" of the Director" if x.by else "") + f": {options}")
         if d.orchestrator:
             lines.append(f"orchestrator {d.orchestrator.name} {d.orchestrator.status}")
+        if d.type and d.type.journal:
+            kinds = ", ".join(k.id + (f" (by {k.by})" if k.by else "") for k in d.type.journal)
+            lines.append(f"its journal takes (card write): {kinds}")
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
         lines += [f"artifact {a.id}  {a.label}: {a.name}  by {a.actor_name}" for a in d.artifacts]
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
-        lines += [f"{e.at}  {e.actor_name:<20} {e.kind:<8} {e.text}".rstrip() for e in d.journal]
+        lines += [f"{e.at}  {e.actor_name:<20} {e.kind:<8} " + (f"{e.label}: " if e.label else "") + e.text for e in d.journal]
         lines += [f"session {s.name} {s.status}" + ("  archived" if s.archived else "") for s in d.sessions]
         return "\n".join(lines)
 
@@ -178,6 +188,29 @@ def decide(
         return f"decided {x.taken.text}" + (" (green)" if x.taken.green else "") + (f"  {told}" if told else "")
 
     output(debussy.cards.decide(_needed(id), req, caller_of(debussy)), as_json, text)
+
+
+@app.command()
+@guarded
+def write(
+    text: Annotated[list[str] | None, typer.Argument(help="What to write (words joined); or --file.")] = None,
+    id: Id = "",
+    kind: Annotated[str, typer.Option("--kind", help="Its kind, one the card's type declares (card show lists them).")] = "",
+    file: Annotated[Path | None, typer.Option("--file", help="Read what to write from this file.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Write a line to a card's journal, of a kind its type declares; it is told to its orchestrator."""
+    body = _read(file) if file else " ".join(text or [])
+    if not kind:
+        raise invalid("KIND", "give --kind")
+    req = Write.model_validate({"kind": kind, "text": body})
+    debussy = wiring.debussy()
+
+    def shown(w: Written) -> str:
+        told = f"told to the orchestrator ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
+        return f"written {w.entry.id} {w.entry.kind}" + (f"  {told}" if told else "")
+
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, shown)
 
 
 @app.command()

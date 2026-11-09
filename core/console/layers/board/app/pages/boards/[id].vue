@@ -9,7 +9,7 @@ const id = computed(() => String(route.params.id));
 const b = useBoard(id);
 const { data, error, columns, strays, count, moving, newCard, open, adding, message, telling } = b;
 await b.ready;
-useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · Debussy`) });
+useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
 
 <template>
@@ -22,7 +22,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · Debuss
       </BaseMeta>
     </template>
     <template #actions>
-      <BoardNewCard v-model:open="open" v-model:form="newCard" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
+      <BoardNewCard v-model:open="open" v-model:form="newCard" :types="data.board.types" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
       <UButton :to="boardConfigPath(data.board.id)" icon="i-lucide-settings-2" color="neutral" variant="outline" label="Configurer" data-test="board-configure" />
     </template>
     <p v-if="data.board.description" class="board-description">{{ data.board.description }}</p>

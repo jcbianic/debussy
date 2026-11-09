@@ -37,3 +37,22 @@ test("a card on a board shows its orchestrator, or that it has none, and is told
   find("[data-test=card-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.tell, [[]]);
 });
+
+test("the kinds the Director may write are offered, and a line is written from the rail", async () => {
+  const kinds = [{ id: "answer", label: "Réponse", by: "director" }, { id: "phase", label: "Phase", by: "" }];
+  const lines: unknown[] = [];
+  const { find, set, emitted } = await mount(Rail, { detail: detail(null, "flux"), busy: false, failure: "", line: { kind: "", text: "" }, "onUpdate:line": (l: unknown) => lines.push(l) });
+  assert.equal(find("[data-test=card-line]"), null); // nothing it may write
+  await set({ detail: { ...detail(null, "flux"), writable: kinds } });
+  const select = find("[data-test=card-line-kind]") as HTMLSelectElement;
+  assert.deepEqual([...select.options].map((o) => o.textContent), ["Réponse", "Phase"]);
+  select.value = "phase";
+  select.dispatchEvent(new Event("change"));
+  assert.deepEqual(lines.at(-1), { kind: "phase", text: "" });
+  await set({ line: { kind: "phase", text: "Une seule page." } });
+  find("[data-test=card-line]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.write, [[]]);
+  await set({ detail: { ...detail(null, "flux"), writable: [kinds[0]!] } });
+  assert.equal(find("[data-test=card-line-kind]"), null); // one kind: no choice, its label on the button
+  assert.match(find(".card-line, [data-test=card-line]")!.closest("form")!.textContent!, /Écrire : Réponse/);
+});

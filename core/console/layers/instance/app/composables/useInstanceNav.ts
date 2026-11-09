@@ -4,10 +4,11 @@ import { displayName, instanceHint, instanceIconUrl, instanceTag } from "../util
 
 export function useInstanceNav(): ComputedRef<NavItem> {
   const { about, update } = useInstance();
+  const stamp = useInstanceIconStamp();
   return computed(() => {
     const behind = update.value?.behind.length ?? 0;
     const hint = instanceHint(about.value, update.value);
-    const image = instanceIconUrl(about.value?.instance) ?? undefined;
+    const image = instanceIconUrl(about.value?.instance, stamp.value) ?? undefined;
     return { id: "instance", to: "/instance", match: "/instance", label: displayName(about.value), icon: "i-lucide-box", image, hint, badge: behind || undefined, tag: instanceTag(about.value) };
   });
 }

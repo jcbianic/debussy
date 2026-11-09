@@ -110,6 +110,17 @@ id = "delivered"
 when = { decision = "validation" }
 [types.orchestrator]
 instructions = "Fais avancer la carte."
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
+[[types]]
+id = "fix"
+label = "Correction"
 """
 
 
@@ -142,3 +153,17 @@ def test_a_card_shows_its_artifacts_and_what_it_awaits_and_the_director_decides(
     assert c.post("/cards/1/state", json={"to": "delivered"}).json()["state"] == "delivered"
     assert c.post("/cards/1/orchestrator", json={"text": "Merci."}).json()["name"] == "card-1"
     assert c.post("/cards/1/orchestrator", json={"text": ""}).status_code == 422
+
+
+def test_a_card_of_a_type_and_the_director_writes_to_its_journal(world):
+    c = client(world)
+    world.define("auto", AUTO)
+    assert c.post("/cards", json={"title": "Un bug", "board": "auto", "type": "fix"}).json()["type"] == "fix"
+    assert c.post("/cards", json={"title": "T", "board": "auto", "type": "bug"}).status_code == 422
+    idea = c.post("/cards", json={"title": "Une idée", "board": "auto"}).json()
+    d = c.get(f"/cards/{idea['id']}").json()
+    assert d["type"]["id"] == "work" and [k["id"] for k in d["writable"]] == ["answer"]
+    written = c.post(f"/cards/{idea['id']}/journal", json={"kind": "answer", "text": "Une seule."}).json()
+    assert (written["entry"]["kind"], written["entry"]["label"], written["told"]) == ("answer", "Réponse", "queued")
+    assert c.post(f"/cards/{idea['id']}/journal", json={"kind": "question", "text": "x"}).status_code == 409
+    assert c.post(f"/cards/{idea['id']}/journal", json={"kind": "answer", "text": ""}).status_code == 422
