@@ -52,9 +52,12 @@ class Quotas:
         return self.read()
 
     def sample(self) -> QuotaSampled:
-        """The newest reading, kept when it is newer than the last kept; in the same slot of STEP seconds, it replaces that one."""
+        """The newest reading, kept when it is newer than the last kept; in the same slot of STEP seconds, it replaces that one. Most
+        passes find nothing newer: they read, and write nothing; the last kept is read again in the transaction that writes."""
         r = self.read().reading
-        if r is None:
+        with self._lock:
+            last = self._store.last()
+        if r is None or (last is not None and r.seen_at <= last):
             return QuotaSampled()
         with self._lock, self._store.transaction():
             last = self._store.last()
