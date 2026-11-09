@@ -1,11 +1,17 @@
 <script setup lang="ts">
-// Orchestrator: a session's detail. The conversation (the runs, what was said to them, their answers and their tools), the input to
-// write (even archived, a session wakes up), and the rail (the acts, the environment, the metrics, the result), in the page frame
-// (AppPage). It alone reads and acts; the components present. Under the conversation, the session's tree (as soon as it has
-// sub-sessions): the sequence of the messages and, beside it, the chosen link word for word (a bottom sheet on a narrow screen).
+// Orchestrator: a session's detail, in the page frame (AppPage), with its rail (the acts, the environment, the metrics, the result). Two
+// tabs, chosen in the header and kept in the URL: the conversation (the runs, what was said to them, their answers and their tools, and
+// the input to write: even archived, a session wakes up), and the session's tree (its root and every sub-session: the sequence of the
+// messages and, beside it, the chosen link word for word, a bottom sheet on a narrow screen). It alone reads and acts; the components
+// present.
+import type { SessionTab } from "../../utils/sessions";
+
 definePageMeta({ crumbs: [{ label: "Sessions", to: "/sessions" }, { param: "name" }] });
 const route = useRoute();
+const router = useRouter();
 const key = computed(() => String(route.params.name));
+const tab = computed(() => sessionTab(route.query));
+const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
 const { ready, data, trace, error, now, draft, failure, busy, live, chat, send, stop, archive, annotate } = useSession(key);
 // The tree's width, measured: the sequence's columns narrow to it, and under BESIDE_MIN the panel becomes a bottom sheet.
 const treeEl = ref<HTMLElement | null>(null);
@@ -22,10 +28,10 @@ const { ready: treeReady, tree, refresh: refreshTree, shown, layout, narrow, pai
 const { ready: limitsReady, limits } = useLimits();
 await Promise.all([ready, treeReady, limitsReady]);
 const retitle = async (title: string) => { if (await annotate(title)) await refreshTree(); };
+const tabs = computed(() => sessionTabs(tree.value?.sessions.length ?? 1));
 
 // The tree: the chosen pair (the first link first) and the message clicked; on a narrow screen the panel is a sheet opened by the click,
 // and closed by × or Escape.
-const treeOpen = ref(true);
 const pair = ref<number | null>(0);
 const item = ref<string | null>(null);
 const sheet = ref(false);
@@ -45,18 +51,20 @@ useHead({ title: computed(() => `${key.value} · Debussy`) });
       <SessionTitle :title="data.session.title" :busy="busy" :failure="failure" :max="limits?.session.title" @save="retitle" />
       <SessionMeta :session="data.session" />
     </template>
-    <template #actions><SessionStatus :status="data.session.status" /></template>
-    <SessionChat :chat="chat" :now="now">
+    <template #actions>
+      <BaseSegmented :model-value="tab" :options="tabs" label="Vue de la session" data-test="session-tab" @update:model-value="showTab" />
+      <SessionStatus :status="data.session.status" />
+    </template>
+    <SessionChat v-if="tab === 'chat'" :chat="chat" :now="now">
       <template #footer>
         <SessionComposer v-model="draft" :live="live" :busy="busy" :failure="failure" @submit="send" />
       </template>
     </SessionChat>
-    <BaseFold v-if="shown && layout" v-model:open="treeOpen" class="tree-fold" title="Arbre" icon="i-lucide-network" :count="`${tree?.sessions.length} sessions`">
-      <div ref="treeEl" class="tree" :data-narrow="narrow || undefined" :data-open="sheet || undefined" data-test="tree">
-        <SessionSequence :layout="layout" :pair="pair" :item="item" @select="select" />
-        <SessionLinkPanel v-if="panel" :view="panel" :item="item" @step="step" @close="sheet = false" />
-      </div>
-    </BaseFold>
+    <div v-else-if="shown && layout" ref="treeEl" class="tree" :data-narrow="narrow || undefined" :data-open="sheet || undefined" data-test="tree">
+      <SessionSequence :layout="layout" :pair="pair" :item="item" @select="select" />
+      <SessionLinkPanel v-if="panel" :view="panel" :item="item" @step="step" @close="sheet = false" />
+    </div>
+    <BaseEmpty v-else data-test="tree-empty">Pas encore de sous-session : l'arbre se dessine dès que cette session en lance une.</BaseEmpty>
     <template #rail>
       <SessionRail :detail="data" :trace="trace" :chat="chat" :now="now" :busy="busy" @stop="stop" @archive="archive" />
     </template>

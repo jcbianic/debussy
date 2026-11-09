@@ -224,7 +224,10 @@ Retenue après prototype (variante C) : une **ligne de vie par session**, le tem
   s'ouvre au clic sur une flèche et se ferme par Échap ou ×. Un clic sur une flèche choisit le lien (ou l'échange) et **met le message
   cliqué en évidence et en vue** dans le panneau ; les flèches des autres liens s'estompent. ◀ ▶ passe d'un lien à l'autre. Le panneau
   dit tout le lien, mot pour mot : chaque message (heure, `expéditeur · run n → destinataire · run m`, l'attente) et chaque résultat.
-- **Où** : une section « Arbre » dans `pages/sessions/[name].vue`, montrée dès que l'arbre a plus d'une session.
+- **Où** : un onglet « Arbre » de `pages/sessions/[name].vue`, à côté de « Conversation », choisi dans l'en-tête de la page et gardé
+  dans l'URL (`?view=tree`). Il est toujours offert ; il compte les sessions de l'arbre dès qu'il y a des sous-sessions, et le dit
+  quand il n'y en a pas encore. (D'abord une section sous la conversation : celle-ci prend toute la hauteur de l'écran, et la section
+  restait sous le pli, introuvable.)
 - **Rangement** (ADR 0014 D6) : `utils/sessionTree.ts`, le modèle et la géométrie purs (colonnes, rangées, `yAt`, flèches, les paires
   et leurs échanges), testés par `node --test` ; `composables/useSessionTree.ts`, la lecture relue tant qu'un run de l'arbre tourne ;
   les présentateurs `components/session/Sequence.vue` (le SVG, qui émet `select`) et `components/session/LinkPanel.vue` ; les
