@@ -9,8 +9,14 @@ words; the code, the commands and the console speak them.
 
 **Director**:
 The person who directs Debussy: they own the intent and take every decision. Debussy takes as the Director whoever acts outside
-any session (the console, a terminal), as declared, never proven (ADR 0018).
+any session (the console, a terminal), as declared, never proven (ADR 0018); the gateway asks them the Director's key (ADR 0023).
 _Avoid_: User, operator, admin
+
+**Director's key**:
+The secret the gateway asks of whoever reaches it, kept in the instance's runtime: the Director's browser presents it in a cookie,
+given once by the link `debussy start` prints. It makes speaking to the gateway as the Director harder for a session, never
+impossible: a session runs as the Director's user and can read it (ADR 0023). French: *clé du Directeur*.
+_Avoid_: Password, token, login, authentication (it proves nothing)
 
 **Core**:
 What every instance runs, whatever its context: the domain and the edges that serve it.

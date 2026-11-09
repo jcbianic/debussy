@@ -1,19 +1,19 @@
 // The gateway's relay for the account: a function per route, no rule. The shapes are in utils/account.ts.
 import type { Account, AccountLogin, AccountMethod, AccountQuota, AccountQuotaHistory, AccountQuotaPeriod } from "../utils/account";
 
-export const useAccountApi = () => ({
+export const useAccountApi = (gateway = useRequestFetch()) => ({   // during SSR, the browser's cookie goes along (ADR 0023)
   /** Claude Code is asked (a process, about a second): read when the page opens and after an act, never on a tick. */
-  show: () => $fetch<Account>("/api/account"),
+  show: () => gateway<Account>("/api/account"),
   /** `claude auth login` started in the gateway: the address where to sign in; it then waits for the code. */
-  login: (method: AccountMethod) => $fetch<AccountLogin>("/api/account/login", { method: "POST", body: { method } }),
+  login: (method: AccountMethod) => gateway<AccountLogin>("/api/account/login", { method: "POST", body: { method } }),
   /** The code the sign-in page gave (empty: the browser of this machine finished the sign-in): the account, logged in. */
-  code: (code: string) => $fetch<Account>("/api/account/login/code", { method: "POST", body: { code } }),
-  logout: () => $fetch<Account>("/api/account/logout", { method: "POST" }),
+  code: (code: string) => gateway<Account>("/api/account/login/code", { method: "POST", body: { code } }),
+  logout: () => gateway<Account>("/api/account/logout", { method: "POST" }),
   /** The quota as Debussy last read it: the ledger and a small file, cheap. */
-  quota: () => $fetch<AccountQuota>("/api/account/quota"),
+  quota: () => gateway<AccountQuota>("/api/account/quota"),
   /** A person looks: a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds), at most once per 30 min;
    * `force`: now. */
-  probe: (force = false) => $fetch<AccountQuota>("/api/account/quota/probe", { method: "POST", body: { force } }),
+  probe: (force = false) => gateway<AccountQuota>("/api/account/quota/probe", { method: "POST", body: { force } }),
   /** The quota over the period, as the engine's pass kept it: the ledger, cheap. */
-  history: (period: AccountQuotaPeriod) => $fetch<AccountQuotaHistory>("/api/account/quota/history", { query: { period } }),
+  history: (period: AccountQuotaPeriod) => gateway<AccountQuotaHistory>("/api/account/quota/history", { query: { period } }),
 });

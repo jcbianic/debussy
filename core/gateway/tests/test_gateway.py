@@ -9,7 +9,7 @@ from debussy.kernel.instance import Instance, debussy_version
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.session import SessionLimits, Start, Tell
-from debussy_gateway import openapi
+from debussy_gateway import director, openapi
 from debussy_gateway.app import create_app
 
 
@@ -178,16 +178,59 @@ def test_a_failing_pass_is_logged_and_the_next_one_runs(world, caplog):
     assert len(calls) >= 2 and "the engine's pass failed" in caplog.text
 
 
-def test_main_serves_on_the_gateway_port(monkeypatch):
+def test_main_serves_on_the_gateway_port_and_asks_the_director_s_key(monkeypatch, tmp_path):
     import uvicorn
 
     from debussy_gateway import app
 
     seen: dict[str, object] = {}
-    monkeypatch.setattr(uvicorn, "run", lambda a, host, port: seen.update(host=host, port=port))
+    monkeypatch.setattr(uvicorn, "run", lambda a, host, port: seen.update(app=a, host=host, port=port))
     monkeypatch.setenv("DEBUSSY_GATEWAY_PORT", "4123")
+    monkeypatch.setenv("DEBUSSY_RUNTIME", str(tmp_path))
     app.main()
-    assert seen == {"host": "127.0.0.1", "port": 4123}
+    assert (seen["host"], seen["port"]) == ("127.0.0.1", 4123)
+    c = TestClient(seen["app"])  # type: ignore[arg-type]
+    assert c.get("/limits").status_code == 401
+    key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).director_key()  # the one it read, made at its first need
+    assert c.post("/director", json={"key": key}).status_code == 204 and c.get("/limits").status_code == 200
+
+
+def door(world, key="la-clé"):
+    return TestClient(create_app(world.debussy, key=key, sweep_every=0))
+
+
+def test_without_the_director_s_key_every_route_but_health_and_director_answers_401(world):
+    c = door(world)
+    for method, path in (("get", "/sessions"), ("post", "/sessions"), ("get", "/instance"), ("get", "/nowhere"), ("get", "/docs")):
+        r = c.request(method, path, json={"name": "a", "text": "x"})
+        assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED", path
+    assert c.get("/health").json() == {"ok": True}
+    assert c.get("/director").json() == {"director": False}
+    assert c.get("/sessions", headers={"cookie": f"{director.cookie('la-clé')}=une-autre"}).status_code == 401
+
+
+def test_the_key_given_sets_the_cookie_that_opens_every_route(world):
+    c = door(world)
+    wrong = c.post("/director", json={"key": "une autre"})
+    assert wrong.status_code == 401 and wrong.json()["code"] == "WRONG_KEY" and not wrong.cookies
+    r = c.post("/director", json={"key": "la-clé"})
+    assert r.status_code == 204
+    set_cookie = r.headers["set-cookie"]
+    assert set_cookie.startswith(director.cookie("la-clé") + "=") and "HttpOnly" in set_cookie and "samesite=lax" in set_cookie.lower()
+    assert "Max-Age=34560000" in set_cookie  # kept: the Director gives the key once per browser
+    assert c.get("/director").json() == {"director": True}  # the client keeps the cookie, as a browser does
+    assert c.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).status_code == 201
+
+
+def test_two_instances_keep_their_cookies_apart():
+    assert director.cookie("une") != director.cookie("autre") and director.cookie("une").startswith("debussy-")
+
+
+def test_without_a_key_asked_everyone_is_the_director(world):
+    c = client(world)
+    assert c.get("/director").json() == {"director": True}
+    r = c.post("/director", json={"key": "n'importe"})
+    assert r.status_code == 204 and "set-cookie" not in r.headers
 
 
 def test_the_detail_is_light_and_the_trace_is_its_own_route(world):

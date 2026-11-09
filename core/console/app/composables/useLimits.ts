@@ -4,7 +4,8 @@
 import type { Schemas } from "~/utils/gateway.gen";
 
 export function useLimits() {
-  const asyncData = useAsyncData("limits", () => $fetch<Schemas["Limits"]>("/api/limits"));
+  const gateway = useRequestFetch();   // during SSR, the browser's cookie goes along (ADR 0023)
+  const asyncData = useAsyncData("limits", () => gateway<Schemas["Limits"]>("/api/limits"));
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
   return { ready, limits: asyncData.data };

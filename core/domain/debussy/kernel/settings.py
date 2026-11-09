@@ -9,11 +9,14 @@ DEBUSSY_RUNTIME   the instance's state: the ledger (debussy.sqlite), the logs. D
                   agent working there reaches it by accident (ADR 0015), `$XDG_STATE_HOME/debussy/<id>` (`~/.local/state/debussy/<id>`);
                   without an instance, <home>/runtime, and installed without one, nothing: NOT_FOUND
 <runtime>/PAUSE   while this file exists, nothing new starts (a hard gate)
+<runtime>/director.key  the Director's key, which the gateway asks of whoever reaches it (ADR 0023): made at first need, readable by
+                  its user alone; the Director may write their own, and deleting it makes a new one (every browser presents it again)
 """
 
 from __future__ import annotations
 
 import os
+import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -64,6 +67,18 @@ class Settings:
 
     def paused(self) -> bool:
         return (self.runtime / "PAUSE").exists()
+
+    def director_key(self) -> str:
+        """The Director's key (ADR 0023): read from the runtime, or made there if it is missing or empty (an empty key opens nothing).
+        It makes it harder for a session to speak to the gateway as the Director, never impossible: a session runs as the same user."""
+        path = self.runtime / "director.key"
+        if path.is_file() and (key := path.read_text().strip()):
+            return key
+        self.runtime.mkdir(parents=True, exist_ok=True)
+        key = secrets.token_urlsafe(32)
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            f.write(key + "\n")
+        return key
 
 
 def default_runtime(home: Path | None, inst: Instance | None, env: Mapping[str, str], here: Path) -> Path:

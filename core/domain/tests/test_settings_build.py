@@ -40,6 +40,18 @@ def test_pause_is_a_file_in_the_state(tmp_path):
     assert s.paused()
 
 
+def test_the_director_s_key_is_made_once_in_the_state_readable_by_its_user_alone(tmp_path):
+    s = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "state")})
+    key = s.director_key()
+    assert len(key) >= 40 and s.director_key() == key  # made at first need, then read
+    path = tmp_path / "state" / "director.key"
+    assert path.read_text().strip() == key and path.stat().st_mode & 0o777 == 0o600
+    path.write_text("ma clé à moi\n")  # the Director may choose it
+    assert s.director_key() == "ma clé à moi"
+    path.write_text("  \n")  # an empty key opens nothing: a new one is made
+    assert s.director_key().strip() and s.director_key() != "ma clé à moi"
+
+
 def test_installed_without_a_checkout_debussy_has_no_home_and_needs_an_instance(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "checkout", lambda start=None: None)
     (tmp_path / "acme").mkdir()

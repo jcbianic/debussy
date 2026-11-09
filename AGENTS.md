@@ -9,7 +9,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 `core/` is ranged by what you look for (ADR 0014): a **domain** made of **bricks** (see `docs/GLOSSARY.md`; **Session**, **Board** and
 **Card**) and three **edges** that serve it: the CLI, the gateway, the console.
 
-    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py (`Caller`, and how any party is shown: `key`, `shown`), errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), text.py (a title: one line, 120 at most), views.py (`View`, the base of every brick's views, read from any object by attribute: no mapper)
+    core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py (`Caller`, and how any party is shown: `key`, `shown`), errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE and the Director's key in it, env), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), text.py (a title: one line, 120 at most), views.py (`View`, the base of every brick's views, read from any object by attribute: no mapper)
     core/domain/debussy/session/        the Session brick: model.py, gates.py, tree.py, trace.py (pure) · store.py, runner.py + _supervise.py, workspace.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
     core/domain/debussy/board/          the Board brick, above Session: model.py (pure: the grammar of `boards/<id>.toml`, the entry rules) · store.py · files.py · service.py (`Boards`) · views.py · __init__.py (`wire(ledger, settings, sessions)`)
     core/domain/debussy/card/           the Card brick, above Board and Session (a card asks its board which state it may enter): model.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions, boards)`)
@@ -19,8 +19,8 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
     core/domain/debussy/account/        the Account brick, above Session (ADR 0020): the Claude Code account the sessions run under, and its quota's history: model.py (pure: the account, a login under way, the quota, when to probe it, its history's buckets) · claude.py (`claude auth status|login|logout`, the probe) · quota.py (the readings: the runs', the probe's in `<runtime>/quota.json`; those the pass keeps) · store.py · service.py (`Accounts`) · __init__.py (`wire(ledger, settings, sessions)`)
     core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks and `instance`), `init_ledger`
     core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, board.py, card.py, host.py, instance.py, account.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
-    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py, host.py, account.py (a router each), instance.py, limits.py (the input limits the console reads once), app.py (errors → HTTP, the pass), openapi.py (its contract)
-    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), the page Observabilité (a tab per layer page that declares `observability` in its meta: utils/observability.ts), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
+    core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py, host.py, account.py (a router each), instance.py, limits.py (the input limits the console reads once), director.py (the Director's key: the door before every route, ADR 0023), app.py (errors → HTTP, the pass), openapi.py (its contract)
+    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), the door (pages/login.vue, middleware/director.global.ts: the Director's key, ADR 0023), the page Observabilité (a tab per layer page that declares `observability` in its meta: utils/observability.ts), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
     core/console/layers/board/          the Board brick's Nuxt layer, the same shape (components/board/); a board's cards through the gateway's /cards
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
@@ -94,7 +94,9 @@ is at the bottom, with Host beside it (each names no other); Board and Account a
 - **A session's sender and requester are derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`)
   it is that session. Its owner is fixed at creation (by default the calling session, or the Director). A message to a running session
   is queued and read by its next run; an archived session is still woken by a message. Identity is declared, never proven (ADR 0018):
-  a right on the caller guards against a mistake, not a hostile session; never present one as a security boundary.
+  a right on the caller guards against a mistake, not a hostile session; never present one as a security boundary. The gateway answers
+  whoever presents the Director's key (ADR 0023), an obstacle for a session that reads it, not a proof; the console's reads carry its
+  cookie, during SSR too (`useRequestFetch` in a layer's `use*Api`, never `$fetch`).
 - **A commit a person can read.** A subject line of at most 72 characters says what changed; after a blank line, a short body says
   why, when the subject does not.
 - **A pull request a person can review.** One concern per pull request, under about 800 changed lines (lockfiles and generated files
@@ -121,7 +123,7 @@ debussy instance init --dev`, then `uv sync && uv run debussy start` there, and 
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the Director's key), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 

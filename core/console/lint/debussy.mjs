@@ -16,7 +16,7 @@ export const BRICKS = readdirSync(resolve(ROOT, "layers"), { withFileTypes: true
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 /** The calls that have an effect: read the gateway, read again, act, navigate. */
-export const EFFECTS = ["$fetch", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useNuxtData", "refreshNuxtData", "clearNuxtData",
+export const EFFECTS = ["$fetch", "useRequestFetch", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useNuxtData", "refreshNuxtData", "clearNuxtData",
   "navigateTo", "useRouter", "usePolling", "useAct"];
 const BRICK_CALL = `CallExpression[callee.name=/^use(${BRICKS.map(Cap).join("|")})/]`;
 const EFFECT_CALL = `CallExpression[callee.name=/^(${EFFECTS.map((e) => e.replace("$", "\\$")).join("|")})$/]`;
