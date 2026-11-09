@@ -5,7 +5,8 @@
   --font-display: var(--sk-font-display);
 }
 
-html, body { background: var(--sk-ground); color: var(--sk-ink); font-family: var(--sk-font-ui); }
+/* The ground: its colour, under what the skin lays on it (--sk-backdrop: a glow, a grid, a grain), still while the page scrolls. */
+html, body { background: var(--sk-backdrop); background-attachment: fixed; color: var(--sk-ink); font-family: var(--sk-font-ui); }
 body { font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antialiased; }
 
 ::selection { background: color-mix(in oklab, var(--sk-accent) 28%, transparent); }

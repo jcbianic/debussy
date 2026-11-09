@@ -22,7 +22,7 @@
 .sess-tree__fold { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); cursor: pointer; }
 .sess-tree__fold:hover { background: var(--sk-sunk); color: var(--sk-ink); }
 .sess-tree__leaf { width: 22px; }
-.sess-tree__count { margin-left: 4px; padding: 0 6px; border-radius: 99px; background: var(--sk-sunk); font: 500 11px/18px var(--sk-font-mono); color: var(--sk-ink2); }
+.sess-tree__count { margin-left: 4px; padding: 0 6px; border-radius: var(--sk-round); background: var(--sk-sunk); font: 500 11px/18px var(--sk-font-mono); color: var(--sk-ink2); }
 .table tr[data-depth] .sess-link { font-weight: 500; }
 .table tr[data-depth="1"] td:first-child { padding-left: 28px; }
 .table tr[data-depth="1"] .sess-tree { margin-left: 18px; }
@@ -44,7 +44,7 @@
 
 /* SessionPeek: the preview of a session chosen in the list. */
 .sess-peek { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
-.sess-peek__label { font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); }
+.sess-peek__label { font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); }
 .sess-peek__name { margin: 0; font: 600 18px/1.2 var(--sk-font-display); overflow-wrap: anywhere; }
 .sess-peek__status { display: flex; align-items: center; gap: 10px; margin: 0; }
 .sess-peek__actions { padding-top: 12px; border-top: 1px solid var(--sk-line); }
@@ -87,16 +87,16 @@
 
 /* SessionRunNav: the strip of runs (up to six), or the compact bar (previous, current run and its list, a timeline with a tick per run). */
 .runnav { position: relative; margin-bottom: 10px; }
-.runnav__strip { display: flex; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; background: var(--sk-raised); }
+.runnav__strip { display: flex; margin: 0; padding: 0; list-style: none; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; background: var(--sk-raised); box-shadow: var(--sk-elevation); }
 .runnav__strip li { flex: 1; min-width: 0; }
-.runnav__strip li + li { border-left: 1px solid var(--sk-line2); }
+.runnav__strip li + li { border-left: var(--sk-stroke) solid var(--sk-line2); }
 .runnav__strip button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 7px 6px; border: 0; background: none; color: var(--sk-ink2); font: inherit; cursor: pointer; }
 .runnav__strip button:hover { background: var(--sk-surface); }
 .runnav__strip b { font-size: 13px; color: var(--sk-ink); }
 .runnav__strip small { font-size: 11px; white-space: nowrap; }
-.runnav__strip button[aria-current] { background: var(--sk-accent); color: var(--sk-on-accent); }
+.runnav__strip button[aria-current] { background: var(--sk-accent-fill); color: var(--sk-on-accent); }
 .runnav__strip button[aria-current] b { color: inherit; }
-.runnav__bar { display: flex; align-items: center; gap: 6px; padding: 4px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.runnav__bar { display: flex; align-items: center; gap: 6px; padding: 4px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); }
 .runnav__step { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); cursor: pointer; }
 .runnav__step:hover:not(:disabled) { background: var(--sk-sunk); color: var(--sk-ink); }
 .runnav__step:disabled { opacity: .35; cursor: default; }
@@ -178,7 +178,7 @@
 [data-hue="6"] { --sk-role: var(--sk-role-6); }
 [data-hue="7"] { --sk-role: var(--sk-role-7); }
 
-.seq { overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.seq { overflow-x: auto; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .seq__svg { display: block; font: 11.5px var(--sk-font-ui); }
 .seq__life { stroke: var(--sk-line2); stroke-dasharray: 2 4; }
 .seq__head-box { fill: var(--sk-surface); stroke: var(--sk-role); }
@@ -204,7 +204,7 @@
    (`.tree[data-narrow]`, the page measures the tree, see BESIDE_MIN) a sheet fixed at the bottom, opened by a click on an
    arrow (`.tree[data-open]`) and closed by ×. */
 .tree { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
-.linkpanel { position: sticky; top: 64px; display: flex; flex-direction: column; max-height: calc(100dvh - 80px); border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.linkpanel { position: sticky; top: 64px; display: flex; flex-direction: column; max-height: calc(100dvh - 80px); border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .linkpanel__head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
 .linkpanel__title { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; color: var(--sk-ink2); }
 .linkpanel__title b { color: var(--sk-ink); font-size: 14px; overflow-wrap: anywhere; }
@@ -220,7 +220,7 @@
 .linkpanel__body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 
 .tree[data-narrow] { display: block; }
-.tree[data-narrow] .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-radius) var(--sk-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
+.tree[data-narrow] .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-panel-radius) var(--sk-panel-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
 .tree[data-narrow][data-open] .linkpanel { display: flex; }
 .tree[data-narrow] .linkpanel__close { display: block; }
 
