@@ -63,6 +63,27 @@ class RunView(View):
     stop_reason: str = ""
 
 
+class RateWindowView(View):
+    """A window of the account's rate limit, as a run read it: its kind (five_hour, seven_day…), the share used (0 to 1), when it starts
+    again, and Claude Code's word on it (allowed, allowed_warning, rejected)."""
+
+    kind: str
+    used: float
+    resets_at: str
+    status: str
+
+
+class RateLimits(View):
+    """What the last run that read them saw of the account's rate limits, and when: Session keeps this fact of its runs, never acts on
+    it."""
+
+    seen_at: str
+    session: str  # the session of the run that saw them (its id), and its name
+    session_name: str
+    run: str
+    windows: list[RateWindowView]
+
+
 class MessageView(View):
     id: int | None
     at: str

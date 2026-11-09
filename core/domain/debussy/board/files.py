@@ -1,13 +1,15 @@
 """files: where the boards' definitions are written, one TOML file each, `<folder>/<id>.toml`. The folder is the instance's
 `boards/` (its repository versions them, the Director edits them; `debussy.board.wire`).
 
-    files.read("self")          # its text, or None when there is no file
+    files.read("self")          # its text, or None when there is no file (INVALID when it is no UTF-8 text)
     files.write("self", text)   # the folder made if needed
     files.ids()                 # the boards that have a file, by name"""
 
 from __future__ import annotations
 
 from pathlib import Path
+
+from debussy.kernel.errors import invalid
 
 FOLDER = "boards"  # in the instance's repository
 SUFFIX = ".toml"
@@ -25,6 +27,8 @@ class BoardFiles:
             return self.path(id).read_text(encoding="utf-8")
         except FileNotFoundError:
             return None
+        except UnicodeDecodeError as e:
+            raise invalid("ENCODING", f"ce fichier n'est pas du texte UTF-8 (octet {e.start}) : un board s'écrit en TOML, en UTF-8") from e
 
     def write(self, id: str, text: str) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)

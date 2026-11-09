@@ -69,6 +69,13 @@ The repository an instance moves forward (`owner/name`, `product` in its `debuss
 One per instance. It is not the instance's own repository, which holds its definition and configuration.
 _Avoid_: Target, project, codebase
 
+**Account**:
+The Claude Code account Debussy's sessions run under: the one the `claude` of the host is logged in to, one per host. Claude Code
+keeps it; Debussy keeps nothing of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
+rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately) and asks Claude Code to log in or
+out, the Director's act alone. Not a brick: it has no table (ADR 0020).
+_Avoid_: User, login, profile
+
 **Data**:
 What a running Debussy keeps on its host to go on and to remember: the ledger, the files of its runs. It is never versioned. If it
 is lost, Debussy starts again with a gap in its memory.
@@ -178,6 +185,24 @@ _Avoid_: Freeze, maintenance mode
 **Capacity**:
 The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
 _Avoid_: Pool, saturation, slots
+
+### Host
+
+**Host**:
+The machine a running Debussy runs on, as its brick holds it: its **measures** read now, and their history, a **reading** every
+5 minutes kept 31 days (a hole where Debussy was stopped, never a zero). It names no brick: the runs going on it are Session's
+(its capacity) (ADR 0020).
+_Avoid_: Server, node, machine (in code)
+
+**Reading**:
+What the host says at one instant: its load and cores, its CPU pressure, its memory, its swap, the disk of the instance's state.
+A number that cannot be read is missing, never a zero.
+_Avoid_: Metric, snapshot
+
+**Measure**:
+One of the host's four vital signs (CPU, memory, swap, disk) as a share used, higher is worse, judged ok, warn or bad against its
+limits. The host's level is its worst measure's.
+_Avoid_: Gauge (what draws it), health
 
 ### Cards
 

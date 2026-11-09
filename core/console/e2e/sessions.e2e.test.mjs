@@ -1,4 +1,4 @@
-// End to end, the Session, Card and Board bricks: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
+// End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
 // `claude` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -93,8 +93,8 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions, the cards, then the instance; a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Cartes", "Démo"]);
+  // the sessions, the cards, Observabilité, then the instance; a board defined has its own entry too, once the engine's pass has registered it
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Cartes", "Observabilité", "Démo"]);
   assert.equal(await page.locator("[data-test=brand-tag]").count(), 0);   // « Démo » is no dev instance: nothing on the brand
   assert.match(page.url(), /\/sessions$/);   // the home page leads to the first brick
   assert.equal(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), "Sessions");
@@ -893,6 +893,27 @@ test("the instance's sessions, one per subject, start from its page and are held
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*instance/);
 });
 
+test("the header's card opens the machine's measures, and leads to its page", async () => {
+  await page.click("[data-test=host-card]");
+  await page.locator("[data-test=host-pop-cpu] .host-pop__bar").waitFor();
+  await page.click("[data-test=host-pop-link]");
+  await page.waitForURL(/\/observability\/host$/);
+  await page.locator("[data-test=host-pop]").waitFor({ state: "detached" });   // the popover closes once it led there
+});
+
+test("Observabilité opens on its tab Machine: the measures now and their history, which the pass began", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.click("#rail nav a:has-text('Observabilité')");
+  await page.waitForURL(/\/observability\/host$/);   // the page leads to its first tab
+  assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
+  await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
+  assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
+  await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
+  assert.match(await page.locator("[data-test=host-history-status]").innerText(), /toutes les 5 min/);
+  await page.getByRole("button", { name: "7 j" }).click();
+  await page.locator("[data-test=host-history-status]", { hasText: "toutes les 30 min" }).waitFor();
+});
+
 test("a definition changed is announced with its fields, and the restart from the page applies it and is followed", async () => {
   await page.goto(`${BASE}/instance`);
   writeFileSync(join(aside, "demo", "logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="teal"/></svg>');
@@ -916,6 +937,25 @@ test("a definition changed is announced with its fields, and the restart from th
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
+});
+
+test("the account, reached from the sidebar's foot, is shown, logged out, and logged in again with the code its page gives", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.click("[data-test=account-link]");   // not an entry of the navigation: a link at the foot, beside the appearance
+  await page.waitForURL(/\/account$/);
+  assert.match(await page.locator("[data-test=account-verdict]").innerText(), /Connecté : jean@example\.org/);
+  assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Max/);
+  // No logout while a session runs (its next turn would fail): wait for the sessions the tests above started to end.
+  for (let i = 0; i < 150 && (await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));
+  await page.click("[data-test=account-logout]");
+  await page.click("[data-test=account-logout-confirm]");
+  await page.locator("[data-test=account-verdict]", { hasText: "Non connecté" }).waitFor();
+  await page.click("[data-test=account-login-start]");
+  assert.equal(await page.locator("[data-test=account-login-url]").getAttribute("href"), "https://claude.example/oauth/authorize?e2e=1");
+  await page.locator("[data-test=account-login-code]").fill("le-code");
+  await page.click("[data-test=account-login-send]");
+  await page.locator("[data-test=account-verdict]", { hasText: "marie@example.org" }).waitFor();
+  assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

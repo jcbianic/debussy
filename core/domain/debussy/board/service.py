@@ -186,7 +186,7 @@ class Boards:
         adopted: builtins.list[str] = []
         if self._files is None:
             return Synced()
-        found = [(id, self._files.read(id)) for id in self._files.ids() if d.ID.fullmatch(id)]
+        found = [(id, self._readable(id)) for id in self._files.ids() if d.ID.fullmatch(id)]
         with self._lock, self._store.transaction():
             for id, text in found:
                 b = self._store.board(id)
@@ -232,7 +232,11 @@ class Boards:
             b = self._need(key)
         if self._files is None:
             return FileView(path="", status="missing")
-        path, text = str(self._files.path(b.id)), self._files.read(b.id)
+        path = str(self._files.path(b.id))
+        try:
+            text = self._files.read(b.id)
+        except DomainError as e:
+            return FileView(path=path, status="invalid", problem=e.why)
         if text is None:
             return FileView(path=path, status="missing")
         if text == b.definition:
@@ -318,6 +322,14 @@ class Boards:
         """The board's master: its session in the role `board-master`, the one not archived first."""
         masters = sorted((s for s in owned if s.role == d.MASTER_ROLE), key=lambda s: s.archived)
         return masters[0] if masters else None
+
+    def _readable(self, id: str) -> str | None:
+        """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
+        assert self._files is not None
+        try:
+            return self._files.read(id)
+        except DomainError:
+            return None
 
     def _clone_path(self, id: str) -> Path | None:
         """Where the board's clone is: the path designated, or Debussy's in the instance's runtime (None without one)."""

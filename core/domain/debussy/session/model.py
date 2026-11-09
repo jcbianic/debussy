@@ -9,6 +9,7 @@ batch per run. Its `status` is the roll-up of its runs (`held` while it has none
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -80,10 +81,28 @@ class Run:
     exit_code: int | None = None
     transcript: str | None = None
     stop_reason: str = ""
+    rate_limits: str = ""  # the account's rate-limit windows Claude Code last reported in this run, as JSON (`RateWindow`s); "" none
+    rate_limits_at: str | None = None  # when they were read
 
     @property
     def live(self) -> bool:
         return self.status in LIVE
+
+
+@dataclass(frozen=True)
+class RateWindow:
+    """A window of the account's rate limit, as Claude Code reports it in a run's stream (`rate_limit_event`): a fact a run saw,
+    which Session keeps and never acts on."""
+
+    kind: str  # five_hour, seven_day, seven_day_opus…
+    used: float  # the share of the window used, 0 to 1
+    resets_at: str  # when the window starts again (ISO, UTC); "" when Claude Code does not say
+    status: str  # allowed, allowed_warning, rejected
+
+
+def rate_limits_json(windows: Sequence[RateWindow]) -> str:
+    """How a run keeps the windows it read: JSON, "" for none."""
+    return json.dumps([w.__dict__ for w in windows], separators=(",", ":")) if windows else ""
 
 
 @dataclass(frozen=True)

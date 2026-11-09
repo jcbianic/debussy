@@ -5,7 +5,9 @@
     /sessions/…     the Session brick (session.py)
     /boards/…       the Board brick (board.py)
     /cards/…        the Card brick (card.py)
+    /host…          the Host brick: the machine now, and its history (host.py)
     GET  /limits    the most a person may type where the console asks it, each brick's (limits.py)
+    /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
 The director is the caller of every route. A refusal (`kernel.errors.DomainError`) becomes HTTP in one place, `STATUS`:
 not found 404, invalid 422, refused 409, with `detail` = "CODE: why". A background pass (`Debussy.sweep`, every `sweep_every`
@@ -25,7 +27,7 @@ from fastapi.responses import JSONResponse
 
 from debussy.build import Debussy, build
 from debussy.kernel.errors import DomainError, Kind
-from debussy_gateway import board, card, instance, limits, session
+from debussy_gateway import account, board, card, host, instance, limits, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
@@ -33,8 +35,10 @@ ROUTERS = (
     session.router,
     board.router,
     card.router,
+    host.router,
     limits.router,
-)  # one per brick, the instance's and the limits': a function of `() -> Debussy` that returns an APIRouter
+    account.router,
+)  # one per brick, the instance's, the limits' and the account's: a function of `() -> Debussy` that returns an APIRouter
 
 
 def create_app(debussy: Debussy | None = None, *, sweep_every: float = 2.0, update_every: float = 6 * 3600) -> FastAPI:

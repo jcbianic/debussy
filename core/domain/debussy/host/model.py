@@ -1,0 +1,138 @@
+"""model: the Host brick's rules, pure. A **reading** is what the machine says at one instant; a **measure** is one of its four
+vital signs as a share used (0 to 100, higher is worse) judged against its limits (`LIMITS`), ok, warn or bad; the host's level is
+its worst measure's. Its **history** is its samples, gathered in buckets whose width the period sets, each bucket the mean of its
+samples, a bucket after a silence marked as such: a missing sample is a hole, never a zero.
+
+    measures(reading)                         the four measures that could be read, each with its level
+    worst(measures)                           the host's level
+    history(readings, period, now)            the points of a period: (24h, 7d, 30d), a bucket each STEP, 30 min, 1 h"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+from debussy.kernel.errors import invalid
+
+type MeasureKey = Literal["cpu", "mem", "swap", "disk"]
+type Level = Literal["ok", "warn", "bad"]
+type Period = Literal["24h", "7d", "30d"]
+
+LEVELS: tuple[Level, ...] = ("ok", "warn", "bad")
+PERIODS: tuple[Period, ...] = ("24h", "7d", "30d")
+STEP = 300  # seconds: the pass records one sample in each slot of STEP seconds
+KEEP = timedelta(days=31)  # a sample older is dropped
+SPAN: dict[Period, timedelta] = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
+BUCKET: dict[Period, int] = {"24h": STEP, "7d": 1800, "30d": 3600}  # seconds a point of the period gathers
+
+# (warn, bad), in % used; None: no such level. The former engine's, to recalibrate once a week of samples is read.
+LIMITS: dict[MeasureKey, tuple[float, float | None]] = {
+    "cpu": (50, 80),  # the higher of the load per core and the CPU pressure (the share of time some task waits for a CPU)
+    "mem": (85, 95),  # RAM not available
+    "swap": (80, None),
+    "disk": (90, 95),  # the disk of the instance's state, as `df` counts it: of what a user may fill
+}
+
+
+@dataclass(frozen=True)
+class Reading:
+    """The machine at `at`: each number None when it could not be read. Bytes for memory and disk; `cpu_wait` in %."""
+
+    at: str
+    cores: int
+    load: float | None = None  # the 1-minute load average
+    cpu_wait: float | None = None  # avg60 of the CPU pressure's `some` line (Linux)
+    mem_total: int | None = None
+    mem_available: int | None = None
+    swap_total: int | None = None  # None: no swap
+    swap_used: int | None = None
+    disk_used: int | None = None
+    disk_free: int | None = None  # what a user may still write
+
+
+@dataclass(frozen=True)
+class Measure:
+    key: MeasureKey
+    pct: float
+    level: Level
+
+
+def level(key: MeasureKey, pct: float) -> Level:
+    warn, bad = LIMITS[key]
+    return "bad" if bad is not None and pct >= bad else "warn" if pct >= warn else "ok"
+
+
+def shares(r: Reading) -> dict[MeasureKey, float]:
+    """Each measure's share used that the reading allows, in %, to the tenth."""
+    out: dict[MeasureKey, float] = {}
+    cpu = [x for x in (100 * r.load / r.cores if r.load is not None and r.cores else None, r.cpu_wait) if x is not None]
+    if cpu:
+        out["cpu"] = max(cpu)
+    if r.mem_total and r.mem_available is not None:
+        out["mem"] = 100 * (r.mem_total - r.mem_available) / r.mem_total
+    if r.swap_total and r.swap_used is not None:
+        out["swap"] = 100 * r.swap_used / r.swap_total
+    if r.disk_used is not None and r.disk_free is not None and r.disk_used + r.disk_free:
+        out["disk"] = 100 * r.disk_used / (r.disk_used + r.disk_free)
+    return {k: round(v, 1) for k, v in out.items()}
+
+
+def measures(r: Reading) -> list[Measure]:
+    return [Measure(k, pct, level(k, pct)) for k, pct in shares(r).items()]
+
+
+def worst(ms: Iterable[Measure]) -> Level:
+    return max((m.level for m in ms), key=LEVELS.index, default="ok")
+
+
+def checked_period(period: str) -> Period:
+    for p in PERIODS:
+        if p == period:
+            return p
+    raise invalid("PERIOD", f"période inconnue : {period} (attendu : {', '.join(PERIODS)})")
+
+
+def instant(at: str) -> datetime:
+    return datetime.fromisoformat(at).astimezone(UTC)
+
+
+def slot(at: str) -> int:
+    """The slot of STEP seconds `at` falls in: the pass records a sample in a slot that has none."""
+    return int(instant(at).timestamp()) // STEP
+
+
+def stamp(t: datetime) -> str:
+    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@dataclass(frozen=True)
+class Point:
+    """One bucket of a period: its start, the mean share of each measure over its samples (None: none could be read), and `gap`
+    when no sample fell in the bucket before it (a line drawn through it would invent what was not read)."""
+
+    at: str
+    cpu: float | None
+    mem: float | None
+    swap: float | None
+    disk: float | None
+    gap: bool = False
+
+
+def history(readings: Sequence[Reading], period: Period, now: datetime) -> list[Point]:
+    """The readings of the period before `now`, in buckets of BUCKET[period] seconds, oldest first."""
+    width, since = BUCKET[period], now - SPAN[period]
+    buckets: dict[int, list[dict[MeasureKey, float]]] = {}
+    for r in readings:
+        t = instant(r.at)
+        if since <= t <= now:
+            buckets.setdefault(int(t.timestamp()) // width, []).append(shares(r))
+    points, previous = [], None
+    for b in sorted(buckets):
+        rows = buckets[b]
+        mean = {k: round(sum(xs) / len(xs), 1) if (xs := [x[k] for x in rows if k in x]) else None for k in LIMITS}
+        start = stamp(datetime.fromtimestamp(b * width, UTC))
+        points.append(Point(start, mean["cpu"], mean["mem"], mean["swap"], mean["disk"], gap=previous is not None and b - previous > 1))
+        previous = b
+    return points
