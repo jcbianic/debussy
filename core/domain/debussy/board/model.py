@@ -737,12 +737,50 @@ def _typed(t: CardType) -> list[str]:
     return lines
 
 
+def unreadable(id: str, problem: str) -> str:
+    """Why a board's active definition no longer reads, and how to see and check it: what its master is told before each message
+    while it does not read."""
+    path = f"boards/{id}.toml"
+    return (
+        f"Le board `{id}` ne se lit plus : sa définition active ne suit plus la grammaire de Debussy ({problem}). Ses cartes attendent"
+        f" qu'il soit réparé. Sa définition : `debussy board show --id {id} --definition` ; son fichier, `{path}`, se vérifie par"
+        f" `debussy board check --file {path}`, et Debussy l'adopte à sa prochaine passe dès qu'il se lit."
+    )
+
+
+def repair(id: str, problem: str) -> str:
+    """What the master of a board whose definition no longer reads is told first, in place of its brief: why, the grammar (this
+    module's), and how to repair the file with the Director, check it and commit it. Its file's instructions no longer read either:
+    it has the default ones."""
+    path = f"boards/{id}.toml"
+    return "\n".join(
+        [
+            INSTRUCTIONS,
+            "",
+            unreadable(id, problem),
+            "",
+            "## La grammaire d'un board (TOML)",
+            _grammar(),
+            "",
+            "## Comment le réparer",
+            f"1. Lis `{path}` et dis au Directeur, en quelques lignes, ce qui ne se lit plus et ce que tu proposes d'y changer.",
+            f"2. Une fois d'accord, corrige `{path}` et vérifie-le : `debussy board check --file {path}` ; jusqu'à ce qu'il passe.",
+            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition réparée"`.',
+            "Ne touche à aucun autre fichier.",
+        ]
+    )
+
+
+def _grammar() -> str:
+    """The grammar of a board's file as this module's docstring writes it, for a session that writes one."""
+    return "\n".join(line.removeprefix("    ") for line in (__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines())
+
+
 def author_prompt(id: str, name: str, brief: str, instance: str, repository: str = "") -> str:
     """What the session that creates a board is told: the file to write in the instance's repository, what the Director wants (its
     repository, when it is not the instance's Product), the grammar (this module's) with the starter as an example, how to check the
     file, and to commit it."""
     path = f"boards/{id}.toml"
-    grammar = "\n".join(line.removeprefix("    ") for line in (__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines())
     return "\n".join(
         [
             f"Tu crées le board `{id}` (« {name} ») de l'instance {instance} : son fichier `{path}`, dans ce dépôt (ton dossier de travail).",
@@ -755,7 +793,7 @@ def author_prompt(id: str, name: str, brief: str, instance: str, repository: str
             else "Son dépôt est le Product de l'instance : n'écris pas `repository`.",
             "",
             "## La grammaire d'un board (TOML)",
-            grammar,
+            _grammar(),
             "",
             "## Un exemple (la définition de départ)",
             starter(name).rstrip(),

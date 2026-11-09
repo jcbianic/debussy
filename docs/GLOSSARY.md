@@ -283,7 +283,9 @@ _Avoid_: Checkout, workspace (a session's), worktree
 
 **Definition**:
 The text of a board's file, read whole and checked whole: a mistake is refused with its place. The ledger keeps the board's **active
-definition**, the last valid text of its file, so a file edited into a mistake leaves the board as it was.
+definition**, the last valid text of its file, so a file edited into a mistake leaves the board as it was. An active definition that
+no longer reads, once Debussy's grammar has changed, leaves the board shown with why; its cards wait (what they ask of it is
+refused) until its file reads again, and its **master**, told why, helps the Director repair it.
 _Avoid_: Config, settings, schema
 
 **Condition**:
