@@ -37,6 +37,11 @@ SCHEMA_V2 = """
     ALTER TABLE cards ADD COLUMN archived_at TEXT;
 """
 
+# A card has a type, one of its board's (ADR 0019); "": none, on no board or born before types.
+SCHEMA_V3 = """
+    ALTER TABLE cards ADD COLUMN type TEXT NOT NULL DEFAULT '';
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -72,14 +77,17 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, created_at, updated_at, requester_kind, requester_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (c.title, c.brief, c.board, c.state, c.created_at, c.updated_at, c.requester.kind, c.requester.ref),
+            "INSERT INTO cards (title, brief, board, state, type, created_at, updated_at, requester_kind, requester_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (c.title, c.brief, c.board, c.state, c.card_type, c.created_at, c.updated_at, c.requester.kind, c.requester.ref),
         )
         return replace(c, id=int(cur.lastrowid or 0))
 
     def set_state(self, id: int, state: str, at: str) -> None:
         self._db.execute("UPDATE cards SET state=?, updated_at=? WHERE id=?", (state, at, id))
+
+    def set_type(self, id: int, type: str, at: str) -> None:
+        self._db.execute("UPDATE cards SET type=?, updated_at=? WHERE id=?", (type, at, id))
 
     def archive(self, id: int, at: str) -> None:
         self._db.execute("UPDATE cards SET archived_at=?, updated_at=? WHERE id=?", (at, at, id))
@@ -117,6 +125,7 @@ def _card(r: sqlite3.Row) -> CardEntry:
         brief=r["brief"],
         board=r["board"],
         state=r["state"],
+        card_type=r["type"],
         created_at=r["created_at"],
         updated_at=r["updated_at"],
         requester=Caller(r["requester_kind"], r["requester_ref"]),

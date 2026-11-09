@@ -23,6 +23,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V1,  # 5. boards
     card.SCHEMA_V2,  # 6. cards.archived_at: a card is archived, never deleted
     board.SCHEMA_V2,  # 7. board_clones: the path designated for a board's clone, a path of this machine
+    card.SCHEMA_V3,  # 8. cards.type: a card's type, one of its board's (ADR 0019)
 )
 
 

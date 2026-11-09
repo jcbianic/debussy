@@ -19,14 +19,18 @@ def test_create_list_detail_state_archive(world):
     assert listing["total"] == 1 and listing["cards"][0]["title"] == "Le tableau"
     assert c.post("/cards/1/state", json={"to": "cadrage"}).json()["state"] == "cadrage"
     d = c.get("/cards/1").json()
-    assert d["card"]["brief"] == "Une page." and [e["kind"] for e in d["journal"]] == ["created", "state", "state"] and d["sessions"] == []
+    assert (
+        d["card"]["brief"] == "Une page."
+        and [e["kind"] for e in d["journal"]] == ["created", "type", "state", "state"]
+        and d["sessions"] == []
+    )
     assert c.post("/cards/1/state", json={"to": "ailleurs"}).status_code == 422  # not a state of its board
     archived = c.post("/cards/1/archive", json={"reason": "en double"}).json()
     assert archived["id"] == 1 and archived["archived_at"]
     assert c.get("/cards").json()["cards"] == [] and c.get("/cards", params={"all": True}).json()["total"] == 1
     d = c.get("/cards/1").json()
     assert d["card"]["archived_at"] == archived["archived_at"] and d["journal"][-1] | {"at": ""} == {
-        "id": 4,
+        "id": 5,
         "at": "",
         "actor": "director",
         "kind": "archived",
@@ -63,3 +67,22 @@ def test_errors_map_to_http(world):
     assert c.post("/cards", json={"title": "T", "state": "deux mots"}).status_code == 422
     assert c.post("/cards/1/state", json={"to": "x"}).status_code == 404
     assert c.post("/cards/7/archive").status_code == 404
+
+
+def test_a_cards_type_changes_on_its_board_and_is_refused_what_the_board_does_not_allow(world):
+    c = TestClient(create_app(world.debussy, sweep_every=0))
+    world.define(
+        "flux",
+        '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\noutcome = "success"\n'
+        '[[types]]\nid = "carte"\nstates = ["todo", "done"]\n[[types]]\nid = "vite"\nstates = ["done"]\n',
+    )
+    made = c.post("/cards", json={"title": "T", "board": "flux"}).json()
+    assert (made["type"], made["state"]) == ("carte", "todo")
+    detail = c.get(f"/cards/{made['id']}").json()
+    assert detail["outcome"] == "" and [(t["type"], bool(t["refused"])) for t in detail["retypes"]] == [("vite", True)]
+    refused = c.post(f"/cards/{made['id']}/type", json={"to": "vite"})
+    assert refused.status_code == 409 and refused.json()["code"] == "PATH"
+    c.post(f"/cards/{made['id']}/state", json={"to": "done"})
+    assert c.post(f"/cards/{made['id']}/type", json={"to": "vite"}).json()["type"] == "vite"
+    assert c.get(f"/cards/{made['id']}").json()["outcome"] == "success"
+    assert c.post("/cards", json={"title": "U", "board": "flux", "type": "nope"}).status_code == 422

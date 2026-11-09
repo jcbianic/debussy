@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from debussy.board import MoveView
+from debussy.board import MoveView, Outcome, RetypeView
 from debussy.card.model import CardEntry, Entry, EntryKind
 from debussy.kernel.caller import key
 from debussy.kernel.views import View
@@ -14,12 +14,14 @@ from debussy.session import SessionView
 
 
 class NewCard(BaseModel):
-    """What a card is created with. Its board is fixed then, and a card on a board is born in its first state; on no board, its state
-    may be given (a word), or left for later."""
+    """What a card is created with. Its board is fixed then; on a board, its type (one the board declares; default: its first) and it
+    is born at the first state of that type's path; on no board, it has no type, and its state may be given (a word), or left for
+    later."""
 
     title: str = Field(min_length=1)
     brief: str = ""  # what is asked, in free text
     board: str = ""  # the board it sits on, by id: it must exist
+    type: str = ""  # its type, one of its board's; default: the board's first
     state: str = ""  # its first state, a word; on a board, its first state (the default)
 
 
@@ -28,6 +30,7 @@ class CardView(View):
     title: str
     brief: str = ""
     board: str = ""
+    type: str = ""  # its type, one of its board's; empty: none (on no board, or born before types)
     state: str = ""
     created_at: str
     updated_at: str
@@ -41,6 +44,7 @@ class CardView(View):
             title=c.title,
             brief=c.brief,
             board=c.board,
+            type=c.card_type,
             state=c.state,
             created_at=c.created_at,
             updated_at=c.updated_at,
@@ -62,13 +66,16 @@ class EntryView(View):
 
 
 class CardDetail(View):
-    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too), and on a board each other state of
-    it with why the board refuses it now (empty on no board: any word is a state)."""
+    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too), and on a board: where it stands
+    (`outcome`, its board's judgement of its state), each other state with why the board refuses it now, and each other type with why
+    the board refuses it now (empty on no board: any word is a state, and a card has no type)."""
 
     card: CardView
     journal: list[EntryView]
     sessions: list[SessionView]
+    outcome: Outcome = ""
     moves: list[MoveView] = []
+    retypes: list[RetypeView] = []
 
 
 class CardListing(View):
@@ -77,9 +84,11 @@ class CardListing(View):
 
 
 class PlacedCard(View):
-    """A card on its board, and each other state of the board with why the board refuses it now (empty: the card may enter it)."""
+    """A card on its board, where it stands (`outcome`), and each other state of the board with why the board refuses it now (empty:
+    the card may enter it)."""
 
     card: CardView
+    outcome: Outcome = ""
     moves: list[MoveView]
 
 
@@ -100,7 +109,8 @@ class CardColumn(View):
 
 
 class CardsOnBoard(View):
-    """A board's cards in its columns, each at its state; `strays`: those at a state the board does not declare (or none)."""
+    """A board's cards in its columns, each at its state; `strays`: those at a state off their type's path (or that the board does not
+    declare, or none), and those whose type the board no longer declares."""
 
     board: str
     columns: list[CardColumn]

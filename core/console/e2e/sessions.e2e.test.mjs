@@ -554,7 +554,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "cadrage");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+créée par director/);
-  assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
+  assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);   // created, its type, its first state
   await crumbs().locator("[aria-current=page]", { hasText: "1" }).waitFor();
   assert.match(await crumbs().innerText(), /self\s+1/);
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();   // seen in its board
@@ -565,7 +565,7 @@ test("the state is changed from the rail, to a state of its board, and the journ
   await page.selectOption("[data-test=card-move]", "en-revue");
   await page.click("button:has-text('Changer')");
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "en-revue");
-  assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);
+  assert.equal(await page.locator("[data-test=card-journal] li").count(), 4);
   assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à en-revue/);
 });
 

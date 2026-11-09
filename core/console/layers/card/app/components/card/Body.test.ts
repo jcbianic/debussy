@@ -5,9 +5,9 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Body from "./Body.vue";
 
 const detail = (brief: string): CardDetail => ({
-  card: { id: 1, title: "T", brief, state: "todo", board: "flux", requester: "director", created_at: "", updated_at: "", archived_at: null },
+  card: { id: 1, title: "T", brief, state: "todo", board: "flux", type: "carte", requester: "director", created_at: "", updated_at: "", archived_at: null },
   journal: [{ id: 1, at: "2026-11-08T10:00:00Z", actor: "director", kind: "created", text: "T" }],
-  sessions: [], moves: [],
+  sessions: [], outcome: "", moves: [], retypes: [],
 });
 
 test("a card shows what is asked, or that nothing is, and its journal", async () => {

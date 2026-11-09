@@ -24,7 +24,7 @@ def test_create_show_list_state_archive(world, monkeypatch):
     r = card(world, monkeypatch, "create", "--title", "Le tableau", "--brief", "Une page.", "--board", "self", "--state", "cadrage")
     assert r.exit_code == 0 and r.output.strip() == "créée 1 « Le tableau »"
     shown = card(world, monkeypatch, "show", "--id", "1").output
-    assert "board self  état cadrage  par director" in shown and "Une page." in shown and "created" in shown
+    assert "board self  type carte  état cadrage  par director" in shown and "Une page." in shown and "created" in shown
     assert "peut aller à en-revue" in shown
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "en-revue").output.strip() == "état 1 en-revue"
     listed = card(world, monkeypatch, "list").output
@@ -51,11 +51,21 @@ def test_list_narrows_and_pages(world, monkeypatch):
 def test_show_says_why_the_board_refuses_a_move(world, monkeypatch):
     world.define(
         "flux",
-        '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\noutcome = "success"\n'
-        '[[types]]\nid = "a"\nstates = ["todo", "done"]\nfrom = { done = ["todo"] }\n',
+        '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\n'
+        'from = ["doing"]\noutcome = "success"\n[[types]]\nid = "a"\nstates = ["todo", "doing", "done"]\n'
+        '[[types]]\nid = "b"\nstates = ["doing", "done"]\n',
     )
     card(world, monkeypatch, "create", "--title", "T", "--board", "flux")
-    assert "ne peut pas aller à done : on n'entre dans done que depuis aucun état" in card(world, monkeypatch, "show", "--id", "1").output
+    shown = card(world, monkeypatch, "show", "--id", "1").output
+    assert "ne peut pas aller à done : on n'entre dans done que depuis doing, pas depuis todo" in shown
+    assert "ne peut pas devenir b : une carte b ne passe pas par todo" in shown
+    card(world, monkeypatch, "state", "--id", "1", "--to", "doing")
+    assert card(world, monkeypatch, "type", "--id", "1", "--to", "b").output.strip() == "type 1 b"
+    assert card(world, monkeypatch, "type", "--id", "1", "--to", "zz").exit_code == 2  # not a type of the board
+    card(world, monkeypatch, "state", "--id", "1", "--to", "done")
+    assert "finie : réussie" in card(world, monkeypatch, "show", "--id", "1").output
+    assert card(world, monkeypatch, "create", "--title", "U", "--board", "flux", "--type", "b").exit_code == 0
+    assert "  1  done           flux         b            T" in card(world, monkeypatch, "list").output
 
 
 def test_show_lists_the_sessions_a_card_owns(world, monkeypatch):

@@ -10,11 +10,12 @@ another brick, an extension):
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
     cards.on_board("self")                         # its cards in its columns, each with the states it may be moved to (and why not)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
+    cards.set_type("12", "analyse", caller)        # a type its board admits from where the card is; the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
 
     wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns) and
                                         the Board brick (a card's board says which state it may enter)
-    SCHEMA_V1, SCHEMA_V2                its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1, SCHEMA_V2, SCHEMA_V3     its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its tables), service.py (`Cards`), views.py
 (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
@@ -24,7 +25,7 @@ from __future__ import annotations
 from debussy.board import Boards
 from debussy.card.model import ENTRY_KINDS
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.card.views import (
     CardColumn,
     CardDetail,
@@ -52,6 +53,7 @@ __all__ = [
     "ENTRY_KINDS",
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "SCHEMA_V3",
     "CardColumn",
     "CardDetail",
     "CardLane",

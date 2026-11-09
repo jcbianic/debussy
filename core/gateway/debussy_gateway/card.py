@@ -2,11 +2,12 @@
 
 GET    /cards?board=&state=&q=&all=&limit=&offset=   a page of cards not archived (all: archived ones too), newest first (limit: 50,
                                                  at most 200), and how many match
-POST   /cards                                   {title, brief?, board?, state?}  create (201)
+POST   /cards                                   {title, brief?, board?, type?, state?}  create (201)
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
                                                  why refused
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
+POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal"""
 
 from __future__ import annotations
@@ -58,6 +59,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/state", response_model=CardView)
     def set_card_state(id: str, body: To) -> CardView:
         return bricks().cards.set_state(id, body.to, DIRECTOR)
+
+    @r.post("/{id}/type", response_model=CardView)
+    def set_card_type(id: str, body: To) -> CardView:
+        return bricks().cards.set_type(id, body.to, DIRECTOR)
 
     @r.post("/{id}/archive", response_model=CardView)
     def archive_card(id: str, body: CardWhy | None = None) -> CardView:

@@ -1,26 +1,31 @@
 """service: `Cards`, the deep module of the Card brick. Everything else (the ledger, the journal, the sessions a card owns) sits behind
 its verbs:
 
-  create(req, caller)           a new card: its title, brief, board and first state; the journal's first line says who created it
-  get(key)                      a card, archived or not: its journal, the sessions it owns, and on a board the states it may be
-                                moved to
+  create(req, caller)           a new card: its title, brief, board, type and first state; the journal's first lines say who created it,
+                                of which type
+  get(key)                      a card, archived or not: its journal, the sessions it owns, and on a board where it stands (its outcome),
+                                the states it may be moved to and the types it may take
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
   set_state(key, to, caller)    the card's state becomes `to` (a word its board admits), and the journal says so; the same word again
                                 changes nothing; refused on an archived card
+  set_type(key, to, caller)     the card's type becomes `to` (a type its board admits from where the card is), and the journal says so;
+                                the same type again changes nothing; refused on an archived card or one with no board
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its sessions stay its own
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
 
-The core gives a state no meaning (`model`): a card's board does. A card on a board is born in the board's first state and enters
-another only when its board admits it (`Boards.admit`: a state it declares, from where the card is); the moves a card is shown
-are its board's judgement of each state (`Boards.moves`), the same rule. A card on no board takes any well-formed word. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other
+The core gives a state no meaning (`model`): a card's board does. A card on a board has a type (the one named, else the board's first)
+and is born at the first state of its type's path; it enters another state only when its board admits it for its type
+(`Boards.admit`), and takes another type only when its board admits that from where the card is (`Boards.retype`); the moves and the
+types a card is shown are its board's judgement of each (`Boards.moves`, `Boards.retypes`), the same rules. A card on no board has no
+type and takes any well-formed word. Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other
 bricks wired on the same ledger."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from debussy.board import Boards, checked_id, checked_state
+from debussy.board import Boards, BoardView, checked_id, checked_state, checked_type
 from debussy.card import model as d
 from debussy.card.model import CardEntry, Entry
 from debussy.card.store import CardStore
@@ -54,17 +59,22 @@ class Cards:
         title = checked_title(req.title, required=True)
         board = checked_id(req.board) if req.board.strip() else ""
         state = checked_state(req.state) if req.state.strip() else ""
+        type = checked_type(req.type) if req.type.strip() else ""
+        if type and not board:
+            raise invalid("TYPE", "une carte sans board n'a pas de type : posez-la sur un board")
         with self._lock, self._store.transaction():
             if board:
-                first = self._boards.birth(board)[1]
+                type, first = self._boards.birth(board, type)
                 if state and state != first:
-                    raise invalid("STATE", f"une carte du board {board} naît à {first}, pas à {state}")
+                    raise invalid("STATE", f"une carte {type} du board {board} naît à {first}, pas à {state}")
                 state = first
             at = self._clock()
             c = self._store.add_card(
-                CardEntry(title, at, brief=req.brief.strip(), board=board, state=state, updated_at=at, requester=caller)
+                CardEntry(title, at, brief=req.brief.strip(), board=board, state=state, card_type=type, updated_at=at, requester=caller)
             )
             self._store.write(Entry(c.id, at, caller, "created", title))
+            if type:
+                self._store.write(Entry(c.id, at, caller, "type", type))
             if state:
                 self._store.write(Entry(c.id, at, caller, "state", state))
             return CardView.of(c)
@@ -77,10 +87,26 @@ class Cards:
                 raise refused("ARCHIVED", f"carte {c.id} archivée : son état ne change plus")
             if c.state != state:
                 if c.board:
-                    self._boards.admit(c.board, "", c.state, state)
+                    self._boards.admit(c.board, c.card_type, c.state, state)
                 at = self._clock()
                 self._store.set_state(c.id, state, at)
                 self._store.write(Entry(c.id, at, caller, "state", state))
+            return CardView.of(self._need(key))
+
+    def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
+        """The card's type becomes `to`: one its board declares, whose path holds the card's state (any, for a card off its type)."""
+        type = checked_type(to)
+        with self._lock, self._store.transaction():
+            c = self._need(key)
+            if c.archived_at is not None:
+                raise refused("ARCHIVED", f"carte {c.id} archivée : son type ne change plus")
+            if not c.board:
+                raise invalid("TYPE", f"carte {c.id} sans board : elle n'a pas de type")
+            if c.card_type != type:
+                self._boards.retype(c.board, c.card_type, c.state, type)
+                at = self._clock()
+                self._store.set_type(c.id, type, at)
+                self._store.write(Entry(c.id, at, caller, "type", type))
             return CardView.of(self._need(key))
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
@@ -99,11 +125,14 @@ class Cards:
     def get(self, key: str) -> CardDetail:
         with self._lock:
             c = self._need(key)
+            live = bool(c.board) and c.archived_at is None
             return CardDetail(
                 card=CardView.of(c),
                 journal=[EntryView.of(e) for e in self._store.journal(c.id)],
                 sessions=self._sessions.list(owner=f"card:{c.id}", archived=None).sessions,
-                moves=self._boards.moves(c.board, "", c.state) if c.board and c.archived_at is None else [],
+                outcome=self._boards.outcome(c.board, c.state) if c.board else "",
+                moves=self._boards.moves(c.board, c.card_type, c.state) if live else [],
+                retypes=self._boards.retypes(c.board, c.card_type, c.state) if live else [],
             )
 
     def list(
@@ -120,19 +149,26 @@ class Cards:
             return CardListing(cards=[CardView.of(c) for c in found], total=total)
 
     def on_board(self, board: str) -> CardsOnBoard:
-        """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
-        and why its board refuses the others (`Boards.moves`, asked once per state); those at a state the board does not declare are
+        """A board's cards not archived (the 500 newest), placed in its columns at their state, each with where it stands and the
+        states it may be moved to and why its board refuses the others (`Boards.moves`, asked once per type and state); those off their
+        type (its type gone from the board) or off its path (at a state it does not go through, or the board does not declare) are
         `strays`."""
         b = self._boards.get(board).board
         with self._lock:
             found = self._store.listed(board=b.id, limit=500)
             total = self._store.counted(board=b.id)
-        moves = {s: self._boards.moves(b.id, "", s) for s in {c.state for c in found}}
-        placed = {c.id: PlacedCard(card=CardView.of(c), moves=moves[c.state]) for c in found}
+        moves = {k: self._boards.moves(b.id, *k) for k in {(c.card_type, c.state) for c in found}}
+        states = {s.id: s for s in b.states}
+        placed = {
+            c.id: PlacedCard(
+                card=CardView.of(c), outcome=states[c.state].outcome if c.state in states else "", moves=moves[c.card_type, c.state]
+            )
+            for c in found
+        }
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
-            at.setdefault(c.state, []).append(placed[c.id])
-        states = {s.id: s for s in b.states}
+            if _on_path(b, c):
+                at.setdefault(c.state, []).append(placed[c.id])
         columns = [
             CardColumn(
                 id=col.id,
@@ -142,7 +178,7 @@ class Cards:
             )
             for col in b.columns
         ]
-        strays = [placed[c.id] for c in found if c.state not in states]
+        strays = [placed[c.id] for c in found if not _on_path(b, c)]
         return CardsOnBoard(board=b.id, columns=columns, strays=strays, total=total)
 
     def _need(self, key: str) -> CardEntry:
@@ -150,3 +186,8 @@ class Cards:
         if c is None:
             raise not_found("UNKNOWN", f"pas de carte {key!r}")
         return c
+
+
+def _on_path(b: BoardView, c: CardEntry) -> bool:
+    """Whether a card stands on its board where its type goes: its type declared, and its state on that type's path."""
+    return any(t.id == c.card_type and c.state in t.states for t in b.types)

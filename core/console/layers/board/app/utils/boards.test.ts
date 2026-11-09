@@ -24,12 +24,12 @@ test("the request is the form, trimmed", () => {
 });
 
 test("a card's moves are drawn as the brick judged them: a refused one is marked and says why", () => {
-  const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null };
-  const p: BoardPlaced = { card, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }] };
+  const card = { id: 1, title: "T", brief: "", board: "flux", type: "carte", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null };
+  const p: BoardPlaced = { card, outcome: "", moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }] };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
   assert.deepEqual(p.moves.map(boardMoveText), ["En cours", "Fait (refusé)"]);
   assert.equal(boardCanMove(p), true);
-  assert.equal(boardCanMove({ card, moves: [p.moves[1]!] }), false);
+  assert.equal(boardCanMove({ card, outcome: "", moves: [p.moves[1]!] }), false);
 });
 
 test("whence a state is entered, and the file beside the definition, in words", () => {

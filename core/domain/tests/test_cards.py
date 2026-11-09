@@ -1,4 +1,4 @@
-"""`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, archive."""
+"""`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, set_type, archive."""
 
 import pytest
 from pydantic import ValidationError
@@ -44,8 +44,8 @@ def test_a_new_card_has_a_number_and_no_state_and_the_journal_says_who_created_i
 def test_a_card_on_a_board_is_born_in_its_first_state(world):
     world.add_board("self", "cadrage", "livree")
     c = card(world, board="self")
-    assert (c.board, c.state) == ("self", "cadrage")
-    assert [(e.kind, e.text) for e in world.cards.get(str(c.id)).journal] == [("created", c.title), ("state", "cadrage")]
+    assert (c.board, c.type, c.state) == ("self", "carte", "cadrage")
+    assert [(e.kind, e.text) for e in world.cards.get(str(c.id)).journal] == [("created", c.title), ("type", "carte"), ("state", "cadrage")]
     assert card(world, board="self", state="cadrage").state == "cadrage"
     assert kind_of(lambda: card(world, board="self", state="livree")) == (Kind.INVALID, "STATE")
     assert kind_of(lambda: card(world, board="inconnu")) == (Kind.NOT_FOUND, "UNKNOWN")
@@ -211,17 +211,17 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
         ["todo", "done"],
         [],
     )
-    # `doing` is gone, and `todo` is entered only from `done`: B is a stray, off its type (a card has none yet), moved by the board alone
+    # `doing` is gone, and `todo` is entered only from `done`: B is a stray, which may still go back to where its type is born
     world.define(
         "flux",
         '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
         'outcome = "success"\n[[types]]\nid = "carte"\nstates = ["todo", "done"]\n',
     )
     on = world.cards.on_board("flux")
-    assert [(p.card.title, offered(p)) for p in on.strays] == [("B", ([], ["todo", "done"]))] and a.id in [
+    assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo"], ["done"]))] and a.id in [
         p.card.id for p in on.columns[0].lanes[0].cards
     ]
-    assert world.cards.set_state(str(a.id), "done").state == "done"
+    assert world.cards.set_state(str(b.id), "todo").state == "todo"
     assert kind_of(lambda: world.cards.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
@@ -291,3 +291,81 @@ def test_the_migration_that_brings_archiving_keeps_every_card_and_archives_none(
     del old
     [c] = CardStore(open_ledger(path)).listed()
     assert (c.title, c.archived_at) == ("Ancienne", None)
+
+
+# ---- its type
+
+TYPED = (
+    '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\n'
+    'outcome = "success"\n[[states]]\nid = "dropped"\noutcome = "failure"\n'
+    '[[types]]\nid = "evolution"\nstates = ["todo", "doing", "done", "dropped"]\nfrom = { done = ["doing"] }\n'
+    '[[types]]\nid = "vite"\nlabel = "Vite"\nstates = ["todo", "done", "dropped"]\n'
+)
+
+
+def test_a_card_is_of_the_type_named_born_at_its_paths_first_state(world):
+    world.define("flux", TYPED)
+    assert (card(world, board="flux").type, card(world, board="flux", type="vite").type) == ("evolution", "vite")
+    assert kind_of(lambda: card(world, board="flux", type="bug")) == (Kind.INVALID, "TYPE")
+    assert kind_of(lambda: card(world, type="vite")) == (Kind.INVALID, "TYPE")  # a card with no board has no type
+    world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
+    assert kind_of(lambda: card(world, board="nu")) == (Kind.REFUSED, "NO_TYPE")
+
+
+def test_a_card_moves_along_its_types_path(world):
+    world.define("flux", TYPED)
+    e, v = str(card(world, board="flux").id), str(card(world, board="flux", type="vite").id)
+    assert kind_of(lambda: world.cards.set_state(e, "done")) == (Kind.REFUSED, "FROM")  # an evolution goes through doing
+    assert world.cards.set_state(v, "done").state == "done"  # a vite does not
+    assert kind_of(lambda: world.cards.set_state(v, "doing")) == (Kind.REFUSED, "PATH")
+
+
+def test_a_cards_type_changes_while_its_state_is_on_the_new_path_and_the_journal_says_so(world):
+    world.define("flux", TYPED)
+    c = str(card(world, board="flux").id)
+    assert [(t.type, t.refused) for t in world.cards.get(c).retypes] == [("vite", "")]
+    assert world.cards.set_type(c, "vite", Caller("session", "id-0001")).type == "vite"
+    assert world.cards.set_type(c, "vite").type == "vite"  # the same again changes nothing
+    journal = world.cards.get(c).journal
+    assert [(e.kind, e.text, e.actor) for e in journal if e.kind == "type"] == [
+        ("type", "evolution", "director"),
+        ("type", "vite", "id-0001"),
+    ]
+    world.cards.set_type(c, "evolution")
+    world.cards.set_state(c, "doing")
+    refusal_ = refusal(lambda: world.cards.set_type(c, "vite"))
+    assert (refusal_.code, refusal_.why) == (
+        "PATH",
+        "une carte Vite ne passe pas par doing : depuis doing, une carte peut devenir aucun autre type",
+    )
+    assert kind_of(lambda: world.cards.set_type(c, "bug")) == (Kind.INVALID, "TYPE")
+    assert kind_of(lambda: world.cards.set_type(c, "Deux mots")) == (Kind.INVALID, "TYPE")
+    assert kind_of(lambda: world.cards.set_type(str(card(world).id), "vite")) == (Kind.INVALID, "TYPE")  # no board, no type
+    world.cards.archive(c)
+    assert kind_of(lambda: world.cards.set_type(c, "evolution")) == (Kind.REFUSED, "ARCHIVED")
+    assert world.cards.get(c).retypes == [] and world.cards.get(c).moves == []
+
+
+def test_a_card_at_a_state_of_success_or_failure_has_finished(world):
+    world.define("flux", TYPED)
+    c = str(card(world, board="flux", type="vite").id)
+    assert world.cards.get(c).outcome == ""
+    world.cards.set_state(c, "dropped")
+    assert world.cards.get(c).outcome == "failure"
+    placed = world.cards.on_board("flux").columns[3].lanes[0].cards[0]
+    assert (placed.card.id, placed.outcome) == (int(c), "failure")
+    assert world.cards.get(str(card(world).id)).outcome == ""  # no board: in progress, whatever its word
+
+
+def test_a_card_off_its_type_is_a_stray_moved_by_the_board_alone_and_may_take_any_type(world):
+    world.define("flux", TYPED)
+    c = card(world, board="flux")
+    world.cards.set_state(str(c.id), "doing")
+    world.define("flux", TYPED.replace('id = "evolution"', 'id = "evo"'))  # its type renamed: the card is off its type
+    on = world.cards.on_board("flux")
+    assert [p.card.id for p in on.strays] == [c.id] and all(not ln.cards for col in on.columns for ln in col.lanes)
+    assert [m.state for m in world.cards.get(str(c.id)).moves if not m.refused] == ["todo", "done", "dropped"]  # the board's `from`
+    assert world.cards.set_type(str(c.id), "vite").type == "vite"  # though doing is off its path: any type, once off its type
+    assert [p.card.id for p in world.cards.on_board("flux").strays] == [c.id]  # a vite at doing: off its path, still a stray
+    assert world.cards.set_state(str(c.id), "todo").state == "todo"  # back where a vite is born
+    assert [p.card.id for p in world.cards.on_board("flux").columns[0].lanes[0].cards] == [c.id]

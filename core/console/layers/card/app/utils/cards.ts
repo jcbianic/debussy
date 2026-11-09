@@ -25,5 +25,6 @@ export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} �
 export function cardEntryText(e: EntryView): string {
   if (e.kind === "created") return `a créé la carte « ${e.text} »`;
   if (e.kind === "archived") return e.text ? `a archivé la carte : ${e.text}` : "a archivé la carte";
+  if (e.kind === "type") return `a donné à la carte le type ${e.text}`;
   return `a passé l'état à ${e.text}`;
 }
