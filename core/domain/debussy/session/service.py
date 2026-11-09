@@ -22,7 +22,7 @@ message is read by the next run, in order), `held` (a soft gate holds it: kept, 
 `refused` DomainError) and writes nothing but a line of the trail. The rules are `model` and `gates`, pure; this module reads what
 they need and writes what they decide, in ONE transaction (BEGIN IMMEDIATE), so two processes (the gateway, a CLI inside a session)
 never decide on the same state. A run's process is launched after the commit, and its failure is written in a second one.
-Reads (`get`, `trace`, `list`, `tree`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits.
+Reads (`get`, `trace`, `list`, `tree`, `names`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits.
 
 The lock serialises this process's use of its one connection, and only that: a run's process is launched after the commit that
 decided it and killed after the commit that stopped it, and what is read from the runner (a run's stream, its process), from a

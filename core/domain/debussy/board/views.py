@@ -74,6 +74,8 @@ class ColumnView(View):
 class ArtifactTypeView(View):
     id: str
     label: str
+    group: str = ""  # the category the console files it under; empty: none
+    form: str = "file"  # file, or questionnaire
 
 
 class OptionView(View):
@@ -147,7 +149,7 @@ class CardTypeView(View):
         return cls(
             id=t.id,
             label=t.label,
-            artifacts=[ArtifactTypeView(id=a.id, label=a.label) for a in t.artifacts],
+            artifacts=[ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form) for a in t.artifacts],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView(id=k.id, label=k.label, by=k.by) for k in t.journal],
             orchestrator=OrchestratorView(model=o.model, instructions=o.instructions) if o else None,

@@ -336,7 +336,7 @@ class Boards:
         if a is None:
             known = ", ".join(y.id for y in t.artifacts) or "aucun"
             raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {artifact!r} : {known}")
-        return ArtifactTypeView(id=a.id, label=a.label)
+        return ArtifactTypeView(id=a.id, label=a.label, group=a.group, form=a.form)
 
     def write(self, board: str, facts: d.Facts, kind: str, author: str) -> JournalKindView:
         """A kind of line the card's journal takes from an author of this kind, or refused (`model.allow_write`)."""

@@ -31,7 +31,7 @@ defineEmits<{ save: []; reset: [] }>();
                               end = true   (un état de fin : une carte qui y est a fini)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label                   (les types de carte ; sans : un seul, qui ne porte rien)
-[[types.artifacts]]           id, label                   (les types d'artefact de ses cartes)
+[[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session"
 [types.orchestrator]          model, instructions         (la session donnée à chacune de ses cartes)

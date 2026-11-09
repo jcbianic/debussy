@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// The decisions a card awaits, as its board names them: each with its options (a green one opens the way, the others go back to
-// its orchestrator with their note). An option that asks for a note is chosen once it is written. The card computes what it awaits;
+// The decisions a card awaits, as its board names them, held at the foot of its page: each says on which deposits it is taken (a
+// click opens their tab, `open`), since when it awaits, and offers its options (a green one opens the way, the others go back to its
+// orchestrator with their note). An option that asks for a note is chosen once it is written. The card computes what it awaits;
 // this draws it and says what was chosen.
-import type { CardChoice, CardDecision } from "../../utils/cards";
+import type { CardAwaited, CardChoice } from "../../utils/cards";
 
-defineProps<{ decisions: CardDecision[]; busy: boolean; failure: string }>();
-const emit = defineEmits<{ decide: [choice: CardChoice] }>();
+defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string }>();
+const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
 const notes = ref<Record<string, string>>({});
 function choose(decision: string, option: string) {
   emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim() });
@@ -14,18 +15,29 @@ function choose(decision: string, option: string) {
 </script>
 
 <template>
-  <ul class="card-decisions" data-test="card-decisions">
-    <li v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
-      <p class="card-decision-title"><b>{{ x.label }}</b><small v-if="x.on.length"> sur {{ x.on.join(", ") }}</small></p>
-      <UTextarea v-model="notes[x.id]" class="field-wide" :rows="2" placeholder="Une note, pour l'orchestrateur" :data-test="`card-note-${x.id}`" />
-      <div class="card-options">
-        <UButton
-          v-for="o in x.options" :key="o.id" size="sm" :color="o.green ? 'primary' : 'neutral'" :variant="o.green ? 'solid' : 'outline'"
-          :label="o.label" :loading="busy" :disabled="!cardCanChoose(o, notes[x.id] ?? '')" :data-test="`card-option-${x.id}-${o.id}`"
-          @click="choose(x.id, o.id)"
-        />
+  <section class="card-ask" aria-label="Ce qu'elle attend" data-test="card-decisions">
+    <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
+      <p class="card-decision-title">
+        <UIcon name="i-lucide-gavel" />
+        <b>{{ x.label }}</b>
+        <small v-if="x.deposits.length">sur
+          <button v-for="d in x.deposits" :key="d.id" type="button" class="card-link card-decision__on" @click="emit('open', d.type)">{{ d.name }}</button>
+        </small>
+        <small v-else-if="x.on.length">sur {{ x.on.join(", ") }}</small>
+        <small v-if="x.since" class="num" data-test="card-decision-since">· attendue depuis {{ cardDuration(x.waiting) }}</small>
+        <small v-if="x.by">· du Directeur</small>
+      </p>
+      <div class="card-decision__act">
+        <UTextarea v-model="notes[x.id]" class="field-wide" :rows="1" placeholder="Une note, pour l'orchestrateur" :data-test="`card-note-${x.id}`" />
+        <div class="card-options">
+          <UButton
+            v-for="o in x.options" :key="o.id" size="sm" :color="o.green ? 'primary' : 'neutral'" :variant="o.green ? 'solid' : 'outline'"
+            :label="o.label" :loading="busy" :disabled="!cardCanChoose(o, notes[x.id] ?? '')" :data-test="`card-option-${x.id}-${o.id}`"
+            @click="choose(x.id, o.id)"
+          />
+        </div>
       </div>
-    </li>
-  </ul>
-  <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
+    </article>
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
+  </section>
 </template>

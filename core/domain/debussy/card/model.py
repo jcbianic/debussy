@@ -16,17 +16,19 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 
 from __future__ import annotations
 
+import re
+import tomllib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Literal, get_args
+from typing import Any, Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.text import TITLE_MAX
 
 # what the core writes, by its verbs
-type EntryKind = Literal["created", "state", "archived", "unarchived", "artifact", "decision", "progress"]
+type EntryKind = Literal["created", "state", "archived", "unarchived", "artifact", "decision", "reply", "progress"]
 type Activity = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -56,8 +58,9 @@ class CardEntry:
 @dataclass(frozen=True)
 class Entry:
     """One line of a card's journal: when, who (declared, never proven), what kind, its text (a state's word, a title, a file's name, a
-    decision in words, a line of a kind its type declares), and its data: an artifact's `type` and `file` (its name where it is kept); a
-    decision's `decision`, `option` and `note`. `id` is its place in the journal, the order a board reads."""
+    decision in words, a reason, a line of a kind its type declares), its data as kept (`journal` writes and reads it: an artifact's
+    type and file, a decision's option and note), and the state the card was at once it was written (`state`: the one a `state` line
+    enters). `id` is its place in the journal, the order a board reads."""
 
     card: int
     at: str
@@ -66,9 +69,122 @@ class Entry:
     text: str = ""
     id: int | None = None
     data: dict[str, str] = field(default_factory=dict)
+    state: str = ""
+
+
+@dataclass(frozen=True)
+class Question:
+    """A question of a questionnaire: its id (a word), its text, its options (id, label), and what may come with it: its context, the
+    option the orchestrator recommends and why."""
+
+    id: str
+    text: str
+    options: tuple[tuple[str, str], ...]
+    context: str = ""
+    recommend: str = ""
+    why: str = ""
+
+    def option(self, id: str) -> str | None:
+        """The label of the option `id`, or None."""
+        return next((label for o, label in self.options if o == id), None)
+
+
+@dataclass(frozen=True)
+class Deposit:
+    """What an artifact's line holds: its type (one its board declares), the name of its file where Debussy keeps it, and, when its
+    type is a questionnaire, its questions (read from the file once, at the deposit)."""
+
+    type: str
+    file: str
+    questions: tuple[Question, ...] = ()
+
+
+@dataclass(frozen=True)
+class Reply:
+    """What an answer's line holds: the questionnaire it answers (its line in the journal), the question, the option chosen (empty:
+    none, the note says it all) and the note."""
+
+    artifact: int
+    question: str
+    option: str = ""
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Choice:
+    """What a decision's line holds: which decision, the option chosen, its note, and whether that option was green when taken."""
+
+    decision: str
+    option: str
+    note: str = ""
+    green: bool = False
 
 
 # ---------------------------------------------------------------------------------------------------------------- the rules
+
+QUESTIONS_MAX = 20
+TEXT_MAX = 300
+_WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
+
+
+def questionnaire(text: str) -> tuple[Question, ...]:
+    """The questions of a questionnaire's file, checked whole (a mistake is refused with its place): TOML, a `[[questions]]` table per
+    question, each with `id` (a word), `text` (one line), `options` (two at least, `{ id, label }`), and, optionally, `context`,
+    `recommend` (one of its options) and `why`."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise invalid("QUESTIONNAIRE", f"un questionnaire est un fichier TOML : {e}") from None
+    if set(data) - {"questions"}:
+        raise invalid("QUESTIONNAIRE", f"clé inconnue {sorted(set(data) - {'questions'})[0]!r} (connue : questions)")
+    raw = data.get("questions")
+    if not isinstance(raw, list) or not raw or not all(isinstance(q, dict) for q in raw):
+        raise invalid("QUESTIONNAIRE", "un questionnaire pose au moins une question ([[questions]])")
+    if len(raw) > QUESTIONS_MAX:
+        raise invalid("QUESTIONNAIRE", f"{QUESTIONS_MAX} questions au plus, pas {len(raw)}")
+    found = tuple(_question(q, f"questions[{i}]") for i, q in enumerate(raw))
+    ids = [q.id for q in found]
+    if twice := sorted({x for x in ids if ids.count(x) > 1}):
+        raise invalid("QUESTIONNAIRE", f"questions : {twice[0]} est posée deux fois")
+    return found
+
+
+def _question(q: dict[str, Any], at: str) -> Question:
+    def bad(where: str, why: str) -> DomainError:
+        return invalid("QUESTIONNAIRE", f"{at}.{where} : {why}")
+
+    if unknown := sorted(set(q) - {"id", "text", "options", "context", "recommend", "why"}):
+        raise bad(unknown[0], "clé inconnue (connues : context, id, options, recommend, text, why)")
+    id = q.get("id")
+    if not isinstance(id, str) or not _WORD.fullmatch(id):
+        raise bad("id", f"un mot est attendu (minuscules, chiffres, _ -), pas {id!r}")
+    text = q.get("text")
+    if not isinstance(text, str) or not text.strip() or "\n" in text.strip() or len(text) > TEXT_MAX:
+        raise bad("text", f"une ligne, {TEXT_MAX} caractères au plus")
+    options = q.get("options")
+    if not isinstance(options, list) or len(options) < 2 or not all(isinstance(o, dict) for o in options):
+        raise bad("options", 'deux options au moins, { id = "…", label = "…" }')
+    pairs: list[tuple[str, str]] = []
+    for i, o in enumerate(options):
+        oid, label = o.get("id"), o.get("label")
+        if (
+            set(o) - {"id", "label"}
+            or not isinstance(oid, str)
+            or not _WORD.fullmatch(oid)
+            or not isinstance(label, str)
+            or not label.strip()
+        ):
+            raise bad(f"options[{i}]", '{ id = "<un mot>", label = "<un texte>" }')
+        pairs.append((oid, label.strip()))
+    if len({p[0] for p in pairs}) < len(pairs):
+        raise bad("options", "deux options ont le même id")
+    extra = {k: q.get(k, "") for k in ("context", "recommend", "why")}
+    for k, v in extra.items():
+        if not isinstance(v, str):
+            raise bad(k, "un texte est attendu")
+    if extra["recommend"] and extra["recommend"] not in {p[0] for p in pairs}:
+        raise bad("recommend", f"{extra['recommend']!r} n'est pas une de ses options")
+    return Question(id, text.strip(), tuple(pairs), extra["context"].strip(), extra["recommend"], extra["why"].strip())
 
 
 def key(text: str) -> int:
@@ -162,6 +278,7 @@ def briefed(c: CardEntry, board: str) -> str:
             f"- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier) : `debussy card artifact --id {n} --type <type> --file <chemin>`.",
             f"- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id {n} --decision <id> --option <id> [--note …]`.",
             f'- Écrire à son journal, d\'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id {n} --kind <genre> "…"`.',
+            "- Poser des questions au Directeur : déposer un artefact d'un type questionnaire ; chaque réponse t'est dite par un message.",
             f"- La déplacer : `debussy card state --id {n} --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.",
             f'- Dire où elle en est, en une ligne, à chaque pas : `debussy card progress --id {n} "…"` ; le Directeur le lit sur le board.',
             "Une décision que prend quelqu'un d'autre t'est dite par un message ; une option qui n'est pas verte ne déplace rien : lis sa note,"

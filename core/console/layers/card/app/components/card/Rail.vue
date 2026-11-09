@@ -3,14 +3,14 @@
 // refuses greyed out with their reason; without a board, a word), its orchestrator, spoken to from here (when it has none, the first
 // message starts it), the sessions it owns (each leads to its page), and archiving it (in two steps; it is kept with its journal, but
 // its state no longer changes), or, archived, unarchiving it (one step: it only brings it back).
-import type { CardDetail, CardLine } from "../../utils/cards";
+import type { CardDetail, CardWrite } from "../../utils/cards";
 
 const props = withDefaults(
   defineProps<{ detail: CardDetail; busy: boolean; failure: string; telling?: boolean; told?: string; writing?: boolean; wrote?: string }>(),
   { telling: false, told: "", writing: false, wrote: "" },
 );
 const message = defineModel<string>("message", { default: "" });
-const line = defineModel<CardLine>("line", { default: () => ({ kind: "", text: "" }) });
+const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const emit = defineEmits<{ state: [to: string]; archive: []; unarchive: []; tell: []; write: [] }>();
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
