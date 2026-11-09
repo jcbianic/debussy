@@ -1197,6 +1197,14 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
   await page.locator("[data-test=card-versions] img").waitFor();
   assert.ok(await page.locator("[data-test=card-versions] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  // Its Diff tab: what its orchestrator's run changed (the fake `claude` edits notes.md and writes new.txt), each file folded into its diff.
+  await page.click("[data-test=card-tab-diff]");
+  await page.locator("[data-test=card-change]", { hasText: "notes.md" }).waitFor();
+  assert.match(await page.locator("[data-test=card-changes]").innerText(), /new\.txt/);
+  await page.locator("[data-test=card-change] button", { hasText: "notes.md" }).click();
+  await page.locator("[data-test=card-changes] pre.diff [data-kind=add]").first().waitFor();   // the diff, tinted
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-diff-tab.png") });   // for a demo, not a check
+  await page.click("[data-test=card-tab-demo]");
   assert.match(await page.locator("[data-test=card-course]").innerText(), /En revue\s+1 passage/);
   await page.locator("[data-test=card-decision-since]").waitFor();
   // A line of a kind its type declares, written from the rail: its journal says it, with its label.

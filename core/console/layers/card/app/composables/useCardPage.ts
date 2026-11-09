@@ -17,6 +17,8 @@ export function useCardPage(id: Ref<string>) {
     focus.value = s;
     if (s && tab.value !== CARD_JOURNAL_TAB) void setTab(CARD_JOURNAL_TAB);
   };
+  const moved = () => data.value && [data.value.activity.word, data.value.activity.active, data.value.activity.cost_usd, data.value.journal.length];
+  const diff = useCardDiff(() => id.value, () => tab.value === CARD_DIFF_TAB, moved);
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
   const texts = useCardTexts(() => id.value, () => shelf.value?.versions.flatMap((v) => v.deposits) ?? []);
   const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
@@ -32,5 +34,5 @@ export function useCardPage(id: Ref<string>) {
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready]).then(() => undefined);
-  return { ...card, decide, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links };
+  return { ...card, decide, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff };
 }

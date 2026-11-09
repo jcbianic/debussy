@@ -49,3 +49,11 @@ test("a link type draws each deposit as a row with its state, opens it in anothe
   assert.deepEqual(findAll("[data-test=card-link-state]").map((s) => s.textContent), ["Fusionnée"], "only the link read has a state");
   assert.equal(find("figure"), null);
 });
+
+test("a diff is drawn with its additions, removals and hunks tinted, and stays out of the markdown view", async () => {
+  const patch = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, name: "changes.patch" }] }] };
+  const { find, findAll } = await mount(Versions, { shelf: patch, card: 1, texts: { 5: "@@ -1 +1 @@\n-vieux\n+neuf\n reste" } });
+  assert.deepEqual(findAll("pre.diff span").map((s) => s.getAttribute("data-kind")), ["hunk", "del", "add", "ctx"]);
+  assert.equal(find(".segmented"), null);
+  assert.equal(find("pre.card-doc"), null);
+});
