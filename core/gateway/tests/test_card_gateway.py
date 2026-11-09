@@ -141,3 +141,20 @@ def test_a_card_shows_its_artifacts_and_what_it_awaits_and_the_director_decides(
     assert c.post("/cards/1/state", json={"to": "delivered"}).json()["state"] == "delivered"
     assert c.post("/cards/1/orchestrator", json={"text": "Merci."}).json()["name"] == "card-1"
     assert c.post("/cards/1/orchestrator", json={"text": ""}).status_code == 422
+
+
+def test_a_journal_is_read_at_a_scope(world):
+    c = client(world)
+    world.add_board("self", "todo", "draft")
+    c.post("/cards", json={"title": "Le tableau", "board": "self"})
+    c.post("/cards", json={"title": "Sans board"})
+    c.post("/cards/1/state", json={"to": "draft"})
+    page = c.get("/cards/journal", params={"board": "self", "state": "draft"}).json()
+    assert [(x["card"], x["kind"], x["text"], x["state_label"]) for x in page["lines"]] == [(1, "state", "draft", "draft")]
+    assert not page["more"]
+    every = c.get("/cards/journal", params={"limit": 2}).json()
+    assert len(every["lines"]) == 2 and every["more"] and every["lines"][-1]["text"] == "draft"
+    assert {x["card_title"] for x in c.get("/cards/journal", params={"card": "2"}).json()["lines"]} == {"Sans board"}
+    assert c.get("/cards/journal", params={"card": "9"}).status_code == 404
+    assert c.get("/cards/journal", params={"limit": 0}).status_code == 422
+    assert c.get("/cards/1").status_code == 200  # /journal is no card

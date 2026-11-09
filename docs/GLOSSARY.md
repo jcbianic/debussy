@@ -216,7 +216,9 @@ _Avoid_: Ticket, task, issue, proposal
 
 **Journal**:
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
-card. An artifact deposited and a decision taken are lines of it, with their data.
+card. An artifact deposited and a decision taken are lines of it, with their data. Each line keeps the state the card was at once it
+was written. A journal is also read wider, its lines always in the journal's order: a **board's** is the lines of its cards (archived
+ones too), a **lane's** the lines written while a card was at one state of the board, the **instance's** every card's line.
 _Avoid_: Log, history, card log
 
 **State**:

@@ -6,6 +6,9 @@ GET    /cards?board=&state=&q=&archived=&all=&limit=&offset=
 POST   /cards                                   {title, brief?, board?, state?}  create (201)
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
                                                  why refused
+GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
+                                                 a journal, its last lines oldest first (limit: 100): a card's, a board's, a lane's
+                                                 (board and state), or every card's; actor: only the lines that party wrote
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
@@ -23,7 +26,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.card import CardDetail, CardListing, CardsOnBoard, CardView, Decide, Decided, NewCard
+from debussy.card import CardDetail, CardListing, CardsOnBoard, CardView, Decide, Decided, JournalPage, NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 
@@ -62,6 +65,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}", response_model=CardsOnBoard)
     def cards_on_board(board: str) -> CardsOnBoard:
         return bricks().cards.on_board(board)
+
+    @r.get("/journal", response_model=JournalPage)
+    def card_journal(card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100) -> JournalPage:
+        return bricks().cards.journal(card=card, board=board, state=state, actor=actor, before=before, limit=limit)
 
     @r.get("/{id}", response_model=CardDetail)
     def get_card(id: str) -> CardDetail:

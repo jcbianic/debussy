@@ -171,3 +171,21 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, monk
     assert r.output.strip() == "decided Validation : Validé (green)"  # no orchestrator: told to no one
     world.paused = True
     assert card(world, monkeypatch, "tell", "--id", "1", "Commence.").exit_code == 3
+
+
+def test_journal_reads_a_card_a_board_a_lane_or_every_card(world, monkeypatch):
+    world.add_board("self", "draft", "on-hold")
+    card(world, monkeypatch, "create", "--title", "Le tableau", "--board", "self")
+    card(world, monkeypatch, "create", "--title", "Sans board")
+    card(world, monkeypatch, "state", "--id", "1", "--to", "on-hold")
+    out = card(world, monkeypatch, "journal", "--id", "1").output
+    assert "card 1    -            director             created    Le tableau" in out and out.rstrip().endswith("-- 3 line(s)")
+    lane = card(world, monkeypatch, "journal", "--board", "self", "--state", "on-hold").output
+    assert "state      on-hold" in lane and "draft" not in lane
+    assert "card 2" in card(world, monkeypatch, "journal").output
+    paged = card(world, monkeypatch, "journal", "--limit", "1").output
+    assert "-- older lines: --before" in paged
+    lines = json.loads(card(world, monkeypatch, "journal", "--actor", "director", "--json").output)["lines"]
+    assert {x["actor"] for x in lines} == {"director"} and len(lines) == 4
+    assert card(world, monkeypatch, "journal", "--id", "9").exit_code == 1
+    assert card(world, monkeypatch, "journal", "--limit", "0").exit_code == 2

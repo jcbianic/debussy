@@ -19,6 +19,8 @@
         a decision its board declares taken on the card; told to its orchestrator
     debussy card tell --id N TEXT… | --prompt-file F [--json]
         a message to its orchestrator (the first one starts it, if it has none)
+    debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
+        a journal, its last lines oldest first: a card's, a board's, a lane's (written while a card was at S), or every card's
 
 A card is its number (`--id 12`); the sessions it owns are those told with `--owner card:12`."""
 
@@ -29,13 +31,16 @@ from typing import Annotated
 
 import typer
 
-from debussy.card import CardDetail, CardListing, CardView, Decide, Decided, NewCard
+from debussy.card import CardDetail, CardListing, CardView, Decide, Decided, JournalPage, NewCard
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(
-    help="Cards: create one, read, list, change its state, archive, unarchive, deposit an artifact, take a decision, tell its orchestrator.",
+    help=(
+        "Cards: create one, read, list, change its state, archive, unarchive, deposit an artifact, take a decision, tell its orchestrator,"
+        " read a journal."
+    ),
     no_args_is_help=True,
 )
 
@@ -195,6 +200,31 @@ def tell(
     debussy = wiring.debussy()
     told = debussy.cards.tell(_needed(id), body, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@app.command()
+@guarded
+def journal(
+    id: Annotated[str, typer.Option("--id", help="A card: its journal.")] = "",
+    board: Annotated[str, typer.Option(help="A board: the lines of its cards, archived ones too.")] = "",
+    state: Annotated[str, typer.Option(help="With --board, a lane: the lines written while a card was at this state.")] = "",
+    actor: Annotated[str, typer.Option(help="Only the lines this party wrote: director, a session's id, engine:<entry>.")] = "",
+    before: Annotated[int, typer.Option(min=0, help="The lines written before this one (its id); 0: the latest.")] = 0,
+    limit: Annotated[int, typer.Option(help="At most N lines (1 to 500).")] = 50,
+    as_json: Json = False,
+) -> None:
+    """A journal, its last lines oldest first: a card's (--id), a board's (--board), a lane's (--board --state), or every card's."""
+
+    def text(page: JournalPage) -> str:
+        rows = [
+            f"{x.id:>5}  {x.at}  card {x.card:<4} {x.state or '-':<12} {x.actor_name:<20} {x.kind:<10} {x.text}".rstrip()
+            + (f": {x.note}" if x.note else "")
+            for x in page.lines
+        ]
+        return "\n".join([*rows, f"-- older lines: --before {page.lines[0].id}" if page.more else f"-- {len(rows)} line(s)"])
+
+    page = wiring.debussy().cards.journal(card=id, board=board, state=state, actor=actor, before=before, limit=limit)
+    output(page, as_json, text)
 
 
 def _read(file: Path) -> str:
