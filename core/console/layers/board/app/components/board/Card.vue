@@ -3,23 +3,18 @@
 // awaited the Director longer than its board allows), its title leads to its page, one message says what matters, a fixed skeleton
 // gives its number, its time, what its sessions cost and how many are at work, its type's artifacts say what was deposited, and its
 // foot offers the one useful gesture (decide, relaunch, start or open) beside its moves. Folded: one line. It decides nothing: the
-// activity arrives computed, its words come from utils/boards.ts; it emits a move, a relaunch, a fold. A stray (at a state its board
+// activity arrives computed, its words come from utils/boards.ts; it emits a relaunch, a fold. A stray (at a state its board
 // does not declare) shows its state, which no column names.
 import type { BoardPlaced } from "../../utils/boards";
 
 const props = withDefaults(defineProps<{ placed: BoardPlaced; state: string; now: number; busy: boolean; folded: boolean; stray?: boolean }>(), { stray: false });
-const emit = defineEmits<{ move: [card: number, to: string]; relaunch: [card: number]; fold: [card: number] }>();
+const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const look = computed(() => boardActivity(a.value.word));
 const label = computed(() => look.value.label || props.state);
 const message = computed(() => boardMessage(props.placed, props.now));
 const path = computed(() => boardCardPath(card.value.board, card.value.id));
-function pick(e: Event) {
-  const select = e.target as HTMLSelectElement;
-  if (select.value) emit("move", card.value.id, select.value);
-  select.value = "";
-}
 </script>
 
 <template>
@@ -70,10 +65,6 @@ function pick(e: Event) {
           <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === "start" ? "Démarrer" : "Relancer" }}
         </button>
         <NuxtLink v-else-if="look.act === 'open'" :to="path" class="board-card__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />Ouvrir</NuxtLink>
-        <select class="board-card__cell board-move" :disabled="busy || !boardCanMove(placed)" :aria-label="`Déplacer la carte ${card.id}`" data-test="board-move" @change="pick">
-          <option value="">déplacer vers…</option>
-          <option v-for="m in placed.moves" :key="m.state" :value="m.state" :disabled="!!m.refused" :title="m.refused || undefined">{{ boardMoveText(m) }}</option>
-        </select>
         <NuxtLink v-if="look.act === 'decide'" :to="path" class="board-card__cell" data-kind="you" data-test="board-decide"><UIcon name="i-lucide-gavel" class="icon-s" />Trancher</NuxtLink>
       </div>
     </template>

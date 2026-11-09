@@ -118,7 +118,10 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   why, when the subject does not. (No guard: the review holds it.)
 - **A pull request a person can review.** One concern per pull request, under about 800 changed lines (lockfiles and generated files
   aside). A new brick that would pass it enters as a skeleton in its four places (the architecture test asks for them all at once),
-  then grows in stacked pull requests, each a vertical slice through the places it touches. (No guard: the review holds it.)
+  then grows in stacked pull requests, each a vertical slice through the places it touches. A stack is one branch per slice, each cut
+  from the one below and named after the first with the slice's suffix (`<branch>`, `<branch>-board`, `<branch>-card`…); each pull
+  request targets the branch below it, the first one `v5`, and they are squash-merged in order, each next one brought up to `v5` by
+  merging it (no force push) and retargeted to it. (No guard: the review holds it.)
 - **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
   what it is for, or the rule it holds, in a line or two. The code says how. (No guard: the review holds it.)
 
@@ -143,7 +146,7 @@ Before merging, run it on the pull request merged with the latest `v5`: two pull
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the lane, 0025 the card's page: its course, its artifacts by category and version, the questionnaire, 0026 the sub-session inside the Session brick, 0027 the Director's key and login, 0028 the agent, 0029 arming a card from an issue), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the lane, 0025 the card's page: its course, its artifacts by category and version, the questionnaire, 0026 the sub-session inside the Session brick, 0027 the Director's key and login, 0028 the agent, 0029 arming a card from an issue, 0030 the card type's path, changed by framing), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 

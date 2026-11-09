@@ -7,7 +7,7 @@ import Rail from "./Rail.vue";
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
   card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "" },
   activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, writable: [], artifacts: [], decisions: [], awaited: [], course: [], since: "", groups: [], waited: 0,
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], course: [], since: "", groups: [], waited: 0,
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -57,4 +57,32 @@ test("the kinds the Director may write are offered, and a line is written from t
   await set({ detail: { ...detail(null, "flux"), writable: [kinds[0]!] } });
   assert.equal(find("[data-test=card-line-kind]"), null); // one kind: no choice, its label on the button
   assert.match(find(".card-line, [data-test=card-line]")!.closest("form")!.textContent!, /Écrire : Réponse/);
+});
+
+test("on a board, the rail says the card's type and where it stands, and offers the types its board admits", async () => {
+  const d: CardDetail = {
+    ...detail(null, "flux"),
+    outcome: "success",
+    retypes: [{ type: "vite", label: "Vite", refused: "" }, { type: "analyse", label: "Analyse", refused: "une carte « Analyse » ne passe pas par todo" }],
+  };
+  const { find, emitted } = await mount(Rail, { detail: d, busy: false, failure: "" });
+  assert.match(find("[data-test=card-facts]")!.textContent!, /Type\s*aucun/);
+  assert.match(find("[data-test=card-facts]")!.textContent!, /finie, réussie/);
+  const pick = find("[data-test=card-retype]") as HTMLSelectElement;
+  assert.deepEqual([...pick.options].map((o) => [o.value, o.disabled]), [["", false], ["vite", false], ["analyse", true]]);
+  assert.match(pick.options[2]!.textContent!, /ne passe pas par todo/);
+  pick.value = "vite";
+  pick.dispatchEvent(new Event("change"));
+  await new Promise((r) => setTimeout(r));
+  find("[data-test=card-retype-submit]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.type, [["vite"]]);
+  assert.equal(find("[data-test=card-stray]"), null);
+});
+
+test("a stray says so, and a card on no board has no type to change", async () => {
+  const { find, set } = await mount(Rail, { detail: { ...detail(null, "flux"), stray: true }, busy: false, failure: "" });
+  assert.match(find("[data-test=card-stray]")!.textContent!, /hors du chemin de son type/);
+  await set({ detail: detail(null) });
+  assert.equal(find("[data-test=card-retype]"), null);
+  assert.doesNotMatch(find("[data-test=card-facts]")!.textContent!, /Type/);
 });

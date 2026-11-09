@@ -48,7 +48,9 @@ def test_list_narrows_and_pages(world, cli):
 
 
 def test_show_says_why_the_board_refuses_a_move(world, cli):
-    world.define("flux", '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\n')
+    world.define(
+        "flux", '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\n[[types]]\nid = "c"\nstates = ["todo"]\n'
+    )
     cli("card", "create", "--title", "T", "--board", "flux")
     assert "may not move to done: " in cli("card", "show", "--id", "1").output  # the board's reason is printed as it gives it
 
@@ -138,6 +140,11 @@ def test_an_artifact_a_decision_and_the_orchestrator(world, tmp_path, cli):
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=orchestrator)
     assert r.exit_code == 0 and r.output.strip() == "deposited 3 demo « demo.gif »"
+    g = tmp_path / "capture.png"
+    g.write_text("png")
+    r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), "--file", str(g), env=orchestrator)
+    assert r.exit_code == 0 and r.output.splitlines() == ["deposited 4 demo « demo.gif »", "deposited 5 demo « capture.png »"]
+    assert [v.n for v in next(t for g in world.cards.get("1").groups for t in g.types if t.type == "demo").versions] == [1, 2]
     shown = cli("card", "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
     assert "artifact 3  La démo: demo.gif  by card-1" in shown and "orchestrator card-1 " in shown
@@ -294,3 +301,19 @@ def test_issues_lists_a_groups_issues_and_arm_makes_a_card_of_one(world, cli):
     assert cli("card", "arm", "--board", "p").exit_code == 2  # no issue
     assert cli("card", "issues").exit_code == 2  # no board
     assert cli("card", "issues", "--board", "zz").exit_code == 1
+
+
+def test_type_changes_a_cards_type_and_show_says_its_outcome_and_the_types_it_may_take(world, cli):
+    world.define(
+        "flux",
+        '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n'
+        '[[types]]\nid = "a"\n[[types]]\nid = "b"\nstates = ["done"]\n',
+    )
+    cli("card", "create", "--title", "T", "--board", "flux")
+    shown = cli("card", "show", "--id", "1").output
+    assert "may not become b: une carte « b » ne passe pas par todo" in shown
+    assert cli("card", "type", "--id", "1", "--to", "b").exit_code == 3
+    cli("card", "state", "--id", "1", "--to", "done")
+    assert cli("card", "type", "--id", "1", "--to", "b").output.strip() == "type 1 b"
+    assert cli("card", "type", "--id", "1", "--to", "zz").exit_code == 2
+    assert "finished: success" in cli("card", "show", "--id", "1").output

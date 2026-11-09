@@ -21,9 +21,10 @@ from debussy.board.views import (
     JournalKindView,
     MoveView,
     Orchestration,
+    RetypeView,
     StateView,
 )
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import invalid, refused
 
 
 class CycleRules:
@@ -46,7 +47,7 @@ class CycleRules:
 
     @cached_property
     def _types(self) -> dict[str, CardTypeView]:
-        return {t.id: CardTypeView.of(t) for t in self._cycle.types}
+        return {t.id: CardTypeView.of(t, self._cycle) for t in [*self._cycle.types, d.OFF]}
 
     def admit(self, facts: d.Facts, to: str) -> None:
         """A card with these facts may enter `to`, or the refusal says why (`model.Cycle.admit`)."""
@@ -75,7 +76,13 @@ class CycleRules:
         return [JournalKindView.of(k) for k in self._cycle.writable(facts, author)]
 
     def type(self, type: str = "") -> CardTypeView:
-        """A card type of the board ("" its first, the default), or refused: what a new card of it is, and what it carries."""
+        """A card type of the board ("" its first, the default), or refused: what a new card of it is, what it carries, where it is born
+        (`birth`). A board that declares none takes no card."""
+        if not self._cycle.types:
+            raise refused(
+                "NO_TYPE",
+                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son master, une carte ne s'y pose qu'ensuite",
+            )
         t = self._cycle.type(type)
         if t is None:
             known = ", ".join(y.id for y in self._cycle.types)
@@ -83,8 +90,25 @@ class CycleRules:
         return self._types[t.id]
 
     def type_of(self, facts: d.Facts) -> CardTypeView:
-        """The card's type: its own, or the board's first once the board no longer declares it (`model.Cycle.type_of`)."""
+        """The card's type: its own, or `OFF` ("" its id) once the board no longer declares it (`model.Cycle.type_of`)."""
         return self._types[self._cycle.type_of(facts).id]
+
+    def retype(self, facts: d.Facts, to: str) -> CardTypeView:
+        """The type a card with these facts may take, or the refusal says why (`model.Cycle.retype`)."""
+        return self._types[self._cycle.retype(facts, to).id]
+
+    def retypes(self, facts: d.Facts) -> list[RetypeView]:
+        """Each type of the board but the card's, with why it may not take it now (`refused`; empty: it may), by `retype`."""
+        return [RetypeView(type=t.id, label=t.label, refused=why) for t, why in self._cycle.retypes(facts)]
+
+    def outcome(self, state: str) -> str:
+        """How a card at `state` has finished: "success", "failure", or "" (in progress) (`model.Cycle.outcome`)."""
+        return self._cycle.outcome(state)
+
+    def on_path(self, facts: d.Facts) -> bool:
+        """Whether the card stands on its type's path: its type declared, its state on the path (a stray or a card off its type, not)."""
+        t = self._cycle.type_of(facts)
+        return t is not d.OFF and self._cycle.on_path(t, facts.state)
 
     def artifact(self, facts: d.Facts, artifact: str) -> ArtifactTypeView:
         """A type of artifact the card's type declares (its group and its form with it), or refused."""

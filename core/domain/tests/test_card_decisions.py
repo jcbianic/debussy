@@ -416,11 +416,11 @@ def test_a_line_of_a_kind_its_type_declares_is_written_by_whom_it_allows_and_tol
     assert kind_of(lambda: auto.cards.write(c, Write(kind="answer", text="x"))) == (Kind.REFUSED, "ARCHIVED")
 
 
-def test_a_card_whose_type_its_board_no_longer_declares_reads_as_the_first(auto):
+def test_a_card_whose_type_its_board_no_longer_declares_is_off_its_type(auto):
     fix = str(auto.cards.create(NewCard(title="Un bug", board="auto", type="fix")).id)
     auto.define("auto", AUTO.split('[[types]]\nid = "fix"')[0])
     d = auto.cards.get(fix)
-    assert d.card.type == "fix" and d.type is not None and d.type.id == "work"
+    assert d.card.type == "fix" and d.type is not None and (d.type.id, d.type.decisions) == ("", [])  # it carries nothing
 
 
 def test_the_migration_that_brings_the_cards_type_keeps_every_card_with_none(tmp_path):
