@@ -27,6 +27,22 @@
 .pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
 .pill[data-outline][data-tone="active"] { color: var(--sk-accent); }   /* without its fill, the accent is the ink, not its contrast */
 
+/* BaseMark: an icon on a tile, of its tint (`data-tint`, a colour of the skin's palette: --sk-tint-<colour>, --sk-tint-on drawn on it)
+   or of the neutral without one; `data-size` s, as big as an icon in a line, or l, beside a page's title. */
+.mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; background: var(--sk-sunk); color: var(--sk-ink2); vertical-align: middle; }
+.mark__icon { width: 12px; height: 12px; }
+.mark[data-size="l"] { width: 32px; height: 32px; margin-right: 12px; border-radius: max(5px, var(--sk-radius)); vertical-align: -5px; }
+.mark[data-size="l"] .mark__icon { width: 19px; height: 19px; }
+.mark[data-tint] { color: var(--sk-tint-on); }
+.mark[data-tint="red"] { background: var(--sk-tint-red); }
+.mark[data-tint="orange"] { background: var(--sk-tint-orange); }
+.mark[data-tint="yellow"] { background: var(--sk-tint-yellow); }
+.mark[data-tint="green"] { background: var(--sk-tint-green); }
+.mark[data-tint="teal"] { background: var(--sk-tint-teal); }
+.mark[data-tint="blue"] { background: var(--sk-tint-blue); }
+.mark[data-tint="violet"] { background: var(--sk-tint-violet); }
+.mark[data-tint="pink"] { background: var(--sk-tint-pink); }
+
 /* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }
 
