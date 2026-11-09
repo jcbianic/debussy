@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""A stand-in for `gh issue list --repo <owner/name> … --json …`, the only command Debussy asks of `gh`: two open issues of the
-repository it is asked about, whatever the group's criteria, in the JSON `gh` writes."""
+"""A stand-in for the two commands Debussy asks of `gh`: `gh issue list --repo <owner/name> … --json …` (two open issues of the
+repository it is asked about, whatever the group's criteria, in the JSON `gh` writes) and `gh pr view <url> --json state,title`
+(the pull request is OPEN, or what `<runtime>/pr-state` says, and is titled "Le tableau des cartes")."""
 import json
+import os
 import sys
+from pathlib import Path
 
 args = sys.argv[1:]
+if args[:2] == ["pr", "view"]:
+    state = Path(os.environ["DEBUSSY_RUNTIME"], "pr-state")
+    print(json.dumps({"state": state.read_text().strip() if state.exists() else "OPEN", "title": "Le tableau des cartes"}))
+    sys.exit(0)
 if args[:2] != ["issue", "list"]:
-    sys.exit(f"fake gh: only `gh issue list`, not {' '.join(args)}")
+    sys.exit(f"fake gh: only `gh issue list` and `gh pr view`, not {' '.join(args)}")
 repo = args[args.index("--repo") + 1]
 url = f"https://github.com/{repo}/issues"
 print(json.dumps([

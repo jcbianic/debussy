@@ -44,8 +44,8 @@ whose grammar is this module's:
     id = "diff"
     label = "Le changement"
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
-    form = "file"                       # optional: file (shown as it is, the default) or questionnaire (a TOML of [[questions]],
-                                        # each answered by the Director: see the Card brick)
+    form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
+                                        # each answered by the Director: see the Card brick) or link (an https address, a PR, a ticket)
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -127,7 +127,7 @@ CORE_KINDS = (
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 
-FORMS = ("file", "questionnaire")  # an artifact type's `form`
+FORMS = ("file", "questionnaire", "link")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
@@ -201,7 +201,7 @@ class ArtifactType:
     id: str
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
-    form: str = "file"  # FORMS: a file shown as it is, or a questionnaire the Director answers question by question
+    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, or a link
 
 
 @dataclass(frozen=True)
@@ -297,6 +297,22 @@ class Issue:
     milestone: str = ""
     labels: tuple[str, ...] = ()
     updated_at: str = ""
+
+
+PULL_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+(?:[/?#]\S*)?")
+
+
+def is_pull(url: str) -> bool:
+    """Whether `url` is the address of a pull request of GitHub: the one rule that says a link is a pull request."""
+    return PULL_URL.fullmatch(url) is not None
+
+
+@dataclass(frozen=True)
+class Pull:
+    """A pull request as GitHub tells it, when it is read: whether it is open, merged or closed, and its title."""
+
+    state: str  # open | merged | closed
+    title: str = ""
 
 
 @dataclass(frozen=True)
@@ -1032,8 +1048,9 @@ def _typed(t: CardType) -> list[str]:
     journal's kinds and who writes them."""
     lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
     if t.artifacts:
-        lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :"]
-        lines += [f"- `{a.id}` {a.label}" + (" (un questionnaire)" if a.form == "questionnaire" else "") for a in t.artifacts]
+        lines += ["", "Ses artefacts (des fichiers, ou des liens, déposés sur une carte) :"]
+        shown = {"questionnaire": " (un questionnaire)", "link": " (un lien : `--url`, pas `--file`)"}
+        lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
     if t.decisions:
