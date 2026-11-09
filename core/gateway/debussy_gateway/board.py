@@ -10,6 +10,7 @@ GET    /boards/{id}/file             its file beside its active definition (same
                                      folder: the console reads it when it shows it, not on every tick
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one
+PUT    /boards/{id}/capacity        {value}  how many of its cards may work at once (0: no limit; 0 to 99, else 422), the ledger's
 POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
@@ -30,6 +31,7 @@ from debussy.board import (
     BoardDetail,
     BoardListing,
     BoardView,
+    CapacityView,
     CloneView,
     Designate,
     FileView,
@@ -37,6 +39,7 @@ from debussy.board import (
     IssueGroups,
     NewBoard,
     NewType,
+    SetCapacity,
 )
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
@@ -73,6 +76,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Text) -> Told:
         return bricks().boards.tell(id, body.text, DIRECTOR)
+
+    @r.put("/{id}/capacity", response_model=CapacityView)
+    def set_capacity(id: str, body: SetCapacity) -> CapacityView:
+        return bricks().boards.set_capacity(id, body, DIRECTOR)
 
     @r.post("/{id}/types", response_model=Told)
     def ask_type(id: str, body: NewType) -> Told:

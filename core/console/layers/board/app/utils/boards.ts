@@ -4,6 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Destination } from "~/utils/keys";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
+import type { PlacedCard } from "~/utils/tile";
 
 export type BoardState = Schemas["StateView"];
 export type BoardView = Schemas["BoardView"];
@@ -13,6 +14,8 @@ export type BoardListing = Schemas["BoardListing"];
 export type BoardPending = Schemas["Pending"];
 /** A board's cards in its columns, each with its moves (computed by the brick, GET /cards/board/{id}). */
 export type BoardCards = Schemas["CardsOnBoard"];
+/** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number. */
+export type BoardTurns = Schemas["TurnsView"];
 
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
@@ -149,3 +152,19 @@ export const boardDraft = (definition: string, f: BoardFile): string => (f.statu
 /** The draft once the text to edit is read again (`before`: the text read until then, null at the first read): a draft left as it was
  * read follows the new text, a draft being edited is kept. */
 export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);
+
+/** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. */
+export function boardCapacityText(t: BoardTurns): string {
+  const waiting = t.queue.length ? ` · ${t.queue.length} en file` : "";
+  return t.capacity ? `${t.active.length} / ${t.capacity} actives${waiting}` : `Capacité : aucune${t.active.length ? ` · ${t.active.length} actives` : ""}`;
+}
+
+/** The cards of the board that await the Director, by number: their place in the board's capacity is drawn with a ring. */
+export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
+  (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "awaits").map((p) => p.card.id)));
+
+/** The cards in the board's line, the next to start first, as the brick numbered them. */
+export function boardInLine(cards: BoardCards | null | undefined): PlacedCard[] {
+  const placed = (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards));
+  return (cards?.turns.queue ?? []).flatMap((id) => placed.filter((p) => p.card.id === id));
+}
