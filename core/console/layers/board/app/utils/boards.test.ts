@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardAwaitedText, boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
-const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources });
+const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "" });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  artifacts: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true,
+  artifacts: [], decisions: [], orchestrator: null, master: { model: "", instructions: "" }, repository: "acme/p", product: true,
 };
 
 test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
@@ -25,11 +25,11 @@ test("the request is the form, trimmed", () => {
 
 test("a card's moves are drawn as the brick judged them: a refused one is marked and says why", () => {
   const card = { id: 1, title: "T", brief: "", board: "flux", state: "todo", created_at: "", updated_at: "", requester: "director", archived_at: null };
-  const p: BoardPlaced = { card, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }] };
+  const p: BoardPlaced = { card, moves: [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }], awaited: [] };
   assert.deepEqual([boardRefusal(p, "doing"), boardRefusal(p, "done"), boardRefusal(p, "todo")], ["", "pas depuis todo", ""]);
   assert.deepEqual(p.moves.map(boardMoveText), ["En cours", "Fait (refusé)"]);
   assert.equal(boardCanMove(p), true);
-  assert.equal(boardCanMove({ card, moves: [p.moves[1]!] }), false);
+  assert.equal(boardCanMove({ card, moves: [p.moves[1]!], awaited: [] }), false);
 });
 
 test("whence a state is entered, and the file beside the definition, in words", () => {
@@ -66,4 +66,10 @@ test("a board's repository and its clone, in words", () => {
   assert.equal(boardCloneText({ path: "/srv/b", designated: true, present: false }), "chemin désigné — pas encore cloné");
   assert.equal(boardCloneText({ path: "/r/clones/b", designated: false, present: true }), "celui de Debussy, dans le runtime de l'instance — cloné");
   assert.equal(boardCloneText({ path: "", designated: false, present: false }), "nulle part : désignez un chemin");
+});
+
+test("what a card awaits reads as its decisions' labels, and nothing when it awaits nothing", () => {
+  const x = (label: string) => ({ id: label, label, on: [], by: "", options: [] });
+  assert.equal(boardAwaitedText({ awaited: [] }), "");
+  assert.equal(boardAwaitedText({ awaited: [x("Verdict de cadrage"), x("Validation")] }), "attend : Verdict de cadrage, Validation");
 });

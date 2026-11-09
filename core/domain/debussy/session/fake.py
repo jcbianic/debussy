@@ -2,7 +2,7 @@
 
 `launch` and `send` only register the run (kept in `launches`, with the session each one resumes); the test then plays what the
 agent does: `say` adds a step, `finish` ends the run with a result, a cost and an exit code, `vanish` makes the process disappear
-with no exit code (a lost run), `spend` sets what the run cost so far; `init`, `call`, `edit` and `usage` script the trace a run leaves
+with no exit code (a lost run), `spend` sets what the run cost so far, `rate_limits` what it reports of the account's rate limits; `init`, `call`, `edit` and `usage` script the trace a run leaves
 (its set-up, the tools it called, the edits it made, how full its context is). `observe` answers from that script; `kill` is recorded in
 `stopped`. `refuse`, when set, makes the next launches and sends raise LaunchError."""
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
+from debussy.session.model import RateWindow
 from debussy.session.runner import Events, Launch, LaunchError, Ref, Step, Summary
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
@@ -77,12 +78,17 @@ class FakeAgent:
     def usage(self, run: str, *, used: int, window: int = 0) -> None:
         self._runs[run].usage = Usage(used, window)
 
+    def rate_limits(self, run: str, *windows: RateWindow) -> None:
+        """What the run reports of the account's rate limits, so far."""
+        self._runs[run].summary = replace(self._runs[run].summary, rate_limits=windows)
+
     def spend(self, run: str, cost: float) -> None:
         self._runs[run].summary = replace(self._runs[run].summary, cost=cost)
 
     def finish(self, run: str, *, result: str = "", cost: float = 0.0, turns: int = 1, rc: int = 0, error: bool = False) -> None:
         r = self._runs[run]
-        r.alive, r.rc, r.summary = False, rc, Summary(cost=cost, turns=turns, error=error, result=result)
+        r.alive, r.rc = False, rc
+        r.summary = Summary(cost=cost, turns=turns, error=error, result=result, rate_limits=r.summary.rate_limits)
 
     def vanish(self, run: str) -> None:
         self._runs[run].alive, self._runs[run].rc = False, None

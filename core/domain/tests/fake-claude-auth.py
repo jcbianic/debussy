@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""A stand-in for Claude Code's `claude auth status|login|logout` and for the quota's probe (`claude -p …`), its account kept in a JSON file (the first argument; the tests write
+it through `World.claude`). `login` prints its address and its prompt as Claude Code does, then waits for a code on its input: "bon"
+logs in (as `next`, the account the test prepared), anything else fails. Keys of the file that play a broken Claude Code:
+`broken` (status prints no JSON), `no_url` (login ends without an address), `by_itself` (login ends on its own, as when the browser
+of the machine finishes the sign-in), `logout_fails`. The probe reports `quota` (a `rate_limit_info`; none: it reports nothing) and
+counts itself in `probes`; `probe_fails` makes it fail."""
+
+import json
+import sys
+import time
+from pathlib import Path
+
+state_file, args = Path(sys.argv[1]), sys.argv[2:]
+state = json.loads(state_file.read_text())
+
+
+def save(account):
+    state["account"] = account
+    state_file.write_text(json.dumps(state))
+
+
+if args[:2] == ["auth", "status"]:
+    if state.get("broken"):
+        print("Error: something went wrong", file=sys.stderr)
+        sys.exit(1)
+    print(json.dumps(state["account"]))
+    sys.exit(0 if state["account"].get("loggedIn") else 1)
+elif args[:2] == ["auth", "logout"]:
+    if state.get("logout_fails"):
+        print("Error: could not log out", file=sys.stderr)
+        sys.exit(1)
+    save({"loggedIn": False, "authMethod": "none", "apiProvider": "firstParty"})
+    print("Successfully logged out from your Anthropic account.")
+elif args[:2] == ["auth", "login"]:
+    if state.get("no_url"):
+        print("Error: network unreachable")
+        sys.exit(1)
+    print("Opening browser to sign in…")
+    print(f"If the browser didn't open, visit: https://claude.example/oauth/authorize?console={int('--console' in args)}&state=x")
+    print("Paste code here if prompted > ", end="", flush=True)
+    if state.get("by_itself"):
+        time.sleep(0.1)
+        save(state["next"])
+        sys.exit(0)
+    code = sys.stdin.readline().strip()
+    if code != "bon":
+        print("OAuth error: Invalid code")
+        sys.exit(1)
+    save(state["next"])
+    print("Login successful.")
+elif args[:1] == ["-p"]:
+    state["probes"] = state.get("probes", 0) + 1
+    state_file.write_text(json.dumps(state))
+    if state.get("probe_fails"):
+        print("Error: not logged in", file=sys.stderr)
+        sys.exit(1)
+    print(json.dumps({"type": "system", "subtype": "init", "model": "claude-haiku"}))
+    if state.get("quota"):
+        print(json.dumps({"type": "rate_limit_event", "rate_limit_info": state["quota"]}))
+    print(json.dumps({"type": "result", "result": "ok", "total_cost_usd": 0.0007}))
+else:
+    sys.exit(2)

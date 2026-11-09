@@ -1,0 +1,335 @@
+"""`Cards` and what its board declares (ADR 0021): the orchestrator a card is given, the artifacts deposited on it, the decisions taken
+on it, and the conditions they open. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
+
+from pathlib import Path
+
+import pytest
+
+from debussy import card as card_brick
+from debussy.board import ORCHESTRATOR_ROLE
+from debussy.card import Decide, NewCard
+from debussy.card.store import CardStore
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
+from debussy.session import Start, Tell
+
+AUTO = """
+[board]
+name = "Auto"
+
+[[artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[artifacts]]
+id = "demo"
+label = "La démo"
+
+[[decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+by = "director"
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser le cadrage", note = true }]
+
+[[decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+from = ["framing", "review"]
+when = { decision = "framing" }
+
+[[states]]
+id = "review"
+from = ["build"]
+when = { artifact = "demo" }
+
+[[states]]
+id = "delivered"
+from = ["review"]
+when = { decision = "validation" }
+
+[orchestrator]
+model = "sonnet"
+instructions = "Fais avancer la carte."
+"""
+
+ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+
+
+def kind_of(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+@pytest.fixture
+def auto(world):
+    world.define("auto", AUTO)
+    return world
+
+
+def new(w, title="Un tableau", board="auto", caller=DIRECTOR):
+    return str(w.cards.create(NewCard(title=title, brief="Une page.", board=board), caller).id)
+
+
+def deposit(w, c, type, tmp_path, name="f.txt", caller=ORCHESTRATOR, body="x"):
+    f = tmp_path / name
+    f.write_text(body)
+    return w.cards.deposit(c, type, f, caller)
+
+
+def decide(w, c, decision, option, note="", caller=DIRECTOR):
+    return w.cards.decide(c, Decide(decision=decision, option=option, note=note), caller)
+
+
+# ---- the orchestrator
+
+
+def test_a_card_is_given_its_boards_orchestrator_when_it_is_created(auto):
+    c = new(auto)
+    d = auto.cards.get(c)
+    o = d.orchestrator
+    assert o is not None and (o.name, o.owner, o.role, o.model, o.cwd) == (
+        "card-1",
+        "card:1",
+        ORCHESTRATOR_ROLE,
+        "sonnet",
+        str(auto.folder.parent),
+    )
+    [first] = auto.sessions.get("card-1").messages
+    assert first.body.startswith("Fais avancer la carte.") and "## Ta carte : 1 « Un tableau »" in first.body and "Une page." in first.body
+    assert "`debussy card artifact --id 1 --type <type> --file <chemin>`" in first.body and "Verdict de cadrage" in first.body
+
+
+def test_a_board_without_an_orchestrator_gives_none_and_a_card_on_no_board_has_none(auto):
+    auto.add_board("plain", "todo", "done")
+    c, loose = new(auto, board="plain"), new(auto, board="")
+    assert auto.cards.get(c).orchestrator is None and auto.sessions.list().total == 0
+    assert kind_of(lambda: auto.cards.tell(c, "Où en es-tu ?")) == (Kind.NOT_FOUND, "NO_ORCHESTRATOR")
+    assert kind_of(lambda: auto.cards.tell(loose, "Où en es-tu ?")) == (Kind.NOT_FOUND, "NO_ORCHESTRATOR")
+
+
+def test_a_card_created_during_the_pause_stays_and_the_first_message_starts_its_orchestrator(auto):
+    auto.paused = True
+    c = new(auto)
+    assert auto.cards.get(c).orchestrator is None  # the pause refused it: the card stays
+    auto.paused = False
+    told = auto.cards.tell(c, "Commence.")
+    assert (told.outcome, told.name) == ("started", "card-1")
+    [first] = auto.sessions.get("card-1").messages
+    assert "## Ta carte : 1" in first.body and first.body.endswith("---\n\nCommence.")
+    assert auto.cards.tell(c, "Et ensuite ?").name == "card-1"  # the same session, from then on
+
+
+def test_a_session_of_another_owner_under_the_orchestrators_name_is_refused(auto):
+    auto.paused = True
+    c = new(auto)
+    auto.paused = False
+    auto.sessions.tell(Tell(name="card-1", text="x", start=Start()))
+    assert kind_of(lambda: auto.cards.tell(c, "Commence.")) == (Kind.REFUSED, "EXISTS")
+
+
+# ---- artifacts
+
+
+def test_an_artifact_is_kept_in_the_media_and_written_in_the_journal(auto, tmp_path):
+    c = new(auto)
+    a = deposit(auto, c, "demo", tmp_path, "capture écran.png", body="png")
+    assert (a.type, a.label, a.name, a.actor) == ("demo", "La démo", "capture écran.png", "id-0001")
+    kept = auto.cards.artifact(c, str(a.id))
+    assert kept.name == "capture écran.png" and kept.path.startswith(str(auto.media / "1")) and Path(kept.path).read_text() == "png"
+    (tmp_path / "capture écran.png").unlink()  # the file deposited is a copy: the session's folder may go
+    assert Path(auto.cards.artifact(c, str(a.id)).path).read_text() == "png"
+    d = auto.cards.get(c)
+    assert [(x.type, x.name) for x in d.artifacts] == [("demo", "capture écran.png")]
+    assert [(e.kind, e.text, e.actor) for e in d.journal][-1] == ("artifact", "capture écran.png", "id-0001")
+
+
+def test_several_files_of_a_type_are_several_deposits(auto, tmp_path):
+    c = new(auto)
+    deposit(auto, c, "demo", tmp_path, "a.gif")
+    deposit(auto, c, "demo", tmp_path, "b.png")
+    assert [x.name for x in auto.cards.get(c).artifacts] == ["a.gif", "b.png"]
+
+
+def test_an_artifact_is_refused_with_the_reason(auto, tmp_path):
+    c, loose = new(auto), new(auto, board="")
+    assert kind_of(lambda: deposit(auto, c, "proof", tmp_path)) == (Kind.INVALID, "ARTIFACT")
+    assert kind_of(lambda: deposit(auto, loose, "demo", tmp_path)) == (Kind.INVALID, "NO_BOARD")
+    assert kind_of(lambda: auto.cards.deposit(c, "demo", tmp_path / "absent.gif")) == (Kind.NOT_FOUND, "FILE")
+    auto.cards.archive(c)
+    assert kind_of(lambda: deposit(auto, c, "demo", tmp_path)) == (Kind.REFUSED, "ARCHIVED")
+    assert not auto.media.exists() or not any(auto.media.rglob("*.txt"))  # nothing kept for a refused deposit
+
+
+def test_a_deposit_refused_after_its_copy_keeps_nothing(auto, tmp_path, monkeypatch):
+    c = new(auto)
+    keep = auto.cards._media.keep
+
+    def archived_meanwhile(card, source):  # another process archives the card while the file is copied
+        name = keep(card, source)
+        auto.cards.archive(c)
+        return name
+
+    monkeypatch.setattr(auto.cards._media, "keep", archived_meanwhile)
+    assert kind_of(lambda: deposit(auto, c, "demo", tmp_path)) == (Kind.REFUSED, "ARCHIVED")
+    assert list((auto.media / "1").iterdir()) == []
+
+
+def test_a_file_that_cannot_be_kept_is_refused(auto, tmp_path):
+    c = new(auto)
+    auto.media.mkdir(parents=True)
+    (auto.media / "1").write_text("not a folder")
+    assert kind_of(lambda: deposit(auto, c, "demo", tmp_path)) == (Kind.INVALID, "FILE")
+
+
+def test_an_artifacts_file_is_found_by_its_line(auto, tmp_path):
+    c = new(auto)
+    a = deposit(auto, c, "demo", tmp_path)
+    assert kind_of(lambda: auto.cards.artifact(c, "1")) == (Kind.NOT_FOUND, "ARTIFACT")  # the line that created it
+    assert kind_of(lambda: auto.cards.artifact(c, "x")) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert kind_of(lambda: auto.cards.artifact(c, "99")) == (Kind.NOT_FOUND, "ARTIFACT")
+    for f in (auto.media / "1").iterdir():
+        f.unlink()
+    assert kind_of(lambda: auto.cards.artifact(c, str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
+
+
+def test_an_artifacts_label_is_its_type_once_the_board_no_longer_declares_it(auto, tmp_path):
+    c = new(auto)
+    deposit(auto, c, "demo", tmp_path)
+    auto.define("auto", '[board]\nname = "Auto"\n[[states]]\nid = "framing"\n')
+    assert [x.label for x in auto.cards.get(c).artifacts] == ["demo"]
+
+
+# ---- decisions
+
+
+def test_a_decision_awaited_once_its_artifacts_are_there_opens_the_state_it_guards(auto, tmp_path):
+    c = new(auto)
+    assert auto.cards.get(c).awaited == []
+    assert kind_of(lambda: auto.cards.set_state(c, "build")) == (Kind.REFUSED, "CONDITION")
+    deposit(auto, c, "framing", tmp_path)
+    d = auto.cards.get(c)
+    assert [x.id for x in d.awaited] == ["framing"] and [x.label for x in d.awaited[0].options] == ["Go", "Réviser le cadrage"]
+    assert (d.moves[0].state, d.moves[0].refused) == (
+        "build",
+        "pour entrer dans build, il faut une décision verte « Verdict de cadrage »",
+    )
+    taken = decide(auto, c, "framing", "go").taken
+    assert (taken.decision, taken.option, taken.text, taken.green, taken.actor) == (
+        "framing",
+        "go",
+        "Verdict de cadrage : Go",
+        True,
+        "director",
+    )
+    d = auto.cards.get(c)
+    assert d.awaited == [] and d.moves[0].refused == "" and [x.text for x in d.decisions] == ["Verdict de cadrage : Go"]
+    assert auto.cards.set_state(c, "build", ORCHESTRATOR).state == "build"  # the orchestrator moves the card, not the core
+
+
+def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_orchestrator(auto, tmp_path):
+    c = new(auto)
+    deposit(auto, c, "framing", tmp_path)
+    assert kind_of(lambda: decide(auto, c, "framing", "revise")) == (Kind.INVALID, "NOTE")
+    decided = decide(auto, c, "framing", "revise", "  Trop large : une page seulement.  ")
+    assert (decided.taken.green, decided.taken.note, decided.told) == (False, "Trop large : une page seulement.", "queued")
+    assert auto.cards.get(c).card.state == "framing" and auto.cards.get(c).awaited == []  # the orchestrator's turn
+    told = auto.sessions.get("card-1").messages[-1].body
+    assert told.startswith("Décision sur ta carte 1 « Un tableau » : Verdict de cadrage : Réviser le cadrage.")
+    assert "Note : Trop large : une page seulement." in told and "`debussy card show --id 1`" in told
+    deposit(auto, c, "framing", tmp_path)  # a new framing: the decision is awaited again
+    assert [x.id for x in auto.cards.get(c).awaited] == ["framing"]
+
+
+def test_a_decision_for_the_director_alone_is_refused_to_a_session(auto, tmp_path):
+    c = new(auto)
+    deposit(auto, c, "framing", tmp_path)
+    assert kind_of(lambda: decide(auto, c, "framing", "go", caller=ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert auto.cards.get(c).decisions == []
+
+
+def test_a_decision_a_session_may_take_is_not_told_to_the_orchestrator_that_took_it(auto, tmp_path):
+    c = new(auto)
+    deposit(auto, c, "framing", tmp_path)
+    decide(auto, c, "framing", "go")
+    auto.cards.set_state(c, "build", ORCHESTRATOR)
+    deposit(auto, c, "demo", tmp_path)
+    auto.cards.set_state(c, "review", ORCHESTRATOR)
+    before = len(auto.sessions.get("card-1").messages)
+    decided = decide(auto, c, "validation", "ok", caller=ORCHESTRATOR)
+    assert (decided.told, decided.taken.actor) == ("", "id-0001") and len(auto.sessions.get("card-1").messages) == before
+    assert auto.cards.set_state(c, "delivered", ORCHESTRATOR).state == "delivered"
+
+
+def test_a_validation_taken_before_a_new_demo_no_longer_opens_the_state(auto, tmp_path):
+    c = new(auto)
+    deposit(auto, c, "framing", tmp_path)
+    decide(auto, c, "framing", "go")
+    auto.cards.set_state(c, "build")
+    deposit(auto, c, "demo", tmp_path)
+    auto.cards.set_state(c, "review")
+    decide(auto, c, "validation", "ok")
+    deposit(auto, c, "demo", tmp_path)  # a new demo since: the validation is no longer fresh
+    assert kind_of(lambda: auto.cards.set_state(c, "delivered")) == (Kind.REFUSED, "CONDITION")
+    assert [x.id for x in auto.cards.get(c).awaited] == ["validation"]
+
+
+def test_a_decision_is_refused_with_the_reason(auto, tmp_path):
+    c, loose = new(auto), new(auto, board="")
+    assert kind_of(lambda: decide(auto, c, "framing", "go")) == (Kind.REFUSED, "NO_ARTIFACT")
+    assert kind_of(lambda: decide(auto, c, "shipping", "go")) == (Kind.INVALID, "DECISION")
+    assert kind_of(lambda: decide(auto, loose, "framing", "go")) == (Kind.INVALID, "NO_BOARD")
+    auto.cards.archive(c)
+    assert kind_of(lambda: decide(auto, c, "framing", "go")) == (Kind.REFUSED, "ARCHIVED")
+
+
+def test_a_decision_is_kept_when_telling_the_orchestrator_is_refused(auto, tmp_path):
+    c = new(auto)
+    deposit(auto, c, "framing", tmp_path)
+    auto.paused = True
+    decided = decide(auto, c, "framing", "go")
+    assert decided.told == "" and "pause" in decided.why and [x.text for x in auto.cards.get(c).decisions] == ["Verdict de cadrage : Go"]
+
+
+def test_a_decision_on_a_card_without_an_orchestrator_is_told_to_no_one(auto, tmp_path):
+    auto.paused = True
+    c = new(auto)
+    auto.paused = False
+    deposit(auto, c, "framing", tmp_path)
+    assert decide(auto, c, "framing", "go").told == "" and auto.sessions.list().total == 0
+
+
+def test_a_boards_cards_are_offered_the_moves_their_own_journal_opens(auto, tmp_path):
+    assert auto.cards.on_board("auto").total == 0
+    a, b = new(auto, "A"), new(auto, "B")
+    deposit(auto, b, "framing", tmp_path)
+    decide(auto, b, "framing", "go")
+    deposit(auto, a, "framing", tmp_path)
+    placed = {p.card.title: p for p in auto.cards.on_board("auto").columns[0].lanes[0].cards}
+    assert placed["A"].moves[0].refused and placed["B"].moves[0].refused == ""
+    assert [x.label for x in placed["A"].awaited] == ["Verdict de cadrage"] and placed["B"].awaited == []  # seen on the board
+    assert a != b
+
+
+# ---- the ledger
+
+
+def test_the_migration_that_brings_the_journals_data_keeps_every_line(tmp_path):
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V3)])
+    old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Ancienne', 't', 't', 'director')")
+    old.db.execute("INSERT INTO card_journal (card_id, at, actor_kind, kind, text) VALUES (1, 't', 'director', 'created', 'Ancienne')")
+    del old
+    [e] = CardStore(open_ledger(path)).journal(1)
+    assert (e.kind, e.text, e.data) == ("created", "Ancienne", {})

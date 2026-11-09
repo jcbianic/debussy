@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from debussy.board import MoveView
+from debussy.board import DecisionView, MoveView
 from debussy.card.model import CardEntry, Entry, EntryKind
 from debussy.kernel.caller import key
 from debussy.kernel.views import View
@@ -61,14 +61,87 @@ class EntryView(View):
         return cls(id=e.id, at=e.at, actor=key(e.actor), kind=e.kind, text=e.text)
 
 
+class Decide(BaseModel):
+    """A decision taken on a card: a decision its board declares, one of its options, and a note (that option may ask for one)."""
+
+    decision: str = Field(min_length=1)
+    option: str = Field(min_length=1)
+    note: str = ""
+
+
+class ArtifactView(View):
+    """A file deposited on a card: its place in the journal (`id`, what fetches it), its type and the type's label on the board, the
+    name it was deposited with, when and by whom."""
+
+    id: int
+    type: str
+    label: str
+    name: str
+    at: str
+    actor: str
+
+    @classmethod
+    def of(cls, e: Entry, label: str) -> ArtifactView:
+        return cls(id=e.id or 0, type=e.data["type"], label=label, name=e.text, at=e.at, actor=key(e.actor))
+
+
+class DecisionTaken(View):
+    """A decision taken on a card, as it was taken: the decision and the option (and in words, as the board named them then), whether
+    that option was green, its note, when and by whom."""
+
+    id: int
+    decision: str
+    option: str
+    text: str
+    green: bool = False
+    note: str = ""
+    at: str
+    actor: str
+
+    @classmethod
+    def of(cls, e: Entry) -> DecisionTaken:
+        x = e.data
+        return cls(
+            id=e.id or 0,
+            decision=x["decision"],
+            option=x["option"],
+            text=e.text,
+            green=bool(x.get("green")),
+            note=x.get("note", ""),
+            at=e.at,
+            actor=key(e.actor),
+        )
+
+
+class Decided(View):
+    """A decision taken, and what its telling the card's orchestrator came to (`told`: started, resumed, queued, held; empty: not told,
+    no orchestrator or it took the decision itself, or refused, `why` says why)."""
+
+    taken: DecisionTaken
+    told: str = ""
+    why: str = ""
+
+
+class ArtifactFile(View):
+    """Where an artifact's file is kept, and the name it was deposited with: what the gateway serves."""
+
+    path: str
+    name: str
+
+
 class CardDetail(View):
-    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too), and on a board each other state of
-    it with why the board refuses it now (empty on no board: any word is a state)."""
+    """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too) and its orchestrator among them, its
+    artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
+    (empty on no board: any word is a state) and the decisions it awaits."""
 
     card: CardView
     journal: list[EntryView]
     sessions: list[SessionView]
+    orchestrator: SessionView | None = None
+    artifacts: list[ArtifactView] = []
+    decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
+    awaited: list[DecisionView] = []
 
 
 class CardListing(View):
@@ -77,10 +150,12 @@ class CardListing(View):
 
 
 class PlacedCard(View):
-    """A card on its board, and each other state of the board with why the board refuses it now (empty: the card may enter it)."""
+    """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), and the
+    decisions it awaits (what the Director sees on the board without opening the card)."""
 
     card: CardView
     moves: list[MoveView]
+    awaited: list[DecisionView] = []
 
 
 class CardLane(View):

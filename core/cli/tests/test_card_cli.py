@@ -104,3 +104,70 @@ def test_refusals_are_exit_codes(world, monkeypatch):
     assert card(world, monkeypatch, "state", "--id", "1", "--to", "deux mots").exit_code == 2
     assert card(world, monkeypatch, "archive").exit_code == 2  # no --id
     assert card(world, monkeypatch, "archive", "--id", "7").exit_code == 1
+
+
+AUTO = """
+[board]
+name = "Auto"
+[[artifacts]]
+id = "demo"
+label = "La démo"
+[[decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+by = "director"
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+[[states]]
+id = "review"
+[[states]]
+id = "delivered"
+when = { decision = "validation" }
+[orchestrator]
+instructions = "Fais avancer la carte."
+"""
+
+
+def test_an_artifact_a_decision_and_the_orchestrator(world, monkeypatch, tmp_path):
+    world.define("auto", AUTO)
+    card(world, monkeypatch, "create", "--title", "T", "--board", "auto")
+    f = tmp_path / "demo.gif"
+    f.write_text("gif")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    r = card(world, monkeypatch, "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=orchestrator)
+    assert r.exit_code == 0 and r.output.strip() == "deposited 3 demo « demo.gif »"
+    shown = card(world, monkeypatch, "show", "--id", "1").output
+    assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
+    assert "artifact 3  La démo: demo.gif  by id-0001" in shown and "orchestrator card-1 " in shown
+    assert card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "ok", env=orchestrator).exit_code == 3
+    r = card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
+    assert r.output.strip() == "decided Validation : Corriger  told to the orchestrator (queued)"
+    assert "decision Validation : Corriger: Trop lent." in card(world, monkeypatch, "show", "--id", "1").output
+    r = card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "ok")
+    assert r.output.strip().startswith("decided Validation : Validé (green)")
+    assert card(world, monkeypatch, "state", "--id", "1", "--to", "delivered", env=orchestrator).exit_code == 0
+    assert card(world, monkeypatch, "tell", "--id", "1", "Merci.").output.strip() == "queued card-1 run 1"
+    prompt = tmp_path / "p.md"
+    prompt.write_text("Encore.")
+    assert card(world, monkeypatch, "tell", "--id", "1", "--prompt-file", str(prompt)).exit_code == 0
+    assert world.sessions.get("card-1").messages[-1].body == "Encore."
+
+
+def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, monkeypatch, tmp_path):
+    world.define("auto", AUTO)
+    world.paused = True
+    card(world, monkeypatch, "create", "--title", "T", "--board", "auto")  # the pause: no orchestrator
+    world.paused = False
+    assert card(world, monkeypatch, "artifact", "--id", "1", "--type", "demo").exit_code == 2  # no --file
+    assert card(world, monkeypatch, "artifact", "--id", "1", "--type", "demo", "--file", str(tmp_path / "x")).exit_code == 1
+    assert card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation").exit_code == 2  # no --option
+    assert card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "ok").exit_code == 3  # no demo
+    assert card(world, monkeypatch, "tell", "--id", "1").exit_code == 2  # nothing to say
+    assert card(world, monkeypatch, "tell", "--id", "1", "--prompt-file", str(tmp_path / "x")).exit_code == 1
+    f = tmp_path / "demo.gif"
+    f.write_text("gif")
+    card(world, monkeypatch, "artifact", "--id", "1", "--type", "demo", "--file", str(f))
+    r = card(world, monkeypatch, "decide", "--id", "1", "--decision", "validation", "--option", "ok")
+    assert r.output.strip() == "decided Validation : Validé (green)"  # no orchestrator: told to no one
+    world.paused = True
+    assert card(world, monkeypatch, "tell", "--id", "1", "Commence.").exit_code == 3

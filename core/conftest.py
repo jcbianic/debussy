@@ -1,5 +1,6 @@
 import dataclasses
 import itertools
+import json
 import subprocess
 import sys
 import tempfile
@@ -8,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy import instance
+from debussy import account, instance
 from debussy.board import BoardFiles, Boards
 from debussy.build import Debussy
 from debussy.card import Cards
@@ -23,13 +24,24 @@ for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/
     sys.path.insert(0, str(_ext.parent))
 
 UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of the tests
+FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"  # Claude Code's `auth`, played
+LOGGED_IN = {
+    "loggedIn": True,
+    "authMethod": "claude.ai",
+    "apiProvider": "firstParty",
+    "email": "jean.dupont@example.org",
+    "orgId": "0000-secret",
+    "orgName": "Atelier Dupont",
+    "subscriptionType": "max",
+    "configDirectory": "/home/jean/.claude",
+}
 
 
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
-    Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`). `world.store` is
-    the brick's store, for the tests that read the trail."""
+    Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
+    `world.claude(...)` sets). `world.store` is the brick's store, for the tests that read the trail."""
 
     def __init__(self, cap=4, folder=None):
         self.agent = FakeAgent()
@@ -62,7 +74,8 @@ class World:
             remote=lambda repo: str(self.remotes / repo),
             clock=clock,
         )
-        self.cards = Cards(ledger, self.sessions, self.boards, clock=clock)
+        self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
+        self.cards = Cards(ledger, self.sessions, self.boards, media=self.media, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, lambda at: dataclasses.replace(self.machine, at=at), clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
@@ -70,7 +83,29 @@ class World:
         self.product_down = ""  # why the instance's Product does not answer ("" : it does)
         self.clock = clock
         self.instance = self.keeper(Settings(home=None, runtime=Path("/nonexistent/runtime")))  # Debussy runs bare: no instance
-        self.debussy = Debussy(sessions=self.sessions, boards=self.boards, cards=self.cards, host=self.host, instance=self.instance)
+        self.accounts = self._accounts(self.folder.parent / "claude")
+        self.debussy = Debussy(
+            sessions=self.sessions, boards=self.boards, cards=self.cards, host=self.host, instance=self.instance, account=self.accounts
+        )
+
+    def _accounts(self, at, clock=None):
+        """The account module on a played Claude Code (FAKE_CLAUDE), its state in `at/state.json`, logged in as LOGGED_IN."""
+        at.mkdir(parents=True, exist_ok=True)
+        self._claude_state = at / "state.json"
+        self._claude_state.write_text(json.dumps({"account": LOGGED_IN, "next": LOGGED_IN}))
+        claude = at / "claude"
+        claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
+        claude.chmod(0o755)
+        return account.wire(Settings(home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude)}), self.sessions, clock=clock or self.clock)
+
+    def claude(self, **state):
+        """The played Claude Code's state, changed: `account` (what `auth status` says), `next` (who `auth login` logs in), and the
+        keys that break it (`broken`, `no_url`, `by_itself`, `logout_fails`), and what the probe reports (`quota`, `probe_fails`; see
+        fake-claude-auth.py)."""
+        self._claude_state.write_text(json.dumps({**json.loads(self._claude_state.read_text()), **state}))
+
+    def claude_said(self):
+        return json.loads(self._claude_state.read_text())
 
     def keeper(self, settings):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
@@ -84,7 +119,14 @@ class World:
 
     def debussy_for(self, settings):
         """`Debussy` on the world's bricks, for the instance `settings` define."""
-        return Debussy(sessions=self.sessions, boards=self.boards, cards=self.cards, host=self.host, instance=self.keeper(settings))
+        return Debussy(
+            sessions=self.sessions,
+            boards=self.boards,
+            cards=self.cards,
+            host=self.host,
+            instance=self.keeper(settings),
+            account=self.accounts,
+        )
 
     def remote(self, repo):
         """A repository `repo` (owner/name) the boards' clones are made from: a git repository with one commit, in `world.remotes`."""

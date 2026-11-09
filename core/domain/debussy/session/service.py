@@ -9,6 +9,7 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
+  rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
   sweep()                    the pass: settle runs whose process ended, deliver what waits
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
@@ -26,6 +27,7 @@ and a verb called under it could not release it before its launch or its kill.""
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -49,6 +51,8 @@ from debussy.session.views import (
     Detail,
     Listing,
     MessageView,
+    RateLimits,
+    RateWindowView,
     RunView,
     SessionView,
     StepView,
@@ -254,6 +258,16 @@ class Sessions:
                 ),
             )
 
+    def rate_limits(self) -> RateLimits | None:
+        """What the last run that read them saw of the account's rate limits; None when no run has. A read of the ledger: cheap."""
+        with self._lock:
+            r = self._store.last_rate_limits()
+            if r is None or r.rate_limits_at is None:
+                return None
+            s = self._need(r.session)
+        windows = [RateWindowView(**w) for w in json.loads(r.rate_limits)]
+        return RateLimits(seen_at=r.rate_limits_at, session=s.id, session_name=s.name, run=r.id, windows=windows)
+
     def tree(self, key: str) -> Tree:
         """The family of a session: from `key` up through its owners (while an owner is a session) to the root, then the whole tree below
         it, depth first, with every message told to a session of it. A read: nothing is written."""
@@ -361,6 +375,10 @@ class Sessions:
             if now_r is None or not now_r.live:  # stopped meanwhile
                 return 0
             cost = ev.summary.cost if ev.summary.cost is not None else now_r.cost_usd
+            seen = d.rate_limits_json(ev.summary.rate_limits) or now_r.rate_limits
+            if seen != now_r.rate_limits:  # a new reading of the account's rate limits
+                now_r = replace(now_r, rate_limits=seen, rate_limits_at=self._clock())
+                self._store.save_run(now_r)
             if status == "running":
                 if now_r.status != "running" or cost != now_r.cost_usd:
                     self._store.save_run(replace(now_r, status="running", cost_usd=cost))

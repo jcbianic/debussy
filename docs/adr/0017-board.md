@@ -84,7 +84,7 @@ board (le Scope d'un rôle, #76).
 D2 et D4 sont amendés ; le reste tient. **Confirmé** (2026-11-09, le Directeur) : le retrait des conditions d'entrée est définitif
 jusqu'aux tickets qui donnent à la carte ce qu'elles lisent.
 
-**A1. Pas encore de condition d'entrée.** Une carte n'a aujourd'hui ni artefact, ni verdict, ni enfant, et son journal n'a que deux
+**A1. Pas encore de condition d'entrée.** *(Remplacé par l'ADR 0021 : les conditions `artifact` et `decision` reviennent.)* Une carte n'a aujourd'hui ni artefact, ni verdict, ni enfant, et son journal n'a que deux
 genres de ligne, que le core écrit lui-même (`created` à sa création, `state` à chaque état, y compris le premier sur un board). Les
 quatre formes de D2 jugeaient donc toujours de la même façon : `artifact` et `verdict` ne tenaient jamais (l'état était
 inatteignable), `children` tenait toujours, `event` tenait toujours pour `created` et `state` et jamais pour un autre mot. Un board

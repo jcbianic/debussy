@@ -12,6 +12,15 @@ export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
 /** A state the card may go to on its board, and why the board refuses it now (`refused`; empty: admitted). */
 export type CardMove = Schemas["MoveView"];
+/** A file deposited on the card. */
+export type CardArtifact = Schemas["ArtifactView"];
+/** A decision its board declares, which the card awaits: its options, each green or not, with a note or not. */
+export type CardDecision = Schemas["DecisionView"];
+export type CardOption = Schemas["OptionView"];
+/** A decision taken on the card, and what telling its orchestrator came to. */
+export type CardDecided = Schemas["Decided"];
+/** What the Director chose on an awaited decision. */
+export type CardChoice = { decision: string; option: string; note: string };
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
 export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : "/cards");
 
@@ -26,6 +35,8 @@ export function cardEntryText(e: EntryView): string {
   if (e.kind === "created") return `a créé la carte « ${e.text} »`;
   if (e.kind === "archived") return e.text ? `a archivé la carte : ${e.text}` : "a archivé la carte";
   if (e.kind === "unarchived") return e.text ? `a désarchivé la carte : ${e.text}` : "a désarchivé la carte";
+  if (e.kind === "artifact") return `a déposé « ${e.text} »`;
+  if (e.kind === "decision") return `a décidé : ${e.text}`;
   return `a passé l'état à ${e.text}`;
 }
 
@@ -45,3 +56,12 @@ export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (s
 /** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
   shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
+
+/** Where an artifact's file is served (inline). */
+export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
+
+/** Whether an artifact is shown as an image, by its name. */
+export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name);
+
+/** An option may be chosen once the note it asks for is written. */
+export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();

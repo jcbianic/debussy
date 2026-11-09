@@ -19,7 +19,12 @@ GATEWAY = CORE / "gateway" / "debussy_gateway"
 CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
 
 
-NOT_BRICKS = {"kernel", "instance"}  # what every brick shares; what Debussy does for the instance (ADR 0015): a module, not a brick
+NOT_BRICKS = {
+    "kernel",
+    "instance",
+    "account",
+}  # what every brick shares; modules, not bricks: no table (the instance, ADR 0015; the account)
+MODULES = ["instance", "account"]
 
 
 def bricks() -> list[str]:
@@ -50,14 +55,14 @@ def test_every_brick_is_a_layer_between_the_schema_and_the_kernel():
     layers = contract("Layers of the domain")["layers"]
     assert layers[:2] == ["debussy.build", "debussy.schema"] and layers[-1] == "debussy.kernel"
     named = {m.strip() for layer in layers[2:-1] for m in layer.split("|")}
-    assert named == {f"debussy.{b}" for b in [*bricks(), "instance"]}
+    assert named == {f"debussy.{b}" for b in [*bricks(), *MODULES]}
 
 
 def test_outside_a_brick_nothing_reaches_its_files():
-    # One `protected` contract per brick, by wildcard: its files are imported from inside it only, whoever imports it from outside
-    # (an edge, the composition root, the schema, another brick, the instance's module); a file added to it is held by itself.
+    # One `protected` contract per brick and module, by wildcard: its files are imported from inside it only, whoever imports it from
+    # outside (an edge, the composition root, the schema, another brick, a module); a file added to it is held by itself.
     protected = {(tuple(c["protected_modules"]), tuple(c["allowed_importers"])) for c in CONTRACTS if c["type"] == "protected"}
-    for brick in [*bricks(), "instance"]:
+    for brick in [*bricks(), *MODULES]:
         assert ((f"debussy.{brick}.*",), (f"debussy.{brick}",)) in protected, f"{brick}: no contract keeps its files inside it"
 
 

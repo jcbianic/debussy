@@ -1,4 +1,4 @@
-// End to end, the Session, Card and Board bricks: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
+// End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
 // `claude` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -798,7 +798,7 @@ test("the definition is edited on its configuration: a mistake is refused with i
   expected(422);
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nwhen = { artifact = "proof" }\n');
   await page.click("[data-test=board-save]");
-  await page.locator("[data-test=board-save-error]", { hasText: "states[1].when : pas de condition d'entrée" }).waitFor();
+  await page.locator("[data-test=board-save-error]", { hasText: "states[1].when.artifact : 'proof' n'est pas un type d'artefact" }).waitFor();
   expected(422);
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
     + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
@@ -873,6 +873,63 @@ test("an unknown card says so", async () => {
   await page.getByText("Carte introuvable : 99").waitFor();
 });
 
+// ---- artifacts and decisions (ADR 0019): the orchestrator deposits, the Director decides from the card's page
+
+const LIVRAISON = `[board]
+name = "Livraison"
+[[artifacts]]
+id = "demo"
+label = "La démo"
+[[decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+by = "director"
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+[[states]]
+id = "review"
+label = "En revue"
+[[states]]
+id = "delivered"
+label = "Livrée"
+when = { decision = "validation" }
+[orchestrator]
+instructions = "Fais avancer la carte."
+`;
+// A PNG of one pixel: an artifact the card's page draws.
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
+
+test("a card's orchestrator deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await fetch(`http://127.0.0.1:${GATEWAY}/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const r = await fetch(`http://127.0.0.1:${GATEWAY}/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une démo à valider", board: "livraison" }),
+  });
+  const { id } = await r.json();
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo);
+  assert.equal(deposit.status, 0, deposit.stderr);
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await page.locator("[data-test=card-orchestrator] a", { hasText: `card-${id}` }).waitFor();   // started with the card
+  await page.locator("[data-test=card-artifacts] img").waitFor();
+  assert.ok(await page.locator("[data-test=card-artifacts] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  assert.ok(await page.locator("[data-test=card-option-validation-fix]").isDisabled());   // « Corriger » asks for a note
+  await page.fill("[data-test=card-note-validation]", "Trop petit.");
+  await page.click("[data-test=card-option-validation-fix]");
+  await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the orchestrator's turn now
+  assert.match(await page.locator("[data-test=card-move] option", { hasText: "Livrée" }).innerText(), /il faut une décision verte « Validation »/);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // a new demo
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();   // awaited again, read on the next poll
+  await page.click("[data-test=card-option-validation-ok]");
+  await page.locator("[data-test=card-journal] li", { hasText: "a décidé : Validation : Validé" }).waitFor();
+  await page.selectOption("[data-test=card-move]", "delivered");
+  await page.click("button:has-text('Changer')");
+  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
+});
+
 // ---- the instance's session and the restart
 
 test("the instance's sessions, one per subject, start from its page and are held on their own session page", async () => {
@@ -937,6 +994,37 @@ test("a definition changed is announced with its fields, and the restart from th
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
+});
+
+test("the account, reached from the sidebar's foot, is shown, logged out, and logged in again with the code its page gives", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.click("[data-test=account-link]");   // not an entry of the navigation: a link at the foot, beside the appearance
+  await page.waitForURL(/\/account$/);
+  assert.match(await page.locator("[data-test=account-verdict]").innerText(), /Connecté : jean@example\.org/);
+  assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Max/);
+  // No logout while a session runs (its next turn would fail): wait for the sessions the tests above started to end.
+  for (let i = 0; i < 150 && (await (await fetch(`http://127.0.0.1:${GATEWAY}/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));
+  await page.click("[data-test=account-logout]");
+  await page.click("[data-test=account-logout-confirm]");
+  await page.locator("[data-test=account-verdict]", { hasText: "Non connecté" }).waitFor();
+  await page.click("[data-test=account-login-start]");
+  assert.equal(await page.locator("[data-test=account-login-url]").getAttribute("href"), "https://claude.example/oauth/authorize?e2e=1");
+  await page.locator("[data-test=account-login-code]").fill("le-code");
+  await page.click("[data-test=account-login-send]");
+  await page.locator("[data-test=account-verdict]", { hasText: "marie@example.org" }).waitFor();
+  assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
+});
+
+test("the quota the runs reported is in the header, and on the Compte page, where the probe measures it again", async () => {
+  await page.goto(`${BASE}/sessions`);
+  const card = page.locator("[data-test=quota-card]");
+  await card.waitFor();
+  assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %/s);
+  await card.click();
+  await page.waitForURL(/\/account$/);
+  assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
+  await page.click("[data-test=quota-measure]");
+  await page.locator("[data-test=quota-seen]", { hasText: "par la sonde" }).waitFor();
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

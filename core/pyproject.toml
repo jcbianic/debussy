@@ -90,26 +90,28 @@ type = "independence"
 modules = ["debussy_cli", "debussy_gateway"]
 
 [[tool.importlinter.contracts]]
-name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the instance's module beside the highest), the kernel (which names no brick)"
+name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the modules beside the highest: they name Session), the kernel (which names no brick)"
 type = "layers"
-layers = ["debussy.build", "debussy.schema", "debussy.card | debussy.instance", "debussy.board", "debussy.session | debussy.host", "debussy.kernel"]
+layers = ["debussy.build", "debussy.schema", "debussy.card | debussy.instance | debussy.account", "debussy.board", "debussy.session | debussy.host", "debussy.kernel"]
 
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
 type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.card.model",
-    "debussy.board.model", "debussy.host.model"]
+    "debussy.board.model", "debussy.host.model",
+    "debussy.account.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings",
-    "debussy.card.store", "debussy.card.service",
+    "debussy.card.store", "debussy.card.service", "debussy.card.media",
     "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.clones",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
+    "debussy.account.claude", "debussy.account.service", "debussy.account.quota",
 ]
 
-# A brick is reached through its package alone (ADR 0014 D1): its files are imported from inside it only, whoever imports it from
-# outside (an edge, `build`, `schema`, another brick, the instance's module). One contract each, by wildcard, so that a file added to a
-# brick is held the moment it exists; `core/tests/test_architecture.py` checks that every brick, and the instance's module, has its own.
+# A brick (or a module: the instance's, the account's) is reached through its package alone (ADR 0014 D1): its files are imported from
+# inside it only, whoever imports it from outside (an edge, `build`, `schema`, another brick, a module). One contract each, by wildcard,
+# so that a file added to it is held the moment it exists; `core/tests/test_architecture.py` checks that each has its own.
 [[tool.importlinter.contracts]]
 name = "Session's files are imported from inside it only: outside, its package"
 type = "protected"
@@ -139,6 +141,12 @@ name = "The instance's module's files are imported from inside it only: outside,
 type = "protected"
 protected_modules = ["debussy.instance.*"]
 allowed_importers = ["debussy.instance"]
+
+[[tool.importlinter.contracts]]
+name = "The account's module's files are imported from inside it only: outside, its package"
+type = "protected"
+protected_modules = ["debussy.account.*"]
+allowed_importers = ["debussy.account"]
 
 # Strict; every function of the three packages is annotated, the tests are checked without annotating each test function.
 [tool.mypy]

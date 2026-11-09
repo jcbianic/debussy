@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The V2 sidebar (brand, fold, navigation, and at its foot the `foot` slot: the appearance). Presenter: the entries come from the bricks
+// The V2 sidebar (brand, fold, navigation, and at its foot the `foot` slot: the account, the appearance). Presenter: the entries come from the bricks
 // through the layout, the fold and drawer state too, and `tag`, a word set on the brand (a dev instance: « dev »); it only emits `toggle`
 // (fold, unfold) and `close` (close the drawer).
 defineProps<{ items: NavItem[]; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string }>();
