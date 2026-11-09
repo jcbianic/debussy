@@ -18,7 +18,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value} · Debuss
       <BaseMeta class="num" data-test="card-meta">
         <span>n° {{ data.card.id }}</span>
         <span>sans board</span>
-        <span>créée par {{ data.card.requester }}</span>
+        <span>créée par {{ data.card.requester_name }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
       </BaseMeta>
     </template>

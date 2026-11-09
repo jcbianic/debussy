@@ -284,7 +284,11 @@ def test_a_decision_a_session_may_take_is_not_told_to_the_orchestrator_that_took
     auto.cards.set_state(c, "review", ORCHESTRATOR)
     before = len(auto.sessions.get("card-1").messages)
     decided = decide(auto, c, "validation", "ok", caller=ORCHESTRATOR)
-    assert (decided.told, decided.taken.actor) == ("", "id-0001") and len(auto.sessions.get("card-1").messages) == before
+    assert (decided.told, decided.taken.actor, decided.taken.actor_name) == ("", "id-0001", "card-1")
+    assert len(auto.sessions.get("card-1").messages) == before
+    d = auto.cards.get(c)  # a party is keyed by its id and read by its name, in every view of the card
+    assert {(x.actor, x.actor_name) for x in [*d.artifacts, *d.decisions[1:]]} == {("id-0001", "card-1")}
+    assert ("id-0001", "card-1") in {(e.actor, e.actor_name) for e in d.journal}
     assert auto.cards.set_state(c, "delivered", ORCHESTRATOR).state == "delivered"
 
 

@@ -14,7 +14,7 @@ const card = computed(() => props.detail.card);
 const facts = computed(() => [
   { label: "Board", value: card.value.board },
   { label: "État", value: card.value.state, mono: true },
-  { label: "Créée par", value: card.value.requester },
+  { label: "Créée par", value: card.value.requester_name },
   { label: "Créée", value: shortTime(card.value.created_at) },
   { label: "Modifiée", value: shortTime(card.value.updated_at) },
   ...(card.value.archived_at ? [{ label: "Archivée", value: shortTime(card.value.archived_at) }] : []),

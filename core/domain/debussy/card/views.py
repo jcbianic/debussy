@@ -4,11 +4,13 @@ gateway serves them as JSON, the console reads them through the types generated 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from pydantic import BaseModel, Field
 
 from debussy.board import CardTypeView, DecisionView, JournalKindView, MoveView
 from debussy.card.model import CardEntry, Entry
-from debussy.kernel.caller import key
+from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
 
@@ -33,11 +35,13 @@ class CardView(View):
     created_at: str
     updated_at: str
     requester: str = "director"
+    requester_name: str = "director"
     archived_at: str | None = None  # set: archived, out of the default lists and off its board; its journal says by whom and why
     type: str = ""  # its card type on its board; empty on no board
 
     @classmethod
-    def of(cls, c: CardEntry) -> CardView:
+    def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`)."""
         return cls(
             id=c.id,
             title=c.title,
@@ -47,6 +51,7 @@ class CardView(View):
             created_at=c.created_at,
             updated_at=c.updated_at,
             requester=key(c.requester),
+            requester_name=shown(c.requester, names),
             archived_at=c.archived_at,
             type=c.type,
         )
@@ -58,13 +63,14 @@ class EntryView(View):
     id: int | None
     at: str
     actor: str
+    actor_name: str
     kind: str
     text: str = ""
     label: str = ""
 
     @classmethod
-    def of(cls, e: Entry, label: str = "") -> EntryView:
-        return cls(id=e.id, at=e.at, actor=key(e.actor), kind=e.kind, text=e.text, label=label)
+    def of(cls, e: Entry, names: Mapping[str, str], label: str = "") -> EntryView:
+        return cls(id=e.id, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names), kind=e.kind, text=e.text, label=label)
 
 
 class Write(BaseModel):
@@ -100,10 +106,13 @@ class ArtifactView(View):
     name: str
     at: str
     actor: str
+    actor_name: str
 
     @classmethod
-    def of(cls, e: Entry, label: str) -> ArtifactView:
-        return cls(id=e.id or 0, type=e.data["type"], label=label, name=e.text, at=e.at, actor=key(e.actor))
+    def of(cls, e: Entry, label: str, names: Mapping[str, str]) -> ArtifactView:
+        return cls(
+            id=e.id or 0, type=e.data["type"], label=label, name=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
+        )
 
 
 class DecisionTaken(View):
@@ -118,9 +127,10 @@ class DecisionTaken(View):
     note: str = ""
     at: str
     actor: str
+    actor_name: str
 
     @classmethod
-    def of(cls, e: Entry) -> DecisionTaken:
+    def of(cls, e: Entry, names: Mapping[str, str]) -> DecisionTaken:
         x = e.data
         return cls(
             id=e.id or 0,
@@ -131,6 +141,7 @@ class DecisionTaken(View):
             note=x.get("note", ""),
             at=e.at,
             actor=key(e.actor),
+            actor_name=shown(e.actor, names),
         )
 
 

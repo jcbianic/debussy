@@ -50,7 +50,8 @@ def test_a_board_being_created_is_pending_until_the_pass_registers_its_file(worl
     listed = world.boards.list()
     assert [b.id for b in listed.boards] == ["flux"] and listed.pending == []
     d = world.boards.get("flux")
-    assert d.board.requester == "engine:sweep" and [x.name for x in d.sessions] == ["author-flux"] and d.master is None
+    assert (d.board.requester, d.board.requester_name) == ("engine:sweep", "engine:sweep")
+    assert [x.name for x in d.sessions] == ["author-flux"] and d.master is None
 
 
 def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(world):

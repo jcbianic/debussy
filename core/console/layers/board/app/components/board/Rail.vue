@@ -11,7 +11,7 @@ const board = computed(() => props.detail.board);
 const facts = computed(() => [
   { label: "Id", value: board.value.id, mono: true },
   { label: "Naissance", value: board.value.start, mono: true },
-  { label: "Créé par", value: board.value.requester },
+  { label: "Créé par", value: board.value.requester_name },
   { label: "Définition", value: shortTime(board.value.updated_at) },
 ]);
 const others = computed(() => props.detail.sessions.filter((s) => s.id !== props.detail.master?.id));

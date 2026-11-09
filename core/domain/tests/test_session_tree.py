@@ -270,6 +270,7 @@ def test_the_brick_makes_the_links_one_per_sub_session_in_the_trees_order(world)
         (ended.id, None),
     ]
     assert (first.down, first.up, first.results) == (1, 2, 1)
+    assert [k.owner_name for k in t.links] == ["lead", "impl-a", "lead"]  # a party: its key, and its name for a person
     assert [s.link for s in t.sessions] == [None, 0, 1, 2]
     assert [(m.body, m.link) for m in t.messages] == [
         ("pilote", None),  # the Director: outside any link

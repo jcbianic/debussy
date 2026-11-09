@@ -5,7 +5,7 @@ import type { BoardView } from "../../utils/boards.ts";
 import Table from "./Table.vue";
 
 const board = (id: string, name: string): BoardView => ({
-  id, name, description: "", created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director", start: "todo",
+  id, name, description: "", created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director", requester_name: "director", start: "todo",
   states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "" }, { id: "done", label: "Fait", start: false, sources: ["todo"], when: "" }],
   columns: [], types: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true,
 });

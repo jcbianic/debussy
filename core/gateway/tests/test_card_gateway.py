@@ -29,6 +29,7 @@ def test_create_list_detail_state_archive(world):
         "id": 4,
         "at": "",
         "actor": "director",
+        "actor_name": "director",
         "kind": "archived",
         "label": "",
         "text": "en double",
@@ -50,6 +51,7 @@ def test_unarchive_brings_a_card_back_and_the_archived_ones_are_listed_alone(wor
         "id": 4,
         "at": "",
         "actor": "director",
+        "actor_name": "director",
         "kind": "unarchived",
         "label": "",
         "text": "pas en double",
@@ -127,6 +129,7 @@ def test_a_card_shows_its_artifacts_and_what_it_awaits_and_the_director_decides(
         "name": "demo.gif",
         "at": "",
         "actor": "director",
+        "actor_name": "director",
     }
     got = c.get(f"/cards/1/artifacts/{a.id}")
     assert got.status_code == 200 and got.content == b"GIF89a" and got.headers["content-type"] == "image/gif"

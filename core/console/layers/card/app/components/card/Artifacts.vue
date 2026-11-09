@@ -12,7 +12,7 @@ defineProps<{ card: number; artifacts: CardArtifact[] }>();
       <p class="card-artifact-head">
         <BasePill>{{ a.label }}</BasePill>
         <a :href="cardArtifactUrl(card, a.id)" target="_blank" rel="noopener" class="card-link">{{ a.name }}</a>
-        <small>{{ a.actor }} · {{ shortTime(a.at) }}</small>
+        <small>{{ a.actor_name }} · {{ shortTime(a.at) }}</small>
       </p>
       <img v-if="cardArtifactIsImage(a)" :src="cardArtifactUrl(card, a.id)" :alt="a.name" class="card-artifact-image" loading="lazy">
     </li>

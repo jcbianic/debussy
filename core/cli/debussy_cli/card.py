@@ -74,7 +74,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
 
     def text(d: CardDetail) -> str:
         c = d.card
-        lines = [f"{c.id}  « {c.title} »", f"board {c.board or '-'}  state {c.state or '-'}  by {c.requester}  created {c.created_at}"]
+        lines = [f"{c.id}  « {c.title} »", f"board {c.board or '-'}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}"]
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
@@ -85,9 +85,9 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"orchestrator {d.orchestrator.name} {d.orchestrator.status}")
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
-        lines += [f"artifact {a.id}  {a.label}: {a.name}  by {a.actor}" for a in d.artifacts]
+        lines += [f"artifact {a.id}  {a.label}: {a.name}  by {a.actor_name}" for a in d.artifacts]
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
-        lines += [f"{e.at}  {e.actor:<20} {e.kind:<8} {e.text}".rstrip() for e in d.journal]
+        lines += [f"{e.at}  {e.actor_name:<20} {e.kind:<8} {e.text}".rstrip() for e in d.journal]
         lines += [f"session {s.name} {s.status}" + ("  archived" if s.archived else "") for s in d.sessions]
         return "\n".join(lines)
 

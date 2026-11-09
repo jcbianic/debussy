@@ -6,7 +6,7 @@ import type { BoardClone, BoardView } from "../../utils/boards.ts";
 import Repository from "./Repository.vue";
 
 const board = (repository: string, product: boolean): BoardView => ({
-  id: "b", name: "B", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
+  id: "b", name: "B", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [{ id: "todo", label: "todo", start: true, sources: null, when: "" }], columns: [], types: [],
   master: { model: "", instructions: "" },
   repository, product,

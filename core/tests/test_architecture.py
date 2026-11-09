@@ -12,6 +12,10 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
+from debussy.kernel.views import View
+
 CORE = Path(__file__).resolve().parents[1]
 DOMAIN = CORE / "domain" / "debussy"
 CLI = CORE / "cli" / "debussy_cli"
@@ -67,6 +71,46 @@ def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
     for brick in bricks():
         pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree") if (DOMAIN / brick / f"{n}.py").is_file()}
         assert pure <= sources, f"{brick}: {sorted(pure - sources)} not under the purity contract"
+
+
+# A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
+# per thing"): `x`, its key, what a link follows and a filter matches, and `x_name`, what a person reads (`kernel.caller.key`, `shown`).
+PARTIES = {"owner", "requester", "sender", "actor"}
+
+
+def views() -> list[type[BaseModel]]:
+    """Every view of every brick and module: the subclasses of `kernel.views.View`, at any depth."""
+    for b in [*bricks(), *MODULES]:
+        importlib.import_module(f"debussy.{b}")
+    found: list[type[BaseModel]] = []
+    todo: list[type[BaseModel]] = [View]
+    while todo:
+        for sub in todo.pop().__subclasses__():
+            if sub not in found:
+                found.append(sub)
+                todo.append(sub)
+    return found
+
+
+def unnamed(models: list[type[BaseModel]]) -> list[str]:
+    return sorted(
+        f"{m.__module__}.{m.__name__}.{f}" for m in models for f in m.model_fields if f in PARTIES and f"{f}_name" not in m.model_fields
+    )
+
+
+def test_a_party_is_shown_by_its_key_and_its_name_in_every_view():
+    assert not (missing := unnamed(views())), "a party without its name (add `<field>_name`, from `shown`):\n" + "\n".join(missing)
+
+
+def test_the_party_guard_bites():
+    class Bare(BaseModel):
+        requester: str
+
+    class Named(BaseModel):
+        actor: str
+        actor_name: str
+
+    assert [x.rsplit(".", 2)[-2:] for x in unnamed([Bare, Named])] == [["Bare", "requester"]]
 
 
 # Session is the brick every other one stands on (ADR 0016): it names none of them, in its code, its SQL, its help, its routes, its
