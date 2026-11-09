@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -211,6 +211,7 @@ class Sessions:
         *,
         status: str = "",
         owner: str = "",
+        owners: Sequence[str] = (),
         role: str = "",
         thread: str = "",
         archived: bool | None = False,
@@ -222,8 +223,9 @@ class Sessions:
         offset: int = 0,
     ) -> Listing:
         """The sessions, newest first, narrowed by what is given: `status` is one status or a group (`ongoing`, `ended`), `query` a text
-        searched in the name, id, folder, role, thread and owner, `roots` the roots of their trees, the ones no session owns (each
-        session says how many sub-sessions it has: they are listed with `owner="session:<name>"`). By default the ones not archived; `archived=None` for all. `sort` orders
+        searched in the name, id, folder, role, thread and owner, `owners` the sessions of any of several owners, `roots` the roots of
+        their trees, the ones no session owns (each session says how many sub-sessions it has: they are listed with
+        `owner="session:<name>"`, and what its tree does and costs). By default the ones not archived; `archived=None` for all. `sort` orders
         by `started`, `cost`, `status` (what runs first) or `name`, descending unless `asc`. A page: `limit` sessions (0: all) after
         `offset` skipped some; `total` says how many match, whatever the page; `summary` is the state of all the sessions."""
         paused = self._paused()
@@ -239,6 +241,7 @@ class Sessions:
                 "status": "" if status in groups else status,
                 "statuses": groups.get(status, ()),
                 "owner": self._owner(owner) if owner else None,
+                "owners": tuple(self._owner(o) for o in owners if o),
                 "role": role,
                 "thread": thread,
                 "archived": archived,
