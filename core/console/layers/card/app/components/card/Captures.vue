@@ -3,7 +3,8 @@
 // by what to expect of it, and how many of its configs are paired), the configs of the key chosen, and its two sides, side by side or
 // stacked (the after over the before, shown alone or blended). Each side carries a band of its own colour with its ref (the commit or
 // the branch it was taken from). A capture zooms in and out and is commented, a comment being told to the orchestrator; what is missing
-// is said. The brick pairs the sides: this only draws.
+// is said. It goes full screen (the browser's, Escape leaves it) to navigate and compare at the size of the screen. The brick pairs
+// the sides: this only draws.
 import type { CardComment, CardProof, CardShelf } from "../../utils/cards";
 
 const props = defineProps<{ shelf: CardShelf; card: number; busy: boolean; failure: string }>();
@@ -20,6 +21,16 @@ const mode = ref<"side" | "overlay">("side");
 const mix = ref<"before" | "blend" | "after">("blend");
 const zoom = ref<number>(100);
 const notes = ref<Record<number, string>>({});
+const root = ref<HTMLElement | null>(null);
+const full = ref(false);
+const onFull = () => { full.value = document.fullscreenElement === root.value; };
+onMounted(() => document.addEventListener("fullscreenchange", onFull));
+onBeforeUnmount(() => document.removeEventListener("fullscreenchange", onFull));
+/** Takes the captures to the whole screen, or gives it back. */
+function toggleFull() {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void root.value?.requestFullscreen?.();
+}
 
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
 const current = computed(() => versions.value.find((v) => v.n === version.value) ?? versions.value[0]);
@@ -41,6 +52,7 @@ function onKey(e: KeyboardEvent) {
   else if (e.key === "+" || e.key === "=") zoom.value = cardZoomed(zoom.value, 1);
   else if (e.key === "-") zoom.value = cardZoomed(zoom.value, -1);
   else if (e.key === "0") zoom.value = cardZoomed(zoom.value, 0);
+  else if (e.key === "f") toggleFull();
   else return;
   e.preventDefault();
 }
@@ -53,7 +65,7 @@ function send(artifact: number) {
 </script>
 
 <template>
-  <div class="card-captures" tabindex="0" data-test="card-captures" @keydown="onKey">
+  <div ref="root" class="card-captures" tabindex="0" :data-full="full || undefined" data-test="card-captures" @keydown="onKey">
     <BaseEmpty v-if="!current || !keys.length">Aucun plan de preuves n'est encore déposé : l'orchestrateur le dépose avec le Directeur (le manifeste d'un dépôt de captures), puis les captures.</BaseEmpty>
     <template v-else>
       <div class="card-captures__bar">
@@ -65,6 +77,7 @@ function send(artifact: number) {
           <button type="button" class="card-captures__level num" aria-label="Zoom à 100 %" data-test="card-zoom-level" @click="zoom = cardZoomed(zoom, 0)">{{ zoom }} %</button>
           <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-in" aria-label="Zoomer" :disabled="zoom === CARD_ZOOMS[CARD_ZOOMS.length - 1]" data-test="card-zoom-in" @click="zoom = cardZoomed(zoom, 1)" />
         </span>
+        <UButton size="xs" color="neutral" variant="outline" :icon="full ? 'i-lucide-minimize' : 'i-lucide-maximize'" :label="full ? 'Quitter le plein écran' : 'Plein écran'" data-test="card-full" @click="toggleFull" />
       </div>
 
       <nav class="card-captures__keys" aria-label="Clés du plan de preuves">
