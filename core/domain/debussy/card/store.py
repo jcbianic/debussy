@@ -128,6 +128,18 @@ class CardStore:
         r = self._db.execute("SELECT * FROM card_journal WHERE card_id=? AND id=?", (card, id)).fetchone()
         return _entry(r) if r else None
 
+    def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
+        """The last progress line of each of these cards' journals (a card that has none is left out)."""
+        ids = list(cards)
+        if not ids:
+            return {}
+        marks = ",".join("?" * len(ids))
+        sql = (
+            "SELECT * FROM card_journal WHERE id IN"
+            f" (SELECT MAX(id) FROM card_journal WHERE card_id IN ({marks}) AND kind = 'progress' GROUP BY card_id)"
+        )
+        return {r["card_id"]: _entry(r) for r in self._db.execute(sql, ids)}
+
     def weighed(self, cards: Iterable[int]) -> dict[int, list[Entry]]:
         """The deposits and the decisions of these cards' journals, in order: what their boards read."""
         ids = list(cards)

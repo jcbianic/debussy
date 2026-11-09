@@ -63,9 +63,10 @@ seul : le board la relit à chaque tour.
 
 **D5. Relancer, c'est demander à l'orchestrateur où en est la carte** (le Directeur, 2026-11-09 : « Relancer contacte
 l'orchestrateur pour voir où ça en est »). La console l'offre sur une carte `failed` ou `idle` (« Démarrer », sur une carte
-`unstarted`). C'est un tell à l'orchestrateur dont la brique dit les mots, comme son premier message (`briefed`) : relire la carte,
-dire où elle en est (D6), reprendre où il en était. Un tell sans texte les dit ; sur une carte qui n'a pas d'orchestrateur, il le
-démarre, avec son premier message seul.
+`unstarted`). C'est un verbe de la carte, `relaunch` (`debussy card relaunch --id 12`, `POST /cards/{id}/relaunch`) : un tell à
+l'orchestrateur dont la brique dit les mots, comme son premier message (`briefed`) : relire la carte, dire où elle en est (D6),
+reprendre où il en était. Sur une carte qui n'a pas d'orchestrateur, il le démarre, avec son premier message seul. Un verbe plutôt
+qu'un tell sans texte : une session qui oublie son texte ne relance rien par mégarde.
 
 **D6. L'avancement, maintenant** (le Directeur, 2026-11-09 : « l'avancement maintenant »). Une ligne du journal, `progress`, où qui
 travaille sur la carte, son orchestrateur d'abord, dit en quelques mots où elle en est : `debussy card progress --id 12 "Plan validé,

@@ -7,7 +7,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from debussy.board import DecisionView, MoveView
-from debussy.card.model import CardEntry, Entry, EntryKind
+from debussy.card.model import Activity, CardEntry, Entry, EntryKind
 from debussy.kernel.caller import key
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -131,12 +131,30 @@ class ArtifactFile(View):
     name: str
 
 
+class CardActivity(View):
+    """What a card is doing now (ADR 0022), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
+    whether it has awaited the Director longer than its board allows (`late`), its orchestrator's name (empty: none), how many of
+    its sessions and of their trees are in a run (`active`) and what they cost, the types of artifact deposited on it and how many of
+    each, and its last progress and when it was said."""
+
+    word: Activity
+    since: str = ""
+    late: bool = False
+    orchestrator: str = ""
+    active: int = 0
+    cost_usd: float = 0.0
+    deposited: dict[str, int] = {}
+    progress: str = ""
+    progress_at: str = ""
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), the sessions it owns (newest first, archived ones too) and its orchestrator among them, its
     artifacts and the decisions taken on it (oldest first), and on a board each other state of it with why the board refuses it now
-    (empty on no board: any word is a state) and the decisions it awaits."""
+    (empty on no board: any word is a state) and the decisions it awaits; and what it is doing now."""
 
     card: CardView
+    activity: CardActivity
     journal: list[EntryView]
     sessions: list[SessionView]
     orchestrator: SessionView | None = None
@@ -152,10 +170,11 @@ class CardListing(View):
 
 
 class PlacedCard(View):
-    """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), and the
-    decisions it awaits (what the Director sees on the board without opening the card)."""
+    """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), the
+    decisions it awaits, and what it is doing now (what the Director sees on the board without opening the card)."""
 
     card: CardView
+    activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
 

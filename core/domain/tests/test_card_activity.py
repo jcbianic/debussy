@@ -1,0 +1,262 @@
+"""`Cards` and what a card is doing now (ADR 0022): its activity, computed from its state and its board's end states, the decisions it
+awaits that the Director alone takes, the sessions it owns and their trees; since when, whether it is late; its progress, a line of its
+journal; relaunching it. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
+
+import pytest
+
+from debussy.card import Decide, NewCard
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Start, Tell
+
+ACT = """
+[board]
+name = "Act"
+
+[[artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+by = "director"
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+
+[[decisions]]
+id = "check"
+label = "Vérification"
+options = [{ id = "ok", label = "Vu", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+when = { decision = "framing" }
+
+[[states]]
+id = "checked"
+when = { decision = "check" }
+
+[[states]]
+id = "done"
+end = true
+
+[orchestrator]
+instructions = "Fais avancer la carte."
+"""
+
+ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+
+
+@pytest.fixture
+def act(world):
+    world.define("act", ACT)
+    return world
+
+
+def new(w, title="Un tableau", board="act"):
+    return str(w.cards.create(NewCard(title=title, board=board)).id)
+
+
+def placed(w, c, board="act"):
+    """The card as its board shows it."""
+    on = w.cards.on_board(board)
+    return next(p for col in on.columns for lane in col.lanes for p in lane.cards if str(p.card.id) == c)
+
+
+def end_run(w, name="card-1", **kw):
+    """The latest run of the session `name` ends (done, unless `rc`/`error` say otherwise), and the pass settles it."""
+    w.agent.finish(w.sessions.get(name).runs[-1].id, **kw)
+    w.sessions.sweep()
+
+
+def deposit(w, c, tmp_path, type="framing"):
+    f = tmp_path / "cadrage.md"
+    f.write_text("le cadrage")
+    return w.cards.deposit(c, type, f, ORCHESTRATOR)
+
+
+def kind_of(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+def tick(w, minutes):
+    """The world's clock moves on: one second a reading."""
+    for _ in range(minutes * 60):
+        w.clock()
+
+
+# ---- the activity
+
+
+def test_a_card_whose_orchestrator_works_is_running_and_its_board_shows_the_same(act):
+    c = new(act)
+    d = act.cards.get(c)
+    a = d.activity
+    assert (a.word, a.orchestrator, a.active, a.late, a.since) == ("running", "card-1", 1, False, d.card.state_at)
+    assert placed(act, c).activity.model_dump(exclude={"since"}) == a.model_dump(exclude={"since"})
+
+
+def test_a_card_whose_orchestrator_rests_is_idle_since_its_run_ended(act):
+    c = new(act)
+    end_run(act, cost=0.5)
+    d = act.cards.get(c)
+    assert d.orchestrator is not None
+    assert (d.activity.word, d.activity.since, d.activity.active, d.activity.cost_usd) == ("idle", d.orchestrator.ended_at, 0, 0.5)
+
+
+def test_a_card_whose_orchestrator_failed_or_was_lost_is_failed(act):
+    c = new(act)
+    end_run(act, rc=1, error=True)
+    assert act.cards.get(c).activity.word == "failed"
+    lost = new(act, title="Perdue")
+    act.agent.vanish(act.sessions.get("card-2").runs[-1].id)
+    act.sessions.sweep()
+    assert placed(act, lost).activity.word == "failed"
+
+
+def test_a_card_awaits_the_director_only_for_a_decision_he_alone_takes(act, tmp_path):
+    c = new(act)
+    assert act.cards.get(c).awaited and act.cards.get(c).activity.word == "running"  # « Vérification »: a session may take it
+    first = deposit(act, c, tmp_path)
+    a = act.cards.get(c).activity
+    assert (a.word, a.since, a.deposited) == ("awaits", first.at, {"framing": 1})  # its orchestrator runs: the Director comes first
+    again = deposit(act, c, tmp_path)
+    a = placed(act, c).activity
+    assert (a.word, a.since, a.deposited) == ("awaits", again.at, {"framing": 2})  # awaited since the last deposit
+    act.cards.decide(c, _go())
+    assert act.cards.get(c).activity.word == "running"
+
+
+def test_the_board_says_whether_a_failed_orchestrator_comes_before_the_directors_wait(act, tmp_path):
+    act.define("fail", ACT + '\n[activity]\nfirst = "failed"\n')
+    for board, word in (("act", "awaits"), ("fail", "failed")):
+        c = new(act, board=board)
+        orchestrator = act.cards.get(c).orchestrator
+        assert orchestrator is not None
+        act.cards.deposit(c, "framing", _file(tmp_path), Caller("session", orchestrator.id))
+        end_run(act, orchestrator.name, rc=1, error=True)
+        assert placed(act, c, board).activity.word == word
+
+
+def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(act, tmp_path):
+    act.define("late", ACT + "\n[activity]\nlate = 1\n")
+    c, never = new(act, board="late"), new(act, title="Jamais")
+    for card in (c, never):
+        orchestrator = act.cards.get(card).orchestrator
+        assert orchestrator is not None
+        act.cards.deposit(card, "framing", _file(tmp_path), Caller("session", orchestrator.id))
+    assert not act.cards.get(c).activity.late
+    tick(act, 1)
+    assert act.cards.get(c).activity.late and placed(act, c, "late").activity.late
+    assert not act.cards.get(never).activity.late  # its board sets no threshold
+    act.cards.decide(c, _go())
+    assert not act.cards.get(c).activity.late  # it no longer awaits
+
+
+def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(act):
+    c = new(act)
+    moved = act.cards.set_state(c, "done", ORCHESTRATOR)
+    a = act.cards.get(c).activity
+    assert (a.word, a.since, a.active) == ("done", moved.state_at, 1)  # its orchestrator still runs
+
+
+def test_a_card_whose_orchestrator_a_soft_gate_holds_is_queued(act):
+    for name in "abcd":  # the capacity is full
+        act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    c = new(act)
+    d = act.cards.get(c)
+    assert d.orchestrator is not None and d.orchestrator.status == "held"
+    assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.started_at)
+
+
+def test_a_card_whose_orchestrator_the_pause_refused_is_unstarted_and_relaunching_starts_it(act):
+    act.paused = True
+    c = new(act)
+    assert (placed(act, c).activity.word, placed(act, c).activity.orchestrator) == ("unstarted", "")
+    act.paused = False
+    told = act.cards.relaunch(c)
+    assert (told.outcome, told.name) == ("started", "card-1")
+    [first] = act.sessions.get("card-1").messages
+    assert "## Ta carte : 1" in first.body and "Où en est ta carte" not in first.body  # what it is told first, alone
+    assert act.cards.get(c).activity.word == "running"
+
+
+def test_a_card_on_a_board_that_gives_no_orchestrator_is_manual_unless_one_of_its_sessions_works(act):
+    act.add_board("plain", "todo", "shipped")
+    c, loose = new(act, board="plain"), new(act, board="")
+    assert (act.cards.get(c).activity.word, act.cards.get(loose).activity.word) == ("manual", "manual")
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"card:{c}", cwd="/w")))
+    a = placed(act, c, "plain").activity
+    assert (a.word, a.active, a.orchestrator) == ("running", 1, "")
+
+
+def test_what_an_orchestrator_delegates_counts_for_its_card(act):
+    c = new(act)
+    end_run(act, cost=0.25)  # the orchestrator rests while its sub-session works
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    act.agent.spend(helper.run, 0.5)
+    act.sessions.sweep()
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert (a.word, a.active, a.cost_usd) == ("running", 1, 0.75)
+
+
+# ---- progress and relaunching
+
+
+def test_progress_is_a_line_of_the_journal_and_the_last_one_is_shown(act):
+    c = new(act)
+    act.cards.progress(c, "Je lis la carte.", ORCHESTRATOR)
+    e = act.cards.progress(c, "  Plan validé, deux sous-sessions construisent  ", ORCHESTRATOR)
+    assert (e.kind, e.text, e.actor) == ("progress", "Plan validé, deux sous-sessions construisent", "id-0001")
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert (a.progress, a.progress_at) == (e.text, e.at)
+    assert [x.kind for x in act.cards.get(c).journal][-2:] == ["progress", "progress"]
+    assert placed(act, new(act, title="Muette")).activity.progress == ""
+
+
+@pytest.mark.parametrize("text", [" ", "deux\nlignes", "x" * 121])
+def test_progress_is_a_few_words_on_one_line(act, text):
+    c = new(act)
+    assert kind_of(lambda: act.cards.progress(c, text)) == (Kind.INVALID, "PROGRESS")
+
+
+def test_an_archived_card_takes_no_more_progress(act):
+    c = new(act)
+    act.cards.archive(c)
+    assert kind_of(lambda: act.cards.progress(c, "encore")) == (Kind.REFUSED, "ARCHIVED")
+
+
+def test_the_orchestrator_is_told_how_to_say_where_its_card_is(act):
+    new(act)
+    [first] = act.sessions.get("card-1").messages
+    assert '`debussy card progress --id 1 "…"`' in first.body
+
+
+def test_relaunching_asks_the_orchestrator_where_the_card_is(act):
+    c = new(act)
+    end_run(act)
+    told = act.cards.relaunch(c, DIRECTOR)
+    assert (told.outcome, told.name) == ("resumed", "card-1")
+    body = act.sessions.get("card-1").messages[-1].body
+    assert body.startswith("Où en est ta carte 1 « Un tableau » ?") and '`debussy card progress --id 1 "…"`' in body
+
+
+def test_a_card_whose_board_gives_no_orchestrator_is_not_relaunched(act):
+    act.add_board("plain", "todo")
+    assert kind_of(lambda: act.cards.relaunch(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_ORCHESTRATOR")
+
+
+def _go():
+    return Decide(decision="framing", option="go")
+
+
+def _file(tmp_path):
+    f = tmp_path / "cadrage.md"
+    f.write_text("le cadrage")
+    return f

@@ -8,13 +8,15 @@ another brick, an extension):
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
-    cards.on_board("self")                         # its cards in its columns, each with the states it may be moved to (and why not)
+    cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0022)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
+    cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
+    cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of its journal
 
     wire(ledger, settings, sessions, boards)    the brick on the ledger, above the Session brick (a card reads the sessions it owns and
                                         starts its orchestrator) and the Board brick (a card's board says which state it may enter,
@@ -28,12 +30,13 @@ service.py (`Cards`), views.py
 from __future__ import annotations
 
 from debussy.board import Boards
-from debussy.card.model import ENTRY_KINDS
+from debussy.card.model import ACTIVITIES, ENTRY_KINDS
 from debussy.card.service import Cards
 from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
 from debussy.card.views import (
     ArtifactFile,
     ArtifactView,
+    CardActivity,
     CardColumn,
     CardDetail,
     CardLane,
@@ -59,6 +62,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, boards: Boards)
 
 
 __all__ = [
+    "ACTIVITIES",
     "ENTRY_KINDS",
     "SCHEMA_V1",
     "SCHEMA_V2",
@@ -66,6 +70,7 @@ __all__ = [
     "SCHEMA_V4",
     "ArtifactFile",
     "ArtifactView",
+    "CardActivity",
     "CardColumn",
     "CardDetail",
     "CardLane",

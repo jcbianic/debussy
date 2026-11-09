@@ -16,7 +16,10 @@ its verbs:
   decide(key, req, caller)      a decision its board declares taken on the card, written in the journal and told to its orchestrator
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
   tell(key, text, caller)       a message to its orchestrator, started on it if it has none (and its board gives one)
+  relaunch(key, caller)         its orchestrator asked, in the brick's words, where the card is; started if it has none
+  progress(key, text, caller)   where the card is, in a line of its journal: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
+                                and what it is doing now (its activity, ADR 0022)
 
 The core gives a state no meaning (`model`): a card's board does. A card on a board is born in the board's first state and enters
 another only when its board admits it (`Boards.admit`: a state it declares, from where the card is, what it takes to enter holding on
@@ -26,10 +29,22 @@ bricks wired on the same ledger."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections import Counter
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
-from debussy.board import ORCHESTRATOR_ROLE, Boards, Facts, Orchestration, checked_id, checked_state
+from debussy.board import (
+    DIRECTOR_ONLY,
+    FAILED,
+    ORCHESTRATOR_ROLE,
+    Boards,
+    BoardView,
+    DecisionView,
+    Facts,
+    Orchestration,
+    checked_id,
+    checked_state,
+)
 from debussy.card import model as d
 from debussy.card.media import Media
 from debussy.card.model import CardEntry, Entry
@@ -37,6 +52,7 @@ from debussy.card.store import CardStore
 from debussy.card.views import (
     ArtifactFile,
     ArtifactView,
+    CardActivity,
     CardColumn,
     CardDetail,
     CardLane,
@@ -193,6 +209,22 @@ class Cards:
                     raise
         return self._sessions.tell(Tell(name=orchestrator.id, text=text), caller)
 
+    def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
+        """The card's orchestrator asked, in the brick's words, where the card is, then to go on (ADR 0022); when the card has none,
+        the orchestrator its board gives is started, told what it is told first."""
+        with self._lock:
+            c = self._need(key)
+            orchestrator = self._orchestrator(c.id)
+        return self.tell(key, d.relaunched(c) if orchestrator is not None else "", caller)
+
+    def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> EntryView:
+        """Where the card is, in a few words on one line, written in its journal; the last one is shown with its activity. Refused
+        on an archived card."""
+        said = d.checked_progress(text)
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            return EntryView.of(self._store.write(Entry(c.id, self._clock(), caller, "progress", said)))
+
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> CardDetail:
@@ -201,15 +233,19 @@ class Cards:
             journal = self._store.journal(c.id)
             sessions = self._sessions.list(owner=f"card:{c.id}", archived=None).sessions
         facts, on = self._facts(c, journal), c.board and c.archived_at is None
+        awaited = self._boards.awaited(c.board, facts) if on else []
+        said = [e for e in journal if e.kind == "progress"]
+        board = self._boards.view(c.board) if c.board else None
         return CardDetail(
             card=CardView.of(c),
+            activity=self._activity(c, journal, sessions, board, awaited, said[-1] if said else None, self._clock()),
             journal=[EntryView.of(e) for e in journal],
             sessions=sessions,
             orchestrator=_orchestrator_of(sessions),
             artifacts=[ArtifactView.of(e, self._label(c.board, e.data["type"])) for e in journal if e.kind == "artifact"],
             decisions=[DecisionTaken.of(e) for e in journal if e.kind == "decision"],
             moves=self._boards.moves(c.board, facts) if on else [],
-            awaited=self._boards.awaited(c.board, facts) if on else [],
+            awaited=awaited,
         )
 
     def artifact(self, key: str, n: str) -> ArtifactFile:
@@ -247,10 +283,18 @@ class Cards:
             found = self._store.listed(board=b.id, limit=500)
             total = self._store.counted(board=b.id)
             weighed = self._store.weighed(c.id for c in found)
+            said = self._store.progress(c.id for c in found)
+            owners = [f"card:{c.id}" for c in found]
+            sessions = self._sessions.list(owners=owners, archived=None).sessions if owners else []
+        now, owned = self._clock(), {o: [s for s in sessions if s.owner == o] for o in owners}
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
+        awaited = {c.id: self._boards.awaited(b.id, facts[c.id]) for c in found}
         placed = {
             c.id: PlacedCard(
-                card=CardView.of(c), moves=self._boards.moves(b.id, facts[c.id]), awaited=self._boards.awaited(b.id, facts[c.id])
+                card=CardView.of(c),
+                activity=self._activity(c, weighed[c.id], owned[f"card:{c.id}"], b, awaited[c.id], said.get(c.id), now),
+                moves=self._boards.moves(b.id, facts[c.id]),
+                awaited=awaited[c.id],
             )
             for c in found
         }
@@ -294,6 +338,50 @@ class Cards:
         with self._lock:
             return _orchestrator_of(self._sessions.list(owner=f"card:{card}", archived=None).sessions)
 
+    @staticmethod
+    def _activity(
+        c: CardEntry,
+        journal: Sequence[Entry],
+        owned: Sequence[SessionView],
+        board: BoardView | None,
+        awaited: Sequence[DecisionView],
+        said: Entry | None,
+        now: str,
+    ) -> CardActivity:
+        """What the card is doing now (ADR 0022), from its state and its board's end states, the decisions it awaits that the Director
+        alone takes, the sessions it owns and their trees, and its journal (its deposits, its last progress): `journal` holds at
+        least its deposits and its decisions."""
+        orchestrator = _orchestrator_of(owned)
+        status = orchestrator.status if orchestrator is not None else ""
+        active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
+        ends = {s.id for s in board.states if s.end} if board is not None else set()
+        mine = [x for x in awaited if x.by == DIRECTOR_ONLY]
+        entered = c.state_at or c.created_at
+        deposits, _ = d.fold(journal)
+        awaiting = d.awaiting_since([x.on for x in mine], deposits, {e.id: e.at for e in journal if e.id is not None}, entered)
+        word = d.activity(
+            end=c.state in ends,
+            awaits=bool(mine),
+            failed_first=board is not None and board.activity.first == FAILED,
+            orchestrated=board is not None and board.orchestrator is not None,
+            orchestrator=status,
+            active=active,
+        )
+        rested = (orchestrator.ended_at or orchestrator.started_at) if orchestrator is not None else ""
+        since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": orchestrator.started_at if orchestrator else ""}
+        threshold = board.activity.late if board is not None else 0
+        return CardActivity(
+            word=word,
+            since=since.get(word) or entered,
+            late=bool(mine) and bool(threshold) and d.minutes(awaiting, now) >= threshold,
+            orchestrator=orchestrator.name if orchestrator is not None else "",
+            active=active,
+            cost_usd=round(sum(s.tree_cost_usd for s in owned), 6),
+            deposited=dict(Counter(e.data["type"] for e in journal if e.kind == "artifact")),
+            progress=said.text if said is not None else "",
+            progress_at=said.at if said is not None else "",
+        )
+
     def _facts(self, c: CardEntry, journal: Iterable[Entry]) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal."""
         deposits, decisions = d.fold(journal)
@@ -319,7 +407,7 @@ class Cards:
         return c
 
 
-def _orchestrator_of(sessions: list[SessionView]) -> SessionView | None:
+def _orchestrator_of(sessions: Iterable[SessionView]) -> SessionView | None:
     """A card's orchestrator among the sessions it owns: the one in the role `card-orchestrator`, the one not archived first."""
     found = sorted((s for s in sessions if s.role == ORCHESTRATOR_ROLE), key=lambda s: s.archived)
     return found[0] if found else None

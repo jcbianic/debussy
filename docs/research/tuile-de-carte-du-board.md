@@ -277,9 +277,10 @@ calcule « 12 min » à l'affichage (c'est du rendu), la brique ne change pas de
 
 Les deux gestes du pied sont un `tell` à l'orchestrateur (`POST /cards/{id}/orchestrator`), qui existe et démarre l'orchestrateur
 quand la carte n'en a pas. **Décidé** (le Directeur) : Relancer contacte l'orchestrateur pour savoir où en est la carte. Ses mots sont
-ceux de la brique, comme `briefed` : `Cards.tell` sans texte dit « Où en est ta carte 12 « … » ? Relis-la (`debussy card show --id
-12`), dis où elle en est (`debussy card progress --id 12 "…"`), puis reprends où tu en étais. » ; sur une carte sans orchestrateur, il
-le démarre avec son premier message seul (« Démarrer »). Relancer est offert sur une carte `failed` ou `idle`.
+ceux de la brique, comme `briefed`, dans un verbe à lui, `Cards.relaunch` (`debussy card relaunch`, `POST /cards/{id}/relaunch`) :
+« Où en est ta carte 12 « … » ? Relis-la (`debussy card show --id 12`), dis où elle en est (`debussy card progress --id 12 "…"`), puis
+reprends où tu en étais. » ; sur une carte sans orchestrateur, il le démarre avec son premier message seul (« Démarrer »). Relancer est
+offert sur une carte `failed` ou `idle`.
 
 ### 5.6 L'avancement, maintenant ; le reste plus tard
 
