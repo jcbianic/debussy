@@ -12,3 +12,25 @@
 
 /* AccountLogout: the header's button, then its confirmation. */
 .account-logout { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* AccountQuota: under the facts, a gauge per window, when it starts again, who read it, and the probe's button. */
+.account-quota { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
+.account-quota h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.account-quota__windows { display: flex; flex-wrap: wrap; gap: 20px 28px; margin: 0; padding: 0; list-style: none; }
+.account-quota__window { display: grid; justify-items: center; gap: 6px; }
+.account-quota__resets { margin: 0; color: var(--sk-ink2); font-size: 12.5px; text-align: center; }
+
+/* AccountQuotaCard: in the header beside the machine's card, the quota at a glance; dimmed when stale; on a narrow screen, its icon
+   and the dot of its level. */
+.quota-card { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); text-decoration: none; }
+.quota-card:hover { border-color: var(--sk-ink3); color: var(--sk-ink); }
+.quota-card[data-stale] { opacity: .6; }
+.quota-card__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); }
+.quota-card[data-tone="ok"] .quota-card__dot { background: var(--sk-ok); }
+.quota-card[data-tone="warn"] .quota-card__dot { background: var(--sk-warn); }
+.quota-card[data-tone="bad"] .quota-card__dot { background: var(--sk-bad); }
+.quota-card__value { display: inline-flex; gap: 4px; }
+.quota-card__value small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 500; }
+.quota-card__value[data-tone="warn"] { color: var(--sk-warn); }
+.quota-card__value[data-tone="bad"] { color: var(--sk-bad); }
+@media (width < 700px) { .quota-card__value { display: none; } }

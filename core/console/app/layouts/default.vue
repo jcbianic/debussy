@@ -16,6 +16,7 @@ const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
+const { quota } = useAccountQuota({ look: true });   // the header's card: the account's quota, read again by the probe when it is stale
 const { about, update } = useInstance();   // the header's pill (Debussy behind, which the gateway saw on its own) and the brand
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${title}` : title ?? "") });
@@ -37,6 +38,7 @@ useHead({ titleTemplate: (title) => (tag.value && title ? `[${tag.value}] ${titl
                  @open="drawer.open.value = true" @aside="aside.open.value = true">
         <template #tools>
           <HostCard :host="host ?? null" />
+          <AccountQuotaCard :quota="quota" />
           <InstanceUpdatePill :update="update" />
         </template>
       </AppHeader>

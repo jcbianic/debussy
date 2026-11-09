@@ -1015,6 +1015,18 @@ test("the account, reached from the sidebar's foot, is shown, logged out, and lo
   assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
 });
 
+test("the quota the runs reported is in the header, and on the Compte page, where the probe measures it again", async () => {
+  await page.goto(`${BASE}/sessions`);
+  const card = page.locator("[data-test=quota-card]");
+  await card.waitFor();
+  assert.match(await card.innerText(), /5 h\s*12 %.*7 j\s*42 %/s);
+  await card.click();
+  await page.waitForURL(/\/account$/);
+  assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
+  await page.click("[data-test=quota-measure]");
+  await page.locator("[data-test=quota-seen]", { hasText: "par la sonde" }).waitFor();
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
