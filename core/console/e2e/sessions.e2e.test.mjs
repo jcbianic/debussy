@@ -1038,15 +1038,15 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
 
 // ---- the instance's session and the restart
 
-test("the instance's sessions, one per subject, start from its page and are held on their own session page", async () => {
+test("the instance's subjects, a sub-agent each, start from its page and are held on their own session page", async () => {
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=attention-act-start]");   // what waits offers to start one: its brief alone
-  const first = await atSession("instance");
+  const first = await atSession("instance-1");
   await said("Je lis : Tu es la session de l'instance « Démo »").waitFor();
   await page.goto(`${BASE}/instance`);
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
-  await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second session
+  await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second sub-agent
   await page.waitForURL((url) => /^\/sessions\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.endsWith(first));   // another session, by its id
   await said("Écris le README.").first().waitFor();
   await page.goto(`${BASE}/instance`);

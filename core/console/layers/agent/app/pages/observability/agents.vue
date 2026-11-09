@@ -1,0 +1,24 @@
+<script setup lang="ts">
+// Orchestrator: the Observabilité page's tab Agents: every agent not archived, newest first, a role held for an owner and played by
+// sessions (ADR 0025), each leading to its current session. It alone speaks to the brick's composables; the agent/ components only show.
+definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Agents" }], observability: { label: "Agents", order: 30 } });
+useHead({ title: "Agents · Observabilité" });
+const tabs = useObservabilityTabs();
+
+const { ready, data, agents, total, error } = useAgentList();
+await ready;
+</script>
+
+<template>
+  <AppPage>
+    <template #title>Observabilité</template>
+    <template v-if="data" #meta><BaseMeta><span data-test="agent-count">{{ total }} agent(s)</span></BaseMeta></template>
+
+    <BaseTabs :tabs="tabs" label="Observabilité" />
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
+    <template v-else-if="data">
+      <BaseEmpty v-if="!agents.length">Aucun agent.</BaseEmpty>
+      <AgentTable v-else :agents="agents" />
+    </template>
+  </AppPage>
+</template>
