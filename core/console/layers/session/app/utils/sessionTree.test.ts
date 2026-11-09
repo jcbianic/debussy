@@ -17,15 +17,15 @@ const msg = (o: Partial<TreeMessage> & { id: number; sender: string; session: st
 const tree: Tree = {
   root: "lead", focus: "rev", partial: false,
   sessions: [
-    node({ id: "lead", name: "lead", role: "conductor", title: "Orchestre", status: "running", runs: [{ n: 1, status: "running", started_at: T(0), ended_at: null, cost_usd: null, result: "" }] }),
-    node({ id: "ia", name: "impl-a", role: "builder", title: "Tranche A", owner: "lead", owner_name: "lead", depth: 1, link: 0, runs: [{ n: 1, status: "done", started_at: T(2), ended_at: T(10), cost_usd: 0.5, result: "A est faite\nplus bas" }] }),
+    node({ id: "lead", name: "lead", role: "conductor", title: "Pilote", status: "running", runs: [{ n: 1, status: "running", started_at: T(0), ended_at: null, cost_usd: null, result: "" }] }),
+    node({ id: "ia", name: "impl-a", role: "builder", title: "Partie A", owner: "lead", owner_name: "lead", depth: 1, link: 0, runs: [{ n: 1, status: "done", started_at: T(2), ended_at: T(10), cost_usd: 0.5, result: "A est faite\nplus bas" }] }),
     node({ id: "rev", name: "rev", role: "checker", owner: "ia", owner_name: "impl-a", depth: 2, link: 1 }),
     node({ id: "ib", name: "impl-b", role: "weird", owner: "lead", owner_name: "lead", depth: 1, link: 2, runs: [{ n: 1, status: "done", started_at: T(3), ended_at: T(4), cost_usd: 0, result: "" }] }),
   ],
   messages: [
-    msg({ id: 1, sender: "director", sender_name: "director", session: "lead", body: "orchestre", at: T(0), delivered_at: T(0) }),
-    msg({ id: 2, sender: "lead", sender_name: "lead", sender_run: 1, session: "ia", body: "tranche A\nligne 2", at: T(2), delivered_at: T(2), link: 0 }),
-    msg({ id: 3, sender: "lead", sender_name: "lead", sender_run: 1, session: "ib", body: "tranche B", at: T(3), delivered_at: T(6), run: 1, link: 2 }),
+    msg({ id: 1, sender: "director", sender_name: "director", session: "lead", body: "pilote", at: T(0), delivered_at: T(0) }),
+    msg({ id: 2, sender: "lead", sender_name: "lead", sender_run: 1, session: "ia", body: "partie A\nligne 2", at: T(2), delivered_at: T(2), link: 0 }),
+    msg({ id: 3, sender: "lead", sender_name: "lead", sender_run: 1, session: "ib", body: "partie B", at: T(3), delivered_at: T(6), run: 1, link: 2 }),
     msg({ id: 4, sender: "ib", sender_name: "impl-b", sender_run: 1, session: "ia", body: "une soeur", at: T(4), delivered_at: null, state: "pending", run: null }),
     msg({ id: 5, sender: "ia", sender_name: "impl-a", sender_run: 1, session: "lead", body: "A prête", at: T(9), delivered_at: null, state: "pending", run: null, link: 0 }),
     msg({ id: 6, sender: "x1", sender_name: "ailleurs-1", session: "lead", body: "coucou", at: T(11), delivered_at: T(11) }),
@@ -108,14 +108,14 @@ test("waiting is said in minutes when it is long, and pending counts from now", 
 test("the view of a link says every message and result word for word, with who to whom and which runs", () => {
   const v = pairView(tree, buildPairs(tree), 0, Date.parse(T(12)))!;
   assert.equal(v.title, "lead ⇄ impl-a");
-  assert.equal(v.what, "lien propriétaire → sous-session · « Tranche A »");
-  assert.equal(v.summary, "lien propriétaire → sous-session · « Tranche A » · ↓1 ↑1 · 1 résultat");
+  assert.equal(v.what, "lien propriétaire → sous-session · « Partie A »");
+  assert.equal(v.summary, "lien propriétaire → sous-session · « Partie A » · ↓1 ↑1 · 1 résultat");
   assert.deepEqual(v.items.map((i) => [i.dir, i.time, i.route]), [
     ["↓", "10:02", "lead · run 1 → impl-a · run 1"],
     ["↑", "10:09", "impl-a · run 1 → lead"],
     ["◇", "10:10", "résultat de impl-a · run 1"],
   ]);
-  assert.equal(v.items[0]!.body, "tranche A\nligne 2");
+  assert.equal(v.items[0]!.body, "partie A\nligne 2");
   assert.equal(v.items[1]!.wait, "en attente depuis 3 min");
   assert.equal(v.items[2]!.body, "A est faite\nplus bas");
   assert.equal(v.items[1]!.hue, roleHue("builder"));
@@ -159,7 +159,7 @@ test("arrows point from the sender to the recipient, a result goes up to its own
 test("labels carry the first line of the message, the result is prefixed, the sub-label says the runs and the wait", () => {
   const l = sequence(tree, buildPairs(tree), NOW);
   const by = (id: string) => l.arrows.find((a) => a.id === id)!;
-  assert.equal(by("m2").label, "tranche A");
+  assert.equal(by("m2").label, "partie A");
   assert.equal(by("m2").sub, "r1 → lu par r1");
   assert.equal(by("m3").sub, "r1 → lu 10:06 par r1 (+3 min)");
   assert.equal(by("m5").sub, "r1 → en attente · 3 min");

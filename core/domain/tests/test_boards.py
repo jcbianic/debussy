@@ -134,11 +134,11 @@ def test_a_board_is_found_by_its_id_only(world):
 
 def test_the_list_is_by_id_searched_and_paged(world):
     world.add_board("self", "todo", name="Auto-amélioration")
-    world.add_board("inklyne", "todo", name="Inklyne")
-    world.add_board("tempo", "todo", name="Tempo")
-    assert [b.id for b in world.boards.list().boards] == ["inklyne", "self", "tempo"]
+    world.add_board("garden", "todo", name="Garden")
+    world.add_board("tulip", "todo", name="Tulip")
+    assert [b.id for b in world.boards.list().boards] == ["garden", "self", "tulip"]
     assert [b.id for b in world.boards.list(query="AUTO").boards] == ["self"]  # the name too, whatever the case
-    assert [b.id for b in world.boards.list(query="tem").boards] == ["tempo"]  # and the id
+    assert [b.id for b in world.boards.list(query="tul").boards] == ["tulip"]  # and the id
     page = world.boards.list(limit=1, offset=1)
     assert [b.id for b in page.boards] == ["self"] and page.total == 3
     assert kind_of(lambda: world.boards.list(offset=-1)) == (Kind.INVALID, "PAGE")

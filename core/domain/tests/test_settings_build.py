@@ -42,10 +42,10 @@ def test_pause_is_a_file_in_the_state(tmp_path):
 
 def test_installed_without_a_checkout_debussy_has_no_home_and_needs_an_instance(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "checkout", lambda start=None: None)
-    (tmp_path / "mauricio").mkdir()
-    (tmp_path / "mauricio" / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "M"\nversion = "0.1.0"\n')
-    s = Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path / "mauricio")
-    assert (s.home, s.runtime) == (None, Path("/st/debussy/mauricio"))
+    (tmp_path / "acme").mkdir()
+    (tmp_path / "acme" / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "M"\nversion = "0.1.0"\n')
+    s = Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path / "acme")
+    assert (s.home, s.runtime) == (None, Path("/st/debussy/acme"))
     with pytest.raises(DomainError) as e:
         Settings.from_env({}, cwd=tmp_path)
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_INSTANCE") and str(tmp_path) in str(e.value)

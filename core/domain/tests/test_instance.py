@@ -14,8 +14,8 @@ from debussy.kernel.settings import Settings
 
 TOML = """
 [instance]
-id = "mauricio"
-name = "Mauricio"
+id = "acme"
+name = "Acme"
 version = "0.1.0"
 icon = "imagery/logo.svg"
 """
@@ -29,7 +29,7 @@ def define(folder: Path, text: str = TOML) -> Path:
 
 def test_read_gives_the_definition(tmp_path):
     i = read(define(tmp_path))
-    assert (i.folder, i.id, i.name, i.version, i.icon) == (tmp_path, "mauricio", "Mauricio", "0.1.0", "imagery/logo.svg")
+    assert (i.folder, i.id, i.name, i.version, i.icon) == (tmp_path, "acme", "Acme", "0.1.0", "imagery/logo.svg")
 
 
 def test_a_dev_instance_says_so_and_any_other_is_not_one(tmp_path):
@@ -46,8 +46,8 @@ def test_the_icon_is_optional(tmp_path):
     [
         ("not = [toml", "BAD_INSTANCE_FILE"),
         ("[other]\nid = 'x'", "BAD_INSTANCE"),
-        (TOML.replace('id = "mauricio"', 'id = "Mau Ricio"'), "BAD_INSTANCE"),
-        (TOML.replace('name = "Mauricio"', ""), "BAD_INSTANCE"),
+        (TOML.replace('id = "acme"', 'id = "Ac Me"'), "BAD_INSTANCE"),
+        (TOML.replace('name = "Acme"', ""), "BAD_INSTANCE"),
         (TOML.replace('version = "0.1.0"', 'version = "one"'), "BAD_INSTANCE"),
         (TOML.replace("imagery/logo.svg", "/etc/logo.svg"), "BAD_INSTANCE"),
         (TOML.replace("imagery/logo.svg", "../logo.svg"), "BAD_INSTANCE"),
@@ -67,10 +67,10 @@ def test_a_folder_without_a_definition_is_not_found(tmp_path):
 
 
 def test_find_climbs_to_the_first_folder_with_a_definition(tmp_path):
-    define(tmp_path / "mauricio")
-    deep = tmp_path / "mauricio" / "a" / "b"
+    define(tmp_path / "acme")
+    deep = tmp_path / "acme" / "a" / "b"
     deep.mkdir(parents=True)
-    assert find(deep) == tmp_path / "mauricio"
+    assert find(deep) == tmp_path / "acme"
     assert find(tmp_path) is None
 
 
@@ -83,23 +83,23 @@ def test_the_four_packages_carry_one_version_the_one_that_runs():
 
 def test_about_says_which_debussy_runs_and_for_which_instance(tmp_path):
     a = about(read(define(tmp_path)))
-    assert a.debussy == debussy_version() and a.instance is not None and a.instance.id == "mauricio"
+    assert a.debussy == debussy_version() and a.instance is not None and a.instance.id == "acme"
     assert about(None).instance is None
 
 
 def test_settings_find_the_instance_from_the_working_folder_and_keep_its_state_out_of_it(tmp_path):
-    folder = define(tmp_path / "mauricio")
+    folder = define(tmp_path / "acme")
     s = Settings.from_env({"HOME": str(tmp_path / "me")}, cwd=folder / "sub")
     assert s.instance is not None and s.instance.folder == folder
-    assert s.runtime == tmp_path / "me" / ".local" / "state" / "debussy" / "mauricio"
-    assert Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=folder).runtime == Path("/st/debussy/mauricio")
+    assert s.runtime == tmp_path / "me" / ".local" / "state" / "debussy" / "acme"
+    assert Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=folder).runtime == Path("/st/debussy/acme")
     assert Settings.from_env({"DEBUSSY_RUNTIME": "/r"}, cwd=folder).runtime == Path("/r")
 
 
 def test_settings_take_the_instance_the_environment_names_over_the_working_folder(tmp_path):
-    named, here = define(tmp_path / "named"), define(tmp_path / "here", TOML.replace("mauricio", "other"))
+    named, here = define(tmp_path / "named"), define(tmp_path / "here", TOML.replace("acme", "other"))
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(named), "XDG_STATE_HOME": "/st"}, cwd=here)
-    assert s.instance is not None and s.instance.id == "mauricio"
+    assert s.instance is not None and s.instance.id == "acme"
     with pytest.raises(DomainError):
         Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path / "none")}, cwd=here)
 
@@ -113,20 +113,20 @@ def test_without_an_instance_debussy_runs_bare_its_state_under_its_home(tmp_path
 
 
 def test_the_product_is_the_repository_the_instance_moves_forward(tmp_path):
-    assert read(define(tmp_path, TOML + 'product = "libon/Libon-Tempo"\n')).product == "libon/Libon-Tempo"
+    assert read(define(tmp_path, TOML + 'product = "acme/shop"\n')).product == "acme/shop"
     assert read(define(tmp_path)).product is None
     with pytest.raises(DomainError, match="product"):
         read(define(tmp_path, TOML + 'product = "not a repo"\n'))
 
 
 def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(tmp_path):
-    folder = tmp_path / "mauricio"
-    made = init(folder, "Mauricio Tempo", "libon/Libon-Tempo", debussy="0.3.0", upstream="https://example.org/debussy.git")
+    folder = tmp_path / "acme"
+    made = init(folder, "Acme Shop", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git")
     i = made.instance
-    assert (i.id, i.name, i.version, i.product, i.folder) == ("mauricio-tempo", "Mauricio Tempo", "0.1.0", "libon/Libon-Tempo", folder)
+    assert (i.id, i.name, i.version, i.product, i.folder) == ("acme-shop", "Acme Shop", "0.1.0", "acme/shop", folder)
     assert made.files == ["debussy.toml", "pyproject.toml"]
     pin = tomllib.loads((folder / "pyproject.toml").read_text())
-    assert pin["project"]["name"] == "mauricio-tempo" and pin["project"]["dependencies"] == ["debussy-cli"]
+    assert pin["project"]["name"] == "acme-shop" and pin["project"]["dependencies"] == ["debussy-cli"]
     src = pin["tool"]["uv"]["sources"]["debussy-cli"]
     assert src == {"git": "https://example.org/debussy.git", "tag": "v0.3.0", "subdirectory": "core/cli"}
     assert pin["tool"]["uv"]["package"] is False

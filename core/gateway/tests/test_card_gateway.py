@@ -12,12 +12,12 @@ def client(world):
 
 def test_create_list_detail_state_archive(world):
     c = client(world)
-    world.add_board("self", "todo", "cadrage")
+    world.add_board("self", "todo", "draft")
     r = c.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})
     assert r.status_code == 201 and r.json()["id"] == 1 and r.json()["state"] == "todo"
     listing = c.get("/cards").json()
     assert listing["total"] == 1 and listing["cards"][0]["title"] == "Le tableau"
-    assert c.post("/cards/1/state", json={"to": "cadrage"}).json()["state"] == "cadrage"
+    assert c.post("/cards/1/state", json={"to": "draft"}).json()["state"] == "draft"
     d = c.get("/cards/1").json()
     assert d["card"]["brief"] == "Une page." and [e["kind"] for e in d["journal"]] == ["created", "state", "state"] and d["sessions"] == []
     assert c.post("/cards/1/state", json={"to": "ailleurs"}).status_code == 422  # not a state of its board
@@ -60,8 +60,8 @@ def test_unarchive_brings_a_card_back_and_the_archived_ones_are_listed_alone(wor
 def test_the_list_narrows_and_pages(world):
     c = client(world)
     world.add_board("self", "todo")
-    world.add_board("inklyne", "todo")
-    for title, board in (("Un", "self"), ("Deux", "inklyne"), ("Trois", "self")):
+    world.add_board("garden", "todo")
+    for title, board in (("Un", "self"), ("Deux", "garden"), ("Trois", "self")):
         c.post("/cards", json={"title": title, "board": board})
     page = c.get("/cards", params={"board": "self", "limit": 1}).json()
     assert [x["title"] for x in page["cards"]] == ["Trois"] and page["total"] == 2

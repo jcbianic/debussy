@@ -33,8 +33,8 @@ def test_session_round_trips_every_field(store):
         cwd="/w",
         model="sonnet",
         effort="max",
-        role="reviewer",
-        title="Relecture de la tranche A",
+        role="checker",
+        title="Relecture de la partie A",
         thread="fil-1",
         ended_at="e",
         cost_usd=1.5,
@@ -272,8 +272,8 @@ def test_listed_pages_with_an_offset_and_counted_says_how_many_match(store):
 
 
 def test_listed_searches_name_id_role_thread_folder_and_owner_ignoring_case(store):
-    store.save_session(sess(1, name="alpha", thread="fil-Compta", cwd="/work/inklyne"))
-    store.save_session(sess(2, name="beta", role="Reviewer", owner=Owner("ticket", "12")))
+    store.save_session(sess(1, name="alpha", thread="fil-Compta", cwd="/work/garden"))
+    store.save_session(sess(2, name="beta", role="Checker", owner=Owner("ticket", "12")))
     store.save_session(sess(3, name="gamma", owner=Owner("session", sid(1))))
 
     def names(q):
@@ -281,7 +281,7 @@ def test_listed_searches_name_id_role_thread_folder_and_owner_ignoring_case(stor
 
     assert names("ALPHA") == ["gamma", "alpha"]  # by name, and by the name of the session that owns gamma
     assert names("compta") == ["alpha"]
-    assert names("inklyne") == ["alpha"] and names("reviewer") == ["beta"] and names("00000002") == ["beta"]
+    assert names("garden") == ["alpha"] and names("checker") == ["beta"] and names("00000002") == ["beta"]
     assert names("ticket") == ["beta"] and names("director") == ["alpha"]  # the owner's kind
     assert names("  beta ") == ["beta"] and names("zzz") == []
     assert store.counted(query="alpha") == 2

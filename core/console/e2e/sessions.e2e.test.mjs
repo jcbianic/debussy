@@ -45,7 +45,7 @@ before(async () => {
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
-    '[board]\nname = "Auto-amélioration"\n[[states]]\nid = "cadrage"\nlabel = "Cadrage"\n[[states]]\nid = "en-revue"\nlabel = "En revue"\n');
+    '[board]\nname = "Auto-amélioration"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -475,7 +475,7 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   await page.setViewportSize({ width: 1800, height: 900 });   // the rail takes its share: the tree is wide enough for the panel beside it
   await page.goto(BASE);
   await page.click("[data-test=new-session]");
-  await page.fill("textarea", "Orchestre.\nDELEGATE name=sous-a title=Tranche A : le store role=implementer brief=Écris la tranche A : le store, avec ses tests.\nMerci.");
+  await page.fill("textarea", "Pilote.\nDELEGATE name=sous-a title=Partie A : le store role=writer brief=Écris la partie A : le store, avec ses tests.\nMerci.");
   await page.getByText("Plus d'options").click();
   await page.fill("[data-test=name]", "mere");
   await page.fill("input[placeholder=\"/chemin/du/projet\"]", tmp);
@@ -486,18 +486,18 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   assert.equal(await page.locator("[data-test=column]").count(), 3);   // the Director's, the mother's, the sub-session's
   const names = await page.locator("[data-test=column] .seq__name").evaluateAll((els) => els.map((e) => e.textContent));
   assert.deepEqual(names, ["Directeur", "mere", "sous-a"]);
-  assert.match(await page.locator("[data-test=sequence]").textContent(), /Tranche A : le store/);   // its title, under its name
-  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
+  assert.match(await page.locator("[data-test=sequence]").textContent(), /Partie A : le store/);   // its title, under its name
+  await page.locator("[data-test=arrow]", { hasText: "Écris la partie A" }).locator(".seq__label").click();
   assert.equal(await page.locator("[data-test=link-title]").innerText(), "mere ⇄ sous-a");
   const chosen = page.locator("[data-test=link-item][data-selected] [data-test=link-body]");
-  assert.equal(await chosen.innerText(), "Écris la tranche A : le store, avec ses tests.");   // word for word
+  assert.equal(await chosen.innerText(), "Écris la partie A : le store, avec ses tests.");   // word for word
   // the panel is beside the diagram, not below it
   const [seq, panel] = await Promise.all([page.locator("[data-test=sequence]").boundingBox(), page.locator("[data-test=link-panel]").boundingBox()]);
   assert.ok(panel.x >= seq.x + seq.width - 1 && Math.abs(panel.y - seq.y) < 40);
   // every column is in view: the diagram tightens its columns to the room the panel leaves
   const svg = await page.locator("[data-test=sequence] svg").boundingBox();
   assert.ok(svg.width <= seq.width + 1, `the sequence fits (${svg.width} ≤ ${seq.width})`);
-  await page.getByText("Réponse à : Écris la tranche A").waitFor({ timeout: 30000 });
+  await page.getByText("Réponse à : Écris la partie A").waitFor({ timeout: 30000 });
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
@@ -506,12 +506,12 @@ test("on a narrow screen the link panel is a sheet that a click opens and Escape
   await page.goto(`${BASE}/sessions/mere`);
   await page.locator("[data-test=tree]").waitFor();
   assert.equal(await page.locator("[data-test=link-panel]").isVisible(), false);
-  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
+  await page.locator("[data-test=arrow]", { hasText: "Écris la partie A" }).locator(".seq__label").click();
   await page.locator("[data-test=link-panel]").waitFor({ state: "visible" });
-  assert.match(await page.locator("[data-test=link-body]").first().innerText(), /Écris la tranche A/);
+  assert.match(await page.locator("[data-test=link-body]").first().innerText(), /Écris la partie A/);
   await page.keyboard.press("Escape");
   await page.locator("[data-test=link-panel]").waitFor({ state: "hidden" });
-  await page.locator("[data-test=arrow]", { hasText: "Écris la tranche A" }).locator(".seq__label").click();
+  await page.locator("[data-test=arrow]", { hasText: "Écris la partie A" }).locator(".seq__label").click();
   await page.locator("[data-test=close]").click();
   await page.locator("[data-test=link-panel]").waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1200, height: 800 });
@@ -519,13 +519,13 @@ test("on a narrow screen the link panel is a sheet that a click opens and Escape
 
 test("the title is edited from the page header and the tree shows the new one", async () => {
   await page.goto(`${BASE}/sessions/sous-a`);
-  assert.equal(await page.locator("[data-test=title-text]").innerText(), "Tranche A : le store");
+  assert.equal(await page.locator("[data-test=title-text]").innerText(), "Partie A : le store");
   await page.click("[data-test=title-edit]");
-  await page.fill("[data-test=title-input]", "Tranche A, revue");
+  await page.fill("[data-test=title-input]", "Partie A, revue");
   await page.click("[data-test=title-save]");
-  await page.waitForFunction(() => document.querySelector("[data-test=title-text]")?.textContent === "Tranche A, revue");
+  await page.waitForFunction(() => document.querySelector("[data-test=title-text]")?.textContent === "Partie A, revue");
   await page.locator("[data-test=tree]").waitFor();
-  assert.match(await page.locator("[data-test=sequence]").textContent(), /Tranche A, revue/);
+  assert.match(await page.locator("[data-test=sequence]").textContent(), /Partie A, revue/);
   await page.click("[data-test=title-edit]");
   await page.fill("[data-test=title-input]", "");
   await page.click("[data-test=title-save]");
@@ -617,11 +617,11 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.fill("[data-test=board-new-card-title]", "Le tableau des cartes");
   await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
   await page.click("button:has-text('Poser')");
-  await page.locator("[data-test=board-lane-cadrage] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
+  await page.locator("[data-test=board-lane-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
-  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "cadrage");   // born in its board's first state
+  assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "1" }).waitFor();
@@ -630,12 +630,12 @@ test("a card is created in its board and seen there: what is asked, its state as
 });
 
 test("the state is changed from the rail, to a state of its board, and the journal says so", async () => {
-  assert.deepEqual(await page.locator("[data-test=card-move] option").allInnerTexts(), ["déplacer vers…", "En revue"]);   // its board's other states
-  await page.selectOption("[data-test=card-move]", "en-revue");
+  assert.deepEqual(await page.locator("[data-test=card-move] option").allInnerTexts(), ["déplacer vers…", "En attente"]);   // its board's other states
+  await page.selectOption("[data-test=card-move]", "on-hold");
   await page.click("button:has-text('Changer')");
-  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "en-revue");
+  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 3);
-  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à en-revue/);
+  assert.match(await page.locator("[data-test=card-journal] li").last().innerText(), /director a passé l'état à on-hold/);
 });
 
 test("the sessions a card owns are in its rail", async () => {
@@ -650,7 +650,7 @@ test("the sessions a card owns are in its rail", async () => {
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
   await page.goto(`${BASE}/cards`);
   await cardRow("Le tableau des cartes").waitFor();
-  assert.match(await cardRow("Le tableau des cartes").innerText(), /en-revue\s+self/);
+  assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\s+self/);
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.goto(`${BASE}/boards/self`);
@@ -716,7 +716,7 @@ test("the boards are a page of the instance: it lists them, says which files are
   await page.click("[data-test=instance-boards-link]");
   await page.waitForURL("**/instance/boards");
   await page.locator("[data-test=board-row]", { hasText: "self" }).waitFor();
-  assert.match(await page.locator("[data-test=board-row]").innerText(), /self\s+Auto-amélioration\s+Cadrage → En revue/);
+  assert.match(await page.locator("[data-test=board-row]").innerText(), /self\s+Auto-amélioration\s+Brouillon → En attente/);
   assert.match(await page.locator("[data-test=board-unloaded]").innerText(), /brouillon\.toml\s+— .*au moins un état/);
   await page.fill("[data-test=board-search]", "zzz");
   await page.getByText("Aucun board ne correspond.").waitFor();
@@ -726,7 +726,7 @@ test("the boards are a page of the instance: it lists them, says which files are
 });
 
 test("a board's row opens its configuration; its entry in the sidebar opens its cards, the whole width", async () => {
-  await page.locator("[data-test=board-row] td", { hasText: "Cadrage" }).click();
+  await page.locator("[data-test=board-row] td", { hasText: "Brouillon" }).click();
   await page.waitForURL("**/instance/boards/self");
   await page.locator("[data-test=board-editor]").waitFor();
   await page.locator("#rail nav a[data-test=nav-board-self]", { hasText: "Auto-amélioration" }).click();

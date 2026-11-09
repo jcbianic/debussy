@@ -69,16 +69,16 @@ def test_the_limits_are_the_bricks_own_and_hide_no_session(world):
 
 def test_the_listing_carries_id_owner_role_thread_and_archived_ones_on_demand(world):
     c = client(world)
-    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"thread": "fil-1", "role": "reviewer", "owner": "ticket:3"}})
+    c.post("/sessions", json={"name": "alpha", "text": "x", "start": {"thread": "fil-1", "role": "checker", "owner": "ticket:3"}})
     c.post("/sessions", json={"name": "beta", "text": "x"})
     c.post("/sessions/beta/archive", json={"reason": "fin"})
     s = c.get("/sessions").json()["sessions"]
     assert [x["name"] for x in s] == ["alpha"]
-    assert (s[0]["owner"], s[0]["requester"], s[0]["role"], s[0]["thread"]) == ("ticket:3", "director", "reviewer", "fil-1")
+    assert (s[0]["owner"], s[0]["requester"], s[0]["role"], s[0]["thread"]) == ("ticket:3", "director", "checker", "fil-1")
     assert s[0]["id"].startswith("id-")
     every = c.get("/sessions", params={"all": "true"}).json()["sessions"]
     assert {x["name"]: x["archived"] for x in every} == {"alpha": False, "beta": True}
-    for params in ({"thread": "fil-1"}, {"role": "reviewer"}, {"owner": "ticket:3"}):
+    for params in ({"thread": "fil-1"}, {"role": "checker"}, {"owner": "ticket:3"}):
         assert [x["name"] for x in c.get("/sessions", params=params).json()["sessions"]] == ["alpha"]
     assert c.get("/sessions", params={"status": "sleeping"}).status_code == 422
     assert c.get("/sessions", params={"owner": "engine:x"}).status_code == 422
@@ -207,16 +207,16 @@ def test_the_detail_is_light_and_the_trace_is_its_own_route(world):
 
 def test_the_tree_of_a_session_is_its_family_from_the_root(world):
     c = client(world)
-    mother = c.post("/sessions", json={"name": "lead", "text": "orchestre", "start": {"cwd": "/w"}}).json()
+    mother = c.post("/sessions", json={"name": "lead", "text": "pilote", "start": {"cwd": "/w"}}).json()
     kid = world.sessions.tell(
-        Tell(name="impl", text="le brief exact", start=Start(cwd="/w", title="Tranche A", role="implementer")),
+        Tell(name="impl", text="le brief exact", start=Start(cwd="/w", title="Partie A", role="writer")),
         Caller("session", mother["session"]),
     )
     t = c.get("/sessions/impl/tree").json()
     assert (t["root"], t["focus"], t["partial"]) == (mother["session"], kid.session, False)
     assert [(s["name"], s["depth"], s["title"], s["role"]) for s in t["sessions"]] == [
         ("lead", 0, "", ""),
-        ("impl", 1, "Tranche A", "implementer"),
+        ("impl", 1, "Partie A", "writer"),
     ]
     brief = t["messages"][-1]
     assert (brief["body"], brief["sender_name"], brief["sender_run"], brief["session"], brief["run"]) == (
@@ -284,14 +284,14 @@ def test_the_listing_gives_the_roots_their_sub_sessions_an_order_and_the_state_o
 def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
     bare = {"debussy": debussy_version(), "checkout": None, "instance": None, "runtime": "/nonexistent/runtime", "updatable": False}
     assert client(world).get("/instance").json() == bare
-    i = Instance(folder=tmp_path, id="mauricio", name="Mauricio", version="0.1.0")
+    i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0")
     d = world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=i))
     j = TestClient(create_app(d, sweep_every=0)).get("/instance").json()
     assert (j["checkout"], j["runtime"], j["updatable"]) == (str(tmp_path / "src"), str(tmp_path / "state"), True)
     assert j["instance"] == {
         "folder": str(tmp_path),
-        "id": "mauricio",
-        "name": "Mauricio",
+        "id": "acme",
+        "name": "Acme",
         "version": "0.1.0",
         "icon": None,
         "product": None,

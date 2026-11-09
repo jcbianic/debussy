@@ -16,9 +16,9 @@ test("only the first message is required to start", () => {
 });
 
 test("the request trims what was typed, leaves an empty name empty and carries the start options", () => {
-  const r = toRequest({ ...emptyNewSession(), name: "  ", text: " salut ", cwd: " /w ", role: " reviewer ", effort: "high" });
+  const r = toRequest({ ...emptyNewSession(), name: "  ", text: " salut ", cwd: " /w ", role: " checker ", effort: "high" });
   assert.deepEqual([r.name, r.text], ["", "salut"]);
-  assert.deepEqual(r.start, { cwd: "/w", model: "", effort: "high", role: "reviewer", thread: "" });
+  assert.deepEqual(r.start, { cwd: "/w", model: "", effort: "high", role: "checker", thread: "" });
 });
 
 test("modelLabel adds the effort only when it was chosen", () => {

@@ -256,13 +256,13 @@ def test_the_engine_starts_sessions_owned_by_external(world):
 
 
 def test_an_owner_is_given_at_creation_and_differs_from_the_requester(world):
-    o = tell(world, "orchestrator", "x", Start(owner="ticket:12"))  # something of another brick: kept as given, never read
-    tell(world, "builder", "x", Start(owner="session:orchestrator"), caller=engine("x"))
-    assert world.sessions.get("orchestrator").session.owner == "ticket:12"
+    o = tell(world, "leader", "x", Start(owner="ticket:12"))  # something of another brick: kept as given, never read
+    tell(world, "builder", "x", Start(owner="session:leader"), caller=engine("x"))
+    assert world.sessions.get("leader").session.owner == "ticket:12"
     b = world.sessions.get("builder").session
-    assert (b.owner, b.owner_name, b.requester) == (o.session, "orchestrator", "engine:x")
-    assert [s.name for s in world.sessions.list(owner="ticket:12").sessions] == ["orchestrator"]
-    assert [s.name for s in world.sessions.list(owner="session:orchestrator").sessions] == ["builder"]
+    assert (b.owner, b.owner_name, b.requester) == (o.session, "leader", "engine:x")
+    assert [s.name for s in world.sessions.list(owner="ticket:12").sessions] == ["leader"]
+    assert [s.name for s in world.sessions.list(owner="session:leader").sessions] == ["builder"]
 
 
 def test_an_owner_must_be_a_word_and_a_ref_and_an_owner_session_must_exist(world):
@@ -275,11 +275,11 @@ def test_an_owner_must_be_a_word_and_a_ref_and_an_owner_session_must_exist(world
 
 
 def test_role_and_thread_are_recorded_at_creation_and_filter_the_list(world):
-    tell(world, "a", "x", Start(role="reviewer", thread="fil-1"))
+    tell(world, "a", "x", Start(role="checker", thread="fil-1"))
     tell(world, "b", "x", Start(thread="fil-2"))
     v = world.sessions.get("a").session
-    assert (v.role, v.thread, v.model) == ("reviewer", "fil-1", "sonnet")
-    assert [s.name for s in world.sessions.list(role="reviewer").sessions] == ["a"]
+    assert (v.role, v.thread, v.model) == ("checker", "fil-1", "sonnet")
+    assert [s.name for s in world.sessions.list(role="checker").sessions] == ["a"]
     assert [s.name for s in world.sessions.list(thread="fil-2").sessions] == ["b"]
 
 
@@ -513,9 +513,9 @@ def test_list_pages_and_says_how_many_there_are(world):
 
 
 def test_list_searches_and_total_counts_the_matches(world):
-    tell(world, "alpha", "x", Start(cwd="/work/inklyne"))
+    tell(world, "alpha", "x", Start(cwd="/work/garden"))
     tell(world, "beta", "x", START)
-    found = world.sessions.list(query="inklyne")
+    found = world.sessions.list(query="garden")
     assert [s.name for s in found.sessions] == ["alpha"] and found.total == 1
 
 

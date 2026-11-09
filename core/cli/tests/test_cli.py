@@ -66,11 +66,11 @@ def test_tell_reads_a_prompt_file(world, monkeypatch, tmp_path):
 
 
 def test_tell_with_a_thread_and_a_role_and_list_shows_id_owner_role_and_thread(world, monkeypatch):
-    args = ("session", "tell", "--name", "alpha", "x", "--thread", "fil-1", "--role", "reviewer", "--owner", "ticket:12")
+    args = ("session", "tell", "--name", "alpha", "x", "--thread", "fil-1", "--role", "checker", "--owner", "ticket:12")
     assert invoke(world, monkeypatch, *args).exit_code == 0
     out = invoke(world, monkeypatch, "session", "list").output
     sid = world.sessions.get("alpha").session.id
-    assert sid[:8] in out and "ticket:12" in out and "reviewer" in out and "fil-1" in out and "1/4 en cours" in out
+    assert sid[:8] in out and "ticket:12" in out and "checker" in out and "fil-1" in out and "1/4 en cours" in out
 
 
 def test_queued_outcome_exit_0(world, monkeypatch):
@@ -552,11 +552,11 @@ def test_sigterm_stops_start_as_ctrl_c_does_and_its_handler_is_put_back(monkeypa
 
 def family(world):
     """lead -> impl-a (→ rev), impl-b; impl-a answers lead; the Director tells rev; impl-b has a sister message pending."""
-    lead = start(world, "lead", "orchestre", role="orchestrator", title="Orchestre")
+    lead = start(world, "lead", "pilote", role="dispatcher", title="Pilote")
     c = Caller("session", lead.session)
-    a = world.sessions.tell(Tell(name="impl-a", text="brief A\nligne 2", start=Start(title="Tranche A", role="implementer", cwd="/w")), c)
-    b = world.sessions.tell(Tell(name="impl-b", text="brief B", start=Start(title="Tranche B", role="implementer", cwd="/w")), c)
-    world.sessions.tell(Tell(name="rev", text="relis", start=Start(role="reviewer", cwd="/w")), Caller("session", a.session))
+    a = world.sessions.tell(Tell(name="impl-a", text="brief A\nligne 2", start=Start(title="Partie A", role="writer", cwd="/w")), c)
+    b = world.sessions.tell(Tell(name="impl-b", text="brief B", start=Start(title="Partie B", role="writer", cwd="/w")), c)
+    world.sessions.tell(Tell(name="rev", text="relis", start=Start(role="checker", cwd="/w")), Caller("session", a.session))
     world.sessions.tell(Tell(name="lead", text="A prête"), Caller("session", a.session))
     world.sessions.tell(Tell(name="impl-a", text="de la soeur"), Caller("session", b.session))
     world.sessions.tell(Tell(name="rev", text="du Directeur"))
@@ -566,11 +566,11 @@ def family(world):
 
 
 def test_tell_with_a_title_and_a_role(world, monkeypatch):
-    r = invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create", "--title", "Le titre", "--role", "po", "x")
+    r = invoke(world, monkeypatch, "session", "tell", "--name", "a", "--create", "--title", "Le titre", "--role", "muse", "x")
     assert r.exit_code == 0
     s = world.sessions.get("a").session
-    assert (s.title, s.role) == ("Le titre", "po")
-    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "--role", "po", "y").exit_code == 3  # at creation only: it exists
+    assert (s.title, s.role) == ("Le titre", "muse")
+    assert invoke(world, monkeypatch, "session", "tell", "--name", "a", "--role", "muse", "y").exit_code == 3  # at creation only: it exists
     assert invoke(world, monkeypatch, "session", "tell", "--name", "b", "--create", "--title", "x" * 121, "y").exit_code == 2
 
 
@@ -579,9 +579,9 @@ def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, monkeyp
     r = invoke(world, monkeypatch, "session", "tree", "--name", "rev")  # any session of the family gives the whole tree
     assert r.exit_code == 0
     lines = r.output.splitlines()
-    assert lines[0].startswith("lead ") and "orchestrator" in lines[0] and "« Orchestre »" in lines[0] and "1 run" in lines[0]
-    assert lines[1].startswith("├─ impl-a") and "« Tranche A »" in lines[1] and "↓1 ↑1" in lines[1] and "$0.50" in lines[1]
-    assert lines[2].startswith("│  └─ rev") and "reviewer" in lines[2] and "↓1 ↑0" in lines[2]
+    assert lines[0].startswith("lead ") and "dispatcher" in lines[0] and "« Pilote »" in lines[0] and "1 run" in lines[0]
+    assert lines[1].startswith("├─ impl-a") and "« Partie A »" in lines[1] and "↓1 ↑1" in lines[1] and "$0.50" in lines[1]
+    assert lines[2].startswith("│  └─ rev") and "checker" in lines[2] and "↓1 ↑0" in lines[2]
     assert lines[3].startswith("└─ impl-b") and "↓1 ↑0" in lines[3]
     assert lines[4] == "-- 4 sessions, 5 runs, $0.50, 4 en cours"
 
@@ -672,13 +672,13 @@ def test_instance_show_without_an_instance_says_debussy_runs_bare(world, monkeyp
 
 
 def test_instance_show_gives_the_definition_and_its_json(world, monkeypatch, tmp_path):
-    (tmp_path / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\nicon = "logo.svg"\n')
+    (tmp_path / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\nicon = "logo.svg"\n')
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
     r = invoke(world, monkeypatch, "instance", "show")
-    assert r.exit_code == 0 and "instance mauricio (Mauricio) 0.1.0" in r.output and "icône logo.svg" in r.output
-    assert "état /st/debussy/mauricio" in r.output
+    assert r.exit_code == 0 and "instance acme (Acme) 0.1.0" in r.output and "icône logo.svg" in r.output
+    assert "état /st/debussy/acme" in r.output
     j = json.loads(invoke(world, monkeypatch, "instance", "show", "--json").output)
-    assert j["debussy"] == debussy_version() and j["instance"]["id"] == "mauricio"
+    assert j["debussy"] == debussy_version() and j["instance"]["id"] == "acme"
 
 
 def test_a_bad_definition_is_exit_2(world, monkeypatch, tmp_path):
@@ -724,10 +724,10 @@ def test_update_apply_is_what_update_alone_does(monkeypatch, tmp_path):
 
 
 def installed_verb(monkeypatch, tmp_path, fake, *args):
-    """A verb of no brick on an installed Debussy: no checkout, an instance in `tmp_path/mauricio`, its state in `tmp_path/state`."""
-    folder = tmp_path / "mauricio"
+    """A verb of no brick on an installed Debussy: no checkout, an instance in `tmp_path/acme`, its state in `tmp_path/state`."""
+    folder = tmp_path / "acme"
     folder.mkdir(exist_ok=True)
-    (folder / "debussy.toml").write_text('[instance]\nid = "mauricio"\nname = "Mauricio"\nversion = "0.1.0"\n')
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
     from debussy.kernel import settings as kernel_settings
 
     monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: None)
@@ -776,10 +776,10 @@ def bare(monkeypatch, tmp_path, *args, tty=False, input=None, here=None):
 
 
 def test_instance_init_writes_the_definition_the_pin_and_a_repository(monkeypatch, tmp_path):
-    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "Mauricio", "--product", "libon/Libon-Tempo", "--folder", "mauricio")
-    folder = tmp_path / "work" / "mauricio"
+    r = bare(monkeypatch, tmp_path, "instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
+    folder = tmp_path / "work" / "acme"
     assert r.exit_code == 0, r.output
-    assert f"instance mauricio (Mauricio) créée dans {folder} : debussy.toml, pyproject.toml, .git ; product libon/Libon-Tempo" in r.output
+    assert f"instance acme (Acme) créée dans {folder} : debussy.toml, pyproject.toml, .git ; product acme/shop" in r.output
     assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
 
 
