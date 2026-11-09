@@ -1,7 +1,8 @@
 """instance: the instance Debussy runs for (ADR 0015; `debussy.instance`). Not a brick: `show` and `init` open no ledger.
 
 debussy instance show [--json]   which Debussy runs (its version; from a checkout, its commit), the instance (its id, name,
-                                 version, `dev` for a dev instance, Product, folder, icon), where its state is
+                                 version, `dev` for a dev instance, Product, folder, icon, the shortcuts it chooses), where its
+                                 state is
 debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
     a new instance in D (default: here): its debussy.toml, a pyproject.toml that pins this Debussy (unless one is there): its
     published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, a dev instance
@@ -46,6 +47,7 @@ def show(as_json: Json = False) -> None:
             f"product {i.product or '-'}",
             f"folder {i.folder}",
             f"icon {i.icon or '-'}",
+            "shortcuts " + (", ".join(f"{c}={'|'.join(k) or 'none'}" for c, k in i.shortcuts.items()) or "- (the console's own)"),
         ]
     lines.append(f"state {s.runtime}")
     output(a, as_json, lambda _: "\n".join(lines))

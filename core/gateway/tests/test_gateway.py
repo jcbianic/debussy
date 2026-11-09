@@ -293,7 +293,7 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path
         "updatable": False,
     }
     assert client(world).get("/instance").json() == bare
-    i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0")
+    i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0", shortcuts={"go.sessions": ["g s"], "palette": []})
     src = world.remote("jcbianic/debussy")  # Debussy's checkout: a repository with a commit
     d = world.debussy_for(Settings(home=src, runtime=tmp_path / "state", instance=i))
     j = TestClient(create_app(d, sweep_every=0)).get("/instance").json()
@@ -307,6 +307,7 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(world, tmp_path
         "icon": None,
         "product": None,
         "dev": False,
+        "shortcuts": {"go.sessions": ["g s"], "palette": []},  # the console binds them over its own (ADR 0024)
     }
 
 

@@ -20,7 +20,7 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
     core/domain/debussy/build.py        the composition root: opens the ledger, calls each brick's `wire`; `Debussy` (the bricks and `instance`), `init_ledger`
     core/cli/debussy_cli/               `debussy`, typer, noun-verb, identifiers are options (`--name`, `--id`): session.py, board.py, card.py, host.py, instance.py, account.py, start.py (start, stop; + stack.py), checkout.py (update check|apply, test), common.py (exit codes), app.py
     core/gateway/debussy_gateway/       the FastAPI gateway the console relays: session.py, board.py, card.py, host.py, account.py (a router each), instance.py, limits.py (the input limits the console reads once), app.py (errors → HTTP, the pass), openapi.py (its contract)
-    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), the page Observabilité (a tab per layer page that declares `observability` in its meta: utils/observability.ts), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
+    core/console/app/                   the shell: layout, sidebar, header, the page frame (AppPage), the page Observabilité (a tab per layer page that declares `observability` in its meta: utils/observability.ts), the keyboard (utils/keys.ts, composables/useKeymap.ts, the palette: ADR 0024), components/base/ (reused by every brick), ALL the CSS (assets/css/), utils/gateway.gen.ts (the gateway's types, generated, not committed)
     core/console/layers/session/        the Session brick's Nuxt layer: pages (orchestrators), components/session/ (presenters), composables, utils
     core/console/layers/board/          the Board brick's Nuxt layer, the same shape (components/board/); a board's cards through the gateway's /cards
     core/console/layers/card/           the Card brick's Nuxt layer, the same shape (components/card/)
@@ -67,6 +67,10 @@ is at the bottom, with Host beside it (each names no other); Board and Account a
   an icon per section, and unfolds it; remembered for every page) and under 1100 px a panel opened from the header; the page wires none of it (ESLint holds it). A rail is made of `BaseFold` sections, each with its `icon` (`nuxt typecheck`
   holds it): a section declares itself to the rail it is drawn in, and the gutter shows it. A layer's composables and utils are auto-imported into every layer: name them after their brick
   (`toCardRequest`, not `toRequest`), or two bricks shadow each other (`nuxt typecheck` catches it).
+- **One keymap** (ADR 0024). The layout binds the console's keyboard once; a brick binds no key (ESLint holds it): its sidebar entry
+  carries its default shortcut (`NavItem.keys`), and a page declares its own commands with `useCommands` (an id, a label, a group, its
+  default keys, what it does). The instance chooses other keys by command id in its `debussy.toml` (`[shortcuts]`); the palette
+  (`⌘K`, `?`) lists every command with its keys.
 - **No CSS in the console's components.** No `<style>` block and no utility class in a `.vue` file, none in a layer: the look lives in `core/console/app/assets/css/` (`theme/` for the skins and tokens, `components/` for the classes). A skin is one file in `theme/skins/` plus its entry in `app/utils/skins.ts`; a session is shown only through the `components/session/` components (another brick's layer draws `<SessionLink>`), and its page is
   `sessionPath(session)`, by its id, never its name, which archiving frees (ESLint's `debussy/session-link` holds it).
 - **A brick names only the bricks below it** (ADR 0016). Session names none: something of another brick is an opaque `<kind>:<ref>`
@@ -124,7 +128,7 @@ debussy instance init --dev`, then `uv sync && uv run debussy start` there, and 
 
 ## Where the design is
 
-`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress), `docs/operating/session-module.md`
+`docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0015 the sub-session, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the keyboard: one keymap, the palette, the instance's `[shortcuts]`), `docs/operating/session-module.md`
 and `docs/operating/architecture.md` (the notes that rethink sessions, cards and the layers: they describe the former engine and its
 intended shape; the code in `core/` is what exists). The card's life cycle and the swimlanes are in `instance/guildery/departments/ops/` on `main`.
 

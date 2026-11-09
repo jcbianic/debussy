@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from debussy.instance.upkeep import Restarted
     from debussy.session import SessionView
 
-FIELDS = ("id", "name", "version", "icon", "product", "dev")  # what a person writes in `[instance]`; `folder` is where it was found
+FIELDS = ("id", "name", "version", "icon", "product", "dev", "shortcuts")  # what a person writes; `folder` is where it was found
 
 Act = Literal["", "restart", "update", "start", "open", "check"]
 
@@ -49,8 +49,10 @@ class Attention(BaseModel):
 
 
 def _value(v: object) -> str | None:
-    if v is None:
+    if v is None or v == {}:
         return None
+    if isinstance(v, dict):  # the shortcuts: `go.sessions = g s, palette = meta+k | ?, sidebar = false`
+        return ", ".join(f"{k} = {' | '.join(keys) or 'false'}" for k, keys in v.items())
     return str(v).lower() if isinstance(v, bool) else str(v)
 
 

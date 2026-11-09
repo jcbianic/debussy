@@ -60,6 +60,79 @@ def test_a_bad_definition_is_invalid_and_says_why(tmp_path, text, code):
     assert (e.value.kind, e.value.code) == (Kind.INVALID, code) and str(tmp_path / FILE) in str(e.value)
 
 
+def test_an_instance_chooses_no_shortcut_by_default(tmp_path):
+    assert read(define(tmp_path)).shortcuts == {}
+
+
+def test_the_shortcuts_are_read_by_command_id_normalized_a_nested_table_a_dotted_id(tmp_path):
+    text = (
+        TOML
+        + """
+[shortcuts]
+palette = ["Meta+K", "?"]
+"go.instance" = "G  I"
+sidebar = "meta+ctrl+b"
+"go.account" = false
+search = []
+
+[shortcuts.go]
+sessions = "g s"
+boards.flux = "alt+1"
+"""
+    )
+    assert read(define(tmp_path, text)).shortcuts == {
+        "palette": ["meta+k", "?"],
+        "go.instance": ["g i"],
+        "sidebar": ["ctrl+meta+b"],
+        "go.account": [],
+        "search": [],
+        "go.sessions": ["g s"],
+        "go.boards.flux": ["alt+1"],
+    }
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["?", "/", "u", "é", "escape", "f5", "pageup", "shift+a", "ctrl+alt+shift+meta+z", "alt+arrowleft", "alt+9", "g s", "g ?", "meta+-"],
+)
+def test_a_shortcut_is_a_key_and_its_modifiers_or_two_plain_keys(tmp_path, key):
+    assert read(define(tmp_path, TOML + f"[shortcuts]\npalette = {key!r}\n")).shortcuts == {"palette": [key]}
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["", "+", "meta+", "meta+meta+k", "cmd+k", "meta+space", "alt+?", "alt+home", "g s t", "meta+k g", "g -", "_ s", "ctrl+kk", "enter s"],
+)
+def test_what_is_no_shortcut_is_invalid_and_says_which(tmp_path, key):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + f"[shortcuts]\npalette = ['meta+k', {key!r}]\n"))
+    assert (
+        (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "shortcuts.palette" in e.value.why and repr(key) in e.value.why
+    )
+
+
+@pytest.mark.parametrize(
+    ("table", "why"),
+    [
+        ('shortcuts = "g s"', "une table est attendue"),
+        ('[shortcuts]\n"Go.Sessions" = "g s"', "un id de commande"),
+        ("[shortcuts]\npalette = true", "ou false"),
+        ("[shortcuts]\npalette = 1", "ou false"),
+        ('[shortcuts]\npalette = ["meta+k", 2]', "ou false"),
+        ('[shortcuts]\npalette = "meta+k"\nsidebar = ["meta+b", "Meta+K"]', "« meta+k » est donné à palette et à sidebar"),
+    ],
+)
+def test_a_bad_shortcuts_table_is_invalid_and_says_why(tmp_path, table, why):
+    text = TOML.replace("[instance]", f"{table}\n\n[instance]") if table.startswith("shortcuts =") else TOML + table + "\n"
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, text))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and why in e.value.why
+
+
+def test_a_key_said_twice_for_one_command_is_kept_once(tmp_path):
+    assert read(define(tmp_path, TOML + '[shortcuts]\npalette = ["meta+k", "META+K"]\n')).shortcuts == {"palette": ["meta+k"]}
+
+
 def test_a_folder_without_a_definition_is_not_found(tmp_path):
     with pytest.raises(DomainError) as e:
         read(tmp_path)

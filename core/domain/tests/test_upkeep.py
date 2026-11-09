@@ -98,6 +98,10 @@ def test_the_state_says_when_the_file_differs_from_the_running_definition_or_doe
         ("product", "acme/app", None),
         ("dev", "false", "true"),
     ]
+    (tmp_path / "demo" / FILE).write_text(TOML + '[shortcuts]\npalette = ["meta+k", "?"]\ngo.account = false\n')
+    assert [(c.field, c.running, c.defined) for c in kept.state().changes] == [
+        ("shortcuts", None, "palette = meta+k | ?, go.account = false"),
+    ]
     (tmp_path / "demo" / FILE).write_text(TOML.replace('"0.1.0"', '"un"'))
     st = kept.state()
     assert st.defined is None and "BAD_INSTANCE" in st.problem and not st.changed
