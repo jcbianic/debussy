@@ -24,13 +24,17 @@ defineEmits<{ save: []; reset: [] }>();
     <details class="board-grammar">
       <summary>La grammaire d'un board</summary>
       <pre>[board]                       name (requis), description
-[[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
+[[states]]                    id (un mot), label, from = ["…"]   (sans from : de partout)
+                              outcome = "success" | "failure"   (une carte y finit)
+[[types]]                     id (un mot), label, description, states = ["…"]   (son chemin)
+                              from = { état = ["…"] }   (remplace celui du board)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[artifacts]]                 id, label                   (les types d'artefact des cartes)
 [master]                      model, instructions         (la session qui veille sur le board)
 
-Pas encore de condition d'entrée (when) : une carte n'a ni artefact, ni verdict, ni enfant
-à lire. Une carte hors du board peut toujours revenir à l'état où une carte naît.</pre>
+Une carte naît au premier état du chemin de son type (le premier type, si elle n'en nomme
+pas), et ne passe que par lui. Hors de son chemin, elle peut toujours revenir à sa naissance.
+Pas encore de condition d'entrée (when) : une carte n'a ni artefact, ni verdict, ni enfant.</pre>
     </details>
   </section>
 </template>

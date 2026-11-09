@@ -1,9 +1,10 @@
 """`Boards` through its interface, on an in-memory ledger shared with `Sessions` and a folder of files: create, edit, get, list,
-tell (its master), sync (the engine's pass over the files), and what the Card brick asks (first, admit, moves)."""
+tell (its master), ask_type (its author session), sync (the engine's pass over the files), and what the Card brick asks (birth,
+admit, moves, retype, retypes, outcome)."""
 
 import pytest
 
-from debussy.board import AUTHOR_ROLE, MASTER_ROLE, BoardFiles, Boards, MoveView, NewBoard, Synced, wire
+from debussy.board import AUTHOR_ROLE, MASTER_ROLE, BoardFiles, Boards, MoveView, NewBoard, NewType, RetypeView, Synced, wire
 from debussy.board.model import starter
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Instance
@@ -11,7 +12,8 @@ from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
 from debussy.session import Start, Tell
 
-TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
+STATES = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\noutcome = "success"\n'
+TWO = STATES + '[[types]]\nid = "carte"\nstates = ["todo", "done"]\n'
 
 
 def kind_of(fn):
@@ -63,13 +65,13 @@ def test_without_an_instance_no_board_is_created_or_edited(world):
     assert bare.sync() == Synced() and bare.list().unloaded == []
     world.define("b", TWO)  # a board the ledger holds, read by Debussy running for no instance: no file beside it
     bare_on_the_ledger = Boards(world.store._ledger, world.sessions, None)
-    assert bare_on_the_ledger.get("b").file.status == "missing" and bare_on_the_ledger.first("b") == "todo"
+    assert bare_on_the_ledger.get("b").file.status == "missing" and bare_on_the_ledger.birth("b") == ("carte", "todo")
     assert kind_of(lambda: bare_on_the_ledger.edit("b", TWO)) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
 
 def test_a_definition_is_checked_without_a_board(world):
     c = world.boards.check(TWO)
-    assert (c.name, c.start, c.states) == ("Deux", "todo", ["todo", "done"])
+    assert (c.name, c.states, c.types) == ("Deux", ["todo", "done"], ["carte"])
     assert kind_of(lambda: world.boards.check("[board]\n")) == (Kind.INVALID, "DEFINITION")
 
 
@@ -156,28 +158,88 @@ def test_an_empty_folder_has_no_boards(world):
 
 def test_a_board_says_where_a_card_is_born_and_which_state_it_may_enter(world):
     world.define("b", TWO)
-    assert world.boards.first("b") == "todo"
-    world.boards.admit("b", "todo", "done")
-    assert kind_of(lambda: world.boards.admit("b", "done", "nowhere")) == (Kind.INVALID, "STATE")
-    assert kind_of(lambda: world.boards.first("z")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert world.boards.birth("b") == ("carte", "todo") and world.boards.birth("b", "carte") == ("carte", "todo")
+    world.boards.admit("b", "carte", "todo", "done")
+    assert kind_of(lambda: world.boards.admit("b", "carte", "done", "nowhere")) == (Kind.INVALID, "STATE")
+    assert kind_of(lambda: world.boards.birth("z")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.birth("b", "bug")) == (Kind.INVALID, "TYPE")
+
+
+def test_a_board_without_a_type_takes_no_card(world):
+    world.define("b", STATES)
+    assert kind_of(lambda: world.boards.birth("b")) == (Kind.REFUSED, "NO_TYPE")
 
 
 def test_the_moves_a_card_is_offered_are_what_its_board_admits(world):
-    world.define("b", TWO + '[[states]]\nid = "late"\nlabel = "En retard"\nfrom = ["done"]\n')
-    assert world.boards.moves("b", "todo") == [
+    world.define(
+        "b",
+        STATES + '[[states]]\nid = "late"\nlabel = "En retard"\nfrom = ["done"]\n[[types]]\nid = "c"\nstates = ["todo", "done", "late"]\n',
+    )
+    assert world.boards.moves("b", "c", "todo") == [
         MoveView(state="done", label="done"),
         MoveView(state="late", label="En retard", refused="on n'entre dans late que depuis done, pas depuis todo"),
     ]
-    assert kind_of(lambda: world.boards.moves("z", "todo")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.moves("z", "c", "todo")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_the_types_a_card_is_offered_are_what_its_board_admits_and_its_outcome_the_boards(world):
+    world.define("b", TWO + '[[types]]\nid = "vite"\nlabel = "Vite"\nstates = ["done"]\n')
+    assert world.boards.retypes("b", "carte", "todo") == [
+        RetypeView(
+            type="vite", label="Vite", refused="une carte Vite ne passe pas par todo : depuis todo, une carte peut devenir aucun autre type"
+        )
+    ]
+    world.boards.retype("b", "carte", "done", "vite")
+    assert kind_of(lambda: world.boards.retype("b", "carte", "todo", "vite")) == (Kind.REFUSED, "PATH")
+    assert [world.boards.outcome("b", s) for s in ("todo", "done", "gone")] == ["", "success", ""]
+
+
+def test_a_board_whose_active_definition_no_longer_reads_is_shown_and_decides_nothing(world):
+    world.define("b", TWO)
+    old = '[board]\nname = "Vieux"\n[[states]]\nid = "todo"\nstart = true\n'  # adopted before `start` left the grammar
+    world.boards._store.adopt("b", "Vieux", old, "2026-11-01T00:00:00Z")
+    shown = world.boards.get("b").board
+    assert (shown.name, shown.states, shown.types) == ("Vieux", [], []) and shown.problem.startswith(
+        "states[0].start : start n'existe plus"
+    )
+    assert world.boards.list().boards[0].problem == shown.problem
+    for act in (
+        lambda: world.boards.birth("b"),
+        lambda: world.boards.admit("b", "carte", "todo", "done"),
+        lambda: world.boards.tell("b", "x"),
+    ):
+        assert kind_of(act) == (Kind.REFUSED, "UNREADABLE")
+    assert world.boards.outcome("b", "done") == ""
+    world.boards.sync()  # its file still reads: the pass adopts it again
+    assert world.boards.get("b").board.problem == ""
+
+
+def test_a_type_asked_for_is_told_to_the_boards_author_session(world):
+    world.define("b", TWO)
+    told = world.boards.ask_type("b", NewType(id=" analyse ", label="Analyse", brief="Une question."))
+    assert (told.outcome, told.name) == ("started", "author-b")
+    author = world.sessions.get("author-b").session
+    assert (author.owner, author.role) == ("board:b", AUTHOR_ROLE)
+    prompt = world.sessions.get("author-b").messages[0].body
+    assert prompt.startswith("Le Directeur demande un nouveau type de carte pour le board `b` : `analyse` (« Analyse »)")
+    world.sessions.archive("author-b")
+    again = world.boards.ask_type("b", NewType(id="bug"))  # the same session, woken though archived
+    assert again.name == "author-b" and len(world.sessions.list(owner="board:b", archived=None).sessions) == 1
+    assert kind_of(lambda: world.boards.ask_type("b", NewType(id="carte"))) == (Kind.REFUSED, "EXISTS")
+    assert kind_of(lambda: world.boards.ask_type("b", NewType(id="Deux mots"))) == (Kind.INVALID, "TYPE")
+    assert kind_of(lambda: Boards(world.store._ledger, world.sessions, None).ask_type("b", NewType(id="x"))) == (
+        Kind.NOT_FOUND,
+        "NO_INSTANCE",
+    )
 
 
 def test_a_board_still_being_created_says_so_to_a_card(world):
     world.boards.create(NewBoard(id="flux"))
     with pytest.raises(DomainError) as e:
-        world.boards.first("flux")
+        world.boards.birth("flux")
     assert e.value.kind == Kind.NOT_FOUND and "encore en création (session author-flux)" in e.value.why
     world.define("flux", TWO)  # its author session wrote it
-    assert world.boards.first("flux") == "todo"
+    assert world.boards.birth("flux") == ("carte", "todo")
 
 
 # ---- its master

@@ -24,6 +24,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
     <template #actions>
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" label="Ses cartes" data-test="board-open" />
     </template>
+    <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-problem">Sa définition active ne se lit plus : {{ data.board.problem }}. Aucune carte ne s'y pose ni n'y bouge tant que son fichier ne passe pas.</BaseNotice>
     <p v-if="data.board.description" class="board-description">{{ data.board.description }}</p>
     <BoardDefinition v-model="draft" :file="data.file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" @save="c.save" @reset="c.reset" />
     <template #rail>

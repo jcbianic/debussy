@@ -47,7 +47,9 @@ def test_create_starts_the_author_session_and_check_reads_a_file(world, monkeypa
     assert board(world, monkeypatch, "create", "--id", "flux").exit_code == 3  # being created
     d = tmp_path / "flux.toml"
     d.write_text(FLOW)
-    assert board(world, monkeypatch, "check", "--file", str(d)).output.strip() == "ok « Flux » : todo → doing (une carte naît à todo)"
+    assert board(world, monkeypatch, "check", "--file", str(d)).output.strip() == "ok « Flux » : todo → doing ; pas de type de carte"
+    d.write_text(starter("Flux"))
+    assert board(world, monkeypatch, "check", "--file", str(d)).output.strip() == "ok « Flux » : todo → doing → done ; types carte"
     d.write_text("[board]\n")
     r = board(world, monkeypatch, "check", "--file", str(d))
     assert r.exit_code == 2 and "board.name" in r.output
@@ -59,13 +61,14 @@ def test_show_list_edit(world, monkeypatch, tmp_path):
     shown = board(world, monkeypatch, "show", "--id", "livraison").output
     assert "livraison  « Livraison »  par engine:sweep" in shown and "  * todo" in shown and "← doing" in shown
     assert "fichier " in shown and ": same" in shown and "master : pas encore" in shown
+    assert "done             Fait  ← doing  (succès)" in shown and "  carte            « Carte » : todo → doing → done" in shown
     assert board(world, monkeypatch, "show", "--id", "livraison", "--definition").output.startswith("# Un board de Debussy")
     f = tmp_path / "flux.toml"
     f.write_text(FLOW)
     assert board(world, monkeypatch, "edit", "--id", "livraison", "--file", str(f)).output.strip() == "modifié livraison « Flux »"
     shown = board(world, monkeypatch, "show", "--id", "livraison").output
     assert "Un flux court." in shown and "doing            doing  ← todo" in shown and "colonne all « Tout » : todo, doing" in shown
-    assert "artefacts : diff" in shown
+    assert "artefacts : diff" in shown and "pas encore de type de carte : aucune carte ne s'y pose" in shown
     listed = board(world, monkeypatch, "list").output
     assert "livraison" in listed and "2 état(s)  Flux" in listed and "-- 1 sur 1 board(s)" in listed
     assert json.loads(board(world, monkeypatch, "list", "-q", "zzz", "--json").output)["total"] == 0
@@ -129,3 +132,15 @@ def test_a_boards_repository_and_its_clone(world, monkeypatch, tmp_path):
 
 def test_a_clone_nowhere_says_so():
     assert clone_text(CloneView(path="")) == "clone : nulle part (pas d'instance, pas de chemin désigné)"
+
+
+def test_a_type_is_asked_of_the_boards_author_session(world, monkeypatch, tmp_path):
+    world.define("livraison", starter("Livraison"))
+    r = board(world, monkeypatch, "type", "--id", "livraison", "--type", "analyse", "--label", "Analyse", "--brief", "Une question.")
+    assert r.exit_code == 0 and r.output.strip() == "type analyse : started author-livraison run 1"
+    assert "Une question." in world.sessions.get("author-livraison").messages[0].body
+    f = tmp_path / "brief.md"
+    f.write_text("depuis un fichier")
+    assert board(world, monkeypatch, "type", "--id", "livraison", "--type", "bug", "--brief-file", str(f)).exit_code == 0
+    assert board(world, monkeypatch, "type", "--id", "livraison", "--type", "carte").exit_code == 3  # it has one
+    assert board(world, monkeypatch, "type", "--id", "livraison", "--type", "Deux mots").exit_code == 2

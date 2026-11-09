@@ -45,7 +45,8 @@ before(async () => {
   // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", "self.toml"),
-    '[board]\nname = "Auto-amélioration"\n[[states]]\nid = "cadrage"\nlabel = "Cadrage"\n[[states]]\nid = "en-revue"\nlabel = "En revue"\n');
+    '[board]\nname = "Auto-amélioration"\n[[states]]\nid = "cadrage"\nlabel = "Cadrage"\n[[states]]\nid = "en-revue"\nlabel = "En revue"\n'
+    + 'outcome = "success"\n[[types]]\nid = "carte"\nstates = ["cadrage", "en-revue"]\n');
   writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
@@ -671,7 +672,8 @@ test("asking for a board starts its author session in the instance's repository,
 test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", async () => {
   // What the author session does (the fake `claude` writes nothing): the file, in the instance's repository.
   writeFileSync(join(instance, "boards", "flux.toml"), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
-    + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n');
+    + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n'
+    + 'outcome = "success"\n[[types]]\nid = "carte"\nstates = ["todo", "doing", "done"]\n');
   await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
   assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
   await page.locator("[data-test=board-row] a", { hasText: "flux" }).click();
@@ -714,8 +716,8 @@ test("the definition is edited on its configuration: a mistake is refused with i
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].when : pas de condition d'entrée" }).waitFor();
   expected(422);
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
-    + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
-    + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n');
+    + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\noutcome = "success"\n'
+    + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n[[types]]\nid = "carte"\nstates = ["todo", "doing", "done"]\n');
   await page.click("[data-test=board-save]");
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
   assert.match(await page.locator("[data-test=board-rules]").innerText(), /depuis todo/);

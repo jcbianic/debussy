@@ -5,7 +5,10 @@ from fastapi.testclient import TestClient
 from debussy.board.model import starter
 from debussy_gateway.app import create_app
 
-FLOW = '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
+FLOW = (
+    '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
+    'outcome = "success"\n[[types]]\nid = "carte"\nstates = ["todo", "doing", "done"]\n'
+)
 
 
 def client(world):
@@ -57,6 +60,19 @@ def test_the_master_is_told_through_its_board(world):
     told = c.post("/boards/b/master", json={"text": "Où en est-on ?"}).json()
     assert (told["outcome"], told["name"]) == ("started", "master-b")
     assert c.get("/boards/b").json()["master"]["name"] == "master-b"
+
+
+def test_a_type_is_asked_of_the_boards_author_session(world):
+    c = client(world)
+    world.define("b", FLOW)
+    board = c.get("/boards/b").json()["board"]
+    assert [(t["id"], t["birth"], t["success"]) for t in board["types"]] == [("carte", "todo", ["done"])]
+    assert [s["outcome"] for s in board["states"]] == ["", "", "success"]
+    told = c.post("/boards/b/types", json={"id": "analyse", "label": "Analyse", "brief": "Une question."})
+    assert told.status_code == 200 and (told.json()["outcome"], told.json()["name"]) == ("started", "author-b")
+    exists = c.post("/boards/b/types", json={"id": "carte"})
+    assert exists.status_code == 409 and exists.json()["code"] == "EXISTS"
+    assert c.post("/boards/b/types", json={"id": ""}).status_code == 422
 
 
 def test_errors_map_to_http(world):

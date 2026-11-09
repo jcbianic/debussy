@@ -80,6 +80,11 @@ export function boardSources(s: BoardState): string {
   return s.sources.length ? `depuis ${s.sources.join(", ")}` : "depuis aucun état";
 }
 
+/** Where a card at a state stands, in words, after the state's rules: finished, a success or a failure, or nothing. */
+export function boardOutcomeText(outcome: BoardState["outcome"]): string {
+  return outcome === "success" ? " · une carte y finit, réussie" : outcome === "failure" ? " · une carte y finit, échouée" : "";
+}
+
 /** The board's file beside its active definition, in words. */
 export function boardFileText(f: BoardFile): string {
   switch (f.status) {

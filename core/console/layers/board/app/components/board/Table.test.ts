@@ -5,9 +5,9 @@ import type { BoardView } from "../../utils/boards.ts";
 import Table from "./Table.vue";
 
 const board = (id: string, name: string): BoardView => ({
-  id, name, description: "", created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director", start: "todo",
-  states: [{ id: "todo", label: "À faire", start: true, sources: null }, { id: "done", label: "Fait", start: false, sources: ["todo"] }],
-  columns: [], artifacts: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true,
+  id, name, description: "", created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director",
+  states: [{ id: "todo", label: "À faire", start: true, sources: null, outcome: "" }, { id: "done", label: "Fait", start: false, sources: ["todo"], outcome: "success" }],
+  columns: [], artifacts: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, types: [], problem: "",
 });
 
 test("a board's row shows its states in order, its id links to its configuration, and a click on the row selects it", async () => {

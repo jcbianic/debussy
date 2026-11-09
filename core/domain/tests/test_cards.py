@@ -165,6 +165,10 @@ from = ["todo"]
 [[states]]
 id = "done"
 from = ["doing"]
+outcome = "success"
+[[types]]
+id = "carte"
+states = ["todo", "doing", "done"]
 """,
     )
     c = str(card(world, board="flux").id)
@@ -184,8 +188,9 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
     world.define(
         "flux",
         '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n'
-        '[[states]]\nid = "done"\nfrom = ["doing"]\n[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing"]\n'
-        '[[columns]]\nid = "end"\nlabel = "Fin"\nstates = ["done"]\n',
+        '[[states]]\nid = "done"\nfrom = ["doing"]\noutcome = "success"\n[[columns]]\nid = "all"\nlabel = "Tout"\n'
+        'states = ["todo", "doing"]\n[[columns]]\nid = "end"\nlabel = "Fin"\nstates = ["done"]\n'
+        '[[types]]\nid = "carte"\nstates = ["todo", "doing", "done"]\n',
     )
     a, b = card(world, "A", board="flux"), card(world, "B", board="flux")
     world.cards.set_state(str(b.id), "doing")
@@ -206,13 +211,17 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
         ["todo", "done"],
         [],
     )
-    # `doing` is gone, and `todo` is entered only from `done`: B is a stray, which may still go back to where a card is born
-    world.define("flux", '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "done"\nfrom = ["todo"]\n')
+    # `doing` is gone, and `todo` is entered only from `done`: B is a stray, off its type (a card has none yet), moved by the board alone
+    world.define(
+        "flux",
+        '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
+        'outcome = "success"\n[[types]]\nid = "carte"\nstates = ["todo", "done"]\n',
+    )
     on = world.cards.on_board("flux")
-    assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo"], ["done"]))] and a.id in [
+    assert [(p.card.title, offered(p)) for p in on.strays] == [("B", ([], ["todo", "done"]))] and a.id in [
         p.card.id for p in on.columns[0].lanes[0].cards
     ]
-    assert world.cards.set_state(str(b.id), "todo").state == "todo"
+    assert world.cards.set_state(str(a.id), "done").state == "done"
     assert kind_of(lambda: world.cards.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 

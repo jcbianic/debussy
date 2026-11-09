@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The rail of a board's configuration: its facts, its states (whence one enters them, what it takes to enter them), and the sessions
+// The rail of a board's configuration: its facts, its states (whence one enters them, where a card finishes), its card types (each a
+// path among the states), and the sessions
 // that configure it: its master, the session it owns to watch over it, spoken to from here (the first message starts it), then the
 // other sessions it owns (its author, which wrote its file).
 import type { BoardDetail } from "../../utils/boards";
@@ -10,7 +11,7 @@ defineEmits<{ tell: [] }>();
 const board = computed(() => props.detail.board);
 const facts = computed(() => [
   { label: "Id", value: board.value.id, mono: true },
-  { label: "Naissance", value: board.value.start, mono: true },
+  { label: "Types de carte", value: String(board.value.types.length) },
   { label: "Créé par", value: board.value.requester },
   { label: "Définition", value: shortTime(board.value.updated_at) },
 ]);
@@ -23,9 +24,19 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
     <ol class="board-rules" data-test="board-rules">
       <li v-for="s in board.states" :key="s.id">
         <b>{{ s.label }}</b> <code>{{ s.id }}</code>
-        <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}</small>
+        <small>{{ s.start ? "une carte y naît · " : "" }}{{ boardSources(s) }}{{ boardOutcomeText(s.outcome) }}</small>
       </li>
     </ol>
+  </BaseFold>
+  <BaseFold title="Types de carte" :count="board.types.length">
+    <ol v-if="board.types.length" class="board-rules" data-test="board-types">
+      <li v-for="t in board.types" :key="t.id">
+        <b>{{ t.label }}</b> <code>{{ t.id }}</code>
+        <small>{{ t.states.join(" → ") }}</small>
+        <small v-if="t.description">{{ t.description }}</small>
+      </li>
+    </ol>
+    <p v-else class="board-none" data-test="board-no-type">Pas encore de type de carte : aucune carte ne s'y pose.</p>
   </BaseFold>
   <BaseFold title="Master">
     <p v-if="detail.master" class="board-master" data-test="board-master">

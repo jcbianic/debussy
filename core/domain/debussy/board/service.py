@@ -10,13 +10,21 @@
   tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
+  ask_type(key, req, caller)   a card type asked for: the board's author session (`author-<id>`) is told to write it in its file
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
 
-and, for the Card brick, which asks its card's board before it writes a state:
+and, for the Card brick, which asks its card's board before it writes a state or a type (`type`: the card's; one the board does
+not declare, or "", is a card off its type, moved by the board alone):
 
-  first(board)              the state a card of the board is born in
-  admit(board, state, to)   a card at `state` may enter `to`, or the refusal says why (`model.admit`)
-  moves(board, state)       each other state of the board, and why a card at `state` may not enter it now (empty: it may), by `admit`
+  birth(board, type="")              the type a new card is of (`type`, else the board's first) and the state it is born in
+  admit(board, type, state, to)      a card at `state` may enter `to`, or the refusal says why (`model.admit`)
+  moves(board, type, state)          each other state of the board, and why a card at `state` may not enter it now, by `admit`
+  retype(board, type, state, to)     a card at `state` may become a `to`, or the refusal says why (`model.retype`)
+  retypes(board, type, state)        each other type of the board, and why a card at `state` may not take it now, by `retype`
+  outcome(board, state)              where a card at `state` stands: "success", "failure", or "" (in progress)
+
+A board whose active definition no longer reads (the grammar changed since it was adopted) is listed and shown with why; it takes no
+card and moves none until its file reads and is adopted.
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
@@ -48,7 +56,9 @@ from debussy.board.views import (
     FileView,
     MoveView,
     NewBoard,
+    NewType,
     Pending,
+    RetypeView,
     Synced,
     Unloaded,
 )
@@ -60,9 +70,26 @@ from debussy.session import Sessions, SessionView, Start, Tell, Told
 
 
 @lru_cache(maxsize=64)
-def _parsed(text: str) -> d.Definition:
-    """An active definition, read once: it was checked when it was adopted."""
-    return d.parse(text)
+def _read(text: str) -> tuple[d.Definition, str]:
+    """An active definition, read once, and "" ; or, when the grammar no longer reads it, an empty board and why."""
+    try:
+        return d.parse(text), ""
+    except DomainError as e:
+        return d.Definition(name="", states=(), columns=()), e.why
+
+
+def _parsed(b: BoardEntry) -> d.Definition:
+    """A board's active definition, or refused when it no longer reads: nothing is decided on a board that cannot be read."""
+    x, problem = _read(b.definition)
+    if problem:
+        raise refused("UNREADABLE", f"la définition active du board {b.id} ne se lit plus ({problem}) : corrigez son fichier")
+    return x
+
+
+def _shown(b: BoardEntry, product: str) -> BoardView:
+    """A board as the lists and its page show it, readable or not."""
+    x, problem = _read(b.definition)
+    return BoardView.of(b, x if not problem else d.Definition(name=b.name, states=(), columns=()), product, problem)
 
 
 class Boards:
@@ -109,7 +136,7 @@ class Boards:
     @staticmethod
     def check(text: str) -> Checked:
         x = d.parse(text)
-        return Checked(name=x.name, start=x.start, states=[s.id for s in x.states])
+        return Checked(name=x.name, states=[s.id for s in x.states], types=[t.id for t in x.types])
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         del caller  # who edits is kept by the instance's repository, which versions the file
@@ -128,7 +155,7 @@ class Boards:
         message starts it, with the board's instructions and a brief of the board before the message."""
         b, master = self._master_of(key)
         if master is None:
-            x = _parsed(b.definition)
+            x = _parsed(b)
             start = Start(owner=f"board:{b.id}", role=d.MASTER_ROLE, title=f"Master du board {x.name}", model=x.master.model, cwd=self._cwd)
             try:
                 return self._sessions.tell(Tell(name=f"master-{b.id}", text=f"{d.brief(b.id, x)}\n\n---\n\n{text}", start=start), caller)
@@ -136,6 +163,25 @@ class Boards:
                 if e.code != "EXISTS" or (master := self._master_of(key)[1]) is None:
                     raise
         return self._sessions.tell(Tell(name=master.id, text=text), caller)
+
+    def ask_type(self, key: str, req: NewType, caller: Caller = DIRECTOR) -> Told:
+        """A card type asked of the board: its author session (`author-<id>`, owned by the board, role `board-author`), woken even
+        archived, or started if the board was written by hand, is told to write it in the board's file. The type exists once the pass
+        adopts the file. Refused if the board already declares it."""
+        type = d.checked_type(req.id)
+        self._folder()  # in an instance only: the author writes in its repository
+        with self._lock:
+            b = self._need(key)
+            x = _parsed(b)
+        if x.card_type(type) is not None:
+            raise refused("EXISTS", f"le board {b.id} a déjà un type {type}")
+        prompt = d.type_prompt(b.id, type, req.label.strip() or type, req.brief)
+        with self._lock:
+            authors = sorted((s for s in self._owned(b.id) if s.role == d.AUTHOR_ROLE), key=lambda s: s.archived)
+        if authors:  # the one that wrote the board, woken even archived
+            return self._sessions.tell(Tell(name=authors[0].id, text=prompt), caller)
+        start = Start(owner=f"board:{b.id}", role=d.AUTHOR_ROLE, title=f"Création du board {x.name}", cwd=self._cwd)
+        return self._sessions.tell(Tell(name=f"author-{b.id}", text=prompt, start=start), caller)
 
     def designate(self, key: str, path: str, caller: Caller = DIRECTOR) -> CloneView:
         """The board's clone at `path`, an absolute path of this machine ("": none, Debussy's in the instance's runtime)."""
@@ -153,7 +199,7 @@ class Boards:
         with self._lock:
             b = self._need(key)
             repository, where, designated = (
-                _parsed(b.definition).repository or self._product,
+                _parsed(b).repository or self._product,
                 self._clone_path(b.id),
                 bool(self._store.clone(b.id)),
             )
@@ -201,7 +247,7 @@ class Boards:
             b = self._need(key)
             owned, where, designated = self._owned(b.id), self._clone_path(b.id), bool(self._store.clone(b.id))
         return BoardDetail(
-            board=BoardView.of(b, _parsed(b.definition), self._product),
+            board=_shown(b, self._product),
             definition=b.definition,
             file=self._file(b),
             clone=_clone_view(where, designated),
@@ -227,30 +273,46 @@ class Boards:
                 if (board := s.owner.removeprefix("board:")) not in known
             ]
         return BoardListing(
-            boards=[BoardView.of(b, _parsed(b.definition), self._product) for b in found],
+            boards=[_shown(b, self._product) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
         )
 
-    def first(self, board: str) -> str:
-        """The state a card of `board` is born in; a board still being written by its author session is not there yet, and says so."""
+    def birth(self, board: str, type: str = "") -> tuple[str, str]:
+        """The type a new card of `board` is of (`type`, else the board's first) and the state it is born in; a board still being
+        written by its author session is not there yet, and says so."""
         with self._lock:
             b = self._store.board(d.key(board))
             if b is None and (authors := self._authors(board)):
                 raise not_found("UNKNOWN", f"le board {board} est encore en création (session {authors[0].name}) : pas encore de carte")
-            return _parsed(self._need(board).definition).start
+            t, state = d.birth(_parsed(self._need(board)), type)
+            return t.id, state
 
-    def admit(self, board: str, state: str, to: str) -> None:
+    def admit(self, board: str, type: str, state: str, to: str) -> None:
         with self._lock:
-            d.admit(_parsed(self._need(board).definition), state, to)
+            d.admit(_parsed(self._need(board)), type, state, to)
 
-    def moves(self, board: str, state: str) -> builtins.list[MoveView]:
-        """Each state of `board` but `state`, with why a card at `state` may not enter it now (`refused`; empty: it may): what the
-        console offers is what `admit` then lets through."""
+    def moves(self, board: str, type: str, state: str) -> builtins.list[MoveView]:
+        """Each state of `board` but `state`, with why a card of `type` at `state` may not enter it now (`refused`; empty: it may):
+        what the console offers is what `admit` then lets through."""
         with self._lock:
-            x = _parsed(self._need(board).definition)
-        return [MoveView(state=s.id, label=s.label, refused=why) for s, why in d.moves(x, state)]
+            x = _parsed(self._need(board))
+        return [MoveView(state=s.id, label=s.label, refused=why) for s, why in d.moves(x, type, state)]
+
+    def retype(self, board: str, type: str, state: str, to: str) -> None:
+        with self._lock:
+            d.retype(_parsed(self._need(board)), type, state, to)
+
+    def retypes(self, board: str, type: str, state: str) -> builtins.list[RetypeView]:
+        """Each type of `board` but `type`, with why a card at `state` may not take it now (`refused`; empty: it may), by `retype`."""
+        with self._lock:
+            x = _parsed(self._need(board))
+        return [RetypeView(type=t.id, label=t.label, refused=why) for t, why in d.retypes(x, type, state)]
+
+    def outcome(self, board: str, state: str) -> d.Outcome:
+        with self._lock:
+            return d.outcome(_read(self._need(board).definition)[0], state)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 

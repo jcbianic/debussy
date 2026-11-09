@@ -7,6 +7,8 @@ POST   /boards                       {id, name?, brief?, repository?, clone?}  a
 GET    /boards/{id}                  one board: its active definition, its file beside it, its master and the sessions it owns
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one
+POST   /boards/{id}/types            {id, label?, brief?}  a card type asked for: its author session is told to write it in its file;
+                                     409 EXISTS when the board declares it already
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
 
@@ -20,7 +22,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
-from debussy.board import BoardDetail, BoardListing, BoardView, CloneView, Designate, NewBoard
+from debussy.board import BoardDetail, BoardListing, BoardView, CloneView, Designate, NewBoard, NewType
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
@@ -52,6 +54,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Text) -> Told:
         return bricks().boards.tell(id, body.text, DIRECTOR)
+
+    @r.post("/{id}/types", response_model=Told)
+    def ask_type(id: str, body: NewType) -> Told:
+        return bricks().boards.ask_type(id, body, DIRECTOR)
 
     @r.put("/{id}/clone", response_model=CloneView)
     def designate_clone(id: str, body: Designate) -> CloneView:

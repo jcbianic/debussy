@@ -56,7 +56,7 @@ class Cards:
         state = checked_state(req.state) if req.state.strip() else ""
         with self._lock, self._store.transaction():
             if board:
-                first = self._boards.first(board)
+                first = self._boards.birth(board)[1]
                 if state and state != first:
                     raise invalid("STATE", f"une carte du board {board} naît à {first}, pas à {state}")
                 state = first
@@ -77,7 +77,7 @@ class Cards:
                 raise refused("ARCHIVED", f"carte {c.id} archivée : son état ne change plus")
             if c.state != state:
                 if c.board:
-                    self._boards.admit(c.board, c.state, state)
+                    self._boards.admit(c.board, "", c.state, state)
                 at = self._clock()
                 self._store.set_state(c.id, state, at)
                 self._store.write(Entry(c.id, at, caller, "state", state))
@@ -103,7 +103,7 @@ class Cards:
                 card=CardView.of(c),
                 journal=[EntryView.of(e) for e in self._store.journal(c.id)],
                 sessions=self._sessions.list(owner=f"card:{c.id}", archived=None).sessions,
-                moves=self._boards.moves(c.board, c.state) if c.board and c.archived_at is None else [],
+                moves=self._boards.moves(c.board, "", c.state) if c.board and c.archived_at is None else [],
             )
 
     def list(
@@ -127,7 +127,7 @@ class Cards:
         with self._lock:
             found = self._store.listed(board=b.id, limit=500)
             total = self._store.counted(board=b.id)
-        moves = {s: self._boards.moves(b.id, s) for s in {c.state for c in found}}
+        moves = {s: self._boards.moves(b.id, "", s) for s in {c.state for c in found}}
         placed = {c.id: PlacedCard(card=CardView.of(c), moves=moves[c.state]) for c in found}
         at: dict[str, list[PlacedCard]] = {}
         for c in found:

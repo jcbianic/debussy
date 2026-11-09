@@ -49,7 +49,11 @@ def test_list_narrows_and_pages(world, monkeypatch):
 
 
 def test_show_says_why_the_board_refuses_a_move(world, monkeypatch):
-    world.define("flux", '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\n')
+    world.define(
+        "flux",
+        '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\noutcome = "success"\n'
+        '[[types]]\nid = "a"\nstates = ["todo", "done"]\nfrom = { done = ["todo"] }\n',
+    )
     card(world, monkeypatch, "create", "--title", "T", "--board", "flux")
     assert "ne peut pas aller à done : on n'entre dans done que depuis aucun état" in card(world, monkeypatch, "show", "--id", "1").output
 

@@ -6,10 +6,13 @@
         instance's Product unless --repository names another; --clone designates the path of its clone. Prints
         `création de <id> : <outcome> <session> run <n>`
     debussy board check --file F [--json]
-        F read as a board: its name and its states, or its first mistake with its place (exit 2)
+        F read as a board: its name, its states and its card types, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition] [--json]
-        a board: its states (where a card is born, whence each is entered, what it takes), its columns, its file beside its active
-        definition, its master; --definition prints the active definition's text
+        a board: its states (where a card is born, whence each is entered, where a card finishes), its card types and their paths,
+        its columns, its file beside its active definition, its master; --definition prints the active definition's text
+    debussy board type --id ID --type T [--label L] [--brief B | --brief-file F] [--json]
+        a card type asked of the board: its author session (`author-<id>`) is told to write it in the board's file, which the pass
+        then adopts. Prints `type <t> : <outcome> <session> run <n>`
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
         the boards, by id, then the files of the folder that are no board yet, and why
     debussy board edit --id ID --file F [--json]
@@ -34,7 +37,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.board import BoardDetail, BoardListing, Boards, BoardView, CloneView, NewBoard, StateView
+from debussy.board import BoardDetail, BoardListing, Boards, BoardView, CloneView, NewBoard, NewType, StateView, TypeView
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -47,18 +50,32 @@ Id = Annotated[str, typer.Option("--id", help="Un board : son id, le nom de son 
 File = Annotated[Path | None, typer.Option("--file", help="La définition du board, un fichier TOML.")]
 
 
+OUTCOME = {"success": "  (succès)", "failure": "  (échec)", "": ""}
+
+
 def state_line(s: StateView) -> str:
     line = f"  {'*' if s.start else ' '} {s.id:<16} {s.label}"
     if s.sources is not None:
         line += f"  ← {', '.join(s.sources) or 'nulle part'}"
-    return line
+    return line + OUTCOME[s.outcome]
+
+
+def type_line(t: TypeView) -> str:
+    own = "".join(f" ; {s} ← {', '.join(w) or 'nulle part'}" for s, w in t.sources.items())
+    return f"  {t.id:<16} « {t.label} » : {' → '.join(t.states)}{own}"
 
 
 def board_text(b: BoardView) -> str:
     lines = [f"{b.id}  « {b.name} »  par {b.requester}  modifié {b.updated_at}"]
     if b.description:
         lines.append(b.description)
+    if b.problem:
+        lines.append(f"définition active illisible : {b.problem}")
     lines += ["états (* où naît une carte, ← d'où elle peut venir) :", *(state_line(s) for s in b.states)]
+    if b.types:
+        lines += ["types de carte (le premier : celui d'une carte qui n'en nomme pas) :", *(type_line(t) for t in b.types)]
+    elif not b.problem:
+        lines.append("pas encore de type de carte : aucune carte ne s'y pose (debussy board type)")
     if [c.states for c in b.columns] != [[s.id] for s in b.states]:
         lines += [f"colonne {c.id} « {c.label} » : {', '.join(c.states)}" for c in b.columns]
     if b.artifacts:
@@ -98,7 +115,29 @@ def check(file: File = None, as_json: Json = False) -> None:
     """Lire un fichier comme un board : son nom et ses états, ou sa première erreur (exit 2)."""
     if file is None:
         raise invalid("FILE", "donnez --file")
-    output(Boards.check(_read(file)), as_json, lambda c: f"ok « {c.name} » : {' → '.join(c.states)} (une carte naît à {c.start})")
+    output(
+        Boards.check(_read(file)),
+        as_json,
+        lambda c: f"ok « {c.name} » : {' → '.join(c.states)} ; " + (f"types {', '.join(c.types)}" if c.types else "pas de type de carte"),
+    )
+
+
+@app.command("type")
+@guarded
+def type_(
+    id: Id = "",
+    type: Annotated[str, typer.Option("--type", help="Le type de carte : son id, un mot.")] = "",
+    label: Annotated[str, typer.Option(help="Son libellé (par défaut : l'id).")] = "",
+    brief: Annotated[str, typer.Option(help="À quoi sert le type : son chemin, quand le choisir…")] = "",
+    brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Lire le brief dans ce fichier.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Demander un type de carte : la session d'auteur du board l'écrit dans son fichier."""
+    brief = _read(brief_file) if brief_file else brief
+    req = NewType.model_validate({"id": type, "label": label, "brief": brief})
+    debussy = wiring.debussy()
+    told = debussy.boards.ask_type(_needed(id), req, caller_of(debussy))
+    output(told, as_json, lambda t: f"type {req.id.strip()} : {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
 
 
 @app.command()

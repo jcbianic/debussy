@@ -99,8 +99,11 @@ class World:
         return self.boards.get(id).board
 
     def add_board(self, id, *states, name=""):
-        """A board whose states are `states`, in order, free to enter from anywhere: the first is where its cards are born."""
-        return self.define(id, f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states))
+        """A board whose states are `states`, in order, free to enter from anywhere, the last a success, and one card type (`carte`)
+        through them all: the first is where its cards are born."""
+        ends = [f'[[states]]\nid = "{s}"\n' for s in states[:-1]] + [f'[[states]]\nid = "{states[-1]}"\noutcome = "success"\n']
+        path = ", ".join(f'"{s}"' for s in states)
+        return self.define(id, f'[board]\nname = "{name or id}"\n' + "".join(ends) + f'[[types]]\nid = "carte"\nstates = [{path}]\n')
 
     @property
     def store(self):

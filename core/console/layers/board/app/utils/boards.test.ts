@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardDetail, BoardPlaced, BoardState, BoardView } from "./boards.ts";
-import { boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardFileText, boardMoveText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
+import { boardCanMove, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, emptyNewBoardCard, boardDraft, boardFileText, boardMoveText, boardOutcomeText, boardRefusal, boardSources, canCreateBoard, emptyNewBoard, toBoardRequest } from "./boards.ts";
 
-const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources });
+const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, outcome: "" });
 const BOARD: BoardView = {
-  id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", start: "todo",
+  id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  artifacts: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true,
+  artifacts: [], master: { model: "", instructions: "" }, repository: "acme/p", product: true, types: [], problem: "",
 };
 
 test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
@@ -36,6 +36,7 @@ test("whence a state is entered, and the file beside the definition, in words", 
   assert.equal(boardSources(state("a")), "depuis tout état");
   assert.equal(boardSources(state("a", ["b", "c"])), "depuis b, c");
   assert.equal(boardSources(state("a", [])), "depuis aucun état");
+  assert.deepEqual(["success", "failure", ""].map((o) => boardOutcomeText(o as BoardState["outcome"])), [" · une carte y finit, réussie", " · une carte y finit, échouée", ""]);
   for (const status of ["same", "changed", "invalid", "missing"] as const) assert.ok(boardFileText({ path: "", status, problem: "", text: "" }).length > 10);
 });
 

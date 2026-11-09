@@ -35,15 +35,63 @@ class Designate(BaseModel):
     path: str = ""
 
 
+class NewType(BaseModel):
+    """A card type the Director asks of a board: its id (a word), its label, and what it is for, in free text. The board's author
+    session writes it in the board's file from that."""
+
+    id: str = Field(min_length=1)
+    label: str = ""  # default: the id
+    brief: str = ""  # what the type is for, its path… in the Director's words
+
+
 class StateView(View):
     id: str
     label: str
-    start: bool = False  # where a card of the board is born
+    start: bool = False  # a card of some type is born here
     sources: list[str] | None = None  # `from`: the states a card may come from; None: any
+    outcome: d.Outcome = ""  # a card here has finished: "success" or "failure"
 
     @classmethod
-    def of(cls, s: d.State, start: str) -> StateView:
-        return cls(id=s.id, label=s.label, start=s.id == start, sources=list(s.sources) if s.sources is not None else None)
+    def of(cls, s: d.State, births: set[str]) -> StateView:
+        sources = list(s.sources) if s.sources is not None else None
+        return cls(id=s.id, label=s.label, start=s.id in births, sources=sources, outcome=s.outcome)
+
+
+class TypeView(View):
+    """A card type of the board: its path (a card is born in its first state), the `from` it gives some of them in place of the
+    board's, and the states where its cards finish, a success or a failure."""
+
+    id: str
+    label: str
+    description: str = ""
+    states: list[str]
+    birth: str
+    sources: dict[str, list[str]] = {}  # its own `from`, by state; the others keep the board's, kept to the path
+    success: list[str] = []
+    failure: list[str] = []
+
+    @classmethod
+    def of(cls, t: d.CardType, x: d.Definition) -> TypeView:
+        ends = {s.id: s.outcome for s in x.states if s.id in t.states}
+        return cls(
+            id=t.id,
+            label=t.label,
+            description=t.description,
+            states=list(t.states),
+            birth=t.birth,
+            sources={s: list(w) for s, w in t.sources},
+            success=[s for s, o in ends.items() if o == "success"],
+            failure=[s for s, o in ends.items() if o == "failure"],
+        )
+
+
+class RetypeView(View):
+    """A type a card may be given, and why its board refuses it now (`refused`, in words; empty: admitted), judged once by the board
+    (`model.retype`)."""
+
+    type: str
+    label: str
+    refused: str = ""
 
 
 class MoveView(View):
@@ -80,16 +128,17 @@ class BoardView(View):
     created_at: str
     updated_at: str
     requester: str = "director"
-    start: str
     states: list[StateView]
     columns: list[ColumnView]
+    types: list[TypeView] = []  # the first is the home type; none: the board takes no card
     artifacts: list[ArtifactTypeView] = []
     master: MasterView = MasterView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
+    problem: str = ""  # the active definition no longer reads (the grammar changed): why; the board takes no card and moves none
 
     @classmethod
-    def of(cls, b: BoardEntry, x: d.Definition, product: str = "") -> BoardView:
+    def of(cls, b: BoardEntry, x: d.Definition, product: str = "", problem: str = "") -> BoardView:
         return cls(
             id=b.id,
             name=x.name,
@@ -97,13 +146,14 @@ class BoardView(View):
             created_at=b.created_at,
             updated_at=b.updated_at,
             requester=key(b.requester),
-            start=x.start,
-            states=[StateView.of(s, x.start) for s in x.states],
+            states=[StateView.of(s, x.births()) for s in x.states],
             columns=[ColumnView(id=c.id, label=c.label, states=list(c.states)) for c in x.columns],
+            types=[TypeView.of(t, x) for t in x.types],
             artifacts=[ArtifactTypeView(id=a.id, label=a.label) for a in x.artifacts],
             master=MasterView(model=x.master.model, instructions=x.master.instructions),
             repository=x.repository or product,
             product=not x.repository and bool(product),
+            problem=problem,
         )
 
 
@@ -162,11 +212,11 @@ class BoardListing(View):
 
 
 class Checked(View):
-    """A definition that reads as a board: its name and its states, in order."""
+    """A definition that reads as a board: its name, its states, in order, and its card types."""
 
     name: str
-    start: str
     states: list[str]
+    types: list[str] = []
 
 
 class Synced(View):
