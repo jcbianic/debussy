@@ -10,8 +10,9 @@ only, and never in Debussy's checkout; in a folder that holds files, the answer 
 for which instance. --init-only stops after the ledger. A restart asked from the console or by the instance's session (`debussy
 instance restart`, `debussy.instance`) stops the gateway and the console, reads the instance's definition again (a definition that
 does not read keeps the former one; its state stays where it is), applies the migrations, and starts them again. An update asked
-(`debussy update apply` while it runs, the console's « Mettre à jour ») stops them too, pulls Debussy's checkout, syncs its packages,
-and runs this command again on the new code (`_update`). An installed
+(`debussy update apply` while it runs, the console's « Mettre à jour ») pulls Debussy's checkout, syncs its packages and builds the
+next console beside the one that serves, all while they run (`_update`); then it stops them, switches to the new console and runs
+this command again on the new code: down a second or so. A step that fails stops nothing. An installed
 Debussy builds its console in the instance's
 state (`stack.stage_console`). A second `start` on the same runtime is refused. What runs is said by `stack.py`."""
 
@@ -68,8 +69,9 @@ def start(
     try:
         st = wiring.stack(s)
         while why := _serve(s, st, dev=dev, rebuild=rebuild, console=not no_console):  # a restart, or an update, was asked
-            if why == "update":
-                _update(s, st)  # on success, the new code runs in this process: no return
+            if why == "update":  # pulled, synced, the next console built aside: switch to it, and run the new code in this process
+                stack.switch_console(s)
+                wiring.reexec()
             settings = _again(settings, s)
             s = replace(stack.Site.of(settings), gateway_port=s.gateway_port, console_port=s.console_port)
             rebuild = False
@@ -77,21 +79,25 @@ def start(
         signal.signal(signal.SIGTERM, previous)
 
 
-def _update(s: stack.Site, st: stack.Stack) -> None:
-    """An update asked (`debussy update apply`, the console): Debussy's checkout pulled and its packages synced, everything stopped,
-    then this very command runs again on the new code (`wiring.reexec`), which builds the console and migrates the ledger. A step
-    that fails (a pull that is not a fast-forward, a checkout that is not one) restarts on the former code and says why."""
+def _update(s: stack.Site, st: stack.Stack, *, console: bool) -> bool:
+    """An update asked (`debussy update apply`, the console), done as far as it can be while Debussy runs: its checkout pulled, its
+    packages synced, and, if the console's sources changed, the next console built beside the one that serves (blue-green). True:
+    ready to stop, switch and run the new code (`wiring.reexec`), so the gateway and the console are down a second or so. A step that
+    fails stops nothing: Debussy keeps running as it was, and says why."""
     update_file(s.runtime).unlink(missing_ok=True)  # taken: the new code must not take it again
     if s.home is None:
-        typer.echo("UPDATE: ce Debussy est installé, pas tiré d'un checkout ; il redémarre sur le même code", err=True)
-        return
-    typer.echo("mise à jour : le checkout de Debussy est tiré et synchronisé, puis Debussy repart sur le nouveau code")
+        typer.echo("UPDATE: ce Debussy est installé, pas tiré d'un checkout ; il continue de tourner tel qu'il était", err=True)
+        return False
+    typer.echo("mise à jour : le checkout de Debussy est tiré et synchronisé, la console est construite à côté pendant que Debussy tourne")
     try:
         st.run(checkout.pull_steps(s), logged=False)
+        if console:
+            st.run(stack.next_console_steps(s), logged=False)
     except stack.StartError as e:
-        typer.echo(f"UPDATE: {e} ; redémarrage sur l'ancien code", err=True)
-        return
-    wiring.reexec()
+        typer.echo(f"UPDATE: {e} ; Debussy continue de tourner tel qu'il était", err=True)
+        return False
+    typer.echo("mise à jour prête : Debussy s'arrête un instant et repart sur le nouveau code")
+    return True
 
 
 def _again(settings: Settings, s: stack.Site) -> Settings:
@@ -157,13 +163,16 @@ def _serve(s: stack.Site, st: stack.Stack, *, dev: bool, rebuild: bool, console:
         f"debussy tourne : passerelle {s.gateway_url}" + (f", console {s.console_url}" if console else "") + "  (Ctrl-C pour arrêter)"
     )
     try:
-        died = st.wait(until=lambda: restart_file(s.runtime).is_file() or update_file(s.runtime).is_file())
+        while True:
+            died = st.wait(until=lambda: restart_file(s.runtime).is_file() or update_file(s.runtime).is_file())
+            if died != stack.RESTART or not update_file(s.runtime).is_file():
+                break
+            if _update(s, st, console=console and not dev):  # nuxt dev serves the sources: nothing to build aside
+                return "update"  # the finally below stops everything first
     finally:
         st.down()
         stack.mark_down(s)
     if died == stack.RESTART:
-        if update_file(s.runtime).is_file():
-            return "update"
         typer.echo("redémarrage : la définition de l'instance est relue")
         return "restart"
     if died:

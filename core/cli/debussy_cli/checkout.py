@@ -6,8 +6,8 @@
     debussy update apply   the code (`git pull --ff-only` in Debussy's checkout), the Python packages (`uv sync` of the project
                            whose environment runs Debussy: the checkout's `core/`, `--locked`, or a dev instance's folder), the
                            console's dependencies and its build. While Debussy is up, it asks the `debussy start` that runs
-                           (`<runtime>/UPDATE`, as the console's « Mettre à jour » does): that one stops the gateway and the console,
-                           pulls and syncs, and runs again on the new code, which builds the console and migrates the ledger.
+                           (`<runtime>/UPDATE`, as the console's « Mettre à jour » does): that one pulls, syncs and builds the next
+                           console aside while it runs, then stops a second or so, switches, and runs again on the new code.
     debussy update         short for `debussy update apply`
     debussy test     every check to pass before pushing, in order, the first failure stops the rest: ruff (lint, format),
                      lint-imports, mypy, pytest with its coverage floor, then the console's lint, tests, types and its end-to-end run.

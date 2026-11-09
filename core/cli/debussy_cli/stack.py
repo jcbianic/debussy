@@ -38,6 +38,7 @@ from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 
 MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
+NEXT = ".output-next"  # beside .output: the next console, built while the current one serves, switched in once everything is down
 LOCKED = ".debussy-lock"  # in node_modules: the fingerprint of the lockfile they were installed from
 SOURCES = ("app", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json")
 # ^ what the console is built from; the same list as the wheel's force-include (core/cli/pyproject.toml)
@@ -130,6 +131,30 @@ def lock_key(c: Path) -> str:
 def built_for(s: Site) -> str:
     """What a build is made for: the gateway's address, and the sources as they are."""
     return f"{s.gateway_url} {sources_key(s.console_dir)}"
+
+
+def next_console_steps(s: Site) -> list[Command]:
+    """For an update, while the console serves: its dependencies if the lockfile changed, and, if its sources changed, the next build
+    beside the one that serves (`NEXT`: Nuxt builds where `CONSOLE_OUTPUT_DIR` says), to be switched in once everything is down."""
+    c = s.console_dir
+    steps = []
+    locked = c / "node_modules" / LOCKED
+    if not locked.is_file() or locked.read_text().strip() != lock_key(c):
+        steps.append(install_step(s))
+    marker = c / ".output" / MARKER
+    if not marker.is_file() or marker.read_text().strip() != built_for(s):
+        nxt = c / NEXT
+        env = {"CONSOLE_CORE_URL": s.gateway_url, "CONSOLE_OUTPUT_DIR": str(nxt)}
+        steps.append(Command("build", ("pnpm", "build"), c, env, marker=(nxt / MARKER, built_for(s))))
+    return steps
+
+
+def switch_console(s: Site) -> None:
+    """Put the console built aside (`NEXT`) in place of the one that served; nothing built aside, nothing moves. Everything is down."""
+    c = s.console_dir
+    if (c / NEXT).is_dir():
+        shutil.rmtree(c / ".output", ignore_errors=True)
+        (c / NEXT).rename(c / ".output")
 
 
 def install_step(s: Site) -> Command:
