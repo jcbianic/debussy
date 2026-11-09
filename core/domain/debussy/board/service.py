@@ -22,10 +22,13 @@ file, no session; `facts`: what the card gathered from its journal, `model.Facts
   first(board)              the state a card of the board is born in
   admit(board, facts, to)   a card with these facts may enter `to`, or the refusal says why (`model.admit`)
   moves(board, facts)       each other state of the board, and why the card may not enter it now (empty: it may), by `admit`
-  artifact(board, type)     a type of artifact the board declares, or refused
+  card_type(board, type)    a card type of the board ("" the first), or refused: what a new card is
+  artifact(board, facts, a) a type of artifact the card's type declares, or refused
+  write(board, facts, kind, author)   a kind of line the card's journal takes from that author, or refused (`model.allow_write`)
+  writable(board, facts, author)      the kinds of line an author of that kind may write to it
   allow(board, facts, decision, option, note, director)   a decision the card may be given, or refused (`model.allow`)
   awaited(board, facts)     the decisions the card awaits (`model.awaited`)
-  orchestration(board)      what a card's orchestrator is given (None: the board gives none)
+  orchestration(board, type)  what a card's orchestrator is given (None: its type gives none)
 
 Without an instance there is no folder of boards: nothing can be created or edited, and the pass reads nothing. The file is what the
 Director edits; the ledger keeps the active definition, the last valid text of the file, so a file edited into a
@@ -54,10 +57,12 @@ from debussy.board.views import (
     BoardDetail,
     BoardListing,
     BoardView,
+    CardTypeView,
     Checked,
     CloneView,
     DecisionView,
     FileView,
+    JournalKindView,
     MoveView,
     NewBoard,
     Orchestration,
@@ -296,13 +301,32 @@ class Boards:
         offers is what `admit` then lets through."""
         return [MoveView(state=s.id, label=s.label, refused=why) for s, why in d.moves(self._definition(board), facts)]
 
-    def artifact(self, board: str, type: str) -> ArtifactTypeView:
+    def card_type(self, board: str, type: str = "") -> CardTypeView:
+        """A card type of `board` ("" its first, the default), or refused: what a new card of it is, and what it carries."""
         x = self._definition(board)
-        a = x.artifact(type)
+        t = x.type(type)
+        if t is None:
+            raise invalid("TYPE", f"le board « {x.name} » n'a pas de type de carte {type!r} : {', '.join(y.id for y in x.types)}")
+        return CardTypeView.of(t)
+
+    def artifact(self, board: str, facts: d.Facts, artifact: str) -> ArtifactTypeView:
+        """A type of artifact the card's type declares, or refused."""
+        t = self._definition(board).type_of(facts)
+        a = t.artifact(artifact)
         if a is None:
-            known = ", ".join(y.id for y in x.artifacts) or "aucun"
-            raise invalid("ARTIFACT", f"le board « {x.name} » n'a pas de type d'artefact {type!r} : {known}")
+            known = ", ".join(y.id for y in t.artifacts) or "aucun"
+            raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {artifact!r} : {known}")
         return ArtifactTypeView(id=a.id, label=a.label)
+
+    def write(self, board: str, facts: d.Facts, kind: str, author: str) -> JournalKindView:
+        """A kind of line the card's journal takes from an author of this kind, or refused (`model.allow_write`)."""
+        k = d.allow_write(self._definition(board), facts, kind, author)
+        return JournalKindView(id=k.id, label=k.label, by=k.by)
+
+    def writable(self, board: str, facts: d.Facts, author: str) -> builtins.list[JournalKindView]:
+        """The kinds of line an author of this kind may write to the card's journal."""
+        found = d.writable(self._definition(board), facts, author)
+        return [JournalKindView(id=k.id, label=k.label, by=k.by) for k in found]
 
     def allow(self, board: str, facts: d.Facts, decision: str, option: str, note: str, director: bool) -> Allowed:
         x, o = d.allow(self._definition(board), facts, decision, option, note, director)
@@ -311,16 +335,17 @@ class Boards:
     def awaited(self, board: str, facts: d.Facts) -> builtins.list[DecisionView]:
         return [DecisionView.of(x) for x in d.awaited(self._definition(board), facts)]
 
-    def orchestration(self, board: str) -> Orchestration | None:
-        """What a card of `board` is given as its orchestrator, or None when the board gives none. It works in the board's clone if a
-        git clone is there (checked with the lock released), else in the instance's repository."""
+    def orchestration(self, board: str, type: str = "") -> Orchestration | None:
+        """What a card of `board` and of this type is given as its orchestrator, or None when its type gives none. It works in the
+        board's clone if a git clone is there (checked with the lock released), else in the instance's repository."""
         with self._lock:
             b = self._need(board)
             x, where = _parsed(b.definition), self._clone_path(b.id)
-        if x.orchestrator is None:
+        t = x.type_of(d.Facts(type=type))
+        if t.orchestrator is None:
             return None
         cwd = str(where) if where is not None and clones.present(where) else self._cwd
-        return Orchestration(model=x.orchestrator.model, brief=d.orchestration(b.id, x), cwd=cwd)
+        return Orchestration(model=t.orchestrator.model, brief=d.orchestration(b.id, x, t), cwd=cwd)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 

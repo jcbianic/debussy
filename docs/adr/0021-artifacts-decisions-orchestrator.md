@@ -3,6 +3,7 @@
 **Statut** : accepté (2026-11-09, le Directeur : « ok tu peux créer la PR, squash merge »). Vient de la question du Directeur : « le module board permettrait-il de définir dans une instance
 un board qui se comporterait à peu près comme le board self de la v4 ? ». Amende l'ADR 0017 (A1 : les conditions d'entrée
 reviennent, deux formes sur quatre).
+*Amendé par l'ADR 0022* : artefacts, décisions et orchestrateur se déclarent dans un type de carte (`[[types]]`), que le board déclare.
 
 ## Le contexte
 

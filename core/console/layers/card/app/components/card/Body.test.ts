@@ -5,9 +5,9 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Body from "./Body.vue";
 
 const detail = (brief: string, more: Partial<CardDetail> = {}): CardDetail => ({
-  card: { id: 1, title: "T", brief, state: "todo", board: "flux", requester: "director", created_at: "", updated_at: "", archived_at: null },
-  journal: [{ id: 1, at: "2026-11-08T10:00:00Z", actor: "director", kind: "created", text: "T" }],
-  sessions: [], moves: [], orchestrator: null, artifacts: [], decisions: [], awaited: [],
+  card: { id: 1, title: "T", brief, state: "todo", board: "flux", requester: "director", created_at: "", updated_at: "", archived_at: null, type: "" },
+  journal: [{ id: 1, at: "2026-11-08T10:00:00Z", actor: "director", kind: "created", text: "T", label: "" }],
+  sessions: [], moves: [], orchestrator: null, type: null, writable: [], artifacts: [], decisions: [], awaited: [],
   ...more,
 });
 

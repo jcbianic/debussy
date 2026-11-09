@@ -30,6 +30,7 @@ def test_create_list_detail_state_archive(world):
         "at": "",
         "actor": "director",
         "kind": "archived",
+        "label": "",
         "text": "en double",
     }
     assert c.post("/cards/1/state", json={"to": "todo"}).status_code == 409  # an archived card no longer moves
@@ -50,6 +51,7 @@ def test_unarchive_brings_a_card_back_and_the_archived_ones_are_listed_alone(wor
         "at": "",
         "actor": "director",
         "kind": "unarchived",
+        "label": "",
         "text": "pas en double",
     }
     assert c.get("/cards").json()["total"] == 2 and c.get("/cards", params={"archived": True}).json()["total"] == 0
@@ -89,10 +91,12 @@ def test_errors_map_to_http(world):
 AUTO = """
 [board]
 name = "Auto"
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -102,7 +106,7 @@ id = "review"
 [[states]]
 id = "delivered"
 when = { decision = "validation" }
-[orchestrator]
+[types.orchestrator]
 instructions = "Fais avancer la carte."
 """
 

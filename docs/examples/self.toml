@@ -52,15 +52,17 @@ id = "ship"
 label = "Livraison"
 states = ["landing", "delivered", "closed"]
 
-[[artifacts]]
+[[types]]
+id = "work"
+[[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
 
-[[artifacts]]
+[[types.artifacts]]
 id = "demo"
 label = "La démo (GIF, captures)"
 
-[[decisions]]
+[[types.decisions]]
 id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
@@ -71,7 +73,7 @@ options = [
   { id = "drop", label = "Abandonner", note = true },
 ]
 
-[[decisions]]
+[[types.decisions]]
 id = "validation"
 label = "Validation"
 on = ["demo"]
@@ -81,7 +83,7 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
-[orchestrator]
+[types.orchestrator]
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
