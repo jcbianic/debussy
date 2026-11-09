@@ -362,6 +362,20 @@ class PlacedCard(View):
     outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
 
 
+class AwaitingCard(View):
+    """A card that awaits the Director, since when (its activity's), and whether it is late."""
+
+    card: CardView
+    since: str
+    late: bool = False
+
+
+class AwaitingCards(View):
+    """The cards that await the Director on every board, the longest wait first."""
+
+    cards: list[AwaitingCard]
+
+
 class CardsAtState(View):
     """A state of the board, in its column, and the cards at it, newest first."""
 

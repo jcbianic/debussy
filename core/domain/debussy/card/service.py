@@ -77,6 +77,8 @@ from debussy.card.views import (
     ArmableIssues,
     ArtifactFile,
     ArtifactView,
+    AwaitingCard,
+    AwaitingCards,
     CardActivity,
     CardColumn,
     CardDetail,
@@ -458,6 +460,18 @@ class Cards:
         ]
         strays = [placed[c.id] for c in found if not rules.cards.on_path(facts[c.id])]
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total)
+
+    def awaiting(self) -> AwaitingCards:
+        """The cards not archived that await the Director, on every board, the longest wait first: each board's own reading of its
+        cards (`on_board`), so what is listed is what the boards show as `awaits`. Cheap, from the ledger alone: the console polls it."""
+        waits = [
+            AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late)
+            for b in self._boards.list().boards
+            for on in [self.on_board(b.id)]
+            for p in [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
+            if p.activity.word == "awaits"
+        ]
+        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.since, a.card.id)))
 
     def journal(
         self, *, card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100

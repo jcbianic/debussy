@@ -1184,6 +1184,34 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
+test("the header leads to the next card that awaits the Director, and so does a decision", async () => {
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
+  for (const a of awaiting()) debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");   // a clean list
+  const open = async (title) => {
+    const r = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, board: "livraison" }) });
+    const { id } = await r.json();
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);
+    return id;
+  };
+  const first = await open("Première à décider");
+  const second = await open("Seconde à décider");
+  await page.goto(`${BASE}/boards/livraison/cards/${second}`);
+  const link = page.locator("[data-test=card-awaiting]");
+  await link.waitFor();   // the other one waits: the header counts it and leads to it
+  assert.match(await link.innerText(), /À vous : 1/);
+  assert.equal(await link.getAttribute("href"), `/boards/livraison/cards/${first}`);
+  await page.click("[data-test=card-option-validation-ok]");   // decided: led to the one that waited longest
+  await page.waitForURL(`**/boards/livraison/cards/${first}`);
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();
+  assert.equal(await page.locator("[data-test=card-awaiting]").count(), 0);   // none other waits
+  await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
+  await page.locator("[data-test=card-journal], [data-test=card-version-1] summary", { hasText: /Validation : Validé/ }).first().waitFor();
+  assert.ok(page.url().endsWith(`/boards/livraison/cards/${first}`));
+  assert.deepEqual(awaiting(), []);
+});
+
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
 
 const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n[[types]]\nid = "carte"\n';

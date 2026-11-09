@@ -1,13 +1,15 @@
 // The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { CardAnswer, CardChoice, CardDecided, CardDetail, CardJournalPage, CardListing, CardView, CardWrite } from "../utils/cards";
+import type { CardAnswer, CardAwaiting, CardChoice, CardDecided, CardDetail, CardJournalPage, CardListing, CardView, CardWrite } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
 export const useCardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   /** The cards, newest first, and how many there are. */
   list: (query: Record<string, string | number> = {}) => gateway<CardListing>("/api/cards", { query }),
+  /** The cards that await the Director, on every board, the longest wait first. */
+  awaiting: () => gateway<{ cards: CardAwaiting[] }>("/api/cards/awaiting"),
   detail: (id: string) => gateway<CardDetail>(at(id)),
   /** A journal at a scope (a card, a board, one of its states, every card): its last lines, oldest first (cardJournalQuery). */
   journal: (query: Record<string, string | number>) => gateway<CardJournalPage>("/api/cards/journal", { query }),
