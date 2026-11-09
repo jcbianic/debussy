@@ -142,6 +142,19 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     assert d.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
     assert d.master == m.Master() and d.artifacts == () and d.repository == ""
     assert d.decisions == () and d.orchestrator is None and d.states[0].when == ()
+    assert d.activity == m.Activity(m.AWAITS, 0) and not d.states[0].end
+
+
+def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
+    d = m.parse(
+        minimal(
+            '[activity]\nfirst = "failed"\nlate = 60\n',
+            states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n[[states]]\nid = "closed"\nend = true\n',
+        )
+    )
+    assert [s.end for s in d.states] == [False, True, True]
+    assert d.activity == m.Activity(first=m.FAILED, late=60)
+    assert m.parse(minimal('[activity]\nfirst = "awaits"\n')).activity == m.Activity(m.AWAITS, 0)  # no threshold: never late
 
 
 def test_a_board_declares_its_decisions_its_conditions_and_its_orchestrator():
@@ -171,6 +184,7 @@ def test_a_board_may_name_its_repository():
 def test_the_starter_is_a_valid_board_with_its_name():
     d = m.parse(m.starter('Mon "board"'))
     assert d.name == 'Mon "board"' and [s.id for s in d.states] == ["todo", "doing", "done"] and d.master.instructions
+    assert [s.id for s in d.states if s.end] == ["done"]
 
 
 @pytest.mark.parametrize(
@@ -208,6 +222,14 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal(DECISION.format(options="") + 'on = ["diff"]\n'), "decisions[0].on : 'diff' n'est pas un type d'artefact"),
         (minimal(DECISION.format(options='{ id = "go", green = true }') + 'by = "session"\n'), "decisions[0].by : director, ou rien"),
         (minimal(DECISION.format(options='{ id = "go", green = true }') * 2), "decisions : d est déclaré deux fois"),
+        (minimal(states='[[states]]\nid = "a"\nend = "yes"\n'), "states[0].end : true ou false"),
+        ('activity = "x"\n' + minimal(), "activity : une table est attendue"),
+        (minimal("[activity]\nshow = true\n"), "activity.show : clé inconnue"),
+        (minimal('[activity]\nfirst = "running"\n'), "activity.first : awaits ou failed, pas 'running'"),
+        (minimal("[activity]\nlate = 0\n"), "activity.late : des minutes, de 1 à 10080"),
+        (minimal("[activity]\nlate = 10081\n"), "activity.late : des minutes"),
+        (minimal('[activity]\nlate = "1h"\n'), "activity.late : des minutes"),
+        (minimal("[activity]\nlate = true\n"), "activity.late : des minutes"),
     ],
 )
 def test_a_mistake_is_refused_with_its_place(text, where):
@@ -380,4 +402,7 @@ def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_d
         in text
     )
     assert "- `validation` validation, sur La démo, prise par le Directeur ou une session" in text
+    assert "y a fini" not in text
+    ended = m.orchestration("b", m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = true\n')))
+    assert "- `done` done (une carte y a fini)" in ended and "- `a` a (une carte y naît)\n" in ended + "\n"
     assert m.orchestration("b", m.parse(minimal())).startswith(m.ORCHESTRATION)

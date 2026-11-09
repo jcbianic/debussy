@@ -29,6 +29,7 @@ class CardView(View):
     brief: str = ""
     board: str = ""
     state: str = ""
+    state_at: str = ""  # when it entered its state (empty: it has none)
     created_at: str
     updated_at: str
     requester: str = "director"
@@ -42,6 +43,7 @@ class CardView(View):
             brief=c.brief,
             board=c.board,
             state=c.state,
+            state_at=c.state_at,
             created_at=c.created_at,
             updated_at=c.updated_at,
             requester=key(c.requester),

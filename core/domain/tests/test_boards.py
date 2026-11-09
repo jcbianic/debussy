@@ -241,6 +241,13 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
     assert world.define("b", TWO).orchestrator is None
 
 
+def test_a_board_shows_its_end_states_and_how_it_weighs_its_cards_activity(world):
+    b = world.define("fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = true\n[activity]\nlate = 30\n')
+    assert [(s.id, s.end) for s in b.states] == [("a", False), ("z", True)]
+    assert (b.activity.first, b.activity.late) == ("awaits", 30)
+    assert (world.define("b", TWO).activity.first, world.boards.view("b").activity.late) == ("awaits", 0)
+
+
 def test_a_board_judges_a_cards_artifacts_and_decisions(world):
     world.define("auto", GATED)
     assert world.boards.artifact("auto", "framing").label == "Le cadrage"

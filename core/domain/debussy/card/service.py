@@ -79,7 +79,16 @@ class Cards:
                 state = first
             at = self._clock()
             c = self._store.add_card(
-                CardEntry(title, at, brief=req.brief.strip(), board=board, state=state, updated_at=at, requester=caller)
+                CardEntry(
+                    title,
+                    at,
+                    brief=req.brief.strip(),
+                    board=board,
+                    state=state,
+                    updated_at=at,
+                    requester=caller,
+                    state_at=at if state else "",
+                )
             )
             self._store.write(Entry(c.id, at, caller, "created", title))
             if state:

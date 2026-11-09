@@ -30,7 +30,8 @@ ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)
 @dataclass(frozen=True)
 class CardEntry:
     """A card as the ledger holds it. `id` is the ledger's number (0 before it is added); `state` is the last word written in its
-    journal (empty: none yet); `archived_at` set means it is archived (its journal says by whom and why, and who brought it back)."""
+    journal (empty: none yet), `state_at` when it was; `archived_at` set means it is archived (its journal says by whom and why, and
+    who brought it back)."""
 
     title: str
     created_at: str
@@ -40,6 +41,7 @@ class CardEntry:
     state: str = ""
     updated_at: str = ""
     requester: Caller = DIRECTOR
+    state_at: str = ""
     archived_at: str | None = None
 
 

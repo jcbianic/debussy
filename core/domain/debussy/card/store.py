@@ -45,6 +45,13 @@ SCHEMA_V3 = """
     ALTER TABLE card_journal ADD COLUMN data TEXT NOT NULL DEFAULT '{}';
 """
 
+# When a card entered its state (ADR 0022): `updated_at` moves with archiving too. Filled from the journal's last `state` line.
+SCHEMA_V4 = """
+    ALTER TABLE cards ADD COLUMN state_at TEXT NOT NULL DEFAULT '';
+    UPDATE cards SET state_at = COALESCE(
+      (SELECT at FROM card_journal j WHERE j.card_id = cards.id AND j.kind = 'state' ORDER BY j.id DESC LIMIT 1), '');
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -80,14 +87,14 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, created_at, updated_at, requester_kind, requester_ref)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (c.title, c.brief, c.board, c.state, c.created_at, c.updated_at, c.requester.kind, c.requester.ref),
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (c.title, c.brief, c.board, c.state, c.state_at, c.created_at, c.updated_at, c.requester.kind, c.requester.ref),
         )
         return replace(c, id=int(cur.lastrowid or 0))
 
     def set_state(self, id: int, state: str, at: str) -> None:
-        self._db.execute("UPDATE cards SET state=?, updated_at=? WHERE id=?", (state, at, id))
+        self._db.execute("UPDATE cards SET state=?, state_at=?, updated_at=? WHERE id=?", (state, at, at, id))
 
     def archive(self, id: int, archived_at: str | None, at: str) -> None:
         """The card archived at `archived_at`, or no longer archived (None)."""
@@ -144,6 +151,7 @@ def _card(r: sqlite3.Row) -> CardEntry:
         brief=r["brief"],
         board=r["board"],
         state=r["state"],
+        state_at=r["state_at"],
         created_at=r["created_at"],
         updated_at=r["updated_at"],
         requester=Caller(r["requester_kind"], r["requester_ref"]),

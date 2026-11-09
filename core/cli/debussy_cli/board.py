@@ -36,7 +36,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.board import BoardDetail, BoardListing, Boards, BoardView, CloneView, FileView, NewBoard, StateView
+from debussy.board import AWAITS, BoardDetail, BoardListing, Boards, BoardView, CloneView, FileView, NewBoard, StateView
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -53,6 +53,8 @@ def state_line(s: StateView) -> str:
         line += f"  ← {', '.join(s.sources) or 'nowhere'}"
     if s.when:
         line += f"  if {s.when}"
+    if s.end:
+        line += "  (end)"
     return line
 
 
@@ -60,7 +62,7 @@ def board_text(b: BoardView) -> str:
     lines = [f"{b.id}  « {b.name} »  by {b.requester}  updated {b.updated_at}"]
     if b.description:
         lines.append(b.description)
-    lines += ["states (* where a card is born, ← whence it may come):", *(state_line(s) for s in b.states)]
+    lines += ["states (* where a card is born, ← whence it may come, (end) where it is done):", *(state_line(s) for s in b.states)]
     if [c.states for c in b.columns] != [[s.id] for s in b.states]:
         lines += [f"column {c.id} « {c.label} »: {', '.join(c.states)}" for c in b.columns]
     if b.artifacts:
@@ -71,6 +73,9 @@ def board_text(b: BoardView) -> str:
         lines.append(f"decision {x.id} « {x.label} »{on}" + (" (the Director only)" if x.by else "") + f": {options}")
     if b.orchestrator:
         lines.append("orchestrator: each card is given one" + (f" ({b.orchestrator.model})" if b.orchestrator.model else ""))
+    if b.activity.first != AWAITS or b.activity.late:
+        late = f", late after {b.activity.late} min awaiting the Director" if b.activity.late else ""
+        lines.append(f"activity: {b.activity.first} first{late}")
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
     return "\n".join(lines)
 

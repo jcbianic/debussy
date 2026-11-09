@@ -1,7 +1,7 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
-may enter each and what it takes (its conditions), its columns, its types of artifact, its decisions, the orchestrator each of its
-cards is given, the repository its cards move forward (the instance's Product by default), and its
-master, the session it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
+may enter each and what it takes (its conditions), its end states, its columns, its types of artifact, its decisions, the
+orchestrator each of its cards is given, how it weighs its cards' activity (ADR 0022), the repository its cards move forward (the
+instance's Product by default), and its master, the session it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `model`'s): a session writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, and the path designated for its **clone**, a git clone of its repository on
 this machine (Debussy's, in the instance's runtime, when none is). Boards live in an instance only.
@@ -34,10 +34,11 @@ clones.py (its clone, a git clone of its repository), service.py (`Boards`), vie
 from __future__ import annotations
 
 from debussy.board.files import FOLDER, BoardFiles
-from debussy.board.model import AUTHOR_ROLE, MASTER_ROLE, ORCHESTRATOR_ROLE, Facts, checked_id, checked_state
+from debussy.board.model import AUTHOR_ROLE, AWAITS, FAILED, MASTER_ROLE, ORCHESTRATOR_ROLE, Facts, checked_id, checked_state
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2
 from debussy.board.views import (
+    ActivityView,
     Allowed,
     ArtifactTypeView,
     BoardDetail,
@@ -85,10 +86,13 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Boards:
 
 __all__ = [
     "AUTHOR_ROLE",
+    "AWAITS",
+    "FAILED",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "ActivityView",
     "Allowed",
     "ArtifactTypeView",
     "BoardDetail",
