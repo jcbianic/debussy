@@ -8,6 +8,7 @@ POST   /cards/arm                               {board, group?, issue, type?}  a
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}                     a board's cards not archived in its columns, each with its moves: every other state, and
                                                  why refused; `turns`: its capacity, who works and who waits for a place
+GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
                                                  a journal, its last lines oldest first (limit: 100): a card's, a board's, one of its states'
                                                  (board and state), or every card's; actor: only the lines that party wrote
@@ -40,6 +41,7 @@ from debussy.card import (
     Answered,
     Arm,
     ArmableIssues,
+    AwaitingCards,
     CardDetail,
     CardListing,
     CardsOnBoard,
@@ -93,6 +95,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}", response_model=CardsOnBoard)
     def cards_on_board(board: str) -> CardsOnBoard:
         return bricks().cards.on_board(board)
+
+    @r.get("/awaiting", response_model=AwaitingCards)
+    def awaiting_cards() -> AwaitingCards:
+        return bricks().cards.awaiting()
 
     @r.get("/journal", response_model=JournalPage)
     def card_journal(card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100) -> JournalPage:

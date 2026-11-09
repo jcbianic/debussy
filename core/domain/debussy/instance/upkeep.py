@@ -9,10 +9,12 @@ Three acts, one read:
                                 (`changed`) and in which fields (`changes`), where the restart and update cycle is (`phase`, cycle.py),
                                 and whether Debussy is paused (`paused`). `Keeper.state` adds the
                                 Product's last check and what waits for the Director (`attention`)
-    upkeep.start(text, caller)  a new subject: a sub-agent of the instance's master (ADR 0028), role `instance`, in its folder, its first
-                                session told the brief (`brief`: what the instance is made of, what to set up, how to restart) followed by
-                                the text, which may be empty. One agent per subject: the Director then speaks to it on its session page.
-                                The master, `instance:<id>` its owner, is born with the first subject, with no session of its own yet
+    upkeep.start(text, caller, subject=, topic=)
+                                a new subject: a sub-agent of the instance's master (ADR 0028), role `instance`, in its folder, its first
+                                session told the brief (`brief`: what the instance is made of, what to set up, how to restart), then what
+                                the subject is about when the caller says it (its shortcuts: shortcuts.py), followed by the text, which may
+                                be empty. One agent per subject: the Director then speaks to it on its session page. The master,
+                                `instance:<id>` its owner, is born with the first subject, with no session of its own yet
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
                                 definition again: asked through the cycle (cycle.py), which `debussy start` watches. Refused to a
                                 session other than the instance's; invalid while the definition does not read (the restart would
@@ -68,10 +70,10 @@ class Restart(View):
     asked_at: str
 
 
-def title(i: Instance, text: str) -> str:
-    """The new session's title: the first line of what the Director says, cut to fit, or the instance's name."""
+def title(i: Instance, text: str, topic: str = "") -> str:
+    """The new session's title: the first line of what the Director says, cut to fit, else its subject's, else the instance's name."""
     line = text.splitlines()[0].strip() if text else ""
-    return clipped_title(line or f"L'instance {i.name}")
+    return clipped_title(line or topic or f"L'instance {i.name}")
 
 
 def brief(i: Instance, runtime: Path) -> str:
@@ -80,7 +82,7 @@ def brief(i: Instance, runtime: Path) -> str:
     return f"""Tu es la session de l'instance « {i.name} » de Debussy (rôle `{ROLE}`). Le Directeur t'a ouverte depuis la page Instance de la console, pour un sujet : celui de son message, après cette consigne.
 
 L'instance, c'est son dépôt, le dossier où tu travailles ({i.folder}) :
-- `{FILE}`, sa définition, table `[instance]` : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `dev` (facultatif : `true` pour une instance de dev, qui fait tourner Debussy depuis son checkout et se met à jour par ses commits{" ; c'est le cas ici" if i.dev else ""}).
+- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
 - `pyproject.toml` : la version de Debussy qu'elle fait tourner, épinglée par un tag (une instance de dev : le checkout de Debussy). N'y touche pas : mettre Debussy à jour est un acte du Directeur.
 - `README.md` (ce qu'est l'instance, pour un humain) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'ils manquent.
 Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime} : n'y touche jamais, il ne change que par la commande `debussy`.
@@ -91,7 +93,7 @@ Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeu
 3. Écris ou complète `README.md` et `CLAUDE.md`.
 4. Committe chaque changement dans le dépôt de l'instance, un message d'une ligne par changement.
 
-Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy. Après l'avoir vérifié (`debussy instance show` relit le fichier, et refuse un fichier faux), redémarre-le avec `debussy instance restart`, ou dis au Directeur qu'il peut le faire depuis la console : la passerelle et la console reviennent en quelques secondes, et ta session continue.
+Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses tables `[shortcuts]`, que la console relit seule). Après l'avoir vérifié (`debussy instance show` relit le fichier, et refuse un fichier faux), redémarre-le avec `debussy instance restart`, ou dis au Directeur qu'il peut le faire depuis la console : la passerelle et la console reviennent en quelques secondes, et ta session continue.
 
 Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
 
@@ -124,12 +126,15 @@ class Upkeep:
             return st.model_copy(update={"problem": str(e)})
         return st.model_copy(update={"defined": defined, "changed": defined != self._instance, "changes": changes(self._instance, defined)})
 
-    def start(self, text: str, caller: Caller = DIRECTOR) -> Told:
+    def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "") -> Told:
+        """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
+        `topic`, its title when the text says none."""
         i, text = self._need(), text.strip()
         master = Birth(role=MASTER, owner=f"instance:{i.id}", title=clipped_title(f"Master de l'instance {i.name}"), cwd=str(i.folder))
         owner = self._agents.birth(MASTER, master, caller).key
-        subject = Birth(role=ROLE, owner=owner, title=title(i, text), cwd=str(i.folder), brief=brief(i, self._runtime))
-        return self._agents.tell(AgentTell(text=text, birth=subject), caller)
+        told = "\n\n---\n\n".join(part for part in (brief(i, self._runtime), subject) if part)
+        born = Birth(role=ROLE, owner=owner, title=title(i, text, topic), cwd=str(i.folder), brief=told)
+        return self._agents.tell(AgentTell(text=text, birth=born), caller)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         i = self._need()

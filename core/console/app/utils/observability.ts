@@ -6,7 +6,7 @@
 export interface ObservabilityTab { label: string; order?: number }
 
 /** The sidebar's entry of the Observabilité page: the shell's own, not a brick's. */
-export const OBSERVABILITY_NAV = { id: "observability", to: "/observability", match: "/observability", label: "Observabilité", icon: "i-lucide-activity" };
+export const OBSERVABILITY_NAV = { id: "observability", to: "/observability", match: "/observability", label: "Observabilité", icon: "i-lucide-activity", keys: ["g o"] };
 
 /** The tabs, from the routes that declare one, in their order. */
 export function observabilityTabs(routes: readonly { path: string; meta: { observability?: ObservabilityTab } }[]): { to: string; label: string }[] {

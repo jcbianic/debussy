@@ -7,7 +7,7 @@ import pytest
 
 from debussy.instance import Cycle, UpdateCheck
 from debussy.kernel.caller import Caller
-from debussy.kernel.instance import debussy_version
+from debussy.kernel.instance import debussy_version, read
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
 from debussy_cli import common, stack, wiring
@@ -621,9 +621,18 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
     r = cli("instance", "show")
     assert r.exit_code == 0 and "instance acme (Acme) 0.1.0" in r.output and "icon logo.svg" in r.output
-    assert "state /st/debussy/acme" in r.output
+    assert "state /st/debussy/acme" in r.output and "shortcuts - (the console's own)" in r.output
     j = json.loads(cli("instance", "show", "--json").output)
     assert j["debussy"] == debussy_version() and j["instance"]["id"] == "acme"
+    with (tmp_path / "debussy.toml").open("a") as f:
+        f.write('[shortcuts]\npalette = ["meta+k", "?"]\ngo.account = false\n')
+    assert "shortcuts palette=meta+k|?, go.account=none" in cli("instance", "show").output
+    with (tmp_path / "debussy.toml").open("a") as f:
+        f.write('search = "cmd+k"\n')
+    r = cli("instance", "show")
+    assert (
+        r.exit_code == 0 and "shortcuts unreadable (debussy.toml : shortcuts.search" in r.output and "the console keeps its own" in r.output
+    )
 
 
 def test_instance_show_says_which_commit_runs_from_a_checkout(monkeypatch, tmp_path, cli):
@@ -636,6 +645,46 @@ def test_instance_show_says_which_commit_runs_from_a_checkout(monkeypatch, tmp_p
     assert f"debussy {debussy_version()} (commit {head})" in cli("instance", "show").output
     j = json.loads(cli("instance", "show", "--json").output)
     assert (j["checkout"], j["commit"]) == (str(src), head)
+
+
+def a_checkout(folder):
+    """A checkout of Debussy, as far as the instance's mode looks: its workspace, `core/pyproject.toml`."""
+    (folder / "core").mkdir(parents=True, exist_ok=True)
+    (folder / "core" / "pyproject.toml").touch()
+    return folder
+
+
+def test_instance_dev_runs_the_instance_in_dev_on_this_machine_and_off_in_production(monkeypatch, tmp_path, cli):
+    (tmp_path / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    src = a_checkout(tmp_path / "src")
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(src), "XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    assert "instance acme (Acme) 0.1.0\n" in cli("instance", "show").output  # production, by default
+    r = cli("instance", "dev")
+    assert (
+        r.exit_code == 0
+        and r.output
+        == f"instance acme: dev on this machine; every debussy command for it runs Debussy from {src}, updated by its commits\n"
+    )
+    assert "instance acme (Acme) 0.1.0 dev" in cli("instance", "show").output
+    assert json.loads(cli("instance", "show", "--json").output)["dev"] == str(src)
+    assert "dev" not in (tmp_path / "debussy.toml").read_text()  # the definition is everyone's who runs it
+    r = cli("instance", "dev", "--off")
+    assert (
+        r.exit_code == 0
+        and r.output == "instance acme: production on this machine; it runs the pinned Debussy, updated by its published versions\n"
+    )
+
+
+def test_instance_dev_is_the_director_s_and_an_installed_debussy_names_its_checkout(monkeypatch, tmp_path, cli, spawn):
+    (tmp_path / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    monkeypatch.setattr(wiring, "settings", lambda: Settings(home=None, runtime=tmp_path / "st", instance=read(tmp_path)))
+    r = cli("instance", "dev")
+    assert r.exit_code == 1 and "NO_CHECKOUT" in r.output  # it runs from no checkout: which one?
+    assert cli("instance", "dev", "--checkout", str(tmp_path)).exit_code == 2  # no checkout of Debussy
+    src = a_checkout(tmp_path / "src")
+    assert str(src) in cli("instance", "dev", "--checkout", str(src)).output
+    r = cli("instance", "dev", "--off", env={"DEBUSSY_SESSION_ID": spawn("beta").session})
+    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
 
 
 def test_a_bad_definition_is_exit_2(monkeypatch, tmp_path, cli):
@@ -778,15 +827,16 @@ def test_a_dev_instance_runs_debussy_from_the_checkout_on_a_yes_or_with_dev(tmp_
     r = bare("instance", "init", "--name", "Dev", "--product", "jcbianic/debussy", "--dev")
     pin = (tmp_path / "work" / "pyproject.toml").read_text()
     assert r.exit_code == 0 and f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
-    assert "dev = true" in (tmp_path / "work" / "debussy.toml").read_text()  # marked: its updates are the checkout's commits
-    shown = bare("instance", "show")
-    assert "instance dev (Dev) 0.1.0 dev" in shown.output
+    assert "dev = true" not in (tmp_path / "work" / "debussy.toml").read_text()  # its definition is everyone's who runs it
+    shown = bare("instance", "show")  # marked in its ledger, on this machine: its updates are the commits
+    assert "instance dev (Dev) 0.1.0 dev" in shown.output and (tmp_path / "state" / "debussy" / "dev" / "debussy.sqlite").is_file()
     r = bare("instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\ny\n")
     assert (
         "Run Debussy from this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
     )
     r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n")  # no: the tag
     assert f'tag = "v{debussy_version()}"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
+    assert not (tmp_path / "state" / "debussy" / "third").exists()  # in production: nothing to say to its ledger yet
 
 
 def test_an_installed_debussy_has_no_checkout_to_pin(monkeypatch, tmp_path, cli):

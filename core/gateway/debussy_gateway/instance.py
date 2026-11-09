@@ -2,7 +2,8 @@
 and returns its view. The director is the caller.
 
 GET  /instance          {debussy: "0.0.0", checkout, commit: the checkout's (its short hash) | null, instance: {folder, id, name,
-                        version, icon, product, dev} | null, runtime, updatable: the console may update this Debussy}
+                        version, icon, product} | null, runtime, dev: the checkout of Debussy the instance runs from on this
+                        machine (a dev instance; its mode, in the ledger) | null, updatable: the console may update this Debussy}
 GET  /instance/icon     the file of the instance's icon (`icon` in its definition); 404 when none is declared or found
 PUT  /instance/icon     the image as the body: the Director's new icon, written in the instance's folder and named in its
                         `debussy.toml` (a restart applies it when its name changed); the definition as the file says it now; 422 for
@@ -20,6 +21,13 @@ GET  /instance/upkeep   {sessions: the instance's sessions, newest first, define
                         Product's last check, attention: what waits for the Director, the most pressing first, each with its act}
 POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
                         may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare
+GET  /instance/shortcuts {chosen: {command id: [keys]}, problem}: the console's shortcuts the instance chooses, its `[shortcuts]`
+                        tables as the file says them now (read at each ask: no restart; `problem`, why they do not read); none bare
+PUT  /instance/shortcuts {chosen}  the Director's shortcuts, written over those tables; as the file now says them; 422 for a key
+                        that is no shortcut or one given to two commands, 409 when the file chooses them elsewhere, 404 bare
+POST /instance/shortcuts/sessions {text, commands: [{id, label, page, keys}]}  a new session of the instance on its shortcuts: the
+                        brief, their grammar and the console's commands (which the console alone knows) with their keys, then the
+                        text; 404 when Debussy runs bare
 POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
                         definition does not read, 404 when Debussy runs bare
 POST /instance/update   ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and run again on the new code
@@ -31,10 +39,10 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Body, Query
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ProductCheck, Restart, UpdateCheck, UpkeepState
+from debussy.instance import About, ConsoleCommand, ProductCheck, Restart, Shortcuts, UpdateCheck, UpkeepState
 from debussy.kernel.instance import Instance
 from debussy.session import Told
 
@@ -44,6 +52,14 @@ SHOWN = {"Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'n
 
 class Say(BaseModel):
     text: str = ""  # may be empty: the brief is said anyway
+
+
+class Chosen(BaseModel):
+    chosen: dict[str, list[str]] = Field(default_factory=dict)  # by command id, its keys; []: none; an id left out keeps its own
+
+
+class SayShortcuts(Say):
+    commands: list[ConsoleCommand] = Field(default_factory=list)  # the console's commands and their own keys
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -81,6 +97,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/sessions", response_model=Told)
     def start(body: Say) -> Told:
         return bricks().instance.start(body.text)
+
+    @r.get("/shortcuts", response_model=Shortcuts)
+    def shortcuts() -> Shortcuts:
+        return bricks().instance.shortcuts()
+
+    @r.put("/shortcuts", response_model=Shortcuts)
+    def set_shortcuts(body: Chosen) -> Shortcuts:
+        return bricks().instance.set_shortcuts(body.chosen)
+
+    @r.post("/shortcuts/sessions", response_model=Told)
+    def start_shortcuts(body: SayShortcuts) -> Told:
+        return bricks().instance.start_shortcuts(body.text, body.commands)
 
     @r.post("/restart", response_model=Restart, status_code=202)
     def restart() -> Restart:

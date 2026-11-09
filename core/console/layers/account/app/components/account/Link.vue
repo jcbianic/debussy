@@ -5,8 +5,8 @@ defineProps<{ current: boolean; collapsed: boolean }>();
 </script>
 
 <template>
-  <NuxtLink to="/account" class="rail__link" :aria-current="current ? 'page' : undefined" aria-label="Compte Claude Code" data-test="account-link">
-    <UIcon name="i-lucide-user-round" class="icon-l" />
-    <span v-if="!collapsed" class="rail__text"><b>Compte</b></span>
+  <NuxtLink :to="ACCOUNT_PAGE.to" class="rail__link" :aria-current="current ? 'page' : undefined" aria-label="Compte Claude Code" data-test="account-link">
+    <UIcon :name="ACCOUNT_PAGE.icon" class="icon-l" />
+    <span v-if="!collapsed" class="rail__text"><b>{{ ACCOUNT_PAGE.label }}</b></span>
   </NuxtLink>
 </template>

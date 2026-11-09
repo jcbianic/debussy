@@ -1,7 +1,7 @@
 // The console's ESLint: Nuxt's recommended rules (Vue, TypeScript), without formatting, and the project's architecture rules
 // (lint/debussy.mjs). `pnpm lint`; the proof that each rule bites is in lint/rules.test.mjs.
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, SESSION_PATH_HOME, UTILITY_CLASSES, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, SESSION_PATH_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
 
 export default withNuxt(
   {
@@ -36,6 +36,12 @@ export default withNuxt(
     name: "debussy/components-present",
     files: ["app/components/**/*.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*.vue`)],
     rules: { "no-restricted-syntax": ["error", ...presenterSyntax], "vue/no-restricted-syntax": ["error", ...presenterSyntax] },
+  },
+  {
+    // A layer's components bind no key either: presenterSyntax holds it there.
+    name: "debussy/one-keymap",
+    files: BRICKS.flatMap((b) => [`layers/${b}/app/pages/**/*.vue`, `layers/${b}/app/composables/**/*.ts`]),
+    rules: { "no-restricted-syntax": ["error", ...keymapSyntax] },
   },
   {
     name: "debussy/pages-in-the-frame",

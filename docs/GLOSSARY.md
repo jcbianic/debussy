@@ -50,6 +50,13 @@ The screen through which the Director sees and steers Debussy. It decides nothin
 what the Director does.
 _Avoid_: Dashboard, back office, UI
 
+**Shortcut**:
+A key with its modifiers (`meta+k`), or two keys one after the other (`g s`), that does one of the console's commands: go to a page,
+show a view of it, a gesture of the console. Each command has its own; the instance may choose others in its `debussy.toml`
+(`[shortcuts]`, by the command's id), which apply at once, without a restart. The palette lists those of the moment, the Raccourcis page
+every one, and edits the instance's choice (ADR 0031). French: *raccourci*.
+_Avoid_: Hotkey, keybinding
+
 **Ledger**:
 The single record Debussy keeps of what happened in every brick, and the authority on it. A brick owns its share; the shares may
 refer to one another. French: *registre*.
@@ -72,8 +79,11 @@ _Avoid_: Module, plugin, integration
 What configures Debussy for one context so that its behaviour can be reproduced, kept in a repository of its own, outside
 Debussy's: its definition (`debussy.toml`: id, name, version, icon, Product), its configuration, and the version of Debussy it runs, a uv
 dependency pinned to a tag. It is versioned (its own tags `vX.Y.Z`) and may edit itself. Its data live out of its repository
-(`~/.local/state/debussy/<id>`) and change through Debussy only. Not a brick: every brick runs for it (ADR 0015). The Guildery
-is one, Mauricio another.
+(`~/.local/state/debussy/<id>`) and change through Debussy only. On each machine it runs in production (the pinned Debussy) or as
+a **dev instance** (Debussy run from a checkout of that machine, updated by its commits rather than its tags): that machine's
+choice, kept in its ledger, not in the definition, so that the same instance, pinned to a tag, runs in dev for one person and in
+production for the others. Not a brick: every brick runs
+for it (ADR 0015). The Guildery is one, Mauricio another.
 _Avoid_: Deployment, project, fork
 
 **Product**:
@@ -338,7 +348,7 @@ _Avoid_: Status (a session's), state, stage, health
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
 orchestrator has a session and it is neither at an end state nor archived; one that awaits the Director keeps its place. A card put on
 a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
-cards at work stops none (ADR 0031). French: *capacité*.
+cards at work stops none (ADR 0032). French: *capacité*.
 _Avoid_: Limit, quota (the account's), WIP
 
 **Line**:

@@ -48,3 +48,13 @@ test("a tint draws the icon on a tile of that colour; without one, the icon alon
   assert.equal(find("[data-test=nav-instance-mark]"), null);
   assert.equal(find("[data-test=nav-instance] > [data-icon]")!.getAttribute("data-icon"), "i-lucide-rocket");
 });
+
+test("its tooltip says the shortcut that goes to it, folded or not; unfolded and without one, there is no tooltip", async () => {
+  const { find, set } = await mount(RailLink, { item: { ...item, keys: ["g i"] }, path: "/", collapsed: true });
+  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "G I");
+  await set({ collapsed: false });
+  assert.equal(find("[data-kbds]")!.getAttribute("data-disabled"), null);
+  await set({ item: { ...item, keys: [] } });
+  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "");   // no key: none drawn
+  assert.equal(find("[data-kbds]")!.getAttribute("data-disabled"), "");
+});

@@ -5,14 +5,14 @@ Its history is `MIGRATIONS`, in order, across bricks: each entry is one brick's 
 (`debussy.session.SCHEMA_V1`, `SCHEMA_V2`…). A schema change is a new constant in the brick and a new entry at the END of this tuple, never an edit
 of an old one; the file's `user_version` counts the entries applied (`kernel.sqlite.Ledger`).
 
-Each table belongs to one brick, and only that brick's store writes it. Another brick may reference it (a foreign key on its id) and
+Each table belongs to one brick (or to the instance's module: its mode on this machine), and only that brick's store writes it. Another brick may reference it (a foreign key on its id) and
 read it in a join; it changes it only through the owner's interface."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, session
+from debussy import account, agent, board, card, host, instance, session
 from debussy.kernel.sqlite import Ledger
 
 MIGRATIONS: tuple[str, ...] = (
@@ -34,7 +34,8 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V1,  # 16. agents: a role held for an owner, played by sessions; the sessions a brick above owned are adopted
     card.SCHEMA_V7,  # 17. cards.issue: the issue a card was armed from
     board.SCHEMA_V3,  # 18. board_issue_groups: a board's issue groups and their filters, this machine's
-    board.SCHEMA_V4,  # 19. board_capacity: how many cards a board lets work at once, this machine's
+    instance.SCHEMA_V1,  # 19. instance_mode: the instance's mode on this machine (dev from a checkout, or production)
+    board.SCHEMA_V4,  # 20. board_capacity: how many cards a board lets work at once, this machine's
 )
 
 
