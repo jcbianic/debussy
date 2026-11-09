@@ -162,6 +162,22 @@ def test_the_pass_registers_the_valid_files_of_the_folder_and_the_list_says_why_
     assert world.boards.sync().registered == []  # idempotent
 
 
+def test_a_file_that_is_not_utf8_text_is_no_board_and_says_so_without_stopping_the_list_or_the_pass(world):
+    world.define("b", TWO)
+    (world.folder / "latin.toml").write_bytes(TWO.replace("Deux", "Deux é").encode("latin-1"))
+    (world.folder / "deux.toml").write_text(TWO)
+    listed = world.boards.list()
+    assert [(u.id, u.problem.startswith("ce fichier n'est pas du texte UTF-8")) for u in listed.unloaded] == [
+        ("deux", False),
+        ("latin", True),
+    ]
+    assert world.boards.sync().registered == ["deux"]
+    (world.folder / "b.toml").write_bytes(b"\xff\xfe")
+    file = world.boards.file("b")
+    assert (file.status, file.text) == ("invalid", "") and file.problem.startswith("ce fichier n'est pas du texte UTF-8")
+    assert world.boards.sync().adopted == [] and world.boards.get("b").board.name == "Deux"
+
+
 def test_an_empty_folder_has_no_boards(world):
     assert world.boards.list().unloaded == [] and world.boards.sync().registered == []
 
