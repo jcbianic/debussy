@@ -80,7 +80,8 @@ def quota(
     fresh: Annotated[bool, typer.Option("--fresh", help="Have the probe read it now (it spends a little of the quota).")] = False,
     as_json: Json = False,
 ) -> None:
-    """The account's quota: each window's share used and when it resets, and how old the reading is."""
+    """The account's quota: each window's share used, the share an even pace would have used by now (its target) and whether it is
+    above or below it, when it resets, and how old the reading is."""
     output(wiring.debussy().account.probe(force=fresh), as_json, quota_said)
 
 
@@ -111,7 +112,9 @@ def quota_said(q: Quota) -> str:
         lines = ["quota - (never read: no run reported it, and the probe did not)"]
     else:
         lines = [
-            f"{w.kind} {round(w.used * 100)}% {w.level} ({w.status or '-'}) resets {w.resets_at or '-'}"
+            f"{w.kind} {round(w.used * 100)}% {w.level} ({w.status or '-'})"
+            + (f" target {round(w.target * 100)}% {w.pace}" if w.target is not None else "")
+            + f" resets {w.resets_at or '-'}"
             + (" (reset since)" if w.reset else "")
             for w in r.windows
         ]
