@@ -839,7 +839,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
   await page.goto(`${BASE}/observability/cards`);
-  assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s)");
+  assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
@@ -852,7 +852,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.locator("[data-test=card-filters] button", { hasText: "Archivées" }).click();
   await page.waitForURL("**/observability/cards?archived=1");
   await cardRow("Une carte de trop").waitFor();
-  assert.equal(await page.locator("[data-test=card-count]").innerText(), "1 carte(s) archivée(s)");
+  assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
   assert.equal(await cardRow("Le tableau des cartes").count(), 0);
   await cardRow("Une carte de trop").locator("a").click();
   await page.waitForURL("**/boards/self/cards/2");
@@ -1720,6 +1720,19 @@ test("a state is paused from its popover: a card that arrives waits in line, and
   await tile.locator("[data-test=board-card-band]", { hasText: /en file/i }).waitFor({ state: "hidden" });
   for (let i = 0; i < 100 && !/À toi/.test(await told(late.id)); i++) await new Promise((r) => setTimeout(r, 200));
   assert.match(await told(late.id), /À toi/);
+||||||| 879d4fda
+
+test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", async () => {
+  const tops = [];
+  for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["agents", "Agents"]]) {
+    await page.goto(`${BASE}/observability/${path}`);
+    await page.locator(`[data-test=tab-${tab}][aria-current=page]`).waitFor();
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `observability-${path}.png`) });   // for a demo, not a check
+    tops.push((await page.locator("nav.tabs").boundingBox()).y);
+  }
+  assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
+  await page.goto(`${BASE}/observability/agents`);
+  assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^\d+$/);
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
