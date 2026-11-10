@@ -2,7 +2,10 @@
 the same agent, a new session told its brief again and where the former one stopped. Through `Assignments`, on the world's ledger and
 a FakeAgent; the owners are made up (`ticket:7`): Agent names no brick above it."""
 
+import pytest
+
 from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Relief
 from debussy.session import Renewal
 
@@ -68,3 +71,43 @@ def test_the_renewal_of_an_assignment_s_sessions_is_its_threshold_and_its_brief_
     assert world.assignments.renewal("assignment:1", "lead") == Renewal(at=0.7, instructions="Tu mènes le ticket 7.")
     assert world.assignments.renewal("ticket:7", "lead") is None and world.assignments.renewal("assignment:99", "lead") is None
     assert world.assignments.renewal("assignment:1", "other") is None  # a sub-session's role is not the assignment's
+
+
+# ---- a relief: its post relieves it at its threshold, a brick above's act (ADR 0042, D5)
+
+KEEPER = Birth(role="keeper", owner="ticket:9", cwd="/w", brief="Tu veilles le ticket 9.", relief=True)
+
+
+def kept(w, text):
+    return w.assignments.tell(AssignmentTell(name="keeper-9", text=text, birth=KEEPER))
+
+
+def test_a_relief_past_its_threshold_starts_no_session_it_is_due_and_what_it_is_told_waits(world):
+    first = kept(world, "Commence.")
+    assert not world.assignments.get("keeper-9").assignment.due
+    ends(world, first, 150_000)
+    held = kept(world, "Et ensuite ?")
+    a = world.assignments.get("keeper-9").assignment
+    assert (held.outcome, held.session, a.sessions, a.due) == ("held", first.session, 1, True)
+    assert world.assignments.renewal("assignment:1", "keeper") == Renewal(at=0.7, instructions="Tu veilles le ticket 9.", hold=True)
+    assert world.assignments.owned("ticket:9").assignments[0].due
+
+
+def test_a_relief_is_relieved_by_a_new_assignment_of_its_name_told_its_handover_then_what_waited(world):
+    first = kept(world, "Commence.")
+    ends(world, first, 150_000)
+    kept(world, "Et ensuite ?")
+    told = world.assignments.relieve("keeper-9", AssignmentTell(name="keeper-9", text="La passation.", birth=KEEPER), "relevée")
+    old, new = world.assignments.get("assignment:1"), world.assignments.get("keeper-9")
+    assert old.assignment.archived and old.sessions[0].archived_reason == "relevée"
+    assert (new.assignment.key, new.assignment.current.id, told.outcome) == ("assignment:2", told.session, "started")
+    assert world.agent.launches[-1][0].prompt == "Tu veilles le ticket 9.\n\n---\n\nLa passation.\n\n---\n\nEt ensuite ?"
+
+
+def test_a_relief_while_paused_is_refused_and_no_assignment_is_born(world):
+    kept(world, "Commence.")
+    world.paused = True
+    with pytest.raises(DomainError) as e:
+        world.assignments.relieve("keeper-9", AssignmentTell(name="keeper-9", text="x", birth=KEEPER), "relevée")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PAUSED")
+    assert world.assignments.list(owner="ticket:9").total == 1

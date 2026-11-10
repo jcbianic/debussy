@@ -204,6 +204,17 @@ class Post:
         return {a: round(100 * w / total) for a, w in self.agents}
 
 
+HANDOVER_MAX = 1500  # how much of the end of its last run a relief that leaves writes as its handover
+
+
+def handed_over(result: str) -> str:
+    """The handover a relief that leaves writes in its owner's journal (ADR 0042, D5): the end of its last run, its last words."""
+    said = result.strip()
+    if len(said) > HANDOVER_MAX:
+        said = "…" + said[-HANDOVER_MAX:]
+    return said or "(son dernier run n'a rien dit)"
+
+
 MASTER_POST = Post(BOARD_MASTER, ((MASTER_ROLE, 1),))  # a board's Board Master when its file names none: the core's agent
 
 

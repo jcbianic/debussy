@@ -1,5 +1,6 @@
 """service: `Assignments`, the deep module of the Agent brick. Its table and the sessions it starts sit behind its verbs:
 
+  relieve(key, req, why)     a relief relieved: a new assignment born, told the text and what waited; the former one archived
   tell(req, caller)          a message to an agent, by its name; with a birth, the agent of that name, role and owner, born first if
                              there is none (then its first session started with its brief and the message); told through its current
                              session, which `Sessions.tell` starts, resumes, queues or holds
@@ -31,7 +32,7 @@ from __future__ import annotations
 
 import json
 import tomllib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -58,7 +59,7 @@ from debussy.agent.views import (
 )
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
-from debussy.kernel.errors import DomainError, invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Attachment, Effort, Renewal, Sessions, SessionView, Start, Tell, Told
@@ -92,6 +93,23 @@ class Assignments:
         with self._lock, self._store.transaction():
             a = self._resolve(req.name.strip(), req.birth, role, caller)
         return self._speak(a, req.text.strip(), caller, req.files)
+
+    def relieve(self, key: str, req: AssignmentTell, why: str, caller: Caller = DIRECTOR) -> Told:
+        """The assignment `key` relieved (ADR 0042, D5): a new one born of `req.birth` (by `req.name`, its own by default: the name
+        passes to it), told `req.text` then what waited for the former one, whose current session is archived with `why` (so is it,
+        then). Refused while Debussy is paused (PAUSED), before anything is born. The brick above that gives the post says when."""
+        if req.birth is None:
+            raise invalid("BIRTH", "une relève naît : donnez sa naissance")
+        role = self._declared(req.birth)
+        assert role is not None  # a birth was given
+        if self._sessions.capacity().paused:
+            raise refused("PAUSED", "Debussy est en pause : la relève attend sa reprise")
+        with self._lock, self._store.transaction():
+            old = self._need(key)
+            new = self._born(req.name.strip() or old.entry.name, req.birth, role, caller)
+        current = self._sessions.held(_own(old), old.entry.role)
+        tell = self._address(new, req.text.strip(), req.files)
+        return self._sessions.hand_over(current.id, tell, why, caller) if current else self._sessions.tell(tell, caller)
 
     def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AssignmentView:
         role = self._declared(birth)
@@ -160,8 +178,7 @@ class Assignments:
             agent=known.view(id, held),
             posts=posts,
             assignments=[
-                AgentAssignment(**dict(AssignmentView.of(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id])
-                for a in held
+                AgentAssignment(**dict(self._shown(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id]) for a in held
             ],
             versions=[AgentVersion.of(v, now) for v in versions],
         )
@@ -182,7 +199,14 @@ class Assignments:
     def _renewal(self, a: Listed, current: SessionView) -> Renewal:
         """The renewal of `a`'s sessions, its threshold read for the model of its current session (`Relief.of`)."""
         model = current.context.model if current.context is not None and current.context.model else current.model
-        return Renewal(at=self._relief.of(model, a.entry.threshold) / 100, instructions=a.entry.brief)
+        return Renewal(at=self._relief.of(model, a.entry.threshold) / 100, instructions=a.entry.brief, hold=a.entry.relief)
+
+    def _due(self, a: Listed, current: SessionView | None) -> bool:
+        """Whether `a`'s current session reached its threshold and no run of it is going: its next run starts a new session, or
+        waits for its relief (never one going: ADR 0042, D5)."""
+        if current is None or current.context is None or current.live:
+            return False
+        return current.context.share >= self._renewal(a, current).at
 
     def face(self, id: str) -> Path:
         """The image the agent's persona names (`face`), in the instance's repository: NOT_FOUND when it names none or there is no such
@@ -235,7 +259,7 @@ class Assignments:
         result = {}
         for text, o in parsed.items():
             mine = [a for a in found if a.entry.owner == o]
-            assignments = [AssignmentView.of(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in mine]
+            assignments = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in mine]
             theirs = [s for a in mine for s in of.get(_own(a), [])]
             result[text] = Owned(assignments=assignments, sessions=sorted(theirs, key=lambda s: s.started_at, reverse=True))
         return result
@@ -270,7 +294,12 @@ class Assignments:
         a = d.target(name, found, owner)
         if a is not None:
             return a
-        assert birth is not None and owner is not None and role is not None
+        assert birth is not None and role is not None
+        return self._born(name, birth, role, caller)
+
+    def _born(self, name: str, birth: Birth, role: Agent, caller: Caller) -> Listed:
+        """Inside a transaction: an assignment born of `birth`, named `name` (none: by the brick), with its declared `role`."""
+        owner = self._owner(birth.owner)
         entry = AssignmentEntry(
             name=name or self._store.free_name(birth.role),
             born_at=self._clock(),
@@ -285,13 +314,19 @@ class Assignments:
             args=json.dumps(role.args(), ensure_ascii=False),
             agent=role.kept(),
             threshold=birth.threshold,
+            relief=birth.relief,
         )
         return Listed(self._store.add(entry))
 
     def _speak(self, a: Listed, text: str, caller: Caller, files: Sequence[Attachment] = ()) -> Told:
         """`text` told to the agent's current session, the one it holds in its role (`Sessions.held`); while it has none, Session starts
         it in the same transaction, bearing the agent's name when it is free, its brief told before the text. A current session whose
-        context reached the threshold gives way to a new one, at the launch of its next run (`Renewal`)."""
+        context reached the threshold gives way to a new one, at the launch of its next run, or holds what it is told for its relief
+        (`Renewal`)."""
+        return self._sessions.tell(self._address(a, text, files), caller)
+
+    def _address(self, a: Listed, text: str, files: Sequence[Attachment] = ()) -> Tell:
+        """The tell to the agent's current session, with how to start it and when it gives way (its threshold, read now)."""
         e = a.entry
         current = self._sessions.held(_own(a), e.role)
         start = Start(
@@ -303,9 +338,7 @@ class Assignments:
             args=json.loads(e.args) if e.args else [],
         )
         renew = self._renewal(a, current) if current is not None else None
-        return self._sessions.tell(
-            Tell(owner=_own(a), role=e.role, name=e.name, text=text, files=list(files), start=start, renew=renew), caller
-        )
+        return Tell(owner=_own(a), role=e.role, name=e.name, text=text, files=list(files), start=start, renew=renew)
 
     def _owner(self, text: str) -> d.Owner:
         """The owner a request names; an agent owner by `assignment:<id>` or by its name, kept by its id."""
@@ -327,7 +360,10 @@ class Assignments:
     def _view(self, a: Listed) -> AssignmentView:
         r = a.entry.requester
         names = self._sessions.names([r.ref]) if r.kind == "session" else {}
-        return AssignmentView.of(a, names, self._sessions.held(_own(a), a.entry.role))
+        return self._shown(a, names, self._sessions.held(_own(a), a.entry.role))
+
+    def _shown(self, a: Listed, names: Mapping[str, str], current: SessionView | None) -> AssignmentView:
+        return AssignmentView.of(a, names, current, self._due(a, current))
 
 
 class _Organisation:

@@ -12,6 +12,7 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
+  hand_over(key, req, why)   archived, and what waits for it told after the text of the tell `req` makes: a relief, a brick above's act
   trail(key, limit=)         the acts on a session, newest first: who declared each, which verb, how it went (a refusal too); cheap
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
   names(ids)                 the names of these sessions, for a brick above that shows them as parties
@@ -159,6 +160,24 @@ class Sessions:
                 self._act("archive", caller, s.id, detail=reason, at=at)
             return Archived(session=a.id, name=a.name, archived_at=a.archived_at or at)
 
+    def hand_over(self, key: str, req: Tell, reason: str, caller: Caller = DIRECTOR) -> Told:
+        """The session `key` archived with `reason`, and what waits for it told after `req`'s text in the tell `req` makes (to another
+        session, which it may start), in one transaction: a relief, a brick above's act (ADR 0042, D5). Its files are read where `key`
+        keeps them. Refused, and nothing written, when the tell is (the pause)."""
+        paused = self._paused()
+        with self._acting():
+            s, at = self._need(key), self._clock()
+            pending = self._store.pending(s.id)
+            self._store.save_session(d.archive(s, at, reason))
+            self._act("archive", caller, s.id, detail=reason, at=at)
+            waited = [d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names]) for m in pending]
+            text = SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
+            self._store.deliver([m.id for m in pending if m.id is not None], "", at)
+            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused)
+        if launching is not None and not self._launch(launching):
+            return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
+        return told
+
     def annotate(self, key: str, title: str, caller: Caller = DIRECTOR) -> SessionView:
         """The session's title changed (empty clears it), for the Director, its owner and the session itself; nothing else of it changes,
         no run or message is touched, nothing is woken, and an archived session can be retitled. The first verb to enforce rights."""
@@ -195,6 +214,8 @@ class Sessions:
                 go = isinstance(gates.admit(self._facts(paused)), gates.Go)
                 r = renewals.get(s.id)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
+                    if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
+                        continue
                     s = self._succeed(s, r, engine("sweep"), self._clock())
                 launching = self._prepare(s, engine("sweep")) if go else None
                 if launching is not None:
@@ -433,7 +454,10 @@ class Sessions:
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
         live = next((r for r in self._store.runs(s.id) if r.live), None)
-        if not created and live is None and req.renew and not isinstance(verdict, gates.Held) and d.renews(s.context, req.renew.at):
+        due = not created and live is None and req.renew is not None and d.renews(s.context, req.renew.at)
+        if due and req.renew is not None and req.renew.hold:
+            verdict = gates.Held("RELIEF", "contexte plein : la session attend sa relève")
+        elif due and req.renew is not None and not isinstance(verdict, gates.Held):
             s = self._succeed(s, req.renew, caller, at)
             created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files]

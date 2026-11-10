@@ -105,3 +105,29 @@ def test_the_trail_says_which_session_took_over(world):
     new = [(t.verb, t.detail) for t in world.sessions.trail(second.session)]
     assert old[0][0] == "archive" and "75 %" in old[0][1]
     assert ("create", f"prend la suite de {first.session}") in new
+
+
+# ---- held for a relief, then handed over (ADR 0042, D5: a master's post relieves it, a brick above's act)
+
+
+def test_past_its_threshold_a_held_renewal_keeps_the_message_and_starts_nothing(world):
+    first = tell(world, "un")
+    filled(world, first, 150_000)
+    held = tell(world, "deux", Renewal(at=0.7, hold=True))
+    assert (held.outcome, held.session) == ("held", first.session) and "relève" in held.why
+    assert len(world.agent.launches) == 1 and not world.sessions.get(first.session).session.archived
+    world.sessions.sweep(renew=lambda owner, role: Renewal(at=0.7, hold=True))
+    assert len(world.agent.launches) == 1  # the pass holds it too: it waits for its relief
+
+
+def test_a_session_hands_what_waits_for_it_to_another_and_is_archived(world):
+    first = tell(world, "un")
+    filled(world, first, 150_000)
+    tell(world, "deux", Renewal(at=0.7, hold=True))
+    other = Tell(name="lead-12.b", text="Ta passation.", start=Start(owner="ticket:13", role=ROLE, instructions="Tu mènes."))
+    told = world.sessions.hand_over(first.session, other, "relevée")
+    assert told.outcome == "started" and told.session != first.session
+    old = world.sessions.get(first.session)
+    assert old.session.archived and old.session.archived_reason == "relevée" and [m.state for m in old.messages][-1] == "delivered"
+    assert world.agent.launches[-1][0].prompt == "Tu mènes.\n\n---\n\nTa passation.\n\n---\n\ndeux"
+    assert world.sessions.get(told.session).session.owner == "ticket:13"

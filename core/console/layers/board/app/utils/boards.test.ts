@@ -155,6 +155,7 @@ test("a journal line says what happened to the board, after who signed it", () =
   assert.equal(boardLineText(line("defined", "")), "a adopté une définition");
   assert.equal(boardLineText(line("told", "Où en est-on ?")), "a dit au master : Où en est-on ?");
   assert.equal(boardLineText(line("note", "Deux cartes attendent.")), "a noté : Deux cartes attendent.");
+  assert.equal(boardLineText(line("handover", "master-flux : Deux cartes attendent.")), "a passé la main à sa relève : master-flux : Deux cartes attendent.");
 });
 
 test("a board's page shows its cards unless the URL asks for its journal, which alone goes into the URL", () => {

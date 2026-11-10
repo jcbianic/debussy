@@ -17,6 +17,8 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.face("lead")          # the image its persona names, in the instance's repository
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
     assignments.renewal("assignment:3", "lead")   # when its sessions give way to a new one: its threshold (ADR 0042, D6), the pass's word
+    assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
+                                  # a relief relieved: a new assignment born, told the text and what waited; the former one archived
 
     Birth(role="lead", default=Agent("lead", instructions="Tu mènes."), over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
@@ -26,7 +28,7 @@ Its interface is this package, and nothing else may be imported from outside the
     wire(ledger, settings, sessions, core=, functions=, posts=)   the brick on the ledger, starting its sessions through Session,
                               the instance's agents in its `agents/`, their functions among the words the bricks above give, the
                               posts they hold as the bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V5       its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V6       its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face). Refusals are `kernel.errors.DomainError`s."""
@@ -38,7 +40,7 @@ from collections.abc import Callable, Sequence
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
 from debussy.agent.views import (
     AgentDetail,
     AgentListing,
@@ -77,6 +79,7 @@ __all__ = [
     "SCHEMA_V3",
     "SCHEMA_V4",
     "SCHEMA_V5",
+    "SCHEMA_V6",
     "Agent",
     "AgentDetail",
     "AgentListing",
