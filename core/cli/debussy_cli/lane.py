@@ -10,6 +10,13 @@ debussy lane list [--board B] [-a] [--json]
     the lanes not archived, newest first (-a: the archived ones too)
 debussy lane state --id I --to S [--json]
     the lane's state becomes S if its board admits it (exit 3 and its reason otherwise); the journal says who and when
+debussy lane join --id I --card N [--card M …] [--move] [--json]
+    the Director's act (exit 3 for a session): cards of the lane's board join it, all or none; one that is in another lane is refused
+    (exit 3, IN_LANE) unless --move, which takes it out of there by the same act. Each card's orchestrator is told its branch; a card
+    whose orchestrator could not be told is listed with why, and joined all the same. Prints `joined <id>: <cards>`
+debussy lane leave --id I --card N [--card M …] [--json]
+    the Director's act (exit 3 for a session): cards leave the lane (exit 1 if one is not there), their orchestrators are told to aim at
+    the default branch again. Prints `left <id>: <cards>`
 debussy lane archive --id I [--reason R] [--json]
     the Director's act (exit 3 for a session): out of the default lists, its state no longer changes; the journal says who and why"""
 
@@ -20,11 +27,13 @@ from typing import Annotated
 import typer
 
 from debussy.kernel.errors import invalid
-from debussy.lane import LaneDetail, LaneListing, LaneView, NewLane
+from debussy.lane import LaneDetail, LaneListing, LaneRoster, LaneView, NewLane
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="Lanes: open one on a board, read it, list them, change its state, archive it.", no_args_is_help=True)
+app = typer.Typer(
+    help="Lanes: open one on a board, read it, list them, change its state, bring cards in and out, archive it.", no_args_is_help=True
+)
 
 Id = Annotated[str, typer.Option("--id", help="A lane: its id, which names its branch.")]
 Board = Annotated[str, typer.Option("--board", help="The board it sits on, by id.")]
@@ -75,6 +84,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"board {x.board}  type {x.type}  state {x.state}  created {x.created_at}",
             f"lands in {lands(x)}  branch {x.branch}",
         ]
+        lines += [f"cards {' '.join(str(c) for c in d.cards)}"] if d.cards else []
         lines += [f"archived {x.archived_at}"] if x.archived_at else []
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
         lines += ["", x.brief.rstrip(), ""] if x.brief else []
@@ -117,3 +127,34 @@ def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
     """Archive a lane (the Director's act): out of the default lists, its state no longer changes; the journal says who and why."""
     debussy = wiring.debussy()
     output(debussy.lanes.archive(_needed(id), caller_of(debussy), reason), as_json, lambda x: f"archived {x.id} « {x.title} »")
+
+
+Cards = Annotated[list[int] | None, typer.Option("--card", help="A card of the lane's board, by its number; repeat it for several.")]
+
+
+def said(verb: str, id: str, named: list[int], x: LaneRoster) -> str:
+    """What `join` and `leave` print: the cards the act named, then each card whose orchestrator could not be told, with why."""
+    return "\n".join([f"{verb} {id}: {' '.join(str(c) for c in named)}", *(f"card {t.card} not told: {t.why}" for t in x.told if t.why)])
+
+
+@app.command()
+@guarded
+def join(
+    id: Id = "",
+    card: Cards = None,
+    move: Annotated[bool, typer.Option("--move", help="Take a card out of the other lane it is in.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Make cards of the lane's board join it (the Director's act); their orchestrators are told their branch."""
+    debussy = wiring.debussy()
+    named = list(dict.fromkeys(card or []))
+    output(debussy.lanes.join(_needed(id), named, caller_of(debussy), move), as_json, lambda x: said("joined", x.lane.id, named, x))
+
+
+@app.command()
+@guarded
+def leave(id: Id = "", card: Cards = None, as_json: Json = False) -> None:
+    """Make cards leave a lane (the Director's act); their orchestrators are told to aim at the default branch again."""
+    debussy = wiring.debussy()
+    named = list(dict.fromkeys(card or []))
+    output(debussy.lanes.leave(_needed(id), named, caller_of(debussy)), as_json, lambda x: said("left", x.lane.id, named, x))

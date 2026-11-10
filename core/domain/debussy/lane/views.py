@@ -75,6 +75,23 @@ class LaneDetail(View):
     type: CardTypeView | None = None
     journal: list[LaneLine]
     moves: list[MoveView] = []
+    cards: list[int] = []  # the numbers of the cards it holds, in the order they joined
+
+
+class CardTold(View):
+    """What came of telling a card's orchestrator of its entering or leaving a lane: `outcome` (empty: not told) and `why` (a refusal, a hold)."""
+
+    card: int
+    outcome: str = ""
+    why: str = ""
+
+
+class LaneRoster(View):
+    """A lane after cards joined or left it: the numbers of the cards it holds now, and who was told of each card's coming or going."""
+
+    lane: LaneView
+    cards: list[int]
+    told: list[CardTold] = []
 
 
 class LaneListing(View):

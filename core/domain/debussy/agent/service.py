@@ -11,8 +11,10 @@
   functions()                each agent the core or the instance declares, by id, with its function ("": none): what a brick above
                              checks the agents it puts at a post against (a read of files: not for a page that polls)
   agents()                   every agent declared, by the core and the instance, or played, each completed, with its assignments and
-                             what they cost (a read of files: not for a page that polls)
-  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions (a read of its file: the same)
+                             what they cost, its department and its place in the line of the agents (a read of files: not for a page
+                             that polls)
+  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions (a read of every file, for
+                             who reports to it: the same)
   face(id)                   the image its persona names, in the instance's repository (a file)
   renewal(owner, role)       when the sessions of an assignment (`assignment:<id>`) give way to a new one: its threshold, its post's
                              else its model's else the instance's (`Relief.of`), and its brief, what the new one is told first; the
@@ -50,7 +52,9 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    DepartmentView,
     Owned,
+    Placed,
 )
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
@@ -116,20 +120,30 @@ class Assignments:
         Files are read, the lock is not held for it."""
         with self._lock:
             held = self._store.listed(archived=None)
-        ids = sorted({*self._core, *self._files(), *(x.entry.role for x in held)})
-        return AgentListing(agents=[self._identity(id, [x for x in held if x.entry.role == id]) for id in ids])
+        known = self._organisation({x.entry.role for x in held})
+        return AgentListing(
+            agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
+            tree=[Placed(id=id, depth=n) for id, n in d.tree(known.places)],
+            departments=[
+                DepartmentView(department=name, agents=[Placed(id=id, depth=n) for id, n in placed])
+                for name, placed in d.departments(known.places, known.department)
+            ],
+        )
 
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with its assignments (archived ones too), each with the version of the agent it was born of
         and its current session, the posts it holds (as the bricks above say them), and its versions (`model.versions`), newest first.
-        An agent nobody declares is read by its assignments and its posts; NOT_FOUND without any. Its file is read with the lock released."""
+        An agent nobody declares is read by its assignments and its posts; NOT_FOUND without any. The files are read with the lock
+        released: who reports to it is written in the others'."""
         d.checked_agent(id)
         with self._lock:
             held = self._store.listed(role=id, archived=None)
             sessions = self._sessions.find(role=id, archived=None) if held else []  # by its role: its owners may be thousands
             asked = [a.entry.requester.ref for a in held if a.entry.requester.kind == "session"]
             names = self._sessions.names(asked) if asked else {}
-        core, mine, error = self._declarations(id)
+            played = set(self._store.roles())
+        known = self._organisation({*played, id})
+        core, mine, error = known.declared[id]
         posts = list(self._posts(id))
         if core is None and mine is None and not error and not held and not posts:
             raise not_found(
@@ -143,7 +157,7 @@ class Assignments:
         number = {a.entry.id: v.number for v in versions for a in v.assignments}
         now = d.fingerprint((core or Agent(id)).over(mine).kept()) if (core or mine) and not error else ""
         return AgentDetail(
-            agent=self._identity(id, held, (core, mine, error)),
+            agent=known.view(id, held),
             posts=posts,
             assignments=[
                 AgentAssignment(**dict(AssignmentView.of(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id])
@@ -235,10 +249,11 @@ class Assignments:
         except DomainError as e:
             return self._core.get(id), None, e.why
 
-    def _identity(self, id: str, held: Sequence[Listed], declared: tuple[Agent | None, Agent | None, str] | None = None) -> AgentView:
-        """The agent `id` as the core and the instance declare it, with the assignments that play it (`held`) and what they cost."""
-        core, mine, error = declared or self._declarations(id)
-        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held))
+    def _organisation(self, played: set[str]) -> _Organisation:
+        """Every agent the core or the instance declares, or an assignment plays (`played`), as declared, and the line they make (a read of
+        every file: who reports to an agent is written in the others')."""
+        ids = sorted({*self._core, *self._files(), *played})
+        return _Organisation({id: self._declarations(id) for id in ids})
 
     def _declared(self, birth: Birth | None) -> Agent | None:
         """The role a birth gives, read before the lock (a file): the core's declaration completed by the instance's, then by the brick
@@ -313,6 +328,22 @@ class Assignments:
         r = a.entry.requester
         names = self._sessions.names([r.ref]) if r.kind == "session" else {}
         return AssignmentView.of(a, names, self._sessions.held(_own(a), a.entry.role))
+
+
+class _Organisation:
+    """The agents known, each as the core and the instance declare it, and their places in the line (`model.line`)."""
+
+    def __init__(self, declared: dict[str, tuple[Agent | None, Agent | None, str]]):
+        self.declared = declared
+        agents = {id: (core or Agent(id)).over(mine) for id, (core, mine, _) in declared.items()}
+        self.places = d.line({id: a.reports_to or "" for id, a in agents.items()})
+        self.department = {id: a.department or "" for id, a in agents.items()}
+        self._names = {id: a.persona.name or id for id, a in agents.items()}
+
+    def view(self, id: str, held: Sequence[Listed]) -> AgentView:
+        """The agent `id` as declared, with the assignments that play it (`held`) and what they cost, and its place in the line."""
+        core, mine, error = self.declared[id]
+        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self._names)
 
 
 def _own(a: Listed) -> str:

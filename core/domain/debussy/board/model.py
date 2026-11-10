@@ -234,6 +234,7 @@ class ArtifactType:
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
     form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, or captures (a proof plan, then screenshots)
+    optional: bool = False  # a card may never carry it: its page shows it from the first deposit, and no entry or decision may ask for it
 
 
 @dataclass(frozen=True)

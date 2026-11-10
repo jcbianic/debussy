@@ -88,14 +88,15 @@ def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_i
     )
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     out = agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()
-    assert out[:4] == [
+    assert out[:5] == [
         "lead  as Ravel  declared by instance",
         "model opus  effort -  face imagery/ravel.png",
         "skills tdd  tools all  never WebFetch",
+        "department -  reports to -  reported to by -",
         "1 assignment(s)  $0.00",
     ]
-    assert out[4] == "function -: it holds no post, it takes only delegations"
-    assert out[5:7] == ["Précis.", "Tu mènes."] and out[7] == "La suite."
+    assert out[5] == "function -: it holds no post, it takes only delegations"
+    assert out[6:8] == ["Précis.", "Tu mènes."] and out[8] == "La suite."
     assert out[-2].split() == ["assignment:1", "lead-7", "v1", "for", "ticket:7", "lead-7", "starting", "$0.00"]
     assert out[-1].split()[:6] == ["version", "1", "declared", "1", "assignment(s)", "$0.00"]
     assert json.loads(agent(world, monkeypatch, "show", "--name", "lead", "--json", noun="agent").output)["versions"][0]["number"] == 1
@@ -112,7 +113,7 @@ def test_agent_show_says_its_function_and_the_posts_it_holds(world, monkeypatch)
         '[[states]]\nid = "todo"\n',
     )
     out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert out[4:6] == ["function orchestrator", "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"]
+    assert out[5:7] == ["function orchestrator", "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"]
 
 
 def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monkeypatch):
@@ -122,3 +123,20 @@ def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monk
     assert agent(world, monkeypatch, "show", noun="agent").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "Pas un id", noun="agent").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "personne", noun="agent").exit_code == 1
+
+
+def test_agent_show_prints_its_department_and_its_line_and_list_its_department(world, monkeypatch):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "ravel.toml").write_text('department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
+    (agents / "satie.toml").write_text('department = "Tech"\nreports_to = "ravel"\n')
+    (agents / "faure.toml").write_text('reports_to = "poulenc"\n')
+    satie = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
+    assert "department Tech  reports to ravel (Maurice Ravel)  reported to by -" in satie
+    ravel = agent(world, monkeypatch, "show", "--name", "ravel", noun="agent").output.splitlines()
+    assert "department Tech  reports to -  reported to by satie" in ravel
+    faure = agent(world, monkeypatch, "show", "--name", "faure", noun="agent").output.splitlines()
+    assert "department -  reports to -  reported to by -" in faure
+    assert '  ! reports_to = "poulenc" : aucun agent de ce nom ; il est lu en tête de sa ligne' in faure
+    listed = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
+    assert listed[0].startswith("faure") and listed[1].startswith("  ! reports_to") and listed[2].split()[-2:] == ["in", "Tech"]

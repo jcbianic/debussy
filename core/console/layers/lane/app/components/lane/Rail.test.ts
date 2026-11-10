@@ -7,7 +7,7 @@ import Rail from "./Rail.vue";
 const moves = [{ state: "building", label: "En construction", refused: "" }, { state: "ready", label: "Prête", refused: "il faut toutes les lanes atterries" }];
 const detail = (archived_at: string | null = null, more: Partial<LaneDetail> = {}): LaneDetail => ({
   lane: { id: "1.8.0", board: "flux", type: "release", title: "La 1.8.0", brief: "", state: "scope", state_label: "Scope", destination: "", branch: "release/1.8.0", created_at: "2026-11-10T09:30:00Z", archived_at },
-  type: null, journal: [], moves: archived_at ? [] : moves, ...more,
+  type: null, journal: [], cards: [], moves: archived_at ? [] : moves, ...more,
 });
 const props = (d = detail()) => ({ detail: d, busy: false, failure: "" });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
