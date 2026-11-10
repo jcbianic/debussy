@@ -17,12 +17,12 @@ defineEmits<{ submit: [] }>();
     <UFormField label="Id" required help="il nomme la branche de la lane"><UInput :model-value="form.id" class="field-wide" autofocus data-test="lane-new-id" @update:model-value="(v) => set('id', v)" /></UFormField>
     <UFormField label="Titre" required help="ce qu'elle est, en quelques mots"><UInput :model-value="form.title" class="field-wide" data-test="lane-new-title" @update:model-value="(v) => set('title', v)" /></UFormField>
     <UFormField v-if="types.length" label="Type" help="il ne change plus après l'ouverture">
-      <select :value="form.type" class="lane-select" data-test="lane-new-type" @change="(e) => set('type', chosen(e))">
+      <select :value="form.type" class="select" data-test="lane-new-type" @change="(e) => set('type', chosen(e))">
         <option v-for="(t, i) in types" :key="t.id" :value="i === 0 ? '' : t.id">{{ t.label }}</option>
       </select>
     </UFormField>
     <UFormField label="Atterrit dans">
-      <select :value="form.destination" class="lane-select" data-test="lane-new-destination" @change="(e) => set('destination', chosen(e))">
+      <select :value="form.destination" class="select" data-test="lane-new-destination" @change="(e) => set('destination', chosen(e))">
         <option value="">{{ laneLandsText({ destination: "" }) }}</option>
         <option v-for="id in destinations" :key="id" :value="id">{{ laneLandsText({ destination: id }) }}</option>
       </select>

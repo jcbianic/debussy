@@ -889,8 +889,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.locator("[data-test=board-card] a", { hasText: "Une carte de trop" }).click();
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
-  await page.click("[data-test=card-archive]");
-  await page.click("[data-test=card-archive-confirm]");
+  await page.click("[data-test=archive]");
+  await page.click("[data-test=archive-confirm]");
   await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
@@ -904,7 +904,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
   assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a archivé la carte/);
-  assert.equal(await page.locator("[data-test=card-archive]").count(), 0);
+  assert.equal(await page.locator("[data-test=archive]").count(), 0);
 });
 
 test("the archived cards are listed apart; one is unarchived from its page and is back on its board", async () => {
@@ -917,7 +917,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await cardRow("Une carte de trop").locator("a").click();
   await page.waitForURL("**/boards/self/cards/2");
   await page.click("[data-test=card-unarchive]");
-  await page.locator("[data-test=card-archive]").waitFor();   // back: it may be archived again, and its state changes again
+  await page.locator("[data-test=archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
   await page.waitForFunction(() => /director a désarchivé la carte/.test(document.querySelector("[data-test=card-journal] li")?.textContent ?? ""));   // the newest first
   await page.goto(`${BASE}/boards/self`);
@@ -933,8 +933,8 @@ test("a card with no board is seen among the cards, and archived leads back to t
   await page.goto(`${BASE}/cards/${id}`);
   await page.locator("[data-test=card-meta]", { hasText: "sans board" }).waitFor();
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
-  await page.click("[data-test=card-archive]");
-  await page.click("[data-test=card-archive-confirm]");
+  await page.click("[data-test=archive]");
+  await page.click("[data-test=archive-confirm]");
   await page.waitForURL(/\/observability\/cards$/);
 });
 
@@ -1260,7 +1260,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await page.locator("[data-test=card-facts]", { hasText: "Rapide" }).waitFor();
   await page.locator("[data-test=card-journal] li", { hasText: "a changé le type de la carte : rapide" }).waitFor();
   await page.selectOption("[data-test=card-move]", "done");
-  await page.click("[data-test=card-state-submit]");
+  await page.click("[data-test=moves-submit]");
   await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
 });
 
