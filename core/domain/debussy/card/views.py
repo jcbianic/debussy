@@ -493,6 +493,12 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
+class CardCounts(View):
+    """How many cards not archived each board has, by state (`{board: {state: count}}`): what the console's sidebar draws."""
+
+    boards: dict[str, dict[str, int]]
+
+
 class CardsAtState(View):
     """A state of the board, in its column, and the cards at it, newest first."""
 
