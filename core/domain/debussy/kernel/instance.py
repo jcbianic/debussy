@@ -30,6 +30,8 @@ from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
+from pydantic import Field
+
 from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.views import View
 
@@ -62,7 +64,7 @@ class Instance(View):
     version: str
     icon: str | None = None
     product: str | None = None
-    priority: Priority = Priority()
+    priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
 
 
 def find(start: Path) -> Path | None:
