@@ -51,6 +51,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V3,  # 33. agents become assignments: the table, and the kind `assignment` of the owner of their sessions
     lane.SCHEMA_V2,  # 34. lanes.archived_at: when a lane was archived
     session.SCHEMA_V7,  # 35. sessions.context_used, context_window, context_model: how full its context was at its last run's end
+    agent.SCHEMA_V4,  # 36. assignments.agent: the agent an assignment was born of, whole, from which its version is read
 )
 
 

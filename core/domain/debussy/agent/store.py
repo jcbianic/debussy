@@ -65,6 +65,13 @@ SCHEMA_V3 = """
     UPDATE assignments SET owner_kind = 'assignment' WHERE owner_kind = 'agent';
 """
 
+# 4. The agent an assignment was born of, resolved (ADR 0042, D2): its identity whole, as JSON (`identity.Agent.kept`), from which its
+# version is read (`model.fingerprint`) and what it was can be read again. An assignment born before has none (''): its version is read
+# from its words for Claude Code (`args`).
+SCHEMA_V4 = """
+    ALTER TABLE assignments ADD COLUMN agent TEXT NOT NULL DEFAULT '';
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
@@ -97,6 +104,7 @@ def _load(r: sqlite3.Row) -> Listed:
         cwd=r["cwd"],
         brief=r["brief"],
         args=r["args"],
+        agent=r["agent"],
         id=r["id"],
     )
     return Listed(
@@ -121,7 +129,7 @@ class AssignmentStore:
     def add(self, a: AssignmentEntry) -> AssignmentEntry:
         cur = self._db.execute(
             "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
-            " args) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " args, agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
                 a.born_at,
@@ -136,6 +144,7 @@ class AssignmentStore:
                 a.cwd,
                 a.brief,
                 a.args,
+                a.agent,
             ),
         )
         return replace(a, id=cur.lastrowid)
