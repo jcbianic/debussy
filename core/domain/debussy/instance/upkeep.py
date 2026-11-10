@@ -86,8 +86,10 @@ Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeu
 
 Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
 
+INSTANCE_MASTER = "instance-master"  # the post the instance gives, its master's function (ADR 0042): the core's agent holds it
+FUNCTIONS = (INSTANCE_MASTER,)  # the posts the instance gives, an agent's function among them
 CORE_AGENTS = (
-    Agent(MASTER, instructions=MASTERING),
+    Agent(MASTER, instructions=MASTERING, function=INSTANCE_MASTER),
     Agent(ROLE, instructions=SUBJECT),
 )  # what the Agent brick lists, handed down by `build.py`
 

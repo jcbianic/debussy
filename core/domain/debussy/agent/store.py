@@ -8,6 +8,7 @@ cost, whether all are archived) is read from Session's table in a join, never ke
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Sequence
 from contextlib import AbstractContextManager
@@ -64,6 +65,13 @@ SCHEMA_V3 = """
     UPDATE assignments SET owner_kind = 'assignment' WHERE owner_kind = 'agent';
 """
 
+# 4. The agent an assignment was born of, resolved (ADR 0042, D2): its identity whole, as JSON (`identity.Agent.kept`), from which its
+# version is read (`model.fingerprint`) and what it was can be read again. An assignment born before has none (''): its version is read
+# from its words for Claude Code (`args`).
+SCHEMA_V4 = """
+    ALTER TABLE assignments ADD COLUMN agent TEXT NOT NULL DEFAULT '';
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
@@ -74,6 +82,7 @@ _LISTED = f"""
       COALESCE(o.name, '') AS owner_name
     FROM assignments a
     LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND CAST(o.id AS TEXT) = a.owner_ref"""
+_PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 
 
@@ -95,6 +104,7 @@ def _load(r: sqlite3.Row) -> Listed:
         cwd=r["cwd"],
         brief=r["brief"],
         args=r["args"],
+        agent=r["agent"],
         id=r["id"],
     )
     return Listed(
@@ -119,7 +129,7 @@ class AssignmentStore:
     def add(self, a: AssignmentEntry) -> AssignmentEntry:
         cur = self._db.execute(
             "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
-            " args) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " args, agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
                 a.born_at,
@@ -134,6 +144,7 @@ class AssignmentStore:
                 a.cwd,
                 a.brief,
                 a.args,
+                a.agent,
             ),
         )
         return replace(a, id=cur.lastrowid)
@@ -200,8 +211,8 @@ class AssignmentStore:
             terms.append("x.owner_kind = ? AND x.owner_ref = ?")
             args += [owner.kind, owner.ref]
         if owners:
-            terms.append("(" + " OR ".join("(x.owner_kind = ? AND x.owner_ref = ?)" for _ in owners) + ")")
-            args += [v for o in owners for v in (o.kind, o.ref)]
+            terms.append(f"(x.owner_kind, x.owner_ref) IN {_PAIRS}")  # one parameter: a chain of ORs stops at 1000
+            args.append(json.dumps([[o.kind, o.ref] for o in owners]))
         if role:
             terms.append("x.role = ?")
             args.append(role)

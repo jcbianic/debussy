@@ -1367,6 +1367,11 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
   await page.locator("[data-test=chat]", { hasText: "Où en es-tu, orchestrateur ?" }).waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-tab.png") });   // for a demo, not a check
+  if (process.env.E2E_SHOTS) {   // the tabs fold into a row under 900 px
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-tab-narrow.png") });   // for a demo, not a check
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
   // A file dropped on that composer (a real drop, with its DataTransfer) waits as a chip, goes with the message, and is drawn in the thread.
   const dropped = await page.evaluateHandle(() => { const dt = new DataTransfer(); dt.items.add(new File(["des notes"], "glisse.txt", { type: "text/plain" })); return dt; });
   await page.locator("[data-test=composer]", { has: page.locator("[data-test=card-tell]") }).dispatchEvent("drop", { dataTransfer: dropped });
@@ -1427,7 +1432,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
   await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
-  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["CADRAGE", "REVUE", "OBSERVABILITÉ"]);
+  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["ORCHESTRATEUR", "CADRAGE", "REVUE", "OBSERVABILITÉ"]);
   await page.click("[data-test=card-tab-questions]");
   await page.click("[data-test=card-answer-tri-a]");
   await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
@@ -1764,6 +1769,17 @@ test("the Organisation page, reached from the sidebar, lists the agents the core
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
   assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master", "lane-orchestrator"]);
   assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
+  // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
+  await page.click("[data-test=agent-row] a:has-text('board-master')");
+  await page.waitForURL(/\/organisation\/board-master$/);
+  await page.locator("[data-test=agent-tab]").waitFor();
+  assert.match(await page.locator("[data-test=agent-permissions]").innerText(), /le core/);
+  await page.keyboard.press("i");
+  await page.waitForURL(/view=instructions/);
+  await page.locator("[data-test=agent-instructions]").waitFor();
+  await page.keyboard.press("v");
+  await page.waitForURL(/view=versions/);
+  assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
