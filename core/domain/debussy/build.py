@@ -40,12 +40,23 @@ class Debussy:
     account: account.Accounts
 
     def ranking(self) -> session.Rank | None:
-        """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by its role, the board and
-        the state of the card it works for, found through its agent (Session names none of them). None: the instance orders nothing."""
+        """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by the function of the agent
+        that plays it (its role is the agent's id), the board and the state of the card it works for, found through its agent (Session
+        names none of them). None: the instance orders nothing. The agents' functions are their files': read once for the pass, when
+        it first ranks (Session ranks only when two sessions or more wait), never for a session."""
         priority = self.instance.definition.priority if self.instance.definition else Priority()
         if priority == Priority():
             return None
         places: dict[str, tuple[str, str]] = {}
+        functions: dict[str, str] | None = None
+
+        def function(role: str) -> str:
+            nonlocal functions
+            if not priority.functions:
+                return ""
+            if functions is None:
+                functions = self.assignments.functions()
+            return functions.get(role, "")
 
         def place(owner: str) -> tuple[str, str]:
             if owner not in places:
@@ -58,12 +69,17 @@ class Debussy:
                     places[owner] = (ref, "") if kind == "board" else ("", "")
             return places[owner]
 
-        return lambda owner, role: priority.rank(role, *place(owner))
+        return lambda owner, role: priority.rank(function(role), *place(owner))
+
+    def renewal(self, owner: str, role: str) -> session.Renewal | None:
+        """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
+        return self.assignments.renewal(owner, role)
 
     def sweep(self) -> dict[str, session.Swept | board.Synced | card.Released | Sampled | QuotaSampled]:
-        """The engine's pass over every brick, in order. Idempotent. An agent has none yet."""
+        """The engine's pass over every brick, in order. Idempotent. An agent has none of its own: it tells Session's when its sessions
+        give way to a new one (`renewal`)."""
         return {
-            "sessions": self.sessions.sweep(self.ranking()),
+            "sessions": self.sessions.sweep(self.ranking(), self.renewal),
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
@@ -87,14 +103,15 @@ def build(settings: Settings | None = None) -> Debussy:
         ledger, s, sessions, assignments, cards=card.commands_on_board
     )  # a board's master is told of its cards in Card's words
     accounts = account.wire(ledger, s, sessions)
+    cards = card.wire(
+        ledger, s, sessions, assignments, boards, quota=lambda worst: accounts.within(worst)
+    )  # a board's routines ask the quota's level
     return Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
-        cards=card.wire(
-            ledger, s, sessions, assignments, boards, quota=lambda worst: accounts.within(worst)
-        ),  # a board's routines ask the quota's level
-        lanes=lane.wire(ledger, sessions, boards),
+        cards=cards,
+        lanes=lane.wire(ledger, sessions, boards, cards),
         host=host.wire(ledger, s),
         instance=instance.wire(ledger, s, sessions, assignments),
         account=accounts,

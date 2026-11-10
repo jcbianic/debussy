@@ -129,6 +129,30 @@ def filled(before: Context, used: int, window: int, served: str) -> Context:
     return Context(used, window or (before.window if model == before.model else 0), model)
 
 
+def renews(c: Context, at: float) -> bool:
+    """Whether a session whose context is `c` gives way to a new one at the launch of a run, past the share `at` of its window: never
+    a session that has said nothing of its context yet (ADR 0042, D5)."""
+    return c.used > 0 and c.share >= at
+
+
+def renewed(c: Context, at: float) -> str:
+    """Why a session gave way to a new one: what is kept as its archiving's reason, and on its trail."""
+    return f"contexte rempli à {round(100 * c.share)} % de sa fenêtre (seuil {round(100 * at)} %) : une nouvelle session prend la suite"
+
+
+def succession_note(before: SessionEntry, last: Run | None) -> str:
+    """What a session that takes over is told of the one it follows, after its own instructions: why, the end of its last run's result,
+    and where to read all it did."""
+    lines = [f"Tu prends la suite de la session {before.name} ({before.id}), dont le contexte s'est rempli."]
+    result = last.result.strip() if last is not None else ""
+    if len(result) > RESULT_TOLD:
+        result = "…" + result[-RESULT_TOLD:]
+    if result:
+        lines += ["", "La fin de son dernier run :", "", result]
+    lines += ["", f"Tout ce qu'elle a fait : `debussy session show --name {before.id}`."]
+    return "\n".join(lines)
+
+
 @dataclass(frozen=True)
 class RateWindow:
     """A window of the account's rate limit, as Claude Code reports it in a run's stream (`rate_limit_event`): a fact a run saw,

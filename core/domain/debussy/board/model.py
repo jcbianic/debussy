@@ -190,6 +190,7 @@ class Post:
 
     function: str
     agents: tuple[tuple[str, int], ...]
+    threshold: int = 0  # its own threshold, in percent of its sessions' window (ADR 0042, D6); 0: none, its model's or the instance's
 
     def draw(self, chance: Draw) -> str:
         """The agent an assignment of this post is given, drawn by `chance` among its agents by their weights."""
@@ -201,6 +202,17 @@ class Post:
         """Each agent's share of the post's assignments, in percent (rounded: they may not add up to 100)."""
         total = sum(w for _, w in self.agents)
         return {a: round(100 * w / total) for a, w in self.agents}
+
+
+HANDOVER_MAX = 1500  # how much of the end of its last run a relief that leaves writes as its handover
+
+
+def handed_over(result: str) -> str:
+    """The handover a relief that leaves writes in its owner's journal (ADR 0042, D5): the end of its last run, its last words."""
+    said = result.strip()
+    if len(said) > HANDOVER_MAX:
+        said = "…" + said[-HANDOVER_MAX:]
+    return said or "(son dernier run n'a rien dit)"
 
 
 MASTER_POST = Post(BOARD_MASTER, ((MASTER_ROLE, 1),))  # a board's Board Master when its file names none: the core's agent
@@ -233,6 +245,7 @@ class ArtifactType:
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
     form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, or captures (a proof plan, then screenshots)
+    optional: bool = False  # a card may never carry it: its page shows it from the first deposit, and no entry or decision may ask for it
 
 
 @dataclass(frozen=True)

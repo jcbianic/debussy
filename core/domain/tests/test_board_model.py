@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from debussy.board import fold, grammar, prompts
+from debussy.board import fold, grammar, prompts, rules
 from debussy.board import model as m
 from debussy.board.model import Facts
 from debussy.kernel.errors import DomainError, Kind
@@ -304,6 +304,28 @@ def test_a_post_is_an_agent_a_list_of_agents_of_equal_weights_or_agents_and_thei
         assert refused(text.format(orchestrator=post)).startswith(why), post
 
 
+def test_a_post_may_say_its_threshold_in_its_long_form_its_agents_written_in_any_of_the_three():
+    text = minimal(TYPE + "orchestrator = {orchestrator}\n")
+    for agents, want in (
+        ('"satie"', (("satie", 1),)),
+        ('["satie", "ravel"]', (("satie", 1), ("ravel", 1))),
+        ("{ satie = 2 }", (("satie", 2),)),
+    ):
+        long = grammar.parse(text.format(orchestrator=f"{{ agents = {agents}, threshold = 60 }}")).cards.types[0].orchestrator
+        assert long == m.Post("orchestrator", want, threshold=60)
+    bare = grammar.parse(text.format(orchestrator='{ agents = "satie" }')).cards.types[0].orchestrator
+    assert bare is not None and bare.threshold == 0  # none: the model's or the instance's
+    for post, why in (
+        ('{ agents = "satie", threshold = 0 }', "types[0].orchestrator.threshold : une part de la fenêtre de contexte"),
+        ('{ agents = "satie", threshold = 101 }', "types[0].orchestrator.threshold : une part"),
+        ('{ agents = "satie", threshold = "60" }', "types[0].orchestrator.threshold : une part"),
+        ('{ agents = "satie", seuil = 60 }', "types[0].orchestrator.seuil : clé inconnue"),
+        ("{ threshold = 60 }", "types[0].orchestrator : la forme longue d'un poste nomme ses agents"),
+        ("{ satie = 1, threshold = 60 }", "types[0].orchestrator : la forme longue d'un poste nomme ses agents"),
+    ):
+        assert refused(text.format(orchestrator=post)).startswith(why), post
+
+
 def test_a_post_takes_only_agents_of_its_function_and_says_why_otherwise():
     text = minimal(TYPE + 'orchestrator = ["satie", "ravel"]\n')
     agents = {"satie": "orchestrator", "ravel": "board-master", "faure": ""}
@@ -335,6 +357,12 @@ def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_
     drawn = [post.draw(m.weighted) for _ in range(300)]
     assert set(drawn) == {"ravel", "messiaen"} and 150 < drawn.count("ravel") < 250  # two in three, at random
     assert post.shares() == {"ravel": 67, "messiaen": 33}
+
+
+def test_a_board_writes_neither_the_department_nor_the_chief_of_an_agent():
+    with pytest.raises(DomainError) as e:
+        rules.agents_read(grammar.parse(minimal('[agents.chef]\nreports_to = "ravel"\n')))
+    assert e.value.why.startswith("agents.chef.reports_to : le département et la ligne d'un agent s'écrivent dans son fichier")
 
 
 def test_the_former_roles_table_is_refused_saying_where_an_agent_is_written():
@@ -745,6 +773,28 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     plain = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
     assert "un questionnaire" not in prompts.orchestration("b", plain, plain.cards.types[0])
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
+
+
+def test_an_artifact_type_may_be_optional_and_a_board_cannot_ask_for_one():
+    typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\noptional = true\n[[types.artifacts]]\nid = "diff"\n'
+    t = grammar.parse(minimal(typed)).cards.types[0]
+    assert [(a.id, a.optional) for a in t.artifacts] == [("screens", True), ("diff", False)]
+    assert "true ou false" in refused(minimal(typed.replace("optional = true", 'optional = "oui"')))
+    asked = typed + '[[states]]\nid = "done"\nwhen = {{ artifact = "{}" }}\n'
+    assert grammar.parse(minimal(asked.format("diff"))).cards.types[0].artifacts[1].id == "diff"
+    why = refused(minimal(asked.format("screens")))
+    assert "un artefact optionnel ne peut pas être exigé" in why and "screens" in why
+    on = typed + '[[types.decisions]]\nid = "d"\non = ["screens"]\noptions = [{ id = "ok", green = true }]\n'
+    assert "un artefact optionnel ne peut pas être exigé" in refused(minimal(on))
+
+
+def test_an_id_optional_in_one_type_cannot_be_asked_by_an_entry_though_the_other_type_declares_it_plain():
+    two = '[[types]]\nid = "a"\n[[types.artifacts]]\nid = "screens"\noptional = true\n[[types]]\nid = "b"\n[[types.artifacts]]\nid = "screens"\n'
+    assert "un artefact optionnel ne peut pas être exigé" in refused(
+        minimal(two + '[[states]]\nid = "done"\nwhen = { artifact = "screens" }\n')
+    )
+    plain = two + '[[types.decisions]]\nid = "d"\non = ["screens"]\noptions = [{ id = "ok", green = true }]\n'
+    assert grammar.parse(minimal(plain)).cards.types[1].decisions[0].on == ("screens",)  # a `on` is held to its own type's
 
 
 def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_address():
