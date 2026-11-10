@@ -1,5 +1,4 @@
-/* PROTOTYPE, throwaway: the Organisation page and an agent's page (layers/agent/app/{pages/prototype,components/agent/proto}), and the
-   prototype's floating switcher. A department's colour is a tint of the skin (`data-tint`), carried as --sk-proto-tint. */
+/* PROTOTYPE, throwaway: the Organisation page and an agent's page (layers/agent/app/{pages/prototype,components/agent/proto}), A department's colour is a tint of the skin (`data-tint`), carried as --sk-proto-tint. */
 
 .proto-org, .proto-face, .proto-card, .proto-dept, .proto-persona, .org-a__col, .org-b__preview, .org-c__sector, .org-c__node { --sk-proto-tint: var(--sk-ink2); }
 [data-tint="violet"]:is(.proto-face, .proto-card, .proto-dept, .proto-persona, .org-a__col, .org-b__preview, .org-c__sector, .org-c__node) { --sk-proto-tint: var(--sk-tint-violet); }
@@ -133,12 +132,6 @@ a.proto-person:hover { background: var(--sk-sunk); }
 .proto-compare tbody th { color: var(--sk-ink2); font-weight: 500; text-align: left; }
 .proto-compare__who { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 
-/* The prototype's floating switcher: nothing of the design it shows. */
-.proto-switcher { position: fixed; z-index: 60; left: 50%; bottom: 20px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 99px; background: var(--sk-ink); color: var(--sk-ground); box-shadow: 0 8px 28px var(--sk-shadow); transform: translateX(-50%); }
-.proto-switcher__arrow { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--sk-ground); cursor: pointer; }
-.proto-switcher__arrow:hover { background: color-mix(in sRGB, var(--sk-ground) 15%, transparent); }
-.proto-switcher__label { display: inline-flex; align-items: baseline; gap: 8px; padding: 0 8px; font: 600 13px var(--sk-font-ui); white-space: nowrap; }
-.proto-switcher__label i { color: color-mix(in sRGB, var(--sk-ground) 60%, transparent); font: 400 11px var(--sk-font-mono); }
 .proto-hint--after { margin: 10px 0 0; }
 .proto-section .table td { white-space: nowrap; }
 .proto-section .table td:first-child { min-width: 240px; white-space: normal; }

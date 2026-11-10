@@ -390,3 +390,26 @@ export function agentProtoTotals() {
     cost30: PROTO_AGENTS.reduce((n, a) => n + a.stats.cost30, 0),
   };
 }
+
+// ------------------------------------------------------------------------------------------------------------------- the page's views
+
+/** The Organisation page's three views of the same organisation: the chart, the tree with its figures, the rings. */
+export type AgentProtoOrgView = "organigramme" | "arbre" | "constellation";
+export const AGENT_PROTO_ORG_VIEWS: readonly { id: AgentProtoOrgView; label: string; hint: string }[] = [
+  { id: "organigramme", label: "Organigramme", hint: "Raccourci : o" },
+  { id: "arbre", label: "Arbre", hint: "Raccourci : a" },
+  { id: "constellation", label: "Constellation", hint: "Raccourci : c" },
+];
+/** The view a query names (`?vue=`), or undefined when it names none. */
+export const agentProtoOrgView = (v: unknown): AgentProtoOrgView | undefined => AGENT_PROTO_ORG_VIEWS.find((x) => x.id === v)?.id;
+/** Its commands (ADR 0031): a view each, with its key. */
+export const AGENT_PROTO_ORG_COMMANDS: PageCommands = { page: "Organisation", list: [
+  { id: "organisation.chart", label: "Organigramme", icon: "i-lucide-network", keys: ["o"] },
+  { id: "organisation.tree", label: "Arbre", icon: "i-lucide-list-tree", keys: ["a"] },
+  { id: "organisation.rings", label: "Constellation", icon: "i-lucide-orbit", keys: ["c"] },
+] };
+export const agentProtoOrgActs = (show: (v: AgentProtoOrgView) => void) => ({
+  "organisation.chart": () => show("organigramme"),
+  "organisation.tree": () => show("arbre"),
+  "organisation.rings": () => show("constellation"),
+});

@@ -201,13 +201,15 @@ Chacune une PR, dans l'ordre, chacune utile seule :
 ## 8. Le prototype
 
 Jetable, dans la vraie console, sur cette branche seulement (`core/console/layers/agent/app/{pages/prototype,components/agent/proto,utils/prototypeOrg.ts}`,
-`app/assets/css/components/prototype-org.css`, `app/components/app/PrototypeSwitcher.vue`, une entrée « Organisation » dans la barre
+`app/assets/css/components/prototype-org.css`, une entrée « Organisation » dans la barre
 latérale). Des données fictives, rien n'est lu de la passerelle. `pnpm dev` dans `core/console`, puis :
 
-- `/prototype/organisation?variant=A` : l'organigramme, de haut en bas, une colonne par département, les agents en alternance
-  encadrés ensemble ;
-- `?variant=B` : l'arbre de la hiérarchie avec les chiffres de chacun sur sa ligne, et l'aperçu de l'agent choisi ;
-- `?variant=C` : les anneaux, un secteur par département ;
+- `/prototype/organisation` : trois vues de la même organisation, choisies dans l'en-tête (`?vue=`), chacune avec sa commande et sa
+  touche (ADR 0031), la dernière choisie gardée pour la visite suivante (un cookie, comme les préférences du shell). Le Directeur les
+  garde toutes les trois (2026-11-10 : « l'idéal serait de pouvoir switcher entre les 3 ») :
+  - **Organigramme** (`o`) : de haut en bas, une colonne par département, les agents en alternance encadrés ensemble ;
+  - **Arbre** (`a`) : la hiérarchie avec les chiffres de chacun sur sa ligne, et l'aperçu de l'agent choisi ;
+  - **Constellation** (`c`) : les anneaux, un secteur par département ;
 - `/prototype/organisation/<id>` (`satie`, `ravel`…) : la page d'un agent, son persona, ses instructions, ses permissions, ses
   affectations, et dans le rail son bilan, sa hiérarchie, ses versions, ses alternatives, son fichier ; « Apprendre de ses
   affectations ».
