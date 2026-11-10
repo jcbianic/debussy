@@ -378,6 +378,7 @@ class Orchestration(View):
     default: Agent | None = None
     over: Agent | None = None
     brief: str
+    after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
 
 
 class BoardView(View):
