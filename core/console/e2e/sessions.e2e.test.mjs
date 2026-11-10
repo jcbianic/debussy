@@ -1,4 +1,4 @@
-// End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
+// End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start` (ledger, the console built unless a build of its sources for this gateway is there, gateway, console), with a fake
 // `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -70,7 +70,7 @@ before(async () => {
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
-  procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
+  procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
   await until(BASE, "the console");
   key = readFileSync(join(tmp, "runtime", "director.key"), "utf8").trim();   // made by `debussy start`, before the gateway
@@ -1497,7 +1497,7 @@ const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = 
 
 test("a board's issue group is set on its configuration, not in its file", async () => {
   writeFileSync(join(instance, "boards", "produit.toml"), PRODUIT);
-  for (let i = 0; i < 100 && (await fetch(`http://127.0.0.1:${GATEWAY}/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  for (let i = 0; i < 100 && (await gateway(`/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/instance/boards/produit`);
   await page.locator("[data-test=board-groups-none]").waitFor();
   await page.fill("[data-test=board-group-label]", "À cadrer");
@@ -1764,6 +1764,9 @@ test("a state is paused from its popover: a card that arrives waits in line, and
   const move = (id, to) => gateway(`/cards/${id}/state`, { method: "POST", headers: json, body: JSON.stringify({ to }) });
   const there = await put("Déjà là");
   await move(there.id, "build");
+  // The ledger's time is to the second, and a card that entered in the second the state was paused waits as one that came after: the
+  // pause comes in the next second, so that this one was there before it.
+  await new Promise((r) => setTimeout(r, 1050 - (Date.now() % 1000)));
   await page.goto(`${BASE}/boards/pause`);
   await page.locator("[data-test=column-limit-build]").click();
   await page.locator("[data-test=column-limit-pause]").click();   // from now on no card is placed at the state that was not there
