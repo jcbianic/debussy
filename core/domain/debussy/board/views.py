@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import Role
+from debussy.agent import AgentView, Role
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -480,7 +480,8 @@ class BoardDetail(View):
     board: BoardView
     definition: str
     clone: CloneView
-    master: SessionView | None = None
+    master: SessionView | None = None  # the current session of its newest conversation not archived
+    conversations: list[AgentView] = []  # its master's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
     journal: list[BoardLineView] = []
 

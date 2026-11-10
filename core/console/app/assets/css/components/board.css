@@ -117,3 +117,5 @@
 .card-fab:focus-visible { outline: 2px solid var(--sk-ink); outline-offset: 3px; }
 .card-fab__boards { display: flex; flex-wrap: wrap; width: 100%; }   /* many boards: the tabs wrap rather than overflow the dialog */
 .card-fab__boards button { flex: 1 1 auto; }
+.board-talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.board-talk__archived { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); }

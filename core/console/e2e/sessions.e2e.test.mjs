@@ -1080,6 +1080,27 @@ test("a board's master has its pill in its page's header, not the app's: its pan
   await page.locator("[data-test=board-master-pill]", { hasText: "à démarrer" }).waitFor();
 });
 
+test("a board's master has several conversations: a new one is begun, each is read apart, one is archived and found again", async () => {
+  await page.goto(`${BASE}/boards/flux`);
+  await page.locator("[data-test=board-master-pill]").click();
+  const panel = page.locator("[role=dialog]");
+  const pick = panel.locator("[data-test=board-talk-pick]");
+  await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
+  await panel.locator("[data-test=board-talk]").fill("Un autre sujet.");
+  await panel.locator("button:has-text('Dire au master')").click();
+  await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
+  await pick.getByRole("button", { name: "master-flux.2", exact: true }).waitFor();
+  await pick.getByRole("button", { name: "master-flux", exact: true }).click();   // the first one keeps its own talk
+  await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
+  assert.equal(await panel.locator("[data-test=chat]").getByText("Un autre sujet.").count(), 0);
+  await pick.getByRole("button", { name: "master-flux.2", exact: true }).click();
+  await panel.locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
+  await pick.getByRole("button", { name: "master-flux.2" }).waitFor({ state: "detached" });
+  await panel.locator("[data-test=board-talk-archived]").check();
+  await pick.getByRole("button", { name: "master-flux.2 (archivée)" }).waitFor();
+  await page.keyboard.press("Escape");
+});
+
 test("a board's journal, a view of its page, keeps what happened to it, and the Director notes in it", async () => {
   await page.goto(`${BASE}/boards/flux`);
   await page.click("[data-test=board-tab] button:has-text('Journal')");
