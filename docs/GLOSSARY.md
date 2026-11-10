@@ -501,6 +501,13 @@ It may hold several **conversations**, each an agent of the board (`master-<id>`
 to a new one, or by default to the newest not archived; archiving a conversation is archiving its session (ADR 0039). French: *conversation du master*.
 _Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
 
+**Stage master**:
+The agent a board owns (`board:<id>`) for one of its states, of the role that state names (`master = "<role>"`; the core declares none,
+the instance or the board does): born by the first card that enters the state, it is told each card that enters it, with the cards
+already there, once per entry (the engine's pass tells a card the pause refused). A message, never a barrier: it moves no card of itself
+and never holds one back (ADR 0040). What it does is its role's. French: *stage master*, *maître d'étape*.
+_Avoid_: Station agent, hook, watcher (nothing runs on its own: the card's entry tells it)
+
 ### Lanes
 
 **Lane**:

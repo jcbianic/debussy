@@ -205,6 +205,15 @@ class CycleRules:
         brief = self._briefed(self._board, self._x, t)
         return Orchestration(role=role, default=core_role(role), over=declared(self._x, role), brief=brief)
 
+    def stage(self, state: str) -> Orchestration | None:
+        """What the stage master of `state` is given (its role, its brief), or None when the state names none or is not the board's
+        (ADR 0040). Where it works is no rule: the board's `workdir`."""
+        s = next((s for s in self._cycle.states if s.id == state), None)
+        if s is None or not s.master:
+            return None
+        brief = d.stage(self._board, self._x, state)
+        return Orchestration(role=s.master, default=core_role(s.master), over=declared(self._x, s.master), brief=brief)
+
 
 @dataclass(frozen=True)
 class Rules:

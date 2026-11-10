@@ -9,7 +9,7 @@ const session = (id: string, name: string, archived = false) =>
 const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"], problem = ""): BoardDetail => ({
   board: {
     id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: problem ? "" : "todo",
-    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false }], columns: [], types: [], issues: [],
+    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: "" }], columns: [], types: [], issues: [],
     master: { role: "board-master" }, activity: { first: "awaits", late: 0 }, repository: "", product: false, problem, icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {},
   },
   definition: "", clone: { path: "", present: false, designated: false }, master, conversations: [], sessions, journal: [],

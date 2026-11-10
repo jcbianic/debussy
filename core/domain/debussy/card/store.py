@@ -81,6 +81,12 @@ SCHEMA_V8 = """
       card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
 """
 
+# A card told to the stage master of the state it entered, for the entry it was told at (`state_at`): one row per card, each entry told once.
+SCHEMA_V9 = """
+    CREATE TABLE card_stage_told (
+      card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -221,6 +227,21 @@ class CardStore:
                 " ON CONFLICT(card_id) DO UPDATE SET state=excluded.state, state_at=excluded.state_at",
                 (card, *line),
             )
+
+    def stage_told(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
+        """Of `cards`, those told to the stage master of their state: the state and the entry (`state_at`) they were told at."""
+        ids = list(cards)
+        marks = ",".join("?" * len(ids))
+        sql = f"SELECT card_id, state, state_at FROM card_stage_told WHERE card_id IN ({marks})"
+        return {int(r[0]): (r[1], r[2]) for r in self._db.execute(sql, ids)}
+
+    def set_stage_told(self, card: int, told: tuple[str, str]) -> None:
+        """The card marked told to its state's stage master, at `(state, state_at)`."""
+        self._db.execute(
+            "INSERT INTO card_stage_told (card_id, state, state_at) VALUES (?, ?, ?)"
+            " ON CONFLICT(card_id) DO UPDATE SET state=excluded.state, state_at=excluded.state_at",
+            (card, *told),
+        )
 
     def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
         """The last progress line of each of these cards' journals (a card that has none is left out)."""

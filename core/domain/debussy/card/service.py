@@ -181,6 +181,7 @@ class Cards:
             moved = self._need(key)
         if c.board and c.state != state:
             self._announce(c.board, caller)
+            self._stage(c.board, caller)
         return self._view(moved)
 
     def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
@@ -632,6 +633,7 @@ class Cards:
                 if self._start(cards[id], rules, engine("sweep")):
                     started.append(id)
             self._announce(board, engine("sweep"))
+            self._stage(board, engine("sweep"))
         return Released(started=started)
 
     def counts(self) -> CardCounts:
@@ -811,6 +813,47 @@ class Cards:
                     if self._tell_orchestrator(c, text, caller)[0]:
                         with self._lock:
                             self._store.set_in_line(id, None)
+
+    def _stage(self, board: str, caller: Caller) -> None:
+        """Each card that entered a state naming a stage master is told to it once per entry, in the order they entered: the master is an
+        agent the board owns, born on the first, in the board's workdir. A message, never a barrier; one that could not be told (the
+        pause) is told by a later pass."""
+        try:
+            rules = self._boards.rules(board)
+        except DomainError:
+            return
+        with self._lock:
+            live = self._store.listed(board=board)
+            told = self._store.stage_told(c.id for c in live)
+        for c in sorted(live, key=lambda c: (c.state_at, c.id)):
+            o = rules.cards.stage(c.state)
+            if o is None or told.get(c.id) == (c.state, c.state_at):
+                continue
+            with self._lock:
+                came = [e.text for e in self._store.journal(c.id) if e.kind == "state"]
+                there = [x.id for x in live if x.state == c.state and x.id != c.id]
+            where = f"venue de `{came[-2]}`" if len(came) > 1 else "née là"
+            text = f"La carte {c.id} « {c.title} » est entrée dans l'état `{c.state}` ({where}). " + (
+                f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
+            )
+            birth = Birth(
+                role=o.role,
+                owner=f"board:{board}",
+                title=clipped_title(f"Stage master de l'état {c.state} du board {board}"),
+                cwd=self._boards.workdir(board),
+                brief=o.brief,
+                default=o.default,
+                over=o.over,
+            )
+            try:
+                self._agents.tell(
+                    AgentTell(name=f"stage-{board}-{c.state}", text=f"{text}\nRelis-la : `debussy card show --id {c.id}`.", birth=birth),
+                    caller,
+                )
+            except DomainError:
+                continue
+            with self._lock:
+                self._store.set_stage_told(c.id, (c.state, c.state_at))
 
     @staticmethod
     def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> AgentTell:
