@@ -6,6 +6,7 @@ import { hostLevelWords, hostTone, type HostPeriod } from "../../utils/host";
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Machine" }], observability: { label: "Machine", order: 10 } });
 useHead({ title: "Machine · Observabilité" });
 const tabs = useObservabilityTabs();
+const counts = useObservabilityCounts();
 
 const period = ref<HostPeriod>("24h");
 const now = useHost();
@@ -19,7 +20,7 @@ const { history } = past;
   <AppPage>
     <template #title>Observabilité</template>
     <template #meta><BaseMeta class="meta--fixed"><span>La machine qui fait tourner Debussy, ses mesures et leur historique.</span></BaseMeta></template>
-    <BaseTabs :tabs="tabs" label="Observabilité" />
+    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="host">
       <BaseMeta class="host-level">

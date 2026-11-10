@@ -21,6 +21,7 @@ const { mode, modes } = useMode();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
+provideObservabilityCounts({ Cartes: useCardCount(), Agents: useAgentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { quota, reload: reloadQuota } = useAccountQuota({ look: true });
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });   // read when the quota's popover opens

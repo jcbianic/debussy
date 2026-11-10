@@ -896,6 +896,10 @@ test("the list shows the cards, each opening in its board; a card is archived in
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
   await page.goto(`${BASE}/observability/cards`);
   assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
+  await page.goto(`${BASE}/observability/host`);   // the badges are on every tab of the page, so the tabs do not jump from one to the next
+  await page.locator("[data-test=tab-count-Cartes]").waitFor();
+  assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^[\d–]+$/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
