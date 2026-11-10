@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { ADVICE, CAPTURES, CHANGES, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import type { CardDetail } from "../../utils/cards.ts";
 import Dashboard from "./Dashboard.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
@@ -92,4 +94,26 @@ test("the lines that wait for an answer are drawn at the foot with the decisions
   assert.equal(find(".card-foot"), null);
   await set({ detail: detail({ card: { ...detail().card, archived_at: "x" }, waiting: [WAITING] }) });
   assert.equal(find("[data-test=card-waiting]"), null); // an archived card awaits nothing
+});
+
+// The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).
+(globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
+const ORCHESTRATOR = { id: "s1", name: "card-42", status: "idle" } as unknown as CardDetail["orchestrator"];
+
+test("the talk tab draws the orchestrator's conversation, its page and what to tell it; a message goes up", async () => {
+  const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, message: "Où en es-tu ?" }));
+  assert.match(find("[data-test=card-panel]")!.textContent!, /Échange/);
+  assert.ok(find("[data-test=thread]"));
+  assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/sessions/s1");   // by its id, never its name
+  find("[data-test=card-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.tell, [[]]);
+});
+
+test("the talk tab of a card with no orchestrator says the first message starts it; while the conversation is read, it says so", async () => {
+  const { find, set } = await mount(Dashboard, props({ tab: "echange" }));
+  assert.match(find("[data-test=card-talk-start]")!.textContent!, /le premier message le démarre/);
+  assert.equal(find("[data-test=card-talk-page]"), null);
+  await set({ detail: detail({ orchestrator: ORCHESTRATOR }) });
+  assert.match(find("[data-test=card-talk-start]")!.textContent!, /La conversation se lit/);
+  assert.ok(find("[data-test=card-tell]"));
 });
