@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from debussy.agent import model as d
 from debussy.agent.identity import Agent
@@ -27,6 +27,8 @@ class Birth(BaseModel):
     brief: str = ""
     default: Agent | None = None  # the core's declaration of the role; None: the core declares none
     over: Agent | None = None  # what the brick above declares over the instance's; None: nothing
+    threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
+    relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -75,10 +77,12 @@ class AssignmentView(View):
     sessions: int = 0
     cost_usd: float = 0.0  # what all its sessions cost
     archived: bool = False  # all its sessions are
+    due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
 
     @classmethod
-    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None) -> AssignmentView:
-        """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it."""
+    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None, due: bool = False) -> AssignmentView:
+        """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it; `due`: whether
+        its context reached its threshold, as the service reads it."""
         a = x.entry
         assert a.id is not None
         return cls(
@@ -99,6 +103,7 @@ class AssignmentView(View):
             sessions=x.sessions,
             cost_usd=x.cost_usd,
             archived=x.archived,
+            due=due,
         )
 
 
@@ -130,6 +135,19 @@ class AssignmentListing(View):
     total: int
 
 
+class AgentLink(View):
+    """An agent another agent's view names: its id, what a link follows, and its name, its persona's or else its id."""
+
+    id: str
+    name: str
+
+
+LINE_BROKEN = {
+    "unknown": "aucun agent de ce nom",
+    "cycle": "sa ligne revient à lui",
+}
+
+
 class AgentView(View):
     """A role as the instance reads it: the core's declaration completed by the instance's, field by field (ADR 0032), and what the
     registry says of it. A field nobody writes is empty."""
@@ -145,14 +163,32 @@ class AgentView(View):
     skills: list[str] = []
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
+    function: str = ""  # the post it may hold (ADR 0042, D4); empty: none, it takes only delegations
     error: str = ""  # why the instance's file does not read: the role is then shown as the core declares it
+    department: str = ""
+    reports_to: str = ""  # the agent it reports to, followed (ADR 0042, D7); empty when it heads a line
+    reports_to_name: str = ""
+    reports: list[AgentLink] = []  # who reports to it
+    line_error: str = ""  # why the chief its file writes is not followed: it then heads a line
     assignments: int = 0  # the assignments that have this role, archived ones too
     cost_usd: float = 0.0  # what all their sessions cost
 
     @classmethod
-    def of(cls, id: str, core: Agent | None, instance: Agent | None, error: str, assignments: int, cost_usd: float) -> AgentView:
-        """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's."""
+    def of(
+        cls,
+        id: str,
+        core: Agent | None,
+        instance: Agent | None,
+        error: str,
+        assignments: int,
+        cost_usd: float,
+        place: d.Place,
+        names: Mapping[str, str],
+    ) -> AgentView:
+        """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's;
+        `place`: its place in the line of the agents; `names`: each agent's name, by id, for its chief and those who report to it."""
         r = (core or Agent(id)).over(instance)
+        broken = LINE_BROKEN.get(place.broken)
         return cls(
             id=id,
             declared_by=[w for w, x in (("core", core), ("instance", instance)) if x is not None],
@@ -165,14 +201,74 @@ class AgentView(View):
             skills=list(r.skills or ()),
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
+            function=r.function or "",
             error=error,
+            department=r.department or "",
+            reports_to=place.reports_to,
+            reports_to_name=names.get(place.reports_to, place.reports_to),
+            reports=[AgentLink(id=x, name=names.get(x, x)) for x in place.reports],
+            line_error=f'reports_to = "{place.written}" : {broken} ; il est lu en tête de sa ligne' if broken else "",
             assignments=assignments,
             cost_usd=cost_usd,
         )
 
 
+class PostBoxHolder(View):
+    """An agent at a post: its id, its name (its persona's, else its id), its weight there, its share of the post's assignments (%),
+    and whether it is on duty there (a relief of it not archived)."""
+
+    id: str
+    name: str
+    weight: int
+    share: int
+    on_duty: bool = False
+
+
+class PostBox(View):
+    """A post, as the Organisation draws it (ADR 0042, D10, « Postes »): where, which, of which function, and the agents who hold it."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    agents: list[PostBoxHolder]
+
+    @classmethod
+    def boxes(cls, held: Sequence[AgentPost], names: Mapping[str, str]) -> list[PostBox]:
+        """Each post `held` names, once, in the order the bricks above give them, with its agents in theirs; `names`: each agent's."""
+        found: dict[tuple[str, str], PostBox] = {}
+        for p in held:
+            box = found.setdefault(
+                (p.scope, p.post), cls(scope=p.scope, scope_name=p.scope_name, post=p.post, function=p.function, agents=[])
+            )
+            box.agents.append(
+                PostBoxHolder(id=p.agent, name=names.get(p.agent, p.agent), weight=p.weight, share=p.share, on_duty=p.on_duty)
+            )
+        return list(found.values())
+
+
+class Placed(View):
+    """An agent in a tree of the line of the agents: its id and its depth, 0 at the head of a line."""
+
+    id: str
+    depth: int
+
+
+class DepartmentView(View):
+    """A department and its agents, a tree of its own line: an agent whose chief is in another department heads it."""
+
+    department: str  # empty: the agents that bear none
+    agents: list[Placed]
+
+
 class AgentListing(View):
+    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the line of the agents as a tree and by department, and
+    the posts they hold."""
+
     agents: list[AgentView]
+    tree: list[Placed] = []  # depth first, each agent under its chief, heads and siblings by id
+    departments: list[DepartmentView] = []  # by name, the agents without one last
+    posts: list[PostBox] = []  # every post the bricks above give, in their order, each with its agents
 
 
 class AgentAssignment(AssignmentView):
@@ -182,7 +278,7 @@ class AgentAssignment(AssignmentView):
 
 
 class AgentVersion(View):
-    """A version of an agent (ADR 0042, D2): what it was in Claude Code's words when an assignment was born (`model.fingerprint`), with
+    """A version of an agent (ADR 0042, D2): its instructions and its permissions when an assignment was born (`model.fingerprint`), with
     how many assignments were born of it and what they cost, always shown together (D9)."""
 
     number: int  # 1: the first it was born of
@@ -205,11 +301,103 @@ class AgentVersion(View):
         )
 
 
+class AgentPost(View):
+    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
+    `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
+    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5)."""
+
+    agent: str
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    weight: int
+    share: int
+    on_duty: bool = False
+
+
+class PostHolder(BaseModel):
+    """An agent at a post, as the brick above that gives it says it: its weight, and its share of the post's assignments (%)."""
+
+    agent: str
+    weight: int
+    share: int
+
+
+class OwnerWork(BaseModel):
+    """What a brick above says of an owner's work, the work of its assignments: how it ended (`outcome`, a word of that brick, ""
+    until it ended) and how many times the Director stepped in."""
+
+    owner: str  # <kind>:<ref> of the brick above
+    outcome: str = ""
+    interventions: int = 0
+
+
+class PostWork(BaseModel):
+    """A post's work, as the brick above that gives it says it (ADR 0042, D9): where and which post (as `AgentPost` says it), its
+    holders, and the owners whose assignments are the post's, the same work for each of them."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    holders: list[PostHolder] = []
+    owners: list[OwnerWork] = []
+
+
+class Tallied(View):
+    """Assignments of a post tallied (`model.tally`): how many, how many ended and how (by outcome), and over those that ended, the mean
+    of their cost (their trees', delegations included), of their duration (the time a run of their tree went, in seconds) and of the
+    Director's interventions. A mean is always shown with the number it is taken on (`finished`)."""
+
+    assignments: int
+    finished: int
+    outcomes: dict[str, int]
+    cost_usd: float
+    work_s: int
+    interventions: float
+
+
+class ComparedVersion(Tallied):
+    """A version of an agent at a post, and its assignments there tallied."""
+
+    number: int  # its `AgentVersion.number`
+
+
+class ComparedAgent(Tallied):
+    """An agent at a post, its assignments there tallied, and by version, newest first. One that no longer holds the post, but whose
+    assignments are among its own, has a weight and a share of 0."""
+
+    agent: str
+    name: str  # its persona's; empty: none
+    weight: int
+    share: int
+    versions: list[ComparedVersion] = []
+
+
+class PostComparison(View):
+    """The agents of a post compared on its assignments (ADR 0042, D9): its holders in the post's order, then those it no longer holds."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    agents: list[ComparedAgent] = []
+
+
+class AgentComparisons(View):
+    """The agents of each post an agent holds compared, as `Assignments.compared` answers them."""
+
+    posts: list[PostComparison] = []
+
+
 class AgentDetail(View):
     """One agent: its identity as the core and the instance declare it, its assignments (archived ones too) and its versions, newest
     first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
     assignments."""
 
     agent: AgentView
+    posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []
+    comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work

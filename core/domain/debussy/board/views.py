@@ -89,6 +89,26 @@ class Designate(BaseModel):
     path: str = ""
 
 
+class HolderView(View):
+    """An agent at a post, its weight, and its share of the post's assignments in percent (rounded)."""
+
+    agent: str
+    weight: int
+    share: int
+
+
+class PostView(View):
+    """A post of the board (ADR 0042, D3): its function, and the agents who hold it."""
+
+    function: str
+    agents: list[HolderView]
+
+    @classmethod
+    def of(cls, p: d.Post) -> PostView:
+        shares = p.shares()
+        return cls(function=p.function, agents=[HolderView(agent=a, weight=w, share=shares[a]) for a, w in p.agents])
+
+
 class StateView(View):
     id: str
     label: str
@@ -97,7 +117,7 @@ class StateView(View):
     when: str = ""  # what it takes to enter, in words; empty: nothing
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
-    master: str = ""  # the role of its stage master (ADR 0040); empty: none
+    master: PostView | None = None  # its Stage Master's post (ADR 0040, 0042); None: none
 
     @classmethod
     def of(cls, s: d.State, x: definition.Cycle) -> StateView:
@@ -109,7 +129,7 @@ class StateView(View):
             when=" et ".join(x.describe(c) for c in s.when),
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
-            master=s.master,
+            master=PostView.of(s.master) if s.master else None,
         )
 
 
@@ -153,10 +173,11 @@ class ArtifactTypeView(View):
     label: str
     group: str = ""  # the category the console files it under; empty: none
     form: str = "file"  # file, questionnaire, link or captures
+    optional: bool = False  # a card may never carry it: its page shows it from the first deposit
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
-        return cls(id=a.id, label=a.label, group=a.group, form=a.form)
+        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional)
 
 
 class OptionView(View):
@@ -218,14 +239,6 @@ class RoutineView(View):
         return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
 
 
-class MasterView(View):
-    role: str  # the role it names (ADR 0032)
-
-
-class OrchestratorView(View):
-    role: str  # the role it names (ADR 0032)
-
-
 class JournalKindView(View):
     """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either), and
     the kind it answers (`answers`; empty: none): a line of it names the line it answers (ADR 0024, D13)."""
@@ -269,7 +282,7 @@ class CardTypeView(View):
     artifacts: list[ArtifactTypeView] = []
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
-    orchestrator: OrchestratorView | None = None
+    orchestrator: PostView | None = None
     branch: str = ""  # a lane type's: the prefix of its lanes' branch; empty for a card type
     wake: list[str] = []  # a lane type's: the states of cards that wake its orchestrator; empty: every state
 
@@ -285,7 +298,7 @@ class CardTypeView(View):
             artifacts=[ArtifactTypeView.of(a) for a in x.staged(t)],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
-            orchestrator=OrchestratorView(role=o) if o else None,
+            orchestrator=PostView.of(o) if o else None,
             branch=t.branch,
             wake=list(t.wake),
         )
@@ -411,6 +424,7 @@ class Orchestration(View):
     over: Agent | None = None
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
+    threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
 
 
 class BoardView(View):
@@ -430,7 +444,7 @@ class BoardView(View):
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
-    master: MasterView = MasterView(role=d.MASTER_ROLE)
+    master: PostView = PostView.of(d.MASTER_POST)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
@@ -498,7 +512,7 @@ class BoardView(View):
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
-            master=MasterView(role=x.master),
+            master=PostView.of(x.master),
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
             repository=x.repository or product,
@@ -655,10 +669,12 @@ class Checked(View):
 
 
 class Synced(View):
-    """What the pass did with the boards' files: the boards it registered (a new valid file) and those whose definition it adopted."""
+    """What the pass did with the boards' files: the boards it registered (a new valid file) and those whose definition it adopted;
+    and the reliefs of their posts it relieved, by name (ADR 0042, D5)."""
 
     registered: list[str] = []
     adopted: list[str] = []
+    relieved: list[str] = []
 
 
 class BoardLimits(View):

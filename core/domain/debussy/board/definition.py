@@ -14,7 +14,7 @@ from typing import Any
 from debussy.board.model import (
     DEFAULT_ICON,
     DIRECTOR_ONLY,
-    MASTER_ROLE,
+    MASTER_POST,
     OFF,
     OTHERS,
     Activity,
@@ -31,6 +31,7 @@ from debussy.board.model import (
     Facts,
     JournalKind,
     Option,
+    Post,
     State,
     Waiting,
     Wanted,
@@ -85,6 +86,10 @@ class Cycle:
     def type_of(self, f: Facts) -> CardType:
         """A card's type: its own, or `OFF` when the board no longer declares it (the card moves by the board alone)."""
         return self.type(f.type) or OFF
+
+    def post(self, t: CardType) -> str:
+        """What a person reads of the post of a type's orchestrator (ADR 0042, D3): a card type's Orchestrator, a lane type's Lane Master."""
+        return f"Orchestrateur des cartes « {t.label} »" if self.noun == "carte" else f"Lane Master des lanes « {t.label} »"
 
     def birth(self, t: CardType) -> str:
         """Where a new card of type `t` is born: the board's first state if it is on its path, its path's first otherwise."""
@@ -410,7 +415,7 @@ class Definition:
     cards: Cycle
     columns: tuple[Column, ...]
     description: str = ""
-    master: str = MASTER_ROLE  # the role of its master
+    master: Post = MASTER_POST  # its Board Master's post (ADR 0042)
     repository: str = ""  # owner/name; empty: the instance's Product
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
@@ -423,6 +428,19 @@ class Definition:
     def agent(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""
         return next((r for i, r in self.agents if i == id), None)
+
+    def posts(self) -> list[tuple[str, Post]]:
+        """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
+        found = [("Board Master", self.master)]
+        found += [(stage_post(s.label), s.master) for s in self.cards.states if s.master]
+        found += [(self.cards.post(t), t.orchestrator) for t in self.cards.types if t.orchestrator]
+        found += [(self.lanes.post(t), t.orchestrator) for t in self.lanes.types if t.orchestrator]
+        return found
+
+
+def stage_post(label: str) -> str:
+    """What a person reads of the Stage Master's post of a state, by its label (`Definition.posts`)."""
+    return f"Stage Master de l'état « {label} »"
 
 
 def changed(before: Definition | None, after: Definition) -> str:

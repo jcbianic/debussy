@@ -13,7 +13,8 @@ another brick, an extension):
     sessions.held("ticket:12", "reviewer")   # that session (SessionView), the one not archived first, or None
     sessions.get("demo", steps=5); sessions.list(owner="ticket:12"); sessions.stop("demo", caller, reason="assez")
     sessions.trace("demo")     # what its runs did: their words and tools, the files changed, skills, connectors, context, its folder
-    sessions.archive("demo", caller); sessions.sweep()   # sweep(rank=): the order a brick above gives to what waits
+    sessions.archive("demo", caller); sessions.sweep()   # sweep(rank=, renew=): the order a brick above gives to what waits, and
+                               # when a session gives way to a new one of its owner and role (`Renewal`), as a tell's `renew` says it
     sessions.annotate("demo", "Un titre", caller)    # the title only
     sessions.trail("demo", limit=20)   # its trail, newest first: every act on it, who declared it, how it went (a refusal too)
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
@@ -27,7 +28,7 @@ another brick, an extension):
 
     wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
-    SCHEMA_V1…SCHEMA_V6       its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V7       its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), stream.py (what a stream-json
@@ -52,7 +53,7 @@ from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort
 from debussy.session.runner import ClaudeLocal
 from debussy.session.service import Rank, Sessions
-from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
+from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
 from debussy.session.stream import parse_stream
 from debussy.session.views import (
     Archived,
@@ -60,6 +61,7 @@ from debussy.session.views import (
     Detail,
     Listing,
     RateWindowView,
+    Renewal,
     SessionLimits,
     SessionView,
     Start,
@@ -106,6 +108,7 @@ __all__ = [
     "SCHEMA_V4",
     "SCHEMA_V5",
     "SCHEMA_V6",
+    "SCHEMA_V7",
     "STATUSES",
     "Archived",
     "Attachment",
@@ -115,6 +118,7 @@ __all__ = [
     "Listing",
     "Rank",
     "RateWindowView",
+    "Renewal",
     "SessionLimits",
     "SessionView",
     "Sessions",

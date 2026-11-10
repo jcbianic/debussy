@@ -478,7 +478,7 @@ def test_the_lists_read_the_rules_of_each_board_once_whatever_the_lanes(world, c
     assert asked == ["autre"]
 
 
-# ---- a state guarded by what a lane does not hold yet: transitory, to read again with the cards (#268) and the artifacts (#270)
+# ---- a state guarded by what a lane does not hold yet: transitory, to read again with the artifacts (#270)
 
 GUARDED = """
 [[lanes.states]]
@@ -492,15 +492,6 @@ label = "Cadrée"
 from = ["building"]
 when = { artifact = "scope" }
 """
-
-
-def test_a_state_guarded_by_cards_is_admitted_while_the_lane_has_none(world, cycle):
-    """`{ cards }` is true when there is nothing to wait for (ADR 0024, D3), and a lane has no card until the cards join it (#268)."""
-    world.define("flux", CYCLE + GUARDED)
-    opened(world)
-    moved(world, "building")
-    assert {m.state: m.refused for m in world.lanes.get("1.8.0").moves}["integrated"] == ""
-    assert moved(world, "integrated").state == "integrated"
 
 
 def test_a_state_guarded_by_an_artifact_is_refused_with_the_boards_reason_while_the_lane_has_none(world, cycle):

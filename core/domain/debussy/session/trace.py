@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from debussy.session.model import Run
+from debussy.session.model import Context, Run, filled
 from debussy.session.views import (
     AccessView,
     ChangeView,
@@ -29,8 +29,6 @@ from debussy.session.views import (
     WorkspaceView,
 )
 
-CONTEXT_WARN, CONTEXT_BAD = 0.7, 0.85  # the share of the window from which the context is to watch, then bad: it will have to compact
-DEFAULT_WINDOW = 200_000  # the context window when the stream does not say (a run still going has no `result` yet)
 DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
 
 
@@ -112,7 +110,7 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
     files: dict[str, _Acc] = {}
     skills: dict[str, list[int]] = {}
     tools: Counter[str] = Counter()
-    init, used, window, model = Init(), 0, 0, ""
+    init, context = Init(), Context()
     for r, t in runs:
         for e in t.edits:
             f = files.setdefault(e.path, _Acc())
@@ -129,12 +127,8 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
                 skills.setdefault(c.skill, []).append(r.n)
         if t.init.mode or t.init.servers or t.init.tools:
             init = t.init
-        if t.usage.used:  # a run goes on without its window (it comes with `result`): the last one of the same model holds
-            served = t.init.model or model
-            window = t.usage.window or (window if served == model else 0)
-            used, model = t.usage.used, served
+        context = filled(context, t.usage.used, t.usage.window, t.init.model)
     calls = Counter(c.name.split("__")[1] for _, t in runs for c in t.calls if c.name.startswith("mcp__") and c.name.count("__") >= 2)
-    window = window or DEFAULT_WINDOW
     return Trace(
         session=session,
         runs=[TracedRun(id=r.id, n=r.n, steps=_steps(t)) for r, t in runs],
@@ -143,15 +137,8 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], workspace: Worksp
         skills=[SkillView(name=name, count=len(ns), runs=list(dict.fromkeys(ns))) for name, ns in skills.items()],
         connectors=[ConnectorView(name=name, status=status, calls=calls.get(name, 0)) for name, status in init.servers],
         access=AccessView(mode=init.mode, tools=[ToolCount(name=n, uses=u) for n, u in tools.items()]) if init.mode or tools else None,
-        context=context_of(used, window, model) if used else None,
+        context=ContextView.of(context) if context.used else None,
     )
-
-
-def context_of(used: int, window: int, model: str) -> ContextView:
-    """The context with its share of the window (bounded to 1: the fallback window may be smaller than what the run used) and its level."""
-    share = min(1.0, used / window) if window > 0 else 0.0
-    level: Literal["ok", "warn", "bad"] = "bad" if share >= CONTEXT_BAD else "warn" if share >= CONTEXT_WARN else "ok"
-    return ContextView(used=used, window=window, model=model, share=share, level=level)
 
 
 def _steps(t: RunTrace) -> list[TraceStep]:

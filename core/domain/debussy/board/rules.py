@@ -35,26 +35,25 @@ from debussy.kernel.errors import DomainError, invalid, refused
 
 
 def core_agent(id: str) -> Agent | None:
-    """The core's declaration of a role of a board's assignments, None for a role it does not declare (ADR 0032)."""
+    """The core's declaration of an agent of a board's assignments, with its function, None for one it does not declare (ADR 0032)."""
     said = {
         d.MASTER_ROLE: prompts.INSTRUCTIONS,
         d.AUTHOR_ROLE: prompts.AUTHORING,
         d.ORCHESTRATOR_ROLE: prompts.ORCHESTRATION,
         d.LANE_ORCHESTRATOR_ROLE: prompts.LANE_ORCHESTRATION,
     }.get(id)
-    return Agent(id, instructions=said) if said else None
+    return Agent(id, instructions=said, function=d.CORE_AGENTS[id] or None) if said else None
 
 
 def core_agents() -> tuple[Agent, ...]:
     """Every role the core declares for a board's assignments (what the Agent brick lists, handed down by `build.py`)."""
-    ids = (d.MASTER_ROLE, d.AUTHOR_ROLE, d.ORCHESTRATOR_ROLE, d.LANE_ORCHESTRATOR_ROLE)
-    return tuple(r for id in ids if (r := core_agent(id)) is not None)
+    return tuple(r for id in d.CORE_AGENTS if (r := core_agent(id)) is not None)
 
 
 def declared(x: definition.Definition, id: str) -> Agent | None:
     """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
     table = x.agent(id)
-    return parse_agent(id, table, f"agents.{id}") if table is not None else None
+    return parse_agent(id, table, f"agents.{id}", d.FUNCTIONS, line=False) if table is not None else None
 
 
 def agents_read(x: definition.Definition) -> definition.Definition:
@@ -77,10 +76,11 @@ class CycleRules:
         x: definition.Definition,
         cycle: definition.Cycle,
         briefed: Callable[[str, definition.Definition, d.CardType], str] = prompts.orchestration,
+        chance: d.Draw = d.weighted,
     ):
         """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle judged; `briefed`:
-        what the orchestrator of a type of this cycle is told first."""
-        self._board, self._x, self._cycle, self._briefed = board, x, cycle, briefed
+        what the orchestrator of a type of this cycle is told first; `chance`: how a post draws the agent of an assignment."""
+        self._board, self._x, self._cycle, self._briefed, self._chance = board, x, cycle, briefed, chance
 
     @property
     def board_name(self) -> str:
@@ -231,6 +231,10 @@ class CycleRules:
         """How a card at `state` has finished: "success", "failure", or "" (in progress) (`definition.Cycle.outcome`)."""
         return self._cycle.outcome(state)
 
+    def post(self, type: str = "") -> str:
+        """What a person reads of the post of the orchestrator of a type of the board ("" its first) (`definition.Cycle.post`)."""
+        return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))
+
     def on_path(self, facts: d.Facts) -> bool:
         """Whether the card stands on its type's path: its type declared, its state on the path (a stray or a card off its type, not)."""
         t = self._cycle.type_of(facts)
@@ -246,23 +250,31 @@ class CycleRules:
         return ArtifactTypeView.of(a)
 
     def orchestration(self, type: str = "") -> Orchestration | None:
-        """What a card of this type is given as its orchestrator (its role, its brief), or None when its type gives none. Where it
-        works is no rule: the board's `workdir`."""
+        """What a card of this type is given as its orchestrator (its agent, drawn by its post, and its brief), or None when its type
+        gives none. Where it works is no rule: the board's `workdir`."""
         t = self._cycle.type_of(d.Facts(type=type))
-        if (role := t.orchestrator) is None:
+        if t.orchestrator is None:
             return None
+        role = t.orchestrator.draw(self._chance)
         brief = self._briefed(self._board, self._x, t)
-        return Orchestration(role=role, default=core_agent(role), over=declared(self._x, role), brief=brief)
+        return Orchestration(
+            role=role, default=core_agent(role), over=declared(self._x, role), brief=brief, threshold=t.orchestrator.threshold
+        )
 
     def stage(self, state: str) -> Orchestration | None:
-        """What the stage master of `state` is given (its role, its brief), or None when the state names none or is not the board's
-        (ADR 0040). Where it works is no rule: the board's `workdir`."""
+        """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
+        or is not the board's (ADR 0040). Where it works is no rule: the board's `workdir`."""
         s = next((s for s in self._cycle.states if s.id == state), None)
-        if s is None or not s.master:
+        if s is None or s.master is None:
             return None
-        brief = prompts.stage(self._board, self._x, state)
+        brief, role = prompts.stage(self._board, self._x, state), s.master.draw(self._chance)
         return Orchestration(
-            role=s.master, default=core_agent(s.master), over=declared(self._x, s.master), brief=brief, after=s.master_after
+            role=role,
+            default=core_agent(role),
+            over=declared(self._x, role),
+            brief=brief,
+            after=s.master_after,
+            threshold=s.master.threshold,
         )
 
 
@@ -278,11 +290,12 @@ class Rules:
     routines: list[RoutineView] = field(default_factory=list)
 
     @classmethod
-    def of(cls, board: str, x: definition.Definition) -> Rules:
+    def of(cls, board: str, x: definition.Definition, chance: d.Draw = d.weighted) -> Rules:
+        """`chance`: how its posts draw the agent of an assignment."""
         return cls(
             columns=[ColumnView.of(c) for c in x.columns],
-            cards=CycleRules(board, x, x.cards),
-            lanes=CycleRules(board, x, x.lanes, prompts.lane_orchestration),
+            cards=CycleRules(board, x, x.cards, chance=chance),
+            lanes=CycleRules(board, x, x.lanes, prompts.lane_orchestration, chance),
             routines=[RoutineView.of(y) for y in x.routines],
         )
 

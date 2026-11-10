@@ -26,6 +26,7 @@ id = "prod"
 end = "success"
 
 [agents.promoter]
+function = "stage-master"
 instructions = "Prépare la PR de promotion vers main."
 """
 
@@ -63,6 +64,19 @@ def test_the_next_card_wakes_the_same_master_and_names_the_cards_already_there(t
     tempo.cards.set_state(str(b), "staging")
     assert len(promoter(tempo)) == 1
     assert f"carte {b}" in said(tempo)[-1] and f"{a}" in said(tempo)[-1]
+
+
+def test_a_post_of_two_draws_the_master_once_born_and_the_next_cards_wake_it_whatever_is_drawn(tempo):
+    two = TEMPO.replace('master = "promoter"', "master = { promoter = 1, releaser = 1 }") + '[agents.releaser]\nfunction = "stage-master"\n'
+    tempo.define("tempo", two)
+    a, b = new(tempo), new(tempo)
+    tempo.chance = lambda ids, weights: "releaser"
+    tempo.cards.set_state(str(a), "staging")
+    tempo.chance = lambda ids, weights: "promoter"
+    tempo.cards.set_state(str(b), "staging")  # promoter is drawn, the releaser already holds the relief: it is told
+    (master,) = tempo.assignments.list(owner="board:tempo").assignments
+    assert (master.name, master.role) == ("stage-tempo-staging", "releaser")
+    assert f"carte {b}" in tempo.sessions.get(master.current.id).messages[-1].body
 
 
 def test_a_state_without_a_master_tells_no_one(tempo):
@@ -148,3 +162,23 @@ def test_a_delay_without_a_master_or_out_of_range_does_not_read(world):
         with pytest.raises(DomainError) as e:
             world.boards.check(text)
         assert why in e.value.why
+
+
+def test_a_stage_master_past_its_threshold_is_relieved_by_the_pass_and_the_next_card_goes_to_its_relief(tempo):
+    a, b = new(tempo), new(tempo)
+    tempo.cards.set_state(str(a), "staging")
+    (first,) = promoter(tempo)
+    run = tempo.sessions.get(first.current.id).runs[-1].id
+    tempo.agent.usage(run, used=150_000, window=200_000)  # 75 %: past the instance's 70
+    tempo.agent.finish(run, result="La PR de promotion est ouverte.")
+    tempo.sessions.sweep()
+    tempo.cards.set_state(str(b), "staging")  # told while it is full: held for its relief
+    assert len(tempo.agent.launches) == 1  # the first stage master's run, nothing more: the second card waits for its relief
+    tempo.debussy.sweep()
+
+    found = tempo.assignments.list(owner="board:tempo", archived=None).assignments
+    assert [(x.name, x.archived) for x in found if x.role == "promoter"] == [("stage-tempo-staging", False), ("stage-tempo-staging", True)]
+    prompt = tempo.agent.launches[-1][0].prompt
+    assert "La PR de promotion est ouverte." in prompt and f"carte {b}" in prompt
+    lines = [x.text for x in tempo.boards.get("tempo").journal if x.kind == "handover"]
+    assert lines == ["stage-tempo-staging : La PR de promotion est ouverte."]
