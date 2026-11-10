@@ -226,6 +226,8 @@ class CardTypeView(View):
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
     orchestrator: OrchestratorView | None = None
+    branch: str = ""  # a lane type's: the prefix of its lanes' branch; empty for a card type
+    wake: list[str] = []  # a lane type's: the states of cards that wake its orchestrator; empty: every state
 
     @classmethod
     def of(cls, t: d.CardType, x: d.Cycle) -> CardTypeView:
@@ -240,6 +242,8 @@ class CardTypeView(View):
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
             orchestrator=OrchestratorView(role=o) if o else None,
+            branch=t.branch,
+            wake=list(t.wake),
         )
 
 
