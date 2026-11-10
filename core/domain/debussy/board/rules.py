@@ -50,7 +50,7 @@ def core_agents() -> tuple[Agent, ...]:
 def declared(x: definition.Definition, id: str) -> Agent | None:
     """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
     table = x.agent(id)
-    return parse_agent(id, table, f"agents.{id}", d.FUNCTIONS) if table is not None else None
+    return parse_agent(id, table, f"agents.{id}", d.FUNCTIONS, line=False) if table is not None else None
 
 
 def agents_read(x: definition.Definition) -> definition.Definition:
@@ -226,7 +226,9 @@ class CycleRules:
             return None
         role = t.orchestrator.draw(self._chance)
         brief = self._briefed(self._board, self._x, t)
-        return Orchestration(role=role, default=core_agent(role), over=declared(self._x, role), brief=brief)
+        return Orchestration(
+            role=role, default=core_agent(role), over=declared(self._x, role), brief=brief, threshold=t.orchestrator.threshold
+        )
 
     def stage(self, state: str) -> Orchestration | None:
         """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
@@ -235,7 +237,14 @@ class CycleRules:
         if s is None or s.master is None:
             return None
         brief, role = prompts.stage(self._board, self._x, state), s.master.draw(self._chance)
-        return Orchestration(role=role, default=core_agent(role), over=declared(self._x, role), brief=brief, after=s.master_after)
+        return Orchestration(
+            role=role,
+            default=core_agent(role),
+            over=declared(self._x, role),
+            brief=brief,
+            after=s.master_after,
+            threshold=s.master.threshold,
+        )
 
 
 @dataclass(frozen=True)

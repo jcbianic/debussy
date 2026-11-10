@@ -849,6 +849,8 @@ test("the sessions a card owns are in its rail", async () => {
   await page.waitForURL(/\/sessions\//);
   // A session of a card is drawn under it, under its board: Board › Carte › Session, and the card's crumb leads back to it.
   await crumbs().locator("[aria-current=page]", { hasText: "orch-1" }).waitFor();
+  // the page's own crumbs (Sessions › orch-1) stand until the card's trail is read, in the browser: wait for it, not for its name
+  await crumbs().locator("a", { hasText: "Le tableau des cartes" }).waitFor();
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+orch-1/);
   await crumbs().locator("a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/boards/self/cards/1");
@@ -1761,10 +1763,21 @@ test("an icon sent from the page and a definition changed are announced, and the
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
-test("the Organisation page, reached from the sidebar, lists the agents the core declares", async () => {
+test("the Organisation page, reached from the sidebar, draws the agents the core declares in its views, the one chosen kept", async () => {
   await page.goto(`${BASE}/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
+  // its departments first: the core's agents bear none, one column
+  assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
+  await page.keyboard.press("a");   // a command per view, kept in the URL
+  await page.waitForURL(/view=tree/);
+  await page.locator("[data-test=org-preview]").waitFor();
+  await page.keyboard.press("c");
+  await page.waitForURL(/view=constellation/);
+  assert.equal(await page.locator("[data-test=org-star]").count(), 6);
+  await page.keyboard.press("l");
+  await page.waitForURL(/view=list/);
+  await page.goto(`${BASE}/organisation`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
   assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master", "lane-orchestrator"]);
