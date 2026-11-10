@@ -3,6 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
+from conftest import touching
 from debussy import card as card_brick
 from debussy.board import BoardFiles, Boards, NewBoard
 from debussy.card import Cards, NewCard
@@ -129,6 +130,19 @@ def test_a_card_shows_the_sessions_it_owns_archived_ones_too(world):
 
 
 # ---- list
+
+
+def test_every_board_s_cards_are_counted_by_state_from_the_ledger_alone(world):
+    world.add_board("self", "draft", "shipped")
+    world.add_board("garden", "draft")
+    card(world, "Première", board="self")
+    world.cards.set_state(str(card(world, "Deuxième", board="self").id), "shipped")
+    card(world, "Troisième", board="garden")
+    world.cards.archive(str(card(world, "Archivée", board="garden").id))
+    card(world, "Sans board")
+    with touching() as touched:
+        counted = world.cards.counts()
+    assert counted.boards == {"self": {"draft": 1, "shipped": 1}, "garden": {"draft": 1}} and touched == []
 
 
 def test_the_list_is_newest_first_narrowed_and_paged(world):
