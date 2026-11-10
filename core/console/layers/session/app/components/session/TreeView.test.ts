@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { nextTick } from "vue";
+import { mount } from "../../../../../test/mount.ts";
+import TreeView from "./TreeView.vue";
+import type { Tree } from "../../utils/sessionTree.ts";
+
+const T = (sec: number) => `2026-11-08T10:00:${String(sec).padStart(2, "0")}Z`;
+const node = (id: string, o: object = {}) => ({ id, name: id, title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: T(0), ended_at: null, cost_usd: 0, runs: [], link: null, ...o });
+const FLAT = { root: "lead", focus: "lead", partial: false, counts: { sessions: 1, runs: 0, running: 0, cost_usd: 0 }, sessions: [node("lead")], messages: [], links: [] } as unknown as Tree;
+const FAMILY = {
+  ...FLAT, sessions: [node("lead"), node("ia", { owner: "lead", owner_name: "lead", depth: 1, link: 0 })],
+  messages: [{ id: 2, sender: "lead", sender_name: "lead", sender_run: 1, session: "ia", body: "partie A", at: T(2), delivered_at: T(2), run: 1, state: "delivered", link: 0 }],
+  links: [{ owner: "lead", owner_name: "lead", session: "ia", steps: [{ at: T(2), message: 2, run: null }], down: 1, up: 0, results: 0 }],
+} as unknown as Tree;
+
+test("alone in its tree, a session is drawn flat and the view says so", async () => {
+  const { find } = await mount(TreeView, { tree: FLAT, now: Date.parse(T(30)) });
+  assert.ok(find("[data-test=sequence]"));
+  assert.ok(find("[data-test=tree-empty]"));
+});
+
+test("a family is drawn, a click on a message opens its link word for word, and Escape closes the sheet", async () => {
+  const { find, findAll } = await mount(TreeView, { tree: FAMILY, now: Date.parse(T(30)) });
+  assert.equal(find("[data-test=tree-empty]"), null);
+  assert.equal(findAll("[data-test=column]").length, 3, "the Director's, the lead's and the sub-session's");
+  assert.match(find("[data-test=link-panel]")!.textContent!, /partie A/);
+  (find("[data-test=arrow]") as unknown as SVGElement).dispatchEvent(new Event("click", { bubbles: true }));
+  await nextTick();
+  assert.equal(find("[data-test=tree]")!.getAttribute("data-open"), "true");
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  await nextTick();
+  assert.equal(find("[data-test=tree]")!.getAttribute("data-open"), null);
+});

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A session's tree as a whole, drawn from what the gateway read (`tree`): the sequence of its messages and, beside it, the chosen link
-// word for word (a bottom sheet on a narrow screen). It holds what is chosen and measures its own width; it reads and acts on nothing.
+// word for word (a bottom sheet on a narrow screen, closed by × or Escape). It holds what is chosen and measures its own width; it reads
+// and acts on nothing. The session's page and the card's Échange tab both draw it.
 import type { Tree } from "../../utils/sessionTree";
 
 const props = defineProps<{ tree: Tree; now: number }>();
@@ -24,7 +25,12 @@ const item = ref<string | null>(null);
 const sheet = ref(false);
 const panel = computed(() => (pair.value === null ? null : pairView(props.tree, pairs.value, pair.value, props.now)));
 const select = (p: number, id: string) => { pair.value = p; item.value = id; sheet.value = true; };
+const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") sheet.value = false; };
+onMounted(() => window.addEventListener("keydown", onKey));
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 const step = (by: number) => { if (pairs.value.length) { pair.value = ((pair.value ?? 0) + by + pairs.value.length) % pairs.value.length; item.value = null; } };
+/** `pairs`: the links of the tree; `step`: the next or the previous one (the page's commands). */
+defineExpose({ pairs, step });
 </script>
 
 <template>
