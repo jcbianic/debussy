@@ -984,6 +984,7 @@ class Cards:
                 default=o.default,
                 over=o.over,
                 threshold=o.threshold,
+                relief=True,  # a Stage Master's post relieves it at its threshold (ADR 0042, D5): the board's pass does
             )
             try:
                 self._agents.tell(

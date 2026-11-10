@@ -51,10 +51,12 @@ class Renewal(BaseModel):
     """When a session gives way to a new one, as a brick above says it at each launch (ADR 0042, D5): a run about to start on a session
     whose context reached `at` (a share of its window, read at the end of its last run) starts instead on a new session of the same
     owner, role, name and options, told `instructions` first, then where its predecessor stopped, then what waited for it; the old one
-    is archived. Never during a run: a run going ends as it is, and the next one is the new session's."""
+    is archived. Never during a run: a run going ends as it is, and the next one is the new session's. With `hold`, past `at` what
+    waits is held instead, no run and no new session: the brick above relieves it (`Sessions.hand_over`)."""
 
     at: float = Field(gt=0, le=1)
     instructions: str = ""
+    hold: bool = False
 
 
 class Tell(BaseModel):
@@ -213,6 +215,11 @@ class SessionView(View):
     archived: bool = False
     archived_reason: str = ""
     context: ContextView | None = None  # how full its context was at the end of its last run that said so; None before
+
+    @property
+    def live(self) -> bool:
+        """A run of it is going."""
+        return self.status in d.LIVE
 
     @classmethod
     def of(cls, x: Listed) -> SessionView:
