@@ -193,6 +193,18 @@ def test_a_waiting_line_counts_next_to_the_decisions_since_the_earliest_of_them(
     assert ask.cards.get(c).activity.since == later.at
 
 
+def test_a_card_on_its_board_carries_the_waiting_lines_the_director_may_answer_and_no_other(ask):
+    c, advised = new(ask), new(ask, "advice")
+    q = put(ask, c).entry
+    put(ask, advised)  # only a session may answer this one
+    [line] = placed(ask, c).waiting
+    assert (line.id, line.kind, line.label, [k.id for k in line.answerable]) == (q.id, "question", "Question au Directeur", ["answer"])
+    assert placed(ask, advised, "advice").waiting == [] and placed(ask, advised, "advice").activity.word == "running"
+    assert ask.cards.get(advised).waiting  # its detail still says it waits, and for whom
+    put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
+    assert placed(ask, c).waiting == []
+
+
 def test_the_directors_queue_lists_a_card_that_awaits_only_a_waiting_line_and_not_one_a_session_answers(ask):
     c, quiet = new(ask), new(ask, "advice")
     q = put(ask, c).entry

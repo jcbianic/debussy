@@ -569,6 +569,7 @@ class Cards:
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
+                waiting=_for_the_director(asked[c.id]),
                 outcome=rules.cards.outcome(c.state),
             )
             for c in found
@@ -780,7 +781,7 @@ class Cards:
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
         ends = {s.id for s in rules.cards.states if s.end} if rules is not None else set()
         mine = [x for x in awaited if x.by == DIRECTOR_ONLY]
-        lines = [w.id for w in asked if w.answerable]  # the lines that wait for him
+        lines = [w.id for w in _for_the_director(asked)]
         waits = bool(mine or lines)
         entered = c.state_at or c.created_at
         deposits, _ = d.fold(journal)
@@ -932,6 +933,11 @@ def _checked_url(text: str) -> str:
     if not ok or len(url) > URL_MAX:
         raise invalid("URL", f"une adresse https d'au plus {URL_MAX} caractères, sans espace")
     return url
+
+
+def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
+    """The waiting lines the Director may answer: the ones that make a card await him, and that its tile on the board names."""
+    return [w for w in asked if w.answerable]
 
 
 def _party(text: str) -> Caller:

@@ -465,12 +465,15 @@ class CardListing(View):
 
 class PlacedCard(View):
     """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), the
-    decisions it awaits, and what it is doing now (what the Director sees on the board without opening the card)."""
+    decisions it awaits, the lines of its journal that wait for an answer the Director may write (`waiting`: those, and no other, that
+    make it `awaits`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
+    opening the card)."""
 
     card: CardView
     activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
+    waiting: list[WaitingView] = []
     outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
 
 
