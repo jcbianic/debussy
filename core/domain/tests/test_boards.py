@@ -1273,6 +1273,55 @@ def test_a_board_without_types_has_edges_and_no_paths(world):
     assert w.types == [] and [s.rank for s in w.states] == [0, 1]
 
 
+COLUMNS = (
+    '[[columns]]\nid = "open"\nlabel = "Ouverture"\nstates = ["todo"]\n'
+    '[[columns]]\nid = "work"\nlabel = "Travail"\nstates = ["doing", "review"]\n'
+    '[[columns]]\nid = "end"\nlabel = "Fin"\nstates = ["done", "dropped"]\n'
+)
+
+
+def test_a_workflow_gives_each_state_its_column_the_big_step_it_is_part_of(world):
+    w = world.boards.check(FLOW + COLUMNS).workflow
+    assert [(s.id, s.stage) for s in w.states] == [
+        ("todo", "open"),
+        ("doing", "work"),
+        ("review", "work"),
+        ("done", "end"),
+        ("dropped", "end"),
+    ]
+    assert [(g.id, g.label, g.states) for g in w.stages] == [
+        ("open", "Ouverture", ["todo"]),
+        ("work", "Travail", ["doing", "review"]),
+        ("end", "Fin", ["done", "dropped"]),
+    ]
+
+
+def test_the_edges_between_stages_are_one_per_pair_with_the_types_of_all_their_edges(world):
+    w = world.boards.check(FLOW + COLUMNS).workflow
+    assert sorted((e.source, e.target, sorted(e.types), e.back) for e in w.stage_edges) == [
+        ("open", "work", ["fix", "idea"], False),  # todo → doing
+        ("work", "end", ["fix", "idea"], False),  # doing → done (idea), review → done (fix); review → doing stays in its stage
+    ]
+
+
+def test_an_edge_that_goes_back_between_stages_is_a_back_edge(world):
+    text = (
+        '[board]\nname = "R"\n[[states]]\nid = "a"\n[[states]]\nid = "b"\nfrom = ["a", "c"]\n[[states]]\nid = "c"\nfrom = ["b"]\n'
+        '[[columns]]\nid = "one"\nstates = ["a", "b"]\n[[columns]]\nid = "two"\nstates = ["c"]\n'
+    )
+    assert sorted((e.source, e.target, e.back) for e in world.boards.check(text).workflow.stage_edges) == [
+        ("one", "two", False),
+        ("two", "one", True),
+    ]
+
+
+def test_a_board_without_columns_is_flat_a_stage_per_state_and_an_edge_per_from(world):
+    w = world.boards.check(FLOW).workflow
+    assert [(g.id, g.states) for g in w.stages] == [(s.id, [s.id]) for s in w.states]
+    assert [(s.id, s.stage) for s in w.states] == [(s.id, s.id) for s in w.states]
+    assert [(e.source, e.target, e.types, e.back) for e in w.stage_edges] == [(e.source, e.target, e.types, e.back) for e in w.edges]
+
+
 def test_the_lines_of_states_are_not_claimed_when_the_text_has_a_header_that_is_not_one(world):
     text = '[board]\nname = "I"\ndescription = """\n[[states]]\n"""\n[[states]]\nid = "a"\n'
     assert [s.line for s in world.boards.check(text).workflow.states] == [0]
