@@ -22,7 +22,8 @@ it, the instance's versions (`update`), its upkeep (`upkeep`: its session, its r
     set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
                         it (or `icon.<kind>` when none is declared) and named in `debussy.toml`, which a restart then applies
     start(text, caller) a new session of the instance, its first message the brief and the text
-    posts(agent)        the Instance Master's post when `agent` holds it, its weight and its share (ADR 0042): what its page shows
+    posts()             the Instance Master's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
+                        what the Organisation and an agent's page show
     shortcuts()         the console's shortcuts the instance chooses, as its file says them now (read at each ask: no restart)
     set_shortcuts(chosen)
                         the Director's shortcuts, written in `debussy.toml` (its `[shortcuts]` tables), as the file now says them
@@ -190,8 +191,8 @@ class Keeper:
     def verify(self) -> Told:
         return self._upkeep.verify()
 
-    def posts(self, agent: str) -> list[AgentPost]:
-        return self._upkeep.posts(agent)
+    def posts(self) -> list[AgentPost]:
+        return self._upkeep.posts()
 
     def shortcuts(self) -> Shortcuts:
         return chosen_shortcuts(self.definition)

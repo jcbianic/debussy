@@ -5,7 +5,7 @@ import { type OrganisationView, organisationView, organisationViewQuery } from "
 export function useOrganisationView() {
   const route = useRoute();
   const router = useRouter();
-  const kept = usePref<string>("debussy-organisation-view", "departments");
+  const kept = usePref<string>("debussy-organisation-view", "");   // none kept: `organisationView` says which
   const view = computed(() => organisationView(route.query, kept.value));
   const show = (v: OrganisationView) => {
     kept.value = v;
