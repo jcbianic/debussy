@@ -6,7 +6,7 @@
 import type { CardAwaited, CardChoice } from "../../utils/cards";
 
 withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { id: string; label: string }[] }>(),
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string }[] }>(),
   { types: () => [], steps: () => [] },
 );
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();

@@ -69,3 +69,10 @@ test("a type asked for is marked on its tab with how it is asked and whether it 
   assert.equal(find("[data-test=card-tab-framing] .card-tab__ask")!.getAttribute("data-missing"), null);
   assert.equal(find("[data-test=card-tab-questions] .card-tab__ask"), null);
 });
+
+test("the mark of a type asked for is read by a screen reader as it is by the title", async () => {
+  const { find } = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 1, demands: [asked("demo")] });
+  const mark = find("[data-test=card-tab-demo] .card-tab__ask")!;
+  assert.equal(mark.getAttribute("role"), "img");
+  assert.equal(mark.getAttribute("aria-label"), mark.getAttribute("title"));
+});

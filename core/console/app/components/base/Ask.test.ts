@@ -4,7 +4,7 @@ import { mount } from "../../../test/mount.ts";
 import Ask from "./Ask.vue";
 
 const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }];
-const steps = [{ id: "build", label: "Construction" }, { id: "validation", label: "À valider" }];
+const steps = [{ state: "build", label: "Construction" }, { state: "validation", label: "À valider" }];
 const pressed = (find: (s: string) => Element | null, type: string) =>
   [...find(`[data-test=ask-${type}]`)!.querySelectorAll("button")].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
 

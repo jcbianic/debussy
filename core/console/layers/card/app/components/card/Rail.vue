@@ -7,8 +7,8 @@ import type { CardDetail, CardWrite } from "../../utils/cards";
 import type { AskBody } from "../../../../../app/utils/ask";
 
 const props = withDefaults(
-  defineProps<{ detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string }>(),
-  { writing: false, wrote: "" },
+  defineProps<{ detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string; asking?: boolean; askFailure?: string }>(),
+  { writing: false, wrote: "", asking: false, askFailure: "" },
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const emit = defineEmits<{ state: [to: string]; type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody] }>();
@@ -19,7 +19,8 @@ const retype = ref("");
 const ask = ref(emptyAsk());
 const asked = computed(() => askBody(ask.value));
 const askable = computed(() => !!card.value.board && !card.value.archived_at && !!props.detail.type?.artifacts.length);
-function submitAsk() { if (asked.value) { emit("demand", asked.value); ask.value = emptyAsk(); } }
+function submitAsk() { if (asked.value) emit("demand", asked.value); }
+watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });   // done: empty again; refused: kept, to be corrected
 const card = computed(() => props.detail.card);
 const facts = computed(() => [
   { label: "Board", value: card.value.board },
@@ -66,8 +67,9 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       <li v-for="(d, i) in detail.demands" :key="i" :data-missing="d.missing || undefined">{{ cardDemandText(d) }}</li>
     </ul>
     <form v-if="askable" class="form-stack" @submit.prevent="submitAsk">
-      <BaseAsk v-model:form="ask" :types="detail.type!.artifacts" :steps="cardAskSteps(detail)" title="Demander des artefacts" />
-      <UButton type="submit" size="sm" color="neutral" variant="outline" label="Demander" :loading="busy" :disabled="!asked" data-test="card-demand-submit" />
+      <BaseAsk v-model:form="ask" :types="detail.type!.artifacts" :steps="detail.ask_steps" title="Demander des artefacts" />
+      <UButton type="submit" size="sm" color="neutral" variant="outline" label="Demander" :loading="asking" :disabled="!asked" data-test="card-demand-submit" />
+      <BaseNotice v-if="askFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-demand-failure">{{ askFailure }}</BaseNotice>
     </form>
   </BaseFold>
   <BaseFold v-if="detail.writable.length && !card.archived_at" title="Journal" icon="i-lucide-notebook-pen">

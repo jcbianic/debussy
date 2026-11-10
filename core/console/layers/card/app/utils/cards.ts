@@ -42,12 +42,7 @@ export function cardDemandMark(demands: readonly CardDemand[], type: string): st
 }
 /** A demand in a line: the type, how, whether deposited, the step, and that the board asks for it anyway. */
 export const cardDemandText = (d: CardDemand) =>
-  [d.type_label, d.required ? "obligatoire" : "facultatif", d.deposited ? "déposé" : "manquant", `pour ${d.state_label}`, ...(d.always ? ["le board l'exige déjà"] : [])].join(" · ");
-/** The steps a demand may aim at: the path of the card's type but the state it is at (its board refuses one that is not ahead). */
-export function cardAskSteps(d: CardDetail): { id: string; label: string }[] {
-  const label = (id: string) => d.course.find((s) => s.state === id)?.label ?? id;
-  return (d.type?.states ?? []).filter((s) => s !== d.card.state).map((id) => ({ id, label: label(id) }));
-}
+  [d.type_label, d.required ? "obligatoire" : "facultatif", d.deposited ? "déposé" : "manquant", `pour ${d.state_label}`, ...(d.always ? ["dépôt après la demande exigé aussi par le board"] : [])].join(" · ");
 /** The list of every card, whatever its board: a tab of the Observabilité page. */
 export const CARDS_LIST = "/observability/cards";
 

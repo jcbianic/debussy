@@ -8,7 +8,9 @@ import type { BoardCardType, NewBoardCard } from "../../utils/boards";
 const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: BoardCardType[]; born?: string; trigger?: string }>(), { types: () => [], born: "", trigger: "Nouvelle carte" });
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<NewBoardCard>("form", { required: true });
-function set(field: "title" | "brief" | "type", v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
+function set(field: "title" | "brief" | "type", v: string | number) {
+  form.value = { ...form.value, [field]: String(v), ...(field === "type" ? { ask: emptyAsk() } : {}) };   // another type may not declare what was asked
+}
 const asked = computed(() => (props.types.find((t) => t.id === form.value.type) ?? props.types[0])?.artifacts ?? []);   // the types the card's type declares
 const where = computed(() => (props.born ? `dans l'état « ${props.born} »` : "dans l'état de naissance du board"));
 defineEmits<{ submit: [] }>();

@@ -66,3 +66,14 @@ test("a board whose card type declares no artifact offers no demand", async () =
   const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", ask: ASK } });
   assert.equal(find("[data-test=ask]"), null);
 });
+
+test("what was asked is forgotten when the card's type changes: the other type may not declare it", async () => {
+  const forms: unknown[] = [];
+  const types = [{ id: "idea", label: "Idée", artifacts: [{ id: "proto", label: "Le prototype" }] }, { id: "fix", label: "Correction", artifacts: [{ id: "patch", label: "Le correctif" }] }]
+    .map((x) => ({ ...x, decisions: [], journal: [], orchestrator: null }));
+  const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", ask: { to: "", picks: { proto: "required" } } }, types, "onUpdate:form": (f: unknown) => forms.push(f) });
+  const select = find("[data-test=board-new-card-type]") as HTMLSelectElement;
+  select.value = "fix";
+  select.dispatchEvent(new Event("change"));
+  assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "fix", ask: ASK });
+});

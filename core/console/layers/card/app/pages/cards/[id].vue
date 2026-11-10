@@ -39,7 +39,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     />
     <template #rail>
       <CardRail
-        v-model:line="line" :detail="data" :busy="busy" :failure="failure || asking.failure.value"
+        v-model:line="line" :detail="data" :busy="busy" :failure="failure" :asking="asking.busy.value" :ask-failure="asking.failure.value"
         :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand"
       />
     </template>
