@@ -1,19 +1,19 @@
 """rules: what `Boards.rules` returns, a board's rules on its active definition read once, judging in the views that cross the brick's
 interface: `Rules.cards` judges a card on its facts (`model.Facts`) by the cycle of its cards (`model.Cycle`: its states, its end states
-among them, its card types), `Rules.columns` groups their states for the console, and `Rules.activity` says how the board weighs its
-cards' activity (the board's, not a cycle's: ADR 0024, D14). A card asks for them once, then judges as often as it needs on what was
+among them, its card types), `Rules.columns` groups their states for the console, and `CycleRules.doing` weighs a card's activity by
+the board's `[activity]` (the board's, not the cycle's: ADR 0024, D14). A card asks for them once, then judges as often as it needs on what was
 read. The rules themselves are `model`'s; this module builds the brick's views, which name its store's entry and Session's view, so it
 stays outside the pure rules' import contract."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 
 from debussy.agent import Role, parse_role
 from debussy.board import model as d
 from debussy.board.views import (
-    ActivityView,
     Allowed,
     ArtifactTypeView,
     CardTypeView,
@@ -105,6 +105,33 @@ class CycleRules:
         """The kinds of line, besides the core's, that a card's journal is read for to know what waits (`model.Cycle.weighed`)."""
         return self._cycle.weighed
 
+    def doing(
+        self,
+        facts: d.Facts,
+        awaited: Sequence[DecisionView],
+        asked: Sequence[WaitingView],
+        works: d.Works,
+        *,
+        at: Mapping[int, str],
+        entered: str,
+        now: str,
+    ) -> d.Doing:
+        """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
+        `done` at an end state of this cycle; the Director's wait is made of the decisions only he takes among those it `awaited` and
+        the lines it `asked` that he may answer (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
+        its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
+        is the board's (`[activity]`), not the cycle's (ADR 0024, D14)."""
+        return self._x.activity.doing(
+            end=bool(self._cycle.outcome(facts.state)),
+            works=works,
+            on=[x.on for x in awaited if x.by == d.DIRECTOR_ONLY],
+            lines=[w.id for w in asked if w.answerable],
+            deposits=facts.deposits,
+            at=at,
+            entered=entered,
+            now=now,
+        )
+
     def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
         """The kinds of line an author of this kind may write to the card's journal on its own: not those that answer another, which
         name the line they answer (`waiting` says which lines, and with what the Director may answer them)."""
@@ -166,13 +193,18 @@ class CycleRules:
 
 @dataclass(frozen=True)
 class Rules:
-    """A board's rules, its active definition read once (`Boards.rules`): `cards` judges a card on its facts; `columns` groups its
-    cards' states for the console; `activity`, how the board weighs its cards' activity (ADR 0023), is the board's, not a cycle's."""
+    """A board's rules, its active definition read once (`Boards.rules`): `cards` judges a card on its facts, and weighs its activity
+    by the board's `[activity]` (`cards.doing`); `columns` groups its cards' states for the console."""
 
     columns: list[ColumnView]
     cards: CycleRules
-    activity: ActivityView
 
     @classmethod
     def of(cls, board: str, x: d.Definition) -> Rules:
-        return cls(columns=[ColumnView.of(c) for c in x.columns], cards=CycleRules(board, x, x.cards), activity=ActivityView.of(x.activity))
+        return cls(columns=[ColumnView.of(c) for c in x.columns], cards=CycleRules(board, x, x.cards))
+
+    @classmethod
+    def none(cls) -> Rules:
+        """The rules of a card on no board: no state, so no end state, and the default weighing of activity (`awaits` first, never
+        late). A board that does not read has none: asking its rules is refused."""
+        return cls.of("", d.Definition("", d.Cycle("", (), ""), ()))

@@ -301,15 +301,13 @@ def test_a_board_says_which_states_show_their_cards_folded_by_default(world):
     assert [(s.state, s.fold) for c in on.columns for s in c.states] == [("a", False), ("z", True)]
 
 
-def test_a_boards_rules_carry_its_end_states_and_how_it_weighs_its_cards_activity(world):
+def test_a_boards_rules_carry_its_end_states(world):
+    # How the board weighs its cards' activity (`[activity]`) is judged by `rules.cards.doing`: `test_board_activity.py`.
     world.define(
         "fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\n[activity]\nfirst = "failed"\nlate = 30\n'
     )
     rules = world.boards.rules("fin")
     assert [(s.id, s.end) for s in rules.cards.states] == [("a", ""), ("z", "success")]  # the card cycle's
-    assert (rules.activity.first, rules.activity.late) == ("failed", 30)  # the board's, for each of its cycles
-    world.define("b", TWO)
-    assert (world.boards.rules("b").activity.first, world.boards.rules("b").activity.late) == ("awaits", 0)
 
 
 def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):

@@ -36,14 +36,14 @@ another brick, an extension):
     SCHEMA_V1…SCHEMA_V7                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
-folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables), media.py (its artifacts' files),
-service.py (`Cards`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables),
+service.py (`Cards`; its artifacts' files are kept by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
 from debussy.agent import Agents
 from debussy.board import Boards
-from debussy.card.model import ACTIVITIES, ENTRY_KINDS, commands_on_board
+from debussy.card.model import ENTRY_KINDS, commands_on_board
 from debussy.card.service import Cards
 from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
 from debussy.card.views import (
@@ -100,7 +100,6 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents,
 
 
 __all__ = [
-    "ACTIVITIES",
     "ENTRY_KINDS",
     "SCHEMA_V1",
     "SCHEMA_V2",

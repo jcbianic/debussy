@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.board import (
+    ActivityWord,
     CardTypeView,
     DecisionView,
     IssueGroupView,
@@ -20,7 +21,7 @@ from debussy.board import (
     WaitingView,
 )
 from debussy.card import timeline as tl
-from debussy.card.model import Activity, CardEntry, issue_url
+from debussy.card.model import CardEntry, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -394,7 +395,7 @@ class CardActivity(View):
     follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
     types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
 
-    word: Activity
+    word: ActivityWord
     since: str = ""
     late: bool = False
     orchestrator: str = ""
