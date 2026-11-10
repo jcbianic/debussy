@@ -347,12 +347,12 @@ class Boards:
             b = self._need(key)
             where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
             direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
-            groups = self._store.groups(b.id)
+            groups, capacity = self._store.groups(b.id), self._store.capacity(b.id)
             journal = self._store.journal(b.id)
         owned = self._agents.owned(f"board:{b.id}")
         names = self._actors(journal)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups),
+            board=self._view(b, self._names(b), groups, capacity),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=owned.current(name=f"master-{b.id}"),
@@ -401,9 +401,10 @@ class Boards:
                 if (board := a.owner.removeprefix("board:")) not in known
             ]
             groups = {b.id: self._store.groups(b.id) for b in found}
+            capacities = {b.id: self._store.capacity(b.id) for b in found}
         names = self._names(*found)
         return BoardListing(
-            boards=[self._view(b, names, groups[b.id]) for b in found],
+            boards=[self._view(b, names, groups[b.id], capacities[b.id]) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
@@ -469,11 +470,11 @@ class Boards:
             raise not_found("UNKNOWN", f"pas de board {key!r}")
         return b
 
-    def _view(self, b: BoardEntry, names: Mapping[str, str], groups: Sequence[d.IssueGroup] = ()) -> BoardView:
+    def _view(self, b: BoardEntry, names: Mapping[str, str], groups: Sequence[d.IssueGroup] = (), capacity: int = 0) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
-        `groups`: its issue groups, which the ledger keeps)."""
+        `groups` and `capacity`: what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
+        reads no ledger)."""
         problem = _problem(b.definition)
-        capacity = self._store.capacity(b.id)
         if problem:
             return BoardView.unreadable(b, problem, names, capacity)
         return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity)
