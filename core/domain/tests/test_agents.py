@@ -517,6 +517,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "disallowed_tools": None,
         "model": "opus",
         "effort": None,
+        "function": None,
         "persona": {"name": "Ravel", "face": None, "personality": None},
     }
 
