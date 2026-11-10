@@ -22,7 +22,7 @@ POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of 
 POST   /boards/{id}/journal          {text}  a note in its journal, signed by the Director (201)
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
-PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?}  one of its issue groups set (kept by the ledger)
+PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?}  one of its issue groups set (kept by the ledger)
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 
 A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422

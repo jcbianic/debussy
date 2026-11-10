@@ -351,7 +351,7 @@ class Boards:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
         and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
         del caller  # the machine's setting, not the instance's history: nothing keeps who set it
-        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone)
+        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone, req.status)
         with self._lock, self._store.transaction():
             id = self._need(key).id
             self._store.set_group(id, g)
@@ -520,7 +520,11 @@ class Boards:
             )
         found = self._github(repository, g)
         return IssueListing(
-            board=b.id, group=IssueGroupView.of(g), repository=repository, issues=[IssueView.of(repository, i) for i in found]
+            board=b.id,
+            group=IssueGroupView.of(g),
+            repository=repository,
+            statuses=d.statuses(found),
+            issues=[IssueView.of(repository, i) for i in found],
         )
 
     @staticmethod

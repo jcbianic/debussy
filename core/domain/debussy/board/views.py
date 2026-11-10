@@ -33,13 +33,15 @@ class NewBoard(BaseModel):
 
 class GroupIssues(BaseModel):
     """An issue group of a board, set: its id (a word), its label (default: the id), and its filters: the issues' state (open, closed,
-    all), whom they are assigned to (a GitHub login, @me by default; empty: anyone), their milestone (its title; empty: any)."""
+    all), whom they are assigned to (a GitHub login, @me by default; empty: anyone), their milestone (its title; empty: any), the status their project gives them
+    (empty: none; what the arming dialog first shows, the Director may choose another there)."""
 
     id: str = Field(min_length=1)
     label: str = ""
     state: str = "open"
     assignee: str = "@me"
     milestone: str = ""
+    status: str = ""
 
 
 CAPACITY_MAX = d.CAPACITY_MAX
@@ -290,11 +292,14 @@ class IssueGroupView(View):
     state: str = "open"
     assignee: str = ""
     milestone: str = ""
+    status: str = ""
     criteria: str = ""
 
     @classmethod
     def of(cls, g: d.IssueGroup) -> IssueGroupView:
-        return cls(id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, criteria=d.criteria(g))
+        return cls(
+            id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, status=g.status, criteria=d.criteria(g)
+        )
 
 
 class IssueGroups(View):
@@ -302,6 +307,13 @@ class IssueGroups(View):
 
     board: str
     groups: list[IssueGroupView]
+
+
+class IssueProjectView(View):
+    """An issue's place on a GitHub Project: its title, and the issue's status there (empty: none)."""
+
+    project: str = ""
+    status: str = ""
 
 
 class IssueView(View):
@@ -318,6 +330,7 @@ class IssueView(View):
     milestone: str = ""
     labels: list[str] = []
     updated_at: str = ""
+    projects: list[IssueProjectView] = []
 
     @classmethod
     def of(cls, repository: str, i: d.Issue) -> IssueView:
@@ -332,6 +345,7 @@ class IssueView(View):
             milestone=i.milestone,
             labels=list(i.labels),
             updated_at=i.updated_at,
+            projects=[IssueProjectView(project=p.project, status=p.status) for p in i.projects],
         )
 
 
@@ -341,6 +355,7 @@ class IssueListing(View):
     board: str
     group: IssueGroupView
     repository: str
+    statuses: list[str]  # the statuses the issues read have on their projects, each once: what the dialog may filter on
     issues: list[IssueView]
 
 

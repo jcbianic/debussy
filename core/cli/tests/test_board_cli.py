@@ -229,8 +229,8 @@ def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, c
     world.add_board("p", "todo")
     r = cli("board", "group", "--id", "p", "--group", "backlog", "--label", "À cadrer", "--milestone", "v5")
     assert r.exit_code == 0 and r.output.strip() == "backlog « À cadrer »: ouvertes · assignées à vous (@me) · milestone « v5 »"
-    out = cli("board", "group", "--id", "p", "--group", "bugs", "--state", "all", "--assignee", "").output
-    assert out.splitlines()[-1] == "bugs « bugs »: ouvertes ou fermées"
+    out = cli("board", "group", "--id", "p", "--group", "bugs", "--state", "all", "--assignee", "", "--status", "Todo").output
+    assert out.splitlines()[-1] == "bugs « bugs »: ouvertes ou fermées · statut « Todo »"
     assert "issue group backlog « À cadrer »: ouvertes" in cli("board", "show", "--id", "p").output
     assert cli("board", "group", "--id", "p", "--group", "x", "--state", "opened").exit_code == 2
     assert cli("board", "ungroup", "--id", "p", "--group", "backlog").output.strip().startswith("bugs")

@@ -561,6 +561,7 @@ class Cards:
             board=listing.board,
             group=listing.group,
             repository=listing.repository,
+            statuses=listing.statuses,
             issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in listing.issues],
         )
 
