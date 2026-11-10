@@ -137,6 +137,7 @@ def test_the_course_is_each_state_of_the_board_with_the_cards_visits(auto, tmp_p
     decide(auto, "validation", "fix", "La colonne déborde.")
     auto.cards.set_state("1", "build", ORCHESTRATOR)
     c = auto.cards.get("1")
+    assert c.board_name == "Auto"  # its board's name, for the header's crumbs
     assert [(s.state, s.label, s.status, len(s.visits)) for s in c.course] == [
         ("framing", "Cadrage", "visited", 1),
         ("build", "Construction", "current", 2),

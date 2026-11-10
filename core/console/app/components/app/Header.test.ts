@@ -17,3 +17,9 @@ test("without a shortcut, the button is there all the same", async () => {
   assert.equal(find("[data-test=palette-open] kbd"), null);
   assert.ok(find("[data-test=palette-open]"));
 });
+
+test("a crumb that leads somewhere says its whole label when the header cuts it, and the last one is the current page", async () => {
+  const { find, findAll } = await mount(Header, props({ crumbs: [{ label: "Auto-amélioration", to: "/boards/self" }, { label: "Un titre très long de carte", to: "/boards/self/cards/3" }, { label: "Diff" }] }));
+  assert.deepEqual(findAll("nav.crumbs a").map((a) => a.getAttribute("title")), ["Auto-amélioration", "Un titre très long de carte"]);
+  assert.equal(find("nav.crumbs [aria-current=page]")?.textContent, "Diff");
+});

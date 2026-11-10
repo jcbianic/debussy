@@ -28,7 +28,7 @@ function choose(decision: string, option: string) {
         <small v-if="x.by">· du Directeur</small>
       </p>
       <div class="card-decision__act">
-        <UTextarea v-model="notes[x.id]" class="field-wide" :rows="1" placeholder="Une note, pour l'orchestrateur" :data-test="`card-note-${x.id}`" />
+        <UTextarea v-model="notes[x.id]" class="field-wide" :rows="3" autoresize :maxrows="8" placeholder="Une note, pour l'orchestrateur" :data-test="`card-note-${x.id}`" />
         <div class="card-options">
           <UButton
             v-for="o in x.options" :key="o.id" size="sm" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"

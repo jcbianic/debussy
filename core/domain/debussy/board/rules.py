@@ -73,6 +73,11 @@ class CycleRules:
         self._board, self._x, self._cycle, self._briefed = board, x, cycle, briefed
 
     @property
+    def board_name(self) -> str:
+        """The name of the board these rules are read from."""
+        return self._x.name
+
+    @property
     def start(self) -> str:
         """The state a card is born in."""
         return self._cycle.start

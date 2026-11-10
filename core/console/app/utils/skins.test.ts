@@ -60,10 +60,16 @@ test("every skin is imported by the theme and declares the default skin's tokens
   }
 });
 
+test("every skin's docked colour is opaque, in both modes: what is docked at a page's foot hides what scrolls under it", () => {
+  for (const { id } of SKINS) {
+    for (const [mode, tokens] of Object.entries(skinModes(id).both)) assert.equal(rgba(tokens["--sk-docked"] ?? "")[3], 1, `${id} (${mode}): --sk-docked has no alpha`);
+  }
+});
+
 /** What the console draws on what: its text, and its marks (a role's colour, what is drawn on a tint, a border). */
 const TEXT = [
   ...["ink", "ink2", "ink3"].flatMap((ink) => ["ground", "surface", "raised"].map((on) => [ink, on])),
-  ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
+  ["ink", "docked"], ["ink2", "docked"], ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
   ["rail-ink", "rail-bg"], ["rail-ink2", "rail-bg"], ["rail-warn", "rail-bg"],
 ];
 const MARKS = [
