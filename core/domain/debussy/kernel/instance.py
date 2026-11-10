@@ -10,9 +10,9 @@ owns it, and its definition is a versioned file of its repository, not a table o
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
 
     [priority]                  # optional: who is served first when sessions wait for a place (ADR 0038); each list, the most urgent first
-    roles  = ["instance-master", "board-master", "card-orchestrator"]
-    boards = ["self", "libon"]
-    states = ["landing", "build"]
+    functions = ["instance-master", "board-master", "orchestrator"]   # the function of the agent a session plays (ADR 0042, D4)
+    boards    = ["self", "libon"]
+    states    = ["landing", "build"]
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
@@ -42,18 +42,19 @@ PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 
 class Priority(View):
-    """Who is served first when sessions wait for a place: the roles, then the boards, then the states a session works at, each list
-    the most urgent first. What a list does not name comes after what it names; an empty list orders nothing (ADR 0038)."""
+    """Who is served first when sessions wait for a place: the function of the agent a session plays, then the board, then the state
+    it works at, each list the most urgent first. What a list does not name comes after what it names (an agent without a function
+    too); an empty list orders nothing (ADR 0038). The words of a function are the bricks', which the kernel does not know."""
 
-    roles: tuple[str, ...] = ()
+    functions: tuple[str, ...] = ()
     boards: tuple[str, ...] = ()
     states: tuple[str, ...] = ()
 
-    def rank(self, role: str, board: str, state: str) -> tuple[int, int, int]:
-        """Where a session stands: its role, its board, its state, each as its place in its list (the lowest first)."""
+    def rank(self, function: str, board: str, state: str) -> tuple[int, int, int]:
+        """Where a session stands: its function, its board, its state, each as its place in its list (the lowest first)."""
         return tuple(  # type: ignore[return-value]
             (order.index(word) if word in order else len(order)) if order else 0
-            for order, word in ((self.roles, role), (self.boards, board), (self.states, state))
+            for order, word in ((self.functions, function), (self.boards, board), (self.states, state))
         )
 
 
@@ -116,8 +117,10 @@ def read(folder: Path) -> Instance:
 def _priority(table: object, bad: Callable[[str], DomainError]) -> Priority:
     if not isinstance(table, dict):
         raise bad("priority : une table est attendue, [priority]")
+    if "roles" in table:  # ADR 0038 as first written: by role, an agent's id since ADR 0042
+        raise bad('[priority] roles ne se lit plus : la priorité se dit par fonction, [priority] functions = ["board-master", …]')
     if unknown := sorted(set(table) - set(Priority.model_fields)):
-        raise bad(f"priority : clé inconnue {unknown[0]!r}, roles, boards ou states sont attendues")
+        raise bad(f"priority : clé inconnue {unknown[0]!r}, functions, boards ou states sont attendues")
     for name, words in table.items():
         if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words) or len(set(words)) != len(words):
             raise bad(f"priority.{name} : une liste de mots, sans doublon, du plus urgent au moins urgent")

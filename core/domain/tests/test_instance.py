@@ -257,15 +257,21 @@ def test_any_debussy_reads_the_checkout_from_the_ledger_s_file_without_migrating
 
 def test_the_priority_is_optional_and_orders_nothing_by_default(tmp_path):
     p = read(define(tmp_path)).priority
-    assert (p.roles, p.boards, p.states) == ((), (), ()) and p.rank("any", "any", "any") == (0, 0, 0)
+    assert (p.functions, p.boards, p.states) == ((), (), ()) and p.rank("any", "any", "any") == (0, 0, 0)
 
 
-def test_the_priority_ranks_by_role_then_board_then_state_what_it_does_not_name_comes_last(tmp_path):
-    text = TOML + '[priority]\nroles = ["board-master", "card-orchestrator"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
+def test_the_priority_ranks_by_function_then_board_then_state_what_it_does_not_name_comes_last(tmp_path):
+    text = TOML + '[priority]\nfunctions = ["board-master", "orchestrator"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
     p = read(define(tmp_path, text)).priority
     assert p.rank("board-master", "b", "") == (0, 1, 1)
-    assert p.rank("card-orchestrator", "a", "landing") == (1, 0, 0)
-    assert p.rank("unknown", "c", "build") == (2, 2, 1)
+    assert p.rank("orchestrator", "a", "landing") == (1, 0, 0)
+    assert p.rank("", "c", "build") == (2, 2, 1)  # an agent without a function comes after those the list names
+
+
+def test_the_priority_by_role_no_longer_reads_and_says_where_to_write(tmp_path):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + '[priority]\nroles = ["board-master"]\n'))
+    assert e.value.code == "BAD_INSTANCE" and "[priority] roles ne se lit plus" in e.value.why and "functions" in e.value.why
 
 
 @pytest.mark.parametrize(
@@ -273,8 +279,8 @@ def test_the_priority_ranks_by_role_then_board_then_state_what_it_does_not_name_
     [
         "priority = 3",
         "[priority]\nteams = []",
-        "[priority]\nroles = 'board-master'",
-        "[priority]\nroles = [1]",
+        "[priority]\nfunctions = 'board-master'",
+        "[priority]\nfunctions = [1]",
         "[priority]\nboards = ['a', 'a']",
     ],
 )
