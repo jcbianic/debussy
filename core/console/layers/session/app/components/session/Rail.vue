@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A session's rail, at the very top of the page: the acts (stop the run, archive), then sections that fold (and « Tout replier » folds them at
 // once): the environment (repository, branch, worktree, model: the one Claude Code served as soon as it announced it, otherwise the alias asked
-// for), the context (how full it is), the metrics, the permissions, the skills, the result, the changes (as a diff), the connectors. A section
+// for), the context (how full it is: the trace's once read, before it the one the session kept at its last run's end), the metrics, the permissions, the skills, the result, the changes (as a diff), the connectors. A section
 // the gateway has nothing to say about is not there; what the runs did comes from the trace (`trace`, null until it is read).
 import type { Chat } from "../../utils/chat";
 import type { Detail, Trace } from "../../utils/sessions";
@@ -13,7 +13,8 @@ const open = reactive<Record<(typeof SECTIONS)[number], boolean>>({ env: true, c
 const setAll = (v: boolean) => { for (const k of SECTIONS) open[k] = v; };
 
 const session = computed(() => props.detail.session);
-const served = computed(() => props.trace?.context?.model ?? "");
+const context = computed(() => props.trace?.context ?? session.value.context ?? null);
+const served = computed(() => context.value?.model ?? "");
 const environment = computed(() => {
   const w = props.trace?.workspace;
   return [
@@ -46,7 +47,7 @@ const totals = computed(() => changeTotals(changes.value));
     <span class="rail-tools__fold"><button type="button" @click="setAll(false)">Tout replier</button><button type="button" @click="setAll(true)">Tout déplier</button></span>
   </div>
   <BaseFold v-model:open="open.env" title="Environnement" icon="i-lucide-folder-git-2"><BaseFacts :facts="environment" data-test="env" /></BaseFold>
-  <BaseFold v-if="trace?.context" v-model:open="open.context" title="Contexte" icon="i-lucide-brain"><SessionContext :context="trace.context" /></BaseFold>
+  <BaseFold v-if="context" v-model:open="open.context" title="Contexte" icon="i-lucide-brain"><SessionContext :context="context" /></BaseFold>
   <BaseFold v-model:open="open.metrics" title="Métriques" icon="i-lucide-chart-column"><BaseTiles :tiles="metrics" data-test="metrics" /></BaseFold>
   <BaseFold v-if="trace?.access" v-model:open="open.access" title="Permissions" icon="i-lucide-shield"><SessionAccess :access="trace.access" /></BaseFold>
   <BaseFold v-if="skills.length" v-model:open="open.skills" title="Skills" icon="i-lucide-sparkles" :count="skills.length"><SessionSkills :skills="skills" /></BaseFold>

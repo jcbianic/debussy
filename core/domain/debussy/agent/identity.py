@@ -11,21 +11,24 @@ field, a field written replacing the one below whole. Every key is known; anothe
     disallowed_tools = ["WebFetch"]          # the tools it never has
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
+    function = "<word>"                      # optional: the post it may hold, one of the words the bricks above give (ADR 0042, D4)
 
     [persona]                                # optional: who the agent presents itself as
     name = "Ravel"
     face = "imagery/ravel.png"               # an image of the instance's repository, by a relative path
     personality = "…"
 
-    parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
+    parse(id, table, where, functions)    the agent a table declares, its function one of `functions`; INVALID with where it is wrong
+    an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.over(other)          this agent completed by `other`
-    agent.args()               its launch arguments for Claude Code"""
+    agent.args()               its launch arguments for Claude Code
+    agent.kept()               the agent whole, as an assignment keeps the one it was born of"""
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
-from dataclasses import dataclass, fields, replace
+from collections.abc import Callable, Collection
+from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
 from debussy.agent.model import checked_role
@@ -36,6 +39,7 @@ FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 NAME_MAX = 60
+FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
 
 
 @dataclass(frozen=True)
@@ -58,6 +62,7 @@ class Agent:
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
     effort: str | None = None
+    function: str | None = None  # the post it may hold (ADR 0042, D4): a word of the bricks above, never Claude Code's
     persona: Persona = Persona()
 
     def over(self, other: Agent | None) -> Agent:
@@ -73,6 +78,11 @@ class Agent:
         p = self.persona
         lines = [*([f"Tu t'appelles {p.name}."] if p.name else []), *([p.personality.strip()] if p.personality else [])]
         return "\n\n".join(x for x in ("\n".join(lines), (self.instructions or "").strip()) if x)
+
+    def kept(self) -> str:
+        """The agent whole, as JSON: what an assignment keeps of the agent it was born of, to read its version again (`model.fingerprint`)
+        and what it was."""
+        return json.dumps(asdict(self), ensure_ascii=False)
 
     def args(self) -> list[str]:
         """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
@@ -98,8 +108,13 @@ class Agent:
         return args
 
 
-def parse(id: str, table: Any, where: str) -> Agent:
-    """The agent `table` declares under the id `id`; INVALID (`BAD_AGENT`) saying `where` it is wrong."""
+def an_image(face: str) -> bool:
+    return face.lower().endswith(FACES)
+
+
+def parse(id: str, table: Any, where: str, functions: Collection[str] = ()) -> Agent:
+    """The agent `table` declares under the id `id`, its function one of `functions` (the bricks above give their words: this brick
+    knows none); INVALID (`BAD_AGENT`) saying `where` it is wrong."""
 
     def bad(at: str, why: str) -> DomainError:
         return invalid("BAD_AGENT", f"{where}{at} : {why}")
@@ -110,7 +125,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         raise bad("", f"l'id d'un agent est un mot en minuscules (lead), pas {id!r}") from None
     if not isinstance(table, dict):
         raise bad("", "une table est attendue")
-    known = {"instructions", "model", "effort", "persona", *LISTS}
+    known = {"instructions", "model", "effort", "function", "persona", *LISTS}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
 
@@ -127,6 +142,9 @@ def parse(id: str, table: Any, where: str) -> Agent:
     effort = table.get("effort")
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
+    function = table.get("function")
+    if function is not None and function not in functions:
+        raise bad(".function", f"une fonction parmi {', '.join(functions)}, pas {function!r}")
     return Agent(
         id=id,
         instructions=text("instructions", table["instructions"], line=False) if "instructions" in table else None,
@@ -135,6 +153,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         disallowed_tools=strings("disallowed_tools", table["disallowed_tools"]) if "disallowed_tools" in table else None,
         model=text("model", table["model"], line=True) if "model" in table else None,
         effort=effort,
+        function=function,
         persona=_persona(table.get("persona", {}), bad),
     )
 

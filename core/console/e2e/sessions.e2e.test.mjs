@@ -1764,6 +1764,17 @@ test("the Organisation page, reached from the sidebar, lists the agents the core
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
   assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master", "lane-orchestrator"]);
   assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
+  // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
+  await page.click("[data-test=agent-row] a:has-text('board-master')");
+  await page.waitForURL(/\/organisation\/board-master$/);
+  await page.locator("[data-test=agent-tab]").waitFor();
+  assert.match(await page.locator("[data-test=agent-permissions]").innerText(), /le core/);
+  await page.keyboard.press("i");
+  await page.waitForURL(/view=instructions/);
+  await page.locator("[data-test=agent-instructions]").waitFor();
+  await page.keyboard.press("v");
+  await page.waitForURL(/view=versions/);
+  assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {

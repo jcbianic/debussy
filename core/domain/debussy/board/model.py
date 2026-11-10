@@ -7,8 +7,9 @@ GitHub, and the checks of what a request names (`checked_id`, `checked_state`…
 
 from __future__ import annotations
 
+import random
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
@@ -34,12 +35,15 @@ AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in t
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 LANE_ORCHESTRATOR_ROLE = "lane-orchestrator"  # the session a lane owns (ADR 0024, D4)
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-CORE_AGENTS = (
-    MASTER_ROLE,
-    AUTHOR_ROLE,
-    ORCHESTRATOR_ROLE,
-    LANE_ORCHESTRATOR_ROLE,
-)  # the agents the core declares for a board's assignments
+BOARD_MASTER, LANE_MASTER, STAGE_MASTER, ORCHESTRATOR = "board-master", "lane-master", "stage-master", "orchestrator"
+FUNCTIONS = (BOARD_MASTER, LANE_MASTER, STAGE_MASTER, ORCHESTRATOR)  # the posts a board gives, an agent's function among them (ADR 0042)
+CORE_AGENTS = {
+    MASTER_ROLE: BOARD_MASTER,
+    AUTHOR_ROLE: "",  # no post: the board's author is born to write its file
+    ORCHESTRATOR_ROLE: ORCHESTRATOR,
+    LANE_ORCHESTRATOR_ROLE: LANE_MASTER,  # a lane's orchestrator is its Lane Master (ADR 0042)
+}  # the agents the core declares for a board's assignments, with their functions
+WEIGHT_MAX = 99  # the most an agent may weigh at a post
 NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans [agents.<id>] ou dans agents/<id>.toml de l\'instance'
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
@@ -171,6 +175,37 @@ def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[st
 # ------------------------------------------------------------------------------------------------------------------ the board
 
 
+type Draw = Callable[[Sequence[str], Sequence[int]], str]  # an agent drawn among ids, each with its weight
+
+
+def weighted(ids: Sequence[str], weights: Sequence[int]) -> str:
+    """An agent drawn at weighted random: the chance a post draws with, unless a test fixes it."""
+    return random.choices(ids, weights)[0]
+
+
+@dataclass(frozen=True)
+class Post:
+    """A post the board gives (ADR 0042, D3): its function, and the agents who hold it, each with its weight. Each assignment it gives
+    draws its agent at weighted random; an agent alone takes them all."""
+
+    function: str
+    agents: tuple[tuple[str, int], ...]
+
+    def draw(self, chance: Draw) -> str:
+        """The agent an assignment of this post is given, drawn by `chance` among its agents by their weights."""
+        if len(self.agents) == 1:
+            return self.agents[0][0]
+        return chance([a for a, _ in self.agents], [w for _, w in self.agents])
+
+    def shares(self) -> dict[str, int]:
+        """Each agent's share of the post's assignments, in percent (rounded: they may not add up to 100)."""
+        total = sum(w for _, w in self.agents)
+        return {a: round(100 * w / total) for a, w in self.agents}
+
+
+MASTER_POST = Post(BOARD_MASTER, ((MASTER_ROLE, 1),))  # a board's Board Master when its file names none: the core's agent
+
+
 @dataclass(frozen=True)
 class State:
     id: str
@@ -179,7 +214,7 @@ class State:
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
     end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
     fold: bool = False  # the console shows its cards folded to a line by default
-    master: str = ""  # the role of its stage master, the agent told each card that enters it (ADR 0040); "": none
+    master: Post | None = None  # its Stage Master's post, the agents told each card that enters it (ADR 0040, 0042); None: none
     master_after: int = (
         0  # minutes a card must have stayed in the state before its stage master is told (ADR 0040, D3 amended); 0: on entry
     )
@@ -198,6 +233,7 @@ class ArtifactType:
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
     form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, or captures (a proof plan, then screenshots)
+    optional: bool = False  # a card may never carry it: its page shows it from the first deposit, and no entry or decision may ask for it
 
 
 @dataclass(frozen=True)
@@ -239,7 +275,7 @@ class CardType:
     artifacts: tuple[ArtifactType, ...] = ()
     decisions: tuple[Decision, ...] = ()
     journal: tuple[JournalKind, ...] = ()
-    orchestrator: str | None = None  # the role of its cards' orchestrator; None: its cards are given none
+    orchestrator: Post | None = None  # the post of its cards' orchestrators (a lane type's: its Lane Master's); None: none
     states: tuple[str, ...] = ()  # its path; empty: every state (a card off its type, moved by the board alone)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (state, from) its own; the others keep the board's, kept to its path
     branch: str = ""  # a lane type's: the prefix of its lanes' branch (`<branch>/<id>`); empty for a card type
