@@ -1717,7 +1717,7 @@ test("the floating button puts a card on a board from a page that is none, and s
   await page.keyboard.press("c");   // the command opens the form from the keyboard
   await page.locator("[data-test=board-new-card-title]").waitFor();
   await page.keyboard.press("Escape");
-||||||| 5fa83bd5
+});
 
 test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", async () => {
   const tops = [];
