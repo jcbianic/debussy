@@ -14,7 +14,8 @@
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   note(key, text, caller)   a line of its journal in the words of who writes it (its master, the Director)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
-  set_capacity(key, req, caller)  how many of its cards may work at once, kept by the ledger (0: no limit); capacity(key) reads it
+  set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
+                            limit); capacity(key) and state_capacity(key) read them
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
@@ -262,14 +263,26 @@ class Boards:
         Director changes it often, from the board."""
         del caller  # a setting of this machine, not of the instance's history: nothing keeps who set it
         with self._lock, self._store.transaction():
-            id = self._need(key).id
-            self._store.set_capacity(id, req.value)
-        return CapacityView(board=id, capacity=req.value)
+            b = self._need(key)
+            if req.state:
+                known = [] if _problem(b.definition) else [s.id for s in _parsed(b.definition).cards.states]
+                if req.state not in known:
+                    raise invalid("STATE", f"le board « {b.id} » n'a pas d'état {req.state!r} : {', '.join(known) or 'aucun'}")
+                self._store.set_state_capacity(b.id, req.state, req.value)
+            else:
+                self._store.set_capacity(b.id, req.value)
+        return CapacityView(board=b.id, capacity=req.value, state=req.state)
 
     def capacity(self, key: str) -> int:
         """How many of the board's cards may work at once; 0: no limit. What the Card brick holds its cards to."""
         with self._lock:
             return self._store.capacity(self._need(key).id)
+
+    def state_capacity(self, key: str) -> dict[str, int]:
+        """How many of the board's cards may be at each of its states at once, for the states with a limit. What the Card brick holds
+        its cards to."""
+        with self._lock:
+            return self._store.state_capacity(self._need(key).id)
 
     def group(self, key: str, req: GroupIssues, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
@@ -473,10 +486,10 @@ class Boards:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
         `groups`: its issue groups, which the ledger keeps)."""
         problem = _problem(b.definition)
-        capacity = self._store.capacity(b.id)
+        capacity, by_state = self._store.capacity(b.id), self._store.state_capacity(b.id)
         if problem:
-            return BoardView.unreadable(b, problem, names, capacity)
-        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity)
+            return BoardView.unreadable(b, problem, names, capacity, by_state)
+        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state)
 
     def _adopt(self, b: BoardEntry, x: d.Definition, text: str, caller: Caller) -> None:
         """The board's new active definition, in the caller's transaction, and its line in the journal."""

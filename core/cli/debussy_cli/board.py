@@ -66,7 +66,7 @@ from debussy.board import (
     SetCapacity,
     StateView,
 )
-from debussy.card import TurnsView
+from debussy.card import StateLineView, TurnsView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
@@ -305,14 +305,27 @@ def designate(
 def capacity(
     id: Id = "",
     value: Annotated[int | None, typer.Option(help="How many cards may work at once, 0 for no limit (without: only say it).")] = None,
+    state: Annotated[
+        str, typer.Option(help="A state of the board: its capacity is how many cards may be at it at once, the others queue.")
+    ] = "",
     as_json: Json = False,
 ) -> None:
-    """Set a board's capacity, or say it with the cards at work and those that wait their turn."""
+    """Set a board's capacity, or say it with the cards at work and those that wait their turn; with `--state`, that state's."""
     debussy = wiring.debussy()
     key = _needed(id)
     if value is not None:
-        debussy.boards.set_capacity(key, SetCapacity(value=value), caller_of(debussy))
-    output(debussy.cards.on_board(key).turns, as_json, lambda t: turns_text(key, t))
+        debussy.boards.set_capacity(key, SetCapacity(value=value, state=state), caller_of(debussy))
+    on = debussy.cards.on_board(key)
+    if state:
+        output(on.state_lines.get(state, StateLineView()), as_json, lambda x: state_line_text(key, state, x))
+    else:
+        output(on.turns, as_json, lambda t: turns_text(key, t))
+
+
+def state_line_text(id: str, state: str, x: StateLineView) -> str:
+    limit = f"{x.capacity} card(s) at it at once" if x.capacity else "no limit"
+    line = f" in line: {', '.join(map(str, x.queue))}" if x.queue else " none in line"
+    return f"capacity {id} {state}: {limit}; placed: {', '.join(map(str, x.placed)) or 'none'};{line}"
 
 
 def turns_text(id: str, t: TurnsView) -> str:

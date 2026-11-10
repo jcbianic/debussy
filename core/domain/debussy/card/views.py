@@ -529,6 +529,16 @@ class CardsOnBoard(View):
     strays: list[PlacedCard] = []
     total: int = 0
     turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
+    state_lines: dict[str, StateLineView] = {}  # its states' capacities held against the cards at them, for the states with a limit
+
+
+class StateLineView(View):
+    """A board's capacity for one of its states held against the cards at it (what its page shows): the capacity, the cards that have
+    a place (by number) and those in line (by number, the next to be placed first)."""
+
+    capacity: int = 0
+    placed: list[int] = []
+    queue: list[int] = []
 
 
 class TimeSplit(View):
