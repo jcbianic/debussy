@@ -26,3 +26,13 @@ test("each assignment shows its role, whom it works for, its current session lea
   assert.match(keeper!.textContent!, /keeper[\s\S]*instance-master[\s\S]*instance:demo[\s\S]*aucune encore[\s\S]*\$0\.00/);
   assert.equal(keeper!.querySelector("a"), null);
 });
+
+test("on an agent's page, each assignment shows the version it was born of in place of its role, and an archived one says so", async () => {
+  const assignments = [{ ...assignment({}), version: 2 }, { ...assignment({ id: 2, key: "assignment:2", name: "lead-6", archived: true }), version: 1 }];
+  const { findAll } = await mount(Table, { assignments, version: true });
+  assert.deepEqual(findAll("th").map((th) => th.textContent), ["Affectation", "Version", "Pour", "Session courante", "Coût"]);
+  const [now, then] = findAll("[data-test=assignment-row]");
+  assert.match(now!.textContent!, /lead-7[\s\S]*v2[\s\S]*ticket:7/);
+  assert.doesNotMatch(now!.textContent!, /archivée/);
+  assert.match(then!.textContent!, /lead-6[\s\S]*archivée[\s\S]*v1/);
+});
