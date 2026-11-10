@@ -225,6 +225,11 @@ class AssignmentStore:
         )
         return replace(p, id=cur.lastrowid)
 
+    def decide(self, id: int, decision: str, at: str) -> bool:
+        """The Director's decision written on a proposal not decided yet; False when it already was."""
+        cur = self._db.execute("UPDATE agent_proposals SET decision = ?, decided_at = ? WHERE id = ? AND decision = ''", (decision, at, id))
+        return cur.rowcount == 1
+
     def proposals(self, agent: str) -> list[ProposalEntry]:
         """What the learnings of `agent` proposed, newest first."""
         rows = self._db.execute("SELECT * FROM agent_proposals WHERE agent = ? ORDER BY id DESC", (agent,))

@@ -18,3 +18,18 @@ test("each proposal says by which learning, what it changes of the agent's versi
   assert.equal(first!.querySelectorAll("[data-kind]").length, 4);
   assert.match(second!.textContent!, /Même version[\s\S]*refusée[\s\S]*une fonction parmi/);
 });
+
+test("one that waits is accepted or refused, one that no longer reads is not accepted, one decided is neither; an accepted one says to commit it", async () => {
+  const { findAll, find, emitted } = await mount(Proposals, {
+    error: "agents/lead.toml a changé depuis la proposition",
+    proposals: [proposal({ id: 3 }), proposal({ id: 2, error: "ne se lit plus" }), proposal({ id: 1, decision: "accepted" })],
+  });
+  const [waits, broken, accepted] = findAll("[data-test=agent-proposal]");
+  (waits!.querySelector("[data-test=agent-proposal-accept]") as HTMLButtonElement).click();
+  (waits!.querySelector("[data-test=agent-proposal-refuse]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide, [[3, true], [3, false]]);
+  assert.equal((broken!.querySelector("[data-test=agent-proposal-accept]") as HTMLButtonElement).disabled, true);
+  assert.equal(accepted!.querySelector("[data-test=agent-proposal-accept]"), null);
+  assert.match(accepted!.querySelector("[data-test=agent-proposal-written]")!.textContent!, /committez-le/);
+  assert.match(find("[data-test=agent-decision-error]")!.textContent!, /a changé depuis la proposition/);
+});
