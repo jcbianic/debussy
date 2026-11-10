@@ -239,10 +239,12 @@ class SessionStore:
         return _load(SessionEntry, row) if row else None
 
     def held(self, owner: Owner, role: str) -> SessionEntry | None:
-        """The session `owner` holds in `role`: the one not archived first (the newest started), else the newest archived."""
+        """The session `owner` holds in `role`: the one not archived first (the newest started), else the newest archived. Among
+        those started in the same second, the last saved, as `listed` orders them: a brick above that picks among what it listed
+        (`agent.model.held`) picks the same one."""
         row = self._db.execute(
             "SELECT * FROM sessions WHERE owner_kind=? AND owner_ref=? AND role=?"
-            " ORDER BY archived_at IS NOT NULL, started_at DESC, id DESC LIMIT 1",
+            " ORDER BY archived_at IS NOT NULL, started_at DESC, rowid DESC LIMIT 1",
             (owner.kind, owner.ref, role),
         ).fetchone()
         return _load(SessionEntry, row) if row else None
