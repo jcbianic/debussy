@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, start, stop } from "../../../../test/composable.ts";
+import { gateway, mountComposable, settle, start, stop } from "../../../../test/composable.ts";
 import { useBoard } from "./useBoard.ts";
 
 beforeEach(start);
@@ -55,5 +55,19 @@ test("a state is paused or resumed by its name and the lines of the board read a
   gateway.on("PUT /api/boards/b1/pause", () => { throw gateway.failure(422, "état inconnu"); });
   await result.setStatePause("nulle", true);
   assert.match(result.capacitating.failure.value, /état inconnu/);
+  await unmount();
+});
+
+test("a text searched reads the board's cards again with it, and an empty one asks for no filter", async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", cards(0));
+  const search = ref("");
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1"), search));
+  assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query ?? {}, {});
+  gateway.on("GET /api/cards/board/b1", { ...cards(0), total: 1 });
+  search.value = "tableau";
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query, { query: "tableau" });
+  assert.equal(result.count.value, 1);
   await unmount();
 });

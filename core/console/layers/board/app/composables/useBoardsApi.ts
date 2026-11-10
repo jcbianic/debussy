@@ -38,8 +38,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
     gateway<Schemas["CapacityView"]>(`${at(id)}/capacity`, { method: "PUT", body: state ? { value, state } : { value } }),
   /** A state paused, or resumed: no card is placed at it that was not there when it was paused (ADR 0037); this machine's, kept by the ledger. */
   pause: (id: string, state: string, paused: boolean) => gateway<Schemas["PauseView"]>(`${at(id)}/pause`, { method: "PUT", body: { state, paused } }),
-  /** The board's cards in its columns, each with the states it may go to. */
-  cards: (id: string) => gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
+  /** The board's cards in its columns, each with the states it may go to; with `query`, those whose title, brief or number match it. */
+  cards: (id: string, query = "") => gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`, { query: query.trim() ? { query: query.trim() } : {} }),
   /** Every board's cards not archived, counted by state: one light read of the ledger for the sidebar's bars. */
   counts: () => gateway<Schemas["CardCounts"]>("/api/cards/counts"),
   /** A card put on the board: it is born in its first state. */

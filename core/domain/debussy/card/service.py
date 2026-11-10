@@ -542,17 +542,17 @@ class Cards:
             issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in listing.issues],
         )
 
-    def on_board(self, board: str) -> CardsOnBoard:
+    def on_board(self, board: str, query: str = "") -> CardsOnBoard:
         """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's master puts back. Its board's rules are asked once (`Boards.rules`), from
-        the ledger alone: the console polls it."""
+        the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them)."""
         rules = self._boards.rules(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity = self._boards.capacity(board)
         with self._lock:
-            found = self._store.listed(board=board, limit=500)
-            total = self._store.counted(board=board)
+            found = self._store.listed(board=board, query=query, limit=500)
+            total = self._store.counted(board=board, query=query)
             weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
             said = self._store.progress(c.id for c in found)
             names = self._names(c.requester for c in found)

@@ -104,8 +104,13 @@ def _where(board: str, state: str, query: str, archived: bool | None, outside: S
         terms.append(f"state NOT IN ({', '.join('?' * len(outside))})")
         args += outside
     if query:
-        terms.append("(" + " OR ".join(f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED) + ")")
+        matches = [f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED]
         args += [query] * len(_SEARCHED)
+        number = query.removeprefix("#")
+        if number.isascii() and number.isdigit():  # a card is also found by its number, `31` or `#31`
+            matches.append("id=?")
+            args.append(int(number))
+        terms.append("(" + " OR ".join(matches) + ")")
     return (" WHERE " + " AND ".join(terms)) if terms else "", args
 
 

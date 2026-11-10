@@ -232,6 +232,15 @@ export function boardTab(query: RouteQuery): BoardTab {
 /** What goes into the URL: nothing for its cards, so that a board has a plain address. */
 export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "journal" ? { view: "journal" } : {});
 
+/** The text searched among the board's cards, as the URL asks for it (`?q=`); none when it is absent. */
+export function boardSearch(query: RouteQuery): string {
+  const v = Array.isArray(query.q) ? query.q[0] : query.q;
+  return v ?? "";
+}
+
+/** What goes into the URL for a search: nothing when it is empty. */
+export const boardSearchQuery = (text: string): Record<string, string> => (text.trim() ? { q: text } : {});
+
 /** What a click on the master's pill does, in words, for its tooltip. */
 export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>
   master ? `Parler au master du board ${b.name} (${master.name})` : `Démarrer le master du board ${b.name}`;

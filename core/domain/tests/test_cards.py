@@ -161,6 +161,23 @@ def test_the_list_is_newest_first_narrowed_and_paged(world):
     assert kind_of(lambda: world.cards.list(limit=-1)) == (Kind.INVALID, "PAGE")
 
 
+def test_a_board_search_keeps_the_cards_whose_title_brief_or_number_match(world):
+    world.add_board("self", "draft")
+    first = card(world, "Première", board="self")
+    card(world, "Deuxième", board="self", brief="un tableau")
+
+    def titles(**kw: str) -> list[str]:
+        on = world.cards.on_board("self", **kw)
+        return sorted(c.card.title for col in on.columns for s in col.states for c in s.cards)
+
+    assert titles() == ["Deuxième", "Première"]
+    assert titles(query="TABLEAU") == ["Deuxième"]  # the brief, whatever the case
+    assert titles(query="prem") == ["Première"]
+    assert titles(query=f"#{first.id}") == ["Première"] and titles(query=str(first.id)) == ["Première"]  # its number
+    assert world.cards.on_board("self", query="tableau").total == 1
+    assert titles(query="rien") == [] and world.cards.on_board("self", query="rien").total == 0
+
+
 # ---- set_state
 
 
