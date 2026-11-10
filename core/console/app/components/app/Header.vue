@@ -13,7 +13,7 @@ defineEmits<{ open: []; aside: []; palette: [] }>();
       <template v-for="(c, i) in crumbs" :key="i">
         <UIcon v-if="i" name="i-lucide-chevron-right" class="icon-s crumbs__sep" />
         <span v-if="i === crumbs.length - 1 || !c.to" :aria-current="i === crumbs.length - 1 ? 'page' : undefined" class="crumbs__cur">{{ c.label }}</span>
-        <NuxtLink v-else :to="c.to">{{ c.label }}</NuxtLink>
+        <NuxtLink v-else :to="c.to" :title="c.label">{{ c.label }}</NuxtLink>
       </template>
     </nav>
     <div class="topbar__tools">
