@@ -44,7 +44,9 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    DepartmentView,
     Owned,
+    Placed,
 )
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
@@ -90,7 +92,14 @@ class Assignments:
         with self._lock:
             held = self._store.listed(archived=None)
         known = self._organisation({x.entry.role for x in held})
-        return AgentListing(agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared])
+        return AgentListing(
+            agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
+            tree=[Placed(id=id, depth=n) for id, n in d.tree(known.places)],
+            departments=[
+                DepartmentView(department=name, agents=[Placed(id=id, depth=n) for id, n in placed])
+                for name, placed in d.departments(known.places, known.department)
+            ],
+        )
 
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with its assignments (archived ones too), each with the version of the agent it was born of
@@ -267,13 +276,14 @@ class _Organisation:
     def __init__(self, declared: dict[str, tuple[Agent | None, Agent | None, str]]):
         self.declared = declared
         agents = {id: (core or Agent(id)).over(mine) for id, (core, mine, _) in declared.items()}
-        self._places = d.line({id: a.reports_to or "" for id, a in agents.items()})
+        self.places = d.line({id: a.reports_to or "" for id, a in agents.items()})
+        self.department = {id: a.department or "" for id, a in agents.items()}
         self._names = {id: a.persona.name or id for id, a in agents.items()}
 
     def view(self, id: str, held: Sequence[Listed]) -> AgentView:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost, and its place in the line."""
         core, mine, error = self.declared[id]
-        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self._places[id], self._names)
+        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self._names)
 
 
 def _own(a: Listed) -> str:

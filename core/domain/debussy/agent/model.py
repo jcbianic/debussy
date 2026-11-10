@@ -194,3 +194,35 @@ def line(chiefs: Mapping[str, str]) -> dict[str, Place]:
         )
         for id in chiefs
     }
+
+
+def _forest(ids: Sequence[str], chief: Mapping[str, str]) -> list[tuple[str, int]]:
+    """`ids` as a forest, each under its `chief` when it is one of them: depth first, heads and siblings by id, each with its depth."""
+    under: dict[str, list[str]] = {}
+    for id in sorted(ids):
+        under.setdefault(chief.get(id, "") if chief.get(id, "") in ids else "", []).append(id)
+    found: list[tuple[str, int]] = []
+
+    def walk(id: str, depth: int) -> None:
+        found.append((id, depth))
+        for x in under.get(id, []):
+            walk(x, depth + 1)
+
+    for head in under.get("", []):
+        walk(head, 0)
+    return found
+
+
+def tree(places: Mapping[str, Place]) -> list[tuple[str, int]]:
+    """The line of the agents as a tree (`line`'s places): each agent under its chief, heads and siblings by id, with its depth."""
+    return _forest(list(places), {id: p.reports_to for id, p in places.items()})
+
+
+def departments(places: Mapping[str, Place], department: Mapping[str, str]) -> list[tuple[str, list[tuple[str, int]]]]:
+    """The agents by department (the label each bears, `department`), by name, those without one last; each department a tree of its
+    own line: an agent whose chief is in another department heads it."""
+    groups: dict[str, list[str]] = {}
+    for id in places:
+        groups.setdefault(department.get(id, ""), []).append(id)
+    chiefs = {id: p.reports_to for id, p in places.items()}
+    return [(name, _forest(groups[name], chiefs)) for name in sorted(groups, key=lambda n: (n == "", n))]
