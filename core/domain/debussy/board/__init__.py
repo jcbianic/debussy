@@ -1,6 +1,6 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
-kinds, an orchestrator), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
+kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `model`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for its **clone**, a git clone of its repository on
@@ -39,6 +39,9 @@ another brick, an extension):
     rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # the kinds it may write on its own; its orchestrator, briefed
     rules.cards.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`, ADR 0024 D13)
     rules.cards.waiting(facts); rules.cards.weighed    # the lines of its journal that wait for an answer; the kinds read to know it
+    rules.lanes                                  # (`CycleRules`, the same verbs) the cycle of its lanes, judging a lane on its facts, which gain the
+                                                 # states of its cards and of the lanes that land in it (`Facts.cards`, `.lanes`); `rules.lanes.type()`
+                                                 # is refused when the board declares no lane type (ADR 0024, D3)
     boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
