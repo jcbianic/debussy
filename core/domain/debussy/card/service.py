@@ -786,17 +786,23 @@ class Cards:
         deposits, _ = d.fold(journal)
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         awaiting = d.awaiting_since([x.on for x in mine], deposits, {e.id: e.at for e in journal if e.id is not None}, entered, lines)
+        waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
         word = d.activity(
             end=c.state in ends,
             awaits=waits,
             failed_first=rules is not None and rules.activity.first == FAILED,
             orchestrated=type is not None and type.orchestrator is not None,
-            orchestrator=orchestrator.status if orchestrator is not None else "",
+            orchestrator="held" if waiting else orchestrator.status if orchestrator is not None else "",  # a message waits for a place
             active=active,
             turn=turn,
         )
         rested = (orchestrator.ended_at or orchestrator.started_at) if orchestrator is not None else ""
-        since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": orchestrator.started_at if orchestrator else ""}
+        since = {
+            "awaits": awaiting,
+            "failed": rested,
+            "idle": rested,
+            "queued": (orchestrator.ended_at or orchestrator.started_at) if orchestrator else "",
+        }
         threshold = rules.activity.late if rules is not None else 0
         return CardActivity(
             word=word,
