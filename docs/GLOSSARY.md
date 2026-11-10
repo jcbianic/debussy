@@ -213,6 +213,11 @@ _Avoid_: Freeze, maintenance mode
 The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
 _Avoid_: Pool, saturation, slots
 
+**Priority**:
+The order in which sessions that wait for a place are served, as the instance declares it (`[priority]` of its `debussy.toml`): by
+role, then by board, then by state, then by age (ADR 0039). It chooses who takes the next free place; it interrupts no run.
+_Avoid_: Rank (what a brick above computes from it), preemption
+
 ### Agents
 
 **Agent**:
@@ -492,6 +497,8 @@ _Avoid_: Stage, lane, swimlane
 **Master**:
 The agent a board owns (`board:<id>`) to watch over it as a whole, of the role the board's file names (the core's:
 `board-master`), started by the first message told to it; what it sees or decides, it notes in the board's journal. French: *master du board*.
+It may hold several **conversations**, each an agent of the board (`master-<id>`, `master-<id>.2`…): a message goes to the one it names,
+to a new one, or by default to the newest not archived; archiving a conversation is archiving its session (ADR 0039). French: *conversation du master*.
 _Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
 
 ### Lanes
