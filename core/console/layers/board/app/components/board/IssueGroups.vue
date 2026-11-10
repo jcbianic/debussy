@@ -8,7 +8,7 @@ defineProps<{ groups: BoardIssueGroup[]; repository: string; busy: boolean; fail
 const form = defineModel<BoardGroupForm>("form", { required: true });
 defineEmits<{ set: []; remove: [id: string] }>();
 const columns: TableColumn[] = [
-  { id: "label", label: "Groupe" }, { id: "state", label: "Statuts" }, { id: "assignee", label: "Assigné" }, { id: "milestone", label: "Milestone" },
+  { id: "label", label: "Groupe" }, { id: "state", label: "Statuts" }, { id: "assignee", label: "Assigné" }, { id: "milestone", label: "Milestone" }, { id: "status", label: "Statut du projet" },
   { id: "actions", label: "", align: "end" },
 ];
 function set(field: keyof BoardGroupForm, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
@@ -25,6 +25,7 @@ function set(field: keyof BoardGroupForm, v: string | number) { form.value = { .
       <template #cell-state="{ row }">{{ boardIssueStateText(row.state) }}</template>
       <template #cell-assignee="{ row }">{{ row.assignee || "n'importe qui" }}</template>
       <template #cell-milestone="{ row }">{{ row.milestone || "n'importe lequel" }}</template>
+      <template #cell-status="{ row }">{{ row.status || "n'importe lequel" }}</template>
       <template #cell-actions="{ row }">
         <span class="board-groups__actions">
           <button type="button" data-test="board-group-edit" @click="form = boardGroupForm(row)">Modifier</button>
@@ -41,6 +42,7 @@ function set(field: keyof BoardGroupForm, v: string | number) { form.value = { .
       </select>
       <UInput :model-value="form.assignee" size="sm" placeholder="n'importe qui" aria-label="Assigné" data-test="board-group-assignee" @update:model-value="(v) => set('assignee', v)" />
       <UInput :model-value="form.milestone" size="sm" placeholder="n'importe lequel" aria-label="Milestone" data-test="board-group-milestone" @update:model-value="(v) => set('milestone', v)" />
+      <UInput :model-value="form.status" size="sm" placeholder="statut : Todo, In progress…" aria-label="Statut sur le projet" data-test="board-group-status" @update:model-value="(v) => set('status', v)" />
       <UButton type="submit" size="sm" label="Poser" :loading="busy" :disabled="!form.id.trim()" data-test="board-group-set" />
     </form>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-group-error">{{ failure }}</BaseNotice>

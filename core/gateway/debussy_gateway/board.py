@@ -13,12 +13,16 @@ PUT    /boards/{id}/definition       {text}  the definition replaced, checked wh
 POST   /boards/{id}/master           {text, conversation?, new?}  a message to its master, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
 PUT    /boards/{id}/pause           {state, paused}  a state paused or resumed (ADR 0037; an unknown or end state 422), the ledger's
+GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
+                                     quota is read, so the console reads it apart from the board's cards
+POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
+PUT    /boards/{id}/routines/{routine}       {on}  the routine switched on or off on this machine (the ledger's); 404 ROUTINE
 PUT    /boards/{id}/capacity        {value}  how many of its cards may work at once (0: no limit; 0 to 99, else 422), the ledger's
 POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
 POST   /boards/{id}/journal          {text}  a note in its journal, signed by the Director (201)
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
-PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?}  one of its issue groups set (kept by the ledger)
+PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?}  one of its issue groups set (kept by the ledger)
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 
 A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422
@@ -49,6 +53,7 @@ from debussy.board import (
     SetPause,
 )
 from debussy.build import Debussy
+from debussy.card import CardView, Routines, RoutineState
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 
@@ -60,6 +65,10 @@ class Text(BaseModel):
 class Say(Text):
     conversation: str = ""
     new: bool = False
+
+
+class Switch(BaseModel):
+    on: bool
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -88,6 +97,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Say) -> Told:
         return bricks().boards.tell(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
+
+    @r.get("/{id}/routines", response_model=Routines)
+    def board_routines(id: str) -> Routines:
+        return bricks().cards.routines(id)
+
+    @r.post("/{id}/routines/{routine}/run", response_model=CardView, status_code=201)
+    def run_routine(id: str, routine: str) -> CardView:
+        return bricks().cards.run_routine(id, routine, DIRECTOR)
+
+    @r.put("/{id}/routines/{routine}", response_model=RoutineState)
+    def switch_routine(id: str, routine: str, body: Switch) -> RoutineState:
+        return bricks().cards.switch(id, routine, body.on, DIRECTOR)
 
     @r.put("/{id}/capacity", response_model=CapacityView)
     def set_capacity(id: str, body: SetCapacity) -> CapacityView:

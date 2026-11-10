@@ -314,6 +314,20 @@ class Boards:
         with self._lock:
             return self._store.state_capacity(self._need(key).id)
 
+    def routined(self) -> builtins.list[str]:
+        """The boards whose active definition declares routines (ADR 0041), by id, from the ledger alone; one that no longer reads is
+        left out. Whose pass the Card brick asks for."""
+        with self._lock:
+            found = self._store.listed()
+        boards: builtins.list[str] = []
+        for b in found:
+            try:
+                if _read(b).routines:
+                    boards.append(b.id)
+            except DomainError:
+                continue
+        return boards
+
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
         """A state paused or resumed (ADR 0037): while it is paused, no card is placed at it that was not there when it was paused.
         Kept by the ledger, the machine's, like the capacities; pausing a paused state keeps its first time."""
@@ -337,7 +351,7 @@ class Boards:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
         and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
         del caller  # the machine's setting, not the instance's history: nothing keeps who set it
-        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone)
+        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone, req.status)
         with self._lock, self._store.transaction():
             id = self._need(key).id
             self._store.set_group(id, g)
@@ -506,7 +520,11 @@ class Boards:
             )
         found = self._github(repository, g)
         return IssueListing(
-            board=b.id, group=IssueGroupView.of(g), repository=repository, issues=[IssueView.of(repository, i) for i in found]
+            board=b.id,
+            group=IssueGroupView.of(g),
+            repository=repository,
+            statuses=d.statuses(found),
+            issues=[IssueView.of(repository, i) for i in found],
         )
 
     @staticmethod

@@ -33,16 +33,18 @@ class NewBoard(BaseModel):
 
 class GroupIssues(BaseModel):
     """An issue group of a board, set: its id (a word), its label (default: the id), and its filters: the issues' state (open, closed,
-    all), whom they are assigned to (a GitHub login, @me by default; empty: anyone), their milestone (its title; empty: any)."""
+    all), whom they are assigned to (a GitHub login, @me by default; empty: anyone), their milestone (its title; empty: any), the status their project gives them
+    (empty: none; what the arming dialog first shows, the Director may choose another there)."""
 
     id: str = Field(min_length=1)
     label: str = ""
     state: str = "open"
     assignee: str = "@me"
     milestone: str = ""
+    status: str = ""
 
 
-CAPACITY_MAX = 99
+CAPACITY_MAX = d.CAPACITY_MAX
 
 
 class SetCapacity(BaseModel):
@@ -189,6 +191,25 @@ class ActivityView(View):
         return cls(first=a.first, late=a.late)
 
 
+class RoutineView(View):
+    """A routine the board declares (ADR 0041): a card it opens by itself, `every` minutes apart, of `type` (empty: the board's first),
+    with its `title` and `brief`, when the account's `quota` is at worst that level and at least `places` places are left (empty, 0:
+    no condition)."""
+
+    id: str
+    label: str
+    every: int
+    title: str
+    type: str = ""
+    brief: str = ""
+    quota: str = ""
+    places: int = 0
+
+    @classmethod
+    def of(cls, r: d.Routine) -> RoutineView:
+        return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
+
+
 class MasterView(View):
     role: str  # the role it names (ADR 0032)
 
@@ -271,11 +292,14 @@ class IssueGroupView(View):
     state: str = "open"
     assignee: str = ""
     milestone: str = ""
+    status: str = ""
     criteria: str = ""
 
     @classmethod
     def of(cls, g: d.IssueGroup) -> IssueGroupView:
-        return cls(id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, criteria=d.criteria(g))
+        return cls(
+            id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, status=g.status, criteria=d.criteria(g)
+        )
 
 
 class IssueGroups(View):
@@ -283,6 +307,13 @@ class IssueGroups(View):
 
     board: str
     groups: list[IssueGroupView]
+
+
+class IssueProjectView(View):
+    """An issue's place on a GitHub Project: its title, and the issue's status there (empty: none)."""
+
+    project: str = ""
+    status: str = ""
 
 
 class IssueView(View):
@@ -299,6 +330,7 @@ class IssueView(View):
     milestone: str = ""
     labels: list[str] = []
     updated_at: str = ""
+    projects: list[IssueProjectView] = []
 
     @classmethod
     def of(cls, repository: str, i: d.Issue) -> IssueView:
@@ -313,6 +345,7 @@ class IssueView(View):
             milestone=i.milestone,
             labels=list(i.labels),
             updated_at=i.updated_at,
+            projects=[IssueProjectView(project=p.project, status=p.status) for p in i.projects],
         )
 
 
@@ -322,6 +355,7 @@ class IssueListing(View):
     board: str
     group: IssueGroupView
     repository: str
+    statuses: list[str]  # the statuses the issues read have on their projects, each once: what the dialog may filter on
     issues: list[IssueView]
 
 
@@ -365,6 +399,7 @@ class BoardView(View):
     issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
     master: MasterView = MasterView(role=d.MASTER_ROLE)
     activity: ActivityView = ActivityView()
+    routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
@@ -432,6 +467,7 @@ class BoardView(View):
             state_pause=dict(state_pause or {}),
             master=MasterView(role=x.master),
             activity=ActivityView.of(x.activity),
+            routines=[RoutineView.of(r) for r in x.routines],
             repository=x.repository or product,
             product=not x.repository and bool(product),
             icon=x.icon,

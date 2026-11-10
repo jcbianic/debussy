@@ -31,7 +31,7 @@ from debussy.board import (
     wire,
 )
 from debussy.board.github import Gh
-from debussy.board.model import INSTRUCTIONS, ORCHESTRATION, starter
+from debussy.board.model import INSTRUCTIONS, ORCHESTRATION, IssueProject, starter
 from debussy.board.rules import core_role
 from debussy.board.store import BoardStore
 from debussy.card import commands_on_board
@@ -946,6 +946,8 @@ def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filter
         ("closed", "closed", "", ""),
     ]
     assert world.define("c", TWO).issues == []
+    kept = world.boards.group("b", GroupIssues(id="backlog", status="Todo")).groups[0]
+    assert (kept.status, kept.criteria) == ("Todo", "ouvertes · assignées à vous (@me) · statut « Todo »")
 
 
 def test_a_group_out_of_its_rules_or_on_no_board_is_refused_and_one_removed_is_gone(world):
@@ -972,13 +974,16 @@ def test_a_groups_issues_are_read_on_github_in_the_boards_repository(world):
             "v5",
             ("ui",),
             "2026-11-01T10:00:00Z",
+            (IssueProject("Roadmap", "In progress"),),
         ),
-        Issue(7, "Une autre"),
+        Issue(7, "Une autre", projects=(IssueProject("Roadmap", "Todo"), IssueProject("Autre", "Todo"), IssueProject("Hors"))),
     ]
     found = world.boards.issues("b")  # its first group, by default
     assert (found.board, found.repository, found.group.id) == ("b", "acme/produit", "backlog")
     assert world.github_asked[-1][1].milestone == "v5" and world.lock_free()
     first, second = found.issues
+    assert found.statuses == ["In progress", "Todo"]  # each once, in the order met
+    assert [(p.project, p.status) for p in first.projects] == [("Roadmap", "In progress")]
     assert (first.ref, first.number, first.title, first.body, first.assignees, first.milestone, first.labels) == (
         "acme/produit#12",
         12,
@@ -1022,19 +1027,30 @@ def test_gh_is_asked_for_a_groups_issues_and_what_it_says_is_read(tmp_path):
     said = (
         '[{"number": 12, "title": " Le tableau ", "body": "Une page.", "url": "https://github.com/acme/app/issues/12", "state": "OPEN",'
         ' "assignees": [{"login": "octocat"}, {"name": "sans login"}], "milestone": {"title": "v5"}, "labels": [{"name": "ui"}],'
-        ' "updatedAt": "2026-11-01T10:00:00Z"}, {"number": 3, "milestone": null, "labels": "odd"}, {"title": "sans numéro"}]'
+        ' "updatedAt": "2026-11-01T10:00:00Z",'
+        ' "projectItems": [{"status": {"name": "In progress"}, "title": "Roadmap"}, {"status": null, "title": "Autre"}, "odd"]},'
+        ' {"number": 3, "milestone": null, "labels": "odd"}, {"title": "sans numéro"}]'
     )
     gh = Gh(fake_gh(tmp_path, said))
     first, second = gh.issues("acme/app", IssueGroup("b", "b", "all", "@me", "v5"))
     assert first == Issue(
-        12, "Le tableau", "https://github.com/acme/app/issues/12", "Une page.", "open", ("octocat",), "v5", ("ui",), "2026-11-01T10:00:00Z"
+        12,
+        "Le tableau",
+        "https://github.com/acme/app/issues/12",
+        "Une page.",
+        "open",
+        ("octocat",),
+        "v5",
+        ("ui",),
+        "2026-11-01T10:00:00Z",
+        (IssueProject("Roadmap", "In progress"), IssueProject("Autre")),
     )
     assert second == Issue(3, "")
     args = (tmp_path / "args").read_text().splitlines()
     assert args[:8] == ["issue", "list", "--repo", "acme/app", "--state", "all", "--limit", "100"]
     assert (
         args[-4:] == ["--assignee", "@me", "--milestone", "v5"]
-        and "number,title,body,url,state,assignees,milestone,labels,updatedAt" in args
+        and "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems" in args
     )
     gh.issues("acme/app", IssueGroup("b", "b"))
     assert "--assignee" not in (tmp_path / "args").read_text() and Gh(fake_gh(tmp_path, "")).issues("a/b", IssueGroup("b", "b")) == ()

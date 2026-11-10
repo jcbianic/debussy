@@ -24,11 +24,13 @@ another brick, an extension):
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
+    boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
     rules.cards.doing(facts, awaited, asked, Works(orchestrator_status="idle"), at=stamps, entered=t, now=now)    # what a card is doing
                                                  # now (`Doing`: its activity, since when, late), by the cycle's end states and the board's
                                                  # `[activity]` (`first`, `late`: the board's, not the cycle's; ADR 0023, 0024 D14)
+    rules.routines                               # (`RoutineView`) the routines it declares: every, type, title, brief, when quota and places
     Rules.none()                                 # the rules of a card on no board: no end state, the default weighing
     rules.cards.admit(Facts(state="todo"), "doing")    # a card with these facts may enter `doing`, or the refusal says why
     rules.cards.moves(facts); rules.cards.awaited(facts)    # each other state and why it may not enter it now; the decisions it awaits
@@ -57,7 +59,7 @@ another brick, an extension):
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
     wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V7                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V8                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -97,7 +99,7 @@ from debussy.board.model import (
 )
 from debussy.board.rules import Rules
 from debussy.board.service import Boards
-from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
+from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
 from debussy.board.views import (
     CAPACITY_MAX,
     ArtifactTypeView,
@@ -123,6 +125,7 @@ from debussy.board.views import (
     Orchestration,
     PauseView,
     RetypeView,
+    RoutineView,
     SetCapacity,
     SetPause,
     StateView,
@@ -175,6 +178,7 @@ __all__ = [
     "SCHEMA_V5",
     "SCHEMA_V6",
     "SCHEMA_V7",
+    "SCHEMA_V8",
     "ActivityWord",
     "ArtifactTypeView",
     "BoardDetail",
@@ -207,6 +211,7 @@ __all__ = [
     "PauseView",
     "Pull",
     "RetypeView",
+    "RoutineView",
     "Rules",
     "SetCapacity",
     "SetPause",

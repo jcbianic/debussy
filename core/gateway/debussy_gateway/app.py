@@ -7,6 +7,7 @@
     /agents/…       the Agent brick: a role held for an owner, played by sessions (agent.py)
     /boards/…       the Board brick (board.py)
     /cards/…        the Card brick (card.py)
+    /lanes/…        the Lane brick (lane.py)
     /host…          the Host brick: the machine now, and its history (host.py)
     GET  /limits    the most a person may type where the console asks it, each brick's (limits.py)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
@@ -34,7 +35,7 @@ from debussy.build import Debussy, build
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
-from debussy_gateway import account, agent, board, card, director, host, instance, limits, session
+from debussy_gateway import account, agent, board, card, director, host, instance, lane, limits, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
@@ -43,6 +44,7 @@ ROUTERS = (
     agent.router,
     board.router,
     card.router,
+    lane.router,
     host.router,
     limits.router,
     account.router,
