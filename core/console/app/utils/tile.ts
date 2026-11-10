@@ -69,6 +69,7 @@ export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
   if (a.word === "awaits") return say("awaits", tileAwaitedText(p));
   if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
+  if (a.word === "queued" && a.turn && a.orchestrator) return say("quiet", `Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° ${a.turn}).`);
   if (a.word === "queued" && a.turn) return say("quiet", `Le board est plein : son orchestrateur part dès qu'une place se libère (n° ${a.turn}).`);
   if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
   if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
