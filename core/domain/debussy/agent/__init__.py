@@ -82,12 +82,13 @@ def wire(
     sessions: Sessions,
     core: Sequence[Agent] = (),
     functions: Sequence[str] = (),
-    posts: Callable[[str], Sequence[AgentPost]] = lambda id: (),
+    posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     works: Callable[[str], Sequence[PostWork]] = lambda id: (),
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `core`: the agents
     the bricks above declare in their code, which `agents` lists; `functions`: the words of the posts they give (ADR 0042, D4);
-    `posts`: the posts an agent holds, as they say them; `works`: the work of those posts, as they say it (ADR 0042, D9). The brick names none of them: `build.py` hands them down."""
+    `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
+    0042, D9). The brick names none of them: `build.py` hands them down."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
     return Assignments(
