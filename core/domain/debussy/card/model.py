@@ -238,7 +238,7 @@ def _question(q: dict[str, Any], at: str) -> Question:
     return Question(id, text.strip(), tuple(pairs), extra["context"].strip(), extra["recommend"], extra["why"].strip())
 
 
-PROTOTYPE_MAX = 200_000  # bytes: a page with everything inline, no network, no library
+PROTOTYPE_MAX = 200_000  # bytes: a page with everything inline, no library
 
 
 def prototype(name: str, data: bytes) -> None:

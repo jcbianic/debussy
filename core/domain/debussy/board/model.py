@@ -1544,7 +1544,7 @@ QUESTIONNAIRE = (
 
 PROTOTYPE = (
     "Un prototype se dépose comme un seul fichier `.html`, en UTF-8, de 200 Ko au plus : une page autonome (son script et son style"
-    " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans réseau, sans ressource externe, sans accès à la"
+    " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans requête réseau (ni fetch, ni ressource, ni script externes), sans accès à la"
     " console. Le Directeur la voit et l'essaie ; elle ne te renvoie rien pour l'instant."
 )
 

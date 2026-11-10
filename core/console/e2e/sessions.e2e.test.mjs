@@ -1981,17 +1981,25 @@ const SNOOP = `<!doctype html><meta charset="utf-8"><body><p id="out">…</p><sc
   fetch("/api/cards").then(() => out.push("gateway : lue"), () => out.push("gateway : bloquée")).then(() => { document.getElementById("out").textContent = out.join(" | "); });
 </script>`;
 
-test("a prototype is played in a frame with no origin: it reads neither the cookie, nor the storage, nor the gateway", async () => {
+// What the browser says of what is blocked, the only errors these pages may cause: a request (the frame's fetch), a script (a file that may run none).
+const BLOCKED = /Content Security Policy|connect-src|Failed to load resource|Fetch API|Blocked script execution/;
+const blocked = (before) => errors.splice(before).forEach((e) => assert.match(e, BLOCKED));
+/** A card on the board « proto » (written if it is not yet there), whose prototype is the page that snoops. */
+async function prototypeCard(title) {
   writeFileSync(join(instance, "boards", "proto.toml"),
     '[board]\nname = "Proto"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "idee"\nlabel = "Idée"\n'
     + '[[types.artifacts]]\nid = "maquette"\nlabel = "La maquette"\nform = "prototype"\n[[types.artifacts]]\nid = "notes"\nlabel = "Les notes"\n');
   for (let i = 0; i < 100 && (await gateway(`/boards/proto`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un prototype à jouer", board: "proto" }) });
-  const { id } = await r.json();
-  const page1 = join(tmp, "snoop.html");
-  writeFileSync(page1, SNOOP);
-  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "maquette", "--file", page1);
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title, board: "proto" }) })).json();
+  const snoop = join(tmp, `snoop-${id}.html`);
+  writeFileSync(snoop, SNOOP);
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "maquette", "--file", snoop);
   assert.equal(deposit.status, 0, deposit.stderr);
+  return id;
+}
+
+test("a prototype is played in a frame with no origin: it reads neither the cookie, nor the storage, nor the gateway", async () => {
+  const id = await prototypeCard("Un prototype à jouer");
   const before = errors.length;
   await page.goto(`${BASE}/boards/proto/cards/${id}?vue=maquette`);
   const frame = page.frameLocator("[data-test=card-prototype]");
@@ -2001,24 +2009,23 @@ test("a prototype is played in a frame with no origin: it reads neither the cook
   assert.match(said, /storage : refusé \(SecurityError\)/);
   assert.match(said, /gateway : bloquée/);
   assert.equal(await page.locator("[data-test=card-prototype]").getAttribute("sandbox"), "allow-scripts");
-  errors.splice(before);   // the frame's blocked request is said to the browser's console: it is what is asked of it
+  blocked(before);
 });
 
 test("opened alone, the address of an artifact runs no script in the console's origin: a prototype in an opaque origin, any other file not at all", async () => {
-  const { cards } = await (await gateway(`/cards`)).json();
-  const card = cards.find((c) => c.title === "Un prototype à jouer");
+  const id = await prototypeCard("Un prototype ouvert seul");
   const note = join(tmp, "note.html");
   writeFileSync(note, '<!doctype html><meta charset="utf-8"><title>vide</title><script>document.title = "a couru"</script>');
-  assert.equal(debussy("card", "artifact", "--id", String(card.id), "--type", "notes", "--file", note).status, 0);
-  const { artifacts } = await (await gateway(`/cards/${card.id}`)).json();
-  const at = (type) => `${BASE}/api/cards/${card.id}/artifacts/${artifacts.find((a) => a.type === type).id}`;
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  const { artifacts } = await (await gateway(`/cards/${id}`)).json();
+  const at = (type) => `${BASE}/api/cards/${id}/artifacts/${artifacts.find((a) => a.type === type).id}`;
   const before = errors.length;
   await page.goto(at("maquette"));
   await page.locator("#out").filter({ hasText: "gateway" }).waitFor();
   assert.match(await page.locator("#out").innerText(), /cookie : refusé \(SecurityError\)/);   // the Director's cookie is not read there either
   await page.goto(at("notes"));
   assert.equal(await page.title(), "vide");   // its script never ran
-  errors.splice(before);
+  blocked(before);
 });
 
 // With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.

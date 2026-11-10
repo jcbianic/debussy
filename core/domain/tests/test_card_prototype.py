@@ -40,8 +40,8 @@ def card(world):
     return world
 
 
-def refused(w, files):
-    with pytest.raises(DomainError) as e:
+def refused(w, files, why=""):
+    with pytest.raises(DomainError, match=why) as e:
         w.cards.deposit_set("1", "maquette", files, ORCHESTRATOR)
     return e.value.kind, e.value.code
 
@@ -63,19 +63,27 @@ def test_a_prototype_is_refused_with_why_and_nothing_is_kept(card, tmp_path):
         return tmp_path / name
 
     one, two = html("a.html", PAGE.encode()), html("b.html", PAGE.encode())
-    assert refused(card, [one, two]) == (Kind.INVALID, "PROTOTYPE")  # one page, not two
-    assert refused(card, [html("a.png", PAGE.encode())]) == (Kind.INVALID, "PROTOTYPE")
-    assert refused(card, [html("big.html", b"x" * (d.PROTOTYPE_MAX + 1))]) == (Kind.INVALID, "PROTOTYPE")
-    assert refused(card, [html("latin.html", "é".encode("latin-1"))]) == (Kind.INVALID, "PROTOTYPE")
-    assert refused(card, []) == (Kind.INVALID, "FILE")
+    assert refused(card, [one, two], "un prototype est un seul fichier .html") == (Kind.INVALID, "PROTOTYPE")  # one page, not two
+    assert refused(card, [html("a.png", PAGE.encode())], "a.png : un prototype est un fichier .html") == (Kind.INVALID, "PROTOTYPE")
+    assert refused(card, [html("big.html", b"x" * (d.PROTOTYPE_MAX + 1))], "big.html : un prototype fait 200 Ko au plus") == (
+        Kind.INVALID,
+        "PROTOTYPE",
+    )
+    assert refused(card, [html("latin.html", "é".encode("latin-1"))], "latin.html : un prototype est en UTF-8") == (
+        Kind.INVALID,
+        "PROTOTYPE",
+    )
+    assert refused(card, [], "aucun fichier à déposer") == (Kind.INVALID, "FILE")
     assert card.cards.get("1").artifacts == [] and not card.media.exists()
     just = html("limit.html", b"x" * d.PROTOTYPE_MAX)
     assert card.cards.deposit("1", "maquette", just, ORCHESTRATOR).id
 
 
-def test_an_artifact_whose_type_the_board_dropped_is_a_file(card, tmp_path):
+def test_an_artifact_whose_type_the_board_no_longer_declares_is_a_file(card, tmp_path):
     page = tmp_path / "a.html"
     page.write_text(PAGE)
     deposited = card.cards.deposit("1", "maquette", page, ORCHESTRATOR)
-    card.define("self", BOARD.replace('form = "prototype"', ""))
+    card.define("self", BOARD.replace('[[types.artifacts]]\nid = "maquette"\nlabel = "La maquette"\nform = "prototype"\n', ""))
+    with pytest.raises(DomainError):
+        card.cards.deposit("1", "maquette", page, ORCHESTRATOR)  # the type is gone, as the test means
     assert card.cards.artifact("1", str(deposited.id)).form == "file"

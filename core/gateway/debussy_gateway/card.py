@@ -75,7 +75,7 @@ from debussy_gateway.session import Upload
 ISOLATED = {"Content-Security-Policy": "sandbox; default-src 'none'", "X-Content-Type-Options": "nosniff"}
 
 # A prototype runs its own script, and only that: in an opaque origin (never `allow-same-origin`: it would read the Director's cookie
-# and call this gateway as the Director), with no network and no resource but what it carries (`data:` images).
+# and call this gateway as the Director), with no network request (no fetch, no external resource or script) but what it carries (`data:` images).
 PROTOTYPE = {
     "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';"
     " img-src data:; connect-src 'none'",
