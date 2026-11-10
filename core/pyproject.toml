@@ -92,19 +92,20 @@ modules = ["debussy_cli", "debussy_gateway"]
 [[tool.importlinter.contracts]]
 name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the instance's module beside the highest: it names Agent and Session), the kernel (which names no brick)"
 type = "layers"
-layers = ["debussy.build", "debussy.schema", "debussy.card | debussy.instance", "debussy.board | debussy.account", "debussy.agent",
+layers = ["debussy.build", "debussy.schema", "debussy.lane | debussy.instance", "debussy.card", "debussy.board | debussy.account", "debussy.agent",
     "debussy.session | debussy.host", "debussy.kernel"]
 
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
 type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream",
-    "debussy.session.views", "debussy.card.model", "debussy.card.timeline", "debussy.board.model", "debussy.board.records",
+    "debussy.session.views", "debussy.card.model", "debussy.card.timeline", "debussy.lane.model", "debussy.board.model", "debussy.board.records",
     "debussy.host.model", "debussy.host.views", "debussy.account.model", "debussy.agent.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings",
     "debussy.card.store", "debussy.card.service", "debussy.kernel.media",
+    "debussy.lane.store", "debussy.lane.service",
     "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.clones", "debussy.board.github",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
@@ -119,11 +120,12 @@ name = "A brick's pure rules that read a brick below touch no file, no process, 
 type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["debussy.agent.roles", "debussy.agent.views", "debussy.board.rules", "debussy.board.views", "debussy.card.journal",
-    "debussy.card.views", "debussy.instance.attention"]
+    "debussy.card.views", "debussy.lane.views", "debussy.instance.attention"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings",
     "debussy.card.store", "debussy.card.service", "debussy.kernel.media",
+    "debussy.lane.store", "debussy.lane.service",
     "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.clones", "debussy.board.github",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
@@ -162,6 +164,12 @@ name = "Card's files are imported from inside it only: outside, its package"
 type = "protected"
 protected_modules = ["debussy.card.*"]
 allowed_importers = ["debussy.card"]
+
+[[tool.importlinter.contracts]]
+name = "Lane's files are imported from inside it only: outside, its package"
+type = "protected"
+protected_modules = ["debussy.lane.*"]
+allowed_importers = ["debussy.lane"]
 
 [[tool.importlinter.contracts]]
 name = "The instance's module's files are imported from inside it only: outside, its package"
