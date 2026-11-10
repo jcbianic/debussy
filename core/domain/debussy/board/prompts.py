@@ -2,11 +2,12 @@
 `unreadable` and `repair`), the author of a board (`author_prompt`) and of a card type (`type_prompt`), the orchestrator of a card
 (`orchestration`) and of a lane (`lane_orchestration`), and the stage master of a state (`stage`); each after the instructions of its role
 (`INSTRUCTIONS`, `AUTHORING`, `ORCHESTRATION`, `LANE_ORCHESTRATION`). In French, as the Director reads them. The board is described
-in a few lines from its definition (`model.Definition`); the grammar given to an author is `model`'s docstring."""
+in a few lines from its definition (`model.Definition`); the grammar given to an author is `grammar`'s docstring."""
 
 from __future__ import annotations
 
-from debussy.board import model
+from debussy.board import grammar
+from debussy.board.grammar import starter
 from debussy.board.model import (
     COLORS,
     DIRECTOR_ONLY,
@@ -17,7 +18,6 @@ from debussy.board.model import (
     Definition,
     IssueGroup,
     criteria,
-    starter,
 )
 
 INSTRUCTIONS = "Tu es le master de ce board : tu veilles sur lui tout entier, où en sont ses cartes et ce qui les retient, et tu en rends compte au Directeur."
@@ -259,13 +259,15 @@ def type_prompt(id: str, type: str, label: str, wanted: str) -> str:
 
 
 def _grammar() -> str:
-    """The grammar of a board's file as `model`'s docstring writes it, for a session that writes one."""
-    return "\n".join(line.removeprefix("    ") for line in (model.__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines())
+    """The grammar of a board's file as `grammar`'s docstring writes it, for a session that writes one."""
+    return "\n".join(
+        line.removeprefix("    ") for line in (grammar.__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines()
+    )
 
 
 def author_prompt(id: str, name: str, brief: str, instance: str, repository: str = "") -> str:
     """What the session that creates a board is told: the file to write in the instance's repository, what the Director wants (its
-    repository, when it is not the instance's Product), its look to choose, the grammar (`model`'s) with the starter as an example,
+    repository, when it is not the instance's Product), its look to choose, the grammar (`grammar`'s) with the starter as an example,
     how to check the file, and to commit it."""
     path = f"boards/{id}.toml"
     return "\n".join(

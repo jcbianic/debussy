@@ -55,7 +55,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import clones, prompts
+from debussy.board import clones, grammar, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
@@ -97,12 +97,12 @@ from debussy.session import Attachment, Sessions, Told
 @lru_cache(maxsize=64)
 def _parsed(text: str) -> d.Definition:
     """A definition, read once: an active one was checked when it was adopted, though a grammar changed since may refuse it."""
-    return agents_read(d.parse(text))
+    return agents_read(grammar.parse(text))
 
 
 def _checked(text: str, agents: Sequence[str]) -> d.Definition:
     """A definition checked whole, the agents it names declared by it, the instance (`agents`) or the core: before it is adopted."""
-    return agents_read(d.parse(text, agents))
+    return agents_read(grammar.parse(text, agents))
 
 
 def _problem(text: str) -> str:

@@ -3,6 +3,7 @@ grammar, then through the interface."""
 
 import pytest
 
+from debussy.board import grammar
 from debussy.board import model as m
 from debussy.kernel.errors import DomainError, Kind
 
@@ -35,7 +36,7 @@ places = 1
 
 
 def parse(routines=ROUTINE, board=BOARD):
-    return m.parse(board + routines)
+    return grammar.parse(board + routines)
 
 
 def refusal(routines, board=BOARD):
@@ -57,7 +58,7 @@ def test_a_board_declares_routines_and_a_board_without_declares_none():
         "ok",
         1,
     )
-    assert m.parse(BOARD).routines == ()
+    assert grammar.parse(BOARD).routines == ()
 
 
 def test_a_routine_needs_only_an_id_an_interval_and_a_title_and_asks_nothing_by_default():
