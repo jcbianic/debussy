@@ -87,6 +87,14 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
     assert [(a["card"]["id"], a["card"]["board"], a["late"]) for a in waits] == [(1, "auto", False)] and waits[0]["since"]
 
 
+def test_the_cards_of_every_board_are_counted_by_state(client, world):
+    world.add_board("self", "todo", "draft")
+    assert client.get("/cards/counts").json() == {"boards": {}}
+    client.post("/cards", json={"title": "Un", "board": "self"})
+    client.post("/cards", json={"title": "Deux", "board": "self"})
+    assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}}
+
+
 def test_a_journal_is_read_at_a_scope(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Le tableau", "board": "self"})

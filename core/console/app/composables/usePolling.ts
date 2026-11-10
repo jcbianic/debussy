@@ -1,4 +1,5 @@
-// Read again and again, as long as a component that asks for it is mounted (in the browser only). The timer is keyed by the data it
+// Read again and again, as long as a component that asks for it is mounted (in the browser only) and the page is shown: a hidden tab
+// reads nothing, and reads again as soon as it is shown (utils/polling.ts, whileShown). The timer is keyed by the data it
 // refreshes (utils/polling.ts): components that read the same data share one timer (the shell and a page read the same list without
 // doubling the requests), and when the `key` changes (a search typed) the old timer is given back and the new one taken. Without a
 // key, each call has its own. Prefer usePolledRead, which keys the timer by the read's own data key.

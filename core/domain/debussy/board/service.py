@@ -10,7 +10,8 @@
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
                             a verb of its own, read when it is shown rather than on every tick
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
-  tell(key, text, caller)   a message to the board's master, started on the first one (`board:<id>` owns it, role `board-master`)
+  tell(key, text, caller, conversation=, new=)   a message to the board's master, in one of its conversations: each is an agent
+                            (`board:<id>` owns it, role `board-master`); by default the newest not archived, born if there is none
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   note(key, text, caller)   a line of its journal in the words of who writes it (its master, the Director)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
@@ -207,12 +208,13 @@ class Boards:
                 self._store.state_pause(b.id),
             )
 
-    def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
-        """A message to the board's master: the agent the board owns in the role `board-master`, woken even archived; the first
-        message makes it born, its first session told the board's instructions and a brief of the board before the message. While the board's definition
+    def tell(self, key: str, text: str, caller: Caller = DIRECTOR, *, conversation: str = "", new: bool = False) -> Told:
+        """A message to the board's master, in one of its conversations (an agent the board owns in the role `board-master`): the one
+        named, woken even archived; a new one if `new`; by default the newest not archived. A conversation is born when there is none
+        to speak to, its first session told the board's instructions and a brief of the board before the message. While the board's definition
         does not read, the master is told why before each message, and the first starts it to repair the file with the Director. The
         journal keeps who told it what."""
-        told = self._tell(key, text, caller)
+        told = self._tell(key, text, caller, conversation, new)
         with self._lock, self._store.transaction():
             self._write(self._need(key).id, caller, "told", text)
         return told
@@ -224,8 +226,9 @@ class Boards:
             line = self._write(self._need(key).id, caller, "note", text.strip())
         return BoardLineView.of(line, self._actors([line]))
 
-    def _tell(self, key: str, text: str, caller: Caller) -> Told:
-        """The message to the master, its agent born if it is not there yet (to repair the board's file, if it no longer reads)."""
+    def _tell(self, key: str, text: str, caller: Caller, conversation: str = "", new: bool = False) -> Told:
+        """The message to the master, in the conversation it names, its agent born when there is none to speak to (to repair the
+        board's file, if it no longer reads)."""
         checked_text(text)
         with self._lock:
             b = self._need(key)
@@ -235,8 +238,11 @@ class Boards:
         name, role = (x.name, x.master) if x else (b.name, d.MASTER_ROLE)  # unreadable: the core's role, to repair the file
         brief = d.brief(b.id, x, self._cards(b.id), groups) if x else d.repair(b.id, problem)
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        if (held := self._agents.owned(f"board:{b.id}").agent(name=f"master-{b.id}")) is not None:
+        talks = _conversations(self._agents.owned(f"board:{b.id}").agents, b.id)
+        if (held := self._conversation(talks, conversation, new)) is not None:
             return self._agents.tell(AgentTell(name=held.key, text=why + text), caller)  # its role, whatever the board names now
+        free = (f"master-{b.id}", *(f"master-{b.id}.{n}" for n in range(2, len(talks) + 3)))
+        born = next(n for n in free if all(a.name != n or a.archived for a in talks))
         birth = Birth(
             role=role,
             owner=f"board:{b.id}",
@@ -246,7 +252,18 @@ class Boards:
             default=core_role(role),
             over=declared(x, role) if x else None,
         )
-        return self._agents.tell(AgentTell(name=f"master-{b.id}", text=why + text, birth=birth), caller)
+        return self._agents.tell(AgentTell(name=born, text=why + text, birth=birth), caller)
+
+    @staticmethod
+    def _conversation(talks: list[AgentView], name: str, new: bool) -> AgentView | None:
+        """The conversation a message goes to: the one named (archived or not), none if `new`, else the newest not archived."""
+        if new:
+            return None
+        if name:
+            if (found := next((a for a in talks if a.name == name), None)) is None:
+                raise not_found("CONVERSATION", f"pas de conversation {name!r} avec le master de ce board")
+            return found
+        return _live(talks)
 
     def ask_type(self, key: str, req: NewType, caller: Caller = DIRECTOR) -> Told:
         """A card type asked of the board: its master is told to write it in the board's file, with the Director if need be (ADR 0030);
@@ -396,12 +413,14 @@ class Boards:
             paused = self._store.state_pause(b.id)
             journal = self._store.journal(b.id)
         owned = self._agents.owned(f"board:{b.id}")
+        talks = _conversations(owned.agents, b.id)
         names = self._actors(journal)
         return BoardDetail(
             board=self._view(b, self._names(b), groups, capacity, by_state, paused),
             definition=b.definition,
             clone=_clone_view(where, designated),
-            master=owned.current(name=f"master-{b.id}"),
+            master=(a.current if (a := _live(talks)) else None),
+            conversations=talks,
             sessions=sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True),
             journal=[BoardLineView.of(line, names) for line in journal],
         )
@@ -612,3 +631,13 @@ def _checked_path(text: str) -> str:
     if not path.is_absolute():
         raise invalid("PATH", f"le chemin d'un clone est absolu, pas {text!r}")
     return str(path)
+
+
+def _conversations(agents: Sequence[AgentView], board: str) -> list[AgentView]:
+    """The board's conversations with its master, newest first: its agents named `master-<id>`, `master-<id>.2`…"""
+    return [a for a in agents if a.name == f"master-{board}" or a.name.startswith(f"master-{board}.")]
+
+
+def _live(talks: list[AgentView]) -> AgentView | None:
+    """The conversation a message reaches by default: the newest not archived."""
+    return next((a for a in talks if not a.archived), None)

@@ -433,14 +433,50 @@ def test_the_master_s_title_fits_the_title_s_limit_with_the_longest_board_name(w
     assert title.startswith("Master du board nnn") and len(title) == TITLE_MAX
 
 
-def test_the_next_messages_go_to_the_same_master_even_archived(world):
+def test_a_message_naming_an_archived_conversation_wakes_it(world):
     world.define("b", starter("b"))
     world.boards.tell("b", "un")
     world.sessions.archive("master-b")
-    told = world.boards.tell("b", "deux")
+    told = world.boards.tell("b", "deux", conversation="master-b")
     assert told.name == "master-b" and told.outcome in ("queued", "resumed")
     assert [m.body for m in world.sessions.get("master-b").messages][-1] == "deux"
     assert len(world.agents.owned("board:b").sessions) == 1 and world.agents.list(owner="board:b", archived=None).total == 1
+
+
+def test_a_new_conversation_is_another_agent_and_a_message_goes_to_the_newest_not_archived(world):
+    world.define("b", starter("b"))
+    world.boards.tell("b", "un")
+    second = world.boards.tell("b", "deux", new=True)
+    assert (second.outcome, second.name) == ("started", "master-b.2")
+    d = world.boards.get("b")
+    assert [c.name for c in d.conversations] == ["master-b.2", "master-b"] and d.master is not None and d.master.name == "master-b.2"
+    assert world.boards.tell("b", "trois").name == "master-b.2"
+    assert world.boards.tell("b", "quatre", conversation="master-b").name == "master-b"
+    assert world.agents.get("master-b.2").agent.role == world.agents.get("master-b").agent.role
+
+
+def test_an_archived_conversation_leaves_the_default_and_with_none_left_a_message_makes_one_born(world):
+    world.define("b", starter("b"))
+    world.boards.tell("b", "un")
+    world.boards.tell("b", "deux", new=True)
+    world.sessions.archive("master-b.2")
+    d = world.boards.get("b")
+    assert (
+        [(c.name, c.archived) for c in d.conversations] == [("master-b.2", True), ("master-b", False)]
+        and d.master is not None
+        and d.master.name == "master-b"
+    )
+    assert world.boards.tell("b", "trois").name == "master-b"
+    world.sessions.archive("master-b")
+    assert world.boards.get("b").master is None
+    born = world.boards.tell("b", "quatre")
+    assert (born.outcome, born.name) == ("started", "master-b")  # its name freed by archiving
+    assert [c.archived for c in world.boards.get("b").conversations] == [False, True, True]
+
+
+def test_a_conversation_the_board_does_not_have_is_not_found(world):
+    world.define("b", starter("b"))
+    assert kind_of(lambda: world.boards.tell("b", "x", conversation="master-z")) == (Kind.NOT_FOUND, "CONVERSATION")
 
 
 def test_a_blank_message_to_the_master_is_refused_even_when_the_board_adds_its_own_words(world):
