@@ -16,12 +16,12 @@ import os
 import subprocess
 from typing import Any
 
-from debussy.board.model import Issue, IssueGroup, Pull, is_pull
+from debussy.board.model import Issue, IssueGroup, IssueProject, Pull, is_pull
 from debussy.kernel.errors import not_found, refused
 
 LIMIT = 100
 TIMEOUT = 30.0
-FIELDS = "number,title,body,url,state,assignees,milestone,labels,updatedAt"
+FIELDS = "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems"
 
 
 class Gh:
@@ -77,6 +77,15 @@ def _issue(x: dict[str, Any]) -> Issue:
     def names(v: Any, key: str) -> tuple[str, ...]:
         return tuple(n for y in v if isinstance(y, dict) and (n := text(y.get(key)))) if isinstance(v, list) else ()
 
+    def project(v: Any) -> IssueProject | None:
+        """A project item as gh says it: the project's title and the issue's status there, which gh names or says as `{name}`."""
+        if not isinstance(v, dict):
+            return None
+        status = v.get("status")
+        title = v.get("project", {}).get("title") if isinstance(v.get("project"), dict) else v.get("title")
+        return IssueProject(text(title), text(status.get("name")) if isinstance(status, dict) else text(status))
+
+    items = x.get("projectItems")
     milestone = x.get("milestone")
     return Issue(
         number=x["number"],
@@ -88,4 +97,5 @@ def _issue(x: dict[str, Any]) -> Issue:
         milestone=text(milestone.get("title")) if isinstance(milestone, dict) else "",
         labels=names(x.get("labels"), "name"),
         updated_at=text(x.get("updatedAt")),
+        projects=tuple(p for v in items if (p := project(v))) if isinstance(items, list) else (),
     )

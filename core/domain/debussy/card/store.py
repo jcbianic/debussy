@@ -74,6 +74,19 @@ SCHEMA_V7 = """
     CREATE INDEX cards_issue ON cards(issue) WHERE issue != '';
 """
 
+# A card told it waits in line at a state (its board's capacity for that state), for the state entry it was told at (`state_at`): the
+# row stays until it is told its turn, so each is told once.
+SCHEMA_V8 = """
+    CREATE TABLE card_in_line (
+      card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
+"""
+
+# A card told to the stage master of the state it entered, for the entry it was told at (`state_at`): one row per card, each entry told once.
+SCHEMA_V9 = """
+    CREATE TABLE card_stage_told (
+      card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -91,8 +104,13 @@ def _where(board: str, state: str, query: str, archived: bool | None, outside: S
         terms.append(f"state NOT IN ({', '.join('?' * len(outside))})")
         args += outside
     if query:
-        terms.append("(" + " OR ".join(f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED) + ")")
+        matches = [f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED]
         args += [query] * len(_SEARCHED)
+        number = query.removeprefix("#")
+        if number.isascii() and number.isdigit():  # a card is also found by its number, `31` or `#31`
+            matches.append("id=?")
+            args.append(int(number))
+        terms.append("(" + " OR ".join(matches) + ")")
     return (" WHERE " + " AND ".join(terms)) if terms else "", args
 
 
@@ -163,6 +181,11 @@ class CardStore:
         sql = "SELECT DISTINCT board FROM cards WHERE board<>'' AND archived_at IS NULL ORDER BY board"
         return [str(r[0]) for r in self._db.execute(sql)]
 
+    def counts(self) -> list[tuple[str, str, int]]:
+        """How many cards not archived each board has at each state, as (board, state, count)."""
+        sql = "SELECT board, state, COUNT(*) FROM cards WHERE board<>'' AND archived_at IS NULL GROUP BY board, state ORDER BY board, state"
+        return [(str(r[0]), str(r[1]), int(r[2])) for r in self._db.execute(sql)]
+
     def counted(self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False) -> int:
         where, args = _where(board, state, query, archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])
@@ -191,6 +214,39 @@ class CardStore:
     def entry(self, card: int, id: int) -> Entry | None:
         r = self._db.execute("SELECT * FROM card_journal WHERE card_id=? AND id=?", (card, id)).fetchone()
         return _entry(r) if r else None
+
+    def in_line(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
+        """Of `cards`, those told they wait in line: the state and the entry (`state_at`) they were told at."""
+        ids = list(cards)
+        marks = ",".join("?" * len(ids))
+        sql = f"SELECT card_id, state, state_at FROM card_in_line WHERE card_id IN ({marks})"
+        return {int(r[0]): (r[1], r[2]) for r in self._db.execute(sql, ids)}
+
+    def set_in_line(self, card: int, line: tuple[str, str] | None) -> None:
+        """The card marked told it waits in line at `(state, state_at)`, or, None, told its turn."""
+        if line is None:
+            self._db.execute("DELETE FROM card_in_line WHERE card_id=?", (card,))
+        else:
+            self._db.execute(
+                "INSERT INTO card_in_line (card_id, state, state_at) VALUES (?, ?, ?)"
+                " ON CONFLICT(card_id) DO UPDATE SET state=excluded.state, state_at=excluded.state_at",
+                (card, *line),
+            )
+
+    def stage_told(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
+        """Of `cards`, those told to the stage master of their state: the state and the entry (`state_at`) they were told at."""
+        ids = list(cards)
+        marks = ",".join("?" * len(ids))
+        sql = f"SELECT card_id, state, state_at FROM card_stage_told WHERE card_id IN ({marks})"
+        return {int(r[0]): (r[1], r[2]) for r in self._db.execute(sql, ids)}
+
+    def set_stage_told(self, card: int, told: tuple[str, str]) -> None:
+        """The card marked told to its state's stage master, at `(state, state_at)`."""
+        self._db.execute(
+            "INSERT INTO card_stage_told (card_id, state, state_at) VALUES (?, ?, ?)"
+            " ON CONFLICT(card_id) DO UPDATE SET state=excluded.state, state_at=excluded.state_at",
+            (card, *told),
+        )
 
     def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
         """The last progress line of each of these cards' journals (a card that has none is left out)."""

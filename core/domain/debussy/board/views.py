@@ -9,9 +9,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import Role
+from debussy.agent import AgentView, Role
 from debussy.board import model as d
-from debussy.board.store import BoardEntry, Line, LineKind
+from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -33,27 +33,44 @@ class NewBoard(BaseModel):
 
 class GroupIssues(BaseModel):
     """An issue group of a board, set: its id (a word), its label (default: the id), and its filters: the issues' state (open, closed,
-    all), whom they are assigned to (a GitHub login, @me by default; empty: anyone), their milestone (its title; empty: any)."""
+    all), whom they are assigned to (a GitHub login, @me by default; empty: anyone), their milestone (its title; empty: any), the status their project gives them
+    (empty: none; what the arming dialog first shows, the Director may choose another there)."""
 
     id: str = Field(min_length=1)
     label: str = ""
     state: str = "open"
     assignee: str = "@me"
     milestone: str = ""
+    status: str = ""
 
 
 CAPACITY_MAX = 99
 
 
 class SetCapacity(BaseModel):
-    """A board's capacity, set: how many of its cards may work at once, from 0 (no limit) to `CAPACITY_MAX`."""
+    """A board's capacity, set: how many of its cards may work at once, or be at its `state` at once, from 0 (no limit) to `CAPACITY_MAX`."""
 
     value: int = Field(ge=0, le=CAPACITY_MAX)
+    state: str = ""  # empty: the board's own capacity
+
+
+class SetPause(BaseModel):
+    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused."""
+
+    state: str
+    paused: bool
+
+
+class PauseView(View):
+    board: str
+    state: str
+    paused: bool
 
 
 class CapacityView(View):
     board: str
     capacity: int = 0  # 0: no limit
+    state: str = ""  # empty: the board's own
 
 
 class NewType(BaseModel):
@@ -79,6 +96,7 @@ class StateView(View):
     when: str = ""  # what it takes to enter, in words; empty: nothing
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
+    master: str = ""  # the role of its stage master (ADR 0040); empty: none
 
     @classmethod
     def of(cls, s: d.State, x: d.Cycle) -> StateView:
@@ -90,6 +108,7 @@ class StateView(View):
             when=" et ".join(x.describe(c) for c in s.when),
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
+            master=s.master,
         )
 
 
@@ -224,6 +243,8 @@ class CardTypeView(View):
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
     orchestrator: OrchestratorView | None = None
+    branch: str = ""  # a lane type's: the prefix of its lanes' branch; empty for a card type
+    wake: list[str] = []  # a lane type's: the states of cards that wake its orchestrator; empty: every state
 
     @classmethod
     def of(cls, t: d.CardType, x: d.Cycle) -> CardTypeView:
@@ -238,6 +259,8 @@ class CardTypeView(View):
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
             orchestrator=OrchestratorView(role=o) if o else None,
+            branch=t.branch,
+            wake=list(t.wake),
         )
 
 
@@ -250,11 +273,14 @@ class IssueGroupView(View):
     state: str = "open"
     assignee: str = ""
     milestone: str = ""
+    status: str = ""
     criteria: str = ""
 
     @classmethod
     def of(cls, g: d.IssueGroup) -> IssueGroupView:
-        return cls(id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, criteria=d.criteria(g))
+        return cls(
+            id=g.id, label=g.label, state=g.state, assignee=g.assignee, milestone=g.milestone, status=g.status, criteria=d.criteria(g)
+        )
 
 
 class IssueGroups(View):
@@ -262,6 +288,13 @@ class IssueGroups(View):
 
     board: str
     groups: list[IssueGroupView]
+
+
+class IssueProjectView(View):
+    """An issue's place on a GitHub Project: its title, and the issue's status there (empty: none)."""
+
+    project: str = ""
+    status: str = ""
 
 
 class IssueView(View):
@@ -278,6 +311,7 @@ class IssueView(View):
     milestone: str = ""
     labels: list[str] = []
     updated_at: str = ""
+    projects: list[IssueProjectView] = []
 
     @classmethod
     def of(cls, repository: str, i: d.Issue) -> IssueView:
@@ -292,6 +326,7 @@ class IssueView(View):
             milestone=i.milestone,
             labels=list(i.labels),
             updated_at=i.updated_at,
+            projects=[IssueProjectView(project=p.project, status=p.status) for p in i.projects],
         )
 
 
@@ -301,6 +336,7 @@ class IssueListing(View):
     board: str
     group: IssueGroupView
     repository: str
+    statuses: list[str]  # the statuses the issues read have on their projects, each once: what the dialog may filter on
     issues: list[IssueView]
 
 
@@ -349,10 +385,20 @@ class BoardView(View):
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
+    state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
+    state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
-    def unreadable(cls, b: BoardEntry, problem: str, names: Mapping[str, str], capacity: int = 0) -> BoardView:
+    def unreadable(
+        cls,
+        b: BoardEntry,
+        problem: str,
+        names: Mapping[str, str],
+        capacity: int = 0,
+        state_capacity: Mapping[str, int] | None = None,
+        state_pause: Mapping[str, str] | None = None,
+    ) -> BoardView:
         return cls(
             id=b.id,
             name=b.name,
@@ -364,6 +410,8 @@ class BoardView(View):
             states=[],
             columns=[],
             capacity=capacity,
+            state_capacity=dict(state_capacity or {}),
+            state_pause=dict(state_pause or {}),
             problem=problem,
         )
 
@@ -376,9 +424,11 @@ class BoardView(View):
         product: str = "",
         groups: Sequence[d.IssueGroup] = (),
         capacity: int = 0,
+        state_capacity: Mapping[str, int] | None = None,
+        state_pause: Mapping[str, str] | None = None,
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps; `capacity`: its capacity, which it keeps too."""
+        groups, which the ledger keeps; `capacity`, `state_capacity` and `state_pause`: its capacities and pauses, which it keeps too."""
         return cls(
             id=b.id,
             name=x.name,
@@ -393,6 +443,8 @@ class BoardView(View):
             types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
             issues=[IssueGroupView.of(g) for g in groups],
             capacity=capacity,
+            state_capacity=dict(state_capacity or {}),
+            state_pause=dict(state_pause or {}),
             master=MasterView(role=x.master),
             activity=ActivityView.of(x.activity),
             repository=x.repository or product,
@@ -433,7 +485,7 @@ class BoardLineView(View):
     text: str = ""
 
     @classmethod
-    def of(cls, line: Line, names: Mapping[str, str]) -> BoardLineView:
+    def of(cls, line: BoardLine, names: Mapping[str, str]) -> BoardLineView:
         return cls(id=line.id or 0, at=line.at, actor=key(line.actor), actor_name=shown(line.actor, names), kind=line.kind, text=line.text)
 
 
@@ -445,7 +497,8 @@ class BoardDetail(View):
     board: BoardView
     definition: str
     clone: CloneView
-    master: SessionView | None = None
+    master: SessionView | None = None  # the current session of its newest conversation not archived
+    conversations: list[AgentView] = []  # its master's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
     journal: list[BoardLineView] = []
 

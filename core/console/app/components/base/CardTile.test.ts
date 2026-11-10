@@ -7,7 +7,7 @@ import CardTile from "./CardTile.vue";
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
   word: "manual", since: "2026-11-09T11:48:00Z", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0,
-  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0,
+  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false,
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
@@ -17,6 +17,7 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   activity: { ...quiet, ...activity },
   moves: [{ state: "build", label: "Construction", refused: "il faut une décision verte" }, { state: "closed", label: "Fermée", refused: "" }],
   awaited: [],
+  waiting: [],
   outcome: "",
   ...more,
 });
@@ -39,6 +40,14 @@ test("a card that awaits the Director says it in its band, since when, late or n
   assert.equal(find("[data-test=board-relaunch]"), null);
   const cells = findAll(".cardtile__cell");
   assert.deepEqual([cells.length, text(cells[0]!)], [1, "Trancher"]);
+});
+
+test("a card that awaits only a line waiting for the Director's answer says which, under its title, and offers to answer on its page", async () => {
+  const line = { id: 14, kind: "question", label: "Question au Directeur", by: "director", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }] };
+  const { find } = await mount(CardTile, props(placed({ word: "awaits" }, { waiting: [line] })));
+  const message = find("[data-test=board-card-message]")!;
+  assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["awaits", "attend : Question au Directeur"]);
+  assert.equal(text(find("[data-test=board-decide]")), "Trancher");
 });
 
 test("a card whose orchestrator failed points to its session and offers to relaunch it; one without, to start it", async () => {

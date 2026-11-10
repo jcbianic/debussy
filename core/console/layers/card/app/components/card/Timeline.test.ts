@@ -36,6 +36,13 @@ test("where the time went: a sentence, a bar in three parts, each part's length 
   assert.deepEqual(findAll(".timeline__bar--tall i").map((i) => i.getAttribute("data-part")), ["work_s", "wait_s", "system_s"]);
   assert.match(find("[data-test=card-timeline-wait_s]")!.textContent!, /Attente du Directeur\s*30 min\s*50 %/);
   assert.match(find("[data-test=card-friction]")!.textContent!, /Attente du Directeur > 20 min/);
+  assert.match(find("[data-test=card-timeline-wait_s]")!.textContent!, /1 attente, la plus longue 30 min/);
+});
+
+test("a card that is over says how it ended, and each phase says the length of its three parts under its bar", async () => {
+  const { find, findAll } = await mount(Timeline, { timeline: timeline({ live: false }), outcome: "success" });
+  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /^Livrée en 1 h 00, \$1\.70\. Elle a attendu ta réponse 30 min \(50 %\)/);
+  assert.equal(findAll("[data-test=card-phase-split]")[0]!.textContent, "Travail 10 minAttente du Directeur 30 minSystème 1 min");
 });
 
 test("the frieze: a phase per state, as long as its time, unfolded when it is the card's last or it met friction", async () => {

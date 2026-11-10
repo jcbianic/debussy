@@ -12,16 +12,18 @@ export function useSessionTable() {
   const route = useRoute();
   const router = useRouter();
   const state = computed(() => parseTableState(route.query));
-  const asyncData = useAsyncData("session-table", () => api.list(toListQuery(state.value)), { watch: [state] });
-  const { data: listing, error, refresh } = asyncData;
+  const { ready, data: listing, error } = usePolledRead("session-table", () => api.list(toListQuery(state.value)), { watch: [state] });
 
   // The unfolded sessions (by id) and the sub-sessions read for each.
   const open = ref(new Set<string>());
   const subs = ref<Record<string, SessionView[]>>({});
-  const readSubs = async (id: string) => { subs.value = { ...subs.value, [id]: (await api.list(subSessionsQuery(id, state.value))).sessions }; };
+  const readSubs = async (id: string) => {
+    const read = keepSame(subs.value[id], (await api.list(subSessionsQuery(id, state.value))).sessions);
+    if (read !== subs.value[id]) subs.value = { ...subs.value, [id]: read };
+  };
   const rereadOpen = () => Promise.all([...open.value].map(readSubs));
   watch(state, () => { void rereadOpen(); });
-  usePolling(() => Promise.all([refresh(), rereadOpen()]), { key: "session-table" });
+  usePolling(rereadOpen, { key: "session-table-open" });   // a read that answers the same keeps them as they are (keepSame)
 
   function toggle(id: string) {
     const next = new Set(open.value);
@@ -50,9 +52,6 @@ export function useSessionTable() {
   const known = computed(() => [...sessions.value, ...Object.values(subs.value).flat()]);
   const selected = computed(() => known.value.find((s) => s.id === selectedId.value));
   const select = (id: string) => { selectedId.value = selectedId.value === id ? "" : id; };
-
-  /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = asyncData.then(() => undefined);
 
   return {
     ready, listing, rows, total, bounds, error, state, text, open, subs, selected, toggle, select,

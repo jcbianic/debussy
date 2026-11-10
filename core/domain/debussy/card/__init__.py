@@ -12,6 +12,7 @@ another brick, an extension):
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.awaiting()                               # the cards that await the Director, every board, the longest wait first
+    cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
@@ -33,58 +34,46 @@ another brick, an extension):
     wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V7                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V9                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
-folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables), media.py (its artifacts' files),
-service.py (`Cards`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables),
+service.py (`Cards`; its artifacts' files are kept by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
 from debussy.agent import Agents
 from debussy.board import Boards
-from debussy.card.model import ACTIVITIES, ENTRY_KINDS, commands_on_board
+from debussy.card.model import ENTRY_KINDS, commands_on_board
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
 from debussy.card.views import (
     Answer,
     Answered,
     Arm,
     ArmableIssue,
     ArmableIssues,
-    ArtifactFile,
-    ArtifactView,
-    AwaitingCard,
     AwaitingCards,
     CardActivity,
-    CardChange,
-    CardColumn,
+    CardCounts,
     CardDetail,
     CardDiff,
     CardLinks,
     CardListing,
-    CardsAtState,
     CardsOnBoard,
     CardView,
     Comment,
     Commented,
     Decide,
     Decided,
-    DecisionTaken,
-    DepositCount,
-    JournalLine,
     JournalPage,
-    LinkState,
     NewCard,
-    PlacedCard,
     Released,
+    StateLineView,
     Timeline,
-    TimelineFriction,
-    TimelinePhase,
     TimelineRow,
     TimeSplit,
     TurnsView,
-    WaitingLine,
     Write,
     Written,
 )
@@ -100,7 +89,6 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents,
 
 
 __all__ = [
-    "ACTIVITIES",
     "ENTRY_KINDS",
     "SCHEMA_V1",
     "SCHEMA_V2",
@@ -109,45 +97,35 @@ __all__ = [
     "SCHEMA_V5",
     "SCHEMA_V6",
     "SCHEMA_V7",
+    "SCHEMA_V8",
+    "SCHEMA_V9",
     "Answer",
     "Answered",
     "Arm",
     "ArmableIssue",
     "ArmableIssues",
-    "ArtifactFile",
-    "ArtifactView",
-    "AwaitingCard",
     "AwaitingCards",
     "CardActivity",
-    "CardChange",
-    "CardColumn",
+    "CardCounts",
     "CardDetail",
     "CardDiff",
     "CardLinks",
     "CardListing",
     "CardView",
     "Cards",
-    "CardsAtState",
     "CardsOnBoard",
     "Comment",
     "Commented",
     "Decide",
     "Decided",
-    "DecisionTaken",
-    "DepositCount",
-    "JournalLine",
     "JournalPage",
-    "LinkState",
     "NewCard",
-    "PlacedCard",
     "Released",
+    "StateLineView",
     "TimeSplit",
     "Timeline",
-    "TimelineFriction",
-    "TimelinePhase",
     "TimelineRow",
     "TurnsView",
-    "WaitingLine",
     "Write",
     "Written",
     "commands_on_board",

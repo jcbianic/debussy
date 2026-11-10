@@ -1,0 +1,34 @@
+# ADR 0040 — Le stage master : l'agent qu'un état nomme, prévenu de chaque carte qui y entre
+
+**Statut** : proposé (2026-11-10), en attente de la confirmation du Directeur. Vient de sa demande (carte 28) : un agent qui réagit à
+l'arrivée d'une carte, par exemple, au board tempo, préparer ou mettre à jour la PR de promotion vers `main` quand une carte est livrée
+en `staging` ; ou un agent de file de fusion à l'atterrissage. Le comportement reste à l'instance et au board ; la grammaire est dans
+le core. Le cadrage de la carte a reçu un « Go » (questions 1 à 3 de la carte : un agent par état, l'entrée seule, l'orchestrateur de
+la carte non concerné).
+
+## Les décisions
+
+**D1. Un état peut nommer un rôle : `[[states]] master = "<rôle>"`.** Le rôle se déclare comme les autres (ADR 0032 : le board,
+l'instance ou le core ; un rôle inconnu refuse le fichier, `states[i].master`). Seuls les états des cartes en ont un, pas ceux des
+lanes. Le core ne fournit aucun rôle par défaut : sans `master`, l'état ne prévient personne.
+
+**D2. L'agent est un par état, possédé par le board.** Né à la première carte qui entre, owner `board:<id>`, nommé `stage-<board>-<état>`,
+dans le `workdir` du board ; son brief est le board et l'état qu'il veille. Le même rôle peut servir deux états (deux agents). Un
+agent né garde son rôle, comme les autres (ADR 0032, D3).
+
+**D3. L'événement est l'entrée dans l'état, et rien d'autre.** La brique Card (qui connaît l'état d'une carte et son journal) dit à
+l'agent la carte, d'où elle vient et les cartes déjà là ; une fois par entrée (`card_stage_told`, une ligne par carte, remplacée par
+l'entrée suivante : une carte qui revient est redite). La passe (`Cards.sweep`) dit ce que la pause avait refusé. C'est un message, pas
+une barrière : aucun déplacement n'attend l'agent ni n'est refusé à cause de lui, et l'agent n'a pas d'autre droit que n'importe quelle
+session (l'identité est déclarée, pas prouvée, ADR 0018). L'orchestrateur de la carte garde ses propres messages.
+
+**D4. Ce que ce n'est pas : une lane.** Une lane (ADR 0024) est un corps de travail que le Directeur compose, dont l'orchestrateur est
+réveillé par les cartes qui en font partie. Le stage master n'a pas d'appartenance : il est la station d'un état, il voit toutes les
+cartes qui y passent. Ce n'est pas non plus le `delivery master` écarté à l'ADR 0036 : le core n'en fournit pas, c'est l'instance qui
+choisit d'en déclarer un.
+
+## Ce qui n'est pas décidé
+
+Réagir à la sortie d'un état, au dépôt d'un artefact ou à une décision ; plusieurs stage masters pour un état ; la pastille du stage
+master dans l'en-tête de la colonne (il se lit aujourd'hui dans l'onglet Agents de l'Observabilité, owner `board:<id>`, et dans l'indice
+de grammaire de la page du board).

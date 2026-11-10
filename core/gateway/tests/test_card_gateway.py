@@ -1,6 +1,7 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
 from debussy.board import Issue, Pull
+from debussy.board.model import IssueProject
 from debussy.card import Write
 from debussy.kernel.caller import Caller
 
@@ -85,6 +86,14 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
     world.cards.deposit("1", "demo", f)
     waits = client.get("/cards/awaiting").json()["cards"]
     assert [(a["card"]["id"], a["card"]["board"], a["late"]) for a in waits] == [(1, "auto", False)] and waits[0]["since"]
+
+
+def test_the_cards_of_every_board_are_counted_by_state(client, world):
+    world.add_board("self", "todo", "draft")
+    assert client.get("/cards/counts").json() == {"boards": {}}
+    client.post("/cards", json={"title": "Un", "board": "self"})
+    client.post("/cards", json={"title": "Deux", "board": "self"})
+    assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}}
 
 
 def test_a_journal_is_read_at_a_scope(client, world):
@@ -189,10 +198,13 @@ ISSUES = '[board]\nname = "P"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n
 def test_a_groups_issues_are_read_and_one_arms_a_card(client, world):
     world.define("p", ISSUES)
     assert client.put("/boards/p/groups", json={"id": "backlog", "label": "À cadrer"}).json()["groups"][0]["assignee"] == "@me"
-    world.on_github["acme/produit"] = [Issue(12, "Le tableau", "https://github.com/acme/produit/issues/12", "Une page.")]
+    world.on_github["acme/produit"] = [
+        Issue(12, "Le tableau", "https://github.com/acme/produit/issues/12", "Une page.", projects=(IssueProject("Roadmap", "Todo"),))
+    ]
     found = client.get("/cards/board/p/issues").json()
     assert (found["repository"], found["group"]["criteria"]) == ("acme/produit", "ouvertes · assignées à vous (@me)")
     assert [(x["issue"]["ref"], x["card"]) for x in found["issues"]] == [("acme/produit#12", None)]
+    assert (found["statuses"], found["issues"][0]["issue"]["projects"]) == (["Todo"], [{"project": "Roadmap", "status": "Todo"}])
     r = client.post("/cards/arm", json={"board": "p", "issue": 12})
     assert r.status_code == 201 and (r.json()["title"], r.json()["brief"], r.json()["issue"]) == (
         "Le tableau",

@@ -6,7 +6,7 @@ definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { l
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, tell, writing, line, write, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline } = page;
+const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, tell, chat, writing, line, write, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -31,16 +31,16 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
       <BasePill v-if="data.since" outline data-test="card-since">depuis {{ cardDuration(cardAge(data.since, now)) }}</BasePill>
     </template>
     <CardDashboard
-      v-model:who="who" :detail="data" :timeline="timeline" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
+      v-model:who="who" v-model:message="message" :detail="data" :timeline="timeline" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"
       :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value"
-      :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value" :replying="replying.busy.value" :reply-failure="replying.failure.value" :links="links.states.value" :links-busy="links.busy.value"
+      :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value" :replying="replying.busy.value" :reply-failure="replying.failure.value" :chat="chat" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       :changes="diff.files.value" :changes-busy="diff.busy.value" :changes-failure="diff.failure.value"
-      @tab="setTab" @focus="setFocus" @decide="decide" @answer="answer" @reply="reply" @comment="comment" @older="older" @links="links.read"
+      @tab="setTab" @tell="tell" @focus="setFocus" @decide="decide" @answer="answer" @reply="reply" @comment="comment" @older="older" @links="links.read"
     />
     <template #rail>
       <CardRail
-        v-model:message="message" v-model:line="line" :detail="data" :busy="busy" :failure="failure" :telling="telling.busy.value" :told="telling.failure.value"
-        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @tell="tell" @write="write"
+        v-model:line="line" :detail="data" :busy="busy" :failure="failure"
+        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @write="write"
       />
     </template>
   </AppPage>

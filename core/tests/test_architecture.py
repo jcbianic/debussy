@@ -10,10 +10,12 @@ import ast
 import importlib
 import re
 import tomllib
+import typing
 from pathlib import Path
 from typing import Any
 
 import pytest
+import typer.main
 from pydantic import BaseModel
 
 from debussy.kernel.views import View
@@ -68,11 +70,66 @@ def test_outside_a_brick_nothing_reaches_its_files():
         assert ((f"debussy.{brick}.*",), (f"debussy.{brick}",)) in protected, f"{brick}: no contract keeps its files inside it"
 
 
-def test_every_brick_with_pure_rules_has_them_under_the_purity_contract():
-    sources = set(contract("A brick's pure rules")["source_modules"])
-    for brick in bricks():
-        pure = {f"debussy.{brick}.{n}" for n in ("model", "gates", "tree", "stream") if (DOMAIN / brick / f"{n}.py").is_file()}
-        assert pure <= sources, f"{brick}: {sorted(pure - sources)} not under the purity contract"
+# What touches the outside (the ledger, a file, a process, the network) or wires it, in each brick and module: its adapters. Every
+# other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
+ADAPTERS = {
+    "session": {"service", "store", "runner", "_supervise", "workspace", "fake"},
+    "agent": {"service", "store"},
+    "board": {"service", "store", "files", "clones", "github"},
+    "card": {"service", "store"},
+    "host": {"service", "store", "probe"},
+    "account": {"service", "store", "claude", "quota"},
+    "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
+}
+PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
+
+
+def unguarded(files: dict[str, set[str]], adapters: dict[str, set[str]], pure: set[str], forbidden: set[str]) -> list[str]:
+    """What breaks the purity rule, for the `files` of each brick or module (`bricks()` and `MODULES`, by name, without `__init__`):
+    a file neither declared an adapter nor `pure` (under a purity contract), an adapter declared that is no file, and an adapter of a
+    brick that a pure file is not `forbidden` to import (the module's are not: its pure file reads their views)."""
+    missing = []
+    for name, found in sorted(files.items()):
+        declared = adapters.get(name)
+        if declared is None:
+            missing.append(f"{name}: its adapters are not declared (ADAPTERS)")
+            continue
+        missing += [
+            f"debussy.{name}.{f}: neither an adapter nor under a purity contract"
+            for f in sorted(found - declared)
+            if f"debussy.{name}.{f}" not in pure
+        ]
+        missing += [f"debussy.{name}.{f}: declared an adapter, but there is no such file" for f in sorted(declared - found)]
+        if name not in MODULES:
+            missing += [
+                f"debussy.{name}.{f}: an adapter a pure file may import"
+                for f in sorted(declared & found)
+                if f"debussy.{name}.{f}" not in forbidden
+            ]
+    return missing
+
+
+def test_every_file_of_a_brick_is_an_adapter_or_pure():
+    files = {b: {p.stem for p in (DOMAIN / b).glob("*.py")} - {"__init__"} for b in [*bricks(), *MODULES]}
+    contracts = [contract(name) for name in PURITY]
+    pure = {m for c in contracts for m in c["source_modules"]}
+    forbidden = set.intersection(*(set(c["forbidden_modules"]) for c in contracts))
+    assert not unguarded(files, ADAPTERS, pure, forbidden), "\n".join(unguarded(files, ADAPTERS, pure, forbidden))
+    assert contracts[1].get("allow_indirect_imports") is True  # the second reads a brick below through its package: direct imports only
+
+
+def test_the_purity_guard_bites():
+    files, adapters = {"host": {"model", "probe", "views"}}, {"host": {"probe"}}
+    pure, forbidden = {"debussy.host.model", "debussy.host.views"}, {"debussy.host.probe"}
+    assert unguarded(files, adapters, pure, forbidden) == []
+    assert unguarded(files, adapters, pure - {"debussy.host.views"}, forbidden) == [
+        "debussy.host.views: neither an adapter nor under a purity contract"
+    ]
+    assert unguarded(files, {"host": {"probe", "cache"}}, pure, forbidden) == [
+        "debussy.host.cache: declared an adapter, but there is no such file"
+    ]
+    assert unguarded(files, adapters, pure, set()) == ["debussy.host.probe: an adapter a pure file may import"]
+    assert unguarded(files, {}, pure, forbidden) == ["host: its adapters are not declared (ADAPTERS)"]
 
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
@@ -175,6 +232,157 @@ def test_the_command_guard_bites():
     assert above("board") == ["card", "instance"] and "board" in above("session") and above("card") == []
     assert commands_named("board", "`debussy card list --board x` ; `debussy board show`") == ["debussy card"]
     assert commands_named("card", "`debussy card show` ; `debussy board show`") == []
+
+
+# Nor does a brick name an option that only the commands of a brick above it take (`--to` of `debussy card write`, in Board's prompts
+# and refusals): the console shows those refusals too, where no option means anything. The options are read from the CLI's own apps.
+# What a brick names today is listed below, with why: the list only shrinks.
+NAMED_ABOVE = {
+    # The card type's part of a board's prompts and the refusals of a journal line are Card's words, still written by Board: they move
+    # into Card with the Board/Card rework (handed down by the composition root, as `card.commands_on_board` is).
+    ("domain/debussy/board/model.py", "--to"),
+    ("domain/debussy/board/model.py", "--url"),
+}
+
+
+def cli_options(module: str) -> set[str]:
+    """The long options the commands of `debussy <module>` take, read from its typer app."""
+    command = typer.main.get_command(importlib.import_module(f"debussy_cli.{module}").app)
+    return {o for c in getattr(command, "commands", {}).values() for p in c.params for o in p.opts if o.startswith("--")}
+
+
+def options_named(source: str, options: set[str]) -> list[str]:
+    return sorted({o for o in options if re.search(rf"(?<![\w-]){re.escape(o)}(?![\w-])", source)})
+
+
+def test_a_brick_names_no_option_that_only_a_brick_above_it_takes():
+    every = [*bricks(), *MODULES]
+    taken = {b: cli_options(b) for b in every}
+    found = set()
+    for b in every:
+        theirs = set().union(*(taken[a] for a in above(b))) - set().union(*(taken[x] for x in every if x not in above(b)))
+        for p in sorted((DOMAIN / b).rglob("*.py")):
+            found |= {(str(p.relative_to(CORE)), o) for o in options_named(p.read_text(encoding="utf-8"), theirs)}
+    assert found - NAMED_ABOVE == set(), "a brick names an option of a brick above it (let the brick above write it)"
+    assert NAMED_ABOVE - found == set(), "no longer named: remove it from NAMED_ABOVE"
+
+
+def test_the_option_guard_bites():
+    assert {"--to", "--url"} <= cli_options("card") and "--to" not in cli_options("board")
+    assert options_named("répond à `x` (`--to` : la place) ; un lien : `--url`, pas `--file`", {"--to", "--url"}) == ["--to", "--url"]
+    assert options_named("--top, x--to, --to-do", {"--to"}) == []
+
+
+# The words one brick says for another, below it, stay the same: Board knows in advance the kinds of line a card's journal is written
+# with (`CORE_KINDS`, which a card type may not declare again), and Agent names its agents and their efforts as Session names sessions.
+
+
+def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
+    import debussy.agent.model as agent_model
+    import debussy.agent.roles as agent_roles
+    import debussy.session.model as session_model
+    from debussy.board import CORE_KINDS
+    from debussy.card import ENTRY_KINDS
+    from debussy.session import Effort
+
+    assert set(CORE_KINDS) == set(ENTRY_KINDS)
+    assert (agent_model.NAME.pattern, agent_model.KIND.pattern) == (session_model.NAME.pattern, session_model.KIND.pattern)
+    assert {"", *agent_roles.EFFORTS} == set(typing.get_args(Effort.__value__))
+
+
+# A brick's interface is what its callers use, no more (a deep module): every name a brick or a module exports (`__all__`), and every
+# public verb of its service, has a user in production code outside it (another brick, the composition root, an edge). What only the
+# tests use is listed below, with why: the lists only shrink.
+FOR_TESTS = {
+    "session": {"FakeAgent", "RateWindowView"},  # the runner the World runs sessions with; a rate window a test builds
+    "agent": {"Persona"},  # a role's persona a test declares
+    # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes) and the GitHub values it plays
+    "board": {
+        "BoardFiles",
+        "AUTHOR_ROLE",
+        "MASTER_ROLE",
+        "ORCHESTRATOR_ROLE",
+        "ICONS",
+        "COLORS",
+        "CAPACITY_MAX",
+        "CORE_KINDS",
+        "Doing",
+        "Issue",
+        "IssueGroup",
+        "Pull",
+    },
+    "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
+    "host": {"Reading"},  # what the World's machine says
+    "account": set(),
+    "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
+}
+VERBS_FOR_TESTS = {"card": {"deposit"}}  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
+
+
+def exported(module: str) -> list[str]:
+    tree = ast.parse((DOMAIN / module / "__init__.py").read_text(encoding="utf-8"))
+    [names] = [n.value for n in tree.body if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "__all__" for t in n.targets)]
+    return [e.value for e in ast.walk(names) if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+
+
+def names_used(module: str, source: str) -> set[str]:
+    """The names of `debussy.<module>` that `source` uses: imported from its package, or read on it (`account.wire`)."""
+    tree, used, bound = ast.parse(source), set(), {f"debussy.{module}"}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module == f"debussy.{module}":
+            used |= {a.name for a in n.names}
+        if isinstance(n, ast.ImportFrom) and n.module == "debussy":
+            bound |= {a.asname or a.name for a in n.names if a.name == module}
+    return used | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and ast.unparse(n.value) in bound}
+
+
+def production_outside(module: str) -> list[str]:
+    files = [*DOMAIN.rglob("*.py"), *CLI.rglob("*.py"), *GATEWAY.rglob("*.py")]
+    return [p.read_text(encoding="utf-8") for p in files if (DOMAIN / module) not in p.parents and "__pycache__" not in p.parts]
+
+
+def interface_unused(exports: list[str], used: set[str], verbs: list[str], called: str, kept: set[str], kept_verbs: set[str]) -> list[str]:
+    """What an interface offers that nothing outside uses (`exports` against `used`, `verbs` against the `.verb(` of `called`), but what
+    is `kept` for the tests; and what is kept but used, or no longer offered."""
+    names = [x for x in exports if not x.startswith("SCHEMA_") and x != "wire"]
+    found = [f"{x}: exported, used by nothing outside" for x in names if x not in used and x not in kept]
+    found += [f"{x}: kept for the tests, but used outside or not exported" for x in sorted(kept) if x in used or x not in names]
+    idle = {v for v in verbs if not re.search(rf"\.{v}\(", called)}
+    found += [f"{v}(): a verb nothing outside calls" for v in sorted(idle - kept_verbs)]
+    return found + [f"{v}(): kept for the tests, but called outside or gone" for v in sorted(kept_verbs - idle)]
+
+
+def service_verbs(module: str) -> list[str]:
+    tree = ast.parse((DOMAIN / module / "service.py").read_text(encoding="utf-8"))
+    service = max((c for c in tree.body if isinstance(c, ast.ClassDef)), key=lambda c: len(c.body))
+    return [m.name for m in service.body if isinstance(m, ast.FunctionDef) and not m.name.startswith("_")]
+
+
+def test_every_name_and_verb_of_an_interface_has_a_user_outside():
+    found = []
+    for module in [*bricks(), *MODULES]:
+        sources = production_outside(module)
+        used = set().union(*(names_used(module, s) for s in sources))
+        unused = interface_unused(
+            exported(module), used, service_verbs(module), "\n".join(sources), FOR_TESTS[module], VERBS_FOR_TESTS.get(module, set())
+        )
+        found += [f"debussy.{module}: {x}" for x in unused]
+    assert not found, "\n".join(found)
+
+
+def test_the_interface_guard_bites():
+    assert names_used("host", "from debussy.host import Host, wire\nfrom debussy import account\naccount.wire(x)") == {"Host", "wire"}
+    assert names_used("account", "from debussy import account as a\na.wire(x)\nb.quota") == {"wire"}
+    assert interface_unused(["Host", "Probe", "SCHEMA_V1", "wire"], {"Host"}, ["now"], "h.now()", set(), set()) == [
+        "Probe: exported, used by nothing outside"
+    ]
+    assert interface_unused(["Host", "Reading"], {"Host"}, ["now", "sample"], "h.now()", {"Reading"}, set()) == [
+        "sample(): a verb nothing outside calls"
+    ]
+    assert interface_unused(["Host"], {"Host"}, ["now"], "h.now()", {"Gone"}, {"now"}) == [
+        "Gone: kept for the tests, but used outside or not exported",
+        "now(): kept for the tests, but called outside or gone",
+    ]
 
 
 # Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
@@ -308,3 +516,36 @@ def test_the_core_names_no_instance():
 def test_the_instance_guard_bites():
     assert names_of_instances_in("the Acme's brief, GLOBEX", ["acme", "globex"]) == ["acme", "globex"]
     assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []
+
+
+# The ledger's lock guards its connection (conftest: `Watched`, `outside`): production code uses the connection only with the lock held,
+# and what is slow and outside the ledger only with it released. The whole suite holds both; these prove the guard bites.
+
+
+def _written_in(module: str, source: str) -> Any:
+    """The function `f` of `source`, as if written in `module`: the guard reads the modules of the frames that use the ledger."""
+    namespace: dict[str, Any] = {"__name__": module}
+    exec(compile(source, f"<{module}>", "exec"), namespace)
+    return namespace["f"]
+
+
+def test_the_lock_guard_bites(world):
+    from conftest import FAULTS, outside
+
+    read = "def f(db): return db.execute('SELECT 1').fetchone()"
+    store, service = _written_in("debussy.board.store", read), _written_in("debussy.board.service", read)
+    store(world.ledger.db)  # a store a test calls, alone on the ledger
+    world.ledger.db.execute("SELECT 1")  # a test's own read
+    with world.ledger.lock:
+        service(world.ledger.db)
+        outside(world.ledger, "nothing", lambda: None)  # watched, not called
+    outside(world.ledger, "a process", lambda: None)()  # called with the lock released
+    assert FAULTS == []
+    service(world.ledger.db)
+    _written_in("debussy.board.service", "def f(store, db): return store(db)")(store, world.ledger.db)
+    with world.ledger.lock:
+        outside(world.ledger, "a process", lambda: None)()
+    breaches, FAULTS[:] = list(FAULTS), []
+    assert len(breaches) == 3
+    assert all("debussy.board.service.f (line 1)" in b for b in breaches[:2])
+    assert breaches[2] == "a process called with the ledger's lock held"

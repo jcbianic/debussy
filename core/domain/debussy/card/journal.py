@@ -1,6 +1,7 @@
 """journal: a card's journal, read in one place. It touches no file, no process, no ledger: it is handed the lines the ledger holds (and
 what their boards call their words, and the parties' names) and returns what the card shows of them, the brick's views. A line's data
-is written and read here, and nowhere else.
+is written and read here, and nowhere else, but for the three keys the board folds (`board.fold`: an artifact's `type`, a decision's
+`decision` and `option`): they are written here and read there.
 
 The **journal** is the ordered, append-only list of what happened to a card, each line typed and signed by who declared it: the only
 truth about the card. Each line keeps the state the card was at once it was written (the one a `state` line enters), so a journal is
@@ -33,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
-from debussy.board import ArtifactTypeView, DecisionView, Facts, Line, WaitingView
+from debussy.board import ArtifactTypeView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.card.model import CardEntry, Choice, Deposit, Entry, EntryKind, Plan, Proof, Question, Reply, Shot
 from debussy.card.views import (
     AnswerView,
@@ -171,20 +172,12 @@ def _question_of(x: dict[str, Any]) -> Question:
 
 def facts(state: str, lines: Iterable[Entry], type: str = "") -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
-    of each (its option, its place), and its lines (each with its kind and the place of the line it answers), by the journal's order."""
-    deposits: dict[str, int] = {}
-    decisions: dict[str, tuple[str, int]] = {}
-    placed: list[Line] = []
-    for e in lines:
-        if e.id is None:
-            continue
-        if e.kind == "artifact":
-            deposits[deposited(e).type] = e.id
-        elif e.kind == "decision":
-            c = chosen(e)
-            decisions[c.decision] = (c.option, e.id)
-        placed.append(Line(e.id, e.kind, answered(e)))
-    return Facts(state=state, type=type, deposits=deposits, decisions=decisions, lines=tuple(placed))
+    of each (its option, its place), and its lines (each with its kind and the place of the line it answers), by the journal's order.
+    The board folds the deposits and the decisions (`board.fold`); the card says which line answers which."""
+    found = list(lines)
+    deposits, decisions = fold(found)
+    placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
+    return Facts(state=state, type=type, deposits=deposits, decisions=decisions, lines=placed)
 
 
 def artifacts(lines: Iterable[Entry], words: Words, names: Mapping[str, str] | None = None) -> list[ArtifactView]:

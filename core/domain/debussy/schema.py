@@ -39,6 +39,12 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V5,  # 21. sessions.args: what a session's starter adds to each run's command line, never read
     agent.SCHEMA_V2,  # 22. agents.args: an agent's declared role in Claude Code's words, given to each session it starts
     board.SCHEMA_V5,  # 23. board_journal: what happened to a board, each line signed
+    board.SCHEMA_V6,  # 24. board_state_capacity: how many cards a board lets be at one of its states, this machine's
+    card.SCHEMA_V8,  # 25. card_in_line: a card told it waits in line at a state, until it is told its turn
+    board.SCHEMA_V7,  # 26. board_state_pause: a state paused, since when, this machine's
+    account.SCHEMA_V3,  # 27. quota_probe: the probe's last reading and how it went, once in <runtime>/quota.json
+    card.SCHEMA_V9,  # 28. card_stage_told: a card told to the stage master of the state it entered, once per entry
+    board.SCHEMA_V8,  # 29. board_issue_groups.status: the status on a GitHub Project an arming dialog first shows
 )
 
 

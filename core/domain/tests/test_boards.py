@@ -2,6 +2,8 @@
 list, tell (its master), note (its journal), sync (the engine's pass over the files), and what the Card brick asks (rules, workdir,
 issues: its issue groups read on GitHub)."""
 
+import threading
+
 import pytest
 from pydantic import ValidationError
 
@@ -29,7 +31,7 @@ from debussy.board import (
     wire,
 )
 from debussy.board.github import Gh
-from debussy.board.model import INSTRUCTIONS, ORCHESTRATION, starter
+from debussy.board.model import INSTRUCTIONS, ORCHESTRATION, IssueProject, starter
 from debussy.board.rules import core_role
 from debussy.board.store import BoardStore
 from debussy.card import commands_on_board
@@ -299,15 +301,13 @@ def test_a_board_says_which_states_show_their_cards_folded_by_default(world):
     assert [(s.state, s.fold) for c in on.columns for s in c.states] == [("a", False), ("z", True)]
 
 
-def test_a_boards_rules_carry_its_end_states_and_how_it_weighs_its_cards_activity(world):
+def test_a_boards_rules_carry_its_end_states(world):
+    # How the board weighs its cards' activity (`[activity]`) is judged by `rules.cards.doing`: `test_board_activity.py`.
     world.define(
         "fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\n[activity]\nfirst = "failed"\nlate = 30\n'
     )
     rules = world.boards.rules("fin")
     assert [(s.id, s.end) for s in rules.cards.states] == [("a", ""), ("z", "success")]  # the card cycle's
-    assert (rules.activity.first, rules.activity.late) == ("failed", 30)  # the board's, for each of its cycles
-    world.define("b", TWO)
-    assert (world.boards.rules("b").activity.first, world.boards.rules("b").activity.late) == ("awaits", 0)
 
 
 def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
@@ -433,14 +433,50 @@ def test_the_master_s_title_fits_the_title_s_limit_with_the_longest_board_name(w
     assert title.startswith("Master du board nnn") and len(title) == TITLE_MAX
 
 
-def test_the_next_messages_go_to_the_same_master_even_archived(world):
+def test_a_message_naming_an_archived_conversation_wakes_it(world):
     world.define("b", starter("b"))
     world.boards.tell("b", "un")
     world.sessions.archive("master-b")
-    told = world.boards.tell("b", "deux")
+    told = world.boards.tell("b", "deux", conversation="master-b")
     assert told.name == "master-b" and told.outcome in ("queued", "resumed")
     assert [m.body for m in world.sessions.get("master-b").messages][-1] == "deux"
     assert len(world.agents.owned("board:b").sessions) == 1 and world.agents.list(owner="board:b", archived=None).total == 1
+
+
+def test_a_new_conversation_is_another_agent_and_a_message_goes_to_the_newest_not_archived(world):
+    world.define("b", starter("b"))
+    world.boards.tell("b", "un")
+    second = world.boards.tell("b", "deux", new=True)
+    assert (second.outcome, second.name) == ("started", "master-b.2")
+    d = world.boards.get("b")
+    assert [c.name for c in d.conversations] == ["master-b.2", "master-b"] and d.master is not None and d.master.name == "master-b.2"
+    assert world.boards.tell("b", "trois").name == "master-b.2"
+    assert world.boards.tell("b", "quatre", conversation="master-b").name == "master-b"
+    assert world.agents.get("master-b.2").agent.role == world.agents.get("master-b").agent.role
+
+
+def test_an_archived_conversation_leaves_the_default_and_with_none_left_a_message_makes_one_born(world):
+    world.define("b", starter("b"))
+    world.boards.tell("b", "un")
+    world.boards.tell("b", "deux", new=True)
+    world.sessions.archive("master-b.2")
+    d = world.boards.get("b")
+    assert (
+        [(c.name, c.archived) for c in d.conversations] == [("master-b.2", True), ("master-b", False)]
+        and d.master is not None
+        and d.master.name == "master-b"
+    )
+    assert world.boards.tell("b", "trois").name == "master-b"
+    world.sessions.archive("master-b")
+    assert world.boards.get("b").master is None
+    born = world.boards.tell("b", "quatre")
+    assert (born.outcome, born.name) == ("started", "master-b")  # its name freed by archiving
+    assert [c.archived for c in world.boards.get("b").conversations] == [False, True, True]
+
+
+def test_a_conversation_the_board_does_not_have_is_not_found(world):
+    world.define("b", starter("b"))
+    assert kind_of(lambda: world.boards.tell("b", "x", conversation="master-z")) == (Kind.NOT_FOUND, "CONVERSATION")
 
 
 def test_a_blank_message_to_the_master_is_refused_even_when_the_board_adds_its_own_words(world):
@@ -667,6 +703,74 @@ def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(wor
     assert launched == [True, True]
 
 
+class _Held:
+    """The brick's connection, noting at each use whether another thread could take the ledger's lock meanwhile."""
+
+    def __init__(self, world, db):
+        self.world, self.db, self.used = world, db, []
+
+    def execute(self, sql, *args):
+        self.used.append((" ".join(sql.split())[:70], self.world.lock_free()))
+        return self.db.execute(sql, *args)
+
+
+def test_the_ledger_is_read_and_written_by_the_boards_with_its_lock_held(world):
+    # The ledger's one connection is shared by every brick and every thread of the gateway: its lock is what serialises its use.
+    world.define("a", TWO)
+    held = _Held(world, world.boards._store._db)
+    world.boards._store._db = held
+    boards = world.boards
+    boards.create(NewBoard(id="z"))
+    boards.list()
+    boards.get("a")
+    boards.rules("a")
+    boards.capacity("a")
+    boards.file("a")
+    boards.workdir("a")
+    boards.set_capacity("a", SetCapacity(value=2))
+    boards.group("a", GroupIssues(id="backlog"))
+    boards.issues("a", "backlog")
+    boards.ungroup("a", "backlog")
+    boards.designate("a", "/srv/a")
+    boards.edit("a", TWO + "# édité\n")
+    boards.note("a", "Un mot.")
+    boards.tell("a", "Où en est-on ?")
+    boards.sync()
+    assert len(held.used) > 30 and [sql for sql, free in held.used if free] == []  # what it did with the lock free, if anything
+
+
+def test_boards_read_by_several_threads_while_another_writes_never_trip_the_shared_connection(world):
+    for id in "abc":
+        world.define(id, TWO)
+    readers, rounds = 8, 100
+    start, errors = threading.Barrier(readers + 1), []
+
+    def reading():
+        start.wait()
+        for i in range(rounds):
+            try:
+                assert world.boards.list().total == 3
+                world.boards.get("abc"[i % 3])
+                world.boards.rules("abc"[i % 3])
+            except Exception as e:
+                errors.append(repr(e))
+
+    def writing():
+        start.wait()
+        for i in range(rounds):
+            try:
+                world.boards.set_capacity("a", SetCapacity(value=i % 4))
+            except Exception as e:
+                errors.append(repr(e))
+
+    threads = [threading.Thread(target=reading) for _ in range(readers)] + [threading.Thread(target=writing)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+
+
 class Counted(BoardFiles):
     """The boards' folder, counting what is read in it."""
 
@@ -842,6 +946,8 @@ def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filter
         ("closed", "closed", "", ""),
     ]
     assert world.define("c", TWO).issues == []
+    kept = world.boards.group("b", GroupIssues(id="backlog", status="Todo")).groups[0]
+    assert (kept.status, kept.criteria) == ("Todo", "ouvertes · assignées à vous (@me) · statut « Todo »")
 
 
 def test_a_group_out_of_its_rules_or_on_no_board_is_refused_and_one_removed_is_gone(world):
@@ -868,13 +974,16 @@ def test_a_groups_issues_are_read_on_github_in_the_boards_repository(world):
             "v5",
             ("ui",),
             "2026-11-01T10:00:00Z",
+            (IssueProject("Roadmap", "In progress"),),
         ),
-        Issue(7, "Une autre"),
+        Issue(7, "Une autre", projects=(IssueProject("Roadmap", "Todo"), IssueProject("Autre", "Todo"), IssueProject("Hors"))),
     ]
     found = world.boards.issues("b")  # its first group, by default
     assert (found.board, found.repository, found.group.id) == ("b", "acme/produit", "backlog")
     assert world.github_asked[-1][1].milestone == "v5" and world.lock_free()
     first, second = found.issues
+    assert found.statuses == ["In progress", "Todo"]  # each once, in the order met
+    assert [(p.project, p.status) for p in first.projects] == [("Roadmap", "In progress")]
     assert (first.ref, first.number, first.title, first.body, first.assignees, first.milestone, first.labels) == (
         "acme/produit#12",
         12,
@@ -918,19 +1027,30 @@ def test_gh_is_asked_for_a_groups_issues_and_what_it_says_is_read(tmp_path):
     said = (
         '[{"number": 12, "title": " Le tableau ", "body": "Une page.", "url": "https://github.com/acme/app/issues/12", "state": "OPEN",'
         ' "assignees": [{"login": "octocat"}, {"name": "sans login"}], "milestone": {"title": "v5"}, "labels": [{"name": "ui"}],'
-        ' "updatedAt": "2026-11-01T10:00:00Z"}, {"number": 3, "milestone": null, "labels": "odd"}, {"title": "sans numéro"}]'
+        ' "updatedAt": "2026-11-01T10:00:00Z",'
+        ' "projectItems": [{"status": {"name": "In progress"}, "title": "Roadmap"}, {"status": null, "title": "Autre"}, "odd"]},'
+        ' {"number": 3, "milestone": null, "labels": "odd"}, {"title": "sans numéro"}]'
     )
     gh = Gh(fake_gh(tmp_path, said))
     first, second = gh.issues("acme/app", IssueGroup("b", "b", "all", "@me", "v5"))
     assert first == Issue(
-        12, "Le tableau", "https://github.com/acme/app/issues/12", "Une page.", "open", ("octocat",), "v5", ("ui",), "2026-11-01T10:00:00Z"
+        12,
+        "Le tableau",
+        "https://github.com/acme/app/issues/12",
+        "Une page.",
+        "open",
+        ("octocat",),
+        "v5",
+        ("ui",),
+        "2026-11-01T10:00:00Z",
+        (IssueProject("Roadmap", "In progress"), IssueProject("Autre")),
     )
     assert second == Issue(3, "")
     args = (tmp_path / "args").read_text().splitlines()
     assert args[:8] == ["issue", "list", "--repo", "acme/app", "--state", "all", "--limit", "100"]
     assert (
         args[-4:] == ["--assignee", "@me", "--milestone", "v5"]
-        and "number,title,body,url,state,assignees,milestone,labels,updatedAt" in args
+        and "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems" in args
     )
     gh.issues("acme/app", IssueGroup("b", "b"))
     assert "--assignee" not in (tmp_path / "args").read_text() and Gh(fake_gh(tmp_path, "")).issues("a/b", IssueGroup("b", "b")) == ()

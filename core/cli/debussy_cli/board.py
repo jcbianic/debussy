@@ -27,12 +27,13 @@
         say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--json]
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
-    debussy board capacity --id ID [--value N] [--json]
+    debussy board capacity --id ID [--state S] [--value N] [--pause | --resume] [--json]
         how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
-        work and those that wait their turn; this machine's, kept by the ledger, never in the board's file
+        work and those that wait their turn; with --state S, how many may be at that state, and --pause holds it (no card is placed
+        at it that was not there) until --resume; this machine's, kept by the ledger, never in the board's file
     debussy board clone --id ID [--json]
         the board's clone made where it belongs, if no git clone is there: `git clone` of its repository (exit 3 when git fails)
-    debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--json]
+    debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S] [--json]
         one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of its repository by their
         filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
     debussy board ungroup --id ID --group G [--json]
@@ -64,9 +65,10 @@ from debussy.board import (
     NewBoard,
     NewType,
     SetCapacity,
+    SetPause,
     StateView,
 )
-from debussy.card import TurnsView
+from debussy.card import StateLineView, TurnsView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
@@ -192,6 +194,8 @@ def show(
             return d.definition.rstrip()
         lines = [board_text(d.board), clone_text(d.clone)]
         lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+        if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
+            lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
         return "\n".join(lines)
 
@@ -265,12 +269,15 @@ def tell(
     text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined); or --prompt-file.")] = None,
     id: Id = "",
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
+    conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the master.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Say something to the board's master, an agent the board owns; the first message makes it born."""
+    """Say something to the board's master, an agent the board owns, in one of its conversations (by default the newest not archived;
+    the first message makes it born)."""
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
-    told = debussy.boards.tell(_needed(id), body, caller_of(debussy))
+    told = debussy.boards.tell(_needed(id), body, caller_of(debussy), conversation=conversation, new=new)
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
@@ -305,14 +312,34 @@ def designate(
 def capacity(
     id: Id = "",
     value: Annotated[int | None, typer.Option(help="How many cards may work at once, 0 for no limit (without: only say it).")] = None,
+    state: Annotated[
+        str, typer.Option(help="A state of the board: its capacity is how many cards may be at it at once, the others queue.")
+    ] = "",
+    paused: Annotated[bool | None, typer.Option("--pause/--resume", help="With --state: no card is placed at it until resumed.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Set a board's capacity, or say it with the cards at work and those that wait their turn."""
+    """Set a board's capacity, or say it with the cards at work and those that wait their turn; with `--state`, that state's, and
+    its pause (`--pause`: no card is placed at it that was not there; `--resume`)."""
     debussy = wiring.debussy()
     key = _needed(id)
+    if paused is not None:
+        if not state:
+            raise invalid("STATE", "--state manque : dites quel état mettre en pause ou reprendre")
+        debussy.boards.set_pause(key, SetPause(state=state, paused=paused), caller_of(debussy))
     if value is not None:
-        debussy.boards.set_capacity(key, SetCapacity(value=value), caller_of(debussy))
-    output(debussy.cards.on_board(key).turns, as_json, lambda t: turns_text(key, t))
+        debussy.boards.set_capacity(key, SetCapacity(value=value, state=state), caller_of(debussy))
+    on = debussy.cards.on_board(key)
+    if state:
+        output(on.state_lines.get(state, StateLineView()), as_json, lambda x: state_line_text(key, state, x))
+    else:
+        output(on.turns, as_json, lambda t: turns_text(key, t))
+
+
+def state_line_text(id: str, state: str, x: StateLineView) -> str:
+    limit = f"{x.capacity} card(s) at it at once" if x.capacity else "no limit"
+    line = f" in line: {', '.join(map(str, x.queue))}" if x.queue else " none in line"
+    limit += ", paused" if x.paused else ""
+    return f"capacity {id} {state}: {limit}; placed: {', '.join(map(str, x.placed)) or 'none'};{line}"
 
 
 def turns_text(id: str, t: TurnsView) -> str:
@@ -341,10 +368,15 @@ def group(
     state: Annotated[str, typer.Option(help="The issues' state: open, closed or all.")] = "open",
     assignee: Annotated[str, typer.Option(help='Whom they are assigned to: a GitHub login, @me, or "" for anyone.')] = "@me",
     milestone: Annotated[str, typer.Option(help="Their milestone's title (default: any).")] = "",
+    status: Annotated[
+        str, typer.Option(help="The status their GitHub Project gives them, shown first in the arming dialog (default: none).")
+    ] = "",
     as_json: Json = False,
 ) -> None:
     """Set one of a board's issue groups (a new one, or its filters): a card may be armed from its issues."""
-    req = GroupIssues.model_validate({"id": group, "label": label, "state": state, "assignee": assignee, "milestone": milestone})
+    req = GroupIssues.model_validate(
+        {"id": group, "label": label, "state": state, "assignee": assignee, "milestone": milestone, "status": status}
+    )
     debussy = wiring.debussy()
     output(debussy.boards.group(_needed(id), req, caller_of(debussy)), as_json, groups_text)
 

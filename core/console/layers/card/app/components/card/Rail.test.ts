@@ -6,7 +6,7 @@ import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
   card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "" },
-  activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 },
+  activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false },
   journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0,
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
@@ -27,17 +27,15 @@ test("a card is archived in two steps, and an archived card is unarchived in one
   assert.deepEqual(emitted.unarchive, [[]]);
 });
 
-test("a card on a board shows its orchestrator, or that it has none, and is told from the rail", async () => {
-  const { find, set, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "", message: "" });
-  assert.equal(find("[data-test=card-tell]"), null); // no board, no orchestrator
+test("a card on a board shows its orchestrator, or that it has none; it is told in the talk tab, not from the rail", async () => {
+  const { find, set } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
   await set({ detail: detail(null, "flux") });
   assert.match(find(".card-none")!.textContent!, /Pas d'orchestrateur/);
   const orchestrator = { id: "s1", name: "card-1", status: "idle" } as unknown as CardDetail["orchestrator"];
-  await set({ detail: { ...detail(null, "flux"), orchestrator }, message: "Où en es-tu ?" });
+  await set({ detail: { ...detail(null, "flux"), orchestrator } });
   assert.equal(find("[data-test=card-orchestrator] a")!.getAttribute("href"), "/sessions/s1"); // by its id, never its name
   assert.equal(find("[data-test=card-orchestrator] a")!.textContent, "card-1");
-  find("[data-test=card-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(emitted.tell, [[]]);
+  assert.equal(find("[data-test=card-tell]"), null);
 });
 
 test("the kinds the Director may write are offered, and a line is written from the rail", async () => {

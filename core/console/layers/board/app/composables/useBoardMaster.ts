@@ -1,24 +1,55 @@
-// The board's master as its panel draws it: whether the panel is open, its read and its trace, through the Session brick's routes, and
-// the conversation built from both by the Session layer's own rule (`buildChat`). Read while the panel is open only: its read again
-// and again, its trace while a run goes and when a run starts or ends.
-/** `id`: the master's session id ("": none yet). */
-export function useBoardMaster(id: Ref<string>) {
+// The board's master as its panel draws it: its conversations (each an agent: the one shown, a new one begun, the archived ones when
+// asked), whether the panel is open, the read and the trace of the one shown, through the Session brick's routes, and the chat built from
+// both by the Session layer's own rule (`buildChat`). Read while the panel is open only: its read again and again, its trace while a run
+// goes and when a run starts or ends. Which conversation a message reaches by default is the gateway's rule: nothing is picked until the
+// Director picks one.
+/** `detail`: the board as read; `reload`: reads it again (after an archiving). */
+export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, reload: () => Promise<unknown>) {
   const api = useBoardsApi();
   const open = ref(false);
-  const shown = computed(() => (open.value ? id.value : ""));
-  const detail = usePolledRead(() => `board-master-${shown.value}`, () => (shown.value ? api.master(shown.value) : Promise.resolve(null)), {
-    watch: [shown], when: () => !!shown.value,
+  const picked = ref("");   // a conversation's name; "": the board's default
+  const fresh = ref(false);   // a new conversation being begun
+  const archived = ref(false);   // the archived conversations drawn too
+  const archiving = useAct();
+
+  const conversations = computed(() => detail.value?.conversations ?? []);
+  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : detail.value?.master ?? null));
+  /** The name of the conversation shown ("": a new one, or none yet). */
+  const selected = computed(() => (fresh.value ? "" : picked.value || conversations.value.find((c) => !!c.current && c.current.id === session.value?.id)?.name || ""));
+  /** Who a message from the panel is for. */
+  const target = computed<BoardTalk | undefined>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : undefined));
+
+  const id = computed(() => (open.value ? session.value?.id ?? "" : ""));
+  const read = usePolledRead(() => `board-master-${id.value}`, () => (id.value ? api.master(id.value) : Promise.resolve(null)), {
+    watch: [id], when: () => !!id.value,
   });
-  const live = computed(() => !!detail.data.value && isOngoing(detail.data.value.session.status));
-  const traced = usePolledRead(() => `board-master-trace-${shown.value}`, () => (shown.value ? api.masterTrace(shown.value) : Promise.resolve(null)), {
-    watch: [shown], when: () => !!shown.value && live.value,
+  const live = computed(() => !!read.data.value && isOngoing(read.data.value.session.status));
+  const traced = usePolledRead(() => `board-master-trace-${id.value}`, () => (id.value ? api.masterTrace(id.value) : Promise.resolve(null)), {
+    watch: [id], when: () => !!id.value && live.value,
   });
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more.
-  const runs = computed(() => detail.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
+  const runs = computed(() => read.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
   watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
 
-  const chat = computed(() => (detail.data.value ? buildChat(detail.data.value, traced.data.value ?? null) : null));
-  /** Read again now: after a message told to it. */
-  const refresh = () => detail.refresh();
-  return { open, chat, refresh };
+  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null) : null));
+  /** Show a conversation of the board's. */
+  const pick = (name: string) => { picked.value = name; fresh.value = false; };
+  /** Begin another one: its first message makes it born. */
+  const begin = () => { fresh.value = true; };
+  /** Read again now: after a message told to a conversation outside the panel. */
+  const refresh = () => read.refresh();
+  /** After a message told from the panel: a new conversation, born by it, is the one shown. */
+  const told = async () => {
+    if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }
+    await read.refresh();
+  };
+  /** A conversation archived (its session is): it leaves the list, its name is free, a message naming it wakes it. */
+  const archive = (name: string) => archiving.run(async () => {
+    const found = conversations.value.find((c) => c.name === name);
+    if (!found?.current) return;
+    await api.archiveMaster(found.current.id);
+    if (picked.value === name) picked.value = "";
+    await reload();
+  });
+  return { open, fresh, conversations, selected, session, target, archived, archiving, chat, pick, begin, refresh, told, archive };
 }

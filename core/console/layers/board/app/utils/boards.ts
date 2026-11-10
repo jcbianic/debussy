@@ -17,10 +17,31 @@ export type BoardCards = Schemas["CardsOnBoard"];
 /** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number. */
 export type BoardTurns = Schemas["TurnsView"];
 
+/** A board's capacity for one of its states held against the cards at it: the capacity (0: no limit), the cards that have a place and those in line. */
+export type BoardStateLine = Schemas["StateLineView"];
+
+/** A state's capacity as its page says it: the places taken over the places it has, and what is in line; without a limit, only who is at it. */
+export function boardStateLineText(l: BoardStateLine | undefined): string {
+  if (!l || (!l.capacity && !l.paused)) return "aucune limite";
+  const places = l.capacity ? `${l.placed.length} / ${l.capacity} places` : "aucune limite";
+  return [places, l.paused ? "en pause" : "", l.queue.length ? `${l.queue.length} en file` : ""].filter(Boolean).join(" · ");
+}
+
+/** A state's limit as the chip in its column's head says it, short: the cards placed over its places, and what is in line; empty when it has none. */
+export function boardStateChip(l: BoardStateLine | undefined): string {
+  if (!l) return "";
+  return `${l.capacity ? `${l.placed.length}/${l.capacity}` : l.placed.length}${l.queue.length ? ` +${l.queue.length}` : ""}`;
+}
+
 /** A line of a board's journal: when, who signed it, what kind, its text (the brick says which states a definition gained and lost). */
 export type BoardLine = Schemas["BoardLineView"];
 /** A board's master: its current session (`BoardDetail.master`; none until a first message makes it born). */
 export type BoardMaster = Schemas["SessionView"];
+
+/** One of the conversations with a board's master (`BoardDetail.conversations`, newest first, archived ones too): an agent. */
+export type BoardConversation = Schemas["AgentView"];
+/** Who a message to the master is for (POST /boards/{id}/master): a conversation by its name, or a new one; none: the gateway's default. */
+export interface BoardTalk { conversation?: string; new?: boolean }
 
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
@@ -65,22 +86,26 @@ export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComp
 /** A card's page on its board: a card is created and seen there. */
 export const boardCardPath = (board: string, card: number) => `${boardPath(board)}/cards/${card}`;
 
-/** A board's cards by state, in the order of its columns: a segment per state it declares, empty ones included (the board decides which
- * states exist; the console only counts). `progress` is the state's place along the flow, 0 for the first, 100 for the last. */
-export function boardPipeline(cards: BoardCards): PipelineSegment[] {
-  const states = cards.columns.flatMap((c) => c.states);
-  return states.map((s, i) => ({ id: s.state, label: s.label, n: s.cards.length, progress: states.length > 1 ? Math.round((i / (states.length - 1)) * 100) : 0 }));
+/** Every board's cards not archived, counted by state (GET /cards/counts, the brick's count): what the sidebar's bars draw. */
+export type BoardCounts = Schemas["CardCounts"]["boards"];
+
+/** A board's cards spread by state in its columns' order (its definition's), empty states included, each placed along the flow. */
+export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: Readonly<Record<string, number>>): PipelineSegment[] {
+  const labels = new Map(b.states.map((s) => [s.id, s.label]));
+  const states = b.columns.flatMap((c) => c.states);
+  return states.map((s, i) => ({ id: s, label: labels.get(s) ?? s, n: counts[s] ?? 0, progress: states.length > 1 ? Math.round((i / (states.length - 1)) * 100) : 0 }));
 }
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
- * look (its icon, on a tile of its colour when it has one). A board whose cards are read (`cards`, by board id) shows how many, and
- * how they are spread; one whose definition no longer reads says so. The first is reached by « g b » (most instances have one). */
-export const boardNavItems = (boards: readonly BoardView[], cards: Readonly<Record<string, BoardCards>> = {}): NavItem[] =>
+ * look (its icon, on a tile of its colour when it has one). Once its cards are counted (`counts`, by board id; null: not yet), a board
+ * shows how many and how they are spread; one whose definition no longer reads says so. The first is reached by « g b ». */
+export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null): NavItem[] =>
   boards.map((b, n) => {
-    const read = cards[b.id];
-    const hint = read ? `${read.total} carte(s)` : b.problem ? "définition illisible" : `board ${b.id}`;
+    const by = counts && !b.problem ? (counts[b.id] ?? {}) : null;
+    const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
+    const hint = b.problem ? "définition illisible" : by ? `${total} carte(s)` : `board ${b.id}`;
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
-      ...(read && { pipeline: boardPipeline(read) }), ...(n === 0 && { keys: ["g b"] }) };
+      ...(by && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
   });
 
 /** The page of the instance's boards (asking for one, configuring each): a place to go, from its page and the palette. */
@@ -101,26 +126,34 @@ export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief
 /** An id is enough; its shape is a rule of the board, which the gateway judges. */
 export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
 export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
+/** The boards a card may be put on from anywhere (the floating button): those whose definition reads; the others have no state to be born in. */
+export const boardsOpenToCards = <B extends Pick<BoardView, "problem">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem);
+
+/** The board the floating button opens on: the one whose page is shown when it can take a card, else the first. Empty: none can. */
+export const cardFabBoard = (targets: readonly Pick<BoardView, "id">[], shown: string | undefined): string =>
+  targets.find((b) => b.id === shown)?.id ?? targets[0]?.id ?? "";
+
 /** A card type of the board, as a new card's form offers it. */
 export type BoardCardType = Schemas["CardTypeView"];
 
 /** An issue group of the board: its criteria, and those criteria in words (`criteria`), computed by the brick. */
 export type BoardIssueGroup = Schemas["IssueGroupView"];
 /** An issue group as its form sets it (PUT /boards/{id}/groups): open issues assigned to @me by default. */
-export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string }
-export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "" });
+export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string; status: string }
+export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "" });
 /** The states a group may filter on, in words. */
 export const BOARD_ISSUE_STATES = [{ value: "open", label: "ouvertes" }, { value: "closed", label: "fermées" }, { value: "all", label: "ouvertes ou fermées" }];
 export const boardIssueStateText = (state: string): string => BOARD_ISSUE_STATES.find((s) => s.value === state)?.label ?? state;
 /** A group's form filled from the group, to change its label or filters. */
-export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone });
+export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status });
 /** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
 export type BoardArmable = Schemas["ArmableIssues"];
 export type BoardIssue = Schemas["IssueView"];
-/** The form of a card armed from an issue: the group ("" the board's first) and the issue chosen (0: none yet). One issue at a time; the
- * card takes the board's first type. */
-export interface BoardArming { group: string; issue: number }
-export const emptyBoardArming = (): BoardArming => ({ group: "", issue: 0 });
+/** The form of a card armed from an issue: the group ("" the board's first), the issue chosen (0: none yet), what the list is searched
+ * for, and the status it is filtered on (null: not chosen, the group's own; "": any). One issue at a time; the card takes the board's
+ * first type. */
+export interface BoardArming { group: string; issue: number; query: string; status: string | null }
+export const emptyBoardArming = (): BoardArming => ({ group: "", issue: 0, query: "", status: null });
 /** What the gateway receives (POST /cards/arm). */
 export const toBoardArmRequest = (board: string, f: BoardArming): Schemas["Arm"] => ({ board, group: f.group, issue: f.issue });
 /** The issue the form chose, among those read (null: none chosen, or not read). */
@@ -129,6 +162,20 @@ export const boardChosenIssue = (armable: BoardArmable | null, f: BoardArming): 
 /** The form's group: the one it names, or the board's first. */
 export const boardArmingGroup = (groups: readonly BoardIssueGroup[], f: BoardArming): BoardIssueGroup | undefined =>
   groups.find((g) => g.id === f.group) ?? groups[0];
+/** The status the list is filtered on: the one chosen in the dialog, or else the group's own ("": any). */
+export const boardArmingStatus = (groups: readonly BoardIssueGroup[], f: BoardArming): string => f.status ?? boardArmingGroup(groups, f)?.status ?? "";
+/** The statuses an issue has on its projects, in a line (empty: it is on none). */
+export const boardIssueStatus = (i: BoardIssue): string => [...new Set(i.projects.map((p) => p.status).filter(Boolean))].join(", ");
+/** The issues the list shows: those with the status chosen on one of their projects, and whose number, title, text or labels hold the
+ * words searched (all of them, whatever their case). */
+export function boardArmableIssues(armable: BoardArmable, f: BoardArming, status: string) {
+  const words = f.query.toLowerCase().replace(/#/g, "").split(/\s+/).filter(Boolean);
+  return armable.issues.filter(({ issue: i }) => {
+    if (status && !i.projects.some((p) => p.status === status)) return false;
+    const text = [String(i.number), i.title, i.body, ...i.labels].join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
 /** What an issue says besides its title, in a line: its labels, whom it is assigned to, its milestone, and whether it is closed. */
 export function boardIssueFacts(i: BoardIssue): string {
   return [i.state === "closed" ? "fermée" : "", i.labels.join(", "), i.assignees.map((a) => `@${a}`).join(" "), i.milestone && `milestone ${i.milestone}`]
@@ -199,6 +246,15 @@ export function boardTab(query: RouteQuery): BoardTab {
 
 /** What goes into the URL: nothing for its cards, so that a board has a plain address. */
 export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "journal" ? { view: "journal" } : {});
+
+/** The text searched among the board's cards, as the URL asks for it (`?q=`); none when it is absent. */
+export function boardSearch(query: RouteQuery): string {
+  const v = Array.isArray(query.q) ? query.q[0] : query.q;
+  return v ?? "";
+}
+
+/** What goes into the URL for a search: nothing when it is empty. */
+export const boardSearchQuery = (text: string): Record<string, string> => (text.trim() ? { q: text } : {});
 
 /** What a click on the master's pill does, in words, for its tooltip. */
 export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>

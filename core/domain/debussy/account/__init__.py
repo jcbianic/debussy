@@ -14,13 +14,13 @@ brick (the CLI, the gateway, `debussy.build`):
     accounts.quota()                        # Quota: the newest reading of the quota, a run's or the probe's, and whether it is fresh
     accounts.probe(force=False)             # a stale quota read again by the probe (a tiny run of Claude Code), at most every 30 min
     accounts.history("7d")                  # QuotaHistory: the quota over the period (24h, 7d, 30d), a series per window
-    accounts.sample()                       # the engine's pass: the newest reading kept, one per slot of 5 min, 31 days
+    accounts.sample()                       # the engine's pass: who is logged in, when due; the newest reading kept, one per 5 min, 31 days
 
-    SCHEMA_V1, SCHEMA_V2    its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1, SCHEMA_V2, SCHEMA_V3    its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it: model.py (the account, a login, the expected account, the quota, when to probe it, its history's buckets; pure), claude.py (Claude Code's `auth`
 commands and the probe, the processes), quota.py (the readings: the runs', kept by Session, and the probe's, in
-`<runtime>/quota.json`; and those kept), store.py (its tables), service.py (`Accounts`). The quota is never read with a token: Claude
+the ledger; and those kept), store.py (its tables), service.py (`Accounts`). The quota is never read with a token: Claude
 Code reports it in the stream of every run (ADR 0020).
 
 DEBUSSY_CLAUDE   the `claude` executable, the one the sessions run (default: claude)"""
@@ -38,12 +38,10 @@ from debussy.account.model import (
     Quota,
     QuotaHistory,
     QuotaSampled,
-    QuotaWindow,
-    Reading,
 )
 from debussy.account.quota import Quotas
 from debussy.account.service import Accounts
-from debussy.account.store import SCHEMA_V1, SCHEMA_V2
+from debussy.account.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.kernel.clock import now
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -52,8 +50,8 @@ from debussy.session import Sessions
 
 def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Callable[[], str] = now) -> Accounts:
     """The account of the `claude` the environment names, the one the sessions run; `sessions` says whether one runs (no logout then)
-    and what their runs saw of the quota; the probe keeps its reading in the instance's state, the pass the quota's history in the
-    ledger."""
+    and what their runs saw of the quota; the probe keeps its reading, and the pass the quota's history, in the ledger; the probe runs
+    in the runtime's `probe/` folder."""
     claude = Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"))
     return Accounts(ledger, claude, sessions, Quotas(claude, sessions, settings.runtime, ledger, clock=clock), clock=clock)
 
@@ -62,6 +60,7 @@ __all__ = [
     "PERIODS",
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "SCHEMA_V3",
     "Account",
     "Accounts",
     "Expected",
@@ -69,7 +68,5 @@ __all__ = [
     "Quota",
     "QuotaHistory",
     "QuotaSampled",
-    "QuotaWindow",
-    "Reading",
     "wire",
 ]

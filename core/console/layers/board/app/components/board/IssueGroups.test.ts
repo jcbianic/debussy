@@ -5,18 +5,18 @@ import { mount } from "../../../../../test/mount.ts";
 import IssueGroups from "./IssueGroups.vue";
 
 const GROUPS = [
-  { id: "backlog", label: "À cadrer", state: "open", assignee: "@me", milestone: "v5", criteria: "ouvertes · assignées à vous (@me) · milestone « v5 »" },
-  { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "", criteria: "ouvertes ou fermées" },
+  { id: "backlog", label: "À cadrer", state: "open", assignee: "@me", milestone: "v5", status: "Todo", criteria: "ouvertes · assignées à vous (@me) · milestone « v5 »" },
+  { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "", status: "", criteria: "ouvertes ou fermées" },
 ];
-const EMPTY = { id: "", label: "", state: "open", assignee: "@me", milestone: "" };
+const EMPTY = { id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "" };
 const props = (more = {}) => ({ groups: GROUPS, repository: "acme/app", busy: false, failure: "", form: EMPTY, ...more });
 
 test("the groups are a table of their filters, in the board's repository", async () => {
   const { find, findAll } = await mount(IssueGroups, props());
   assert.match(find("[data-test=board-groups]")!.textContent!, /Les issues de acme\/app/);
-  const cells = (id: string) => [...find(`[data-test=board-group-${id}]`)!.querySelectorAll("td")].slice(0, 4).map((td) => td.textContent!.trim());
-  assert.deepEqual(cells("backlog"), ["À cadrer backlog", "ouvertes", "@me", "v5"]);
-  assert.deepEqual(cells("bugs"), ["Bugs bugs", "ouvertes ou fermées", "n'importe qui", "n'importe lequel"]);
+  const cells = (id: string) => [...find(`[data-test=board-group-${id}]`)!.querySelectorAll("td")].slice(0, 5).map((td) => td.textContent!.trim());
+  assert.deepEqual(cells("backlog"), ["À cadrer backlog", "ouvertes", "@me", "v5", "Todo"]);
+  assert.deepEqual(cells("bugs"), ["Bugs bugs", "ouvertes ou fermées", "n'importe qui", "n'importe lequel", "n'importe lequel"]);
   assert.equal(findAll("[data-test=board-groups-none]").length, 0);
 });
 
@@ -45,7 +45,7 @@ test("« Modifier » fills the form with a group, « Retirer » removes it, and 
   const forms: unknown[] = [];
   const { find, emitted } = await mount(IssueGroups, props({ failure: "un login GitHub, ou @me", "onUpdate:form": (f: unknown) => forms.push(f) }));
   (find("[data-test=board-group-bugs] [data-test=board-group-edit]") as HTMLButtonElement).click();
-  assert.deepEqual(forms.at(-1), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "" });
+  assert.deepEqual(forms.at(-1), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "", status: "" });
   (find("[data-test=board-group-backlog] [data-test=board-group-remove]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.remove, [["backlog"]]);
   assert.match(find("[data-test=board-group-error]")!.textContent!, /un login GitHub/);

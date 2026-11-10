@@ -5,7 +5,8 @@ enter each and what must hold for it to enter, how the console groups them in co
 carries: its types of artifact, its **decisions**, the kinds of line of its journal, the role of the **orchestrator** it is given, the
 agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
 (an icon and a colour, to tell it apart at a glance), the role of its **master**, the agent it owns that watches over it as a whole, the
-**roles** it declares or completes for its agents (ADR 0032), which of its states are **end states**, and how it weighs its cards' **activity** (ADR 0023). The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
+**roles** it declares or completes for its agents (ADR 0032), which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
+and the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
 
     [board]
@@ -29,6 +30,7 @@ whose grammar is this module's:
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
+    master = "promoter"                 # optional: the role of its stage master, an agent the board owns, told each card that enters (ADR 0040)
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -85,6 +87,21 @@ whose grammar is this module's:
                                         # and its orchestrator failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
+    [[lanes.states]]                    # optional: the cycle of its lanes, read like the cards' (id, label, start, from, when, end; no fold)
+    id = "scope"                        # a board without it opens no lane; with it, at least one state and one type of lane
+    [[lanes.states]]
+    id = "ready"
+    from = ["scope"]
+    when = [{ cards = ["integrated", "closed"] }, { lanes = "landed" }]   # the cards' conditions, and these two, a lane's only (a state, or a
+                                        # list): every card of the lane is at one of these states of the board; every lane that lands in
+                                        # this one is at one of these states of lanes. Both hold when there is nothing to wait for.
+
+    [[lanes.types]]                     # at least one: a lane has one, fixed when it opens, and is born at the first state of its path
+    id = "release"                      # like a card type's (label, artifacts, decisions, journal, orchestrator, states, from), and
+    branch = "release"                  # optional: the prefix of its lanes' branch, `release/<id>` (default: lane, so `lane/<id>`)
+    wake = ["integrated"]               # optional: the states of cards that wake its lanes' orchestrator (default: all)
+    orchestrator = "chef"               # optional: the role of its lanes' orchestrator (default: none; lane-orchestrator is the core's)
+
 Every key is known: an unknown one is a mistake, refused. A card goes only through its type's path: it is born at the board's first
 state if that is on its path, at its path's first otherwise, and enters a state from where its type, or else the board (kept to the
 path), allows. A path follows the board's order and is reached whole from its birth. A card at a state off its type's path, or that the
@@ -95,8 +112,8 @@ alone and carries nothing; it may be given any type. A card may change type only
 A role the board names (its `master`, a type's `orchestrator`) is declared by the board, the instance or the core: checked when the
 file is checked, edited or adopted, given what the instance declares (`parse(text, roles=...)`).
 
-A condition (`when`) is one of two forms, naming what at least one card type declares, and concerning only the cards whose type
-declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
+A condition (`when`) is one of two forms, naming what at least one card type (a lane type, for a lane) declares, and concerning only
+the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
 `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after the last deposit of
 each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator reads it and
 moves the card (ADR 0021, 0022).
@@ -109,9 +126,10 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal, Protocol
 
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
@@ -121,12 +139,14 @@ REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")  # a board's reposit
 LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's assignee: a GitHub login, or the one gh runs as
 ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}  # an issue group's state, in words
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
+LANE_BRANCH = "lane"  # the prefix of a lane's branch when its type names none: `lane/<id>`
 LABEL_MAX = 60
 MASTER_ROLE = "board-master"
 AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
+LANE_ORCHESTRATOR_ROLE = "lane-orchestrator"  # the session a lane owns (ADR 0024, D4)
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-CORE_ROLES = (MASTER_ROLE, AUTHOR_ROLE, ORCHESTRATOR_ROLE)  # the roles the core declares for a board's agents
+CORE_ROLES = (MASTER_ROLE, AUTHOR_ROLE, ORCHESTRATOR_ROLE, LANE_ORCHESTRATOR_ROLE)  # the roles the core declares for a board's agents
 NAME_A_ROLE = 'nommez un rôle : {key} = "<id>", déclaré dans [roles.<id>] ou dans roles/<id>.toml de l\'instance'
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
@@ -144,6 +164,10 @@ CORE_KINDS = (
 )  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
+STAMP = "%Y-%m-%dT%H:%M:%SZ"  # the ledger's stamps (`kernel.clock`)
+
+# the words of an activity, what a card is doing now (ADR 0023, D1)
+type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
 FORMS = ("file", "questionnaire", "link", "captures")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
@@ -180,7 +204,23 @@ class Decided:
     decision: str
 
 
-type Condition = Deposited | Decided
+@dataclass(frozen=True)
+class AllCards:
+    """`{ cards = "<state>" }`, or a list: every card of the lane (not archived) is at one of these states of the board's cards. A
+    lane's condition only, true when it has no card."""
+
+    states: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class AllLanes:
+    """`{ lanes = "<state>" }`, or a list: every lane (not archived) that lands in this one is at one of these states of lanes. A
+    lane's condition only, true when none lands in it."""
+
+    states: tuple[str, ...]
+
+
+type Condition = Deposited | Decided | AllCards | AllLanes
 
 
 @dataclass(frozen=True)
@@ -195,15 +235,45 @@ class Line:
 
 @dataclass(frozen=True)
 class Facts:
-    """What a board reads of a card, gathered by the card from its journal: where it is, its type, the place in the journal of the last deposit
+    """What a board reads of a card or a lane, gathered by its brick from its journal: where it is, its type, the place in the journal of the last deposit
     of each type of artifact, the last decision taken of each (its option, its place), and the lines it was given, in order (the whole
     journal when a card is read, the kinds a board reads on its page: `weighed`). The journal's order, not the clock's."""
 
     state: str = ""
     deposits: dict[str, int] = field(default_factory=dict)
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
-    type: str = ""  # its card type; empty: the board's first
+    type: str = ""  # its card type (a lane's, for a lane); empty: the board's first
     lines: tuple[Line, ...] = ()
+    cards: tuple[str, ...] = ()  # a lane's: the state of each of its cards, not archived; empty for a card
+    lanes: tuple[str, ...] = ()  # a lane's: the state of each lane, not archived, that lands in it; empty for a card
+
+
+class Journaled(Protocol):
+    """A line of a journal as `fold` reads it, whichever brick keeps the journal: its place in it (None: not placed yet), its kind
+    and its data."""
+
+    @property
+    def id(self) -> int | None: ...
+    @property
+    def kind(self) -> str: ...
+    @property
+    def data(self) -> Mapping[str, str]: ...
+
+
+def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
+    """What a board reads of a journal, in its order: the place of the last deposit of each type of artifact (a line of kind `artifact`,
+    its data's `type`), and the last decision taken of each (a line of kind `decision`: its data's `decision`, `option`), with its place.
+    A line not yet placed in the journal is left out. They are `Facts.deposits` and `Facts.decisions`."""
+    deposits: dict[str, int] = {}
+    decisions: dict[str, tuple[str, int]] = {}
+    for e in lines:
+        if e.id is None:
+            continue
+        if e.kind == "artifact":
+            deposits[e.data["type"]] = e.id
+        elif e.kind == "decision":
+            decisions[e.data["decision"]] = (e.data["option"], e.id)
+    return deposits, decisions
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board
@@ -217,6 +287,7 @@ class State:
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
     end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
     fold: bool = False  # the console shows its cards folded to a line by default
+    master: str = ""  # the role of its stage master, the agent told each card that enters it (ADR 0040); "": none
 
 
 @dataclass(frozen=True)
@@ -265,7 +336,8 @@ class JournalKind:
 @dataclass(frozen=True)
 class CardType:
     """What a card of this type carries (its types of artifact, its decisions, the kinds of line of its journal, its orchestrator) and
-    where it goes: its path among the board's states, in their order, and the `from` it gives some of them in place of the board's."""
+    where it goes: its path among the board's states, in their order, and the `from` it gives some of them in place of the board's.
+    A lane type has the same shape (ADR 0024, D3), with the two keys that are a lane's only: `branch` and `wake`."""
 
     id: str
     label: str
@@ -275,6 +347,8 @@ class CardType:
     orchestrator: str | None = None  # the role of its cards' orchestrator; None: its cards are given none
     states: tuple[str, ...] = ()  # its path; empty: every state (a card off its type, moved by the board alone)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (state, from) its own; the others keep the board's, kept to its path
+    branch: str = ""  # a lane type's: the prefix of its lanes' branch (`<branch>/<id>`); empty for a card type
+    wake: tuple[str, ...] = ()  # a lane type's: the states of cards that wake its orchestrator; empty: every state
 
     def artifact(self, id: str) -> ArtifactType | None:
         return next((a for a in self.artifacts if a.id == id), None)
@@ -308,6 +382,17 @@ class IssueGroup:
     state: str = "open"
     assignee: str = ""
     milestone: str = ""
+    status: str = (
+        ""  # a status on a GitHub Project (its column); empty: none. What the arming dialog first shows: a choice, not a filter of the read
+    )
+
+
+@dataclass(frozen=True)
+class IssueProject:
+    """An issue's place on a GitHub Project: the project's title and the issue's status there (its column; empty: none)."""
+
+    project: str
+    status: str = ""
 
 
 @dataclass(frozen=True)
@@ -324,6 +409,7 @@ class Issue:
     milestone: str = ""
     labels: tuple[str, ...] = ()
     updated_at: str = ""
+    projects: tuple[IssueProject, ...] = ()
 
 
 PULL_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+(?:[/?#]\S*)?")
@@ -363,17 +449,76 @@ class Waiting:
 
 
 @dataclass(frozen=True)
+class Works:
+    """What a card tells its board of the agent that makes it move forward and of its sessions, for its activity (`Activity.doing`):
+    whether its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator_status`; empty: it has none)
+    and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
+    (`active`), and its place in its board's queue (`turn`; 0: it waits for none)."""
+
+    orchestrated: bool = False
+    orchestrator_status: str = ""
+    started_at: str = ""
+    ended_at: str = ""
+    active: int = 0
+    turn: int = 0
+
+
+@dataclass(frozen=True)
+class Doing:
+    """What a card is doing now: its activity (`word`), since when (a stamp) and whether it has awaited the Director longer than its
+    board allows (`late`)."""
+
+    word: ActivityWord
+    since: str
+    late: bool = False
+
+
+@dataclass(frozen=True)
 class Activity:
     """How the board weighs its cards' activity (ADR 0023): which comes `first` when a card awaits the Director and its orchestrator
-    failed (`AWAITS` or `FAILED`), and after how many minutes a card awaiting the Director is `late` (0: never)."""
+    failed (`AWAITS` or `FAILED`), and after how many minutes a card awaiting the Director is `late` (0: never). `doing` weighs a
+    card by them: the weighing is the board's, not its cycle's (ADR 0024, D14)."""
 
     first: str = AWAITS
     late: int = 0
 
+    def doing(
+        self,
+        *,
+        end: bool,
+        works: Works,
+        on: Sequence[Sequence[str]],
+        lines: Sequence[int],
+        deposits: Mapping[str, int],
+        at: Mapping[int, str],
+        entered: str,
+        now: str,
+    ) -> Doing:
+        """What a card is doing now (`activity`), since when and whether it is late at `now`. `end`: it is at an end state of its
+        cycle. It awaits the Director for each decision only he takes (`on`: the artifact types it is taken on, one list a decision)
+        and each waiting line he may answer (`lines`: its place in the journal); `awaiting_since` dates the wait from `deposits`
+        and `at`. A wait is `late` once it has lasted this board's `late` minutes. `entered`: when it entered its state, what an
+        activity with no date of its own is since."""
+        waits = bool(on or lines)
+        awaiting = awaiting_since(on, deposits, at, entered, lines)
+        word = activity(
+            end=end,
+            awaits=waits,
+            failed_first=self.first == FAILED,
+            orchestrated=works.orchestrated,
+            orchestrator=works.orchestrator_status,
+            active=works.active,
+            turn=works.turn,
+        )
+        rested = works.ended_at or works.started_at
+        since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}
+        return Doing(word, since.get(word) or entered, waits and bool(self.late) and minutes(awaiting, now) >= self.late)
+
 
 @dataclass(frozen=True)
 class Cycle:
-    """The life cycle of a board's cards (`Definition.cards`): its states, in order, the one a card is born in, those where it is done
+    """The life cycle of a board's cards (`Definition.cards`), or of its lanes (`Definition.lanes`, one step higher: the same rules,
+    `noun` saying which): its states, in order, the one a card is born in, those where it is done
     (its end states, `State.end`), and its card types (what a card of each carries, and its path; none: the board takes no card). Its
     rules judge a card on its facts: where a new card of a type is born (`birth`), which state it may enter (`admit`, `moves`; a stray,
     off its type's path, may enter any of it), which type it may take (`retype`, `retypes`), the decisions it awaits and may be given
@@ -384,6 +529,7 @@ class Cycle:
     states: tuple[State, ...]
     start: str
     types: tuple[CardType, ...] = ()
+    noun: str = "carte"  # what it is the cycle of, which its refusals say: "carte" or "lane"
 
     def state(self, id: str) -> State | None:
         return next((s for s in self.states if s.id == id), None)
@@ -422,6 +568,10 @@ class Cycle:
             case Decided(decision=x):
                 dx = next((y for t in self.types if (y := t.decision(x))), None)
                 return f"une décision verte « {dx.label if dx else x} »"
+            case AllCards(states=ss):
+                return f"toutes ses cartes à l'un de ces états : {', '.join(ss)}"
+            case AllLanes(states=ss):
+                return f"toutes les lanes qui y atterrissent à l'un de ces états : {', '.join(ss)}"
 
     def admit(self, f: Facts, to: str) -> None:
         """A card with these facts may enter `to`, or the refusal says why: `to` is not a state of the board, the card may not come
@@ -431,7 +581,7 @@ class Cycle:
             raise invalid("STATE", f"le board « {self.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in self.states)}")
         t = self.type_of(f)
         if not self.on_path(t, to):
-            raise refused("PATH", f"une carte « {t.label} » ne passe pas par {to} : son chemin est {' → '.join(t.states)}")
+            raise refused("PATH", f"une {self.noun} « {t.label} » ne passe pas par {to} : son chemin est {' → '.join(t.states)}")
         if why := self._whence(t, f.state, s):
             raise refused("FROM", why)
         if missing := [self.describe(c) for c in s.when if not holds(t, c, f)]:
@@ -451,13 +601,13 @@ class Cycle:
         t = self.type(to) if to else None
         if t is None:
             raise invalid(
-                "TYPE", f"le board « {self.name} » n'a pas de type de carte {to!r} : {', '.join(x.id for x in self.types) or 'aucun'}"
+                "TYPE", f"le board « {self.name} » n'a pas de type de {self.noun} {to!r} : {', '.join(x.id for x in self.types) or 'aucun'}"
             )
         if self.type_of(f) is not OFF and not (t.states == () or f.state in t.states):
             able = [x.id for x in self.types if (not x.states or f.state in x.states) and x.id != f.type]
             raise refused(
                 "PATH",
-                f"une carte « {t.label} » ne passe pas par {f.state} : depuis {f.state}, une carte peut devenir {', '.join(able) or 'aucun autre type'}",
+                f"une {self.noun} « {t.label} » ne passe pas par {f.state} : depuis {f.state}, une {self.noun} peut devenir {', '.join(able) or 'aucun autre type'}",
             )
         return t
 
@@ -548,7 +698,7 @@ class Cycle:
         k = t.kind(kind)
         if k is None:
             known = ", ".join(x.id for x in t.journal) or "aucun"
-            raise invalid("KIND", f"le journal d'une carte « {t.label} » ne prend pas de ligne {kind!r} : {known}")
+            raise invalid("KIND", f"le journal d'une {self.noun} « {t.label} » ne prend pas de ligne {kind!r} : {known}")
         if not may_write(k, author):
             who = "le Directeur" if k.by == DIRECTOR_ONLY else "une session"
             raise refused("NOT_YOURS", f"une ligne « {k.label} » s'écrit par {who} seulement")
@@ -593,7 +743,8 @@ class Cycle:
 class Definition:
     """A board as its file declares it, checked whole: the cycle of its cards (`cards`: its states, the one a card is born in, its end
     states, its card types, the implicit one when the file gives none), its `columns`, always filled (a column per state when the file
-    gives none), and how it weighs its cards' `activity` (the board's, not a cycle's: ADR 0024, D14)."""
+    gives none), how it weighs its cards' `activity` (the board's, not a cycle's: ADR 0024, D14) and the cycle of its `lanes` (empty when
+    the file has no `lanes`: the board opens none)."""
 
     name: str
     cards: Cycle
@@ -606,6 +757,7 @@ class Definition:
     activity: Activity = field(default_factory=Activity)
     roles: tuple[tuple[str, dict[str, Any]], ...] = ()  # the roles it declares for its agents, as their tables say them: read as
     # roles by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
+    lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
 
     def role(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the role `id`, None when it declares nothing of it."""
@@ -613,6 +765,47 @@ class Definition:
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
+
+
+def activity(
+    *, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0
+) -> ActivityWord:
+    """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
+    Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
+    order its board says; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn (`turn`, its place in
+    the line: its board is full, or its state), or when a soft gate holds its orchestrator; `unstarted` when its type gives
+    it an orchestrator it does not have; `idle` when its orchestrator rests; `manual` when its type gives it none. `orchestrator` is
+    its orchestrator's status, empty when it has none."""
+    if end:
+        return "done"
+    pair: list[tuple[ActivityWord, bool]] = [("awaits", awaits), ("failed", orchestrator in ("failed", "lost"))]
+    for word, holds in reversed(pair) if failed_first else pair:
+        if holds:
+            return word
+    if turn:
+        return "queued"
+    if active:
+        return "running"
+    if orchestrator == "held":
+        return "queued"
+    if orchestrator:
+        return "idle"
+    return "unstarted" if orchestrated else "manual"
+
+
+def awaiting_since(
+    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, lines: Iterable[int] = ()
+) -> str:
+    """Since when a card awaits the Director, the earliest of what it awaits (empty: nothing): for each decision, the last deposit of
+    the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none); for each waiting line (`lines`), when it
+    was written. `deposits` and `lines` are journal places, `at` their stamps; a line `at` does not hold is left out."""
+    since = [max((at[deposits[a]] for a in x), default=default) for x in on]
+    return min([*since, *(at[n] for n in lines if n in at)], default="")
+
+
+def minutes(since: str, now: str) -> float:
+    """The minutes from one of the ledger's stamps to another."""
+    return (datetime.strptime(now, STAMP) - datetime.strptime(since, STAMP)).total_seconds() / 60
 
 
 def key(text: str) -> str:
@@ -646,10 +839,12 @@ def checked_repository(text: str) -> str:
     return text
 
 
-def checked_group(id: str, label: str = "", state: str = "open", assignee: str = "", milestone: str = "") -> IssueGroup:
+def checked_group(id: str, label: str = "", state: str = "open", assignee: str = "", milestone: str = "", status: str = "") -> IssueGroup:
     """An issue group as a caller set it, trimmed, or refused: its id a word, its label one line (default: the id), its state one of
-    `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any)."""
+    `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any),
+    its status one line (empty: none)."""
     id, label, assignee, milestone = id.strip(), label.strip() or id.strip(), assignee.strip(), milestone.strip()
+    status = status.strip()
     if not WORD.fullmatch(id):
         raise invalid("GROUP", f"id de groupe invalide {id!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
     if len(label) > LABEL_MAX or "\n" in label:
@@ -660,13 +855,29 @@ def checked_group(id: str, label: str = "", state: str = "open", assignee: str =
         raise invalid("ASSIGNEE", f"un login GitHub, ou @me (vide : n'importe qui), pas {assignee!r}")
     if len(milestone) > LABEL_MAX * 2 or "\n" in milestone:
         raise invalid("MILESTONE", f"le titre d'un milestone : une ligne, {LABEL_MAX * 2} caractères au plus")
-    return IssueGroup(id, label, state, assignee, milestone)
+    if len(status) > LABEL_MAX or "\n" in status:
+        raise invalid("STATUS", f"le statut d'une issue sur son projet : une ligne, {LABEL_MAX} caractères au plus")
+    return IssueGroup(id, label, state, assignee, milestone, status)
+
+
+def statuses(issues: tuple[Issue, ...]) -> list[str]:
+    """The statuses the issues have on their projects, each once, in the order they are met: what the arming dialog may filter on."""
+    return list(dict.fromkeys(p.status for i in issues for p in i.projects if p.status))
 
 
 def criteria(g: IssueGroup) -> str:
     """An issue group's criteria in words, for a person: `ouvertes · assignées à octocat · milestone « v5 »`."""
     who = {"": "", "@me": "assignées à vous (@me)"}.get(g.assignee, f"assignées à {g.assignee}")
-    return " · ".join(x for x in (ISSUE_STATES[g.state], who, f"milestone « {g.milestone} »" if g.milestone else "") if x)
+    return " · ".join(
+        x
+        for x in (
+            ISSUE_STATES[g.state],
+            who,
+            f"milestone « {g.milestone} »" if g.milestone else "",
+            f"statut « {g.status} »" if g.status else "",
+        )
+        if x
+    )
 
 
 def issue_ref(repository: str, number: int) -> str:
@@ -693,6 +904,10 @@ def holds(t: CardType, c: Condition, f: Facts) -> bool:
         case Decided(decision=x):
             dx = t.decision(x)
             return dx is None or green(dx, f)
+        case AllCards(states=ss):
+            return all(c in ss for c in f.cards)
+        case AllLanes(states=ss):
+            return all(c in ss for c in f.lanes)
 
 
 def may_write(k: JournalKind, author: str) -> bool:
@@ -721,6 +936,8 @@ def parse(text: str, roles: Collection[str] | None = None) -> Definition:
     if roles is not None:
         known = {*CORE_ROLES, *roles, *(id for id, _ in x.roles)}
         named = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
+        named += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
+        named += [(f"states[{i}].master", s.master or None) for i, s in enumerate(x.cards.states)]
         for at, role in named:
             if role is not None and role not in known:
                 raise invalid(
@@ -785,6 +1002,9 @@ class _Reader:
         self.artifact_ids: set[str] = set()
         self.decision_ids: set[str] = set()
         self.paths: dict[str, tuple[Any, Any, str]] = {}  # a type's raw `states` and `from`, and its place, read once the states are
+        self.card_states: set[str] = set()  # the states of the cards, which a lane's `wake` and `cards` name
+        self.lane = False  # whether the cycle being read is the lanes'
+        self.noun, self.types_at = "carte", "types"  # what the cycle being read is of, and where its types are declared
 
     def board(self, data: dict[str, Any]) -> Definition:
         for moved in ("artifacts", "decisions", "orchestrator"):  # ADR 0021's board-wide keys: a card type's now (ADR 0022)
@@ -797,7 +1017,7 @@ class _Reader:
                 )
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_A_ROLE.format(key="master") + ", dans [board]")
-        self.keys(data, "", {"board", "states", "columns", "types", "activity", "roles"})
+        self.keys(data, "", {"board", "states", "columns", "types", "activity", "roles", "lanes"})
         head = self.table(data.get("board"), "board")
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
@@ -807,35 +1027,60 @@ class _Reader:
             raise self.bad("board.repository", f"un dépôt, owner/name, pas {repository!r}")
         icon = self.among(head.get("icon", DEFAULT_ICON), "board.icon", ICONS, "une icône")
         color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
-        types = tuple(self.card_type(x, f"types[{i}]") for i, x in enumerate(self.tables(data.get("types", []), "types")))
-        self.unique([x.id for x in types], "types")
+        cards = self.cycle(name, data, "")
+        columns = self.columns(data.get("columns"), cards.states)
+        master = self.role_named(head.get("master", MASTER_ROLE), "board.master")
+        activity = self.activity(data.get("activity", {}))
+        roles = self.roles(data.get("roles", {}))
+        lanes = (
+            self.cycle(name, self.table(data["lanes"], "lanes"), "lanes.", lane=True)
+            if "lanes" in data
+            else Cycle(name, (), "", noun="lane")
+        )
+        return Definition(name, cards, columns, description, master, repository, icon, color, activity, roles, lanes)
+
+    def cycle(self, name: str, data: dict[str, Any], at: str, *, lane: bool = False) -> Cycle:
+        """The cycle of the cards (the file's root, `at` empty) or of the lanes (`[lanes]`, `at` its place): its types, then its states,
+        whose conditions name what the types declare. A lane's states and types are the cards' one step higher (ADR 0024, D3)."""
+        self.lane, self.paths = lane, {}
+        self.noun, self.types_at = ("lane", "lanes.types") if lane else ("carte", "types")
+        if lane:
+            self.keys(data, "lanes", {"states", "types"})
+        types = tuple(self.card_type(x, f"{at}types[{i}]") for i, x in enumerate(self.tables(data.get("types", []), f"{at}types")))
+        self.unique([x.id for x in types], f"{at}types")
+        if lane and not types:
+            raise self.bad(
+                "lanes.types",
+                "un board qui déclare des lanes déclare au moins un type de lane ([[lanes.types]]) : sans type, aucune lane ne s'ouvre",
+            )
         self.artifact_ids = {a.id for x in types for a in x.artifacts}
         self.decision_ids = {y.id for x in types for y in x.decisions}
-        raw = self.tables(data.get("states", []), "states")
+        raw = self.tables(data.get("states", []), f"{at}states")
         if not raw:
-            raise self.bad("states", "un board déclare au moins un état ([[states]])")
-        ids = [self.word(s.get("id"), f"states[{i}].id") for i, s in enumerate(raw)]
-        self.unique(ids, "states")
+            raise self.bad(f"{at}states", f"un board déclare au moins un état ([[{at}states]])")
+        ids = [self.word(s.get("id"), f"{at}states[{i}].id") for i, s in enumerate(raw)]
+        self.unique(ids, f"{at}states")
         self.state_ids = set(ids)
-        states = tuple(self.state(s, f"states[{i}]") for i, s in enumerate(raw))
+        if not lane:
+            self.card_states = self.state_ids
+        states = tuple(self.state(s, f"{at}states[{i}]") for i, s in enumerate(raw))
         starts = [s.get("start") for s in raw]
         for i, v in enumerate(starts):
             if v is not None and not isinstance(v, bool):
-                raise self.bad(f"states[{i}].start", "true ou false")
+                raise self.bad(f"{at}states[{i}].start", "true ou false")
         marked = [ids[i] for i, v in enumerate(starts) if v is True]
         if len(marked) > 1:
-            raise self.bad("states", f"un seul état porte start = true, pas {', '.join(marked)}")
-        columns = self.columns(data.get("columns"), states)
-        master = self.role_named(head.get("master", MASTER_ROLE), "board.master")
-        start = marked[0] if marked else ids[0]
-        activity = self.activity(data.get("activity", {}))
-        cards = Cycle(name, states, start)
-        cards = Cycle(name, states, start, tuple(self.path(t, cards) for t in types))
-        roles = self.roles(data.get("roles", {}))
-        return Definition(name, cards, columns, description, master, repository, icon, color, activity, roles)
+            raise self.bad(f"{at}states", f"un seul état porte start = true, pas {', '.join(marked)}")
+        cycle = Cycle(name, states, marked[0] if marked else ids[0], noun=self.noun)
+        return replace(cycle, types=tuple(self.path(t, cycle) for t in types))
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
-        self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator", "states", "from"})
+        if not self.lane:
+            for only in ("wake", "branch"):
+                if only in x:
+                    raise self.bad(f"{at}.{only}", "n'existe que pour une lane : [[lanes.types]]")
+        known = {"id", "label", "artifacts", "decisions", "journal", "orchestrator", "states", "from"}
+        self.keys(x, at, {*known, "wake", "branch"} if self.lane else known)
         id = self.word(x.get("id"), f"{at}.id")
         self.paths[id] = (x.get("states"), x.get("from", {}), at)
         artifacts = tuple(
@@ -851,7 +1096,20 @@ class _Reader:
         self.unique([k.id for k in journal], f"{at}.journal")
         self.answering(journal, f"{at}.journal")
         orchestrator = self.role_named(x["orchestrator"], f"{at}.orchestrator") if "orchestrator" in x else None
-        return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator)
+        wake = (
+            tuple(
+                self.ref(w, f"{at}.wake", self.card_states, "un état des cartes du board ([[states]])")
+                for w in self.items(x["wake"], f"{at}.wake")
+            )
+            if "wake" in x
+            else ()
+        )
+        if "wake" in x and not wake:
+            raise self.bad(f"{at}.wake", "au moins un état de carte (sans wake : tous)")
+        branch = self.word(x["branch"], f"{at}.branch") if "branch" in x else LANE_BRANCH if self.lane else ""
+        return CardType(
+            id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator, branch=branch, wake=wake
+        )
 
     def path(self, t: CardType, cycle: Cycle) -> CardType:
         """A type's path read against its board's states: in their order (all of them when it names none), its own `from` taken from
@@ -886,7 +1144,7 @@ class _Reader:
             gone = cycle.state(lost[0])
             empty = gone is not None and cycle.sources(x, gone) == ()
             why = "le from du board, réduit au chemin, est vide : donnez-lui un from dans le type" if empty else "rien n'y mène"
-            raise self.bad(f"{at}.states", f"{lost[0]} est inatteignable depuis {born}, où naît une carte « {x.label} » : {why}")
+            raise self.bad(f"{at}.states", f"{lost[0]} est inatteignable depuis {born}, où naît une {self.noun} « {x.label} » : {why}")
         return x
 
     def kind(self, k: dict[str, Any], at: str) -> JournalKind:
@@ -911,10 +1169,11 @@ class _Reader:
             if k.answers == k.id:
                 raise self.bad(where, f"{k.id} ne peut pas se répondre à lui-même")
             if k.answers not in {x.id for x in journal}:
-                raise self.bad(where, f"{k.answers!r} n'est pas un genre de ce type de carte ([[types.journal]])")
+                raise self.bad(where, f"{k.answers!r} n'est pas un genre de ce type de {self.noun} ([[{self.types_at}.journal]])")
 
     def state(self, s: dict[str, Any], at: str) -> State:
-        self.keys(s, at, {"id", "label", "from", "when", "start", "end", "fold"})
+        known = {"id", "label", "from", "when", "start", "end"}
+        self.keys(s, at, known if self.lane else {*known, "fold", "master"})
         id = s["id"]
         sources = None
         if "from" in s:
@@ -922,8 +1181,9 @@ class _Reader:
         when = self.when(s["when"], f"{at}.when") if "when" in s else ()
         end = s.get("end", "")
         if "end" in s and end not in OUTCOMES:
-            raise self.bad(f"{at}.end", f'comment une carte y finit : "success" ou "failure", pas {end!r}')
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at))
+            raise self.bad(f"{at}.end", f'comment une {self.noun} y finit : "success" ou "failure", pas {end!r}')
+        master = self.role_named(s["master"], f"{at}.master") if "master" in s else ""
+        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master)
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
         """A condition, or a list of them (all of them)."""
@@ -935,21 +1195,34 @@ class _Reader:
 
     def condition(self, value: Any, at: str) -> Condition:
         c = self.table(value, at)
-        if len(c) != 1 or not {"artifact", "decision"} & c.keys():
-            raise self.bad(at, 'une condition est { artifact = "<type>" } ou { decision = "<id>" }')
+        lane = {"cards", "lanes"} & c.keys()
+        if len(c) != 1 or not ({"artifact", "decision"} & c.keys() or lane):
+            more = " ou { cards = [...] } ou { lanes = [...] }" if self.lane else ""
+            raise self.bad(at, f'une condition est {{ artifact = "<type>" }} ou {{ decision = "<id>" }}{more}')
+        if lane and not self.lane:
+            raise self.bad(f"{at}.{next(iter(lane))}", "n'existe que pour une lane : [[lanes.states]]")
+        if "cards" in c:
+            return AllCards(self.named(c["cards"], f"{at}.cards", self.card_states, "un état des cartes du board ([[states]])"))
+        if "lanes" in c:
+            return AllLanes(self.named(c["lanes"], f"{at}.lanes", self.state_ids, "un état de lane ([[lanes.states]])"))
         if "artifact" in c:
-            return Deposited(
-                self.ref(c["artifact"], f"{at}.artifact", self.artifact_ids, "un type d'artefact d'un type de carte ([[types.artifacts]])")
-            )
-        return Decided(
-            self.ref(c["decision"], f"{at}.decision", self.decision_ids, "une décision d'un type de carte ([[types.decisions]])")
-        )
+            what = f"un type d'artefact d'un type de {self.noun} ([[{self.types_at}.artifacts]])"
+            return Deposited(self.ref(c["artifact"], f"{at}.artifact", self.artifact_ids, what))
+        what = f"une décision d'un type de {self.noun} ([[{self.types_at}.decisions]])"
+        return Decided(self.ref(c["decision"], f"{at}.decision", self.decision_ids, what))
+
+    def named(self, value: Any, at: str, known: set[str], what: str) -> tuple[str, ...]:
+        """A state or a non-empty list of them, each one of `known`."""
+        found = tuple(self.ref(x, at, known, what) for x in (value if isinstance(value, list) else [value]))
+        if not found:
+            raise self.bad(at, f"au moins un état : {what}")
+        return found
 
     def decision(self, x: dict[str, Any], at: str, artifacts: set[str]) -> Decision:
         self.keys(x, at, {"id", "label", "on", "by", "options"})
         id = self.word(x.get("id"), f"{at}.id")
         on = tuple(
-            self.ref(a, f"{at}.on", artifacts, "un type d'artefact de ce type de carte ([[types.artifacts]])")
+            self.ref(a, f"{at}.on", artifacts, f"un type d'artefact de ce type de {self.noun} ([[{self.types_at}.artifacts]])")
             for a in self.items(x.get("on", []), f"{at}.on")
         )
         by = x.get("by", "")
@@ -1106,6 +1379,12 @@ ORCHESTRATION = (
 )
 
 
+LANE_ORCHESTRATION = (
+    "Tu es l'orchestrateur de cette lane : tu la fais avancer d'état en état, tu tiens ses cartes en mouvement par leurs orchestrateurs,"
+    " tu déposes ses artefacts, tu poses ses questions au Directeur et tu demandes les décisions qu'il lui faut, sans jamais décider à sa place."
+)
+
+
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
     ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
@@ -1143,6 +1422,54 @@ def orchestration(id: str, d: Definition, t: CardType) -> str:
     return "\n".join([*_described(id, d), "", *_typed(t)])
 
 
+def stage(id: str, d: Definition, state: str) -> str:
+    """What the stage master of a state is told first, before its first card, its role saying what it is (ADR 0040): the board in a few
+    lines and the state it watches, which it hears of each card that enters."""
+    return "\n".join(
+        [
+            *_described(id, d),
+            "",
+            f"Tu es le stage master de l'état `{state}` : tu es prévenu de chaque carte qui y entre, et des cartes qui y sont déjà.",
+        ]
+    )
+
+
+def lane_orchestration(id: str, d: Definition, t: CardType) -> str:
+    """What the orchestrator of a lane of type `t` is told first, before its lane, its role saying what it is: the board in a few
+    lines (its cards' states, which its lane's cards go through), the cycle of its lanes, and its type: where its branch is named, what
+    wakes it, what its lane carries and what its journal takes."""
+    wakes = ", ".join(t.wake) or "tous"
+    return "\n".join(
+        [
+            *_described(id, d),
+            "",
+            *_cycled(d.lanes),
+            "",
+            *_typed(t, "lane"),
+            "",
+            f"Sa branche est `{t.branch}/<id de la lane>` ; tu es réveillé par les cartes qui entrent dans l'un de ces états : {wakes}.",
+        ]
+    )
+
+
+def _cycled(c: Cycle) -> list[str]:
+    """The cycle of the lanes for a session: its states (whence, what it takes to enter), and its types of lane."""
+    lines = ["Les états d'une lane, dans l'ordre :"]
+    for s in c.states:
+        line = f"- `{s.id}` {s.label}" + (" (une lane y naît)" if s.id == c.start else "")
+        line += {"success": " (une lane y a fini, réussie)", "failure": " (une lane y a fini, échouée)"}.get(s.end, "")
+        if s.sources is not None:
+            line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
+        if s.when:
+            line += f" ; il faut {' et '.join(c.describe(x) for x in s.when)}"
+        lines.append(line)
+    lines += ["", "Ses types de lane :"]
+    for x in c.types:
+        own = "".join(f" ; {st} depuis {', '.join(w) or 'aucun état'}" for st, w in x.sources)
+        lines.append(f"- `{x.id}` {x.label} : {' → '.join(x.states)}{own}")
+    return lines
+
+
 def _described(id: str, d: Definition) -> list[str]:
     """The board for a session: its cards' states (whence, what it takes to enter), and its card types."""
     lines = [f"## Le board « {d.name} » (`{id}`)"]
@@ -1153,6 +1480,7 @@ def _described(id: str, d: Definition) -> list[str]:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
         line += {"success": " (une carte y a fini, réussie)", "failure": " (une carte y a fini, échouée)"}.get(s.end, "")
         line += " (ses cartes s'affichent repliées)" if s.fold else ""
+        line += f" (son stage master, de rôle {s.master}, est prévenu de chaque carte qui y entre)" if s.master else ""
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:
@@ -1181,12 +1509,12 @@ def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
 _FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)"}
 
 
-def _typed(t: CardType) -> list[str]:
-    """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions and their options, its
-    journal's kinds and who writes them."""
-    lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
+def _typed(t: CardType, noun: str = "carte") -> list[str]:
+    """A card type (a lane type, `noun` "lane") for a session: its artifacts (a questionnaire said so, with its grammar), its decisions
+    and their options, its journal's kinds and who writes them."""
+    lines = [f"## Le type de {noun} « {t.label} » (`{t.id}`)"]
     if t.artifacts:
-        lines += ["", "Ses artefacts (des fichiers, ou des liens, déposés sur une carte) :"]
+        lines += ["", f"Ses artefacts (des fichiers, ou des liens, déposés sur une {noun}) :"]
         shown = {"questionnaire": " (un questionnaire)", "link": " (un lien : `--url`, pas `--file`)", "captures": " (des captures)"}
         lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
         if any(a.form == "questionnaire" for a in t.artifacts):

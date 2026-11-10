@@ -1,19 +1,19 @@
 """rules: what `Boards.rules` returns, a board's rules on its active definition read once, judging in the views that cross the brick's
 interface: `Rules.cards` judges a card on its facts (`model.Facts`) by the cycle of its cards (`model.Cycle`: its states, its end states
-among them, its card types), `Rules.columns` groups their states for the console, and `Rules.activity` says how the board weighs its
-cards' activity (the board's, not a cycle's: ADR 0024, D14). A card asks for them once, then judges as often as it needs on what was
+among them, its card types), `Rules.columns` groups their states for the console, and `CycleRules.doing` weighs a card's activity by
+the board's `[activity]` (the board's, not the cycle's: ADR 0024, D14). A card asks for them once, then judges as often as it needs on what was
 read. The rules themselves are `model`'s; this module builds the brick's views, which name its store's entry and Session's view, so it
 stays outside the pure rules' import contract."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 
 from debussy.agent import Role, parse_role
 from debussy.board import model as d
 from debussy.board.views import (
-    ActivityView,
     Allowed,
     ArtifactTypeView,
     CardTypeView,
@@ -31,7 +31,12 @@ from debussy.kernel.errors import DomainError, invalid, refused
 
 def core_role(id: str) -> Role | None:
     """The core's declaration of a role of a board's agents, None for a role it does not declare (ADR 0032)."""
-    said = {d.MASTER_ROLE: d.INSTRUCTIONS, d.AUTHOR_ROLE: d.AUTHORING, d.ORCHESTRATOR_ROLE: d.ORCHESTRATION}.get(id)
+    said = {
+        d.MASTER_ROLE: d.INSTRUCTIONS,
+        d.AUTHOR_ROLE: d.AUTHORING,
+        d.ORCHESTRATOR_ROLE: d.ORCHESTRATION,
+        d.LANE_ORCHESTRATOR_ROLE: d.LANE_ORCHESTRATION,
+    }.get(id)
     return Role(id, instructions=said) if said else None
 
 
@@ -52,12 +57,19 @@ def roles_read(x: d.Definition) -> d.Definition:
 
 
 class CycleRules:
-    """The rules of a board's cycle of cards, judging a card on its facts (`model.Cycle`), in the interface's views. Its states and its
-    card types are drawn once, however many cards it judges."""
+    """The rules of a board's cycle of cards, or of lanes, judging a card (a lane) on its facts (`model.Cycle`), in the interface's
+    views. Its states and its types are drawn once, however many it judges."""
 
-    def __init__(self, board: str, x: d.Definition, cycle: d.Cycle):
-        """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle judged."""
-        self._board, self._x, self._cycle = board, x, cycle
+    def __init__(
+        self,
+        board: str,
+        x: d.Definition,
+        cycle: d.Cycle,
+        briefed: Callable[[str, d.Definition, d.CardType], str] = d.orchestration,
+    ):
+        """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle judged; `briefed`:
+        what the orchestrator of a type of this cycle is told first."""
+        self._board, self._x, self._cycle, self._briefed = board, x, cycle, briefed
 
     @property
     def start(self) -> str:
@@ -105,6 +117,33 @@ class CycleRules:
         """The kinds of line, besides the core's, that a card's journal is read for to know what waits (`model.Cycle.weighed`)."""
         return self._cycle.weighed
 
+    def doing(
+        self,
+        facts: d.Facts,
+        awaited: Sequence[DecisionView],
+        asked: Sequence[WaitingView],
+        works: d.Works,
+        *,
+        at: Mapping[int, str],
+        entered: str,
+        now: str,
+    ) -> d.Doing:
+        """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
+        `done` at an end state of this cycle; the Director's wait is made of the decisions only he takes among those it `awaited` and
+        the lines it `asked` that he may answer (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
+        its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
+        is the board's (`[activity]`), not the cycle's (ADR 0024, D14)."""
+        return self._x.activity.doing(
+            end=bool(self._cycle.outcome(facts.state)),
+            works=works,
+            on=[x.on for x in awaited if x.by == d.DIRECTOR_ONLY],
+            lines=[w.id for w in asked if w.answerable],
+            deposits=facts.deposits,
+            at=at,
+            entered=entered,
+            now=now,
+        )
+
     def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
         """The kinds of line an author of this kind may write to the card's journal on its own: not those that answer another, which
         name the line they answer (`waiting` says which lines, and with what the Director may answer them)."""
@@ -112,16 +151,19 @@ class CycleRules:
 
     def type(self, type: str = "") -> CardTypeView:
         """A card type of the board ("" its first, the default), or refused: what a new card of it is, what it carries, where it is born
-        (`birth`). A board that declares none takes no card."""
+        (`birth`). A board that declares none takes no card (a lane, for the cycle of lanes: none declared, none opens)."""
+        noun = self._cycle.noun
         if not self._cycle.types:
             raise refused(
                 "NO_TYPE",
-                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son master, une carte ne s'y pose qu'ensuite",
+                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son master, une carte ne s'y pose qu'ensuite"
+                if noun == "carte"
+                else f"le board « {self._cycle.name} » n'a pas de type de lane ([[lanes.types]]) : aucune lane ne s'y ouvre",
             )
         t = self._cycle.type(type)
         if t is None:
             known = ", ".join(y.id for y in self._cycle.types)
-            raise invalid("TYPE", f"le board « {self._cycle.name} » n'a pas de type de carte {type!r} : {known}")
+            raise invalid("TYPE", f"le board « {self._cycle.name} » n'a pas de type de {noun} {type!r} : {known}")
         return self._types[t.id]
 
     def type_of(self, facts: d.Facts) -> CardTypeView:
@@ -160,19 +202,39 @@ class CycleRules:
         t = self._cycle.type_of(d.Facts(type=type))
         if (role := t.orchestrator) is None:
             return None
-        brief = d.orchestration(self._board, self._x, t)
+        brief = self._briefed(self._board, self._x, t)
         return Orchestration(role=role, default=core_role(role), over=declared(self._x, role), brief=brief)
+
+    def stage(self, state: str) -> Orchestration | None:
+        """What the stage master of `state` is given (its role, its brief), or None when the state names none or is not the board's
+        (ADR 0040). Where it works is no rule: the board's `workdir`."""
+        s = next((s for s in self._cycle.states if s.id == state), None)
+        if s is None or not s.master:
+            return None
+        brief = d.stage(self._board, self._x, state)
+        return Orchestration(role=s.master, default=core_role(s.master), over=declared(self._x, s.master), brief=brief)
 
 
 @dataclass(frozen=True)
 class Rules:
-    """A board's rules, its active definition read once (`Boards.rules`): `cards` judges a card on its facts; `columns` groups its
-    cards' states for the console; `activity`, how the board weighs its cards' activity (ADR 0023), is the board's, not a cycle's."""
+    """A board's rules, its active definition read once (`Boards.rules`): `cards` judges a card on its facts, and weighs its activity
+    by the board's `[activity]` (`cards.doing`); `lanes` judges a lane on its facts by the cycle of its lanes (no state when the board
+    declares none); `columns` groups its cards' states for the console."""
 
     columns: list[ColumnView]
     cards: CycleRules
-    activity: ActivityView
+    lanes: CycleRules
 
     @classmethod
     def of(cls, board: str, x: d.Definition) -> Rules:
-        return cls(columns=[ColumnView.of(c) for c in x.columns], cards=CycleRules(board, x, x.cards), activity=ActivityView.of(x.activity))
+        return cls(
+            columns=[ColumnView.of(c) for c in x.columns],
+            cards=CycleRules(board, x, x.cards),
+            lanes=CycleRules(board, x, x.lanes, d.lane_orchestration),
+        )
+
+    @classmethod
+    def none(cls) -> Rules:
+        """The rules of a card on no board: no state, so no end state, and the default weighing of activity (`awaits` first, never
+        late). A board that does not read has none: asking its rules is refused."""
+        return cls.of("", d.Definition("", d.Cycle("", (), ""), ()))

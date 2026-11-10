@@ -48,7 +48,6 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from debussy.agent import Agents
-from debussy.instance.attention import Attention, Change
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck, remote_head
 from debussy.instance.scaffold import Created
@@ -60,7 +59,6 @@ from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.store import SCHEMA_V1, read_runs_from
 from debussy.instance.update import UPSTREAM, By, UpdateCheck, Updates, commits, releases, remote_tags, run_git
 from debussy.instance.upkeep import (
-    ROLE,
     Restart,
     Upkeep,
     UpkeepState,
@@ -126,12 +124,9 @@ def entries(folder: Path) -> int:
 
 
 __all__ = [
-    "ROLE",
     "SCHEMA_V1",
     "UPSTREAM",
     "About",
-    "Attention",
-    "Change",
     "ConsoleCommand",
     "Created",
     "Cycle",

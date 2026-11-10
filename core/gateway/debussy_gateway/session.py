@@ -6,7 +6,8 @@ GET  /sessions?status=&owner=&role=&thread=&q=&all=&roots=&sort=&asc=&limit=&off
                                                    name, descending unless asc; limit: 50, at most 200), the total, the capacity, the state
                                                    of all the sessions
 POST /sessions                                     {name?, text, start?: {cwd, model, effort, role, title, thread, owner}}  create (201)
-GET  /sessions/{key}?steps=N                       one session: its runs, its messages, the last N steps of its latest run (cheap)
+GET  /sessions/{key}?steps=N                       one session: its runs, its messages (the ledger alone: cheap, the console polls it);
+                                                   with N, also the last N steps of its latest run, read from its stream
 GET  /sessions/{key}/trace                         what its runs did: words, tools, files changed, skills, connectors, context, folder
 GET  /sessions/{key}/tree                          its family: the root, every sub-session below, who said what to whom, its links
 POST /sessions/{key}/annotate                      {title}  change its title, only that (empty clears it)
@@ -74,7 +75,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().sessions.tell(body.model_copy(update={"start": body.start or Start()}), DIRECTOR)
 
     @r.get("/{key}", response_model=Detail)
-    def get_session(key: str, steps: int = Query(20, ge=0)) -> Detail:
+    def get_session(key: str, steps: int = Query(0, ge=0)) -> Detail:
         return bricks().sessions.get(key, steps=steps)
 
     @r.get("/{key}/trace", response_model=Trace)

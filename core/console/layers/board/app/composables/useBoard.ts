@@ -4,10 +4,11 @@
 // and its acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail or its panel, note its
 // journal). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
 // conversation, through useBoardMaster.
-export function useBoard(id: Ref<string>) {
+export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value), { watch: [id] });
+  // `search` narrows the cards to those that match it (the brick finds them); a new text reads them again.
+  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value), { watch: [id, search] });
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh()]);
 
@@ -15,11 +16,16 @@ export function useBoard(id: Ref<string>) {
   const strays = computed(() => cards.data.value?.strays ?? []);
   const count = computed(() => cards.data.value?.total ?? 0);
   const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [] });
+  const stateLines = computed(() => cards.data.value?.state_lines ?? {});
   const awaiting = computed(() => boardAwaiting(cards.data.value));
   const inLine = computed(() => boardInLine(cards.data.value));
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });
+  /** The capacity of one of the board's states set to `value` (0: no limit): the cards read again; a refusal is in `capacitating.failure`. */
+  const setStateCapacity = (state: string, value: number) => capacitating.run(async () => { await api.capacity(id.value, value, state); await refresh(); });
+  /** One of the board's states paused or resumed: the cards read again; a refusal is in `capacitating.failure`. */
+  const setStatePause = (state: string, paused: boolean) => capacitating.run(async () => { await api.pause(id.value, state, paused); await refresh(); });
   const moving = useAct();
   const adding = useAct();
   const telling = useAct();
@@ -56,7 +62,7 @@ export function useBoard(id: Ref<string>) {
   /** The issue chosen armed into a card of the board: the dialog closes and the form empties. */
   const arm = () => armed.run(async () => { await api.arm(id.value, arming.value); armOpen.value = false; arming.value = emptyBoardArming(); await refresh(); });
   /** The message to the board's master, which the first one starts. */
-  const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await detail.refresh(); });
+  const tell = (talk?: BoardTalk) => telling.run(async () => { await api.tell(id.value, message.value, talk); message.value = ""; await detail.refresh(); });
   /** The note written in the board's journal. */
   const addNote = () => noting.run(async () => { await api.note(id.value, note.value); note.value = ""; await detail.refresh(); });
 
@@ -71,7 +77,7 @@ export function useBoard(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready]).then(() => undefined);
   return {
-    ready, data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, telling, tell, newType, typing, asking, askType, note, noting, addNote,
   };
 }

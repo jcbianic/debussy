@@ -1,20 +1,22 @@
 <script setup lang="ts">
 // A card's page under its header: what is asked; its course on its board (a state put forward filters its journal); how long it has
-// taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its diff, its journal and
-// its timeline) and the open one (a type's versions, or its questionnaire, or the diff, or the journal, or the journal told as time);
+// taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its talk, its diff, its journal and
+// its timeline) and the open one (a type's versions, or its questionnaire, or the talk with its orchestrator, or the diff, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
 import type { CardAnswer, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardReply, CardTimelineView } from "../../utils/cards";
 
 const props = defineProps<{
-  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null;
+  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; chat?: Chat | null;
+  telling?: boolean; told?: string;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; replying?: boolean; replyFailure?: string;
   changes?: readonly CardChange[] | null; changesBusy?: boolean; changesFailure?: string;
 }>();
 const who = defineModel<CardJournalWho>("who", { default: "all" });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: [] }>();
+const message = defineModel<string>("message", { default: "" });
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: [] }>();
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
@@ -46,6 +48,23 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(c) => emit('comment', c)" />
           <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" />
         </template>
+        <template v-else-if="tab === CARD_TALK_TAB">
+          <header class="card-panel__head">
+            <h2>Échange</h2>
+            <small>La conversation avec l'orchestrateur de la carte.</small>
+            <UButton v-if="detail.orchestrator" :to="sessionPath(detail.orchestrator)" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" label="Sa page" data-test="card-talk-page" />
+          </header>
+          <SessionChat v-if="detail.orchestrator && chat" :chat="chat" :now="now">
+            <template #footer>
+              <BaseComposer v-model="message" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+            </template>
+          </SessionChat>
+          <div v-else class="card-talk__start" data-test="card-talk-start">
+            <BaseEmpty v-if="detail.orchestrator">La conversation se lit…</BaseEmpty>
+            <BaseEmpty v-else>Pas d'orchestrateur : si son board en donne un, le premier message le démarre.</BaseEmpty>
+            <BaseComposer v-model="message" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+          </div>
+        </template>
         <template v-else-if="tab === CARD_DIFF_TAB">
           <header class="card-panel__head">
             <h2>Diff</h2>
@@ -58,7 +77,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             <h2>Chronologie</h2>
             <small>Le journal de la carte raconté dans le temps, état par état.</small>
           </header>
-          <CardTimeline v-if="timeline" :timeline="timeline" />
+          <CardTimeline v-if="timeline" :timeline="timeline" :outcome="detail.outcome" />
           <BaseEmpty v-else>La chronologie se lit…</BaseEmpty>
         </template>
         <template v-else>

@@ -59,11 +59,10 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
         move("closed")  # a card delivered is not closed afterwards
 
 
-def test_the_card_part_of_the_release_board_reads_and_its_question_is_answered_by_naming_it(world):
-    """The release board's `lanes` come with the Lane brick; what it declares for its cards reads now (`answers`, ADR 0024 D13)."""
-    text = (EXAMPLES / "release.toml").read_text()
-    cards = text.split("# Les lanes du board", 1)[0]
-    assert "[[lanes" not in cards and "answers" in cards
+def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by_naming_it(world):
+    """The release board reads whole, its `lanes` too (ADR 0024, D3); its cards' questions wait for their answer (`answers`, D13)."""
+    cards = (EXAMPLES / "release.toml").read_text()
+    assert "[[lanes.states]]" in cards and "answers" in cards
     assert [k.answers for t in model.parse(cards).cards.types for k in t.journal] == ["", "question", "", "question"]
     world.define("release", cards)
     c = str(world.cards.create(NewCard(title="Une idée", board="release")).id)
@@ -72,3 +71,15 @@ def test_the_card_part_of_the_release_board_reads_and_its_question_is_answered_b
     assert world.cards.get(c).activity.word == "awaits"
     world.cards.write(c, Write(kind="answer", text="Une seule.", to=asked.id), DIRECTOR)
     assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word == "running"
+
+
+def test_the_orchestrator_of_the_example_board_asks_the_director_by_a_question_in_the_journal(world):
+    """A card of the `self` board that asks waits for the Director (`debussy card awaiting`) until he answers: a `progress` alone says nothing."""
+    world.define("self", EXAMPLE.read_text())
+    c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
+    world.cards.progress(c, "J'attends le feu vert.", ORCHESTRATOR)
+    assert world.cards.get(c).activity.word != "awaits"
+    asked = world.cards.write(c, Write(kind="question", text="Conflit de fond : lequel garder ?"), ORCHESTRATOR).entry
+    assert world.cards.get(c).activity.word == "awaits"
+    world.cards.write(c, Write(kind="answer", text="Celui de #341.", to=asked.id), DIRECTOR)
+    assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word != "awaits"

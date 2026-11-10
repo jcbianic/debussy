@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCaptureKeys, cardConfigText, cardProofsPaired, cardZoomed, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary } from "./cards.ts";
+import { cardCaptureKeys, cardConfigText, cardProofsPaired, cardZoomed, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint } from "./cards.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -101,6 +101,7 @@ test("a card's page opens on what waits for the Director, else on what was depos
   assert.equal(cardDefaultTab([]), "journal");
   assert.equal(cardTab("framing", groups(shelf("framing", []), shelf("demo", [7]))), "framing");
   assert.equal(cardTab("ailleurs", groups(shelf("demo", [7]))), "demo");
+  assert.equal(cardTab("echange", groups(shelf("demo", [7]))), "echange");   // so is the talk with its orchestrator
   assert.equal(cardTab("diff", groups(shelf("demo", [7]))), "diff");   // the card's own tab, whatever its board declares
   assert.equal(cardTab("journal", groups(shelf("demo", [7]))), "journal");
   assert.equal(cardTab("timeline", groups(shelf("demo", [7]))), "timeline");   // the journal told as time, a tab every card has
@@ -171,10 +172,24 @@ test("a phase's bar reads in time, never under 2 % so as to be seen", () => {
 });
 
 test("the first sentence says how long, what it cost, and how long the Director has been awaited", () => {
-  const said = (t: CardTimelineView) => cardTimelineSummary(t).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
+  const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
   assert.equal(said(timeline({})), "En cours depuis *1 h 00*, *$1.70*.");
   assert.equal(said(timeline({ waiting_s: 720, cost_usd: 0 })), "En cours depuis *1 h 00*. Elle t'attend depuis *12 min*.");
-  assert.equal(said(timeline({ live: false })), "Archivée après *1 h 00*, *$1.70*.");
+  assert.equal(said(timeline({ live: false, split: { work_s: 0, wait_s: 0, system_s: 0 } })), "Archivée après *1 h 00*, *$1.70*.");
+});
+
+test("a card that is over says how it ended and how its time was shared, leaving out the parts at zero", () => {
+  const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
+  assert.equal(said(timeline({}), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a attendu ta réponse *30 min* (50 %), travaillé *25 min* (42 %) et attendu le système *5 min* (8 %).");
+  assert.equal(said(timeline({ split: { work_s: 600, wait_s: 0, system_s: 600 } }), "failure"), "Fermée après *1 h 00*, *$1.70*. Elle a travaillé *10 min* (50 %) et attendu le système *10 min* (50 %).");
+  assert.equal(said(timeline({ live: false })).startsWith("Archivée après"), true);
+});
+
+test("the Director's wait hint counts the waits of the rows and names the longest; none when he was never awaited", () => {
+  assert.equal(cardWaitHint(timeline({})), "");
+  const waits = [phase({ rows: [row({ kind: "wait", seconds: 1800 }), row({ kind: "wait", seconds: 120 })] }), phase({ rows: [row({ kind: "run", seconds: 9000 })] })];
+  assert.equal(cardWaitHint(timeline({ phases: waits })), "2 attentes, la plus longue 30 min");
+  assert.equal(cardWaitHint(timeline({ phases: [phase({ rows: [row({ kind: "wait", seconds: 60 })] })] })), "1 attente, la plus longue 1 min");
 });
 
 test("friction is a chip per kind, toned and counted", () => {

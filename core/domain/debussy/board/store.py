@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
-from typing import Any, Literal, get_args
+from typing import Any
 
 from debussy.board.model import IssueGroup
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.board.records import BoardEntry, BoardLine
+from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
 
 # The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
@@ -46,6 +46,21 @@ SCHEMA_V4 = """
     CREATE TABLE board_capacity (board TEXT PRIMARY KEY, capacity INTEGER NOT NULL CHECK (capacity > 0));
 """
 
+# A board's capacity for one of its states: how many cards may be at it at once, set on this machine too; a state with no row has none.
+SCHEMA_V6 = """
+    CREATE TABLE board_state_capacity (
+      board TEXT NOT NULL, state TEXT NOT NULL, capacity INTEGER NOT NULL CHECK (capacity > 0), PRIMARY KEY (board, state));
+"""
+
+# A state's pause: since when no card is placed at it that was not there already, set on this machine too; a state with no row is not paused.
+SCHEMA_V8 = """
+    ALTER TABLE board_issue_groups ADD COLUMN status TEXT NOT NULL DEFAULT '';
+"""
+
+SCHEMA_V7 = """
+    CREATE TABLE board_state_pause (board TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, state));
+"""
+
 # A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
 # before it are given theirs, signed by who registered them, when they did.
 SCHEMA_V5 = """
@@ -58,38 +73,8 @@ SCHEMA_V5 = """
       SELECT id, created_at, requester_kind, requester_ref, 'created', name FROM boards ORDER BY created_at, id;
 """
 
-type LineKind = Literal["created", "defined", "told", "note"]  # what the core writes in a board's journal
-
-LINE_KINDS: tuple[LineKind, ...] = get_args(LineKind.__value__)
-
 # What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
-
-
-@dataclass(frozen=True)
-class BoardEntry:
-    """A board as the ledger holds it: its id, its name and its active definition (the text, checked when it was adopted)."""
-
-    id: str
-    name: str
-    definition: str
-    created_at: str
-    updated_at: str
-    requester: Caller = DIRECTOR
-
-
-@dataclass(frozen=True)
-class Line:
-    """One line of a board's journal: when, who (declared, never proven), what kind, and its text: the board's name (`created`), what
-    its new definition did to its states (`defined`, `+review -qa`; empty: they stayed), what was told to its master (`told`), a note
-    (`note`). `id` is its place in the journal."""
-
-    board: str
-    at: str
-    actor: Caller
-    kind: LineKind
-    text: str = ""
-    id: int | None = None
 
 
 def _where(query: str) -> tuple[str, list[Any]]:
@@ -149,33 +134,59 @@ class BoardStore:
         else:
             self._db.execute("DELETE FROM board_capacity WHERE board=?", (id,))
 
+    def state_capacity(self, id: str) -> dict[str, int]:
+        """How many cards the board lets be at each of its states at once, for the states that have a limit."""
+        return {r[0]: int(r[1]) for r in self._db.execute("SELECT state, capacity FROM board_state_capacity WHERE board=?", (id,))}
+
+    def set_state_capacity(self, id: str, state: str, n: int) -> None:
+        """The capacity of the board's `state` at `n`; 0 lifts it."""
+        if n:
+            self._db.execute(
+                "INSERT INTO board_state_capacity (board, state, capacity) VALUES (?, ?, ?)"
+                " ON CONFLICT(board, state) DO UPDATE SET capacity=excluded.capacity",
+                (id, state, n),
+            )
+        else:
+            self._db.execute("DELETE FROM board_state_capacity WHERE board=? AND state=?", (id, state))
+
+    def state_pause(self, id: str) -> dict[str, str]:
+        """The board's states that are paused, with since when (a time of the clock)."""
+        return {r[0]: str(r[1]) for r in self._db.execute("SELECT state, since FROM board_state_pause WHERE board=?", (id,))}
+
+    def set_state_pause(self, id: str, state: str, since: str) -> None:
+        """The `state` paused since `since`; an empty `since` lifts the pause. A pause already there keeps its time."""
+        if since:
+            self._db.execute("INSERT OR IGNORE INTO board_state_pause (board, state, since) VALUES (?, ?, ?)", (id, state, since))
+        else:
+            self._db.execute("DELETE FROM board_state_pause WHERE board=? AND state=?", (id, state))
+
     def groups(self, board: str) -> list[IssueGroup]:
         """The board's issue groups, in the order they were first set: the first is the default."""
-        sql = "SELECT id, label, state, assignee, milestone FROM board_issue_groups WHERE board=? ORDER BY rowid"
+        sql = "SELECT id, label, state, assignee, milestone, status FROM board_issue_groups WHERE board=? ORDER BY rowid"
         return [IssueGroup(*r) for r in self._db.execute(sql, (board,))]
 
     def set_group(self, board: str, g: IssueGroup) -> None:
         """The board's group `g.id` set to `g`: a new one comes last, one set again keeps its place."""
         self._db.execute(
-            "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone) VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone, status) VALUES (?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT(board, id) DO UPDATE SET label=excluded.label, state=excluded.state, assignee=excluded.assignee,"
-            " milestone=excluded.milestone",
-            (board, g.id, g.label, g.state, g.assignee, g.milestone),
+            " milestone=excluded.milestone, status=excluded.status",
+            (board, g.id, g.label, g.state, g.assignee, g.milestone, g.status),
         )
 
     def drop_group(self, board: str, id: str) -> bool:
         """The board's group `id` removed; False when there was none."""
         return self._db.execute("DELETE FROM board_issue_groups WHERE board=? AND id=?", (board, id)).rowcount > 0
 
-    def write(self, line: Line) -> Line:
+    def write(self, line: BoardLine) -> BoardLine:
         """A line at the end of its board's journal; the line returned has its place."""
         cur = self._db.execute(
             "INSERT INTO board_journal (board, at, actor_kind, actor_ref, kind, text) VALUES (?, ?, ?, ?, ?, ?)",
             (line.board, line.at, line.actor.kind, line.actor.ref, line.kind, line.text),
         )
-        return Line(line.board, line.at, line.actor, line.kind, line.text, cur.lastrowid)
+        return BoardLine(line.board, line.at, line.actor, line.kind, line.text, cur.lastrowid)
 
-    def journal(self, id: str) -> list[Line]:
+    def journal(self, id: str) -> list[BoardLine]:
         return [_line(r) for r in self._db.execute("SELECT * FROM board_journal WHERE board=? ORDER BY id", (id,))]
 
     def ids(self) -> set[str]:
@@ -203,5 +214,5 @@ def _board(r: sqlite3.Row) -> BoardEntry:
     )
 
 
-def _line(r: sqlite3.Row) -> Line:
-    return Line(r["board"], r["at"], Caller(r["actor_kind"], r["actor_ref"]), r["kind"], r["text"], r["id"])
+def _line(r: sqlite3.Row) -> BoardLine:
+    return BoardLine(r["board"], r["at"], Caller(r["actor_kind"], r["actor_ref"]), r["kind"], r["text"], r["id"])

@@ -89,6 +89,9 @@ export const CARD_DIFF_TAB = "diff";
 export type CardDiff = Schemas["CardDiff"];
 export type CardChange = Schemas["CardChange"];
 
+/** The tab of the conversation with the card's orchestrator. */
+export const CARD_TALK_TAB = "echange";
+
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
 export const CARD_TIMELINE_TAB = "timeline";
 
@@ -122,7 +125,7 @@ export function cardDefaultTab(groups: readonly CardGroup[]): string {
 
 /** The tab `?vue=` asks for when the card has it, else its default one. */
 export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
-  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
 }
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
@@ -294,13 +297,29 @@ export const cardPhaseWidth = (s: number, longest: number): number => (longest >
 /** A sentence in parts, some bold. */
 export type CardSaid = { text: string; bold?: boolean }[];
 
-/** The timeline's first sentence: how long the card has gone on (or went), what it cost, and how long it has awaited the Director. */
-export function cardTimelineSummary(t: CardTimelineView): CardSaid {
-  const out: CardSaid = [{ text: t.live ? "En cours depuis " : "Archivée après " }, { text: cardDuration(t.total_s), bold: true }];
+/** The timeline's first sentence: how long the card has gone on (or went, and how it ended: `outcome`), what it cost, how long the Director has been
+ * awaited, and, once it is over, how its time was shared (the parts at zero are left out). */
+export function cardTimelineSummary(t: CardTimelineView, outcome = ""): CardSaid {
+  const head = outcome === "success" ? "Livrée en " : outcome === "failure" ? "Fermée après " : t.live ? "En cours depuis " : "Archivée après ";
+  const out: CardSaid = [{ text: head }, { text: cardDuration(t.total_s), bold: true }];
   if (t.cost_usd > 0) out.push({ text: ", " }, { text: usd(t.cost_usd), bold: true });
   out.push({ text: "." });
   if (t.waiting_s > 0) out.push({ text: " Elle t'attend depuis " }, { text: cardDuration(t.waiting_s), bold: true }, { text: "." });
+  if (!outcome && t.live) return out;
+  const pct = cardSplitPct(t.split);
+  const bits = ([["attendu ta réponse ", "wait_s"], ["travaillé ", "work_s"], ["attendu le système ", "system_s"]] as const).filter(([, k]) => t.split[k] > 0);
+  if (!bits.length) return out;
+  out.push({ text: " Elle a " });
+  bits.forEach(([text, k], i) => out.push({ text: i === 0 ? text : i === bits.length - 1 ? ` et ${text}` : `, ${text}` }, { text: cardDuration(t.split[k]), bold: true }, { text: ` (${pct[k]} %)` }));
+  out.push({ text: "." });
   return out;
+}
+
+/** What the Director's wait weighed, from the waits of the timeline's rows: how many, the longest; none when he was never awaited. */
+export function cardWaitHint(t: CardTimelineView): string {
+  const waits = t.phases.flatMap((p) => p.rows).filter((r) => r.kind === "wait");
+  if (!waits.length) return "";
+  return `${plural(waits.length, "attente", "attentes")}, la plus longue ${cardDuration(Math.max(...waits.map((r) => r.seconds)))}`;
 }
 
 /** A kind of friction, as a chip: its words, its tone, its icon. */
