@@ -332,7 +332,7 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 A file or a link deposited on a card, of a type its card type declares (`[[types.artifacts]]`); a file is copied where Debussy keeps
 its state (`<runtime>/media/cards/<id>/`), a link's address stays in the journal line, which is where it is written. A deposit
 replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
-**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, or a **link**. A **version** of a type is one deposit (one call, one or several files);
+**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, or **captures** (a proof plan, then its screenshots; ADR 0033). A **version** of a type is one deposit (one call, one or several files);
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
 declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*.
 _Avoid_: Attachment, deliverable, proof

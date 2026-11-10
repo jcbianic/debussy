@@ -618,7 +618,9 @@ class _Reader:
         return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at))
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
-        """A type an entry or a decision asks for: never an optional one (of `optional`), which a card may go without."""
+        """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the
+        types its own card type declares optional; an entry (`when`), which names a type for every card type, to those any type of the
+        cycle declares optional: an id optional in one type and not in another is refused there."""
         if type in optional:
             raise self.bad(at, f"un artefact optionnel ne peut pas être exigé : {type!r} est optional = true")
         return type

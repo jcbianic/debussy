@@ -33,10 +33,13 @@ test("a category with no name is the artifacts', a type with nothing deposited i
   assert.deepEqual(emitted.select?.at(-1), ["framing"]);
 });
 
-test("a type the page does not send (an optional one, nothing deposited yet) has no tab", async () => {
-  const { find } = await mount(Tabs, { groups: [GROUPS[0]!], active: "journal", journal: 0 });
-  assert.ok(find("[data-test=card-tab-framing]"));
-  assert.equal(find("[data-test=card-tab-demo]"), null);
+test("a type comes and goes with the groups the page sends: an optional one has its tab once the page sends it", async () => {
+  const demo = GROUPS.flatMap((g) => g.types).find((t) => t.type === "demo")!;
+  const without = GROUPS.map((g) => ({ ...g, types: g.types.filter((t) => t !== demo) })).filter((g) => g.types.length);
+  const hidden = await mount(Tabs, { groups: without, active: "journal", journal: 0 });
+  assert.equal(hidden.find("[data-test=card-tab-demo]"), null);
+  const shown = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 0 });
+  assert.ok(shown.find("[data-test=card-tab-demo]"));
 });
 
 test("a type of artifact that is a link has its own icon, a questionnaire its own", async () => {

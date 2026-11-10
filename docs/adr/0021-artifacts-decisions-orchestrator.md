@@ -111,4 +111,3 @@ une catégorie sans type est omise) ; versions et compte ne changent pas, ni la 
 - **Il réapparaît au premier dépôt seulement**, pas quand l'orchestrateur l'attend : attendre, c'est exiger, et la garde l'exclut.
 - **Écartée** : lever l'exigence de `demo` pour que les changements backend passent. Le board sépare plutôt la preuve (`demo`, exigée) des
   captures (`screens`, optionnelles).
-
