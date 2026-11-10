@@ -1,5 +1,5 @@
 // End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start` (ledger, the console built unless a build of its sources for this gateway is there, gateway, console), with a fake
-// `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
+// `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e` (`E2E_KEEP=1` keeps the instance's folders, to read its ledger and logs).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -88,7 +88,9 @@ after(async () => {
   await browser?.close();
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // if `debussy stop` did not stop everything: Ctrl-C
   await new Promise((r) => setTimeout(r, procs.every((p) => p.exitCode !== null) ? 0 : 3000));
-  for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
+  // E2E_KEEP=1 keeps the instance's folders, to read the gateway's log and the runs' after a failure
+  if (process.env.E2E_KEEP) console.log(`kept: ${tmp} ${aside}`);
+  else for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
 // The answer is also in the rail ("Résultat"): look for it in the thread.
