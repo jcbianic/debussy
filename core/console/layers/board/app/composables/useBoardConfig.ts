@@ -29,7 +29,13 @@ export function useBoardConfig(id: Ref<string>) {
   const selected = ref("");
   const flowType = ref("");
   const zonesFolded = ref<string[]>([]);   // the workflow's zones drawn as one box (column ids): none by default
-  const foldZone = (stage: string) => { zonesFolded.value = zonesFolded.value.includes(stage) ? zonesFolded.value.filter((x) => x !== stage) : [...zonesFolded.value, stage]; };
+  /** Folds a zone, or opens it again; folding lets go of what it hid (a state in it, a link that touches it) in `selected`. */
+  const foldZone = (stage: string) => {
+    if (zonesFolded.value.includes(stage)) { zonesFolded.value = zonesFolded.value.filter((x) => x !== stage); return; }
+    zonesFolded.value = [...zonesFolded.value, stage];
+    const inside = flow.value?.stages.find((g) => g.id === stage)?.states ?? [];
+    if (selected.value.split(">").some((s) => inside.includes(s))) selected.value = "";
+  };
   const cursor = ref<{ line: number; at: number } | null>(null);
   let turn = 0;
   const readFlow = (text: string) => {

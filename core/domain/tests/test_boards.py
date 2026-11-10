@@ -1291,6 +1291,7 @@ def test_a_workflow_gives_each_state_its_column_the_big_step_it_is_part_of(world
         ("done", "end"),
         ("dropped", "end"),
     ]
+    assert not w.flat
     assert [(g.id, g.label, g.states) for g in w.stages] == [
         ("open", "Ouverture", ["todo"]),
         ("work", "Travail", ["doing", "review"]),
@@ -1321,9 +1322,22 @@ def test_a_board_without_columns_is_flat_a_stage_per_state_and_an_edge_per_from(
     w = world.boards.check(FLOW).workflow
     assert [(g.id, g.states) for g in w.stages] == [(s.id, [s.id]) for s in w.states]
     assert [(s.id, s.stage) for s in w.states] == [(s.id, s.id) for s in w.states]
+    assert w.flat  # a stage per state: nothing to group
     assert [(e.source, e.target, e.types, e.back) for e in w.stage_edges] == [(e.source, e.target, e.types, e.back) for e in w.edges]
 
 
 def test_the_lines_of_states_are_not_claimed_when_the_text_has_a_header_that_is_not_one(world):
     text = '[board]\nname = "I"\ndescription = """\n[[states]]\n"""\n[[states]]\nid = "a"\n'
     assert [s.line for s in world.boards.check(text).workflow.states] == [0]
+
+
+def test_a_board_whose_columns_hold_one_state_each_is_flat_whatever_their_names(world):
+    one = '[[columns]]\nid = "x"\nlabel = "X"\nstates = ["todo"]\n[[columns]]\nid = "y"\nstates = ["doing", "review"]\n'
+    two = (
+        one.replace('["doing", "review"]', '["doing"]')
+        + '[[columns]]\nid = "z"\nstates = ["review"]\n[[columns]]\nid = "w"\nstates = ["done", "dropped"]\n'
+    )
+    assert not world.boards.check(FLOW + one + '[[columns]]\nid = "w"\nstates = ["done", "dropped"]\n').workflow.flat
+    assert not world.boards.check(FLOW + two).workflow.flat  # "w" holds two
+    solo = FLOW + "".join(f'[[columns]]\nid = "c-{s}"\nstates = ["{s}"]\n' for s in ("todo", "doing", "review", "done", "dropped"))
+    assert world.boards.check(solo).workflow.flat

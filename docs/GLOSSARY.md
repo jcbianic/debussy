@@ -530,6 +530,12 @@ of a card's **course** and of the board's workflow, where its states are the sma
 state, and stays flat. The console also draws the columns side by side.
 _Avoid_: Lane, swimlane
 
+**Workflow**:
+How the console draws a board's definition: its states and the `from` between them (the returns too), grouped by **column**, each column a
+zone of the drawing that folds into one box, its links in or out then one per pair of columns. It is a drawing, not a thing a card follows
+(its **path** is) nor a synonym of the **board**.
+_Avoid_: Flow, pipeline
+
 **Master**:
 The post a board gives to watch over it as a whole, its **Board Master**, held by the agents its file names (the core's:
 `board-master`); its assignments, owned by the board (`board:<id>`), are reliefs, the first started by the first message told to it;

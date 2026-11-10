@@ -12,8 +12,7 @@ export const FLOW_ZONE = { side: 36, head: 30, foot: 12, gap: 40 };
 export type FlowNode = { state: WorkflowState; x: number; y: number; lit: boolean };
 /** A link: `stage` when it is one of the aggregated links between zones, which no click selects. */
 export type FlowLink = { edge: WorkflowEdge; key: string; d: string; lit: boolean; stage: boolean };
-/** A zone: `at`, the label of the state the card is at when the zone is folded and holds it (empty: none). */
-export type FlowZone = { stage: WorkflowStage; x: number; y: number; w: number; h: number; folded: boolean; lit: boolean; at: string };
+export type FlowZone = { stage: WorkflowStage; x: number; y: number; w: number; h: number; folded: boolean; lit: boolean };
 export type FlowLayout = { width: number; height: number; nodes: FlowNode[]; links: FlowLink[]; zones: FlowZone[] };
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -21,15 +20,15 @@ type Rect = { x: number; y: number; w: number; h: number };
 /** A link's identity, `source>target`. */
 export const flowKey = (e: { source: string; target: string }) => `${e.source}>${e.target}`;
 
-/** A forward link leaves the right side of its source and enters the left side of its target; one that goes back (or stays) swings
- *  under the boxes, from the bottom of its source to the bottom of its target. */
+/** A forward link leaves the right side of its source and enters the left side of its target; one that goes back (or stays) leaves
+ *  the bottom of its source, swings under both boxes and enters the bottom of its target. */
 function curve(a: Rect, b: Rect, back: boolean): string {
   if (!back) {
     const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, mid = (x1 + x2) / 2;
     return `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
   }
-  const x1 = a.x + a.w / 2, x2 = b.x + b.w / 2, y = Math.max(a.y + a.h, b.y + b.h), drop = y + FLOW_BOX.gapY * 0.9;
-  return `M${x1},${y} C${x1},${drop} ${x2},${drop} ${x2},${y}`;
+  const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y + b.h, drop = Math.max(y1, y2) + FLOW_BOX.gapY * 0.9;
+  return `M${x1},${y1} C${x1},${drop} ${x2},${drop} ${x2},${y2}`;
 }
 
 /** A link between two boxes of one zone: forward on its right side, a return on its left. */
@@ -39,9 +38,9 @@ function beside(a: Rect, b: Rect, back: boolean): string {
 }
 
 /** The workflow placed. `type` (a card type's id, or "" for the board): what is not on its path is left unlit. `folded`: the zones
- *  (stage ids) drawn as one box; `at`: the state a card is at, named by the folded zone that holds it. */
-export function flowLayout(flow: BoardFlow, type = "", folded: readonly string[] = [], at = ""): FlowLayout {
-  return flow.stages.every((g) => g.states.length <= 1) ? flatLayout(flow, type) : zonedLayout(flow, type, folded, at);
+ *  (stage ids) drawn as one box. A flat board (the brick says so) has no zone. */
+export function flowLayout(flow: BoardFlow, type = "", folded: readonly string[] = []): FlowLayout {
+  return flow.flat ? flatLayout(flow, type) : zonedLayout(flow, type, folded);
 }
 
 function flatLayout(flow: BoardFlow, type: string): FlowLayout {
@@ -61,7 +60,7 @@ function flatLayout(flow: BoardFlow, type: string): FlowLayout {
   return { width: pad * 2 + (last + 1) * w + last * gapX, height: pad * 2 + rows * h + (rows - 1) * gapY + gapY, nodes, links, zones: [] };
 }
 
-function zonedLayout(flow: BoardFlow, type: string, folded: readonly string[], seen: string): FlowLayout {
+function zonedLayout(flow: BoardFlow, type: string, folded: readonly string[]): FlowLayout {
   const { w, h, gapY, pad } = FLOW_BOX;
   const { side, head, foot, gap } = FLOW_ZONE;
   const zw = w + side * 2;
@@ -71,8 +70,7 @@ function zonedLayout(flow: BoardFlow, type: string, folded: readonly string[], s
   flow.stages.forEach((g, i) => {
     const members = flow.states.filter((s) => s.stage === g.id), closed = folded.includes(g.id), x = pad + i * (zw + gap);
     const inner = closed ? h : members.length * h + Math.max(0, members.length - 1) * gapY;
-    const here = members.find((s) => s.id === seen);
-    zones.push({ stage: g, x, y: pad, w: zw, h: head + inner + foot, folded: closed, lit: !type || members.some((s) => s.types.includes(type)), at: closed && here ? here.label : "" });
+    zones.push({ stage: g, x, y: pad, w: zw, h: head + inner + foot, folded: closed, lit: !type || members.some((s) => s.types.includes(type)) });
     if (closed) return;
     members.forEach((s, j) => {
       const p = { x: x + side, y: pad + head + j * (h + gapY), w, h };
@@ -83,12 +81,14 @@ function zonedLayout(flow: BoardFlow, type: string, folded: readonly string[], s
   const frame = new Map(zones.map((z) => [z.stage.id, z]));
   const open = (id: string) => !frame.get(id)!.folded;
   const stageOf = new Map(flow.states.map((s) => [s.id, s.stage]));
+  const place = new Map(flow.stages.map((g, i) => [g.id, i]));
   const links: FlowLink[] = [];
   const lit = (e: WorkflowEdge) => !type || e.types.includes(type);
   for (const e of flow.edges) {
     const a = stageOf.get(e.source)!, b = stageOf.get(e.target)!;
     if (!open(a) || !open(b)) continue;  // one end is folded: the link is aggregated below
-    const d = a === b ? beside(box.get(e.source)!, box.get(e.target)!, e.back) : curve(box.get(e.source)!, box.get(e.target)!, e.back);
+    // Between two zones, back is where the zones stand (the columns may run against the states' order); in one, the states' order.
+    const d = a === b ? beside(box.get(e.source)!, box.get(e.target)!, e.back) : curve(box.get(e.source)!, box.get(e.target)!, place.get(b)! < place.get(a)!);
     links.push({ edge: e, key: flowKey(e), d, lit: lit(e), stage: false });
   }
   for (const e of flow.stage_edges) {

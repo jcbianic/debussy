@@ -10,6 +10,7 @@ const flow: BoardFlow = {
   states: [st("a", 0, { start: true }), st("b", 1, { needs: ["un artefact « X »"] }), st("c", 2, { types: [] })],
   edges: [{ source: "a", target: "b", types: ["work"], back: false }, { source: "b", target: "c", types: [], back: false }],
   types: [{ id: "work", label: "Travail", states: ["a", "b"] }],
+  flat: true,
   stages: ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase(), states: [id] })),
   stage_edges: [{ source: "a", target: "b", types: ["work"], back: false }, { source: "b", target: "c", types: [], back: false }],
 };
@@ -17,10 +18,11 @@ const flow: BoardFlow = {
 const grouped: BoardFlow = {
   ...flow,
   states: flow.states.map((s) => ({ ...s, stage: s.id === "c" ? "two" : "one" })),
+  flat: false,
   stages: [{ id: "one", label: "Un", states: ["a", "b"] }, { id: "two", label: "Deux", states: ["c"] }],
   stage_edges: [{ source: "one", target: "two", types: [], back: false }],
 };
-const props = (more = {}) => ({ flow, problem: "", selected: "", type: "", folded: [], at: "", ...more });
+const props = (more = {}) => ({ flow, problem: "", selected: "", type: "", folded: [], ...more });
 
 test("a box per state and a link per `from`; clicking a box selects it, clicking it again lets it go", async () => {
   const { find, findAll, emitted, set } = await mount(Workflow, props());
@@ -68,17 +70,18 @@ test("a flat board has no zone to fold; a grouped one is unfolded by default, a 
   assert.equal(find('[data-test="board-flow-link-stage:one>two"]'), null);
 });
 
-test("a zone folds and unfolds with its button; folded, it is a box of its steps with the links aggregated, the state the card is at named", async () => {
+test("a zone folds and unfolds with its button; folded, it is a box of its steps with the links aggregated and named", async () => {
   const { find, findAll, emitted, set } = await mount(Workflow, props({ flow: grouped }));
   find("[data-test=board-flow-fold-one]")!.dispatchEvent(new Event("click"));
   assert.deepEqual(emitted.fold, [["one"]]);
-  await set({ folded: ["one"], at: "b" });
+  await set({ folded: ["one"] });
   assert.equal(find("[data-test=board-flow-zone-one]")!.getAttribute("data-folded"), "true");
   assert.equal(find("[data-test=board-flow-fold-one]")!.getAttribute("aria-expanded"), "false");
-  assert.match(find("[data-test=board-flow-zone-one]")!.textContent!, /2 étapes.*B/);
+  assert.match(find("[data-test=board-flow-zone-one]")!.textContent!, /2 étapes/);
   assert.deepEqual(findAll(".board-flow__node").map((n) => n.getAttribute("data-test")), ["board-flow-state-c"]);
   assert.ok(find('[data-test="board-flow-link-stage:one>two"]'), "the link out of a folded zone is the aggregated one");
   assert.equal(find('[data-test="board-flow-link-stage:one>two"] .board-flow__hit'), null, "which nothing selects");
+  assert.equal(find('[data-test="board-flow-link-stage:one>two"]')!.getAttribute("aria-label"), "Un vers Deux");
   find("[data-test=board-flow-fold-one]")!.dispatchEvent(new Event("click"));
   assert.deepEqual(emitted.fold!.at(-1), ["one"]);
 });

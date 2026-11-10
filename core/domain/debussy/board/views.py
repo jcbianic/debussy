@@ -594,12 +594,13 @@ class WorkflowType(View):
 class Workflow(View):
     """A board's definition as a graph to draw: its states placed, the `from` between them, the paths of its card types; and, one
     level up, its columns as stages and the edges between them, one per pair of stages (the types of all the edges it gathers, `back`
-    when it goes to an earlier stage; an edge inside a stage is not one). A board with no column is flat: a stage per state."""
+    when it goes to an earlier stage; an edge inside a stage is not one). A board whose columns hold one state each (a board with no column) is `flat`."""
 
     states: list[WorkflowState]
     edges: list[WorkflowEdge]
     stages: list[WorkflowStage]
     stage_edges: list[WorkflowEdge]
+    flat: bool  # every stage holds one state or none: there is nothing to group, the console draws no zone
     types: list[WorkflowType]
 
     @classmethod
@@ -634,6 +635,7 @@ class Workflow(View):
             ],
             edges=[WorkflowEdge(source=e.source, target=e.target, types=list(e.types), back=e.back) for e in edges],
             stages=[WorkflowStage(id=c.id, label=c.label, states=list(c.states)) for c in board.columns],
+            flat=all(len(c.states) <= 1 for c in board.columns),
             stage_edges=[WorkflowEdge(source=a, target=b, types=types, back=place[a] > place[b]) for (a, b), types in gathered.items()],
             types=[WorkflowType(id=t.id, label=t.label, states=list(t.states) or [s.id for s in x.states]) for t in x.types],
         )

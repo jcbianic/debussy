@@ -13,6 +13,7 @@ const flow: BoardFlow = {
     { source: "d", target: "b", types: [], back: true },
   ],
   types: [{ id: "work", label: "work", states: ["a", "b", "d"] }],
+  flat: true,
   stages: ["a", "b", "c", "d"].map((id) => ({ id, label: id.toUpperCase(), states: [id] })),
   stage_edges: [
     { source: "a", target: "b", types: ["work"], back: false },
@@ -59,6 +60,7 @@ const grouped: BoardFlow = {
     { source: "d", target: "b", types: [], back: true },
   ],
   types: [{ id: "work", label: "work", states: ["a", "b", "c"] }],
+  flat: false,
   stages: [{ id: "s1", label: "Un", states: ["a", "b"] }, { id: "s2", label: "Deux", states: ["c", "d"] }],
   stage_edges: [{ source: "s1", target: "s2", types: ["work"], back: false }, { source: "s2", target: "s1", types: [], back: true }],
 };
@@ -91,10 +93,30 @@ test("a folded zone is one box and the links that go through it are one per pair
   assert.deepEqual(flowLayout(grouped, "", ["s1", "s2"]).nodes, []);
 });
 
-test("a folded zone names the state the card is at, if it is one of its own", () => {
-  const l = flowLayout(grouped, "", ["s1", "s2"], "b");
-  assert.deepEqual(l.zones.map((z) => z.at), ["B", ""]);
-  assert.deepEqual(flowLayout(grouped, "", [], "b").zones.map((z) => z.at), ["", ""]);
+// The case the board needs shown: validation (the first of its zone) goes back to implementation (the second of the zone before).
+const landing: BoardFlow = {
+  ...grouped,
+  states: [st("idea", 0, { stage: "s1" }), st("impl", 1, { stage: "s1" }), st("val", 2, { stage: "s2" }), st("done", 3, { stage: "s2" })],
+  edges: [{ source: "impl", target: "val", types: [], back: false }, { source: "val", target: "impl", types: [], back: true }],
+  stage_edges: [{ source: "s1", target: "s2", types: [], back: false }, { source: "s2", target: "s1", types: [], back: true }],
+};
+const ends = (d: string) => (d.match(/^M(\d+),(\d+) C.* (\d+),(\d+)$/) ?? []).slice(1).map(Number);
+
+test("a return between zones leaves the bottom of its own source and enters the bottom of its own target", () => {
+  const l = flowLayout(landing);
+  const at = Object.fromEntries(l.nodes.map((n) => [n.state.id, n]));
+  const [x1, y1, x2, y2] = ends(l.links.find((x) => x.key === "val>impl")!.d);
+  assert.deepEqual([x1, y1], [at.val!.x + FLOW_BOX.w / 2, at.val!.y + FLOW_BOX.h], "from val, not from the lowest box of its zone");
+  assert.deepEqual([x2, y2], [at.impl!.x + FLOW_BOX.w / 2, at.impl!.y + FLOW_BOX.h]);
+});
+
+test("a link is forward or back as its zones stand, whatever its states' order", () => {
+  const swapped: BoardFlow = { ...landing, stages: [landing.stages[1]!, landing.stages[0]!] };  // the zone of `val` now comes first
+  const l = flowLayout(swapped);
+  const at = Object.fromEntries(l.nodes.map((n) => [n.state.id, n]));
+  const forward = ends(l.links.find((x) => x.key === "val>impl")!.d);  // to the zone on its right: out of the right side, in at the left
+  assert.deepEqual(forward.slice(0, 2), [at.val!.x + FLOW_BOX.w, at.val!.y + FLOW_BOX.h / 2]);
+  assert.deepEqual(forward.slice(2), [at.impl!.x, at.impl!.y + FLOW_BOX.h / 2]);
 });
 
 test("a type lights the zones and the aggregated links its path goes through", () => {
@@ -111,7 +133,7 @@ test("a board whose columns hold one state each stays flat: no zone, a box in th
 });
 
 test("an empty workflow is an empty page", () => {
-  const e = flowLayout({ states: [], edges: [], types: [], stages: [], stage_edges: [] });
+  const e = flowLayout({ states: [], edges: [], types: [], stages: [], stage_edges: [], flat: true });
   assert.deepEqual([e.nodes, e.links], [[], []]);
 });
 
