@@ -13,8 +13,8 @@
   owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
   functions()                each agent the core or the instance declares, by id, with its function ("": none): what a brick above
                              checks the agents it puts at a post against (a read of files: not for a page that polls)
-  agents()                   every agent declared, by the core and the instance, or played, each completed, with its assignments and
-                             what they cost, its department and its place in the line of the agents (a read of files: not for a page
+  agents()                   every agent declared, by the core and the instance, or played, or at a post, each completed, with its
+                             assignments and what they cost, its department and its place in the line of the agents; the posts (a read of files: not for a page
                              that polls)
   agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, the
                              comparison of each post it holds, its learnings and what they proposed against its file now (a read of
@@ -67,6 +67,7 @@ from debussy.agent.views import (
     Learning,
     Owned,
     Placed,
+    PostBox,
     PostComparison,
     PostWork,
 )
@@ -87,16 +88,16 @@ class Assignments:
         agents: Path | None = None,
         core: Sequence[Agent] = (),
         functions: Sequence[str] = (),
-        posts: Callable[[str], Sequence[AgentPost]] = lambda id: (),
+        posts: Callable[[], Sequence[AgentPost]] = lambda: (),
         works: Callable[[str], Sequence[PostWork]] = lambda id: (),
         relief: Relief | None = None,
         clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `core`: the agents the bricks above declare in their code, the ones `agents()` lists first; `functions`: the words of the posts
-        the bricks above give, one of which an agent's function is (ADR 0042, D4); `posts`: the posts an agent holds, read by the bricks
-        above that give them (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent holds that
-        a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's)."""
+        the bricks above give, one of which an agent's function is (ADR 0042, D4); `posts`: every post they give and the agents who hold
+        it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
+        holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._core, self._functions, self._posts, self._relief = {r.id: r for r in core}, tuple(functions), posts, relief or Relief()
         self._works = works
@@ -207,7 +208,8 @@ class Assignments:
         Files are read, the lock is not held for it."""
         with self._lock:
             held = self._store.listed(archived=None)
-        known = self._organisation({x.entry.role for x in held})
+        posts = list(self._posts())
+        known = self._organisation({*(x.entry.role for x in held), *(p.agent for p in posts)})
         return AgentListing(
             agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
             tree=[Placed(id=id, depth=n) for id, n in d.tree(known.places)],
@@ -215,6 +217,7 @@ class Assignments:
                 DepartmentView(department=name, agents=[Placed(id=id, depth=n) for id, n in placed])
                 for name, placed in d.departments(known.places, known.department)
             ],
+            posts=PostBox.boxes(posts, known.names),
         )
 
     def agent(self, id: str) -> AgentDetail:
@@ -231,7 +234,7 @@ class Assignments:
             played = set(self._store.roles())
         known = self._organisation({*played, id})
         core, mine, error = known.declared[id]
-        posts = list(self._posts(id))
+        posts = [p for p in self._posts() if p.agent == id]
         if core is None and mine is None and not error and not held and not posts:
             raise not_found(
                 "UNKNOWN",
@@ -545,12 +548,12 @@ class _Organisation:
         agents = {id: (core or Agent(id)).over(mine) for id, (core, mine, _) in declared.items()}
         self.places = d.line({id: a.reports_to or "" for id, a in agents.items()})
         self.department = {id: a.department or "" for id, a in agents.items()}
-        self._names = {id: a.persona.name or id for id, a in agents.items()}
+        self.names = {id: a.persona.name or id for id, a in agents.items()}
 
     def view(self, id: str, held: Sequence[Listed]) -> AgentView:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost, and its place in the line."""
         core, mine, error = self.declared[id]
-        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self._names)
+        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self.names)
 
 
 def _own(a: Listed) -> str:

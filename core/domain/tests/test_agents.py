@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import agent as agent_brick
-from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.agent import Agent, Assignments, AssignmentTell, Birth, Persona
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
@@ -563,12 +563,37 @@ def test_an_agent_adopted_before_any_declaration_and_one_born_bare_are_one_versi
     assert [(v.number, v.assignments) for v in world.assignments.agent("lead").versions] == [(1, 2)]
 
 
+def holding(agent, weight, share, scope="ticket:7", label="Chef"):
+    return agent_brick.AgentPost(
+        agent=agent,
+        scope=scope,
+        scope_name=scope.replace("ticket:", "Le ticket "),
+        post=label,
+        function="chief",
+        weight=weight,
+        share=share,
+    )
+
+
 def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
-    held = agent_brick.AgentPost(scope="ticket:7", scope_name="Le ticket 7", post="Chef", function="chief", weight=2, share=67)
+    held = holding("lead", 2, 67)
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, core=(Agent("lead"), Agent("scout")), posts=lambda id: [held] if id == "lead" else []
+        world.ledger, world.sessions, core=(Agent("lead"), Agent("scout")), posts=lambda: [held, holding("other", 1, 33)]
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
+
+
+def test_the_listing_boxes_each_post_with_its_agents_their_weights_and_shares_in_the_order_the_bricks_above_give_them(world):
+    given = [holding("lead", 2, 67), holding("scout", 1, 33), holding("lead", 1, 100, scope="ticket:8", label="Second")]
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, core=(Agent("lead", persona=Persona(name="Ravel")), Agent("scout")), posts=lambda: given
+    )
+    boxes = world.assignments.agents().posts
+    assert [(b.scope, b.scope_name, b.post, b.function) for b in boxes] == [
+        ("ticket:7", "Le ticket 7", "Chef", "chief"),
+        ("ticket:8", "Le ticket 8", "Second", "chief"),
+    ]
+    assert [(h.id, h.name, h.weight, h.share) for h in boxes[0].agents] == [("lead", "Ravel", 2, 67), ("scout", "scout", 1, 33)]
 
 
 def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed_declared_by_nobody(world):
