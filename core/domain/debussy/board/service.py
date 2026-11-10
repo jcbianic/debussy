@@ -27,7 +27,7 @@ and, for the Card brick, which asks its card's board before it writes a state, a
   workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
   issues(board, group)      the issues of one of its issue groups ("" the first), read on GitHub now: what a card is armed from
 
-Its **journal** is what happened to the board, each line signed by who declared it (`store.Line`): registered (`created`), a
+Its **journal** is what happened to the board, each line signed by who declared it (`records.BoardLine`): registered (`created`), a
 definition adopted, by an edit or by the pass (`defined`, with the states it gained and lost), a message told to its master (`told`),
 a note (`note`).
 
@@ -56,8 +56,9 @@ from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
+from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.board.rules import Rules, core_role, declared, roles_read
-from debussy.board.store import BoardEntry, BoardStore, Line, LineKind
+from debussy.board.store import BoardStore
 from debussy.board.views import (
     BoardDetail,
     BoardLineView,
@@ -332,7 +333,7 @@ class Boards:
                 if b is None:
                     at = self._clock()
                     self._store.add(BoardEntry(id, x.name, text, at, at, caller))
-                    self._store.write(Line(id, at, caller, "created", x.name))
+                    self._store.write(BoardLine(id, at, caller, "created", x.name))
                     registered.append(id)
                 else:
                     self._adopt(b, x, text, caller)
@@ -483,12 +484,12 @@ class Boards:
         at = self._clock()
         self._store.adopt(b.id, x.name, text, at)
         before = None if _problem(b.definition) else _parsed(b.definition)
-        self._store.write(Line(b.id, at, caller, "defined", d.changed(before, x)))
+        self._store.write(BoardLine(b.id, at, caller, "defined", d.changed(before, x)))
 
-    def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> Line:
-        return self._store.write(Line(board, self._clock(), caller, kind, text))
+    def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> BoardLine:
+        return self._store.write(BoardLine(board, self._clock(), caller, kind, text))
 
-    def _actors(self, lines: builtins.list[Line]) -> dict[str, str]:
+    def _actors(self, lines: builtins.list[BoardLine]) -> dict[str, str]:
         """The names of the sessions that signed these lines of the journal, which it shows by their names."""
         return self._sessions.names(x.actor.ref for x in lines if x.actor.kind == "session")
 

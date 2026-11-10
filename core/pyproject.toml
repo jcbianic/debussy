@@ -98,15 +98,33 @@ layers = ["debussy.build", "debussy.schema", "debussy.card | debussy.instance", 
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
 type = "forbidden"
-source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream", "debussy.card.model",
-    "debussy.card.timeline",
-    "debussy.board.model", "debussy.host.model",
-    "debussy.account.model", "debussy.agent.model"]
+source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream",
+    "debussy.session.views", "debussy.card.model", "debussy.card.timeline", "debussy.board.model", "debussy.board.records",
+    "debussy.host.model", "debussy.host.views", "debussy.account.model", "debussy.agent.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings",
     "debussy.card.store", "debussy.card.service", "debussy.card.media",
-    "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.clones",
+    "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.clones", "debussy.board.github",
+    "debussy.host.store", "debussy.host.probe", "debussy.host.service",
+    "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
+    "debussy.agent.store", "debussy.agent.service",
+]
+
+# The pure files that read a brick below through its package, which brings that brick's adapters with it: none of their own imports is
+# a file, a process or an adapter (what the packages they name bring is held by those bricks). `core/tests/test_architecture.py` wants
+# every file of a brick or a module that is not one of its adapters under this contract or the one above.
+[[tool.importlinter.contracts]]
+name = "A brick's pure rules that read a brick below touch no file, no process, no adapter themselves"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["debussy.agent.roles", "debussy.agent.views", "debussy.board.rules", "debussy.board.views", "debussy.card.journal",
+    "debussy.card.views", "debussy.instance.attention"]
+forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
+    "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
+    "debussy.session.service", "debussy.session.workspace", "debussy.kernel.sqlite", "debussy.kernel.settings",
+    "debussy.card.store", "debussy.card.service", "debussy.card.media",
+    "debussy.board.store", "debussy.board.files", "debussy.board.service", "debussy.board.clones", "debussy.board.github",
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
     "debussy.agent.store", "debussy.agent.service",

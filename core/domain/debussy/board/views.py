@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from debussy.agent import Role
 from debussy.board import model as d
-from debussy.board.store import BoardEntry, Line, LineKind
+from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -433,7 +433,7 @@ class BoardLineView(View):
     text: str = ""
 
     @classmethod
-    def of(cls, line: Line, names: Mapping[str, str]) -> BoardLineView:
+    def of(cls, line: BoardLine, names: Mapping[str, str]) -> BoardLineView:
         return cls(id=line.id or 0, at=line.at, actor=key(line.actor), actor_name=shown(line.actor, names), kind=line.kind, text=line.text)
 
 

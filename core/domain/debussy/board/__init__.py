@@ -52,9 +52,10 @@ another brick, an extension):
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
-Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), store.py (its tables), files.py (the
-definitions' files), clones.py (its clone, a git clone of its repository), github.py (its repository's issues, read by `gh`),
-service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges by), views.py (what crosses the interface).
+Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), records.py (what the ledger keeps of a
+board, pure), store.py (its tables), files.py (the definitions' files), clones.py (its clone, a git clone of its repository),
+github.py (its repository's issues, read by `gh`), service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges
+by), views.py (what crosses the interface).
 Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
@@ -82,9 +83,10 @@ from debussy.board.model import (
     checked_id,
     checked_state,
 )
+from debussy.board.records import LINE_KINDS
 from debussy.board.rules import CycleRules, Rules
 from debussy.board.service import Boards
-from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
+from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
 from debussy.board.views import (
     CAPACITY_MAX,
     ActivityView,
