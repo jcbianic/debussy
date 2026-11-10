@@ -48,6 +48,8 @@
 .card-tab__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-human); }
 .card-tab__count { color: var(--sk-ink3); font: 500 11px/1 var(--sk-font-mono); }
 .card-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card-panel .chat { height: calc(100dvh - 400px); min-height: 360px; }
+.card-talk__start { display: flex; flex-direction: column; gap: 14px; }
 .card-panel__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .card-panel__head h2 { margin: 0; font-size: 17px; }
 .card-panel__head > button { margin-left: auto; }

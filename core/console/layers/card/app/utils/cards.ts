@@ -89,6 +89,9 @@ export const CARD_DIFF_TAB = "diff";
 export type CardDiff = Schemas["CardDiff"];
 export type CardChange = Schemas["CardChange"];
 
+/** The tab of the conversation with the card's orchestrator. */
+export const CARD_TALK_TAB = "echange";
+
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
 export const CARD_TIMELINE_TAB = "timeline";
 
@@ -122,7 +125,7 @@ export function cardDefaultTab(groups: readonly CardGroup[]): string {
 
 /** The tab `?vue=` asks for when the card has it, else its default one. */
 export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
-  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
 }
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */

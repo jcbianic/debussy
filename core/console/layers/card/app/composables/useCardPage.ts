@@ -2,7 +2,7 @@
 // on its course (its journal then shows what was written while the card was there), its journal, the texts of the open tab's
 // deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time), which only
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
-// session's run starts or ends, and every 10 s while the card goes on. Both card pages orchestrate through here; the dashboard draws.
+// session's run starts or ends, and every 10 s while the card goes on; and the conversation with its orchestrator, read while its tab is open. Both card pages orchestrate through here; the dashboard draws.
 export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
@@ -33,6 +33,13 @@ export function useCardPage(id: Ref<string>) {
   const timeline = computed(() => timed.data.value ?? null);
   const changes = computed(() => (data.value ? `${data.value.journal.length}|${data.value.sessions.map((s) => `${s.id}:${s.runs}:${s.status}`).join(",")}` : ""));
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
+  const talk = useCardTalk(() => data.value?.orchestrator?.id ?? "", () => tab.value === CARD_TALK_TAB);
+  /** Told to its orchestrator, its conversation is read again (the first message makes it born: the card is read again, which names it). */
+  const tell: typeof card.tell = async () => {
+    const done = await card.tell();
+    if (done) await talk.refresh();
+    return done;
+  };
   /** Decided, the Director is led to the card that has waited longest, if one waits; else the card stays. */
   const decide: typeof card.decide = async (choice) => {
     const done = await card.decide(choice);
@@ -44,5 +51,5 @@ export function useCardPage(id: Ref<string>) {
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
-  return { ...card, decide, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline };
+  return { ...card, decide, tell, chat: talk.chat, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline };
 }

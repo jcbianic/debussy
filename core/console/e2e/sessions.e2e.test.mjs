@@ -1239,6 +1239,14 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.locator("[data-test=card-change] button", { hasText: "notes.md" }).click();
   await page.locator("[data-test=card-changes] pre.diff [data-kind=add]").first().waitFor();   // the diff, tinted
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-diff-tab.png") });   // for a demo, not a check
+  // Its Échange tab: the conversation with its orchestrator, in the panel, and a message told from it appears in the thread.
+  await page.click("[data-test=card-tab-talk]");
+  await page.locator("[data-test=thread]").waitFor();
+  assert.equal(await page.locator("[data-test=card-tell]").count(), 1);   // told here, no longer from the rail
+  await page.fill("[data-test=card-tell]", "Où en es-tu, orchestrateur ?");
+  await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
+  await page.locator("[data-test=chat]", { hasText: "Où en es-tu, orchestrateur ?" }).waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-tab.png") });   // for a demo, not a check
   await page.click("[data-test=card-tab-demo]");
   assert.match(await page.locator("[data-test=card-course]").innerText(), /En revue\s+1 passage/);
   await page.locator("[data-test=card-decision-since]").waitFor();
