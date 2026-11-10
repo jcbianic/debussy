@@ -1,0 +1,229 @@
+"""An agent learns from its assignments when the Director asks it (ADR 0042, D8): a learning, an assignment of `hr` owned by the agent
+it studies, reads the assignments the Director chose and proposes a new version of its file, kept and shown on its page against its file
+now. Through `Assignments`' interface, on the World's ledger (a FakeAgent runs nothing); the owners are made up (`ticket:7`)."""
+
+from typing import Literal
+
+import pytest
+from pydantic import ValidationError
+
+from debussy import agent as agent_brick
+from debussy.agent import Agent, AssignmentTell, Birth, Learning
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.settings import Settings
+
+
+def declare(world, id, text):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / f"{id}.toml").write_text(text)
+
+
+def play(world, n, owner=None, title=""):
+    """An assignment of `lead`, `lead-<n>`, born of its file now and told once."""
+    told = world.assignments.tell(
+        AssignmentTell(name=f"lead-{n}", text="go", birth=Birth(role="lead", owner=owner or f"ticket:{n}", title=title))
+    )
+    return told
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code, e.value.why
+
+
+def learning_of(world, id="lead"):
+    """The session of the newest learning of `id`, and its first message."""
+    learning = world.assignments.agent(id).learnings[0]
+    assert learning.current is not None
+    return learning, world.sessions.get(learning.current.id).messages[0].body
+
+
+SHOWN = 100  # the assignments a brief lists at most
+
+FILE = 'instructions = "Tu mènes."\nmodel = "sonnet"\n[persona]\nname = "Ravel"\n'
+
+
+# ---- the agent that learns: the core's, with no function
+
+
+def test_the_core_declares_hr_with_no_function_reading_through_debussy_and_proposing_only(world, tmp_path):
+    wired = agent_brick.wire(world.ledger, Settings(home=None, runtime=tmp_path), world.sessions)
+    hr = next(a for a in wired.agents().agents if a.id == "hr")
+    assert (hr.declared_by, hr.function) == (["core"], "")
+    assert "Bash(debussy agent propose *)" in hr.allowed_tools and "Bash(debussy session show *)" in hr.allowed_tools
+    assert not [t for t in hr.allowed_tools if t in ("Write", "Edit") or t == "Bash(debussy *)"]
+    assert "proposer une nouvelle version de son fichier" in hr.instructions
+
+
+# ---- the launch: the Director's, from the agent's page
+
+
+def test_a_learning_is_born_owned_by_the_agent_it_studies_and_told_its_file_and_the_assignments_chosen(world):
+    declare(world, "lead", FILE)
+    play(world, 7, title="Mène le ticket 7")
+    told = world.assignments.learn("lead", Learning(among="all"))
+    assert told.outcome == "started"
+    learning, brief = learning_of(world)
+    assert (learning.role, learning.owner, learning.requester, learning.title) == ("hr", "agent:lead", "director", "Apprendre : Ravel")
+    assert learning.cwd == str(world.folder.parent)  # the instance's repository: its `agents/` is there to read
+    assert "« Ravel » (lead)" in brief and "toutes ses affectations" in brief
+    assert '```toml\ninstructions = "Tu mènes."' in brief
+    assert "- assignment:1 lead-7 « Mène le ticket 7 » pour ticket:7, née le" in brief and "version 1, 1 session(s), $0.00" in brief
+    assert "### Version 1\n\n- toutes les permissions de Claude Code\n\nTu mènes." in brief
+    args = world.agent.launches[-1][0].args
+    assert "--append-system-prompt" in args and "Tu es l'agent RH de Debussy" in args[args.index("--append-system-prompt") + 1]
+
+
+def test_the_director_chooses_its_version_now_the_last_ones_or_all(world):
+    declare(world, "lead", FILE)
+    play(world, 1)
+    play(world, 2)
+    declare(world, "lead", FILE.replace("Tu mènes.", "Tu mènes, et tu testes."))  # a new version
+    play(world, 3)
+    choices: list[tuple[Literal["version", "last", "all"], int, list[str], list[str]]] = [
+        ("version", 5, ["lead-3"], ["lead-1", "lead-2"]),
+        ("last", 2, ["lead-3", "lead-2"], ["lead-1"]),
+        ("all", 5, ["lead-3", "lead-2", "lead-1"], []),
+    ]
+    for among, last, read, unread in choices:
+        world.assignments.learn("lead", Learning(among=among, last=last))
+        _, brief = learning_of(world)
+        assert all(f" {x} " in brief for x in read) and not any(f" {x} " in brief for x in unread), among
+    assert "### Version 2" in brief and "### Version 1" in brief and "Tu mènes, et tu testes." in brief
+
+
+def test_an_agent_the_instance_writes_no_file_for_is_told_as_the_core_declares_it(world):
+    play(world, 7)
+    world.assignments.learn("lead", Learning(among="all"))
+    _, brief = learning_of(world)
+    assert "L'instance ne lui écrit pas de fichier" in brief
+
+
+def test_only_the_director_launches_a_learning(world):
+    declare(world, "lead", FILE)
+    told = play(world, 7)
+    assert refusal(lambda: world.assignments.learn("lead", Learning(), Caller("session", told.session)))[:2] == (
+        Kind.REFUSED,
+        "DIRECTOR",
+    )
+
+
+def test_nothing_to_read_is_refused_and_an_agent_nobody_knows_is_not_found(world):
+    assert refusal(lambda: world.assignments.learn("ghost", Learning()))[:2] == (Kind.NOT_FOUND, "UNKNOWN")
+    declare(world, "lead", FILE)
+    assert refusal(lambda: world.assignments.learn("lead", Learning(among="all")))[:2] == (Kind.REFUSED, "NOTHING")
+    play(world, 7)
+    declare(world, "lead", FILE.replace("Tu mènes.", "Tu mènes vite."))  # no assignment born of it yet
+    kind, code, why = refusal(lambda: world.assignments.learn("lead", Learning(among="version")))
+    assert (kind, code) == (Kind.REFUSED, "NOTHING") and "relisez les dernières, ou toutes" in why
+
+
+def test_a_choice_of_the_last_ones_counts_from_one():
+    with pytest.raises(ValidationError):
+        Learning(among="last", last=0)
+    with pytest.raises(ValidationError):
+        Learning.model_validate({"among": "some"})
+
+
+# ---- the proposal: the learning's, kept and shown against the file now
+
+
+def proposed(world, file, why="Il oubliait les tests (assignment:1).", id="lead"):
+    learning, _ = learning_of(world, id)
+    return world.assignments.propose(file, why, Caller("session", learning.current.id))
+
+
+def test_a_learning_proposes_the_file_of_the_agent_it_studies_shown_on_its_page_against_its_file_now(world):
+    declare(world, "lead", FILE)
+    play(world, 7)
+    world.assignments.learn("lead", Learning(among="all"))
+    new = FILE.replace("Tu mènes.", "Tu mènes, et tu écris le test d'abord.")
+    p = proposed(world, new)
+    assert (p.assignment, p.assignment_name, p.why, p.file, p.decision) == (
+        "assignment:2",
+        "hr-1",
+        "Il oubliait les tests (assignment:1).",
+        new,
+        "",
+    )
+    assert (p.changes, p.version, p.error) == (["instructions"], True, "")
+    assert p.diff[:2] == ["--- agents/lead.toml", "+++ agents/lead.toml (proposé)"]
+    assert '-instructions = "Tu mènes."' in p.diff and '+instructions = "Tu mènes, et tu écris le test d\'abord."' in p.diff
+    d = world.assignments.agent("lead")
+    assert [x.id for x in d.proposals] == [p.id] and d.proposals[0].session is not None
+    assert [(x.role, x.owner) for x in d.learnings] == [("hr", "agent:lead")]
+    assert [a.name for a in d.assignments] == ["lead-7"]  # a learning plays hr, not the agent it studies
+
+
+def test_a_proposal_that_changes_only_its_persona_or_its_model_makes_no_version(world):
+    declare(world, "lead", FILE)
+    play(world, 7)
+    world.assignments.learn("lead", Learning(among="all"))
+    p = proposed(world, FILE.replace("sonnet", "opus").replace("Ravel", "Maurice"))
+    assert (p.changes, p.version) == ([], False)
+
+
+def test_a_proposal_of_its_permissions_says_which_change(world):
+    declare(world, "lead", FILE)
+    play(world, 7)
+    world.assignments.learn("lead", Learning(among="all"))
+    first = proposed(world, FILE)
+    p = proposed(world, 'skills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n' + FILE)
+    assert (p.changes, p.version) == (["skills", "disallowed_tools"], True)
+    assert [x.id for x in world.assignments.agent("lead").proposals] == [p.id, first.id]  # newest first
+
+
+def test_a_proposal_that_does_not_read_is_refused_saying_why(world):
+    declare(world, "lead", FILE)
+    play(world, 7)
+    world.assignments.learn("lead", Learning(among="all"))
+    kind, code, why = refusal(lambda: proposed(world, 'effort = "énorme"\n'))
+    assert (kind, code) == (Kind.INVALID, "BAD_AGENT") and why.startswith("la proposition.effort")
+    assert refusal(lambda: proposed(world, "instructions = \n"))[:2] == (Kind.INVALID, "BAD_AGENT")
+    assert refusal(lambda: proposed(world, FILE, why="  "))[:2] == (Kind.INVALID, "WHY")
+    assert world.assignments.agent("lead").proposals == []
+
+
+def test_only_a_learning_proposes(world):
+    declare(world, "lead", FILE)
+    told = play(world, 7)
+    assert refusal(lambda: world.assignments.propose(FILE, "parce que", DIRECTOR))[:2] == (Kind.REFUSED, "LEARNING")
+    assert refusal(lambda: world.assignments.propose(FILE, "parce que", Caller("session", told.session)))[:2] == (
+        Kind.REFUSED,
+        "LEARNING",
+    )
+
+
+def test_an_agent_the_core_declares_too_is_told_so_and_one_born_before_its_agent_was_kept_says_where_to_read_it(world):
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", instructions="Tu mènes."),)
+    )
+    play(world, 7)
+    world.ledger.db.execute("UPDATE assignments SET agent = '' WHERE name = 'lead-7'")  # born before agent.SCHEMA_V4
+    world.assignments.learn("lead", Learning(among="all"))
+    _, brief = learning_of(world)
+    assert "Le core le déclare aussi" in brief
+    assert "Née avant que l'affectation garde son agent : ses sessions disent ce qu'il était." in brief
+
+
+def test_a_brief_lists_the_newest_assignments_and_says_how_many_more_there_are(world):
+    for n in range(SHOWN + 2):
+        world.assignments.birth(f"lead-{n}", Birth(role="lead", owner=f"ticket:{n}"))
+    world.assignments.learn("lead", Learning(among="all"))
+    _, brief = learning_of(world)
+    assert " lead-101 " in brief and " lead-0 " not in brief
+    assert "- et 2 autres, plus anciennes : `debussy agent show --name lead` les liste" in brief
+
+
+def test_a_proposal_that_no_longer_reads_says_why_and_changes_nothing(world):
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", functions=("chief",))
+    declare(world, "lead", FILE)
+    play(world, 7)
+    world.assignments.learn("lead", Learning(among="all"))
+    proposed(world, 'function = "chief"\ninstructions = "Tu commandes."\n')
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
+    [p] = world.assignments.agent("lead").proposals
+    assert "une fonction parmi" in p.error and (p.changes, p.version) == ([], False)

@@ -1,5 +1,6 @@
 """store: the Agent brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own table, `assignments`: what an agent was born with. What its sessions say of it (how many, their
+brick's dataclasses. It writes only its own tables, `assignments` (what an agent was born with) and `agent_proposals` (what a learning
+proposes). What its sessions say of it (how many, their
 cost, whether all are archived) is read from Session's table in a join, never kept twice; its current session is Session's to pick
 (`Sessions.held`).
 
@@ -15,7 +16,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.agent.model import AssignmentEntry, Listed, Owner
+from debussy.agent.model import AssignmentEntry, Listed, Owner, ProposalEntry
 from debussy.kernel.caller import Caller, CallerKind
 from debussy.kernel.sqlite import Ledger
 
@@ -81,6 +82,16 @@ SCHEMA_V5 = """
 # 6. Whether an assignment is a relief (ADR 0042, D5): its post relieves it at its threshold, rather than it starting a new session.
 SCHEMA_V6 = """
     ALTER TABLE assignments ADD COLUMN relief INTEGER NOT NULL DEFAULT 0;
+"""
+
+# 7. What a learning proposes (ADR 0042, D8): an agent's file whole, as it would be, and why, for the Director to accept or refuse; and
+# the file it was proposed over (`base`, '' when there was none), which an acceptance must still find.
+SCHEMA_V7 = """
+    CREATE TABLE agent_proposals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT NOT NULL, assignment INTEGER NOT NULL REFERENCES assignments(id),
+      proposed_at TEXT NOT NULL, file TEXT NOT NULL, why TEXT NOT NULL, base TEXT NOT NULL DEFAULT '',
+      decision TEXT NOT NULL DEFAULT '' CHECK (decision IN ('', 'accepted', 'refused')), decided_at TEXT NOT NULL DEFAULT '');
+    CREATE INDEX agent_proposals_agent ON agent_proposals(agent);
 """
 
 # An agent's sessions, counted and summed, and what an agent owner is called.
@@ -196,6 +207,31 @@ class AssignmentStore:
     def counted(self, *, owner: Owner | None = None, role: str = "", archived: bool | None = None) -> int:
         sql, args = self._where(owner=owner, role=role, archived=archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM ({_LISTED}) x{sql}", args).fetchone()[0])
+
+    def propose(self, p: ProposalEntry) -> ProposalEntry:
+        cur = self._db.execute(
+            "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why, base) VALUES (?, ?, ?, ?, ?, ?)",
+            (p.agent, p.assignment, p.proposed_at, p.file, p.why, p.base),
+        )
+        return replace(p, id=cur.lastrowid)
+
+    def proposals(self, agent: str) -> list[ProposalEntry]:
+        """What the learnings of `agent` proposed, newest first."""
+        rows = self._db.execute("SELECT * FROM agent_proposals WHERE agent = ? ORDER BY id DESC", (agent,))
+        return [
+            ProposalEntry(
+                agent=r["agent"],
+                assignment=r["assignment"],
+                proposed_at=r["proposed_at"],
+                file=r["file"],
+                why=r["why"],
+                base=r["base"],
+                decision=r["decision"],
+                decided_at=r["decided_at"],
+                id=r["id"],
+            )
+            for r in rows
+        ]
 
     def roles(self) -> list[str]:
         """The agents some assignment plays, by id."""

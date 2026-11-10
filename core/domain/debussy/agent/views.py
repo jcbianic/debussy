@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from debussy.agent import model as d
 from debussy.agent.identity import Agent
+from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
 from debussy.kernel.views import View
@@ -57,6 +58,15 @@ class AssignmentTell(BaseModel):
     text: str = ""
     birth: Birth | None = None
     files: list[Attachment] = []  # attached to the message, as `Tell.files`
+
+
+class Learning(BaseModel):
+    """What the Director asks an agent to learn from (ADR 0042, D8): the assignments born of its version now, its `last` newest, or all."""
+
+    among: Among = "version"
+    last: int = Field(default=5, ge=1, le=100)  # how many, when it is the last ones
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class AssignmentView(View):
@@ -277,6 +287,26 @@ class AgentPost(View):
     share: int
 
 
+class AgentProposal(View):
+    """A new version of an agent's file, as a learning proposed it (ADR 0042, D8): the file whole and why, against the file now (`diff`),
+    what it changes of what makes a version (`changes`: its instructions, its permissions; none, the same version), and the Director's
+    decision. `error`: why the proposed file does not read now (the functions the bricks above give changed)."""
+
+    id: int
+    assignment: str  # the learning that proposed it, `assignment:<id>`
+    assignment_name: str
+    session: SessionView | None = None  # the learning's current session, where the Director asks it more
+    proposed_at: str
+    why: str
+    file: str
+    diff: list[str] = []  # against `agents/<id>.toml` now, unified, line by line
+    changes: list[str] = []  # among instructions, skills, allowed_tools, disallowed_tools
+    version: bool = False  # it makes a new version
+    error: str = ""
+    decision: str = ""  # "": the Director has not decided; accepted | refused
+    decided_at: str = ""
+
+
 class AgentDetail(View):
     """One agent: its identity as the core and the instance declare it, its assignments (archived ones too) and its versions, newest
     first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
@@ -286,3 +316,5 @@ class AgentDetail(View):
     posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []
+    learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
+    proposals: list[AgentProposal] = []  # what they proposed, newest first

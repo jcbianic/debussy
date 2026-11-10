@@ -1774,13 +1774,13 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.locator("[data-test=org-preview]").waitFor();
   await page.keyboard.press("c");
   await page.waitForURL(/view=constellation/);
-  assert.equal(await page.locator("[data-test=org-star]").count(), 6);
+  assert.equal(await page.locator("[data-test=org-star]").count(), 7);
   await page.keyboard.press("l");
   await page.waitForURL(/view=list/);
   await page.goto(`${BASE}/organisation`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
-  assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master", "lane-orchestrator"]);
+  assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "hr", "instance", "instance-master", "lane-orchestrator"]);
   assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
   await page.click("[data-test=agent-row] a:has-text('board-master')");
@@ -1793,6 +1793,13 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
   assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
+  // « Apprendre » (a command too): the Director chooses which assignments the agent RH reads; a learning is born, shown in its view
+  await page.keyboard.press("l");
+  await page.click("[data-test=agent-learn-among] button:has-text('Toutes')");
+  await page.click("button[type=submit]:has-text('Lancer')");
+  await page.waitForURL(/view=learning/);
+  await page.locator("[data-test=agent-learnings] [data-test=assignment-row]").first().waitFor();
+  assert.match(await page.locator("[data-test=agent-learnings]").innerText(), /hr-1/);
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {

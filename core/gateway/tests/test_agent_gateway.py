@@ -4,6 +4,7 @@
 from dataclasses import replace
 
 from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.kernel.caller import Caller
 
 
 def test_the_agents_listed_narrowed_and_one_read_with_its_sessions(world, client):
@@ -71,3 +72,21 @@ def test_an_agent_unknown_malformed_or_whose_face_leaves_the_repository_is_refus
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nface = "debussy.toml"\n')
     assert client.get("/agents/lead/face").status_code == 422
+
+
+def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agents_page(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    r = client.post("/agents/lead/learn", json={"among": "all"})
+    assert r.status_code == 201 and r.json()["name"] == "hr-1"
+    world.assignments.propose('instructions = "Tu testes."\n', "Il oubliait les tests.", Caller("session", r.json()["session"]))
+    d = client.get("/agents/lead").json()
+    assert [x["owner"] for x in d["learnings"]] == ["agent:lead"]
+    [p] = d["proposals"]
+    assert (p["assignment_name"], p["changes"], p["version"], p["decision"]) == ("hr-1", ["instructions"], True, "")
+    assert '+instructions = "Tu testes."' in p["diff"] and p["session"]["name"] == "hr-1"
+    assert client.post("/agents/lead/learn", json={"among": "version", "last": 0}).status_code == 422
+    assert client.post("/agents/ghost/learn", json={}).status_code == 404
+    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes vite."\n')
+    assert client.post("/agents/lead/learn", json={}).status_code == 409  # nothing born of its version now
