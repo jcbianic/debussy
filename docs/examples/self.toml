@@ -86,6 +86,13 @@ label = "La démo (GIF, captures)"
 group = "Revue"
 
 [[types.artifacts]]
+id = "screens"
+label = "Les écrans (captures)"
+group = "Revue"
+form = "captures"
+optional = true  # un changement sans écran n'en dépose pas : l'onglet ne se montre qu'après le premier dépôt
+
+[[types.artifacts]]
 id = "postmortem"
 label = "Le post-mortem"
 group = "Livraison"
