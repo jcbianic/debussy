@@ -1,4 +1,4 @@
-# ADR 0038 — La routine : un board ouvre de lui-même, à intervalle régulier, une carte, sous conditions
+# ADR 0039 — La routine : un board ouvre de lui-même, à intervalle régulier, une carte, sous conditions
 
 **Statut** : proposé (2026-11-10), en attente de la confirmation du Directeur. Vient de la carte 29 : un travail de fond récurrent
 (par exemple l'hygiène d'architecture, toutes les demi-heures, si le quota le permet et que le board a de la place) n'est lancé que si

@@ -64,7 +64,7 @@ class CardView(View):
     type: str = ""  # its card type on its board; empty on no board
     issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
     issue_url: str = ""  # where that issue is read on GitHub
-    routine: str = ""  # the routine of its board it was opened by (ADR 0038); empty: none
+    routine: str = ""  # the routine of its board it was opened by (ADR 0039); empty: none
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -496,6 +496,12 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
+class CardCounts(View):
+    """How many cards not archived each board has, by state (`{board: {state: count}}`): what the console's sidebar draws."""
+
+    boards: dict[str, dict[str, int]]
+
+
 class CardsAtState(View):
     """A state of the board, in its column, and the cards at it, newest first."""
 
@@ -530,7 +536,7 @@ class Released(View):
 
 
 class RoutineState(View):
-    """A routine of a board and where it is (ADR 0038): what it declares (`routine`), whether it is on (the switch of this machine), the
+    """A routine of a board and where it is (ADR 0039): what it declares (`routine`), whether it is on (the switch of this machine), the
     card it last opened (`card`, 0: none) and when (`last_at`), when it is due next (`next_at`, empty: now), and what holds it back now
     (`held`: empty nothing, else `off`, `paused`, `running` its card is not done, `waiting` its interval, `quota`, `places`; `why`
     says it in words)."""

@@ -12,7 +12,7 @@ GET    /boards/{id}/file             its file beside its active definition (same
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text}  a message to its master, started on the first one; the journal keeps it
 PUT    /boards/{id}/pause           {state, paused}  a state paused or resumed (ADR 0037; an unknown or end state 422), the ledger's
-GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0038); the
+GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0039); the
                                      quota is read, so the console reads it apart from the board's cards
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
 PUT    /boards/{id}/routines/{routine}       {on}  the routine switched on or off on this machine (the ledger's); 404 ROUTINE

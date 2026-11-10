@@ -42,7 +42,8 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V6,  # 24. board_state_capacity: how many cards a board lets be at one of its states, this machine's
     card.SCHEMA_V8,  # 25. card_in_line: a card told it waits in line at a state, until it is told its turn
     board.SCHEMA_V7,  # 26. board_state_pause: a state paused, since when, this machine's
-    card.SCHEMA_V9,  # 27. cards.routine: the routine a card was opened by; card_routine_off: the routines switched off, this machine's
+    account.SCHEMA_V3,  # 27. quota_probe: the probe's last reading and how it went, once in <runtime>/quota.json
+    card.SCHEMA_V9,  # 28. cards.routine: the routine a card was opened by; card_routine_off: the routines switched off, this machine's
 )
 
 

@@ -70,22 +70,24 @@ test("a board's repository and its clone, in words", () => {
   assert.equal(boardCloneText({ path: "", designated: false, present: false }), "nulle part : désignez un chemin");
 });
 
-const at = (state: string, n: number) => ({ state, label: state.toUpperCase(), start: false, fold: false, cards: Array.from({ length: n }, () => ({}) as PlacedCard) });
-const CARDS: BoardCards = { board: "flux", total: 3, strays: [], turns: { capacity: 0, active: [], queue: [] }, state_lines: {}, columns: [
-  { id: "x", label: "X", count: 2, states: [at("todo", 2), at("doing", 0)] }, { id: "y", label: "Y", count: 1, states: [at("done", 1)] }] };
+const COUNTED = { todo: 2, doing: 0 };
 
 test("a board's cards are spread by state in its columns' order, empty states included, each placed along the flow", () => {
-  assert.deepEqual(boardPipeline(CARDS), [
-    { id: "todo", label: "TODO", n: 2, progress: 0 }, { id: "doing", label: "DOING", n: 0, progress: 50 }, { id: "done", label: "DONE", n: 1, progress: 100 }]);
-  assert.deepEqual(boardPipeline({ ...CARDS, columns: [] }), []);
-  assert.deepEqual(boardPipeline({ ...CARDS, columns: [{ id: "x", label: "X", count: 0, states: [at("only", 0)] }] }), [{ id: "only", label: "ONLY", n: 0, progress: 0 }]);
+  assert.deepEqual(boardPipeline(BOARD, COUNTED), [{ id: "todo", label: "À faire", n: 2, progress: 0 }, { id: "doing", label: "doing", n: 0, progress: 100 }]);
+  assert.deepEqual(boardPipeline({ ...BOARD, columns: [] }, COUNTED), []);
+  assert.deepEqual(boardPipeline({ ...BOARD, columns: [{ id: "x", label: "X", states: ["todo"] }] }, {}), [{ id: "todo", label: "À faire", n: 0, progress: 0 }]);
 });
 
-test("a board whose cards are read shows how many and how they are spread; the others keep a plain entry", () => {
-  const [flux] = boardNavItems([BOARD], { flux: CARDS });
-  assert.equal(flux!.hint, "3 carte(s)");
-  assert.equal(flux!.pipeline!.length, 3);
-  assert.equal(boardNavItems([BOARD], { other: CARDS })[0]!.pipeline, undefined);
+test("a board whose cards are counted shows how many and how they are spread; the others keep a plain entry", () => {
+  const [flux] = boardNavItems([BOARD], { flux: { todo: 2, doing: 1, gone: 1 } });   // a card at a state no column shows counts in the total
+  assert.equal(flux!.hint, "4 carte(s)");
+  assert.deepEqual(flux!.pipeline!.map((s) => s.n), [2, 1]);
+  const [empty] = boardNavItems([BOARD], {});   // counted, no card yet
+  assert.equal(empty!.hint, "0 carte(s)");
+  assert.deepEqual(empty!.pipeline!.map((s) => s.n), [0, 0]);
+  assert.equal(boardNavItems([BOARD])[0]!.pipeline, undefined);   // not counted (yet, or the read failed)
+  assert.equal(boardNavItems([UNREADABLE], { flux: { todo: 1 } })[0]!.hint, "définition illisible");
+  assert.equal(boardNavItems([UNREADABLE], { flux: { todo: 1 } })[0]!.pipeline, undefined);
 });
 
 test("a board's look is its icon, Lucide's, on a tile of its colour in its entry when it has one", () => {

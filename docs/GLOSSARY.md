@@ -213,6 +213,11 @@ _Avoid_: Freeze, maintenance mode
 The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
 _Avoid_: Pool, saturation, slots
 
+**Priority**:
+The order in which sessions that wait for a place are served, as the instance declares it (`[priority]` of its `debussy.toml`): by
+role, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
+_Avoid_: Rank (what a brick above computes from it), preemption
+
 ### Agents
 
 **Agent**:
@@ -399,7 +404,7 @@ those that were keep their places, and the others wait in its line until it is r
 _Avoid_: Limit, quota (the account's), WIP
 
 **Routine**:
-A card a board opens by itself, every so often, under conditions (ADR 0038): declared in the board's file (`[[routines]]`: an interval
+A card a board opens by itself, every so often, under conditions (ADR 0039): declared in the board's file (`[[routines]]`: an interval
 of one minute to a week, the type, title and brief of the card, and `when`: the account's quota at worst a level, a number of free
 places). The pass opens it when its interval has elapsed since the last card it opened and nothing holds it back (it is switched off
 on this machine, Debussy is paused, its last card is not done, the quota, the places); never two cards of one routine in flight, and

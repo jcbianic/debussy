@@ -6,7 +6,7 @@ carries: its types of artifact, its **decisions**, the kinds of line of its jour
 agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
 (an icon and a colour, to tell it apart at a glance), the role of its **master**, the agent it owns that watches over it as a whole, the
 **roles** it declares or completes for its agents (ADR 0032), which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
-the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into, and its **routines** (ADR 0038), the cards it opens
+the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into, and its **routines** (ADR 0039), the cards it opens
 by itself at a regular interval, under conditions. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
 
@@ -87,7 +87,7 @@ whose grammar is this module's:
                                         # and its orchestrator failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
-    [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0038)
+    [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0039)
     id = "architecture"                 # a word, unique among the routines
     label = "Hygiène d'architecture"    # optional (default: the id)
     every = "30m"                       # required: the interval, 1m to 7d (m minutes, h hours, d days)
@@ -744,7 +744,7 @@ class Cycle:
 
 @dataclass(frozen=True)
 class Routine:
-    """A card the board opens by itself (ADR 0038): `every` minutes apart, of `type` (empty: the board's first), with this `title` and
+    """A card the board opens by itself (ADR 0039): `every` minutes apart, of `type` (empty: the board's first), with this `title` and
     `brief`, when the conditions hold: the account's `quota` at worst this level, at least `places` places left (empty, 0: no condition)."""
 
     id: str

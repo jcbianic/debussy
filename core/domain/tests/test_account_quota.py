@@ -2,10 +2,9 @@
 that reads it again when it is stale and a person looks, at most once per 30 min; its history (`Accounts.sample`, `Accounts.history`):
 the newest reading kept by the pass, one per slot of 5 minutes, and the period's series. Claude Code is played by fake-claude-auth.py."""
 
-import json
-
 import pytest
 
+from conftest import touching
 from debussy.account import Quota, QuotaSampled, wire
 from debussy.account.model import STALE_S, QuotaWindow, Reading, Sample, history, probe_due, quota_of, seconds
 from debussy.kernel.errors import DomainError
@@ -122,13 +121,33 @@ def test_a_missing_claude_is_a_problem_not_an_error(world, tmp_path):
     assert q.reading is None and "nowhere" in q.problem
 
 
-def test_a_kept_file_that_does_not_read_is_as_if_nothing_was_probed(accounts, tmp_path):
-    (tmp_path / "claude" / "quota.json").write_text("{nope")
-    assert accounts.quota() == Quota()
-    (tmp_path / "claude" / "quota.json").write_text(json.dumps({"reading": {"seen_at": 3}, "probed_at": "2026-11-09T08:00:00Z"}))
-    assert accounts.quota().reading is None and accounts.quota().probed_at == "2026-11-09T08:00:00Z"
-    (tmp_path / "claude" / "quota.json").write_text("[]")
-    assert accounts.quota() == Quota()
+def test_the_probe_s_reading_is_the_ledger_s_every_process_reads_it(world, accounts, clock, tmp_path):
+    world.claude(quota=WEEK)
+    accounts.probe()
+    other = world._accounts(tmp_path / "other", clock=clock)  # another process: the CLI beside the gateway, its own runtime folder
+    q = other.quota()
+    assert (
+        q.reading is not None
+        and q.reading.source == "probe"
+        and q.probed_at == clock.at
+        and not (tmp_path / "claude" / "quota.json").exists()
+    )
+
+
+def test_reading_the_quota_touches_nothing_outside_the_ledger(world, accounts, clock):
+    world.claude(quota=WEEK)
+    accounts.probe()
+    accounts.expect("jean.dupont@example.org")
+    clock.at = "2026-11-09T12:00:00Z"  # stale, and who is logged in is due: the quota still asks no one
+    with touching() as touched:
+        q = accounts.quota()
+    assert touched == [] and q.reading is not None and not q.fresh and probes(world) == 1
+
+
+def test_a_reading_written_by_another_version_is_as_if_nothing_was_probed(world, accounts):
+    world.ledger.db.execute("INSERT INTO quota_probe (id, reading, probed_at) VALUES (1, '{\"seen_at\": 3}', '2026-11-09T08:00:00Z')")
+    q = accounts.quota()
+    assert q.reading is None and q.probed_at == "2026-11-09T08:00:00Z"
 
 
 def test_the_rules_of_staleness():

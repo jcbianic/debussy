@@ -32,9 +32,10 @@ its verbs:
   progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
                                 and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
+  counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
                                 place (its capacity, `Boards.capacity`; none: no limit); then the card of each routine of the boards
-                                that is due opened (ADR 0038)
+                                that is due opened (ADR 0039)
   routines(board)               the routines a board declares, each where it is: when it last opened a card and when it is due, and
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
   run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
@@ -102,6 +103,7 @@ from debussy.card.views import (
     CardActivity,
     CardChange,
     CardColumn,
+    CardCounts,
     CardDetail,
     CardDiff,
     CardLinks,
@@ -639,7 +641,7 @@ class Cards:
     def sweep(self) -> Released:
         """The engine's pass: on each board with a place left, the oldest cards that wait are started, each as the orchestrator its
         board's rules give it (a refusal, the pause, leaves the card in line for the next pass); then each of its routines that is due
-        opens its card (ADR 0038). A board that has cards or declares routines is passed over. Idempotent."""
+        opens its card (ADR 0039). A board that has cards or declares routines is passed over. Idempotent."""
         started: list[int] = []
         opened: list[int] = []
         with self._lock:
@@ -681,6 +683,15 @@ class Cards:
         with self._lock:
             self._store.set_routine_off(board, r.id, None if on else self._clock())
         return self._routine(board, r, rules)
+
+    def counts(self) -> CardCounts:
+        """How many cards not archived each board has, by state: cheap, from the ledger alone (the console's sidebar polls it)."""
+        with self._lock:
+            rows = self._store.counts()
+        boards: dict[str, dict[str, int]] = {}
+        for board, state, n in rows:
+            boards.setdefault(board, {})[state] = n
+        return CardCounts(boards=boards)
 
     def awaiting(self) -> AwaitingCards:
         """The cards not archived that await the Director, on every board that has some, the longest wait first: each board's own

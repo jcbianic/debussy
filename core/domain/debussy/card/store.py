@@ -81,7 +81,7 @@ SCHEMA_V8 = """
       card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
 """
 
-# The routine of its board a card was opened by (ADR 0038), fixed at creation; and the routines switched off on this machine, since when:
+# The routine of its board a card was opened by (ADR 0039), fixed at creation; and the routines switched off on this machine, since when:
 # a routine with no row is on. What a routine last did is read from its cards, not kept beside them.
 SCHEMA_V9 = """
     ALTER TABLE cards ADD COLUMN routine TEXT NOT NULL DEFAULT '';
@@ -178,6 +178,11 @@ class CardStore:
         """The boards that have cards not archived, by id."""
         sql = "SELECT DISTINCT board FROM cards WHERE board<>'' AND archived_at IS NULL ORDER BY board"
         return [str(r[0]) for r in self._db.execute(sql)]
+
+    def counts(self) -> list[tuple[str, str, int]]:
+        """How many cards not archived each board has at each state, as (board, state, count)."""
+        sql = "SELECT board, state, COUNT(*) FROM cards WHERE board<>'' AND archived_at IS NULL GROUP BY board, state ORDER BY board, state"
+        return [(str(r[0]), str(r[1]), int(r[2])) for r in self._db.execute(sql)]
 
     def counted(self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False) -> int:
         where, args = _where(board, state, query, archived)

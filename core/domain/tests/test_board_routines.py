@@ -1,4 +1,4 @@
-"""A board's routines (ADR 0038): `[[routines]]` in its file, checked whole when it is read, shown by its view and its rules. Pure
+"""A board's routines (ADR 0039): `[[routines]]` in its file, checked whole when it is read, shown by its view and its rules. Pure
 grammar, then through the interface."""
 
 import pytest

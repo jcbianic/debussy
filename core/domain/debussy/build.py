@@ -18,6 +18,7 @@ from pathlib import Path
 from debussy import account, agent, board, card, host, instance, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
+from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
 
@@ -37,10 +38,31 @@ class Debussy:
     instance: instance.Keeper
     account: account.Accounts
 
+    def ranking(self) -> session.Rank | None:
+        """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by its role, the board and
+        the state of the card it works for, found through its agent (Session names none of them). None: the instance orders nothing."""
+        priority = self.instance.definition.priority if self.instance.definition else Priority()
+        if priority == Priority():
+            return None
+        places: dict[str, tuple[str, str]] = {}
+
+        def place(owner: str) -> tuple[str, str]:
+            if owner not in places:
+                holder = self.agents.get(owner).agent.owner if owner.startswith("agent:") else owner
+                kind, _, ref = holder.partition(":")
+                if kind == "card":
+                    card_ = self.cards.get(ref).card
+                    places[owner] = (card_.board, card_.state)
+                else:
+                    places[owner] = (ref, "") if kind == "board" else ("", "")
+            return places[owner]
+
+        return lambda owner, role: priority.rank(role, *place(owner))
+
     def sweep(self) -> dict[str, session.Swept | board.Synced | card.Released | Sampled | QuotaSampled]:
         """The engine's pass over every brick, in order. Idempotent. An agent has none yet."""
         return {
-            "sessions": self.sessions.sweep(),
+            "sessions": self.sessions.sweep(self.ranking()),
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
             "host": self.host.sample(),

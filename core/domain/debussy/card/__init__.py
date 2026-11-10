@@ -12,6 +12,7 @@ another brick, an extension):
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.awaiting()                               # the cards that await the Director, every board, the longest wait first
+    cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
@@ -27,7 +28,7 @@ another brick, an extension):
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
-    cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0038)
+    cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0039)
     cards.run_routine("self", "hygiene", caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
     cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
@@ -58,6 +59,7 @@ from debussy.card.views import (
     ArmableIssues,
     AwaitingCards,
     CardActivity,
+    CardCounts,
     CardDetail,
     CardDiff,
     CardLinks,
@@ -120,6 +122,7 @@ __all__ = [
     "ArmableIssues",
     "AwaitingCards",
     "CardActivity",
+    "CardCounts",
     "CardDetail",
     "CardDiff",
     "CardLinks",

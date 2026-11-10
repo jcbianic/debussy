@@ -211,7 +211,7 @@ class CycleRules:
 class Rules:
     """A board's rules, its active definition read once (`Boards.rules`): `cards` judges a card on its facts, and weighs its activity
     by the board's `[activity]` (`cards.doing`); `lanes` judges a lane on its facts by the cycle of its lanes (no state when the board
-    declares none); `columns` groups its cards' states for the console, `routines` are the cards it opens by itself (ADR 0038)."""
+    declares none); `columns` groups its cards' states for the console, `routines` are the cards it opens by itself (ADR 0039)."""
 
     columns: list[ColumnView]
     cards: CycleRules

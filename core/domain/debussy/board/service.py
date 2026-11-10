@@ -298,7 +298,7 @@ class Boards:
             return self._store.state_capacity(self._need(key).id)
 
     def routined(self) -> builtins.list[str]:
-        """The boards whose active definition declares routines (ADR 0038), by id, from the ledger alone; one that no longer reads is
+        """The boards whose active definition declares routines (ADR 0039), by id, from the ledger alone; one that no longer reads is
         left out. Whose pass the Card brick asks for."""
         with self._lock:
             found = self._store.listed()

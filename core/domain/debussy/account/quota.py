@@ -3,18 +3,18 @@ token is read and no endpoint is called: Claude Code itself reports the quota in
 
     quotas = Quotas(claude, sessions, runtime, ledger, clock=now)
     quotas.read()            Quota: the newest reading, a run's (kept by Session) or the probe's, and how the probe last went. Cheap:
-                             the ledger and one small file
+                             the ledger alone
     quotas.probe(force)      when the reading is stale and the probe has not tried for a while (or `force`), the smallest run of
                              Claude Code reports the quota (it spends a little of it); then `read()`
     quotas.sample()          the engine's pass: the newest reading kept in the ledger, one per slot of 5 minutes (the newest of the
                              slot), those older than 31 days dropped
     quotas.history(period)   QuotaHistory: what was kept over the period (24h, 7d, 30d), a series per window
 
-A probe's reading, and how it went, is kept in `<runtime>/quota.json`: the CLI and the gateway are two processes, and both see it."""
+A probe's reading, and how it went, is kept in the ledger (`quota_probe`): the CLI and the gateway are two processes, and both read
+it; the probe runs Claude Code in an empty folder of the runtime, with the ledger's lock released."""
 
 from __future__ import annotations
 
-import json
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -27,8 +27,6 @@ from debussy.kernel.errors import DomainError
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions, rate_windows_of
 
-FILE = "quota.json"
-
 
 class Quotas:
     def __init__(self, claude: Claude, sessions: Sessions, runtime: Path, ledger: Ledger, *, clock: Callable[[], str]):
@@ -37,13 +35,13 @@ class Quotas:
         self._probing = threading.Lock()  # one probe at a time in this process
 
     def read(self) -> Quota:
-        kept = self._kept()
+        with self._lock:
+            kept, probed_at, problem = self._store.probed()
         try:
-            probed = Reading.model_validate(kept["reading"]) if kept.get("reading") else None
-        except ValueError:  # a file written by another version: as if the probe had read nothing
+            probed = Reading.model_validate_json(kept) if kept else None
+        except ValueError:  # written by another version: as if the probe had read nothing
             probed = None
-        at = kept.get("probed_at")
-        return quota_of([self._run_reading(), probed], at if isinstance(at, str) else None, str(kept.get("problem", "")), self._clock())
+        return quota_of([self._run_reading(), probed], probed_at, problem, self._clock())
 
     def probe(self, force: bool = False) -> Quota:
         with self._probing:
@@ -76,7 +74,7 @@ class Quotas:
         return d.history(samples, p, now)
 
     def _probe(self) -> None:
-        kept, at = self._kept(), self._clock()
+        at = self._clock()
         folder = self._runtime / "probe"  # empty: the probe reads no project's settings or memory
         folder.mkdir(parents=True, exist_ok=True)
         try:
@@ -85,17 +83,9 @@ class Quotas:
             problem = "" if windows else f"Claude Code n'a pas dit le quota ({said.last})"
         except DomainError as e:
             windows, problem = [], e.why
-        if windows:
-            kept["reading"] = Reading(seen_at=at, windows=windows, source="probe").model_dump()
-        kept.update(probed_at=at, problem=problem)
-        (self._runtime / FILE).write_text(json.dumps(kept))
-
-    def _kept(self) -> dict[str, object]:
-        try:
-            got = json.loads((self._runtime / FILE).read_text())
-        except OSError, ValueError:
-            return {}
-        return got if isinstance(got, dict) else {}
+        reading = Reading(seen_at=at, windows=windows, source="probe").model_dump_json() if windows else None
+        with self._lock, self._store.transaction():
+            self._store.keep_probe(reading, at, problem)
 
     def _run_reading(self) -> Reading | None:
         seen = self._sessions.rate_limits()

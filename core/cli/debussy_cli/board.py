@@ -32,7 +32,7 @@
         work and those that wait their turn; with --state S, how many may be at that state, and --pause holds it (no card is placed
         at it that was not there) until --resume; this machine's, kept by the ledger, never in the board's file
     debussy board routines --id ID [--json]
-        the routines the board declares (ADR 0038), each where it is: its interval, the card it last opened and when, when it is due
+        the routines the board declares (ADR 0039), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
     debussy board routine run --id ID --routine R [--json]
         the routine's card opened now, whatever holds it back, written as who runs it (the Director outside a session)
