@@ -41,13 +41,12 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.caller import key as party_key
-from debussy.kernel.clock import new_id, now
+from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -588,4 +587,4 @@ def _ref(r: Run) -> Ref:
 
 def _before(stamp: str, days: int) -> str:
     """The ledger's stamp `days` days before `stamp`."""
-    return (datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ") - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return shifted(stamp, -days * 86400)

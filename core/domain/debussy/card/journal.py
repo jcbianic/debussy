@@ -31,7 +31,6 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any, Literal
 
 from debussy.board import ArtifactTypeView, DecisionView, Facts, Line, WaitingView, fold
@@ -53,6 +52,7 @@ from debussy.card.views import (
     Visit,
     WaitingLine,
 )
+from debussy.kernel import clock
 from debussy.kernel.caller import Caller, key, shown
 
 WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision")
@@ -446,6 +446,6 @@ def read(
 def _seconds(start: str, end: str) -> int:
     """The seconds between two stamps of the ledger (`2026-11-09T10:17:00Z`); none when one cannot be read."""
     try:
-        return max(0, int((datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()))
+        return max(0, int(clock.seconds(start, end)))
     except ValueError:
         return 0

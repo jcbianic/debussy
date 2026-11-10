@@ -10,9 +10,9 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
 from typing import Any
 
+from debussy.kernel.clock import stamp
 from debussy.session.model import RateWindow
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
@@ -118,7 +118,7 @@ def rate_windows(info: Any) -> tuple[RateWindow, ...]:
     for kind, w in given.items():
         if isinstance(w, dict) and isinstance(w.get("utilization"), int | float) and kind:
             resets = w.get("resetsAt")
-            at = datetime.fromtimestamp(resets, UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if isinstance(resets, int | float) else ""
+            at = stamp(resets) if isinstance(resets, int | float) else ""
             found.append(RateWindow(str(kind), float(w["utilization"]), at, str(w.get("status") or info.get("status") or "")))
     return tuple(sorted(found, key=lambda w: w.kind))
 
