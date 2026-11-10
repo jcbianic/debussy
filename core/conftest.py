@@ -1,11 +1,14 @@
 import dataclasses
 import itertools
 import json
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import threading
 from pathlib import Path
+from types import FrameType
+from typing import Any, cast
 
 import pytest
 
@@ -17,6 +20,7 @@ from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found, refused
 from debussy.kernel.settings import Settings
+from debussy.kernel.sqlite import Ledger
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
 
@@ -28,6 +32,97 @@ for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/
 for _tests in ("cli", "gateway"):
     sys.path.insert(0, str(Path(__file__).resolve().parent / _tests / "tests"))
 pytest_plugins = ["cli_harness", "gateway_harness"]
+
+# The ledger's lock guards its connection (kernel/sqlite.py): production code reads or writes the ledger only with it held, and calls
+# what is slow and outside it (a process, a file, the network) only with it released. The whole suite holds both: every ledger a test
+# opens has its connection watched (`Watched`), and the World's adapters outside the ledger check the lock is free (`outside`). A
+# breach is noted, not raised (a production `except` could swallow it), and fails the test that made it (`_ledger_rules`).
+FAULTS: list[str] = []
+REPOSITORY = Path(__file__).resolve().parents[1]
+
+
+def held(lock: Any) -> bool:
+    """Whether this thread holds `lock` (re-entrant: a brick may call a brick below it while it holds it)."""
+    return bool(lock._is_owned())
+
+
+def _of_a_test(frame: FrameType) -> bool:
+    file = frame.f_code.co_filename
+    return file.startswith(str(REPOSITORY)) and "/.venv/" not in file
+
+
+def unlocked_use(frame: FrameType | None) -> str | None:
+    """What used the connection without its lock, from `frame` out, when that is a breach, else None. Walking out, the frames of
+    libraries are passed and a test's frame ends the walk: the outermost production frame met is the entry. A test may use a store or
+    the ledger alone (the entry is one of them); production code that entered by anything else should have held the lock."""
+    entry = culprit = None
+    while frame is not None:
+        module = str(frame.f_globals.get("__name__", ""))
+        if module.startswith("debussy"):
+            entry = f"{module}.{frame.f_code.co_qualname}"
+            if culprit is None and not (module == "debussy.kernel.sqlite" or module.endswith(".store")):
+                culprit = f"{entry} (line {frame.f_lineno})"
+        elif _of_a_test(frame):
+            break
+        frame = frame.f_back
+    return None if culprit is None or entry is None else f"{culprit}, entered by {entry}"
+
+
+class Watched:
+    """A ledger's connection, watched: production code that uses it without the ledger's lock is a breach (`unlocked_use`)."""
+
+    def __init__(self, db: Any, lock: Any):
+        self._db, self._lock = db, lock
+
+    def _check(self) -> None:
+        if not held(self._lock) and (use := unlocked_use(sys._getframe(2))):
+            FAULTS.append(f"the ledger used without its lock: {use}")
+
+    def execute(self, *args: Any) -> Any:
+        self._check()
+        return self._db.execute(*args)
+
+    def executemany(self, *args: Any) -> Any:
+        self._check()
+        return self._db.executemany(*args)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._db, name)
+
+
+def outside(ledger: Ledger, what: str, f: Any) -> Any:
+    """`f`, slow and outside the ledger (a process, a file, the network), watched: called with the ledger's lock held, a breach."""
+
+    def call(*args: Any, **kwargs: Any) -> Any:
+        if held(ledger.lock):
+            FAULTS.append(f"{what} called with the ledger's lock held")
+        return f(*args, **kwargs)
+
+    return call
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _watched_ledgers():
+    """Every ledger opened during the suite, its connection watched."""
+    opened = Ledger.__init__
+
+    def watched(self: Ledger, *args: Any, **kwargs: Any) -> None:
+        opened(self, *args, **kwargs)
+        self.db = cast(sqlite3.Connection, Watched(self.db, self.lock))  # its stand-in: what a store calls of it
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Ledger, "__init__", watched)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _ledger_rules():
+    """Every test keeps the rules of the ledger's lock: a breach it made fails it."""
+    FAULTS.clear()
+    yield
+    breaches, FAULTS[:] = list(FAULTS), []
+    assert not breaches, "\n".join(dict.fromkeys(breaches))
+
 
 UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of the tests
 FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"  # Claude Code's `auth`, played
@@ -52,7 +147,10 @@ class World:
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
+        self.ledger = ledger = open_ledger(":memory:")
         self.agent = FakeAgent()
+        for verb in ("launch", "send", "observe", "kill"):
+            setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
         self.paused = False
         ids, ticks = itertools.count(1), itertools.count(0)
 
@@ -60,7 +158,6 @@ class World:
             t = next(ticks)
             return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
 
-        self.ledger = ledger = open_ledger(":memory:")
         self.sessions = Sessions(
             ledger,
             self.agent,
@@ -76,25 +173,28 @@ class World:
         self.github_asked: list[tuple[str, IssueGroup]] = []
         self.github_down = ""  # why GitHub refuses ("": it answers)
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
+        files = BoardFiles(self.folder)
+        for verb in ("read", "write", "ids"):
+            setattr(files, verb, outside(ledger, f"the boards' files ({verb})", getattr(files, verb)))
         self.boards = Boards(
             ledger,
             self.sessions,
             self.agents,
-            BoardFiles(self.folder),
+            files,
             cwd=str(self.folder.parent),
             instance="Test",
             product="acme/produit",
             clones_at=self.folder.parent / "runtime" / "clones",
             remote=lambda repo: str(self.remotes / repo),
             cards=commands_on_board,
-            github=self._github,
-            pulls=self._pull,
+            github=outside(ledger, "GitHub", self._github),
+            pulls=outside(ledger, "GitHub's pull requests", self._pull),
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
         self.cards = Cards(ledger, self.sessions, self.agents, self.boards, media=self.media, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
-        self.host = Host(ledger, lambda at: dataclasses.replace(self.machine, at=at), clock=clock)
+        self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.product_down = ""  # why the instance's Product does not answer ("" : it does)
@@ -147,7 +247,14 @@ class World:
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
         return instance.wire(
-            self.ledger, s, self.sessions, self.agents, tags=self._tags, ls=lambda url: self.product_down, clock=self.clock, running="0.0.0"
+            self.ledger,
+            s,
+            self.sessions,
+            self.agents,
+            tags=outside(self.ledger, "Debussy's repository", self._tags),
+            ls=outside(self.ledger, "the Product's repository", lambda url: self.product_down),
+            clock=self.clock,
+            running="0.0.0",
         )
 
     def _tags(self, url):

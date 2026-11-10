@@ -50,7 +50,8 @@ class Ledger:
     @property
     def version(self) -> int:
         """The schema version of the file: how many migrations it has had."""
-        return int(self.db.execute("PRAGMA user_version").fetchone()[0])
+        with self.lock:
+            return int(self.db.execute("PRAGMA user_version").fetchone()[0])
 
     @contextlib.contextmanager
     def transaction(self) -> Iterator[None]:

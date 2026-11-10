@@ -308,3 +308,36 @@ def test_the_core_names_no_instance():
 def test_the_instance_guard_bites():
     assert names_of_instances_in("the Acme's brief, GLOBEX", ["acme", "globex"]) == ["acme", "globex"]
     assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []
+
+
+# The ledger's lock guards its connection (conftest: `Watched`, `outside`): production code uses the connection only with the lock held,
+# and what is slow and outside the ledger only with it released. The whole suite holds both; these prove the guard bites.
+
+
+def _written_in(module: str, source: str) -> Any:
+    """The function `f` of `source`, as if written in `module`: the guard reads the modules of the frames that use the ledger."""
+    namespace: dict[str, Any] = {"__name__": module}
+    exec(compile(source, f"<{module}>", "exec"), namespace)
+    return namespace["f"]
+
+
+def test_the_lock_guard_bites(world):
+    from conftest import FAULTS, outside
+
+    read = "def f(db): return db.execute('SELECT 1').fetchone()"
+    store, service = _written_in("debussy.board.store", read), _written_in("debussy.board.service", read)
+    store(world.ledger.db)  # a store a test calls, alone on the ledger
+    world.ledger.db.execute("SELECT 1")  # a test's own read
+    with world.ledger.lock:
+        service(world.ledger.db)
+        outside(world.ledger, "nothing", lambda: None)  # watched, not called
+    outside(world.ledger, "a process", lambda: None)()  # called with the lock released
+    assert FAULTS == []
+    service(world.ledger.db)
+    _written_in("debussy.board.service", "def f(store, db): return store(db)")(store, world.ledger.db)
+    with world.ledger.lock:
+        outside(world.ledger, "a process", lambda: None)()
+    breaches, FAULTS[:] = list(FAULTS), []
+    assert len(breaches) == 3
+    assert all("debussy.board.service.f (line 1)" in b for b in breaches[:2])
+    assert breaches[2] == "a process called with the ledger's lock held"
