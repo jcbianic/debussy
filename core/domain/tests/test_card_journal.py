@@ -2,6 +2,8 @@
 line as a person reads it (its card, the state the card was at, who wrote it, its data). On an in-memory ledger shared with `Sessions`
 and `Boards`; the pure folds are tested on lines made by hand."""
 
+from dataclasses import replace
+
 import pytest
 
 from debussy import card as card_brick
@@ -208,6 +210,21 @@ def test_what_a_board_reads_is_the_last_deposit_of_each_type_and_the_last_decisi
     f = j.facts("build", found)
     assert (f.state, f.deposits, f.decisions) == ("build", {"demo": 3}, {"validation": ("fix", 4)})
     assert j.facts("x", [j.deposit(1, at, BOB, "c", Deposit("demo", "c"), "x")]).deposits == {}  # a line not yet written has no place
+
+
+def test_a_board_reads_each_line_too_with_its_kind_and_the_place_of_the_line_it_answers():
+    at = "t"
+    lines = [
+        j.written(1, at, BOB, "question", "Pourquoi ?", 0, "build"),
+        j.written(1, at, DIRECTOR, "answer", "Parce que.", 2, "build"),
+        j.written(1, at, BOB, "phase", "On code.", 0, "build"),
+    ]
+    placed = [replace(e, id=n) for n, e in enumerate(lines, start=2)]
+    f = j.facts("build", [Entry(1, at, DIRECTOR, "created", "A", id=1), *placed, lines[0]], "idea")  # the last one is not placed yet
+    assert (f.type, [(x.id, x.kind, x.to) for x in f.lines]) == (
+        "idea",
+        [(1, "created", 0), (2, "question", 0), (3, "answer", 2), (4, "phase", 0)],
+    )
 
 
 def test_a_line_read_names_its_card_and_its_words():

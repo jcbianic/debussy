@@ -39,6 +39,8 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V5,  # 21. sessions.args: what a session's starter adds to each run's command line, never read
     agent.SCHEMA_V2,  # 22. agents.args: an agent's declared role in Claude Code's words, given to each session it starts
     board.SCHEMA_V5,  # 23. board_journal: what happened to a board, each line signed
+    board.SCHEMA_V6,  # 24. board_state_capacity: how many cards a board lets be at one of its states, this machine's
+    card.SCHEMA_V8,  # 25. card_in_line: a card told it waits in line at a state, until it is told its turn
 )
 
 

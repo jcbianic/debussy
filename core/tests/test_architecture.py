@@ -74,7 +74,7 @@ ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "workspace", "fake"},
     "agent": {"service", "store"},
     "board": {"service", "store", "files", "clones", "github"},
-    "card": {"service", "store", "media"},
+    "card": {"service", "store"},
     "host": {"service", "store", "probe"},
     "account": {"service", "store", "claude", "quota"},
     "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib

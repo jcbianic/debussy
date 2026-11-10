@@ -46,14 +46,16 @@ CAPACITY_MAX = 99
 
 
 class SetCapacity(BaseModel):
-    """A board's capacity, set: how many of its cards may work at once, from 0 (no limit) to `CAPACITY_MAX`."""
+    """A board's capacity, set: how many of its cards may work at once, or be at its `state` at once, from 0 (no limit) to `CAPACITY_MAX`."""
 
     value: int = Field(ge=0, le=CAPACITY_MAX)
+    state: str = ""  # empty: the board's own capacity
 
 
 class CapacityView(View):
     board: str
     capacity: int = 0  # 0: no limit
+    state: str = ""  # empty: the board's own
 
 
 class NewType(BaseModel):
@@ -224,6 +226,8 @@ class CardTypeView(View):
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
     orchestrator: OrchestratorView | None = None
+    branch: str = ""  # a lane type's: the prefix of its lanes' branch; empty for a card type
+    wake: list[str] = []  # a lane type's: the states of cards that wake its orchestrator; empty: every state
 
     @classmethod
     def of(cls, t: d.CardType, x: d.Cycle) -> CardTypeView:
@@ -238,6 +242,8 @@ class CardTypeView(View):
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
             orchestrator=OrchestratorView(role=o) if o else None,
+            branch=t.branch,
+            wake=list(t.wake),
         )
 
 
@@ -349,10 +355,13 @@ class BoardView(View):
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
+    state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
-    def unreadable(cls, b: BoardEntry, problem: str, names: Mapping[str, str], capacity: int = 0) -> BoardView:
+    def unreadable(
+        cls, b: BoardEntry, problem: str, names: Mapping[str, str], capacity: int = 0, state_capacity: Mapping[str, int] | None = None
+    ) -> BoardView:
         return cls(
             id=b.id,
             name=b.name,
@@ -364,6 +373,7 @@ class BoardView(View):
             states=[],
             columns=[],
             capacity=capacity,
+            state_capacity=dict(state_capacity or {}),
             problem=problem,
         )
 
@@ -376,9 +386,10 @@ class BoardView(View):
         product: str = "",
         groups: Sequence[d.IssueGroup] = (),
         capacity: int = 0,
+        state_capacity: Mapping[str, int] | None = None,
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps; `capacity`: its capacity, which it keeps too."""
+        groups, which the ledger keeps; `capacity` and `state_capacity`: its capacities, which it keeps too."""
         return cls(
             id=b.id,
             name=x.name,
@@ -393,6 +404,7 @@ class BoardView(View):
             types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
             issues=[IssueGroupView.of(g) for g in groups],
             capacity=capacity,
+            state_capacity=dict(state_capacity or {}),
             master=MasterView(role=x.master),
             activity=ActivityView.of(x.activity),
             repository=x.repository or product,

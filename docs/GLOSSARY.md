@@ -393,12 +393,14 @@ _Avoid_: Status (a session's), state, stage, health
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
 orchestrator has a session and it is neither at an end state nor archived; one that awaits the Director keeps its place. A card put on
 a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
-cards at work stops none (ADR 0034). French: *capacité*.
+cards at work stops none (ADR 0034). A board may give a **state** one too (ADR 0036): at most that many cards at it at once, the
+others stay at it in its line. French: *capacité*.
 _Avoid_: Limit, quota (the account's), WIP
 
 **Line**:
 The cards of a full board that wait their turn, in the order of their numbers; the first is the next to start when a place frees up,
-and a card shows its place in it (*en file*, n° 1). Nothing moves a card past another. French: *file d'attente*, *en file*.
+and a card shows its place in it (*en file*, n° 1). A state with a capacity has one too, in the order the cards entered it; the
+card's orchestrator is told its rank, then its turn (ADR 0036). Nothing moves a card past another. French: *file d'attente*, *en file*.
 _Avoid_: Queue (a session's messages), backlog
 
 **Late**:

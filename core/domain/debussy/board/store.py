@@ -46,6 +46,12 @@ SCHEMA_V4 = """
     CREATE TABLE board_capacity (board TEXT PRIMARY KEY, capacity INTEGER NOT NULL CHECK (capacity > 0));
 """
 
+# A board's capacity for one of its states: how many cards may be at it at once, set on this machine too; a state with no row has none.
+SCHEMA_V6 = """
+    CREATE TABLE board_state_capacity (
+      board TEXT NOT NULL, state TEXT NOT NULL, capacity INTEGER NOT NULL CHECK (capacity > 0), PRIMARY KEY (board, state));
+"""
+
 # A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
 # before it are given theirs, signed by who registered them, when they did.
 SCHEMA_V5 = """
@@ -118,6 +124,21 @@ class BoardStore:
             )
         else:
             self._db.execute("DELETE FROM board_capacity WHERE board=?", (id,))
+
+    def state_capacity(self, id: str) -> dict[str, int]:
+        """How many cards the board lets be at each of its states at once, for the states that have a limit."""
+        return {r[0]: int(r[1]) for r in self._db.execute("SELECT state, capacity FROM board_state_capacity WHERE board=?", (id,))}
+
+    def set_state_capacity(self, id: str, state: str, n: int) -> None:
+        """The capacity of the board's `state` at `n`; 0 lifts it."""
+        if n:
+            self._db.execute(
+                "INSERT INTO board_state_capacity (board, state, capacity) VALUES (?, ?, ?)"
+                " ON CONFLICT(board, state) DO UPDATE SET capacity=excluded.capacity",
+                (id, state, n),
+            )
+        else:
+            self._db.execute("DELETE FROM board_state_capacity WHERE board=? AND state=?", (id, state))
 
     def groups(self, board: str) -> list[IssueGroup]:
         """The board's issue groups, in the order they were first set: the first is the default."""

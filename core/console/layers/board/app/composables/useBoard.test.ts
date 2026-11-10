@@ -33,3 +33,14 @@ test("a refused capacity is said and the board stays as it was", async () => {
   assert.equal(result.turns.value.capacity, 1);
   await unmount();
 });
+
+test("a state's capacity is set with its state, and the lines of the board read again follow it", async () => {
+  const { result, unmount } = await open();
+  assert.deepEqual(result.stateLines.value, {});
+  gateway.on("PUT /api/boards/b1/capacity", { board: "b1", capacity: 1, state: "landing" });
+  gateway.on("GET /api/cards/board/b1", { ...cards(1), state_lines: { landing: { capacity: 1, placed: [1], queue: [2] } } });
+  await result.setStateCapacity("landing", 1);
+  assert.deepEqual(gateway.to("PUT /api/boards/b1/capacity")[0]?.body, { value: 1, state: "landing" });
+  assert.deepEqual(result.stateLines.value.landing?.queue, [2]);
+  await unmount();
+});

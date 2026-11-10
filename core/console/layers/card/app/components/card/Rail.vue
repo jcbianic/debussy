@@ -1,18 +1,16 @@
 <script setup lang="ts">
 // A card's rail: its facts (board, type, state, where it stands, who created it, when), a way to change its state (on a board, one of
 // its states, those it refuses greyed out with their reason; without a board, a word) and, on a board, its type (the board's other
-// types, those it refuses from where the card is greyed out with their reason; a stray says so, its board's master puts it back), its orchestrator, spoken to from here (when it has none, the first
-// message makes it born, an agent the card owns), its agents' sessions (each leads to its page), and archiving it (in two steps; it is kept with its journal, but
+// types, those it refuses from where the card is greyed out with their reason; a stray says so, its board's master puts it back), its orchestrator (spoken to in the talk tab of its page), its agents' sessions (each leads to its page), and archiving it (in two steps; it is kept with its journal, but
 // its state no longer changes), or, archived, unarchiving it (one step: it only brings it back).
 import type { CardDetail, CardWrite } from "../../utils/cards";
 
 const props = withDefaults(
-  defineProps<{ detail: CardDetail; busy: boolean; failure: string; telling?: boolean; told?: string; writing?: boolean; wrote?: string }>(),
-  { telling: false, told: "", writing: false, wrote: "" },
+  defineProps<{ detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string }>(),
+  { writing: false, wrote: "" },
 );
-const message = defineModel<string>("message", { default: "" });
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
-const emit = defineEmits<{ state: [to: string]; type: [to: string]; archive: []; unarchive: []; tell: []; write: [] }>();
+const emit = defineEmits<{ state: [to: string]; type: [to: string]; archive: []; unarchive: []; write: [] }>();
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
 const next = ref("");
@@ -60,8 +58,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       <SessionLink :session="detail.orchestrator" />
       <BasePill>{{ detail.orchestrator.status }}</BasePill>
     </p>
-    <p v-else class="card-none">Pas d'orchestrateur : si son board en donne un, le premier message le démarre.</p>
-    <BaseComposer v-model="message" :busy="telling" :failure="told" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+    <p v-else class="card-none">Pas d'orchestrateur : si son board en donne un, le premier message (onglet Échange) le démarre.</p>
   </BaseFold>
   <BaseFold v-if="detail.writable.length && !card.archived_at" title="Journal" icon="i-lucide-notebook-pen">
     <select v-if="detail.writable.length > 1" :value="line.kind || detail.writable[0]!.id" class="card-move" aria-label="Genre de la ligne" data-test="card-line-kind" @change="pickKind">

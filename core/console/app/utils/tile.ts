@@ -7,7 +7,8 @@ import { ago, usd } from "./format.ts";
 
 /** A column of a board, its states and their cards (GET /cards/board/{id}). */
 export type CardColumn = Schemas["CardColumn"];
-/** A card as its board places it: its moves (computed by the brick), what it is doing and what it awaits. */
+/** A card as its board places it: its moves (computed by the brick), what it is doing and what it awaits: decisions, and the lines
+ * of its journal that wait for an answer the Director may write. */
 export type PlacedCard = Schemas["PlacedCard"];
 /** A move offered to a card: another state of the board, and why the board refuses it now (`refused`; empty: admitted). */
 export type PlacedMove = Schemas["MoveView"];
@@ -19,9 +20,12 @@ export type PlacedActivityWord = PlacedActivity["word"];
 /** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
 export const tileRefusal = (p: PlacedCard, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
 
-/** What a card on the board awaits, in words (empty: nothing): the decisions its board names, as the brick computed them. */
-export const tileAwaitedText = (p: Pick<PlacedCard, "awaited">): string =>
-  p.awaited.length ? `attend : ${p.awaited.map((x) => x.label).join(", ")}` : "";
+/** What a card on the board awaits, in words (empty: nothing): the decisions its board names, then the lines that wait for the
+ * Director's answer (their kinds' labels), as the brick computed them. */
+export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">): string => {
+  const labels = [...p.awaited, ...p.waiting].map((x) => x.label);
+  return labels.length ? `attend : ${labels.join(", ")}` : "";
+};
 
 /** How the tile draws each activity the brick computes: its band's words and icon (a card that is done shows its state's label), and
  * the gesture its foot offers: decide (the Director's turn), relaunch (ask its orchestrator where it is), start (its orchestrator),
@@ -69,9 +73,11 @@ export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
   if (a.word === "awaits") return say("awaits", tileAwaitedText(p));
   if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
+  if (a.word === "queued" && a.turn && a.orchestrator) return say("quiet", `Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° ${a.turn}).`);
   if (a.word === "queued" && a.turn) return say("quiet", `Le board est plein : son orchestrateur part dès qu'une place se libère (n° ${a.turn}).`);
   if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
   if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);
-  return p.awaited.length ? say("quiet", tileAwaitedText(p)) : null;
+  const awaited = tileAwaitedText(p);
+  return awaited ? say("quiet", awaited) : null;
 }

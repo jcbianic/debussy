@@ -104,7 +104,7 @@ def test_a_boards_issue_groups_are_set_and_removed(client, world):
 
 def test_a_boards_capacity_is_set_read_with_who_waits(client, world):
     world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n')
-    assert client.put("/boards/b/capacity", json={"value": 1}).json() == {"board": "b", "capacity": 1}
+    assert client.put("/boards/b/capacity", json={"value": 1}).json() == {"board": "b", "capacity": 1, "state": ""}
     assert client.get("/boards/b").json()["board"]["capacity"] == 1
     for title in ("un", "deux", "trois"):
         client.post("/cards", json={"title": title, "board": "b"})
@@ -125,3 +125,17 @@ def test_a_card_type_is_asked_of_the_boards_master(client, world):
     exists = client.post("/boards/flux/types", json={"id": "card"})
     assert exists.status_code == 409 and exists.json()["code"] == "EXISTS"
     assert client.post("/boards/flux/types", json={"id": ""}).status_code == 422
+
+
+def test_a_states_capacity_is_set_read_and_held_against_the_cards_at_it(client, world):
+    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n')
+    assert client.put("/boards/b/capacity", json={"value": 1, "state": "doing"}).json() == {"board": "b", "capacity": 1, "state": "doing"}
+    assert client.get("/boards/b").json()["board"]["state_capacity"] == {"doing": 1}
+    for title in ("un", "deux"):
+        client.post("/cards", json={"title": title, "board": "b"})
+    for n in (1, 2):
+        client.post(f"/cards/{n}/state", json={"to": "doing"})
+    on = client.get("/cards/board/b").json()
+    assert on["state_lines"] == {"doing": {"capacity": 1, "placed": [1], "queue": [2]}}
+    assert client.get("/cards/2").json()["activity"]["turn"] == 1
+    assert client.put("/boards/b/capacity", json={"value": 1, "state": "nowhere"}).status_code == 422
