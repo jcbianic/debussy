@@ -14,8 +14,11 @@
   agents()                   every agent declared, by the core and the instance, or played, each completed, with its assignments and
                              what they cost, its department and its place in the line of the agents (a read of files: not for a page
                              that polls)
-  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions (a read of every file, for
-                             who reports to it: the same)
+  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, and the
+                             comparison of each post it holds (a read of every file, for who reports to it, and of the bricks above's:
+                             the same)
+  compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
+                             version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
   renewal(owner, role)       when the sessions of an assignment (`assignment:<id>`) give way to a new one: its threshold, its post's
                              else its model's else the instance's (`Relief.of`), and its brief, what the new one is told first; the
@@ -33,6 +36,7 @@ from __future__ import annotations
 import json
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import cast
 
@@ -43,6 +47,7 @@ from debussy.agent.model import AssignmentEntry, Listed
 from debussy.agent.store import AssignmentStore
 from debussy.agent.views import (
     AgentAssignment,
+    AgentComparisons,
     AgentDetail,
     AgentListing,
     AgentPost,
@@ -53,11 +58,15 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    ComparedAgent,
+    ComparedVersion,
     DepartmentView,
     Owned,
     Placed,
+    PostComparison,
+    PostWork,
 )
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
@@ -75,15 +84,18 @@ class Assignments:
         core: Sequence[Agent] = (),
         functions: Sequence[str] = (),
         posts: Callable[[str], Sequence[AgentPost]] = lambda id: (),
+        works: Callable[[str], Sequence[PostWork]] = lambda id: (),
         relief: Relief | None = None,
         clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `core`: the agents the bricks above declare in their code, the ones `agents()` lists first; `functions`: the words of the posts
         the bricks above give, one of which an agent's function is (ADR 0042, D4); `posts`: the posts an agent holds, read by the bricks
-        above that give them (a read of their ledger: this brick names none of them); `relief`: the instance's thresholds (none: the default one's)."""
+        above that give them (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent holds that
+        a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._core, self._functions, self._posts, self._relief = {r.id: r for r in core}, tuple(functions), posts, relief or Relief()
+        self._works = works
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -181,7 +193,14 @@ class Assignments:
                 AgentAssignment(**dict(self._shown(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id]) for a in held
             ],
             versions=[AgentVersion.of(v, now) for v in versions],
+            comparisons=self.compared(id).posts,
         )
+
+    def compared(self, id: str) -> AgentComparisons:
+        """The agents of each post `id` holds compared on the post's assignments (ADR 0042, D9), the posts' work as the bricks above
+        that give them say it (`works`): what each assignment's tree cost and how long a run of it went, read here; how its owner's work
+        ended and how often the Director stepped in, theirs. Their files are read, the lock is not held for it."""
+        return AgentComparisons(posts=[self._compare(w) for w in self._works(d.checked_agent(id))])
 
     def renewal(self, owner: str, role: str) -> Renewal | None:
         """When the sessions `owner` holds in `role` give way to a new one: an assignment's (`assignment:<id>`, in its own role) at its
@@ -265,6 +284,46 @@ class Assignments:
         return result
 
     # --------------------------------------------------------------------------------------------------------------- internals
+
+    def _compare(self, work: PostWork) -> PostComparison:
+        """A post's agents compared on the assignments of its owners: its holders in its order, then the agents it no longer holds
+        whose assignments are among them; each tallied, then by version (numbered among all the agent's assignments), newest first."""
+        told = {key(d.parse_owner(o.owner)): o for o in work.owners}
+        owners = [d.parse_owner(o) for o in told]
+        with self._lock:
+            held = self._store.listed(owners=owners, archived=None) if owners else []
+            played = sorted({a.entry.role for a in held})
+            theirs = {r: self._store.listed(role=r, archived=None) for r in played}
+            measured = self._store.measured([a.entry.id for a in held if a.entry.id is not None])
+        at = self._clock()
+        number = {a.entry.id: v.number for x in theirs.values() for v in d.versions(x) for a in v.assignments}
+        done: dict[str, list[d.Done]] = {}
+        for a in held:
+            cost, runs = measured.get(a.entry.id or 0, (0.0, []))
+            w = told[key(a.entry.owner)]
+            x = d.Done(a.entry.role, number[a.entry.id], cost, d.worked(runs, at), w.outcome, w.interventions)
+            done.setdefault(a.entry.role, []).append(x)
+        holders = {h.agent: h for h in work.holders}
+        agents = []
+        for id in [*holders, *(r for r in played if r not in holders)]:
+            mine = done.get(id, [])
+            core, instance, _ = self._declarations(id)
+            h = holders.get(id)
+            versions = [
+                ComparedVersion(number=n, **asdict(d.tally([x for x in mine if x.version == n])))
+                for n in sorted({x.version for x in mine}, reverse=True)
+            ]
+            agents.append(
+                ComparedAgent(
+                    agent=id,
+                    name=(core or Agent(id)).over(instance).persona.name or "",
+                    weight=h.weight if h else 0,
+                    share=h.share if h else 0,
+                    versions=versions,
+                    **asdict(d.tally(mine)),
+                )
+            )
+        return PostComparison(scope=work.scope, scope_name=work.scope_name, post=work.post, function=work.function, agents=agents)
 
     def _declarations(self, id: str) -> tuple[Agent | None, Agent | None, str]:
         """The agent `id` as the core and the instance declare it (None: not there), and why the instance's file does not read."""

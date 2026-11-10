@@ -7,18 +7,24 @@ changed: the Director, another agent (it is then a **sub-agent**), or something 
 when all its sessions are.
 
 A **version of an agent** is what it was when an assignment was born: its instructions and its permissions (`fingerprint`, ADR 0042
-D2); its versions are its assignments grouped by it (`versions`)."""
+D2); its versions are its assignments grouped by it (`versions`).
+
+The agents of a post **compare** on its assignments (ADR 0042, D9): each assignment's cost is its tree's, its delegations included, and
+its duration the time a run of its tree went (`worked`); what a brick above says of each owner's work (its outcome, the Director's
+interventions) is added, and they are tallied by agent and by version, always with their number (`tally`)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, not_found, refused
 
 KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
@@ -191,6 +197,59 @@ def versions(assignments: Sequence[Listed]) -> list[Version]:
         born.setdefault(fingerprint(a.entry.agent, a.entry.args), []).append(a)
     found = [Version(n, f, tuple(reversed(mine))) for n, (f, mine) in enumerate(born.items(), 1)]
     return found[::-1]
+
+
+def worked(runs: Sequence[tuple[str, str | None]], now: str) -> int:
+    """The seconds during which at least one of these runs (`(started_at, ended_at)`, None while it goes, then up to `now`) was going:
+    the duration of an assignment's work, the runs of its tree's sessions, which may overlap, counted once. Neither a wait for the
+    Director nor a rest between two runs counts."""
+    spans = sorted((instant(start).timestamp(), instant(end or now).timestamp()) for start, end in runs)
+    total, reached = 0.0, float("-inf")
+    for start, end in spans:
+        if end > reached:
+            total += end - max(start, reached)
+            reached = end
+    return int(total)
+
+
+@dataclass(frozen=True)
+class Done:
+    """An assignment of a post as its comparison reads it: its agent and version, its tree's cost and duration, and what the brick
+    above says of its owner's work (its outcome, "" until it ended; the Director's interventions)."""
+
+    agent: str
+    version: int
+    cost_usd: float
+    work_s: int
+    outcome: str = ""
+    interventions: int = 0
+
+
+@dataclass(frozen=True)
+class Tally:
+    """Assignments tallied: how many, how many ended and how (by outcome), and over those that ended, the mean of their cost, their
+    duration and the Director's interventions (0 when none ended)."""
+
+    assignments: int
+    finished: int
+    outcomes: dict[str, int]
+    cost_usd: float
+    work_s: int
+    interventions: float
+
+
+def tally(done: Sequence[Done]) -> Tally:
+    """Assignments tallied: the work under way is counted, never measured, so that the agents compare at equal work (D9)."""
+    ended = [x for x in done if x.outcome]
+    n = len(ended) or 1
+    return Tally(
+        assignments=len(done),
+        finished=len(ended),
+        outcomes=dict(sorted(Counter(x.outcome for x in ended).items())),
+        cost_usd=round(sum(x.cost_usd for x in ended) / n, 4),
+        work_s=round(sum(x.work_s for x in ended) / n),
+        interventions=round(sum(x.interventions for x in ended) / n, 1),
+    )
 
 
 @dataclass(frozen=True)
