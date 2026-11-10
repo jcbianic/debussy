@@ -89,7 +89,7 @@ test("a routine run now opens its card and the board and its routines are read a
 });
 
 test("a routine is switched off with its answer, and a refusal is said", async () => {
-  const { result, unmount } = await routined();
+  const { result } = await routined();
   gateway.on("PUT /api/boards/b1/routines/hygiene", { ...routine, on: false, held: "off" });
   gateway.on("GET /api/boards/b1/routines", { board: "b1", routines: [{ ...routine, on: false, held: "off" }] });
   await result.switchRoutine("hygiene", false);
