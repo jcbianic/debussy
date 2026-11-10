@@ -8,6 +8,7 @@ cost, whether all are archived) is read from Session's table in a join, never ke
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Sequence
 from contextlib import AbstractContextManager
@@ -64,6 +65,24 @@ SCHEMA_V3 = """
     UPDATE assignments SET owner_kind = 'assignment' WHERE owner_kind = 'agent';
 """
 
+# 4. The agent an assignment was born of, resolved (ADR 0042, D2): its identity whole, as JSON (`identity.Agent.kept`), from which its
+# version is read (`model.fingerprint`) and what it was can be read again. An assignment born before has none (''): its version is read
+# from its words for Claude Code (`args`).
+SCHEMA_V4 = """
+    ALTER TABLE assignments ADD COLUMN agent TEXT NOT NULL DEFAULT '';
+"""
+
+# 5. The threshold of the post an assignment was born at (ADR 0042, D6), in percent of its sessions' window; 0: its post says none,
+# its model's or the instance's holds.
+SCHEMA_V5 = """
+    ALTER TABLE assignments ADD COLUMN threshold INTEGER NOT NULL DEFAULT 0;
+"""
+
+# 6. Whether an assignment is a relief (ADR 0042, D5): its post relieves it at its threshold, rather than it starting a new session.
+SCHEMA_V6 = """
+    ALTER TABLE assignments ADD COLUMN relief INTEGER NOT NULL DEFAULT 0;
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
@@ -74,6 +93,7 @@ _LISTED = f"""
       COALESCE(o.name, '') AS owner_name
     FROM assignments a
     LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND CAST(o.id AS TEXT) = a.owner_ref"""
+_PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 
 
@@ -95,6 +115,9 @@ def _load(r: sqlite3.Row) -> Listed:
         cwd=r["cwd"],
         brief=r["brief"],
         args=r["args"],
+        agent=r["agent"],
+        threshold=r["threshold"],
+        relief=bool(r["relief"]),
         id=r["id"],
     )
     return Listed(
@@ -119,7 +142,7 @@ class AssignmentStore:
     def add(self, a: AssignmentEntry) -> AssignmentEntry:
         cur = self._db.execute(
             "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
-            " args) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " args, agent, threshold, relief) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
                 a.born_at,
@@ -134,6 +157,9 @@ class AssignmentStore:
                 a.cwd,
                 a.brief,
                 a.args,
+                a.agent,
+                a.threshold,
+                int(a.relief),
             ),
         )
         return replace(a, id=cur.lastrowid)
@@ -171,6 +197,10 @@ class AssignmentStore:
         sql, args = self._where(owner=owner, role=role, archived=archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM ({_LISTED}) x{sql}", args).fetchone()[0])
 
+    def roles(self) -> list[str]:
+        """The agents some assignment plays, by id."""
+        return [r[0] for r in self._db.execute("SELECT DISTINCT role FROM assignments ORDER BY role")]
+
     def free_name(self, prefix: str) -> str:
         """`<prefix>-<n>`, the first number from 1 that no agent not archived holds."""
         n = 1
@@ -200,8 +230,8 @@ class AssignmentStore:
             terms.append("x.owner_kind = ? AND x.owner_ref = ?")
             args += [owner.kind, owner.ref]
         if owners:
-            terms.append("(" + " OR ".join("(x.owner_kind = ? AND x.owner_ref = ?)" for _ in owners) + ")")
-            args += [v for o in owners for v in (o.kind, o.ref)]
+            terms.append(f"(x.owner_kind, x.owner_ref) IN {_PAIRS}")  # one parameter: a chain of ORs stops at 1000
+            args.append(json.dumps([[o.kind, o.ref] for o in owners]))
         if role:
             terms.append("x.role = ?")
             args.append(role)

@@ -241,6 +241,23 @@ def test_the_artifacts_are_filed_by_category_then_type_every_type_its_board_decl
     ]
 
 
+def test_an_optional_type_is_shown_from_its_first_deposit_and_a_group_of_hidden_types_is_omitted(world, tmp_path):
+    optional = (
+        '[[types.artifacts]]\nid = "screens"\nlabel = "Les écrans"\ngroup = "Revue"\noptional = true\n\n'
+        '[[types.artifacts]]\nid = "notes"\nlabel = "Notes"\ngroup = "Annexes"\noptional = true\n\n'
+    )
+    world.define("self", SELF.replace('[[types.decisions]]\nid = "framing"', optional + '[[types.decisions]]\nid = "framing"', 1))
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    assert [(g.label, [t.type for t in g.types]) for g in world.cards.get("1").groups] == [
+        ("Cadrage", ["framing", "questions"]),
+        ("Revue", ["demo"]),  # `demo` is not optional: shown with nothing deposited; `screens` and « Annexes » are hidden
+    ]
+    deposit(world, "screens", tmp_path, "a.png")
+    seen = shelves(world)
+    assert (seen["screens"].count, [len(v.deposits) for v in seen["screens"].versions]) == (1, [1])
+    assert [g.label for g in world.cards.get("1").groups] == ["Cadrage", "Revue"]
+
+
 def staged(world, board):
     world.define("self", board)
     world.cards.create(NewCard(title="Le tri", board="self"))

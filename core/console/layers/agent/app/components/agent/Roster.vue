@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The agents as a table: each with the first line of what it is, who declares it (the core, the instance's file, or both), its model and
-// effort, the persona it presents itself as, how many assignments have it and what they cost. A role file that does not read says why.
+// effort, the persona it presents itself as, how many assignments have it and what they cost; its id leads to its page. An agent file that does
+// not read says why.
 import type { AgentView } from "../../utils/assignments";
 
 defineProps<{ agents: AgentView[] }>();
@@ -16,7 +17,7 @@ const rowAttrs = () => ({ "data-test": "agent-row" });
 <template>
   <BaseTable :rows="agents" :columns="COLUMNS" :row-key="(r) => r.id" :row-attrs="rowAttrs" data-test="agents">
     <template #cell-role="{ row }">
-      <span class="agent-name">{{ row.id }}</span>
+      <NuxtLink :to="agentPath(row.id)" class="agent-name agent-link">{{ row.id }}</NuxtLink>
       <span v-if="firstLine(row.instructions)" class="agent-title">{{ firstLine(row.instructions) }}</span>
       <span v-if="row.error" class="agent-error" data-test="agent-error">{{ row.error }}</span>
     </template>

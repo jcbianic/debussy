@@ -32,7 +32,42 @@ def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_no
     assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", model="haiku"),))
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text("modele = 1\n")
+    (world.folder.parent / "agents" / "satie.toml").write_text('department = "Tech"\nreports_to = "lead"\n')
     c = gateway(replace(world.debussy, assignments=assignments))
-    lead, scribe = c.get("/agents").json()["agents"]
+    lead, satie, scribe = c.get("/agents").json()["agents"]
     assert (lead["id"], lead["declared_by"], lead["model"], lead["error"]) == ("lead", ["core"], "haiku", "")
     assert scribe["id"] == "scribe" and "clé inconnue" in scribe["error"]
+    assert (satie["department"], satie["reports_to"], satie["reports_to_name"], lead["reports"]) == (
+        "Tech",
+        "lead",
+        "lead",
+        [{"id": "satie", "name": "satie"}],
+    )
+
+
+def test_one_agent_read_with_its_assignments_and_its_versions_and_its_face_served(world, client):
+    repository = world.folder.parent
+    (repository / "agents").mkdir(exist_ok=True)
+    (repository / "agents" / "lead.toml").write_text('[persona]\nname = "Ravel"\nface = "imagery/ravel.svg"\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    d = client.get("/agents/lead").json()
+    assert (d["agent"]["name"], d["assignments"][0]["key"], d["assignments"][0]["version"], d["versions"][0]["assignments"]) == (
+        "Ravel",
+        "assignment:1",
+        1,
+        1,
+    )
+    assert client.get("/agents/lead/face").status_code == 404  # named, not there
+    (repository / "imagery").mkdir()
+    (repository / "imagery" / "ravel.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    face = client.get("/agents/lead/face")
+    assert face.status_code == 200 and face.headers["content-type"].startswith("image/svg+xml")
+    assert "sandbox" in face.headers["content-security-policy"]  # shown, never run
+
+
+def test_an_agent_unknown_malformed_or_whose_face_leaves_the_repository_is_refused(world, client):
+    assert client.get("/agents/personne").status_code == 404
+    assert client.get("/agents/Pas%20un%20id").status_code == 422
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nface = "debussy.toml"\n')
+    assert client.get("/agents/lead/face").status_code == 422

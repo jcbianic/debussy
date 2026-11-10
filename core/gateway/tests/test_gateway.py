@@ -85,6 +85,16 @@ def test_the_detail_is_light_and_its_steps_are_asked_for(client, world):
     assert client.get("/sessions/alpha", params={"steps": -1}).status_code == 422
 
 
+def test_the_detail_shows_the_context_kept_at_the_last_run_s_end(client, world):
+    run = client.post("/sessions", json={"name": "alpha", "text": "salut"}).json()["run"]
+    assert client.get("/sessions/alpha").json()["session"]["context"] is None
+    world.agent.usage(run, used=50_000, window=200_000)
+    world.agent.finish(run)
+    world.sessions.sweep()
+    context = client.get("/sessions/alpha").json()["session"]["context"]
+    assert context == {"used": 50_000, "window": 200_000, "model": "", "share": 0.25, "level": "ok"}
+
+
 def test_the_trace_the_tree_and_the_annotation_are_their_own_routes(client):
     client.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}})
     assert client.get("/sessions/alpha/trace").json()["workspace"]["cwd"] == "/w"

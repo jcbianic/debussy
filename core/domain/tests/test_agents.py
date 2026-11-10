@@ -132,6 +132,23 @@ def test_a_role_file_that_does_not_read_is_listed_with_its_error_and_the_cores_d
     assert (scribe.id, scribe.declared_by) == ("scribe", []) and "effort" in scribe.error  # declared by nobody that reads
 
 
+def test_each_agent_declared_is_known_by_its_function_the_cores_completed_by_the_instances(world):
+    world.assignments = agent_brick.Assignments(
+        world.ledger,
+        world.sessions,
+        agents=world.folder.parent / "agents",
+        core=(Agent("lead", function="chief"), Agent("keeper"), Agent("scout", function="chief")),
+        functions=("chief", "runner"),
+    )
+    declare(world, "lead", 'function = "runner"\n')
+    declare(world, "scribe", 'effort = "low"\n')
+    declare(world, "scout", 'function = "boss"\n')  # does not read: the core's function stands
+    assert world.assignments.functions() == {"keeper": "", "lead": "runner", "scout": "chief", "scribe": ""}
+    lead = next(a for a in world.assignments.agents().agents if a.id == "lead")
+    assert lead.function == "runner"
+    assert "une fonction parmi chief, runner" in next(a for a in world.assignments.agents().agents if a.id == "scout").error
+
+
 def test_a_bare_instance_declares_only_the_cores_roles(world):
     bare = agent_brick.Assignments(world.ledger, world.sessions, core=(Agent("lead"),))
     assert [r.id for r in bare.agents().agents] == ["lead"]
@@ -186,14 +203,15 @@ def test_an_agent_is_named_by_the_brick_when_the_request_names_none(world):
     assert [x.name for x in world.assignments.list(owner="ticket:7").assignments] == ["lead-2", "lead-1"]
 
 
-def test_a_request_is_refused_when_it_names_no_agent_or_another_ones(world):
+def test_a_request_is_refused_when_it_names_no_agent_or_another_owners(world):
     assert kind_of(lambda: tell(world, "", "x")) == (Kind.INVALID, "NAME")
     assert kind_of(lambda: tell(world, "personne", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: tell(world, "Deux Mots", "x", LEAD)) == (Kind.INVALID, "NAME")
     tell(world, "lead-7", "x", LEAD)
     other = Birth(role="lead", owner="ticket:8")
     assert kind_of(lambda: tell(world, "lead-7", "x", other)) == (Kind.REFUSED, "EXISTS")  # the name is another owner's agent
-    assert kind_of(lambda: tell(world, "lead-7", "x", Birth(role="scout", owner="ticket:7"))) == (Kind.REFUSED, "EXISTS")
+    assert tell(world, "lead-7", "y", Birth(role="scout", owner="ticket:7")).name == "lead-7"  # its own: told, in the role it was born with
+    assert world.assignments.get("lead-7").assignment.role == "lead"
     assert kind_of(lambda: world.assignments.get("assignment:9")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: world.assignments.get("assignment:x")) == (Kind.NOT_FOUND, "UNKNOWN")
 
@@ -319,6 +337,15 @@ def test_what_an_owner_has_through_its_agents_and_the_current_session_of_the_one
     assert world.assignments.owned("ticket:9").assignments == []
 
 
+def test_more_owners_than_a_query_may_chain_are_read_at_once(world):
+    tell(world, "lead-7", "x", LEAD)
+    tell(world, "lead-8", "y", Birth(role="lead", owner="ticket:8"))
+    owners = [f"ticket:{n}" for n in range(1001)]  # SQLite refuses a chain of more than 1000 ORs
+    owned = world.assignments.owned_by(owners)
+    assert len(owned) == 1001 and [a.name for a in owned["ticket:7"].assignments] == ["lead-7"]
+    assert [s.name for s in owned["ticket:8"].sessions] == ["lead-8"] and owned["ticket:9"].assignments == []
+
+
 def test_the_list_is_narrowed_and_paged(world):
     for n in range(3):
         tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
@@ -392,3 +419,265 @@ def test_the_former_roles_folder_is_refused_saying_where_an_agent_is_written(wor
         tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT")
     assert e.value.why == "roles/lead.toml ne se lit plus : l'agent s'écrit agents/lead.toml"
+
+
+# ---- one agent read: its identity, its assignments, its versions (ADR 0042, D2, D10)
+
+
+def test_an_agent_is_read_with_its_identity_its_assignments_and_its_versions_newest_first(world):
+    declare(world, "lead", 'model = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    first = tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    world.agent.finish(first.run, cost=0.25)
+    world.sessions.sweep()
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))  # born of the same file: the same version
+    declare(world, "lead", 'model = "opus"\nskills = ["tdd", "pr"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')  # a new one
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
+    d = world.assignments.agent("lead")
+    assert (d.agent.id, d.agent.declared_by, d.agent.model, d.agent.skills, d.agent.name, d.agent.face) == (
+        "lead",
+        ["instance"],
+        "opus",
+        ["tdd", "pr"],
+        "Ravel",
+        "imagery/ravel.png",
+    )
+    assert (d.agent.assignments, d.agent.cost_usd) == (3, 0.25)
+    assert [(a.name, a.owner, a.owner_name, a.current.name, a.cost_usd, a.archived, a.version) for a in d.assignments] == [
+        ("lead-9", "ticket:9", "ticket:9", "lead-9", 0.0, False, 2),
+        ("lead-8", "ticket:8", "ticket:8", "lead-8", 0.0, False, 1),
+        ("lead-7", "ticket:7", "ticket:7", "lead-7", 0.25, False, 1),
+    ]
+    assert [(v.number, v.assignments, v.cost_usd, v.declared) for v in d.versions] == [(2, 1, 0.0, True), (1, 2, 0.25, False)]
+    assert d.versions[1].since == d.assignments[2].born_at and d.versions[0].since == d.assignments[0].born_at
+    assert d.versions[0].fingerprint != d.versions[1].fingerprint and len(d.versions[0].fingerprint) == 12
+
+
+def test_a_version_is_not_made_by_its_persona_its_face_its_model_its_effort_nor_the_way_its_file_is_written(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\nmodel = "sonnet"\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    declare(
+        world,
+        "lead",
+        '# Ravel, en somme\nmodel = "opus"\neffort = "max"\ninstructions = """\nTu mènes.\n"""\n'
+        '[persona]\nface = "imagery/ravel-2.png"\nname = "Maurice"\npersonality = "Précis."\n',
+    )
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9", over=Agent("lead", effort="low", model="haiku")))  # by the brick above
+    d = world.assignments.agent("lead")
+    assert [a.version for a in d.assignments] == [1, 1, 1]
+    assert [(v.number, v.assignments, v.declared) for v in d.versions] == [(1, 3, True)]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        'instructions = "Tu mènes, puis tu relis."\n',
+        'instructions = "Tu mènes."\nskills = ["tdd"]\n',
+        'instructions = "Tu mènes."\nallowed_tools = ["Read"]\n',
+        'instructions = "Tu mènes."\ndisallowed_tools = ["WebFetch"]\n',
+        'instructions = "Tu mènes."\nallowed_tools = []\n',  # none of the tools is not all of them (unwritten)
+    ],
+)
+def test_a_change_of_its_instructions_or_its_permissions_makes_a_version(world, changed):
+    declare(world, "lead", 'instructions = "Tu mènes."\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    declare(world, "lead", changed)
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1]
+
+
+@pytest.mark.parametrize("over", [Agent("lead", instructions="Tu mènes ce ticket."), Agent("lead", skills=("pr",))])
+def test_the_brick_above_completing_its_instructions_or_its_permissions_makes_a_version(world, over):
+    declare(world, "lead", 'instructions = "Tu mènes."\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8", over=over))
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
+    d = world.assignments.agent("lead")
+    assert [a.version for a in d.assignments] == [1, 2, 1]
+    assert [(v.number, v.declared) for v in d.versions] == [(2, False), (1, True)]
+
+
+def test_the_order_of_a_list_of_permissions_makes_no_version(world):
+    declare(world, "lead", 'skills = ["tdd", "pr"]\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    declare(world, "lead", 'skills = ["pr", "tdd"]\n')
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    assert [a.version for a in world.assignments.agent("lead").assignments] == [1, 1]
+
+
+def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\nmodel = "opus"\n[persona]\nname = "Ravel"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7", over=Agent("lead", skills=("pr",))))
+    kept = json.loads(world.ledger.db.execute("SELECT agent FROM assignments WHERE name = 'lead-7'").fetchone()[0])
+    assert kept == {
+        "id": "lead",
+        "instructions": "Tu mènes.",
+        "skills": ["pr"],
+        "allowed_tools": None,
+        "disallowed_tools": None,
+        "model": "opus",
+        "effort": None,
+        "function": None,
+        "department": None,
+        "reports_to": None,
+        "persona": {"name": "Ravel", "face": None, "personality": None},
+    }
+
+
+def unkept(world, name):
+    """As an assignment born before its agent was kept (agent.SCHEMA_V4): its words for Claude Code alone."""
+    world.ledger.db.execute("UPDATE assignments SET agent = '' WHERE name = ?", (name,))
+
+
+def test_an_assignment_born_before_its_agent_was_kept_is_read_from_its_words_for_claude_code(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\nskills = ["tdd"]\nallowed_tools = ["Read"]\nmodel = "opus"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    unkept(world, "lead-7")
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    declare(world, "lead", 'instructions = "Tu mènes."\nskills = ["tdd"]\nallowed_tools = ["Read", "Bash"]\n')
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
+    unkept(world, "lead-9")
+    assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1, 1]
+
+
+def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_version_of_its_own(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\n[persona]\nname = "Ravel"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    unkept(world, "lead-7")  # its instructions are read as it received them, after who it presents itself as
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1]
+
+
+def test_an_agent_of_more_assignments_than_a_query_may_name_is_read_whole(world):
+    for n in range(1001):  # an orchestrator's, one per owner: more owners than one expression of SQLite may name (1000)
+        world.assignments.birth(f"lead-{n}", Birth(role="lead", owner=f"ticket:{n}"))
+    tell(world, "lead-1000", "x")
+    d = world.assignments.agent("lead")
+    assert (len(d.assignments), d.assignments[0].current.name, d.assignments[1].current) == (1001, "lead-1000", None)
+
+
+def test_an_agent_adopted_before_any_declaration_and_one_born_bare_are_one_version(world):
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))  # declared nowhere: Claude Code's own
+    world.ledger.db.execute("UPDATE assignments SET args = '', agent = '' WHERE name = 'lead-7'")  # as adopted, before ADR 0032
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    assert [(v.number, v.assignments) for v in world.assignments.agent("lead").versions] == [(1, 2)]
+
+
+def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
+    held = agent_brick.AgentPost(scope="ticket:7", scope_name="Le ticket 7", post="Chef", function="chief", weight=2, share=67)
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, core=(Agent("lead"), Agent("scout")), posts=lambda id: [held] if id == "lead" else []
+    )
+    assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
+
+
+def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed_declared_by_nobody(world):
+    declare(world, "scout", 'model = "opus"\n')
+    tell(world, "scout-7", "x", Birth(role="scout", owner="ticket:7"))
+    (world.folder.parent / "agents" / "scout.toml").unlink()
+    d = world.assignments.agent("scout")
+    assert (d.agent.declared_by, d.agent.model, d.agent.assignments) == ([], "", 1) and [a.name for a in d.assignments] == ["scout-7"]
+    assert [(v.number, v.declared) for v in d.versions] == [(1, False)]  # nobody declares it now
+    assert [(r.id, r.declared_by, r.assignments) for r in world.assignments.agents().agents] == [("scout", [], 1)]
+
+
+def test_an_agent_nobody_declares_and_no_assignment_plays_is_not_found_and_a_malformed_id_is_invalid(world):
+    assert kind_of(lambda: world.assignments.agent("personne")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.assignments.agent("Pas un id")) == (Kind.INVALID, "AGENT")
+    declare(world, "lead", 'modele = "opus"\n')
+    d = world.assignments.agent("lead")  # declared by a file that does not read: read, with why
+    assert (d.agent.declared_by, d.assignments, d.versions) == ([], [], []) and "clé inconnue" in d.agent.error
+
+
+def test_the_core_declaration_completed_by_the_instances_is_the_one_read(world):
+    core = Agent("lead", instructions="Tu mènes.", model="haiku")
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(core,))
+    declare(world, "lead", 'model = "sonnet"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7", default=core))
+    d = world.assignments.agent("lead")
+    assert (d.agent.declared_by, d.agent.model, d.agent.instructions) == (["core", "instance"], "sonnet", "Tu mènes.")
+    assert [(v.number, v.declared) for v in d.versions] == [(1, True)]
+
+
+# ---- its face: an image of the instance's repository (ADR 0032, D8)
+
+
+def test_the_face_is_the_image_its_persona_names_in_the_instances_repository(world):
+    repository = world.folder.parent
+    declare(world, "lead", '[persona]\nface = "imagery/ravel.png"\n')
+    assert kind_of(lambda: world.assignments.face("lead")) == (Kind.NOT_FOUND, "NO_FACE")  # named, but no such file
+    (repository / "imagery").mkdir()
+    (repository / "imagery" / "ravel.png").write_bytes(b"\x89PNG")
+    assert world.assignments.face("lead").read_bytes() == b"\x89PNG"
+    declare(world, "scribe", 'effort = "low"\n')
+    assert kind_of(lambda: world.assignments.face("scribe")) == (Kind.NOT_FOUND, "NO_FACE")  # it has no face
+    assert kind_of(lambda: world.assignments.face("personne")) == (Kind.NOT_FOUND, "NO_FACE")
+    assert kind_of(lambda: world.assignments.face("Pas un id")) == (Kind.INVALID, "AGENT")
+
+
+def test_a_face_that_leaves_the_repository_or_is_no_image_is_refused(world, tmp_path):
+    repository = world.folder.parent
+    outside = tmp_path.parent / f"{tmp_path.name}-outside.png"
+    outside.write_bytes(b"\x89PNG")
+    (repository / "imagery").mkdir(parents=True)
+    (repository / "imagery" / "out.png").symlink_to(outside)  # a path the grammar lets through, a file outside the repository
+    declare(world, "lead", '[persona]\nface = "imagery/out.png"\n')
+    assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
+    (repository / "notes.txt").write_text("secret")
+    declare(world, "lead", '[persona]\nface = "notes.txt"\n')
+    assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
+
+
+# ---- its place in the organisation: its department and its line (ADR 0042, D1, D7)
+
+
+def test_an_agent_is_read_with_its_department_its_chief_by_its_name_and_those_who_report_to_it(world):
+    declare(world, "ravel", 'department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
+    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n[persona]\nname = "Erik Satie"\n')
+    declare(world, "faure", 'reports_to = "ravel"\n')
+    faure, ravel, satie = world.assignments.agents().agents
+    assert (ravel.department, ravel.reports_to, ravel.reports_to_name, ravel.line_error) == ("Tech", "", "", "")
+    assert [(r.id, r.name) for r in ravel.reports] == [("faure", "faure"), ("satie", "Erik Satie")]  # by its persona's name, else its id
+    assert (satie.department, satie.reports_to, satie.reports_to_name, satie.reports) == ("Tech", "ravel", "Maurice Ravel", [])
+    assert (faure.department, faure.reports_to) == ("", "ravel")
+    d = world.assignments.agent("ravel")  # an agent's page reads every file for those who report to it
+    assert [r.id for r in d.agent.reports] == ["faure", "satie"]
+    assert world.assignments.agent("satie").agent.reports_to_name == "Maurice Ravel"
+
+
+def test_a_chief_nobody_is_or_a_line_that_loops_is_read_and_said_and_the_agent_heads_its_line(world):
+    declare(world, "satie", 'reports_to = "ravel"\n')
+    declare(world, "faure", 'reports_to = "poulenc"\n')
+    declare(world, "poulenc", 'reports_to = "faure"\n')
+    faure, poulenc, satie = world.assignments.agents().agents
+    assert (satie.reports_to, satie.line_error) == ("", 'reports_to = "ravel" : aucun agent de ce nom ; il est lu en tête de sa ligne')
+    assert (faure.reports_to, faure.reports, faure.line_error) == (
+        "",
+        [],
+        'reports_to = "poulenc" : sa ligne revient à lui ; il est lu en tête de sa ligne',
+    )
+    assert poulenc.line_error.startswith('reports_to = "faure" : sa ligne revient à lui')
+
+
+def test_a_chief_whose_file_does_not_read_is_still_one_and_an_agent_known_by_its_assignments_alone_too(world):
+    declare(world, "ravel", 'modele = "x"\n')
+    declare(world, "satie", 'reports_to = "ravel"\n')
+    declare(world, "faure", 'reports_to = "scout"\n')
+    tell(world, "scout-7", "x", Birth(role="scout", owner="ticket:7"))
+    faure, ravel, satie, scout = world.assignments.agents().agents
+    assert (satie.reports_to, satie.line_error, [r.id for r in ravel.reports]) == ("ravel", "", ["satie"])
+    assert (faure.reports_to, [r.id for r in scout.reports]) == ("scout", ["faure"])
+
+
+def test_the_listing_draws_the_line_as_a_tree_and_by_department_each_agent_with_its_depth(world):
+    declare(world, "ravel", 'department = "Tech"\n')
+    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n')
+    declare(world, "faure", 'department = "Produit"\nreports_to = "ravel"\n')
+    declare(world, "lili", "")
+    listing = world.assignments.agents()
+    assert [(p.id, p.depth) for p in listing.tree] == [("lili", 0), ("ravel", 0), ("faure", 1), ("satie", 1)]
+    assert [(g.department, [(p.id, p.depth) for p in g.agents]) for g in listing.departments] == [
+        ("Produit", [("faure", 0)]),
+        ("Tech", [("ravel", 0), ("satie", 1)]),
+        ("", [("lili", 0)]),
+    ]
