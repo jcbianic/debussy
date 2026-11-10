@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { BoardCards, BoardLine, BoardState, BoardView } from "./boards.ts";
-import { boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
+import type { BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
+import { boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
 
-const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false });
+const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: "" });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { role: "board-master" }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {},
+  types: [], issues: [], master: { role: "board-master" }, activity: { first: "awaits", late: 0 }, routines: [], repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {},
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -97,28 +97,33 @@ test("a board's look is its icon, Lucide's, on a tile of its colour in its entry
 });
 
 test("an issue says, besides its title, whether it is closed, its labels, whom it is assigned to and its milestone", () => {
-  const issue = { ref: "a/b#1", number: 1, title: "t", url: "", body: "", state: "open", assignees: [] as string[], milestone: "", labels: [] as string[], updated_at: "" };
+  const issue = { ref: "a/b#1", number: 1, title: "t", url: "", body: "", state: "open", assignees: [] as string[], milestone: "", labels: [] as string[], updated_at: "", projects: [] };
   assert.equal(boardIssueFacts(issue), "");
   assert.equal(boardIssueFacts({ ...issue, state: "closed", labels: ["ui", "bug"], assignees: ["octocat", "jc"], milestone: "v5" }), "fermée · ui, bug · @octocat @jc · milestone v5");
 });
 
 test("the arming form names its group, the board's first by default, its issue chosen among those read, and is sent with its board", () => {
-  const groups = ["backlog", "v5"].map((id) => ({ id, label: id, state: "open", assignee: "", milestone: "", criteria: "ouvertes" }));
+  const groups = ["backlog", "v5"].map((id) => ({ id, label: id, state: "open", assignee: "", milestone: "", status: "Todo", criteria: "ouvertes" }));
   assert.equal(boardArmingGroup(groups, emptyBoardArming())?.id, "backlog");
-  assert.equal(boardArmingGroup(groups, { group: "v5", issue: 0 })?.id, "v5");
+  assert.equal(boardArmingGroup(groups, { group: "v5", issue: 0, query: "", status: null })?.id, "v5");
   assert.equal(boardArmingGroup([], emptyBoardArming()), undefined);
-  assert.deepEqual(toBoardArmRequest("p", { group: "v5", issue: 12 }), { board: "p", group: "v5", issue: 12 });
-  const issue = { ref: "a/b#12", number: 12, title: "t", url: "", body: "", state: "open", assignees: [], milestone: "", labels: [], updated_at: "" };
-  const armable = { board: "p", repository: "a/b", group: groups[0]!, issues: [{ issue, card: null }] };
-  assert.equal(boardChosenIssue(armable, { group: "", issue: 12 }), issue);
-  assert.equal(boardChosenIssue(armable, { group: "", issue: 7 }), null);
-  assert.equal(boardChosenIssue(null, { group: "", issue: 12 }), null);
+  assert.deepEqual(toBoardArmRequest("p", { group: "v5", issue: 12, query: "tab", status: "" }), { board: "p", group: "v5", issue: 12 });
+  const issue = { ref: "a/b#12", number: 12, title: "t", url: "", body: "", state: "open", assignees: [], milestone: "", labels: [], updated_at: "", projects: [{ project: "Roadmap", status: "Todo" }] };
+  const armable = { board: "p", repository: "a/b", group: groups[0]!, statuses: ["Todo"], issues: [{ issue, card: null }] };
+  assert.equal(boardChosenIssue(armable, { group: "", issue: 12, query: "", status: null }), issue);
+  assert.equal(boardChosenIssue(armable, { group: "", issue: 7, query: "", status: null }), null);
+  assert.equal(boardArmingStatus(groups, emptyBoardArming()), "Todo");   // the group's own, while none is chosen
+  assert.equal(boardArmingStatus(groups, { group: "", issue: 0, query: "", status: "" }), "");   // all, chosen
+  assert.equal(boardIssueStatus(issue), "Todo");
+  assert.deepEqual(boardArmableIssues(armable, { group: "", issue: 0, query: "#12", status: "Todo" }, "Todo"), armable.issues);
+  assert.deepEqual(boardArmableIssues(armable, emptyBoardArming(), "Done"), []);
+  assert.equal(boardChosenIssue(null, { group: "", issue: 12, query: "", status: null }), null);
 });
 
 test("an issue group's form starts on open issues assigned to @me, is filled from a group, and says its state in words", () => {
-  assert.deepEqual(emptyBoardGroup(), { id: "", label: "", state: "open", assignee: "@me", milestone: "" });
-  const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", criteria: "ouvertes ou fermées · milestone « v5 »" };
-  assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5" });
+  assert.deepEqual(emptyBoardGroup(), { id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "" });
+  const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", criteria: "ouvertes ou fermées · milestone « v5 »" };
+  assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo" });
   assert.deepEqual(["open", "closed", "all", "odd"].map(boardIssueStateText), ["ouvertes", "fermées", "ouvertes ou fermées", "odd"]);
 });
 
@@ -189,4 +194,43 @@ test("a card may be put on any board whose definition reads; the button opens on
   assert.equal(cardFabBoard(boardsOpenToCards(boards), "b"), "a");   // the board shown cannot take it
   assert.equal(cardFabBoard(boardsOpenToCards(boards), undefined), "a");
   assert.equal(cardFabBoard([], "a"), "");
+});
+
+const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutine["routine"]> = {}): BoardRoutine => ({
+  routine: { id: "hygiene", label: "Hygiène", every: 30, title: "Hygiène", type: "", brief: "", quota: "", places: 0, ...declared },
+  on: true, card: 0, last_at: "", next_at: "", held: "", why: "", ...more,
+});
+const AT = Date.parse("2026-11-10T10:00:00Z");
+
+test("an interval is said in the largest unit that divides it", () => {
+  assert.deepEqual([1, 30, 60, 120, 90, 1440, 10080].map(boardEveryText), ["1 min", "30 min", "1 h", "2 h", "90 min", "1 j", "7 j"]);
+});
+
+test("the time until an instant is said to the minute, and an instant gone is the next pass", () => {
+  const until = (s: string) => boardUntilText(s, AT);
+  assert.equal(until("2026-11-10T10:12:00Z"), "dans 12 min");
+  assert.equal(until("2026-11-10T10:00:20Z"), "dans moins d'une minute");
+  assert.equal(until("2026-11-10T12:05:00Z"), "dans 2 h 05");
+  assert.equal(until("2026-11-10T09:00:00Z"), "à la prochaine passe");
+  assert.equal(until(""), "à la prochaine passe");
+});
+
+test("a routine says when its next card is due, or what holds it back, in the brick's words", () => {
+  assert.equal(boardRoutineNext(routine({ held: "waiting", next_at: "2026-11-10T10:12:00Z" }), AT), "prochaine dans 12 min");
+  assert.equal(boardRoutineNext(routine({ held: "quota", why: "le quota dépasse « ok »" }), AT), "le quota dépasse « ok »");
+  assert.equal(boardRoutineNext(routine(), AT), "prête : s'ouvre à la prochaine passe");
+});
+
+test("what a routine asks is read from its declaration, empty when it asks nothing", () => {
+  assert.equal(boardRoutineAsks(routine().routine), "");
+  assert.equal(boardRoutineAsks(routine({}, { quota: "ok", places: 1 }).routine), "quota « ok » au pire · 1 place libre");
+  assert.equal(boardRoutineAsks(routine({}, { places: 2 }).routine), "2 places libres");
+});
+
+test("the search among a board's cards is read from the URL and written there only when it says something", () => {
+  assert.equal(boardSearch({}), "");
+  assert.equal(boardSearch({ q: "garde" }), "garde");
+  assert.equal(boardSearch({ q: ["a", "b"] }), "a");
+  assert.deepEqual(boardSearchQuery("garde"), { q: "garde" });
+  assert.deepEqual(boardSearchQuery("  "), {});
 });

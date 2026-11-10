@@ -31,6 +31,7 @@ defineEmits<{ save: []; reset: [] }>();
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
                               end = "success" ou "failure"   (un état de fin : une carte y a fini, et comment)
                               fold = true   (ses cartes s'affichent repliées sur une ligne par défaut)
+                              master = "…"   (le rôle de son stage master, prévenu de chaque carte qui y entre)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label, states = ["…"]   (les types de carte et leur chemin ; sans type : aucune carte)
                               from = { état = ["…"] }   (remplace celui du board, pour ses cartes)
@@ -42,6 +43,8 @@ defineEmits<{ save: []; reset: [] }>();
                               il complète, champ à champ, celui de l'instance, roles/chef.toml, et celui du core)
 [roles.chef.persona]          name, face, personality   (qui ses agents disent être ; face : une image du dépôt de l'instance)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
+[[routines]]                  id, label, every = "30m" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)
+[routines.when]               quota = "ok" ou "warn" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)
 [[lanes.states]]              id, label, start, from, end   (le cycle de ses lanes, lu comme celui des cartes, sans fold ; sans : aucune lane)
                               when = { cards = ["…"] } ou { lanes = "…" }   (ceux d'une lane seule : toutes ses cartes à l'un de ces états ;
                               toutes les lanes qui y atterrissent à l'un de ces états)

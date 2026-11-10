@@ -832,6 +832,21 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
   await page.click("button:has-text('Poser')");
+  // Searching among the board's cards: its title or its number; the text is in the URL; nothing found is said; emptied, all are back.
+  const search = page.locator("[data-test=board-search]");
+  await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
+  await search.fill("tableau");
+  await page.waitForURL(/\/boards\/self\?q=tableau$/);
+  await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-test=board-card]").count(), 1);
+  await search.fill("#2");
+  await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 1);
+  await search.fill("zzz");
+  await page.locator("[data-test=board-no-match]").waitFor();
+  await search.fill("");
+  await page.waitForURL(/\/boards\/self$/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 2);
   await page.locator("[data-test=board-card] a", { hasText: "Une carte de trop" }).click();
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
@@ -1484,6 +1499,13 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
   await issue("Le tableau des issues").waitFor();   // read on GitHub when the dialog opens
   assert.equal(await page.locator("[data-test=board-arm-criteria]").innerText(), "À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 » — acme/demo");
   assert.equal(await page.locator("[data-test=board-arm-submit]").count(), 0);   // nothing chosen yet
+  assert.deepEqual(await page.locator("[data-test=board-arm-issue-status]").allInnerTexts(), ["In progress", "Todo"]);   // each issue's status on its project
+  await page.fill("[data-test=board-arm-search]", "autre");
+  assert.equal(await page.locator("[data-test=board-arm-issue]").count(), 1);   // searched
+  await page.fill("[data-test=board-arm-search]", "");
+  await page.selectOption("[data-test=board-arm-status]", "In progress");
+  assert.equal(await page.locator("[data-test=board-arm-issue]").count(), 1);   // filtered on a status, in the dialog
+  await page.selectOption("[data-test=board-arm-status]", "");
   await issue("Le tableau des issues").click();
   assert.match(await page.locator("[data-test=board-arm-preview]").innerText(), /#12\s+Le tableau des issues\s+ui · @octocat · milestone v5/);
   assert.equal(await page.locator("[data-test=board-arm-body]").innerText(), "Une page qui liste les issues.");
@@ -1783,6 +1805,41 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
   assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
   await page.goto(`${BASE}/observability/agents`);
   assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^\d+$/);
+});
+
+// With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.
+const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`) });
+
+test("a board's routine opens its card by itself; the rail says where it is, runs it now, and switches it off", async () => {
+  await page.goto(`${BASE}/boards/self`);
+  await page.locator("[data-test=board-new-card]").waitFor();
+  assert.equal(await page.locator("[data-test=board-routines]").count(), 0);   // the board declares none: no section
+  await shot("avant-sans-routine");
+  // A board of the instance that declares one: the engine's pass registers the file, then opens the card of a routine that never ran.
+  writeFileSync(join(instance, "boards", "hygiene.toml"),
+    '[board]\nname = "Hygiène"\nicon = "wrench"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "tache"\nlabel = "Tâche"\n'
+    + '[[routines]]\nid = "architecture"\nlabel = "Hygiène d\'architecture"\nevery = "30m"\ntitle = "Hygiène d\'architecture"\nbrief = "Passer en revue l\'architecture."\n');
+  let held;
+  for (let i = 0; i < 100 && !held; i++) {
+    const got = await gateway("/boards/hygiene/routines");
+    if (got.ok) held = (await got.json()).routines?.find((r) => r.card);
+    if (!held) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.ok(held, "the pass did not open the card of the routine");
+  await page.goto(`${BASE}/boards/hygiene`);
+  const routine = page.locator("[data-test=board-routine-architecture]");
+  await page.locator("#page-rail").getByRole("button", { name: "Routines" }).first().waitFor();   // its section, in the rail, open or folded
+  if (!(await routine.isVisible())) await page.locator("#page-rail").getByRole("button", { name: "Routines" }).first().click();
+  await routine.waitFor();
+  assert.match(await routine.innerText(), /toutes les 30 min/);
+  assert.match(await routine.locator("[data-test=board-routine-last]").innerText(), /Dernière carte : n° \d+/);
+  assert.match(await routine.locator("[data-test=board-routine-held]").innerText(), /Carte en cours|En attente/);   // its card is still at work: no second one
+  await shot("apres-routine-en-cours");
+  await routine.locator("[data-test=board-routine-switch]").click();
+  await routine.locator("[data-test=board-routine-held]", { hasText: "Coupée" }).waitFor();
+  await shot("apres-routine-coupee");
+  await routine.locator("[data-test=board-routine-switch]", { hasText: "Réactiver" }).click();
+  await routine.locator("[data-test=board-routine-held]", { hasText: "Coupée" }).waitFor({ state: "detached" });
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

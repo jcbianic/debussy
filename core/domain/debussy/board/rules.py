@@ -8,7 +8,7 @@ stays outside the pure rules' import contract."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 
 from debussy.agent import Role, parse_role
@@ -23,6 +23,7 @@ from debussy.board.views import (
     MoveView,
     Orchestration,
     RetypeView,
+    RoutineView,
     StateView,
     WaitingView,
 )
@@ -205,16 +206,26 @@ class CycleRules:
         brief = self._briefed(self._board, self._x, t)
         return Orchestration(role=role, default=core_role(role), over=declared(self._x, role), brief=brief)
 
+    def stage(self, state: str) -> Orchestration | None:
+        """What the stage master of `state` is given (its role, its brief), or None when the state names none or is not the board's
+        (ADR 0040). Where it works is no rule: the board's `workdir`."""
+        s = next((s for s in self._cycle.states if s.id == state), None)
+        if s is None or not s.master:
+            return None
+        brief = d.stage(self._board, self._x, state)
+        return Orchestration(role=s.master, default=core_role(s.master), over=declared(self._x, s.master), brief=brief)
+
 
 @dataclass(frozen=True)
 class Rules:
     """A board's rules, its active definition read once (`Boards.rules`): `cards` judges a card on its facts, and weighs its activity
     by the board's `[activity]` (`cards.doing`); `lanes` judges a lane on its facts by the cycle of its lanes (no state when the board
-    declares none); `columns` groups its cards' states for the console."""
+    declares none); `columns` groups its cards' states for the console, `routines` are the cards it opens by itself (ADR 0041)."""
 
     columns: list[ColumnView]
     cards: CycleRules
     lanes: CycleRules
+    routines: list[RoutineView] = field(default_factory=list)
 
     @classmethod
     def of(cls, board: str, x: d.Definition) -> Rules:
@@ -222,6 +233,7 @@ class Rules:
             columns=[ColumnView.of(c) for c in x.columns],
             cards=CycleRules(board, x, x.cards),
             lanes=CycleRules(board, x, x.lanes, d.lane_orchestration),
+            routines=[RoutineView.of(y) for y in x.routines],
         )
 
     @classmethod

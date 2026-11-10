@@ -81,6 +81,20 @@ board, l'id du groupe, son libellé, ses filtres).
   quand `gh` est déjà là pour les sessions.
 - **Une brique ou une extension « GitHub »** : un seul utilisateur, le board, pour une lecture ; elle viendra avec un deuxième.
 - **L'issue seulement dans le brief** : retrouver la carte d'une issue reviendrait à chercher dans du texte libre, comme la v4.
-- **Le statut d'un projet GitHub** comme critère (la v4) : il demande GraphQL et le scope `read:project` ; le statut ouvert / fermé
-  de l'issue suffit au premier usage. Les étiquettes (`labels`) suivront le même chemin si un board en a besoin.
+- **Le statut d'un projet GitHub** comme critère de lecture (la v4) : il demande GraphQL et le scope `read:project` ; le statut ouvert /
+  fermé de l'issue suffit au premier usage. *Amendé (carte 34) : voir « Amendement : recherche et statut dans la modale ».* Les étiquettes (`labels`) suivront le même chemin si un board en a besoin.
 - **Fermer ou commenter l'issue depuis Debussy** : rien n'est écrit sur GitHub ; l'orchestrateur le fait s'il le faut, avec `gh`.
+
+## Amendement : recherche et statut dans la modale (carte 34, 2026-11-10)
+
+À la demande du Directeur, la modale gagne une recherche et le **statut de l'issue sur son projet GitHub** (la colonne : Todo, In
+progress…). `gh issue list --json projectItems` le donne (le projet et le statut de chaque place de l'issue), sans GraphQL écrit à la
+main ni jeton gardé ; `IssueView.projects` le porte, `IssueListing.statuses` dit les statuts présents (chacun une fois).
+
+- **Le statut n'est pas un filtre de la lecture** : `gh` ne filtre toujours que l'état, l'assigné et le milestone ; armer relit le
+  groupe et accepte donc une issue quel que soit son statut. Le statut filtre la **liste de la modale**, que le Directeur change sur
+  place (« Tous les statuts » ou l'un de ceux lus) ; la recherche (numéro, titre, texte, étiquettes) y porte sur ce qui a été lu, sans
+  nouvel appel.
+- **Un groupe peut nommer un statut** (`board_issue_groups.status`, `debussy board group --status`, la configuration du board) : c'est
+  celui sur lequel la modale s'ouvre, tant que le Directeur n'en a pas choisi un autre. Vide : tous.
+

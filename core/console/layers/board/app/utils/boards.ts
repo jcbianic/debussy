@@ -139,20 +139,21 @@ export type BoardCardType = Schemas["CardTypeView"];
 /** An issue group of the board: its criteria, and those criteria in words (`criteria`), computed by the brick. */
 export type BoardIssueGroup = Schemas["IssueGroupView"];
 /** An issue group as its form sets it (PUT /boards/{id}/groups): open issues assigned to @me by default. */
-export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string }
-export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "" });
+export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string; status: string }
+export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "" });
 /** The states a group may filter on, in words. */
 export const BOARD_ISSUE_STATES = [{ value: "open", label: "ouvertes" }, { value: "closed", label: "fermées" }, { value: "all", label: "ouvertes ou fermées" }];
 export const boardIssueStateText = (state: string): string => BOARD_ISSUE_STATES.find((s) => s.value === state)?.label ?? state;
 /** A group's form filled from the group, to change its label or filters. */
-export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone });
+export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status });
 /** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
 export type BoardArmable = Schemas["ArmableIssues"];
 export type BoardIssue = Schemas["IssueView"];
-/** The form of a card armed from an issue: the group ("" the board's first) and the issue chosen (0: none yet). One issue at a time; the
- * card takes the board's first type. */
-export interface BoardArming { group: string; issue: number }
-export const emptyBoardArming = (): BoardArming => ({ group: "", issue: 0 });
+/** The form of a card armed from an issue: the group ("" the board's first), the issue chosen (0: none yet), what the list is searched
+ * for, and the status it is filtered on (null: not chosen, the group's own; "": any). One issue at a time; the card takes the board's
+ * first type. */
+export interface BoardArming { group: string; issue: number; query: string; status: string | null }
+export const emptyBoardArming = (): BoardArming => ({ group: "", issue: 0, query: "", status: null });
 /** What the gateway receives (POST /cards/arm). */
 export const toBoardArmRequest = (board: string, f: BoardArming): Schemas["Arm"] => ({ board, group: f.group, issue: f.issue });
 /** The issue the form chose, among those read (null: none chosen, or not read). */
@@ -161,6 +162,20 @@ export const boardChosenIssue = (armable: BoardArmable | null, f: BoardArming): 
 /** The form's group: the one it names, or the board's first. */
 export const boardArmingGroup = (groups: readonly BoardIssueGroup[], f: BoardArming): BoardIssueGroup | undefined =>
   groups.find((g) => g.id === f.group) ?? groups[0];
+/** The status the list is filtered on: the one chosen in the dialog, or else the group's own ("": any). */
+export const boardArmingStatus = (groups: readonly BoardIssueGroup[], f: BoardArming): string => f.status ?? boardArmingGroup(groups, f)?.status ?? "";
+/** The statuses an issue has on its projects, in a line (empty: it is on none). */
+export const boardIssueStatus = (i: BoardIssue): string => [...new Set(i.projects.map((p) => p.status).filter(Boolean))].join(", ");
+/** The issues the list shows: those with the status chosen on one of their projects, and whose number, title, text or labels hold the
+ * words searched (all of them, whatever their case). */
+export function boardArmableIssues(armable: BoardArmable, f: BoardArming, status: string) {
+  const words = f.query.toLowerCase().replace(/#/g, "").split(/\s+/).filter(Boolean);
+  return armable.issues.filter(({ issue: i }) => {
+    if (status && !i.projects.some((p) => p.status === status)) return false;
+    const text = [String(i.number), i.title, i.body, ...i.labels].join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
 /** What an issue says besides its title, in a line: its labels, whom it is assigned to, its milestone, and whether it is closed. */
 export function boardIssueFacts(i: BoardIssue): string {
   return [i.state === "closed" ? "fermée" : "", i.labels.join(", "), i.assignees.map((a) => `@${a}`).join(" "), i.milestone && `milestone ${i.milestone}`]
@@ -189,6 +204,47 @@ export const boardDraft = (definition: string, f: BoardFile): string => (f.statu
 /** The draft once the text to edit is read again (`before`: the text read until then, null at the first read): a draft left as it was
  * read follows the new text, a draft being edited is kept. */
 export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);
+
+/** A routine of the board and where it is (GET /boards/{id}/routines): what it declares, its last card, when it is due, what holds it back. */
+export type BoardRoutine = Schemas["RoutineState"];
+
+/** An interval, as a person says it: « 30 min », « 2 h », « 1 j » (the largest unit that divides it). */
+export function boardEveryText(minutes: number): string {
+  if (minutes % 1440 === 0) return `${minutes / 1440} j`;
+  return minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`;
+}
+
+/** The time until an instant of the ledger, as the page says it: « dans moins d'une minute », « dans 12 min », « dans 2 h 05 ». */
+export function boardUntilText(at: string, now: number): string {
+  const s = Math.ceil((Date.parse(at) - now) / 1000);
+  if (Number.isNaN(s) || s <= 0) return "à la prochaine passe";
+  if (s < 60) return "dans moins d'une minute";
+  const m = Math.ceil(s / 60);
+  return m < 60 ? `dans ${m} min` : `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+
+/** What holds a routine back, in a word for its pill (the brick says why, in `why`). */
+export const BOARD_ROUTINE_HELD: Record<string, string> = {
+  off: "Coupée",
+  paused: "En pause",
+  running: "Carte en cours",
+  waiting: "En attente",
+  quota: "Retenue par le quota",
+  places: "Retenue : pas de place",
+};
+
+/** When a routine opens its next card, or why not now: « prochaine dans 12 min », what holds it, or « prête : à la prochaine passe ». */
+export function boardRoutineNext(r: BoardRoutine, now: number): string {
+  if (r.held === "waiting") return `prochaine ${boardUntilText(r.next_at, now)}`;
+  return r.held ? r.why : "prête : s'ouvre à la prochaine passe";
+}
+
+/** What a routine asks besides its interval, as a person reads it: « quota ok au pire · 2 places libres »; empty when nothing. */
+export function boardRoutineAsks(r: BoardRoutine["routine"]): string {
+  const quota = r.quota ? `quota « ${r.quota} » au pire` : "";
+  const places = r.places ? `${r.places} ${r.places === 1 ? "place libre" : "places libres"}` : "";
+  return [quota, places].filter(Boolean).join(" · ");
+}
 
 /** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. */
 export function boardCapacityText(t: BoardTurns): string {
@@ -231,6 +287,15 @@ export function boardTab(query: RouteQuery): BoardTab {
 
 /** What goes into the URL: nothing for its cards, so that a board has a plain address. */
 export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "journal" ? { view: "journal" } : {});
+
+/** The text searched among the board's cards, as the URL asks for it (`?q=`); none when it is absent. */
+export function boardSearch(query: RouteQuery): string {
+  const v = Array.isArray(query.q) ? query.q[0] : query.q;
+  return v ?? "";
+}
+
+/** What goes into the URL for a search: nothing when it is empty. */
+export const boardSearchQuery = (text: string): Record<string, string> => (text.trim() ? { q: text } : {});
 
 /** What a click on the master's pill does, in words, for its tooltip. */
 export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>

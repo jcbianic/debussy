@@ -165,7 +165,7 @@ def _serve(s: stack.Site, st: stack.Stack, director: Credentials, *, dev: bool, 
         raise typer.Exit(1) from None
     stack.mark_up(s)
     cycle = Cycle(s.runtime)
-    cycle.settle(debussy_version())  # what was taken is done once everything is up again; how it went is kept, for the console
+    went = cycle.settle(debussy_version())  # what was taken is done once everything is up again; how it went is kept, for the console
     typer.echo(f"debussy is up: gateway {s.gateway_url}" + (f", console {s.console_url}" if console else "") + "  (Ctrl-C to stop)")
     if director.login():
         if console:
@@ -174,6 +174,8 @@ def _serve(s: stack.Site, st: stack.Stack, director: Credentials, *, dev: bool, 
         typer.echo(f"the console asks the Director's key for a day: {s.console_url}/login#{key}")
     else:
         typer.echo(f"the gateway asks the Director's key: {s.runtime / 'director.key'}")
+    if went == "update":
+        _verify()
     try:
         while True:
             died = st.wait(until=lambda: cycle.phase().state == "asked")
@@ -192,6 +194,16 @@ def _serve(s: stack.Site, st: stack.Stack, director: Credentials, *, dev: bool, 
         raise typer.Exit(1)
     typer.echo("stopped")
     return ""
+
+
+def _verify() -> None:
+    """After an update that went through: the instance's master is asked to check that the boards came up. It never stops Debussy."""
+    try:
+        told = wiring.debussy().instance.verify()
+    except DomainError as e:
+        typer.echo(f"VERIFY: {e}", err=True)
+        return
+    typer.echo(f"the update is checked by session {told.session}: the boards, their cards")
 
 
 def _as_ctrl_c(signum: int, frame: FrameType | None) -> None:

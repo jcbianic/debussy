@@ -108,6 +108,18 @@ options = [
   { id = "fix", label = "Corriger", note = true },
 ]
 
+# Une question de l'orchestrateur au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
+
 [roles.card-orchestrator]
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
@@ -131,6 +143,10 @@ Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionné
      board la refuse tant qu'aucune PR n'est déclarée.
 6. Atterrissage. La PR est sur la carte, avec son état : le Directeur l'ouvre d'un clic et la fusionne à la main. Quand elle est
    fusionnée, passe la carte en `delivered`.
+
+Quand tu ne peux pas avancer sans le Directeur (un conflit de fond, un choix qui lui revient, un incident hors de ta carte), écris
+la question à son journal : `debussy card write --id <carte> --kind question "…"`, puis arrête-toi. Elle seule fait « attendre le
+Directeur » : un `progress` qui dit « j'attends » ne le prévient pas. Sa réponse (genre `answer`) te réveille.
 """
 
 [roles.board-master]

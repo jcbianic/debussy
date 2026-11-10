@@ -28,13 +28,15 @@ another brick, an extension):
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
+    cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
+    cards.run_routine("self", "hygiene", caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
     cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
 
     wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V8                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V10                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
 folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables),
@@ -42,11 +44,13 @@ service.py (`Cards`; its artifacts' files are kept by `kernel.media`), views.py 
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from debussy.agent import Agents
 from debussy.board import Boards
 from debussy.card.model import ENTRY_KINDS, commands_on_board
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10
 from debussy.card.views import (
     Answer,
     Answered,
@@ -69,6 +73,8 @@ from debussy.card.views import (
     JournalPage,
     NewCard,
     Released,
+    Routines,
+    RoutineState,
     StateLineView,
     Timeline,
     TimelineRow,
@@ -82,10 +88,20 @@ from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents, boards: Boards) -> Cards:
+def wire(
+    ledger: Ledger,
+    settings: Settings,
+    sessions: Sessions,
+    agents: Agents,
+    boards: Boards,
+    *,
+    quota: Callable[[str], bool] = lambda worst: True,
+) -> Cards:
     """The brick on the ledger, its orchestrator an agent of the Agent brick, its boards' rules read through the Board brick, the
-    names of the sessions it shows through the Session brick, its artifacts kept in the runtime. It reads no variable of its own yet."""
-    return Cards(ledger, sessions, agents, boards, media=settings.runtime / "media" / "cards")
+    names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `quota`: whether the account's quota is
+    at worst a level, what a board's routines ask (the composition root hands `Accounts.within`: Card names no Account). Debussy's pause
+    is the settings'. It reads no variable of its own yet."""
+    return Cards(ledger, sessions, agents, boards, media=settings.runtime / "media" / "cards", paused=settings.paused, quota=quota)
 
 
 __all__ = [
@@ -98,6 +114,8 @@ __all__ = [
     "SCHEMA_V6",
     "SCHEMA_V7",
     "SCHEMA_V8",
+    "SCHEMA_V9",
+    "SCHEMA_V10",
     "Answer",
     "Answered",
     "Arm",
@@ -120,6 +138,8 @@ __all__ = [
     "JournalPage",
     "NewCard",
     "Released",
+    "RoutineState",
+    "Routines",
     "StateLineView",
     "TimeSplit",
     "Timeline",

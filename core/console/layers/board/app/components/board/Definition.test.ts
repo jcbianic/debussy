@@ -51,7 +51,7 @@ async function hint() {
 
 test("the reference is read: its tables, their keys, the forms of a condition", () => {
   assert.ok(grammar.size >= 9, [...grammar.keys()].join(" "));
-  assert.deepEqual([...grammar.get("[[states]]")!], ["id", "label", "from", "when", "end", "fold"]);
+  assert.deepEqual([...grammar.get("[[states]]")!], ["id", "label", "from", "when", "end", "fold", "master"]);
   assert.deepEqual(conditions, ["artifact", "decision"]);
 });
 

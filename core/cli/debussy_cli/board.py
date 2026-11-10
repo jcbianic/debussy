@@ -31,9 +31,17 @@
         how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
         work and those that wait their turn; with --state S, how many may be at that state, and --pause holds it (no card is placed
         at it that was not there) until --resume; this machine's, kept by the ledger, never in the board's file
+    debussy board routines --id ID [--json]
+        the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
+        next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
+    debussy board routine run --id ID --routine R [--json]
+        the routine's card opened now, whatever holds it back, written as who runs it (the Director outside a session)
+    debussy board routine on|off --id ID --routine R [--json]
+        the routine switched on again, or off, on this machine: off, the pass opens none of its cards; kept by the ledger, never in the
+        board's file
     debussy board clone --id ID [--json]
         the board's clone made where it belongs, if no git clone is there: `git clone` of its repository (exit 3 when git fails)
-    debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--json]
+    debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S] [--json]
         one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of its repository by their
         filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
     debussy board ungroup --id ID --group G [--json]
@@ -68,13 +76,13 @@ from debussy.board import (
     SetPause,
     StateView,
 )
-from debussy.card import StateLineView, TurnsView
+from debussy.card import Routines, RoutineState, StateLineView, TurnsView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
-    help="Boards: ask for one, check a definition, read, list, edit, tell its master, note its journal, its clone, its issue groups, its capacity.",
+    help="Boards: ask for one, check a definition, read, list, edit, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
     no_args_is_help=True,
 )
 
@@ -113,6 +121,7 @@ def board_text(b: BoardView) -> str:
         lines.append(f"activity: {b.activity.first} first{late}")
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
+    lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
     return "\n".join(lines)
@@ -348,6 +357,62 @@ def turns_text(id: str, t: TurnsView) -> str:
     return f"capacity {id}: {limit}; at work: {', '.join(map(str, t.active)) or 'none'};{line or ' none in line'}"
 
 
+def every_text(minutes: int) -> str:
+    for unit, size in (("d", 24 * 60), ("h", 60)):
+        if minutes % size == 0:
+            return f"{minutes // size}{unit}"
+    return f"{minutes}m"
+
+
+def routine_text(x: RoutineState) -> str:
+    r = x.routine
+    asks = ", ".join([*([f"quota {r.quota}"] if r.quota else []), *([f"{r.places} place(s)"] if r.places else [])])
+    line = f"{r.id} « {r.label} »: every {every_text(r.every)}, {'on' if x.on else 'off'}" + (f", asks {asks}" if asks else "")
+    line += f"; last card {x.card} at {x.last_at}, next {x.next_at}" if x.card else "; never opened a card"
+    return line + (f"; held: {x.held} ({x.why})" if x.held else "; nothing holds it")
+
+
+def routines_text(x: Routines) -> str:
+    return "\n".join([routine_text(r) for r in x.routines] or [f"{x.board}: no routine"])
+
+
+routine_app = typer.Typer(help="A board's routines: the cards it opens by itself. Run one now, switch one off or on.", no_args_is_help=True)
+app.add_typer(routine_app, name="routine")
+Routine = Annotated[str, typer.Option("--routine", help="The routine, by id (a word of the board's file).")]
+
+
+@app.command()
+@guarded
+def routines(id: Id = "", as_json: Json = False) -> None:
+    """Say a board's routines, each where it is: its last card, when it is due, what holds it back."""
+    output(wiring.debussy().cards.routines(_needed(id)), as_json, routines_text)
+
+
+@routine_app.command("run")
+@guarded
+def routine_run(id: Id = "", routine: Routine = "", as_json: Json = False) -> None:
+    """Open a routine's card now, whatever holds it back (its interval, the quota, the places, the pause)."""
+    debussy = wiring.debussy()
+    card = debussy.cards.run_routine(_needed(id), _routine(routine), caller_of(debussy))
+    output(card, as_json, lambda c: f"opened card {c.id} « {c.title} » of the routine {c.routine}")
+
+
+@routine_app.command("on")
+@guarded
+def routine_on(id: Id = "", routine: Routine = "", as_json: Json = False) -> None:
+    """Switch a routine on again, on this machine."""
+    debussy = wiring.debussy()
+    output(debussy.cards.switch(_needed(id), _routine(routine), True, caller_of(debussy)), as_json, routine_text)
+
+
+@routine_app.command("off")
+@guarded
+def routine_off(id: Id = "", routine: Routine = "", as_json: Json = False) -> None:
+    """Switch a routine off, on this machine: the pass opens none of its cards until it is switched on."""
+    debussy = wiring.debussy()
+    output(debussy.cards.switch(_needed(id), _routine(routine), False, caller_of(debussy)), as_json, routine_text)
+
+
 @app.command("clone")
 @guarded
 def clone_(id: Id = "", as_json: Json = False) -> None:
@@ -368,10 +433,15 @@ def group(
     state: Annotated[str, typer.Option(help="The issues' state: open, closed or all.")] = "open",
     assignee: Annotated[str, typer.Option(help='Whom they are assigned to: a GitHub login, @me, or "" for anyone.')] = "@me",
     milestone: Annotated[str, typer.Option(help="Their milestone's title (default: any).")] = "",
+    status: Annotated[
+        str, typer.Option(help="The status their GitHub Project gives them, shown first in the arming dialog (default: none).")
+    ] = "",
     as_json: Json = False,
 ) -> None:
     """Set one of a board's issue groups (a new one, or its filters): a card may be armed from its issues."""
-    req = GroupIssues.model_validate({"id": group, "label": label, "state": state, "assignee": assignee, "milestone": milestone})
+    req = GroupIssues.model_validate(
+        {"id": group, "label": label, "state": state, "assignee": assignee, "milestone": milestone, "status": status}
+    )
     debussy = wiring.debussy()
     output(debussy.boards.group(_needed(id), req, caller_of(debussy)), as_json, groups_text)
 
@@ -398,3 +468,9 @@ def _needed(id: str) -> str:
     if not id:
         raise invalid("ID", "give --id")
     return id
+
+
+def _routine(routine: str) -> str:
+    if not routine:
+        raise invalid("ROUTINE", "give --routine")
+    return routine
