@@ -17,6 +17,16 @@ export type BoardCards = Schemas["CardsOnBoard"];
 /** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number. */
 export type BoardTurns = Schemas["TurnsView"];
 
+/** A board's capacity for one of its states held against the cards at it: the capacity (0: no limit), the cards that have a place and those in line. */
+export type BoardStateLine = Schemas["StateLineView"];
+
+/** A state's capacity as its page says it: the places taken over the places it has, and what is in line; without a limit, only who is at it. */
+export function boardStateLineText(l: BoardStateLine | undefined): string {
+  if (!l?.capacity) return "aucune limite";
+  const waiting = l.queue.length ? ` · ${l.queue.length} en file` : "";
+  return `${l.placed.length} / ${l.capacity} places${waiting}`;
+}
+
 /** A line of a board's journal: when, who signed it, what kind, its text (the brick says which states a definition gained and lost). */
 export type BoardLine = Schemas["BoardLineView"];
 /** A board's master: its current session (`BoardDetail.master`; none until a first message makes it born). */
