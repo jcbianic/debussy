@@ -249,6 +249,10 @@ export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jp
 /** An option may be chosen once the note it asks for is written. */
 export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
 
+/** The option drawn as the main button: the green one while no note is written, the first one that asks for a note once it is (a note is feedback, a way back). */
+export const cardPrimary = (options: readonly CardOption[], note: string): string | undefined =>
+  (note.trim() ? options.find((o) => o.note) : undefined)?.id ?? options.find((o) => o.green)?.id;
+
 /** The states of a card's links, by the line of the journal each is deposited at. */
 export const cardLinkStates = (links: readonly CardLinkState[]): Record<number, CardLinkState> => Object.fromEntries(links.map((l) => [l.id, l]));
 

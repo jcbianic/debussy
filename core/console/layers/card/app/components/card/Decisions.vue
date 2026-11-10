@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The decisions a card awaits, as its board names them, held at the foot of its page: each says on which deposits it is taken (a
 // click opens their tab, `open`), since when it awaits, and offers its options (a green one opens the way, the others go back to its
-// orchestrator with their note). An option that asks for a note is chosen once it is written. The card computes what it awaits;
+// orchestrator with their note). An option that asks for a note is chosen once it is written, and then is the main button, the green one stepping back. The card computes what it awaits;
 // this draws it and says what was chosen.
 import type { CardAwaited, CardChoice } from "../../utils/cards";
 
@@ -31,7 +31,7 @@ function choose(decision: string, option: string) {
         <UTextarea v-model="notes[x.id]" class="field-wide" :rows="1" placeholder="Une note, pour l'orchestrateur" :data-test="`card-note-${x.id}`" />
         <div class="card-options">
           <UButton
-            v-for="o in x.options" :key="o.id" size="sm" :color="o.green ? 'primary' : 'neutral'" :variant="o.green ? 'solid' : 'outline'"
+            v-for="o in x.options" :key="o.id" size="sm" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"
             :label="o.label" :loading="busy" :disabled="!cardCanChoose(o, notes[x.id] ?? '')" :data-test="`card-option-${x.id}-${o.id}`"
             @click="choose(x.id, o.id)"
           />
