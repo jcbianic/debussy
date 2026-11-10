@@ -2092,6 +2092,39 @@ test("a lane is moved from its rail to a state its board offers, a refused one g
   assert.deepEqual(await page.locator("[data-test=lane-new-destination] option").allInnerTexts(), ["le tronc"]);
 });
 
+test("cards join a lane from its page, in one gesture, and show in the columns of its board; one leaves from the rail", async () => {
+  writeFileSync(join(instance, "boards", "equipe.toml"),   // a board of its own, its cards without an orchestrator: the Director reads why nobody was told
+    '[board]\nname = "Équipe"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n'
+    + '[[lanes.states]]\nid = "scope"\nlabel = "Scope"\n[[lanes.types]]\nid = "release"\nlabel = "Release"\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/equipe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  assert.equal((await gateway("/lanes", { method: "POST", headers: json, body: JSON.stringify({ board: "equipe", id: "3.0.0", title: "La 3.0.0" }) })).status, 201);
+  const numbers = [];
+  for (const title of ["Le tableau", "Les filtres"]) {
+    const r = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ board: "equipe", title }) });
+    assert.equal(r.status, 201);
+    numbers.push((await r.json()).id);
+  }
+  await page.goto(`${BASE}/boards/equipe/lanes/3.0.0`);
+  await page.locator("[data-test=lane-cards-empty]").waitFor();
+  await page.locator("[data-test=lane-roster-empty]").waitFor();
+  await page.click("[data-test=lane-add]");
+  await page.locator("[data-test=lane-add-card]").first().waitFor();
+  assert.equal(await page.locator("[data-test=lane-add-card]").count(), 2);
+  assert.equal(await page.locator("button[type=submit]").isDisabled(), true);   // nothing chosen
+  for (const box of await page.locator("[data-test=lane-add-card] input").all()) await box.check();
+  await page.click("button[type=submit]");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 2);   // in the columns of its board
+  assert.equal(await page.locator("[data-test=lane-roster-card]").count(), 2);
+  await page.locator("[data-test=lane-not-told]").waitFor();   // the board gives its cards no orchestrator: said, and joined all the same
+  assert.match(await page.locator("[data-test=lane-not-told]").innerText(), /orchestrateur/);
+  await page.locator("[data-test=lane-line]", { hasText: `a fait entrer la carte ${numbers[0]}` }).waitFor();
+  await shot("lane-avec-cartes");
+  await page.locator("[data-test=lane-roster-card]", { hasText: "Les filtres" }).locator("[data-test=lane-leave]").click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=lane-roster-card]").length === 1);
+  await page.locator("[data-test=lane-line]", { hasText: `a fait sortir la carte ${numbers[1]}` }).waitFor();
+  assert.equal(await page.locator("[data-test=board-card]").count(), 1);
+});
+
 test("a board that declares no lane type opens no lane, and the form says why", async () => {
   await page.goto(`${BASE}/boards/self/lanes`);
   await page.locator("[data-test=lanes-none]").waitFor();
