@@ -5,8 +5,9 @@ GET  /assignments?owner=&role=&archived=&all=&limit=&offset=    the assignments 
 GET  /assignments/{key}                                          an assignment (its name or `assignment:<id>`): its current session, all its sessions
 GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its
                                                             assignments and what they cost: a read of files, which the console reads once
-GET  /agents/{id}                                           one agent: its identity, its assignments each with its version, its versions:
-                                                            a read of its file, which the console reads once
+GET  /agents/{id}                                           one agent: its identity, its assignments each with its version, its versions,
+                                                            the comparison of each post it holds: a read of its file, which the console
+                                                            reads once
 GET  /agents/{id}/face                                      the image its persona names, in the instance's repository; 404 when it names
                                                             none or there is none, 422 when it names no image or a file outside
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, duration, shortId, shortPath, shortTime, tokens, usd } from "./format.ts";
+import { ago, duration, lasting, shortId, shortPath, shortTime, tokens, usd } from "./format.ts";
 
 test("usd prints two decimals", () => assert.equal(usd(0.034), "$0.03"));
 
@@ -45,4 +45,8 @@ test("shortPath keeps the last two segments of a long path", () => {
   assert.equal(shortPath("/srv/demo"), "/srv/demo");
   assert.equal(shortPath(""), "");
   assert.equal(shortPath(null), "");
+});
+
+test("a time spent is said short", () => {
+  assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map(lasting), ["—", "1 min", "51 min", "4 h 09", "1 j 14 h", "1 j"]);
 });
