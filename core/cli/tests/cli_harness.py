@@ -6,10 +6,13 @@ The CLI's tests check its translation (the words and options reach the right bri
 the Director, the view is printed as text and as `--json`, each kind of refusal has its exit code), not what a brick does: that is the
 bricks' own tests (`domain/tests/`)."""
 
+import functools
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import pytest
+import typer.main
+import typer.testing
 from typer.testing import CliRunner, Result
 
 from debussy.kernel import settings as kernel_settings
@@ -19,6 +22,16 @@ from debussy_cli import app as debussy
 from debussy_cli import stack, wiring
 
 run = CliRunner()
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _the_cli_built_once():
+    """typer turns the app into its click command at each `CliRunner.invoke`: 40 ms for Debussy's commands, most of a CLI test's
+    time. Built once for the suite: no test changes the commands, and what a test patches (`wiring`, `stack`) is read as one runs."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(typer.testing, "_get_command", functools.cache(typer.main.get_command))
+        yield
+
 
 if TYPE_CHECKING:
     from conftest import World
