@@ -358,7 +358,8 @@ class _Reader:
         self.unique([a.id for a in artifacts], f"{at}.artifacts")
         own = {a.id for a in artifacts}
         decisions = tuple(
-            self.decision(y, f"{at}.decisions[{i}]", own, {a.id for a in artifacts if a.optional}) for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
+            self.decision(y, f"{at}.decisions[{i}]", own, {a.id for a in artifacts if a.optional})
+            for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
         )
         self.unique([y.id for y in decisions], f"{at}.decisions")
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
@@ -487,7 +488,9 @@ class _Reader:
             return AllLanes(self.named(c["lanes"], f"{at}.lanes", self.state_ids, "un état de lane ([[lanes.states]])"))
         if "artifact" in c:
             what = f"un type d'artefact d'un type de {self.noun} ([[{self.types_at}.artifacts]])"
-            return Deposited(self.not_optional(self.ref(c["artifact"], f"{at}.artifact", self.artifact_ids, what), f"{at}.artifact", self.optional_ids))
+            return Deposited(
+                self.not_optional(self.ref(c["artifact"], f"{at}.artifact", self.artifact_ids, what), f"{at}.artifact", self.optional_ids)
+            )
         what = f"une décision d'un type de {self.noun} ([[{self.types_at}.decisions]])"
         return Decided(self.ref(c["decision"], f"{at}.decision", self.decision_ids, what))
 
