@@ -23,7 +23,7 @@ Its interface is this package, and nothing else may be imported from outside the
 
     wire(ledger, settings, sessions, core=, functions=)   the brick on the ledger, starting its sessions through Session, the instance's
                               agents in its `agents/`, their functions among the words the bricks above give
-    SCHEMA_V1, SCHEMA_V2      its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V4       its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face). Refusals are `kernel.errors.DomainError`s."""
@@ -35,7 +35,7 @@ from collections.abc import Sequence
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
 from debussy.agent.views import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -54,6 +54,7 @@ __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "SCHEMA_V4",
     "Agent",
     "AgentDetail",
     "AgentListing",

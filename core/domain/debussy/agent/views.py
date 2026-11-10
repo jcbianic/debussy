@@ -184,7 +184,7 @@ class AgentAssignment(AssignmentView):
 
 
 class AgentVersion(View):
-    """A version of an agent (ADR 0042, D2): what it was in Claude Code's words when an assignment was born (`model.fingerprint`), with
+    """A version of an agent (ADR 0042, D2): its instructions and its permissions when an assignment was born (`model.fingerprint`), with
     how many assignments were born of it and what they cost, always shown together (D9)."""
 
     number: int  # 1: the first it was born of
