@@ -21,11 +21,11 @@ from __future__ import annotations
 
 from functools import partial
 
-from debussy.host.model import PERIODS, Period, Reading
+from debussy.host.model import PERIODS, Reading
 from debussy.host.probe import read
-from debussy.host.service import Host, Probe
+from debussy.host.service import Host
 from debussy.host.store import SCHEMA_V1
-from debussy.host.views import HostHistory, HostView, MeasureView, PointView, Sampled
+from debussy.host.views import HostHistory, HostView, Sampled
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 
@@ -41,10 +41,6 @@ __all__ = [
     "Host",
     "HostHistory",
     "HostView",
-    "MeasureView",
-    "Period",
-    "PointView",
-    "Probe",
     "Reading",
     "Sampled",
     "wire",

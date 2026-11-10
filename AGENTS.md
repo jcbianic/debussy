@@ -62,6 +62,10 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   a file, a process, the network) is under a purity contract (`[tool.importlinter]`), so that it stays so; the others are its
   adapters, declared in `ADAPTERS` (core/tests/test_architecture.py). A view is pure: what it shows is read by the service, which
   hands it over. `test_every_file_of_a_brick_is_an_adapter_or_pure` holds it, and `lint-imports` the contracts.
+- **An interface is what its callers use.** Every name a brick or module exports (`__all__`) and every public verb of its service
+  has a user in production code outside it; a view nested in another needs no export of its own. What only the tests use is listed in
+  `FOR_TESTS` and `VERBS_FOR_TESTS` (core/tests/test_architecture.py), with why: lists that only shrink.
+  `test_every_name_and_verb_of_an_interface_has_a_user_outside` holds it.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
   where it lives, through its interface. Write the test first when you can (`/tdd`). A console presenter's test sits beside it
   (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out. `pytest --cov` fails under 95 % of lines and branches.
