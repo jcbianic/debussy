@@ -57,3 +57,46 @@ test("a state is paused or resumed by its name and the lines of the board read a
   assert.match(result.capacitating.failure.value, /état inconnu/);
   await unmount();
 });
+
+const routine = { routine: { id: "hygiene", label: "Hygiène", every: 30, title: "T", type: "", brief: "", quota: "", places: 0 }, on: true, card: 0, last_at: "", next_at: "", held: "", why: "" };
+const routined = async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1", routines: [routine.routine] }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", cards(1));
+  gateway.on("GET /api/boards/b1/routines", { board: "b1", routines: [routine] });
+  return mountComposable(() => useBoard(ref("b1")));
+};
+
+test("a board that declares routines reads them apart from its cards, and one that declares none reads none", async () => {
+  const { result, unmount } = await routined();
+  assert.deepEqual(result.routines.value.map((r) => r.routine.id), ["hygiene"]);
+  await unmount();
+  gateway.on("GET /api/boards/b2", { board: { id: "b2", routines: [] }, definition: "" });
+  gateway.on("GET /api/cards/board/b2", { ...cards(0), board: "b2" });
+  const none = await mountComposable(() => useBoard(ref("b2")));
+  assert.deepEqual(none.result.routines.value, []);
+  assert.equal(gateway.to("GET /api/boards/b2/routines").length, 0);  // nothing to read, so no quota read for it
+  await none.unmount();
+});
+
+test("a routine run now opens its card and the board and its routines are read again", async () => {
+  const { result, unmount } = await routined();
+  gateway.on("POST /api/boards/b1/routines/hygiene/run", { id: 7, routine: "hygiene" });
+  gateway.on("GET /api/boards/b1/routines", { board: "b1", routines: [{ ...routine, card: 7, held: "running" }] });
+  await result.runRoutine("hygiene");
+  assert.equal(gateway.to("POST /api/boards/b1/routines/hygiene/run").length, 1);
+  assert.equal(result.routines.value[0]?.card, 7);
+  await unmount();
+});
+
+test("a routine is switched off with its answer, and a refusal is said", async () => {
+  const { result, unmount } = await routined();
+  gateway.on("PUT /api/boards/b1/routines/hygiene", { ...routine, on: false, held: "off" });
+  gateway.on("GET /api/boards/b1/routines", { board: "b1", routines: [{ ...routine, on: false, held: "off" }] });
+  await result.switchRoutine("hygiene", false);
+  assert.deepEqual(gateway.to("PUT /api/boards/b1/routines/hygiene")[0]?.body, { on: false });
+  assert.equal(result.routines.value[0]?.on, false);
+  gateway.on("PUT /api/boards/b1/routines/hygiene", () => { throw gateway.failure(404, "pas de routine" ); });
+  await result.switchRoutine("hygiene", true);
+  assert.match(result.routining.failure.value, /pas de routine/);
+  await unmount();
+});

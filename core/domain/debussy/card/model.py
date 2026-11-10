@@ -22,9 +22,11 @@ import re
 import tomllib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Any, Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import STAMP
 from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.text import TITLE_MAX
 
@@ -54,6 +56,7 @@ class CardEntry:
     )
     state_at: str = ""
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
+    routine: str = ""  # the routine of its board it was opened by (ADR 0038), fixed at creation; empty: none
 
 
 @dataclass(frozen=True)
@@ -385,6 +388,11 @@ def checked_progress(text: str) -> str:
     return text
 
 
+def due_at(last: str, every: int) -> str:
+    """When a routine that last opened a card at `last` (one of the ledger's stamps) is due again, `every` minutes later."""
+    return (datetime.strptime(last, STAMP) + timedelta(minutes=every)).strftime(STAMP)
+
+
 @dataclass(frozen=True)
 class Turns:
     """A board's capacity held against its cards: how many may work at once (`capacity`, 0: no limit), the cards whose orchestrator
@@ -408,6 +416,11 @@ class Turns:
     @property
     def queue(self) -> tuple[int, ...]:
         return self.waiting[self.free :]
+
+    @property
+    def spare(self) -> int | None:
+        """The places left once the cards that wait have theirs, what a routine asks (`when.places`); None: the board has no limit."""
+        return max(0, self.capacity - len(self.active) - len(self.waiting)) if self.capacity else None
 
     def rank(self, card: int) -> int:
         """The card's place in the queue, from 1 (the next to start); 0: not in it."""

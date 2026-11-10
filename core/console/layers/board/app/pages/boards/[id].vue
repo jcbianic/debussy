@@ -5,7 +5,7 @@
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
 // to a line; or the board's own journal, what happened to it and what its master notes in it, with a note to write. Its master has its
 // pill in the header, whose click opens a panel with the conversation. In the rail, which folds to give its width back to the columns,
-// its facts, its states and their rules, its master (spoken to from here too), its sessions, and its cards' journal (their lines, all of
+// its facts, its states and their rules, its routines (the cards it opens by itself: when, what holds them), its master (spoken to from here too), its sessions, and its cards' journal (their lines, all of
 // them or those written at one of its states). A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its master to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present.
@@ -18,7 +18,7 @@ const id = computed(() => String(route.params.id));
 const tab = computed(() => boardTab(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: boardTabQuery(t) });
 const b = useBoard(id);
-const { data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
+const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
@@ -77,6 +77,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #rail>
       <BaseFold v-if="!data.board.problem && (turns.capacity || inLine.length)" title="File d'attente" icon="i-lucide-clock" :count="inLine.length">
         <BoardLine :cards="inLine" />
+      </BaseFold>
+      <BaseFold v-if="!data.board.problem && routines.length" title="Routines" icon="i-lucide-repeat" :count="routines.length">
+        <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
       </BaseFold>
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">

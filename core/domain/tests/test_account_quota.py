@@ -302,3 +302,13 @@ def test_a_window_with_no_target_has_an_unknown_pace():
     ):
         out = judged(w)
         assert out.target is None and out.pace == "unknown"
+
+
+def test_the_quota_is_within_a_level_when_its_worst_window_is_no_worse_and_an_unknown_one_is_within_any(world, accounts, clock):
+    assert accounts.within("ok") and accounts.within("warn")  # never read: neutral
+    run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
+    world.agent.rate_limits(run, RateWindowView(kind="seven_day", used=0.8, resets_at="2026-11-12T00:00:00Z", status="allowed"))
+    world.sessions.sweep()
+    clock.at = "2026-11-08T10:10:00Z"
+    assert accounts.quota().level == "warn"
+    assert (accounts.within("ok"), accounts.within("warn")) == (False, True)

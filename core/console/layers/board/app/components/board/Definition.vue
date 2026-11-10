@@ -42,6 +42,10 @@ defineEmits<{ save: []; reset: [] }>();
                               il complète, champ à champ, celui de l'instance, roles/chef.toml, et celui du core)
 [roles.chef.persona]          name, face, personality   (qui ses agents disent être ; face : une image du dépôt de l'instance)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
+[[routines]]                  id, label, every = "30m" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)
+[routines.when]               quota = "ok" ou "warn" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)
+[[lanes.states]]              id, label, start, from, end, when = { cards = ["…"] } ou { lanes = "…" }   (le cycle de ses lanes, lu comme celui des cartes)
+[[lanes.types]]               id, label, branch, wake = ["…"], orchestrator = "…"   (un type de lane, au moins un si le board en ouvre)
 
 Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte ne
 passe que par le chemin de son type ; hors de son chemin, elle peut aller n'importe où sur lui.</pre>

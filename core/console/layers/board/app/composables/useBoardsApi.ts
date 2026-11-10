@@ -2,7 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
+import type { BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -36,6 +36,12 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
     gateway<Schemas["CapacityView"]>(`${at(id)}/capacity`, { method: "PUT", body: state ? { value, state } : { value } }),
   /** A state paused, or resumed: no card is placed at it that was not there when it was paused (ADR 0037); this machine's, kept by the ledger. */
   pause: (id: string, state: string, paused: boolean) => gateway<Schemas["PauseView"]>(`${at(id)}/pause`, { method: "PUT", body: { state, paused } }),
+  /** The board's routines, each where it is: its last card, when it is due, what holds it back. The quota is read for it: apart from the cards. */
+  routines: (id: string) => gateway<Schemas["Routines"]>(`${at(id)}/routines`),
+  /** A routine's card opened now, whatever holds it back. */
+  runRoutine: (id: string, routine: string) => gateway<Schemas["CardView"]>(`${at(id)}/routines/${encodeURIComponent(routine)}/run`, { method: "POST" }),
+  /** A routine switched on or off on this machine: off, the pass opens none of its cards. */
+  switchRoutine: (id: string, routine: string, on: boolean) => gateway<BoardRoutine>(`${at(id)}/routines/${encodeURIComponent(routine)}`, { method: "PUT", body: { on } }),
   /** The board's cards in its columns, each with the states it may go to. */
   cards: (id: string) => gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
   /** A card put on the board: it is born in its first state. */

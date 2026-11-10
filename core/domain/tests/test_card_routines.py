@@ -1,0 +1,270 @@
+"""A board's routines at work (ADR 0038): the pass opens a card when the interval has elapsed and the conditions hold, never two of one
+routine at once, never catching up, nothing while Debussy is paused or the routine switched off; the Director runs one by hand. Through
+the interface, on an in-memory ledger and a clock a test sets (`world.at`)."""
+
+import pytest
+
+from debussy.board import SetCapacity
+from debussy.card import NewCard
+from debussy.card.store import CardStore
+from debussy.kernel.errors import DomainError, Kind, refused
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
+
+HYGIENE = """
+[board]
+name = "Hygiène"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+
+[roles.card-orchestrator]
+instructions = "Fais avancer la carte."
+
+[[states]]
+id = "todo"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[routines]]
+id = "architecture"
+label = "Hygiène d'architecture"
+every = "30m"
+title = "Hygiène d'architecture"
+brief = "Cherche la dette."
+[routines.when]
+quota = "ok"
+places = 1
+"""
+
+
+def at(minute, hour=10):
+    return f"2026-11-10T{hour:02d}:{minute:02d}:00Z"
+
+
+@pytest.fixture
+def hyg(world):
+    world.define("hyg", HYGIENE)
+    world.at = at(0)
+    return world
+
+
+def opened(w):
+    return w.cards.sweep().opened
+
+
+def state(w, id="architecture"):
+    return next(r for r in w.cards.routines("hyg").routines if r.routine.id == id)
+
+
+def finish(w, card):
+    w.cards.set_state(str(card), "done")
+
+
+def test_the_pass_opens_the_card_of_a_routine_that_never_ran_and_the_card_keeps_its_routine(hyg):
+    (id,) = opened(hyg)
+    c = hyg.cards.get(str(id))
+    assert (c.card.title, c.card.brief, c.card.board, c.card.state, c.card.type, c.card.routine) == (
+        "Hygiène d'architecture",
+        "Cherche la dette.",
+        "hyg",
+        "todo",
+        "work",
+        "architecture",
+    )
+    assert c.card.requester == "engine:routine"
+    created = c.journal[0]
+    assert (created.kind, created.actor, created.text) == ("created", "engine:routine", "née de la routine architecture")
+    assert hyg.cards.get(str(hyg.cards.create(NewCard(title="À la main", board="hyg")).id)).card.routine == ""
+
+
+def test_the_card_of_a_routine_is_an_ordinary_card_its_orchestrator_started_on_its_brief(hyg):
+    (id,) = opened(hyg)
+    assert hyg.cards.get(str(id)).activity.word == "running"
+
+
+def test_the_pass_repeated_opens_one_card(hyg):
+    assert len(opened(hyg)) == 1
+    assert opened(hyg) == [] and opened(hyg) == []
+    assert hyg.cards.list().total == 1
+
+
+def test_a_routine_waits_its_interval_and_its_card_to_be_done_and_opens_the_next_then(hyg):
+    (first,) = opened(hyg)
+    hyg.at = at(29)
+    assert opened(hyg) == [] and state(hyg).held == "running"  # in flight, and the interval has not elapsed
+    hyg.at = at(31)
+    assert opened(hyg) == [] and state(hyg).held == "running" and state(hyg).card == first  # elapsed, still in flight
+    finish(hyg, first)
+    (second,) = opened(hyg)
+    assert second == first + 1 and state(hyg).card == second
+
+
+def test_a_card_done_before_the_interval_does_not_open_the_next_until_it_has_elapsed(hyg):
+    (first,) = opened(hyg)
+    finish(hyg, first)
+    hyg.at = at(29)
+    assert opened(hyg) == []
+    s = state(hyg)
+    assert (s.held, s.last_at, s.next_at) == ("waiting", at(0), at(30))
+    assert s.why == f"prochaine à {at(30)}"
+    hyg.at = at(30)
+    assert len(opened(hyg)) == 1
+
+
+def test_a_machine_off_all_night_opens_one_card_at_its_hour_and_the_interval_counts_from_it(hyg):
+    (first,) = opened(hyg)
+    finish(hyg, first)
+    hyg.at = at(0, 18)  # eight hours of silence: sixteen intervals missed
+    (second,) = opened(hyg)
+    assert hyg.cards.list().total == 2
+    finish(hyg, second)
+    hyg.at = at(20, 18)
+    assert opened(hyg) == []
+    hyg.at = at(30, 18)
+    assert len(opened(hyg)) == 1
+
+
+@pytest.mark.parametrize(("level", "opens"), [("neutral", True), ("ok", True), ("warn", False), ("bad", False)])
+def test_a_routine_that_asks_the_quota_waits_for_it(hyg, level, opens):
+    hyg.quota = level
+    s = state(hyg)
+    assert (s.held, s.why) == (("", "") if opens else ("quota", "le quota dépasse « ok »"))
+    assert bool(opened(hyg)) is opens
+    hyg.quota = "ok"
+    assert len(opened(hyg)) == (0 if opens else 1)
+
+
+def test_a_routine_that_asks_places_waits_for_the_boards_capacity(hyg):
+    hyg.boards.set_capacity("hyg", SetCapacity(value=1))
+    (busy,) = [hyg.cards.create(NewCard(title="Une autre carte", board="hyg")).id]
+    assert opened(hyg) == []
+    s = state(hyg)
+    assert (s.held, s.why) == ("places", "il faut 1 place libre, il en reste 0")
+    finish(hyg, busy)
+    assert len(opened(hyg)) == 1
+
+
+def test_the_places_a_routine_asks_count_the_cards_that_wait_in_line_too(hyg):
+    hyg.boards.set_capacity("hyg", SetCapacity(value=1))
+    hyg.cards.create(NewCard(title="Occupe la place", board="hyg"))
+    hyg.cards.create(NewCard(title="Attend", board="hyg"))
+    assert opened(hyg) == [] and state(hyg).held == "places"
+
+
+def test_a_board_without_a_limit_has_always_a_place_to_give(hyg):
+    hyg.cards.create(NewCard(title="Une autre carte", board="hyg"))
+    assert len(opened(hyg)) == 1
+
+
+def test_nothing_opens_while_debussy_is_paused_and_the_routine_is_due_when_it_is_resumed(hyg):
+    hyg.paused = True
+    assert opened(hyg) == [] and state(hyg).held == "paused"
+    hyg.paused = False
+    assert len(opened(hyg)) == 1
+
+
+def test_a_routine_switched_off_opens_nothing_until_it_is_switched_on_again(hyg):
+    s = hyg.cards.switch("hyg", "architecture", False)
+    assert (s.on, s.held, s.why) == (False, "off", "coupée sur cette machine")
+    assert opened(hyg) == [] and state(hyg).on is False
+    assert hyg.cards.switch("hyg", "architecture", False).on is False  # again: nothing changes
+    assert hyg.cards.switch("hyg", "architecture", True).on is True
+    assert len(opened(hyg)) == 1
+
+
+def test_the_switch_is_kept_by_the_ledger_for_each_routine_of_each_board(hyg):
+    hyg.define("autre", HYGIENE)
+    hyg.cards.switch("hyg", "architecture", False)
+    other = next(r for r in hyg.cards.routines("autre").routines if r.routine.id == "architecture")
+    assert other.on is True
+
+
+def test_the_director_runs_a_routine_now_whatever_holds_it_back_and_is_the_author_of_its_card(hyg):
+    (first,) = opened(hyg)
+    hyg.quota = "bad"
+    hyg.paused = True
+    hyg.cards.switch("hyg", "architecture", False)
+    card = hyg.cards.run_routine("hyg", "architecture")
+    assert (card.id, card.routine, card.requester) == (first + 1, "architecture", "director")
+    journal = hyg.cards.get(str(card.id)).journal[0]
+    assert (journal.actor, journal.text) == ("director", "née de la routine architecture")
+    assert state(hyg).card == card.id  # the interval counts from it
+
+
+def test_running_a_routine_that_is_not_declared_is_refused(hyg):
+    with pytest.raises(DomainError) as e:
+        hyg.cards.run_routine("hyg", "nowhere")
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "ROUTINE")
+    with pytest.raises(DomainError) as e:
+        hyg.cards.switch("hyg", "nowhere", False)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "ROUTINE")
+    with pytest.raises(DomainError) as e:
+        hyg.cards.routines("nowhere")
+    assert e.value.kind is Kind.NOT_FOUND
+
+
+def test_a_routines_state_says_what_it_declares_and_when_it_ran_last(hyg):
+    s = state(hyg)
+    assert (s.routine.every, s.routine.quota, s.routine.places, s.on, s.held, s.last_at, s.next_at, s.card) == (
+        30,
+        "ok",
+        1,
+        True,
+        "",
+        "",
+        "",
+        0,
+    )
+    (id,) = opened(hyg)
+    s = state(hyg)
+    assert (s.card, s.last_at, s.next_at, s.held) == (id, at(0), at(30), "running")
+
+
+def test_an_archived_card_is_no_longer_in_flight_but_the_interval_still_counts_from_it(hyg):
+    (first,) = opened(hyg)
+    hyg.cards.archive(str(first))
+    assert opened(hyg) == [] and state(hyg).held == "waiting"
+    hyg.at = at(30)
+    assert len(opened(hyg)) == 1
+
+
+def test_two_routines_of_one_board_that_ask_the_last_place_do_not_both_open(hyg):
+    twice = HYGIENE + '\n[[routines]]\nid = "second"\nevery = "30m"\ntitle = "Une autre"\n[routines.when]\nplaces = 1\n'
+    hyg.define("deux", twice)
+    hyg.boards.set_capacity("deux", SetCapacity(value=1))
+    opened(hyg)
+    assert hyg.cards.list(board="deux").total == 1
+    assert {r.routine.id: r.held for r in hyg.cards.routines("deux").routines} == {"architecture": "running", "second": "places"}
+
+
+def test_a_failing_routine_does_not_stop_the_pass(hyg, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise refused("X", "non")
+
+    monkeypatch.setattr(hyg.cards, "_add", refuse)
+    assert hyg.cards.sweep().opened == []
+
+
+def test_a_board_that_no_longer_reads_opens_nothing_and_the_others_go_on(hyg):
+    hyg.define("autre", HYGIENE)
+    hyg.outdate("hyg", "[[nope")
+    assert len(opened(hyg)) == 1
+    assert hyg.cards.list(board="autre").total == 1
+
+
+def test_the_pass_that_released_the_line_reports_what_it_started_and_what_it_opened(hyg):
+    assert hyg.cards.sweep().model_dump() == {"started": [], "opened": [1]}
+
+
+def test_a_ledger_from_before_routines_keeps_its_cards_and_they_have_none(tmp_path):
+    path = tmp_path / "old.sqlite"
+    old = Ledger(path, MIGRATIONS[:26])
+    with old.lock, old.transaction():
+        old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Avant', 't', 't', 'director')")
+    old.db.close()
+    card = CardStore(open_ledger(path)).card(1)
+    assert card is not None and (card.title, card.routine) == ("Avant", "")

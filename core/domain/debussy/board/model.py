@@ -6,7 +6,8 @@ carries: its types of artifact, its **decisions**, the kinds of line of its jour
 agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
 (an icon and a colour, to tell it apart at a glance), the role of its **master**, the agent it owns that watches over it as a whole, the
 **roles** it declares or completes for its agents (ADR 0032), which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
-and the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
+the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into, and its **routines** (ADR 0038), the cards it opens
+by itself at a regular interval, under conditions. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
 
     [board]
@@ -86,6 +87,17 @@ whose grammar is this module's:
                                         # and its orchestrator failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
+    [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0038)
+    id = "architecture"                 # a word, unique among the routines
+    label = "Hygiène d'architecture"    # optional (default: the id)
+    every = "30m"                       # required: the interval, 1m to 7d (m minutes, h hours, d days)
+    type = "work"                       # optional: the type of the card it opens, one the board declares (default: the first)
+    title = "Hygiène d'architecture"    # required: the card's title, one line
+    brief = "…"                         # optional: the card's text, what the task asks
+    [routines.when]                     # optional: what must hold for it to open one, all of it (default: always)
+    quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
+    places = 1                          # at least this many places left in the board's capacity (1 to 99)
+
     [[lanes.states]]                    # optional: the cycle of its lanes, read like the cards' (id, label, start, from, when, end; no fold)
     id = "scope"                        # a board without it opens no lane; with it, at least one state and one type of lane
     [[lanes.states]]
@@ -130,12 +142,18 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal, Protocol
 
+from debussy.kernel.clock import STAMP
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
 ID_MAX = 40
 ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # a board: its file's name, `board:<id>` as an owner
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")  # a board's repository, owner/name (like the instance's Product)
 LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's assignee: a GitHub login, or the one gh runs as
+EVERY = re.compile(r"(\d{1,4})([mhd])")  # a routine's interval: a number, then m (minutes), h (hours) or d (days)
+EVERY_UNIT = {"m": 1, "h": 60, "d": 24 * 60}  # in minutes
+EVERY_MAX = 7 * 24 * 60  # a routine's interval, in minutes: a week at most (a minute at least)
+ROUTINE_QUOTAS = ("ok", "warn")  # the levels of the account's quota a routine may ask at worst (`bad` would ask for nothing)
+CAPACITY_MAX = 99  # the most a board's capacity may be (`SetCapacity`), so the most places a routine may ask
 ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}  # an issue group's state, in words
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LANE_BRANCH = "lane"  # the prefix of a lane's branch when its type names none: `lane/<id>`
@@ -163,7 +181,6 @@ CORE_KINDS = (
 )  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
-STAMP = "%Y-%m-%dT%H:%M:%SZ"  # the ledger's stamps (`kernel.clock`)
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
@@ -726,6 +743,21 @@ class Cycle:
 
 
 @dataclass(frozen=True)
+class Routine:
+    """A card the board opens by itself (ADR 0038): `every` minutes apart, of `type` (empty: the board's first), with this `title` and
+    `brief`, when the conditions hold: the account's `quota` at worst this level, at least `places` places left (empty, 0: no condition)."""
+
+    id: str
+    label: str
+    every: int
+    title: str
+    type: str = ""
+    brief: str = ""
+    quota: str = ""
+    places: int = 0
+
+
+@dataclass(frozen=True)
 class Definition:
     """A board as its file declares it, checked whole: the cycle of its cards (`cards`: its states, the one a card is born in, its end
     states, its card types, the implicit one when the file gives none), its `columns`, always filled (a column per state when the file
@@ -744,6 +776,7 @@ class Definition:
     roles: tuple[tuple[str, dict[str, Any]], ...] = ()  # the roles it declares for its agents, as their tables say them: read as
     # roles by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
     lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
+    routines: tuple[Routine, ...] = ()
 
     def role(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the role `id`, None when it declares nothing of it."""
@@ -984,7 +1017,7 @@ class _Reader:
                 )
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_A_ROLE.format(key="master") + ", dans [board]")
-        self.keys(data, "", {"board", "states", "columns", "types", "activity", "roles", "lanes"})
+        self.keys(data, "", {"board", "states", "columns", "types", "activity", "roles", "lanes", "routines"})
         head = self.table(data.get("board"), "board")
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
@@ -1004,7 +1037,8 @@ class _Reader:
             if "lanes" in data
             else Cycle(name, (), "", noun="lane")
         )
-        return Definition(name, cards, columns, description, master, repository, icon, color, activity, roles, lanes)
+        routines = self.routines(data.get("routines", []), cards)
+        return Definition(name, cards, columns, description, master, repository, icon, color, activity, roles, lanes, routines)
 
     def cycle(self, name: str, data: dict[str, Any], at: str, *, lane: bool = False) -> Cycle:
         """The cycle of the cards (the file's root, `at` empty) or of the lanes (`[lanes]`, `at` its place): its types, then its states,
@@ -1232,6 +1266,42 @@ class _Reader:
         if "late" in a and (not isinstance(late, int) or isinstance(late, bool) or not 1 <= late <= LATE_MAX):
             raise self.bad("activity.late", f"des minutes, de 1 à {LATE_MAX} (une semaine), pas {late!r}")
         return Activity(first, late)
+
+    def routines(self, value: Any, cards: Cycle) -> tuple[Routine, ...]:
+        raw = self.tables(value, "routines")
+        if raw and not cards.types:
+            raise self.bad(
+                "routines", "un board qui déclare des routines déclare au moins un type de carte ([[types]]) : sans type, aucune ne s'ouvre"
+            )
+        found = tuple(self.routine(x, f"routines[{i}]", {t.id for t in cards.types}) for i, x in enumerate(raw))
+        self.unique([r.id for r in found], "routines")
+        return found
+
+    def routine(self, x: dict[str, Any], at: str, types: set[str]) -> Routine:
+        self.keys(x, at, {"id", "label", "every", "type", "title", "brief", "when"})
+        id = self.word(x.get("id"), f"{at}.id")
+        every = x.get("every")
+        found = EVERY.fullmatch(every) if isinstance(every, str) else None
+        minutes = int(found[1]) * EVERY_UNIT[found[2]] if found else 0
+        if not 1 <= minutes <= EVERY_MAX:
+            raise self.bad(f"{at}.every", f'un intervalle de 1m à 7d ("30m", "2h", "1d"), pas {every!r}')
+        type = self.ref(x["type"], f"{at}.type", types, "un type de carte du board ([[types]])") if "type" in x else ""
+        when = self.table(x.get("when", {}), f"{at}.when")
+        self.keys(when, f"{at}.when", {"quota", "places"})
+        quota = self.among(when["quota"], f"{at}.when.quota", ROUTINE_QUOTAS, "un niveau du quota") if "quota" in when else ""
+        places = when.get("places", 0)
+        if "places" in when and (not isinstance(places, int) or isinstance(places, bool) or not 1 <= places <= CAPACITY_MAX):
+            raise self.bad(f"{at}.when.places", f"un nombre de places, de 1 à {CAPACITY_MAX}, pas {places!r}")
+        return Routine(
+            id,
+            self.label(x.get("label"), id, f"{at}.label"),
+            minutes,
+            self.text(x.get("title"), f"{at}.title", required=True),
+            type,
+            self.text(x.get("brief", ""), f"{at}.brief", one_line=False),
+            quota,
+            places,
+        )
 
     def columns(self, value: Any, states: tuple[State, ...]) -> tuple[Column, ...]:
         if value is None:

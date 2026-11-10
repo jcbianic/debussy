@@ -1,5 +1,6 @@
 """The settings every brick shares, the composition root, and the Session brick wired on its real adapters by `wire`."""
 
+import sqlite3
 import time
 from pathlib import Path
 
@@ -105,3 +106,13 @@ def test_every_brick_lives_in_the_one_ledger():
     ledger = open_ledger(":memory:")
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"sessions", "runs", "events", "messages", "instance_mode"} <= tables
+
+
+def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_root_wires_in(tmp_path):
+    s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    d = build.build(s)
+    text = '[board]\nname = "B"\n[[types]]\nid = "w"\n[[states]]\nid = "todo"\n[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nquota = "ok"\n'
+    with sqlite3.connect(s.ledger) as db:
+        db.execute("INSERT INTO boards VALUES ('b', 'B', ?, 't', 't', 'director', '')", (text,))
+    assert d.cards.sweep().opened == [1]  # the quota is not known: it is within any level
+    assert d.cards.get("1").card.routine == "r"

@@ -81,6 +81,14 @@ SCHEMA_V8 = """
       card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
 """
 
+# The routine of its board a card was opened by (ADR 0038), fixed at creation; and the routines switched off on this machine, since when:
+# a routine with no row is on. What a routine last did is read from its cards, not kept beside them.
+SCHEMA_V9 = """
+    ALTER TABLE cards ADD COLUMN routine TEXT NOT NULL DEFAULT '';
+    CREATE INDEX cards_routine ON cards(board, routine) WHERE routine != '';
+    CREATE TABLE card_routine_off (board TEXT NOT NULL, routine TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, routine));
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -119,8 +127,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -133,6 +141,7 @@ class CardStore:
                 c.requester.ref,
                 c.type,
                 c.issue,
+                c.routine,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
@@ -184,6 +193,22 @@ class CardStore:
             for r in self._db.execute(sql, refs):
                 found.setdefault(r["issue"], r["id"])
         return found
+
+    def last_routines(self, board: str) -> dict[str, CardEntry]:
+        """The newest card each routine of the board opened, archived ones too: a routine's id -> its card."""
+        sql = "SELECT * FROM cards WHERE id IN (SELECT MAX(id) FROM cards WHERE board=? AND routine != '' GROUP BY routine)"
+        return {r["routine"]: _card(r) for r in self._db.execute(sql, (board,))}
+
+    def routines_off(self, board: str) -> set[str]:
+        """The routines of the board switched off on this machine."""
+        return {r[0] for r in self._db.execute("SELECT routine FROM card_routine_off WHERE board=?", (board,))}
+
+    def set_routine_off(self, board: str, routine: str, since: str | None) -> None:
+        """The routine switched off since `since`, or, None, on again. Switching off a routine that is off keeps the first time."""
+        if since is None:
+            self._db.execute("DELETE FROM card_routine_off WHERE board=? AND routine=?", (board, routine))
+        else:
+            self._db.execute("INSERT OR IGNORE INTO card_routine_off (board, routine, since) VALUES (?, ?, ?)", (board, routine, since))
 
     def write(self, e: Entry) -> Entry:
         cur = self._db.execute(
@@ -294,4 +319,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         archived_at=r["archived_at"],
         type=r["type"],
         issue=r["issue"],
+        routine=r["routine"],
     )

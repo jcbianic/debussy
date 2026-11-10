@@ -2,7 +2,7 @@
 // the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its
 // groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and set a card at a time,
 // and its acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail or its panel, note its
-// journal). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
+// journal), its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
 // conversation, through useBoardMaster.
 export function useBoard(id: Ref<string>) {
   const api = useBoardsApi();
@@ -10,6 +10,20 @@ export function useBoard(id: Ref<string>) {
   const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value), { watch: [id] });
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh()]);
+
+  // Its routines read apart from the cards, since the quota is read for them, and only when the board declares some.
+  const declared = () => (detail.data.value?.board.routines.length ?? 0) > 0;
+  const routined = usePolledRead(
+    () => `board-routines-${id.value}`,
+    async () => { await detail.ready; return declared() ? api.routines(id.value) : null; },
+    { watch: [id], ms: 30_000, when: declared },
+  );
+  const routines = computed(() => routined.data.value?.routines ?? []);
+  const routining = useAct();
+  /** A routine's card opened now, whatever holds it back: the board's cards and its routines read again. */
+  const runRoutine = (routine: string) => routining.run(async () => { await api.runRoutine(id.value, routine); await Promise.all([refresh(), routined.refresh()]); });
+  /** A routine switched on or off on this machine: its routines read again. */
+  const switchRoutine = (routine: string, on: boolean) => routining.run(async () => { await api.switchRoutine(id.value, routine, on); await routined.refresh(); });
 
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
@@ -74,9 +88,9 @@ export function useBoard(id: Ref<string>) {
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, cards.ready]).then(() => undefined);
+  const ready = Promise.all([detail.ready, cards.ready, routined.ready]).then(() => undefined);
   return {
-    ready, data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, telling, tell, newType, typing, asking, askType, note, noting, addNote,
   };
 }

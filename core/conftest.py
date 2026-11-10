@@ -189,9 +189,13 @@ class World:
         for verb in ("launch", "send", "observe", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
         self.paused = False
+        self.at = ""  # the instant the clock says, when a test sets one (it counts seconds from 10:00 otherwise)
+        self.quota = "ok"  # the level of the account's quota the cards' routines read (`Accounts.within` in the real composition)
         ids, ticks = itertools.count(1), itertools.count(0)
 
         def clock():
+            if self.at:
+                return self.at
             t = next(ticks)
             return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
 
@@ -229,7 +233,17 @@ class World:
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
-        self.cards = Cards(ledger, self.sessions, self.agents, self.boards, media=self.media, clock=clock)
+        levels = ("neutral", "ok", "warn", "bad")
+        self.cards = Cards(
+            ledger,
+            self.sessions,
+            self.agents,
+            self.boards,
+            media=self.media,
+            clock=clock,
+            paused=lambda: self.paused,
+            quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
+        )
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
