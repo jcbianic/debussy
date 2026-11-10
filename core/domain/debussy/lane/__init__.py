@@ -17,37 +17,46 @@ another brick, an extension):
     lanes.cards("1.8.0")                            # its cards in the columns of its board (`Cards.on_board(board, only=…)`)
     lanes.archive("1.8.0", DIRECTOR, "livrée")      # the Director's act: out of the default lists, its state no longer changes
 
-    wire(ledger, sessions, boards, cards)  the brick on the ledger, above the Card brick (it reads and tells its cards), the Board brick (its board
-                                        says which states a lane may be born in, which it may go to, and which types it has) and the Session brick
-                                        (it shows the names of the sessions it names)
-    SCHEMA_V1, SCHEMA_V2, SCHEMA_V3     its tables, the day a lane is archived, which cards it holds: entries of the one ledger's migrations (`debussy.schema`)"""
+    lanes.tell("1.8.0", "Prépare le scope", caller)  # a message to its orchestrator, which it is born with when it has none: the first starts it
+    lanes.sweep()                                   # Woken: the lanes whose orchestrator was told what its cards and landing lanes did
+
+    wire(ledger, settings, sessions, boards, cards, agents)  the brick on the ledger, above the Card brick (it reads and tells its cards), the
+                                        Board brick (its board says which states a lane may be born in, which it may go to, and which types it
+                                        has), the Agent brick (a lane's orchestrator is an assignment it owns) and the Session brick (it shows
+                                        the names of the sessions it names)
+    SCHEMA_V1…SCHEMA_V4                 its tables, the day a lane is archived, which cards it holds, what its pass settled: entries of the one
+                                        ledger's migrations (`debussy.schema`)"""
 
 from __future__ import annotations
 
+from debussy.agent import Assignments
 from debussy.board import Boards
 from debussy.card import Cards
+from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.lane.service import Lanes
-from debussy.lane.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
-from debussy.lane.views import LaneDetail, LaneListing, LaneRoster, LaneView, NewLane
+from debussy.lane.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
+from debussy.lane.views import LaneDetail, LaneListing, LaneRoster, LaneView, NewLane, Woken
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, sessions: Sessions, boards: Boards, cards: Cards) -> Lanes:
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, boards: Boards, cards: Cards, agents: Assignments) -> Lanes:
     """The brick on the ledger, its boards' rules read through the Board brick, the names of the sessions it shows through the Session
-    brick, its cards read and told through the Card brick. It reads no variable of its own yet."""
-    return Lanes(ledger, sessions, boards, cards)
+    brick, its cards read and told through the Card brick, its orchestrators agents of the Agent brick. Its pass reads PAUSE."""
+    return Lanes(ledger, sessions, boards, cards, agents, paused=settings.paused)
 
 
 __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "SCHEMA_V4",
     "LaneDetail",
     "LaneListing",
     "LaneRoster",
     "LaneView",
     "Lanes",
     "NewLane",
+    "Woken",
     "wire",
 ]

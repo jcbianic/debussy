@@ -60,7 +60,7 @@ class Debussy:
 
         return lambda owner, role: priority.rank(role, *place(owner))
 
-    def sweep(self) -> dict[str, session.Swept | board.Synced | card.Released | Sampled | QuotaSampled]:
+    def sweep(self) -> dict[str, session.Swept | board.Synced | card.Released | lane.Woken | Sampled | QuotaSampled]:
         """The engine's pass over every brick, in order. Idempotent. An agent has none yet."""
         return {
             "sessions": self.sessions.sweep(self.ranking()),
@@ -68,6 +68,7 @@ class Debussy:
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
             "quota": self.account.sample(),
+            "lanes": self.lanes.sweep(),  # the last: it reads the cards the others moved
         }
 
 
@@ -95,7 +96,7 @@ def build(settings: Settings | None = None) -> Debussy:
         assignments=assignments,
         boards=boards,
         cards=cards,
-        lanes=lane.wire(ledger, sessions, boards, cards),
+        lanes=lane.wire(ledger, s, sessions, boards, cards, assignments),
         host=host.wire(ledger, s),
         instance=instance.wire(ledger, s, sessions, assignments),
         account=accounts,
