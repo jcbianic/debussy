@@ -1764,6 +1764,41 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
   assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^\d+$/);
 });
 
+// With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.
+const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`) });
+
+test("a board's routine opens its card by itself; the rail says where it is, runs it now, and switches it off", async () => {
+  await page.goto(`${BASE}/boards/self`);
+  await page.locator("[data-test=board-new-card]").waitFor();
+  assert.equal(await page.locator("[data-test=board-routines]").count(), 0);   // the board declares none: no section
+  await shot("avant-sans-routine");
+  // A board of the instance that declares one: the engine's pass registers the file, then opens the card of a routine that never ran.
+  writeFileSync(join(instance, "boards", "hygiene.toml"),
+    '[board]\nname = "Hygiène"\nicon = "wrench"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "tache"\nlabel = "Tâche"\n'
+    + '[[routines]]\nid = "architecture"\nlabel = "Hygiène d\'architecture"\nevery = "30m"\ntitle = "Hygiène d\'architecture"\nbrief = "Passer en revue l\'architecture."\n');
+  let held;
+  for (let i = 0; i < 100 && !held; i++) {
+    const got = await gateway("/boards/hygiene/routines");
+    if (got.ok) held = (await got.json()).routines?.find((r) => r.card);
+    if (!held) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.ok(held, "the pass did not open the card of the routine");
+  await page.goto(`${BASE}/boards/hygiene`);
+  const routine = page.locator("[data-test=board-routine-architecture]");
+  await page.locator("#page-rail").getByRole("button", { name: "Routines" }).first().waitFor();   // its section, in the rail, open or folded
+  if (!(await routine.isVisible())) await page.locator("#page-rail").getByRole("button", { name: "Routines" }).first().click();
+  await routine.waitFor();
+  assert.match(await routine.innerText(), /toutes les 30 min/);
+  assert.match(await routine.locator("[data-test=board-routine-last]").innerText(), /Dernière carte : n° \d+/);
+  assert.match(await routine.locator("[data-test=board-routine-held]").innerText(), /Carte en cours|En attente/);   // its card is still at work: no second one
+  await shot("apres-routine-en-cours");
+  await routine.locator("[data-test=board-routine-switch]").click();
+  await routine.locator("[data-test=board-routine-held]", { hasText: "Coupée" }).waitFor();
+  await shot("apres-routine-coupee");
+  await routine.locator("[data-test=board-routine-switch]", { hasText: "Réactiver" }).click();
+  await routine.locator("[data-test=board-routine-held]", { hasText: "Coupée" }).waitFor({ state: "detached" });
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
