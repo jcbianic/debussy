@@ -19,6 +19,7 @@ another brick, an extension):
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
     boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
+    boards.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.state_capacity("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
@@ -52,7 +53,7 @@ another brick, an extension):
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
     wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V5                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V6                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -92,7 +93,7 @@ from debussy.board.model import (
 )
 from debussy.board.rules import CycleRules, Rules
 from debussy.board.service import Boards
-from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
+from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
 from debussy.board.views import (
     CAPACITY_MAX,
     ActivityView,
@@ -178,6 +179,7 @@ __all__ = [
     "SCHEMA_V3",
     "SCHEMA_V4",
     "SCHEMA_V5",
+    "SCHEMA_V6",
     "ActivityView",
     "ActivityWord",
     "Allowed",

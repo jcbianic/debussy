@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, get_args
 
@@ -412,6 +412,27 @@ class Turns:
     def rank(self, card: int) -> int:
         """The card's place in the queue, from 1 (the next to start); 0: not in it."""
         return self.queue.index(card) + 1 if card in self.queue else 0
+
+
+@dataclass(frozen=True)
+class StateLine:
+    """A board's capacity for one of its states held against the cards at it: how many may be at it at once (`capacity`), those that
+    have a place (`placed`) and those in line (`queue`), by card number, in the order they entered the state."""
+
+    capacity: int
+    placed: tuple[int, ...] = ()
+    queue: tuple[int, ...] = ()
+
+    def rank(self, card: int) -> int:
+        """The card's place in the line, from 1 (the next to be placed); 0: not in it."""
+        return self.queue.index(card) + 1 if card in self.queue else 0
+
+
+def lined(capacity: int, entered: Iterable[tuple[int, str]]) -> StateLine:
+    """`capacity` held against the cards at a state, each `(number, when it entered)`: the oldest entries take the places, the others
+    queue, in order. Nobody is moved out: a capacity lowered under the cards that hold places leaves them there."""
+    order = [n for n, _ in sorted(entered, key=lambda x: (x[1], x[0]))]
+    return StateLine(capacity, tuple(order[:capacity]), tuple(order[capacity:]))
 
 
 def relaunched(c: CardEntry) -> str:

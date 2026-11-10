@@ -114,6 +114,7 @@ from debussy.card.views import (
     NewCard,
     PlacedCard,
     Released,
+    StateLineView,
     Timeline,
     TurnsView,
     Write,
@@ -175,7 +176,10 @@ class Cards:
                 at = self._clock()
                 self._store.set_state(c.id, state, at)
                 self._store.write(Entry(c.id, at, caller, "state", state, state=state))
-            return self._view(self._need(key))
+            moved = self._need(key)
+        if c.board and c.state != state:
+            self._announce(c.board, caller)
+        return self._view(moved)
 
     def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
         """The card's type becomes `to`: one its board declares whose path holds the card's state, any for a card off its type (its
@@ -444,6 +448,10 @@ class Cards:
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
         turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
+        if rules and not turn and c.archived_at is None:  # or its state's
+            with self._lock:
+                at = self._store.listed(board=c.board, state=c.state)
+            turn = self._lines(self._boards.state_capacity(c.board), at).get(c.state, d.StateLine(0)).rank(c.id)
         doing = self._activity(c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn)
         return CardDetail(
             card=CardView.of(c, names),
@@ -548,6 +556,7 @@ class Cards:
             o: sorted([*(s for s in direct if s.owner == o), *agents[o].sessions], key=lambda s: s.started_at, reverse=True) for o in owners
         }
         turns = self._turns(capacity, rules, found, agents)
+        lines = self._lines(self._boards.state_capacity(board), found)
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: rules.cards.waiting(facts[c.id]) for c in found}
@@ -566,7 +575,7 @@ class Cards:
                     asked[c.id],
                     said.get(c.id),
                     now,
-                    turns.rank(c.id),
+                    turns.rank(c.id) or (lines[c.state].rank(c.id) if c.state in lines else 0),
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -594,7 +603,8 @@ class Cards:
         ]
         strays = [placed[c.id] for c in found if not rules.cards.on_path(facts[c.id])]
         shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue))
-        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown)
+        in_line = {s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue)) for s, x in lines.items()}
+        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
 
     def sweep(self) -> Released:
         """The engine's pass over the cards in line: on each board with a place left, the oldest cards that wait are started, each as the
@@ -611,6 +621,7 @@ class Cards:
             for id in turns.starts:
                 if self._start(cards[id], rules, engine("sweep")):
                     started.append(id)
+            self._announce(board, engine("sweep"))
         return Released(started=started)
 
     def awaiting(self) -> AwaitingCards:
@@ -733,6 +744,42 @@ class Cards:
                 continue
             (active if agents[f"card:{c.id}"].current() is not None else waiting).append(c.id)
         return d.Turns(capacity, tuple(active), tuple(waiting))
+
+    @staticmethod
+    def _lines(capacities: Mapping[str, int], cards: Sequence[CardEntry]) -> dict[str, d.StateLine]:
+        """The board's capacities for its states held against `cards` (those not archived): who has a place at each state, who is in line."""
+        return {s: d.lined(n, [(c.id, c.state_at) for c in cards if c.state == s]) for s, n in capacities.items()}
+
+    def _announce(self, board: str, caller: Caller) -> None:
+        """Each card in line at a state of the board is told once, by its orchestrator's messages, its rank and who holds the place; one
+        that has been told it waits and has a place now is told it is its turn. Idempotent: the pass and a move ask it. A card whose
+        orchestrator could not be told (the pause) is told by a later pass."""
+        capacities = self._boards.state_capacity(board)
+        if not capacities:
+            return
+        with self._lock:
+            live = self._store.listed(board=board)
+            told = self._store.in_line(c.id for c in live)
+        by_id = {c.id: c for c in live}
+        for state, line in self._lines(capacities, live).items():
+            for id in line.queue:
+                c = by_id[id]
+                if told.get(id) != (state, c.state_at):
+                    holders = ", ".join(map(str, line.placed))
+                    text = (
+                        f"Ta carte {id} « {c.title} » est en file à l'état {state} : la carte {holders} y a sa place, tu es n° {line.rank(id)}. "
+                        "Ne rebase rien, ne lance rien de long : tu seras prévenue quand ce sera ton tour."
+                    )
+                    if self._tell_orchestrator(c, text, caller)[0]:
+                        with self._lock:
+                            self._store.set_in_line(id, (state, c.state_at))
+            for id in line.placed:
+                if id in told and told[id] == (state, by_id[id].state_at):
+                    c = by_id[id]
+                    text = f"À toi : la place de ta carte {id} « {c.title} » à l'état {state} est libre. L'état a avancé pendant que tu attendais : mets ta branche à jour avant de continuer."
+                    if self._tell_orchestrator(c, text, caller)[0]:
+                        with self._lock:
+                            self._store.set_in_line(id, None)
 
     @staticmethod
     def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> AgentTell:

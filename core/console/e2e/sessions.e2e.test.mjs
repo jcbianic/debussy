@@ -1664,6 +1664,34 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]", { hasText: "En file" }).count(), 0);
 });
 
+test("a state's capacity is set from the rail: the second card moved to a full state waits there in line, and is told its turn when the first leaves", async () => {
+  writeFileSync(join(instance, "boards", "atterrissage.toml"),
+    '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/atterrissage")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "atterrissage" }) }).then((r) => r.json());
+  const move = (id, to) => gateway(`/cards/${id}/state`, { method: "POST", headers: json, body: JSON.stringify({ to }) });
+  const first = await put("Première carte");
+  const second = await put("Seconde carte");
+  await move(first.id, "landing");
+  await move(second.id, "landing");
+  await page.goto(`${BASE}/boards/atterrissage`);
+  const row = page.locator("[data-test=board-state-capacity-landing]");
+  await row.locator("[data-test=board-state-capacity-text]", { hasText: "aucune limite" }).waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-1-before-no-limit.png") });   // for a demo, not a check
+  await row.locator("[data-test=board-state-capacity-more]").click();   // a plus on the state's row: one card at a time
+  await row.locator("[data-test=board-state-capacity-text]", { hasText: "1 / 1 places · 1 en file" }).waitFor();
+  assert.match(await page.locator("[data-test=board-card]", { hasText: "Seconde carte" }).locator("[data-test=board-card-band]").innerText(), /en file · n° 1/i);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-2-second-card-in-line.png") });
+  const told = async (id) => (await (await gateway(`/sessions/card-${id}`)).json()).messages.map((m) => m.body).join("\n");
+  const toldOf = async (id, re) => { for (let i = 0; i < 100 && !re.test(await told(id)); i++) await new Promise((r) => setTimeout(r, 200)); return told(id); };
+  assert.match(await toldOf(second.id, /en file à l'état landing/), /en file à l'état landing/);
+  await move(first.id, "done");   // the first leaves: the pass tells the next its turn
+  await row.locator("[data-test=board-state-capacity-text]", { hasText: /^1 \/ 1 places$/ }).waitFor();
+  assert.match(await toldOf(second.id, /À toi/), /À toi/);
+  await page.locator("[data-test=board-card]", { hasText: "Seconde carte" }).locator("[data-test=board-card-band]", { hasText: "En file" }).waitFor({ state: "hidden" });
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-3-its-turn.png") });
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {

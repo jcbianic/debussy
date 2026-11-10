@@ -73,4 +73,5 @@ test("a card in its board's line says its place in its band and under its title"
   assert.equal(tileBand({ ...QUIET, word: "running" }), "En cours");
   assert.equal(tileBand({ ...QUIET, word: "done" }, "Livrée"), "Livrée");   // a card that is done shows its state's label
   assert.match(tileMessage(on({ word: "queued", turn: 1 }), NOW)!.text, /plein.*n° 1/);
+  assert.match(tileMessage(on({ word: "queued", turn: 2, orchestrator: "card-9" }), NOW)!.text, /état est plein.*n° 2/);   // in line at a state, already at work
 });

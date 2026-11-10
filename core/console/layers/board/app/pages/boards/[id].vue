@@ -18,7 +18,7 @@ const id = computed(() => String(route.params.id));
 const tab = computed(() => boardTab(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: boardTabQuery(t) });
 const b = useBoard(id);
-const { data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
+const { data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
@@ -74,6 +74,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #rail>
       <BaseFold v-if="!data.board.problem && (turns.capacity || inLine.length)" title="File d'attente" icon="i-lucide-clock" :count="inLine.length">
         <BoardLine :cards="inLine" />
+      </BaseFold>
+      <BaseFold v-if="!data.board.problem" title="Capacité des états" icon="i-lucide-gauge">
+        <BoardStateCapacity :states="data.board.states" :lines="stateLines" :busy="capacitating.busy.value" @set="setStateCapacity" />
       </BaseFold>
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">

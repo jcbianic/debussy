@@ -74,6 +74,13 @@ SCHEMA_V7 = """
     CREATE INDEX cards_issue ON cards(issue) WHERE issue != '';
 """
 
+# A card told it waits in line at a state (its board's capacity for that state), for the state entry it was told at (`state_at`): the
+# row stays until it is told its turn, so each is told once.
+SCHEMA_V8 = """
+    CREATE TABLE card_in_line (
+      card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -191,6 +198,24 @@ class CardStore:
     def entry(self, card: int, id: int) -> Entry | None:
         r = self._db.execute("SELECT * FROM card_journal WHERE card_id=? AND id=?", (card, id)).fetchone()
         return _entry(r) if r else None
+
+    def in_line(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
+        """Of `cards`, those told they wait in line: the state and the entry (`state_at`) they were told at."""
+        ids = list(cards)
+        marks = ",".join("?" * len(ids))
+        sql = f"SELECT card_id, state, state_at FROM card_in_line WHERE card_id IN ({marks})"
+        return {int(r[0]): (r[1], r[2]) for r in self._db.execute(sql, ids)}
+
+    def set_in_line(self, card: int, line: tuple[str, str] | None) -> None:
+        """The card marked told it waits in line at `(state, state_at)`, or, None, told its turn."""
+        if line is None:
+            self._db.execute("DELETE FROM card_in_line WHERE card_id=?", (card,))
+        else:
+            self._db.execute(
+                "INSERT INTO card_in_line (card_id, state, state_at) VALUES (?, ?, ?)"
+                " ON CONFLICT(card_id) DO UPDATE SET state=excluded.state, state_at=excluded.state_at",
+                (card, *line),
+            )
 
     def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
         """The last progress line of each of these cards' journals (a card that has none is left out)."""

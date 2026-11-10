@@ -711,8 +711,8 @@ def activity(
 ) -> ActivityWord:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
     Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
-    order its board says; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when a soft gate holds
-    its orchestrator, or when its board is full and it waits its turn (`turn`, its place in the queue); `unstarted` when its type gives
+    order its board says; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn (`turn`, its place in
+    the line: its board is full, or its state), or when a soft gate holds its orchestrator; `unstarted` when its type gives
     it an orchestrator it does not have; `idle` when its orchestrator rests; `manual` when its type gives it none. `orchestrator` is
     its orchestrator's status, empty when it has none."""
     if end:
@@ -721,14 +721,14 @@ def activity(
     for word, holds in reversed(pair) if failed_first else pair:
         if holds:
             return word
+    if turn:
+        return "queued"
     if active:
         return "running"
     if orchestrator == "held":
         return "queued"
     if orchestrator:
         return "idle"
-    if turn:
-        return "queued"
     return "unstarted" if orchestrated else "manual"
 
 

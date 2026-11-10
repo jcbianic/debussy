@@ -14,7 +14,8 @@
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   note(key, text, caller)   a line of its journal in the words of who writes it (its master, the Director)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
-  set_capacity(key, req, caller)  how many of its cards may work at once, kept by the ledger (0: no limit); capacity(key) reads it
+  set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
+                            limit); capacity(key) and state_capacity(key) read them
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
@@ -191,7 +192,9 @@ class Boards:
             if text != b.definition:
                 self._adopt(b, x, text, caller)
             b = self._need(key)
-            return BoardView.of(b, x, self._names(b), self._product, self._store.groups(b.id), self._store.capacity(b.id))
+            return BoardView.of(
+                b, x, self._names(b), self._product, self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
+            )
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the agent the board owns in the role `board-master`, woken even archived; the first
@@ -262,14 +265,26 @@ class Boards:
         Director changes it often, from the board."""
         del caller  # a setting of this machine, not of the instance's history: nothing keeps who set it
         with self._lock, self._store.transaction():
-            id = self._need(key).id
-            self._store.set_capacity(id, req.value)
-        return CapacityView(board=id, capacity=req.value)
+            b = self._need(key)
+            if req.state:
+                known = [] if _problem(b.definition) else [s.id for s in _parsed(b.definition).cards.states]
+                if req.state not in known:
+                    raise invalid("STATE", f"le board « {b.id} » n'a pas d'état {req.state!r} : {', '.join(known) or 'aucun'}")
+                self._store.set_state_capacity(b.id, req.state, req.value)
+            else:
+                self._store.set_capacity(b.id, req.value)
+        return CapacityView(board=b.id, capacity=req.value, state=req.state)
 
     def capacity(self, key: str) -> int:
         """How many of the board's cards may work at once; 0: no limit. What the Card brick holds its cards to."""
         with self._lock:
             return self._store.capacity(self._need(key).id)
+
+    def state_capacity(self, key: str) -> dict[str, int]:
+        """How many of the board's cards may be at each of its states at once, for the states with a limit. What the Card brick holds
+        its cards to."""
+        with self._lock:
+            return self._store.state_capacity(self._need(key).id)
 
     def group(self, key: str, req: GroupIssues, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
@@ -347,12 +362,12 @@ class Boards:
             b = self._need(key)
             where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
             direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
-            groups, capacity = self._store.groups(b.id), self._store.capacity(b.id)
+            groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
             journal = self._store.journal(b.id)
         owned = self._agents.owned(f"board:{b.id}")
         names = self._actors(journal)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups, capacity),
+            board=self._view(b, self._names(b), groups, capacity, by_state),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=owned.current(name=f"master-{b.id}"),
@@ -402,9 +417,10 @@ class Boards:
             ]
             groups = {b.id: self._store.groups(b.id) for b in found}
             capacities = {b.id: self._store.capacity(b.id) for b in found}
+            by_state = {b.id: self._store.state_capacity(b.id) for b in found}
         names = self._names(*found)
         return BoardListing(
-            boards=[self._view(b, names, groups[b.id], capacities[b.id]) for b in found],
+            boards=[self._view(b, names, groups[b.id], capacities[b.id], by_state[b.id]) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
@@ -470,14 +486,21 @@ class Boards:
             raise not_found("UNKNOWN", f"pas de board {key!r}")
         return b
 
-    def _view(self, b: BoardEntry, names: Mapping[str, str], groups: Sequence[d.IssueGroup] = (), capacity: int = 0) -> BoardView:
+    def _view(
+        self,
+        b: BoardEntry,
+        names: Mapping[str, str],
+        groups: Sequence[d.IssueGroup] = (),
+        capacity: int = 0,
+        by_state: Mapping[str, int] | None = None,
+    ) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
         `groups` and `capacity`: what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
         reads no ledger)."""
         problem = _problem(b.definition)
         if problem:
-            return BoardView.unreadable(b, problem, names, capacity)
-        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity)
+            return BoardView.unreadable(b, problem, names, capacity, by_state)
+        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state)
 
     def _adopt(self, b: BoardEntry, x: d.Definition, text: str, caller: Caller) -> None:
         """The board's new active definition, in the caller's transaction, and its line in the journal."""
