@@ -89,6 +89,20 @@ def stage(id: str, d: Definition, state: str) -> str:
     )
 
 
+def handover(name: str, said: str) -> str:
+    """What a relief is told first, after its brief: whom it relieves, and the handover the one that leaves wrote in the board's
+    journal (ADR 0042, D5)."""
+    return "\n".join(
+        [
+            f"Tu prends la relève de {name}, dont le contexte s'est rempli. Sa passation, au journal du board :",
+            "",
+            said,
+            "",
+            "Tout ce que le board a vécu est dans son journal : `debussy board show`.",
+        ]
+    )
+
+
 def lane_orchestration(id: str, d: Definition, t: CardType) -> str:
     """What the orchestrator of a lane of type `t` is told first, before its lane, its role saying what it is: the board in a few
     lines (its cards' states, which its lane's cards go through), the cycle of its lanes, and its type: where its branch is named, what

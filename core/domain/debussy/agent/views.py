@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from debussy.agent import model as d
 from debussy.agent.identity import Agent
@@ -27,6 +27,8 @@ class Birth(BaseModel):
     brief: str = ""
     default: Agent | None = None  # the core's declaration of the role; None: the core declares none
     over: Agent | None = None  # what the brick above declares over the instance's; None: nothing
+    threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
+    relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -75,10 +77,12 @@ class AssignmentView(View):
     sessions: int = 0
     cost_usd: float = 0.0  # what all its sessions cost
     archived: bool = False  # all its sessions are
+    due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
 
     @classmethod
-    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None) -> AssignmentView:
-        """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it."""
+    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None, due: bool = False) -> AssignmentView:
+        """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it; `due`: whether
+        its context reached its threshold, as the service reads it."""
         a = x.entry
         assert a.id is not None
         return cls(
@@ -99,6 +103,7 @@ class AssignmentView(View):
             sessions=x.sessions,
             cost_usd=x.cost_usd,
             archived=x.archived,
+            due=due,
         )
 
 
@@ -130,6 +135,19 @@ class AssignmentListing(View):
     total: int
 
 
+class AgentLink(View):
+    """An agent another agent's view names: its id, what a link follows, and its name, its persona's or else its id."""
+
+    id: str
+    name: str
+
+
+LINE_BROKEN = {
+    "unknown": "aucun agent de ce nom",
+    "cycle": "sa ligne revient à lui",
+}
+
+
 class AgentView(View):
     """A role as the instance reads it: the core's declaration completed by the instance's, field by field (ADR 0032), and what the
     registry says of it. A field nobody writes is empty."""
@@ -147,13 +165,30 @@ class AgentView(View):
     disallowed_tools: list[str] = []
     function: str = ""  # the post it may hold (ADR 0042, D4); empty: none, it takes only delegations
     error: str = ""  # why the instance's file does not read: the role is then shown as the core declares it
+    department: str = ""
+    reports_to: str = ""  # the agent it reports to, followed (ADR 0042, D7); empty when it heads a line
+    reports_to_name: str = ""
+    reports: list[AgentLink] = []  # who reports to it
+    line_error: str = ""  # why the chief its file writes is not followed: it then heads a line
     assignments: int = 0  # the assignments that have this role, archived ones too
     cost_usd: float = 0.0  # what all their sessions cost
 
     @classmethod
-    def of(cls, id: str, core: Agent | None, instance: Agent | None, error: str, assignments: int, cost_usd: float) -> AgentView:
-        """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's."""
+    def of(
+        cls,
+        id: str,
+        core: Agent | None,
+        instance: Agent | None,
+        error: str,
+        assignments: int,
+        cost_usd: float,
+        place: d.Place,
+        names: Mapping[str, str],
+    ) -> AgentView:
+        """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's;
+        `place`: its place in the line of the agents; `names`: each agent's name, by id, for its chief and those who report to it."""
         r = (core or Agent(id)).over(instance)
+        broken = LINE_BROKEN.get(place.broken)
         return cls(
             id=id,
             declared_by=[w for w, x in (("core", core), ("instance", instance)) if x is not None],
@@ -168,13 +203,36 @@ class AgentView(View):
             disallowed_tools=list(r.disallowed_tools or ()),
             function=r.function or "",
             error=error,
+            department=r.department or "",
+            reports_to=place.reports_to,
+            reports_to_name=names.get(place.reports_to, place.reports_to),
+            reports=[AgentLink(id=x, name=names.get(x, x)) for x in place.reports],
+            line_error=f'reports_to = "{place.written}" : {broken} ; il est lu en tête de sa ligne' if broken else "",
             assignments=assignments,
             cost_usd=cost_usd,
         )
 
 
+class Placed(View):
+    """An agent in a tree of the line of the agents: its id and its depth, 0 at the head of a line."""
+
+    id: str
+    depth: int
+
+
+class DepartmentView(View):
+    """A department and its agents, a tree of its own line: an agent whose chief is in another department heads it."""
+
+    department: str  # empty: the agents that bear none
+    agents: list[Placed]
+
+
 class AgentListing(View):
+    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the line of the agents as a tree, and by department."""
+
     agents: list[AgentView]
+    tree: list[Placed] = []  # depth first, each agent under its chief, heads and siblings by id
+    departments: list[DepartmentView] = []  # by name, the agents without one last
 
 
 class AgentAssignment(AssignmentView):

@@ -33,10 +33,17 @@ def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_no
     assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", model="haiku"),))
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text("modele = 1\n")
+    (world.folder.parent / "agents" / "satie.toml").write_text('department = "Tech"\nreports_to = "lead"\n')
     c = gateway(replace(world.debussy, assignments=assignments))
-    lead, scribe = c.get("/agents").json()["agents"]
+    lead, satie, scribe = c.get("/agents").json()["agents"]
     assert (lead["id"], lead["declared_by"], lead["model"], lead["error"]) == ("lead", ["core"], "haiku", "")
     assert scribe["id"] == "scribe" and "clé inconnue" in scribe["error"]
+    assert (satie["department"], satie["reports_to"], satie["reports_to_name"], lead["reports"]) == (
+        "Tech",
+        "lead",
+        "lead",
+        [{"id": "satie", "name": "satie"}],
+    )
 
 
 def test_one_agent_read_with_its_assignments_and_its_versions_and_its_face_served(world, client):

@@ -127,8 +127,8 @@ def test_without_a_priority_the_instance_orders_nothing(tmp_path):
     assert _instance(tmp_path, "").ranking() is None
 
 
-def test_what_waits_is_ranked_by_role_then_by_the_board_and_the_state_of_the_card_its_agent_works_for(tmp_path):
-    d = _instance(tmp_path, '[priority]\nroles = ["board-master"]\nboards = ["b", "a"]\nstates = ["landing", "build"]\n')
+def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and_the_state_of_its_card(tmp_path):
+    d = _instance(tmp_path, '[priority]\nfunctions = ["board-master"]\nboards = ["b", "a"]\nstates = ["landing", "build"]\n')
     rank = d.ranking()
     assert rank is not None
     a = d.cards.create(NewCard(title="x", board="a")).id
@@ -138,7 +138,37 @@ def test_what_waits_is_ranked_by_role_then_by_the_board_and_the_state_of_the_car
     assert rank("board:a", "board-master") == (0, 1, 2)  # a master: its board, no state
     assert rank(on[b], "card-orchestrator") == (1, 0, 0)  # through its agent to its card: board b, at landing
     assert rank(on[a], "card-orchestrator") == (1, 1, 1)
-    assert rank("director", "x") == (1, 2, 2)
+    assert rank("director", "x") == (1, 2, 2)  # a role no agent declares: no function
+
+
+def test_a_session_is_ranked_by_the_function_of_the_agent_that_plays_it_read_once_a_pass(tmp_path):
+    d = _instance(tmp_path, '[priority]\nfunctions = ["orchestrator", "board-master"]\n')
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "satie.toml").write_text('function = "board-master"\n')
+    (tmp_path / "agents" / "ravel.toml").write_text('name = "Ravel"\n')
+    reads = 0
+    functions = d.assignments.functions
+
+    def counted() -> dict[str, str]:
+        nonlocal reads
+        reads += 1
+        return functions()
+
+    object.__setattr__(d.assignments, "functions", counted)
+    rank = d.ranking()
+    assert rank is not None and reads == 0  # nothing read until something waits
+    assert rank("board:a", "satie") == (1, 0, 0)  # the instance's agent, by its function
+    assert rank("board:a", "card-orchestrator") == (0, 0, 0)  # the core's
+    assert rank("board:a", "ravel") == (2, 0, 0)  # an agent without a function comes after those the list names
+    assert reads == 1  # the agents' files, read once for the pass
+    assert d.ranking() is not None and reads == 1  # a new pass reads nothing until it ranks
+
+
+def test_a_priority_that_names_no_function_reads_no_agent(tmp_path):
+    d = _instance(tmp_path, '[priority]\nboards = ["b"]\n')
+    object.__setattr__(d.assignments, "functions", lambda: pytest.fail("the agents' files were read"))
+    rank = d.ranking()
+    assert rank is not None and rank("board:b", "board-master") == (0, 0, 0)
 
 
 def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_root_wires_in(tmp_path):

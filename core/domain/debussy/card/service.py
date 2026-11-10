@@ -1029,6 +1029,8 @@ class Cards:
                 brief=o.brief,
                 default=o.default,
                 over=o.over,
+                threshold=o.threshold,
+                relief=True,  # a Stage Master's post relieves it at its threshold (ADR 0042, D5): the board's pass does
             )
             try:
                 self._agents.tell(
@@ -1054,6 +1056,7 @@ class Cards:
             brief=d.briefed(c, o.brief),
             default=o.default,
             over=o.over,
+            threshold=o.threshold,
         )
         return AssignmentTell(name=d.orchestrator(c.id), text=text, birth=birth)
 

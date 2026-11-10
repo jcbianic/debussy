@@ -73,6 +73,17 @@ SCHEMA_V4 = """
     ALTER TABLE assignments ADD COLUMN agent TEXT NOT NULL DEFAULT '';
 """
 
+# 5. The threshold of the post an assignment was born at (ADR 0042, D6), in percent of its sessions' window; 0: its post says none,
+# its model's or the instance's holds.
+SCHEMA_V5 = """
+    ALTER TABLE assignments ADD COLUMN threshold INTEGER NOT NULL DEFAULT 0;
+"""
+
+# 6. Whether an assignment is a relief (ADR 0042, D5): its post relieves it at its threshold, rather than it starting a new session.
+SCHEMA_V6 = """
+    ALTER TABLE assignments ADD COLUMN relief INTEGER NOT NULL DEFAULT 0;
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
@@ -115,6 +126,8 @@ def _load(r: sqlite3.Row) -> Listed:
         brief=r["brief"],
         args=r["args"],
         agent=r["agent"],
+        threshold=r["threshold"],
+        relief=bool(r["relief"]),
         id=r["id"],
     )
     return Listed(
@@ -139,7 +152,7 @@ class AssignmentStore:
     def add(self, a: AssignmentEntry) -> AssignmentEntry:
         cur = self._db.execute(
             "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
-            " args, agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " args, agent, threshold, relief) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
                 a.born_at,
@@ -155,6 +168,8 @@ class AssignmentStore:
                 a.brief,
                 a.args,
                 a.agent,
+                a.threshold,
+                int(a.relief),
             ),
         )
         return replace(a, id=cur.lastrowid)
@@ -202,6 +217,10 @@ class AssignmentStore:
         for r in self._db.execute(runs, (tree,)):
             found[int(r[0])][1].append((r[1], r[2]))
         return found
+
+    def roles(self) -> list[str]:
+        """The agents some assignment plays, by id."""
+        return [r[0] for r in self._db.execute("SELECT DISTINCT role FROM assignments ORDER BY role")]
 
     def free_name(self, prefix: str) -> str:
         """`<prefix>-<n>`, the first number from 1 that no agent not archived holds."""
