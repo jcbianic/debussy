@@ -24,7 +24,11 @@ export function useInstanceUpkeep() {
   const opening = useAct();
   const start = () => opening.run(async () => { const t = await api.start(draft.value); draft.value = ""; await navigateTo(sessionPath({ id: t.session })); });
   const again = useAct();
-  const restart = () => again.run(async () => { await api.restart(); await poll(); });
+  const restart = () => again.run(async () => {
+    await api.restart();
+    transition.value = { kind: "restart", phase: "asked" };   // followed from the ask: the next read may find the gateway already down
+    await poll();
+  });
   const look = useAct();
   const checkProduct = () => look.run(async () => { await api.product(); await poll(); });
   const stamp = useInstanceIconStamp();
