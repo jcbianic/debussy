@@ -5,7 +5,9 @@ debussy lane open --id I --board B --title T [--brief X] [--type T] [--destinati
     board and lane type (default: the board's first) are fixed, it is born in the first state of its type's path and lands in the
     trunk, or in the lane D of its board that lands in none. Prints `opened <id> « <title> »`
 debussy lane show --id I [--json]
-    a lane: its board, type, state, where it lands, its branch, its brief and its journal"""
+    a lane: its board, type, state, where it lands, its branch, its brief and its journal
+debussy lane list [--board B] [--json]
+    the lanes, newest first"""
 
 from __future__ import annotations
 
@@ -14,11 +16,11 @@ from typing import Annotated
 import typer
 
 from debussy.kernel.errors import invalid
-from debussy.lane import LaneDetail, LaneView, NewLane
+from debussy.lane import LaneDetail, LaneListing, LaneView, NewLane
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="Lanes: open one on a board, read it.", no_args_is_help=True)
+app = typer.Typer(help="Lanes: open one on a board, read it, list them.", no_args_is_help=True)
 
 Id = Annotated[str, typer.Option("--id", help="A lane: its id, which names its branch.")]
 Board = Annotated[str, typer.Option("--board", help="The board it sits on, by id.")]
@@ -47,6 +49,10 @@ def open_(
     output(debussy.lanes.open(req, caller_of(debussy)), as_json, lambda x: f"opened {x.id} « {x.title} »")
 
 
+def line(lane: LaneView) -> str:
+    return f"{lane.id:<14} {lane.type:<12} {lane.state:<12} {lane.board:<12} {lane.title}"
+
+
 @app.command()
 @guarded
 def show(id: Id = "", as_json: Json = False) -> None:
@@ -65,3 +71,17 @@ def show(id: Id = "", as_json: Json = False) -> None:
     if not id:
         raise invalid("ID", "précisez --id")
     output(wiring.debussy().lanes.get(id), as_json, text)
+
+
+@app.command("list")
+@guarded
+def list_(
+    board: Annotated[str, typer.Option(help="Only this board.")] = "",
+    as_json: Json = False,
+) -> None:
+    """The lanes, newest first."""
+
+    def text(listing: LaneListing) -> str:
+        return "\n".join([*(line(x) for x in listing.lanes), f"-- {len(listing.lanes)} lane(s)"])
+
+    output(wiring.debussy().lanes.list(board=board), as_json, text)

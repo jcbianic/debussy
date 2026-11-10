@@ -16,6 +16,9 @@ def test_open_and_show(world, cli):
     cli("lane", "open", "--board", "flux", "--id", "tableau", "--title", "T", "--type", "feature", "--destination", "1.8.0")
     assert "type feature" in cli("lane", "show", "--id", "tableau").output
     assert "lands in the lane 1.8.0  branch lane/tableau" in cli("lane", "show", "--id", "tableau").output
+    listed = cli("lane", "list").output
+    assert listed.index("tableau") < listed.index("1.8.0") and "release" in listed and "-- 2 lane(s)" in listed  # newest first
+    assert "1.8.0" not in cli("lane", "list", "--board", "autre").output  # narrowed to a board
 
 
 def test_inside_a_session_the_lane_is_refused_to_open(world, cli):
@@ -31,6 +34,9 @@ def test_json_output(world, cli):
     out = json.loads(cli("lane", "open", "--board", "flux", "--id", "1.8.0", "--title", "T", "--json").output)
     assert (out["id"], out["branch"], out["state"]) == ("1.8.0", "release/1.8.0", "scope")
     assert json.loads(cli("lane", "show", "--id", "1.8.0", "--json").output)["journal"][0]["kind"] == "opened"
+    listing = json.loads(cli("lane", "list", "--board", "flux", "--json").output)
+    assert [x["id"] for x in listing["lanes"]] == ["1.8.0"] and listing["destinations"] == ["1.8.0"]
+    assert [t["id"] for t in listing["types"]] == ["release", "feature"]
 
 
 def test_refusals_are_exit_codes(world, cli):

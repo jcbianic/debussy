@@ -8,7 +8,7 @@ another brick, an extension):
     from debussy.lane import Lanes, NewLane
     lanes.open(NewLane(id="1.8.0", board="self", title="La release 1.8.0", type="release"), caller)    # LaneView: id, state, branch…
     lanes.open(NewLane(id="tableau", board="self", title="Le tableau", destination="1.8.0"), caller)  # it lands in a lane of its board
-    lanes.get("1.8.0")    # a lane with its journal and its type
+    lanes.get("1.8.0"); lanes.list(board="self")    # a lane with its journal and its type; the lanes, newest first (of a board: with its lane types)
 
     wire(ledger, sessions, boards)      the brick on the ledger, above the Board brick (its board says which states a lane may be born in,
                                         and which types it has) and the Session brick (it shows the names of the sessions it names)
@@ -20,7 +20,7 @@ from debussy.board import Boards
 from debussy.kernel.sqlite import Ledger
 from debussy.lane.service import Lanes
 from debussy.lane.store import SCHEMA_V1
-from debussy.lane.views import LaneDetail, LaneView, NewLane
+from debussy.lane.views import LaneDetail, LaneListing, LaneView, NewLane
 from debussy.session import Sessions
 
 
@@ -30,4 +30,4 @@ def wire(ledger: Ledger, sessions: Sessions, boards: Boards) -> Lanes:
     return Lanes(ledger, sessions, boards)
 
 
-__all__ = ["SCHEMA_V1", "LaneDetail", "LaneView", "Lanes", "NewLane", "wire"]
+__all__ = ["SCHEMA_V1", "LaneDetail", "LaneListing", "LaneView", "Lanes", "NewLane", "wire"]

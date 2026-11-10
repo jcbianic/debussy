@@ -46,6 +46,11 @@ class LaneStore:
             (lane.id, lane.board, lane.type, lane.title, lane.brief, lane.destination, lane.branch, lane.state, lane.created_at),
         )
 
+    def listed(self, *, board: str = "") -> list[LaneEntry]:
+        """The lanes, newest first; those of `board` only when it is given."""
+        where, args = (" WHERE board=?", (board,)) if board else ("", ())
+        return [_lane(r) for r in self._db.execute(f"SELECT * FROM lanes{where} ORDER BY created_at DESC, rowid DESC", args)]
+
     def write(self, e: Entry) -> Entry:
         cur = self._db.execute(
             "INSERT INTO lane_journal (lane_id, at, actor_kind, actor_ref, kind, text) VALUES (?, ?, ?, ?, ?, ?)",

@@ -11,6 +11,11 @@ def test_a_lane_is_opened_and_read_as_the_director(client, world):
     assert [(x["kind"], x["actor"], x["actor_name"]) for x in d["journal"]] == [("opened", "director", "director")]
     r = client.post("/lanes", json={"id": "tableau", "board": "flux", "title": "Le tableau", "type": "feature", "destination": "1.8.0"})
     assert (r.json()["type"], r.json()["destination"], r.json()["branch"]) == ("feature", "1.8.0", "lane/tableau")
+    listing = client.get("/lanes", params={"board": "flux"}).json()
+    assert [x["id"] for x in listing["lanes"]] == ["tableau", "1.8.0"] and listing["destinations"] == ["1.8.0"]
+    assert [t["id"] for t in listing["types"]] == ["release", "feature"]
+    every = client.get("/lanes").json()
+    assert [x["id"] for x in every["lanes"]] == ["tableau", "1.8.0"] and every["types"] == every["destinations"] == []
 
 
 def test_refusals_have_their_status_and_their_code(client, world):
