@@ -228,14 +228,17 @@ class Assignments:
 
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with its assignments (archived ones too), each with the version of the agent it was born of
-        and its current session, the posts it holds (as the bricks above say them), and its versions (`model.versions`), newest first.
+        and its current session, the posts it holds (as the bricks above say them), its versions (`model.versions`), newest first, and
+        its delegations: those its assignments gave (`given`), those it received (`received`), each with its current session.
         An agent nobody declares is read by its assignments and its posts; NOT_FOUND without any. The files are read with the lock
         released: who reports to it is written in the others'."""
         d.checked_agent(id)
         with self._lock:
             held = self._store.listed(role=id, archived=None)
             sessions = self._sessions.find(role=id, archived=None) if held else []  # by its role: its owners may be thousands
-            asked = [a.entry.requester.ref for a in held if a.entry.requester.kind == "session"]
+            given = self._store.listed(owners=[d.Owner("assignment", str(a.entry.id)) for a in held]) if held else []
+            theirs = self._sessions.find(owners=[_own(a) for a in given], archived=None) if given else []
+            asked = [a.entry.requester.ref for a in (*held, *given) if a.entry.requester.kind == "session"]
             names = self._sessions.names(asked) if asked else {}
             played = set(self._store.roles())
         known = self._organisation({*played, id})
@@ -247,7 +250,7 @@ class Assignments:
                 f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue, il ne tient aucun poste",
             )
         of: dict[str, list[SessionView]] = {}
-        for s in sessions:
+        for s in (*sessions, *theirs):
             of.setdefault(s.owner, []).append(s)
         versions = d.versions(held)
         number = {a.entry.id: v.number for v in versions for a in v.assignments}
@@ -259,6 +262,8 @@ class Assignments:
                 AgentAssignment(**dict(self._shown(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id]) for a in held
             ],
             versions=[AgentVersion.of(v, now) for v in versions],
+            given=[self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in given],
+            received=[self._shown(a, names, d.held(of.get(_own(a), []), id)) for a in held if a.entry.owner.kind == "assignment"],
         )
 
     def renewal(self, owner: str, role: str) -> Renewal | None:

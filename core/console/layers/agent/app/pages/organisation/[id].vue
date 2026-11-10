@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Orchestrator: an agent's page (ADR 0042, D10). In its rail, who it presents itself as (its face, served by the gateway, its name, its
 // personality), its permissions, its function and the posts it holds; three views, chosen in its header and kept in the URL, a
-// command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its versions, its instructions. Read once:
+// command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
+// delegations (given by its assignments, received; each leading to its current session), its versions, its instructions. Read once:
 // the gateway reads its file for it. It alone reads; the agent/ components only show.
 import { AGENT_COMMANDS, type AgentTab } from "../../utils/assignments";
 
@@ -14,7 +15,8 @@ const showTab = (t: AgentTab) => router.replace({ query: agentTabQuery(t) });
 const { ready, data, error } = useAgent(id);
 await ready;
 useCommands(() => agentActs(showTab));
-const tabs = computed(() => agentTabs(data.value?.assignments.length ?? 0, data.value?.versions.length ?? 0));
+const delegations = computed(() => (data.value?.given.length ?? 0) + (data.value?.received.length ?? 0));
+const tabs = computed(() => agentTabs(data.value?.assignments.length ?? 0, data.value?.versions.length ?? 0, delegations.value));
 const face = computed(() => (data.value?.agent.face ? agentFaceUrl(id.value) : null));
 useHead({ title: computed(() => data.value?.agent.name || id.value) });
 </script>
@@ -33,6 +35,9 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template v-if="tab === 'assignments'">
       <AgentTable v-if="data.assignments.length" :assignments="data.assignments" version />
       <BaseEmpty v-else>Aucune affectation ne l'a encore joué.</BaseEmpty>
+    </template>
+    <template v-else-if="tab === 'delegations'">
+      <AgentDelegations :given="data.given" :received="data.received" />
     </template>
     <template v-else-if="tab === 'versions'">
       <AgentVersions v-if="data.versions.length" :versions="data.versions" />

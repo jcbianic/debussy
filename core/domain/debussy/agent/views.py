@@ -310,3 +310,5 @@ class AgentDetail(View):
     posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []
+    given: list[AssignmentView] = []  # the delegations its assignments own, whatever their agent, newest first (ADR 0042, D2)
+    received: list[AssignmentView] = []  # its assignments that are delegations: their owner is an assignment

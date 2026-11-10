@@ -127,7 +127,8 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
     """An agent: who it presents itself as, its model and effort, its permissions, its department, whom it reports to and who reports to
     it, its function and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
     then its assignments
-    (archived ones too), each with the version of the agent it was born of, and its versions, each with its assignments and their cost.
+    (archived ones too), each with the version of the agent it was born of, its versions, each with its assignments and their cost, and
+    its delegations: those its assignments gave (delegated to), those it received (delegated by).
     An agent nobody declares is read by its assignments, and said so."""
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --name <id>")
@@ -149,6 +150,8 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
         lines += [line(x, f"v{x.version}") for x in d.assignments]
+        lines += [f"delegated to {x.role}  " + line(x) for x in d.given]
+        lines += [f"delegated by {x.owner_name}  " + line(x) for x in d.received]
         lines += [
             f"version {v.number}" + ("  declared" if v.declared else "") + f"  {v.assignments} assignment(s)  ${v.cost_usd:.2f}"
             f"  since {v.since}  {v.fingerprint}"

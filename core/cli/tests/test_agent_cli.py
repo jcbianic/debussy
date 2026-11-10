@@ -157,3 +157,9 @@ def test_agent_delegate_asks_an_agent_below_the_callers_own_in_the_line_and_out_
     refused = cli("agent", "delegate", "--to", "ravel", "x", env={"DEBUSSY_SESSION_ID": world.sessions.get("relecture").session.id})
     assert refused.exit_code == 3 and "satie n'a personne sous lui" in refused.output
     assert cli("agent", "delegate", "--to", "satie", "x").exit_code == 3  # outside any session: the Director delegates to nobody
+    assert [x.split()[:4] for x in cli("agent", "show", "--name", "ravel").output.splitlines() if x.startswith("delegated")] == [
+        ["delegated", "to", "satie", d.key]
+    ]
+    assert [x.split()[:4] for x in cli("agent", "show", "--name", "satie").output.splitlines() if x.startswith("delegated")] == [
+        ["delegated", "by", "ravel-7", d.key]
+    ]

@@ -14,15 +14,19 @@ test("its view is in the URL: its assignments by default, its instructions or it
   assert.equal(agentTab({ view: "autre" }), "assignments");
   assert.deepEqual(agentTabQuery("assignments"), {});
   assert.deepEqual(agentTabQuery("versions"), { view: "versions" });
-  assert.deepEqual(agentTabs(3, 2).map((t) => [t.id, t.label]), [["assignments", "Affectations · 3"], ["versions", "Versions · 2"], ["instructions", "Instructions"]]);
+  assert.equal(agentTab({ view: "delegations" }), "delegations");
+  assert.deepEqual(agentTabs(3, 2, 1).map((t) => [t.id, t.label]), [
+    ["assignments", "Affectations · 3"], ["delegations", "Délégations · 1"], ["versions", "Versions · 2"], ["instructions", "Instructions"],
+  ]);
 });
 
 test("a command per view, each showing it", () => {
-  assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [["agent.assignments", ["a"]], ["agent.versions", ["v"]], ["agent.instructions", ["i"]]]);
+  assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.instructions", ["i"]]]);
   const shown: string[] = [];
   const acts = agentActs((t) => shown.push(t));
   acts["agent.versions"]();
   acts["agent.instructions"]();
   acts["agent.assignments"]();
-  assert.deepEqual(shown, ["versions", "instructions", "assignments"]);
+  acts["agent.delegations"]();
+  assert.deepEqual(shown, ["versions", "instructions", "assignments", "delegations"]);
 });
