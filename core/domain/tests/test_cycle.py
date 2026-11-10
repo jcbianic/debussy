@@ -102,3 +102,14 @@ def test_the_record_of_the_former_code_is_read_as_it_was_written(cycle, tmp_path
     assert cycle.phase() == Phase()  # a record that does not read is none
     (tmp_path / "state" / "RESTART").write_text("")  # a request without a time is asked now
     assert cycle.take() == "restart" and cycle.phase().asked_at == "t1"
+
+
+def test_settle_says_which_cycle_went_through(cycle):
+    assert cycle.settle("0.1.0") is None  # nothing taken
+    cycle.ask("update")
+    cycle.take()
+    assert cycle.settle("0.2.0") == "update"
+    cycle.ask("restart")
+    cycle.take()
+    cycle.fail("BAD_INSTANCE")
+    assert cycle.settle("0.2.0") is None  # a step failed: it did not go through
