@@ -6,7 +6,7 @@ import Tabs from "./Tabs.vue";
 
 test("the tabs are the board's types of artifact by category, then the card's own tabs, diff and journal; the open one is marked", async () => {
   const { findAll, find } = await mount(Tabs, { groups: GROUPS, active: "demo", journal: 15 });
-  assert.deepEqual(findAll(".card-tabs__label").map((p) => p.textContent), ["Cadrage", "Revue", "Observabilité"]);
+  assert.deepEqual(findAll(".card-tabs__label").map((p) => p.textContent), ["Orchestrateur", "Cadrage", "Revue", "Observabilité"]);
   assert.deepEqual(findAll("[role=tab]").map((b) => b.getAttribute("data-test")), ["card-tab-talk", "card-tab-framing", "card-tab-questions", "card-tab-demo", "card-tab-diff", "card-tab-journal", "card-tab-timeline"]);
   assert.equal(find("[data-test=card-tab-demo]")!.getAttribute("aria-selected"), "true");
   assert.match(find("[data-test=card-tab-journal]")!.textContent!, /Journal15/);
@@ -27,10 +27,19 @@ test("the card's timeline is a tab of its own, after its journal, and a click as
 
 test("a category with no name is the artifacts', a type with nothing deposited is dimmed, and a click asks for its tab", async () => {
   const { find, findAll, emitted } = await mount(Tabs, { groups: [{ label: "", types: [{ ...GROUPS[0]!.types[0]!, count: 0, versions: [] }] }], active: "journal", journal: 0 });
-  assert.equal(findAll(".card-tabs__label")[0]!.textContent, "Artefacts");
+  assert.equal(findAll(".card-tabs__label")[1]!.textContent, "Artefacts");
   assert.equal(find("[data-test=card-tab-framing]")!.getAttribute("data-empty"), "true");
   (find("[data-test=card-tab-framing]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.select?.at(-1), ["framing"]);
+});
+
+test("a type comes and goes with the groups the page sends: an optional one has its tab once the page sends it", async () => {
+  const demo = GROUPS.flatMap((g) => g.types).find((t) => t.type === "demo")!;
+  const without = GROUPS.map((g) => ({ ...g, types: g.types.filter((t) => t !== demo) })).filter((g) => g.types.length);
+  const hidden = await mount(Tabs, { groups: without, active: "journal", journal: 0 });
+  assert.equal(hidden.find("[data-test=card-tab-demo]"), null);
+  const shown = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 0 });
+  assert.ok(shown.find("[data-test=card-tab-demo]"));
 });
 
 test("a type of artifact that is a link has its own icon, a questionnaire its own", async () => {
@@ -53,6 +62,9 @@ test("the talk leads the tabs, and a dot says the orchestrator is at work", asyn
   const idle = await mount(Tabs, { groups: GROUPS, active: "echange", journal: 0 });
   assert.equal(idle.find("[role=tab]")!.getAttribute("data-test"), "card-tab-talk");
   assert.equal(idle.find("[data-test=card-tab-talk]")!.getAttribute("aria-selected"), "true");
+  const group = idle.find(".card-tabs__group--talk")!;   // titled like the others, its title before its pill
+  assert.equal(group.querySelector(".card-tabs__label")!.textContent, "Orchestrateur");
+  assert.ok(group.querySelector(".card-tabs__label")!.compareDocumentPosition(group.querySelector("[role=tablist]")!) & Node.DOCUMENT_POSITION_FOLLOWING);
   assert.equal(idle.find(".card-tab__live"), null);
   const live = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 0, live: true });
   assert.ok(live.find("[data-test=card-tab-talk] .card-tab__live"));

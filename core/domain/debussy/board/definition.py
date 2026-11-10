@@ -13,7 +13,7 @@ from typing import Any
 from debussy.board.model import (
     DEFAULT_ICON,
     DIRECTOR_ONLY,
-    MASTER_ROLE,
+    MASTER_POST,
     OFF,
     OTHERS,
     Activity,
@@ -29,6 +29,7 @@ from debussy.board.model import (
     Facts,
     JournalKind,
     Option,
+    Post,
     State,
     Waiting,
     holds,
@@ -349,7 +350,7 @@ class Definition:
     cards: Cycle
     columns: tuple[Column, ...]
     description: str = ""
-    master: str = MASTER_ROLE  # the role of its master
+    master: Post = MASTER_POST  # its Board Master's post (ADR 0042)
     repository: str = ""  # owner/name; empty: the instance's Product
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
@@ -362,6 +363,14 @@ class Definition:
     def agent(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""
         return next((r for i, r in self.agents if i == id), None)
+
+    def posts(self) -> list[tuple[str, Post]]:
+        """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
+        found = [("Board Master", self.master)]
+        found += [(f"Stage Master de l'état « {s.label} »", s.master) for s in self.cards.states if s.master]
+        found += [(f"Orchestrateur des cartes « {t.label} »", t.orchestrator) for t in self.cards.types if t.orchestrator]
+        found += [(f"Lane Master des lanes « {t.label} »", t.orchestrator) for t in self.lanes.types if t.orchestrator]
+        return found
 
 
 def changed(before: Definition | None, after: Definition) -> str:

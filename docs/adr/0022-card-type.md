@@ -23,6 +23,7 @@ artefact, ni décision, ni orchestrateur. Une carte hors de tout board n'a pas d
 les genres de ligne de son journal (`[[types.journal]]`) et son orchestrateur (`[types.orchestrator]`). Le board garde ce qui est à
 lui : ses états, d'où l'on entre dans chacun, ce qu'il faut pour y entrer (`when`), ses colonnes, son dépôt, son master. Les clés
 `[[artifacts]]`, `[[decisions]]` et `[orchestrator]` au niveau du board (ADR 0021) sont refusées, avec la place où les écrire.
+Un type d'artefact peut se déclarer `optional = true` : voir l'amendement de l'ADR 0021.
 
     [[types]]
     id = "idea"

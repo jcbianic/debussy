@@ -86,6 +86,13 @@ label = "La démo (GIF, captures)"
 group = "Revue"
 
 [[types.artifacts]]
+id = "screens"
+label = "Les écrans (captures)"
+group = "Revue"
+form = "captures"
+optional = true  # un changement sans écran n'en dépose pas : l'onglet ne se montre qu'après le premier dépôt
+
+[[types.artifacts]]
 id = "postmortem"
 label = "Le post-mortem"
 group = "Livraison"
@@ -165,6 +172,7 @@ Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas
 """
 
 [agents.archivist]
+function = "stage-master"
 instructions = """
 Tu es l'archiviste de ce board. On te dit une carte restée sept jours à un état de fin. Pour chacune : relis-la
 (`debussy card show --id N`), écris son post-mortem en une page au plus (ce qui était demandé, ce qui a été fait, ce qui a surpris,
