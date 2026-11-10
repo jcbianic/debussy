@@ -34,6 +34,9 @@ class Upload(BaseModel):
     name: str
     data: Base64Bytes
 
+    def attachment(self) -> Attachment:
+        return Attachment(name=self.name, data=self.data)
+
 
 class Say(BaseModel):
     text: str = ""
@@ -101,8 +104,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{key}/messages", response_model=Told)
     def tell_session(key: str, body: Say) -> Told:
-        files = [Attachment(name=f.name, data=f.data) for f in body.files]
-        return bricks().sessions.tell(Tell(name=key, text=body.text, files=files), DIRECTOR)
+        return bricks().sessions.tell(Tell(name=key, text=body.text, files=[f.attachment() for f in body.files]), DIRECTOR)
 
     @r.get("/{key}/files/{name}", response_class=FileResponse)
     def session_file(key: str, name: str) -> FileResponse:

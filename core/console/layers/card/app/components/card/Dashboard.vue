@@ -16,6 +16,7 @@ const props = defineProps<{
 }>();
 const who = defineModel<CardJournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
+const files = defineModel<File[]>("files", { default: () => [] });
 const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: [] }>();
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
@@ -56,13 +57,13 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </header>
           <SessionChat v-if="detail.orchestrator && chat" :chat="chat" :session="detail.orchestrator.name" :now="now">
             <template #footer>
-              <BaseComposer v-model="message" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+              <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
             </template>
           </SessionChat>
           <div v-else class="card-talk__start" data-test="card-talk-start">
             <BaseEmpty v-if="detail.orchestrator">La conversation se lit…</BaseEmpty>
             <BaseEmpty v-else>Pas d'orchestrateur : si son board en donne un, le premier message le démarre.</BaseEmpty>
-            <BaseComposer v-model="message" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+            <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
           </div>
         </template>
         <template v-else-if="tab === CARD_DIFF_TAB">

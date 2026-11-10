@@ -1303,6 +1303,15 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
   await page.locator("[data-test=chat]", { hasText: "Où en es-tu, orchestrateur ?" }).waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-tab.png") });   // for a demo, not a check
+  // A file dropped on that composer (a real drop, with its DataTransfer) waits as a chip, goes with the message, and is drawn in the thread.
+  const dropped = await page.evaluateHandle(() => { const dt = new DataTransfer(); dt.items.add(new File(["des notes"], "glisse.txt", { type: "text/plain" })); return dt; });
+  await page.locator("[data-test=composer]", { has: page.locator("[data-test=card-tell]") }).dispatchEvent("drop", { dataTransfer: dropped });
+  await page.locator("[data-test=chip]", { hasText: "glisse.txt" }).waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-chip.png") });   // for a demo, not a check
+  await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
+  await page.locator("[data-test=file-link]", { hasText: "glisse.txt" }).waitFor();
+  assert.equal(await page.locator("[data-test=chip]").count(), 0, "sent: the chip is gone");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-sent.png") });   // for a demo, not a check
   await page.click("[data-test=card-tab-demo]");
   assert.match(await page.locator("[data-test=card-course]").innerText(), /En revue\s+1 passage/);
   await page.locator("[data-test=card-decision-since]").waitFor();

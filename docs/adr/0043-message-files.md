@@ -32,7 +32,14 @@ chemin libre).
 - Que Debussy extraie des images d'une vidéo ou la transcrive : l'agent a les outils, et le choix lui revient.
 - Le sens agent → Directeur : les artefacts d'une carte le couvrent.
 
+## Les mêmes fichiers vers l'orchestrateur d'une carte et le master d'un board
+
+**D6.** Un message à l'orchestrateur d'une carte (`POST /cards/{id}/orchestrator`) et un message au master d'un board
+(`POST /boards/{id}/master`) portent les mêmes `files` ; la brique Agent les transmet (`AgentTell.files`) à Session. Un dépôt, une
+version : le composer de la console (`BaseComposer`, lié à `files`) est le même partout, par le bouton, le glisser-déposer (le
+formulaire se signale d'un cadre en pointillés) ou le collage.
+
 ## Ce qui n'est pas décidé
 
-Le composer du master d'un board et celui de la page d'une carte parlent par leur brique (`/boards`, `/cards`), pas par `/sessions` :
-ils ne joignent pas encore de fichier. Une pièce jointe à ces deux voies attend sa demande.
+Les autres composers (le journal d'une carte, la note d'un board, l'instance) ne joignent pas de fichier : ils n'écrivent pas à un
+agent.
