@@ -548,12 +548,77 @@ class BoardListing(View):
     pending: list[Pending] = []
 
 
+class WorkflowState(View):
+    """A state placed in the workflow: its `rank` (its column), the `line` of its `[[states]]` header in the text (0: not found), what
+    it takes to enter (`needs`, in words), whether a card may come to it from anywhere, and the card types whose path goes through it."""
+
+    id: str
+    label: str
+    start: bool
+    end: Literal["", "success", "failure"]
+    rank: int
+    line: int
+    anywhere: bool
+    needs: list[str]
+    types: list[str]
+
+
+class WorkflowEdge(View):
+    """A `from`: a card may go `source` → `target`; `types`: the card types that may; `back`: it goes back in the declaration order."""
+
+    source: str
+    target: str
+    types: list[str]
+    back: bool
+
+
+class WorkflowType(View):
+    """A card type and its path, the states it goes through."""
+
+    id: str
+    label: str
+    states: list[str]
+
+
+class Workflow(View):
+    """A board's definition as a graph to draw: its states placed, the `from` between them, the paths of its card types."""
+
+    states: list[WorkflowState]
+    edges: list[WorkflowEdge]
+    types: list[WorkflowType]
+
+    @classmethod
+    def of(cls, x: d.Cycle, text: str) -> Workflow:
+        ranks, edges = x.workflow()
+        lines = d.state_lines(text)
+        found = lines if len(lines) == len(x.states) else [0] * len(x.states)
+        return cls(
+            states=[
+                WorkflowState(
+                    id=s.id,
+                    label=s.label,
+                    start=s.id == x.start,
+                    end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
+                    rank=ranks[s.id],
+                    line=found[i],
+                    anywhere=s.sources is None,
+                    needs=[x.describe(c) for c in s.when],
+                    types=[t.id for t in x.types if x.on_path(t, s.id)],
+                )
+                for i, s in enumerate(x.states)
+            ],
+            edges=[WorkflowEdge(source=e.source, target=e.target, types=list(e.types), back=e.back) for e in edges],
+            types=[WorkflowType(id=t.id, label=t.label, states=list(t.states) or [s.id for s in x.states]) for t in x.types],
+        )
+
+
 class Checked(View):
-    """A definition that reads as a board: its name and its states, in order."""
+    """A definition that reads as a board: its name, its states in order, and its workflow, the graph to draw."""
 
     name: str
     start: str
     states: list[str]
+    workflow: Workflow
 
 
 class Synced(View):

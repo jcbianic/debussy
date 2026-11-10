@@ -990,6 +990,32 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.goto(`${BASE}/instance/boards`);
 });
 
+test("a board's configuration draws its workflow above its definition: a state says what it takes, a draft redraws it", async () => {
+  await page.goto(`${BASE}/instance/boards/self`);
+  await page.locator("[data-test=board-flow-state-draft]").waitFor();
+  await page.locator("[data-test=board-flow-state-on-hold]").waitFor();
+  assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /Cliquez un état/);
+  await page.locator("[data-test=board-flow-state-on-hold]").click();
+  assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /On y vient de partout/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-1-state-selected.png") });   // for a demo, not a check
+  await page.locator("[data-test=board-flow-type] button", { hasText: "Carte" }).click();
+  await page.locator("[data-test=board-flow-state-draft][data-lit]").waitFor();
+  const text = await page.inputValue("[data-test=board-editor]");
+  await page.fill("[data-test=board-editor]", text + '[[states]]\nid = "review"\nlabel = "Revue"\nfrom = ["on-hold", "done"]\n[[states]]\nid = "done"\nlabel = "Fini"\nfrom = ["review"]\nwhen = { artifact = "pr" }\nend = "success"\n'
+    + '[[states]]\nid = "dropped"\nlabel = "Abandonné"\nfrom = ["draft", "on-hold", "review"]\nend = "failure"\n');
+  await page.locator("[data-test=board-flow-state-done]").waitFor();   // redrawn once the typing pauses, nothing saved
+  await page.locator("[data-test=board-flow-state-done]").click();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-0-draft-redrawn.png") });   // for a demo, not a check
+  assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /Il faut un artefact « La PR »/);
+  await page.click("[data-test=board-flow-reveal]");
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "TEXTAREA");
+  await page.fill("[data-test=board-editor]", text + "[[states]]\n");
+  await page.locator("[data-test=board-flow-problem]").waitFor();   // a draft that does not read: why, over the last drawing
+  await page.locator("[data-test=board-flow-state-done]").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-2-draft-that-does-not-read.png") });
+  await page.goto(`${BASE}/instance/boards`);
+});
+
 test("asking for a board starts its author session in the instance's repository, and the board is pending", async () => {
   await page.fill("[data-test=board-search]", "");
   await page.click("[data-test=new-board]");

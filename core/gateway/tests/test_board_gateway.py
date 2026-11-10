@@ -28,6 +28,14 @@ def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, wor
     assert client.get("/boards", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
 
 
+def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a_422(client):
+    ok = client.post("/boards/check", json={"text": FLOW})
+    flow = ok.json()["workflow"]
+    assert ok.status_code == 200 and [s["id"] for s in flow["states"]] == ["todo", "doing", "done"]
+    assert [(e["source"], e["target"]) for e in flow["edges"]] == [("todo", "doing"), ("doing", "done")]
+    assert client.post("/boards/check", json={"text": "[board]\n"}).status_code == 422
+
+
 def test_a_card_is_moved_on_its_board_through_the_cards_routes_and_read_there(client, world):
     world.define("flux", FLOW)
     card = client.post("/cards", json={"title": "T", "board": "flux"}).json()
