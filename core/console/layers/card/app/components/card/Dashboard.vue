@@ -36,7 +36,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
       <span>Sessions <b>{{ detail.sessions.length }}</b></span>
     </p>
     <div class="card-split" :data-wide="tab === CARD_TALK_TAB || undefined">
-      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :live="!!detail.orchestrator && isOngoing(detail.orchestrator.status)" @select="(t) => emit('tab', t)" />
+      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :live="!!detail.orchestrator && isOngoing(detail.orchestrator.status)" :demands="detail.demands" @select="(t) => emit('tab', t)" />
       <section class="card-panel" role="tabpanel" data-test="card-panel">
         <template v-if="shelf">
           <header class="card-panel__head">
@@ -103,7 +103,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
     <div v-if="(detail.awaited.length || detail.waiting.length) && !detail.card.archived_at" class="card-foot">
       <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
       <CardDecisions
-        v-if="detail.awaited.length" :decisions="detail.awaited" :busy="deciding ?? false" :failure="decideFailure ?? ''"
+        v-if="detail.awaited.length" :decisions="detail.awaited" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="cardAskSteps(detail)"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
     </div>

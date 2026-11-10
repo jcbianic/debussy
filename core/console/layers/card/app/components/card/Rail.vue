@@ -4,17 +4,22 @@
 // types, those it refuses from where the card is greyed out with their reason; a stray says so, its board's master puts it back), its orchestrator (spoken to in the talk tab of its page), its agents' sessions (each leads to its page), and archiving it (BaseArchive, in two steps; it is kept with its journal, but
 // its state no longer changes), or, archived, unarchiving it (one step: it only brings it back).
 import type { CardDetail, CardWrite } from "../../utils/cards";
+import type { AskBody } from "../../../../../app/utils/ask";
 
 const props = withDefaults(
   defineProps<{ detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string }>(),
   { writing: false, wrote: "" },
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
-const emit = defineEmits<{ state: [to: string]; type: [to: string]; archive: []; unarchive: []; write: [] }>();
+const emit = defineEmits<{ state: [to: string]; type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody] }>();
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
 const next = ref("");
 const retype = ref("");
+const ask = ref(emptyAsk());
+const asked = computed(() => askBody(ask.value));
+const askable = computed(() => !!card.value.board && !card.value.archived_at && !!props.detail.type?.artifacts.length);
+function submitAsk() { if (asked.value) { emit("demand", asked.value); ask.value = emptyAsk(); } }
 const card = computed(() => props.detail.card);
 const facts = computed(() => [
   { label: "Board", value: card.value.board },
@@ -55,6 +60,15 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       <BasePill>{{ detail.orchestrator.status }}</BasePill>
     </p>
     <p v-else class="rail-note">Pas d'orchestrateur : si son board en donne un, le premier message (onglet Échange) le démarre.</p>
+  </BaseFold>
+  <BaseFold v-if="askable || detail.demands.length" title="Demandes" icon="i-lucide-hand-helping" :count="detail.demands.length">
+    <ul v-if="detail.demands.length" class="card-demands" data-test="card-demands">
+      <li v-for="(d, i) in detail.demands" :key="i" :data-missing="d.missing || undefined">{{ cardDemandText(d) }}</li>
+    </ul>
+    <form v-if="askable" class="form-stack" @submit.prevent="submitAsk">
+      <BaseAsk v-model:form="ask" :types="detail.type!.artifacts" :steps="cardAskSteps(detail)" title="Demander des artefacts" />
+      <UButton type="submit" size="sm" color="neutral" variant="outline" label="Demander" :loading="busy" :disabled="!asked" data-test="card-demand-submit" />
+    </form>
   </BaseFold>
   <BaseFold v-if="detail.writable.length && !card.archived_at" title="Journal" icon="i-lucide-notebook-pen">
     <select v-if="detail.writable.length > 1" :value="line.kind || detail.writable[0]!.id" class="select" aria-label="Genre de la ligne" data-test="card-line-kind" @change="pickKind">

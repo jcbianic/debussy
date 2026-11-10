@@ -29,7 +29,25 @@ export type CardJournalKind = Schemas["JournalKindView"];
 export type CardWrite = { kind: string; text: string; to?: number };
 export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
-export type CardChoice = { decision: string; option: string; note: string };
+export type CardChoice = { decision: string; option: string; note: string; ask?: Schemas["Ask"] };
+
+/** An artifact type the Director asked for, a step of the card, as its board reads it now (required, deposited, missing). */
+export type CardDemand = Schemas["DemandedView"];
+/** A type of artifact asked for, as its tab says it: « demandé · obligatoire · manquant »; empty when nobody asked. Asked for several
+ *  steps, the one still missing is said. */
+export function cardDemandMark(demands: readonly CardDemand[], type: string): string {
+  const of = demands.filter((d) => d.type === type);
+  const d = of.find((x) => x.missing) ?? of.at(-1);
+  return d ? `demandé · ${d.required ? "obligatoire" : "facultatif"} · ${d.deposited ? "déposé" : "manquant"}` : "";
+}
+/** A demand in a line: the type, how, whether deposited, the step, and that the board asks for it anyway. */
+export const cardDemandText = (d: CardDemand) =>
+  [d.type_label, d.required ? "obligatoire" : "facultatif", d.deposited ? "déposé" : "manquant", `pour ${d.state_label}`, ...(d.always ? ["le board l'exige déjà"] : [])].join(" · ");
+/** The steps a demand may aim at: the path of the card's type but the state it is at (its board refuses one that is not ahead). */
+export function cardAskSteps(d: CardDetail): { id: string; label: string }[] {
+  const label = (id: string) => d.course.find((s) => s.state === id)?.label ?? id;
+  return (d.type?.states ?? []).filter((s) => s !== d.card.state).map((id) => ({ id, label: label(id) }));
+}
 /** The list of every card, whatever its board: a tab of the Observabilité page. */
 export const CARDS_LIST = "/observability/cards";
 

@@ -108,3 +108,42 @@ test("on no board, a card is given a state by a word", async () => {
   find("[data-test=card-state-submit]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.state, [["idee"]]);
 });
+
+const ofType = { id: "work", label: "Carte", states: ["todo", "validation"], artifacts: [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }] };
+const asking = (more: Partial<CardDetail> = {}): CardDetail => ({ ...detail(null, "flux"), type: ofType as never, course: [{ state: "validation", label: "À valider", status: "never", visits: [], seconds: 0 }], ...more });
+
+test("the demands of a card are listed, each with how it is asked, whether it is deposited, and its step", async () => {
+  const demands = [
+    { state: "validation", state_label: "À valider", type: "shots", type_label: "Les captures", required: true, deposited: false, missing: true, always: false },
+    { state: "validation", state_label: "À valider", type: "proto", type_label: "Le prototype", required: false, deposited: true, missing: false, always: false },
+  ];
+  const { find, findAll, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  assert.equal(find("[data-test=card-demands]"), null);   // nothing asked yet
+  await set({ detail: asking({ demands }) });
+  assert.deepEqual(findAll("[data-test=card-demands] li").map((li) => li.textContent), ["Les captures · obligatoire · manquant · pour À valider", "Le prototype · facultatif · déposé · pour À valider"]);
+  assert.equal(findAll("[data-test=card-demands] li")[0]!.getAttribute("data-missing"), "true");
+});
+
+test("a demand is made from the rail at any time: types, a step, then « Demander »; nothing picked, nothing to send", async () => {
+  const { find, emitted, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  const send = () => find("[data-test=card-demand-submit]") as HTMLButtonElement;
+  assert.ok(send().disabled);
+  (find("[data-test=ask-shots]")!.querySelectorAll("button")[2] as HTMLButtonElement).click();
+  await set({});
+  const step = find("[data-test=ask-step]") as HTMLSelectElement;
+  assert.deepEqual([...step.options].map((o) => o.value), ["", "validation"]);   // the path but the state it is at (todo)
+  step.value = "validation";
+  step.dispatchEvent(new Event("change"));
+  await set({});
+  send().click();
+  assert.deepEqual(emitted.demand, [[{ to: "validation", required: ["shots"], optional: [] }]]);
+});
+
+test("no demand from the rail for a card off a board, an archived one, or a type that declares no artifact", async () => {
+  const { find, set } = await mount(Rail, { detail: { ...asking(), card: { ...asking().card, board: "" } }, busy: false, failure: "" });
+  assert.equal(find("[data-test=card-demand-submit]"), null);
+  await set({ detail: asking({ card: { ...asking().card, archived_at: "2026-11-09T10:00:00Z" } }) });
+  assert.equal(find("[data-test=card-demand-submit]"), null);
+  await set({ detail: asking({ type: { ...ofType, artifacts: [] } as never }) });
+  assert.equal(find("[data-test=card-demand-submit]"), null);
+});
