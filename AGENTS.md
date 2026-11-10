@@ -70,7 +70,9 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   `test_every_name_and_verb_of_an_interface_has_a_user_outside` holds it.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
   where it lives, through its interface. Write the test first when you can (`/tdd`). A console presenter's test sits beside it
-  (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out. `pytest --cov` fails under 95 % of lines and branches.
+  (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out. `pnpm test` runs every
+  file in one process: a composable's test opens with `startEach(import.meta.url)` and awaits the `unmount()` of what it mounts (`stop`,
+  `console/test/composable.ts`, fails the test that leaves one mounted). `pytest --cov` fails under 95 % of lines and branches.
 - **A new brick lives in four places** (ADR 0014, its checklist): `domain/debussy/<brick>/` (exporting `wire` and its `SCHEMA_V1`, called by `build.py` and `schema.py`), `cli/…/<brick>.py`,
   `gateway/…/<brick>.py`, `console/layers/<brick>/`, and its name in the import contracts (`[tool.importlinter]`, core/pyproject.toml).
   `core/tests/test_architecture.py` checks the four places and that the contracts cover the brick: `test_every_brick_is_wired_served_spoken_and_shown`,
@@ -164,7 +166,8 @@ typecheck` (types generated first), `pnpm e2e` in `core/console/`; run one alone
 `core/pyproject.toml`), `mypy` (strict) checks the types of the three packages and their tests, `pytest --cov` measures lines and
 branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the skins' tokens; `console/lint/`).
-`pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start --build` (so the start command is tested too, on a fresh build) with a fake
+`pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start` (so the start command is tested too, and builds the console as a real start does: when
+its sources or the gateway's address changed since its last build) with a fake
 `claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand, start it for a dev instance outside the checkout (it
 holds none), which runs the checkout's code with no tag: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core
 debussy instance init --dev`, then `uv sync && uv run debussy start` there, and `uv run debussy stop` from another terminal in the same folder. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
