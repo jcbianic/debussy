@@ -428,6 +428,19 @@ def test_each_conversation_of_the_master_draws_its_agent_from_the_boards_post(wo
     assert [(a.agent, a.weight, a.share) for a in world.boards.get("b").board.master.agents] == [("ravel", 2, 67), ("messiaen", 1, 33)]
 
 
+def test_an_agent_holds_its_posts_on_every_board_that_reads_with_its_weight_and_share(world):
+    agents = '[agents.ravel]\nfunction = "board-master"\n[agents.messiaen]\nfunction = "board-master"\n'
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nmaster = "ravel"\n') + agents)
+    held = [(p.scope, p.scope_name, p.post, p.function, p.weight, p.share) for p in world.boards.posts("ravel")]
+    assert held == [
+        ("board:b", "Deux", "Board Master", "board-master", 2, 67),
+        ("board:c", "Trois", "Board Master", "board-master", 1, 100),
+    ]
+    assert world.assignments.agent("ravel").posts == world.boards.posts("ravel")  # what its page shows
+    assert world.boards.posts("satie") == []
+
+
 def test_a_role_the_board_declares_reads_by_the_agent_bricks_grammar_or_the_board_does_not_check(world):
     with pytest.raises(DomainError) as e:
         world.boards.check(TWO + '[agents.chef]\nmodele = "opus"\n')

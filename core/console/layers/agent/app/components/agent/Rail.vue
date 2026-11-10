@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// An agent's rail: who it presents itself as (its face, its name, its personality) and what it may do (who declares it, its model and
-// effort, its skills, the tools it has, those it never has). `face`: where its image is served, null when it names none; an image that
-// does not load is not drawn.
-import type { AgentView } from "../../utils/assignments";
+// An agent's rail: who it presents itself as (its face, its name, its personality), what it may do (who declares it, its model and
+// effort, its skills, the tools it has, those it never has), and its function with the posts it holds, each where it is, with its
+// share of their assignments (ADR 0042). `face`: where its image is served, null when it names none; an image that does not load is
+// not drawn.
+import type { AgentPost, AgentView } from "../../utils/assignments";
 
-const props = defineProps<{ agent: AgentView; face: string | null }>();
+const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[] }>();
 const broken = ref(false);
 const BY: Record<string, string> = { core: "le core", instance: "l'instance" };
 const facts = computed(() => [
@@ -14,6 +15,7 @@ const facts = computed(() => [
   { label: "Outils", value: props.agent.allowed_tools.join(", ") || "tous", mono: true },
   { label: "Jamais", value: props.agent.disallowed_tools.join(", ") || "aucun", mono: true },
 ]);
+const held = computed(() => props.posts.map((p) => ({ label: p.post, value: `${p.scope_name} · poids ${p.weight} · ${p.share} %` })));
 </script>
 
 <template>
@@ -29,5 +31,12 @@ const facts = computed(() => [
   </BaseFold>
   <BaseFold title="Permissions" icon="i-lucide-shield">
     <BaseFacts :facts="facts" data-test="agent-permissions" />
+  </BaseFold>
+  <BaseFold title="Postes" icon="i-lucide-network">
+    <div data-test="agent-posts">
+      <BaseFacts :facts="[{ label: 'Fonction', value: agent.function, mono: true }, ...held]" />
+      <BaseEmpty v-if="!agent.function">Aucune fonction : il ne tient aucun poste, il ne reçoit que des délégations.</BaseEmpty>
+      <BaseEmpty v-else-if="!posts.length">Aucun poste ne le prend encore.</BaseEmpty>
+    </div>
   </BaseFold>
 </template>

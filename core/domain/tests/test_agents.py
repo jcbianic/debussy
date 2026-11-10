@@ -561,6 +561,14 @@ def test_an_agent_adopted_before_any_declaration_and_one_born_bare_are_one_versi
     assert [(v.number, v.assignments) for v in world.assignments.agent("lead").versions] == [(1, 2)]
 
 
+def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
+    held = agent_brick.AgentPost(scope="ticket:7", scope_name="Le ticket 7", post="Chef", function="chief", weight=2, share=67)
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, core=(Agent("lead"), Agent("scout")), posts=lambda id: [held] if id == "lead" else []
+    )
+    assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
+
+
 def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed_declared_by_nobody(world):
     declare(world, "scout", 'model = "opus"\n')
     tell(world, "scout-7", "x", Birth(role="scout", owner="ticket:7"))

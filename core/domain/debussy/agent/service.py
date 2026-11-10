@@ -12,7 +12,7 @@
                              checks the agents it puts at a post against (a read of files: not for a page that polls)
   agents()                   every agent declared, by the core and the instance, or played, each completed, with its assignments and
                              what they cost (a read of files: not for a page that polls)
-  agent(id)                  one agent: its identity, its assignments each with its version, its versions (a read of its file: the same)
+  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions (a read of its file: the same)
   face(id)                   the image its persona names, in the instance's repository (a file)
 
 An agent's sessions are owned by `assignment:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
@@ -37,6 +37,7 @@ from debussy.agent.views import (
     AgentAssignment,
     AgentDetail,
     AgentListing,
+    AgentPost,
     AgentVersion,
     AgentView,
     AssignmentDetail,
@@ -62,13 +63,15 @@ class Assignments:
         agents: Path | None = None,
         core: Sequence[Agent] = (),
         functions: Sequence[str] = (),
+        posts: Callable[[str], Sequence[AgentPost]] = lambda id: (),
         clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `core`: the agents the bricks above declare in their code, the ones `agents()` lists first; `functions`: the words of the posts
-        the bricks above give, one of which an agent's function is (ADR 0042, D4)."""
+        the bricks above give, one of which an agent's function is (ADR 0042, D4); `posts`: the posts an agent holds, read by the bricks
+        above that give them (a read of their ledger: this brick names none of them)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
-        self._core, self._functions = {r.id: r for r in core}, tuple(functions)
+        self._core, self._functions, self._posts = {r.id: r for r in core}, tuple(functions), posts
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -111,8 +114,8 @@ class Assignments:
 
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with its assignments (archived ones too), each with the version of the agent it was born of
-        and its current session, and its versions (`model.versions`), newest first. An agent nobody declares is read by its assignments;
-        NOT_FOUND without any. Its file is read with the lock released."""
+        and its current session, the posts it holds (as the bricks above say them), and its versions (`model.versions`), newest first.
+        An agent nobody declares is read by its assignments and its posts; NOT_FOUND without any. Its file is read with the lock released."""
         d.checked_agent(id)
         with self._lock:
             held = self._store.listed(role=id, archived=None)
@@ -120,8 +123,12 @@ class Assignments:
             asked = [a.entry.requester.ref for a in held if a.entry.requester.kind == "session"]
             names = self._sessions.names(asked) if asked else {}
         core, mine, error = self._declarations(id)
-        if core is None and mine is None and not error and not held:
-            raise not_found("UNKNOWN", f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue")
+        posts = list(self._posts(id))
+        if core is None and mine is None and not error and not held and not posts:
+            raise not_found(
+                "UNKNOWN",
+                f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue, il ne tient aucun poste",
+            )
         of: dict[str, list[SessionView]] = {}
         for s in sessions:
             of.setdefault(s.owner, []).append(s)
@@ -130,6 +137,7 @@ class Assignments:
         now = d.fingerprint((core or Agent(id)).over(mine).kept()) if (core or mine) and not error else ""
         return AgentDetail(
             agent=self._identity(id, held, (core, mine, error)),
+            posts=posts,
             assignments=[
                 AgentAssignment(**dict(AssignmentView.of(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id])
                 for a in held

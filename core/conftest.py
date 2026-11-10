@@ -253,7 +253,14 @@ class World:
             new_id=lambda: f"id-{next(ids):04d}",
         )
         functions = (*FUNCTIONS, *instance.FUNCTIONS)
-        self.assignments = Assignments(ledger, self.sessions, agents=self.folder.parent / "agents", functions=functions, clock=clock)
+        self.assignments = Assignments(
+            ledger,
+            self.sessions,
+            agents=self.folder.parent / "agents",
+            functions=functions,
+            posts=lambda id: self.boards.posts(id),
+            clock=clock,
+        )
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks

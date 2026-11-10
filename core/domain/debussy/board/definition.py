@@ -364,6 +364,14 @@ class Definition:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""
         return next((r for i, r in self.agents if i == id), None)
 
+    def posts(self) -> list[tuple[str, Post]]:
+        """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
+        found = [("Board Master", self.master)]
+        found += [(f"Stage Master de l'état « {s.label} »", s.master) for s in self.cards.states if s.master]
+        found += [(f"Orchestrateur des cartes « {t.label} »", t.orchestrator) for t in self.cards.types if t.orchestrator]
+        found += [(f"Lane Master des lanes « {t.label} »", t.orchestrator) for t in self.lanes.types if t.orchestrator]
+        return found
+
 
 def changed(before: Definition | None, after: Definition) -> str:
     """What a new definition did to a board's states, a word each: the states it gained (`+review`), then those it lost (`-qa`); empty
