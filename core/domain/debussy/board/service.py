@@ -21,11 +21,13 @@
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
   clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
-  sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside
+  sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside;
+                            a relief of its posts at its threshold, with messages waiting, relieved (ADR 0042, D5)
 
 and, for the Card brick, which asks its card's board before it writes a state, a deposit or a decision:
 
-  posts(agent)              the posts an agent holds on the boards, its weight and its share at each (ADR 0042): what its page shows
+  posts()                   every post the boards give and each agent that holds it, its weight and its share (ADR 0042): what the
+                            Organisation and an agent's page show
   rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
                             card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
   workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
@@ -252,27 +254,96 @@ class Boards:
             groups = tuple(self._store.groups(b.id))
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
-        name, post = (x.name, x.master) if x else (b.name, None)
+        name = x.name if x else b.name
         brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := self._conversation(talks, conversation, new)) is not None:
+            if held.due:  # its context reached its threshold: its post passes the hand before its next run
+                return self._relieve(b.id, held, self._master_birth(b, x, brief, held.title), why + text, caller, files)
             return self._agents.tell(
                 AssignmentTell(name=held.key, text=why + text, files=files or []), caller
             )  # its role, whatever the board names now
         free = (f"master-{b.id}", *(f"master-{b.id}.{n}" for n in range(2, len(talks) + 3)))
         born = next(n for n in free if all(a.name != n or a.archived for a in talks))
-        role = post.draw(self._chance) if post else d.MASTER_ROLE  # unreadable: the core's agent, to repair the file
-        birth = Birth(
+        birth = self._master_birth(b, x, brief, clipped_title(f"Master du board {name}"))
+        return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
+
+    def _master_birth(self, b: BoardEntry, x: definition.Definition | None, brief: str, title: str) -> Birth:
+        """A conversation of the board's master, a relief of its Board Master's post (ADR 0039, 0042): its agent drawn by the post
+        (the core's, to repair a file that does not read), its post's threshold."""
+        post = x.master if x else None
+        role = post.draw(self._chance) if post else d.MASTER_ROLE
+        return Birth(
             role=role,
             owner=f"board:{b.id}",
-            title=clipped_title(f"Master du board {name}"),
+            title=title,
             cwd=self._cwd,
             brief=brief,
             default=core_agent(role),
             over=declared(x, role) if x else None,
+            threshold=post.threshold if post else 0,
+            relief=True,
         )
-        return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
+
+    def _relieve(
+        self, board: str, a: AssignmentView, birth: Birth, text: str, caller: Caller, files: list[Attachment] | None = None
+    ) -> Told:
+        """`a`, a relief of one of the board's posts, relieved (ADR 0042, D5): the end of its last run is its handover, written in the
+        board's journal signed by its session; a new relief of its name, `birth`'s, is told it, then `text`, then what waited."""
+        assert a.current is not None  # due: it has a current session
+        runs = self._sessions.get(a.current.id).runs
+        said = d.handed_over(runs[-1].result if runs else "")
+        with self._lock, self._store.transaction():
+            self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
+        told = "\n\n".join(x for x in (prompts.handover(a.name, said), text.strip()) if x)
+        tell = AssignmentTell(name=a.name, text=told, birth=birth, files=files or [])
+        return self._agents.relieve(a.key, tell, f"relevée à son seuil : {a.name} passe la main à sa relève", caller)
+
+    def _relieved(self) -> builtins.list[str]:
+        """The pass's part (ADR 0042, D5): each relief of a board's posts whose session reached its threshold, at rest with messages
+        waiting for it, relieved; the ones relieved, by name."""
+        relieved = []
+        with self._lock:
+            boards = self._store.listed()
+        for b in boards:
+            due = [a for a in self._agents.owned(f"board:{b.id}").assignments if a.due and a.current and a.current.pending]
+            for a in due:
+                birth = self._birth_of(b, a)
+                if birth is None:
+                    continue
+                try:
+                    self._relieve(b.id, a, birth, "", engine("sweep"))
+                except DomainError:  # paused: the next pass relieves it
+                    continue
+                relieved.append(a.name)
+        return relieved
+
+    def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
+        """The birth of the relief of `a`, by the post its name says: a conversation of the master, or a state's stage master; None
+        for another (an author: no post) or a post the board no longer gives."""
+        problem = _problem(b.definition)
+        x = None if problem else _parsed(b.definition)
+        if a.name == f"master-{b.id}" or a.name.startswith(f"master-{b.id}."):
+            with self._lock:
+                groups = tuple(self._store.groups(b.id))
+            brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
+            return self._master_birth(b, x, brief, a.title)
+        state = a.name.removeprefix(f"stage-{b.id}-")
+        o = self.rules(b.id).cards.stage(state) if x is not None and state != a.name else None
+        if o is None:
+            return None
+        return Birth(
+            role=o.role,
+            owner=f"board:{b.id}",
+            title=a.title,
+            cwd=self.workdir(b.id),
+            brief=o.brief,
+            default=o.default,
+            over=o.over,
+            threshold=o.threshold,
+            relief=True,
+        )
 
     @staticmethod
     def _conversation(talks: list[AssignmentView], name: str, new: bool) -> AssignmentView | None:
@@ -461,7 +532,7 @@ class Boards:
                 else:
                     self._adopt(b, x, text, caller)
                     adopted.append(id)
-        return Synced(registered=registered, adopted=adopted)
+        return Synced(registered=registered, adopted=adopted, relieved=self._relieved())
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 

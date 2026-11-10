@@ -1369,6 +1369,11 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
   await page.locator("[data-test=chat]", { hasText: "Où en es-tu, orchestrateur ?" }).waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-tab.png") });   // for a demo, not a check
+  if (process.env.E2E_SHOTS) {   // the tabs fold into a row under 900 px
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-tab-narrow.png") });   // for a demo, not a check
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
   // A file dropped on that composer (a real drop, with its DataTransfer) waits as a chip, goes with the message, and is drawn in the thread.
   const dropped = await page.evaluateHandle(() => { const dt = new DataTransfer(); dt.items.add(new File(["des notes"], "glisse.txt", { type: "text/plain" })); return dt; });
   await page.locator("[data-test=composer]", { has: page.locator("[data-test=card-tell]") }).dispatchEvent("drop", { dataTransfer: dropped });
@@ -1429,7 +1434,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
   await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
-  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["CADRAGE", "REVUE", "OBSERVABILITÉ"]);
+  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["ORCHESTRATEUR", "CADRAGE", "REVUE", "OBSERVABILITÉ"]);
   await page.click("[data-test=card-tab-questions]");
   await page.click("[data-test=card-answer-tri-a]");
   await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
@@ -2118,6 +2123,39 @@ test("a lane is moved from its rail to a state its board offers, a refused one g
   assert.match(await page.locator("[data-test=lane-row]", { has: page.locator("[data-test=lane-archived]") }).innerText(), /9\.1\.0\s+La 9\.1\.0\s+release\s+En construction\s+archivée/);
   await page.click("[data-test=lane-new]");   // an archived lane is no longer offered as a destination
   assert.deepEqual(await page.locator("[data-test=lane-new-destination] option").allInnerTexts(), ["le tronc"]);
+});
+
+test("cards join a lane from its page, in one gesture, and show in the columns of its board; one leaves from the rail", async () => {
+  writeFileSync(join(instance, "boards", "equipe.toml"),   // a board of its own, its cards without an orchestrator: the Director reads why nobody was told
+    '[board]\nname = "Équipe"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n'
+    + '[[lanes.states]]\nid = "scope"\nlabel = "Scope"\n[[lanes.types]]\nid = "release"\nlabel = "Release"\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/equipe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  assert.equal((await gateway("/lanes", { method: "POST", headers: json, body: JSON.stringify({ board: "equipe", id: "3.0.0", title: "La 3.0.0" }) })).status, 201);
+  const numbers = [];
+  for (const title of ["Le tableau", "Les filtres"]) {
+    const r = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ board: "equipe", title }) });
+    assert.equal(r.status, 201);
+    numbers.push((await r.json()).id);
+  }
+  await page.goto(`${BASE}/boards/equipe/lanes/3.0.0`);
+  await page.locator("[data-test=lane-cards-empty]").waitFor();
+  await page.locator("[data-test=lane-roster-empty]").waitFor();
+  await page.click("[data-test=lane-add]");
+  await page.locator("[data-test=lane-add-card]").first().waitFor();
+  assert.equal(await page.locator("[data-test=lane-add-card]").count(), 2);
+  assert.equal(await page.locator("button[type=submit]").isDisabled(), true);   // nothing chosen
+  for (const box of await page.locator("[data-test=lane-add-card] input").all()) await box.check();
+  await page.click("button[type=submit]");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 2);   // in the columns of its board
+  assert.equal(await page.locator("[data-test=lane-roster-card]").count(), 2);
+  await page.locator("[data-test=lane-not-told]").waitFor();   // the board gives its cards no orchestrator: said, and joined all the same
+  assert.match(await page.locator("[data-test=lane-not-told]").innerText(), /orchestrateur/);
+  await page.locator("[data-test=lane-line]", { hasText: `a fait entrer la carte ${numbers[0]}` }).waitFor();
+  await shot("lane-avec-cartes");
+  await page.locator("[data-test=lane-roster-card]", { hasText: "Les filtres" }).locator("[data-test=lane-leave]").click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=lane-roster-card]").length === 1);
+  await page.locator("[data-test=lane-line]", { hasText: `a fait sortir la carte ${numbers[1]}` }).waitFor();
+  assert.equal(await page.locator("[data-test=board-card]").count(), 1);
 });
 
 test("a board that declares no lane type opens no lane, and the form says why", async () => {

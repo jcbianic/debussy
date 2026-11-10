@@ -162,3 +162,23 @@ def test_a_delay_without_a_master_or_out_of_range_does_not_read(world):
         with pytest.raises(DomainError) as e:
             world.boards.check(text)
         assert why in e.value.why
+
+
+def test_a_stage_master_past_its_threshold_is_relieved_by_the_pass_and_the_next_card_goes_to_its_relief(tempo):
+    a, b = new(tempo), new(tempo)
+    tempo.cards.set_state(str(a), "staging")
+    (first,) = promoter(tempo)
+    run = tempo.sessions.get(first.current.id).runs[-1].id
+    tempo.agent.usage(run, used=150_000, window=200_000)  # 75 %: past the instance's 70
+    tempo.agent.finish(run, result="La PR de promotion est ouverte.")
+    tempo.sessions.sweep()
+    tempo.cards.set_state(str(b), "staging")  # told while it is full: held for its relief
+    assert len(tempo.agent.launches) == 1  # the first stage master's run, nothing more: the second card waits for its relief
+    tempo.debussy.sweep()
+
+    found = tempo.assignments.list(owner="board:tempo", archived=None).assignments
+    assert [(x.name, x.archived) for x in found if x.role == "promoter"] == [("stage-tempo-staging", False), ("stage-tempo-staging", True)]
+    prompt = tempo.agent.launches[-1][0].prompt
+    assert "La PR de promotion est ouverte." in prompt and f"carte {b}" in prompt
+    lines = [x.text for x in tempo.boards.get("tempo").journal if x.kind == "handover"]
+    assert lines == ["stage-tempo-staging : La PR de promotion est ouverte."]

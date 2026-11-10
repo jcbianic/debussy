@@ -284,8 +284,9 @@ def decisions(lines: Iterable[Entry], names: Mapping[str, str] | None = None) ->
 
 def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], awaited: Iterable[DecisionView] = ()) -> list[ArtifactGroup]:
     """A card's artifacts by category (its board's `group`, in the order it first comes) and type (in the board's order; a type it no
-    longer declares, after), every type it declares even with nothing deposited: each with its versions, whether a decision awaited is
-    taken on it, and how many questions of its current version are open."""
+    longer declares, after), every type it declares even with nothing deposited, but an optional one, which comes with its first deposit
+    (a category left with no type is omitted): each with its versions, whether a decision awaited is taken on it, and how many questions
+    of its current version are open."""
     found = list(lines)
     notes = _notes(found, names)
     asked = {t for x in awaited for t in x.on}
@@ -300,11 +301,14 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
         versions = _versions(t, found, words, names, notes)
         current = versions[-1] if versions and versions[-1].decision is None else None
         open = sum(1 for d in current.deposits for q in d.questions if q.answer is None) if current else 0
+        count = sum(len(v.deposits) for v in versions)
+        if a and a.optional and not count:
+            continue
         shelf = ArtifactsOfType(
             type=t,
             label=a.label if a else t,
             form=a.form if a else "file",
-            count=sum(len(v.deposits) for v in versions),
+            count=count,
             awaited=t in asked,
             open=open,
             versions=versions,

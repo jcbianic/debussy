@@ -4,6 +4,7 @@
 un board qui se comporterait à peu près comme le board self de la v4 ? ». Amende l'ADR 0017 (A1 : les conditions d'entrée
 reviennent, deux formes sur quatre).
 *Amendé par l'ADR 0022* : artefacts, décisions et orchestrateur se déclarent dans un type de carte (`[[types]]`), que le board déclare.
+*Amendé (carte 55)* : la clé `optional` d'un type d'artefact (voir « L'artefact optionnel » en fin de page).
 
 ## Le contexte
 
@@ -98,3 +99,15 @@ plus. Les fichiers sont dans `<runtime>/media/cards/<id>/`, nommés par le numé
 
 Le graphe de cartes (`children`), les genres de ligne qu'un board déclare (#165), le réveil du master par la passe ; le dépôt d'un
 artefact depuis la console ; un artefact qui n'est pas un fichier (un lien vers une PR), à sa deuxième utilisation.
+
+## L'artefact optionnel (amendement, carte 55)
+
+Un type d'artefact se déclare `optional = true` (défaut `false`) quand une carte peut ne jamais le porter : les captures d'un changement
+sans écran. Sa carte ne le montre alors qu'à son premier dépôt (`Cards.get` ne le met pas dans `groups` tant que son compte est nul ;
+une catégorie sans type est omise) ; versions et compte ne changent pas, ni la forme de la vue, donc ni la console ni ses types.
+
+- **Une garde à la lecture du board** : un type `optional` que nomme une condition `{ artifact = … }` ou le `on` d'une décision est refusé
+  (« un artefact optionnel ne peut pas être exigé »). Il serait à la fois caché et bloquant ; une contradiction se dit à l'écriture.
+- **Il réapparaît au premier dépôt seulement**, pas quand l'orchestrateur l'attend : attendre, c'est exiger, et la garde l'exclut.
+- **Écartée** : lever l'exigence de `demo` pour que les changements backend passent. Le board sépare plutôt la preuve (`demo`, exigée) des
+  captures (`screens`, optionnelles).

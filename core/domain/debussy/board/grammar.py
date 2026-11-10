@@ -19,7 +19,9 @@ whose grammar is this module's:
     icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
     master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the core's); a post is an agent
-                                        # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99)
+                                        # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
+                                        # its long form says its threshold too: { agents = <any of the three>, threshold = 60 }, in
+                                        # percent of its sessions' context window, over its model's and the instance's ([relief])
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -57,6 +59,8 @@ whose grammar is this module's:
     form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
                                         # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for)
                                         # or link (an https address, a PR, a ticket); see the Card brick
+    optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
+                                        # and no `when` or `on` may ask for it
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -281,6 +285,7 @@ class _Reader:
     def __init__(self) -> None:
         self.state_ids: set[str] = set()
         self.artifact_ids: set[str] = set()
+        self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
         self.decision_ids: set[str] = set()
         self.paths: dict[str, tuple[Any, Any, str]] = {}  # a type's raw `states` and `from`, and its place, read once the states are
         self.card_states: set[str] = set()  # the states of the cards, which a lane's `wake` and `cards` name
@@ -338,6 +343,7 @@ class _Reader:
                 "un board qui déclare des lanes déclare au moins un type de lane ([[lanes.types]]) : sans type, aucune lane ne s'ouvre",
             )
         self.artifact_ids = {a.id for x in types for a in x.artifacts}
+        self.optional_ids = {a.id for x in types for a in x.artifacts if a.optional}
         self.decision_ids = {y.id for x in types for y in x.decisions}
         raw = self.tables(data.get("states", []), f"{at}states")
         if not raw:
@@ -373,7 +379,8 @@ class _Reader:
         self.unique([a.id for a in artifacts], f"{at}.artifacts")
         own = {a.id for a in artifacts}
         decisions = tuple(
-            self.decision(y, f"{at}.decisions[{i}]", own) for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
+            self.decision(y, f"{at}.decisions[{i}]", own, {a.id for a in artifacts if a.optional})
+            for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
         )
         self.unique([y.id for y in decisions], f"{at}.decisions")
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
@@ -503,7 +510,9 @@ class _Reader:
             return AllLanes(self.named(c["lanes"], f"{at}.lanes", self.state_ids, "un état de lane ([[lanes.states]])"))
         if "artifact" in c:
             what = f"un type d'artefact d'un type de {self.noun} ([[{self.types_at}.artifacts]])"
-            return Deposited(self.ref(c["artifact"], f"{at}.artifact", self.artifact_ids, what))
+            return Deposited(
+                self.not_optional(self.ref(c["artifact"], f"{at}.artifact", self.artifact_ids, what), f"{at}.artifact", self.optional_ids)
+            )
         what = f"une décision d'un type de {self.noun} ([[{self.types_at}.decisions]])"
         return Decided(self.ref(c["decision"], f"{at}.decision", self.decision_ids, what))
 
@@ -514,11 +523,15 @@ class _Reader:
             raise self.bad(at, f"au moins un état : {what}")
         return found
 
-    def decision(self, x: dict[str, Any], at: str, artifacts: set[str]) -> Decision:
+    def decision(self, x: dict[str, Any], at: str, artifacts: set[str], optional: set[str]) -> Decision:
         self.keys(x, at, {"id", "label", "on", "by", "options"})
         id = self.word(x.get("id"), f"{at}.id")
         on = tuple(
-            self.ref(a, f"{at}.on", artifacts, f"un type d'artefact de ce type de {self.noun} ([[{self.types_at}.artifacts]])")
+            self.not_optional(
+                self.ref(a, f"{at}.on", artifacts, f"un type d'artefact de ce type de {self.noun} ([[{self.types_at}.artifacts]])"),
+                f"{at}.on",
+                optional,
+            )
             for a in self.items(x.get("on", []), f"{at}.on")
         )
         by = x.get("by", "")
@@ -537,7 +550,18 @@ class _Reader:
         return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
 
     def post(self, value: Any, at: str, function: str) -> Post:
-        """A post of this function (ADR 0042, D3): an agent, a list of agents (equal weights), or a table of agents and their weights."""
+        """A post of this function (ADR 0042, D3): an agent, a list of agents (equal weights), or a table of agents and their weights;
+        or, to say its threshold (D6), its long form, a table of its `agents` (any of the three) and its `threshold`."""
+        if isinstance(value, dict) and ("agents" in value or "threshold" in value):
+            if not isinstance(value.get("agents"), (str, list, dict)):
+                raise self.bad(at, "la forme longue d'un poste nomme ses agents : { agents = <un poste>, threshold = <en %> }")
+            self.keys(value, at, {"agents", "threshold"})
+            threshold = value.get("threshold", 0)
+            if "threshold" in value and (not isinstance(threshold, int) or isinstance(threshold, bool) or not 1 <= threshold <= 100):
+                raise self.bad(
+                    f"{at}.threshold", f"une part de la fenêtre de contexte, en pour cent, un entier de 1 à 100, pas {threshold!r}"
+                )
+            return replace(self.post(value["agents"], f"{at}.agents", function), threshold=threshold)
         if isinstance(value, str):
             return Post(function, ((self.agent_named(value, at), 1),))
         if isinstance(value, list) and value:
@@ -632,13 +656,21 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
-        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form)
+        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at))
+
+    def not_optional(self, type: str, at: str, optional: set[str]) -> str:
+        """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the
+        types its own card type declares optional; an entry (`when`), which names a type for every card type, to those any type of the
+        cycle declares optional: an id optional in one type and not in another is refused there."""
+        if type in optional:
+            raise self.bad(at, f"un artefact optionnel ne peut pas être exigé : {type!r} est optional = true")
+        return type
 
     # ---- the shapes
 

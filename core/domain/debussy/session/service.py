@@ -12,12 +12,14 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
+  hand_over(key, req, why)   archived, and what waits for it told after the text of the tell `req` makes: a relief, a brick above's act
   trail(key, limit=)         the acts on a session, newest first: who declared each, which verb, how it went (a refusal too); cheap
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
   names(ids)                 the names of these sessions, for a brick above that shows them as parties
   rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
-  sweep(rank=)               the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits,
-                             in the order `rank` gives (a brick above's word on what a session works for), else the oldest first
+  sweep(rank=, renew=)       the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits,
+                             in the order `rank` gives (a brick above's word on what a session works for), else the oldest first;
+                             a session past the threshold `renew` gives for it gives way to a new one (`Renewal`), as a tell's does
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
 message is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a
@@ -65,6 +67,7 @@ from debussy.session.views import (
     MessageView,
     RateLimits,
     RateWindowView,
+    Renewal,
     RunView,
     SessionView,
     Start,
@@ -101,6 +104,9 @@ class _Refusal(Exception):
 
 type Rank = Callable[[str, str], tuple[int, ...]]
 """What a brick above says of a waiting session, from its owner (`<kind>:<ref>`) and its role: where it stands in the line, the lowest first."""
+
+type Renew = Callable[[str, str], Renewal | None]
+"""What a brick above says of a waiting session, from its owner and its role: when it gives way to a new one (None: never)."""
 
 
 class Sessions:
@@ -154,6 +160,24 @@ class Sessions:
                 self._act("archive", caller, s.id, detail=reason, at=at)
             return Archived(session=a.id, name=a.name, archived_at=a.archived_at or at)
 
+    def hand_over(self, key: str, req: Tell, reason: str, caller: Caller = DIRECTOR) -> Told:
+        """The session `key` archived with `reason`, and what waits for it told after `req`'s text in the tell `req` makes (to another
+        session, which it may start), in one transaction: a relief, a brick above's act (ADR 0042, D5). Its files are read where `key`
+        keeps them. Refused, and nothing written, when the tell is (the pause)."""
+        paused = self._paused()
+        with self._acting():
+            s, at = self._need(key), self._clock()
+            pending = self._store.pending(s.id)
+            self._store.save_session(d.archive(s, at, reason))
+            self._act("archive", caller, s.id, detail=reason, at=at)
+            waited = [d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names]) for m in pending]
+            text = SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
+            self._store.deliver([m.id for m in pending if m.id is not None], "", at)
+            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused)
+        if launching is not None and not self._launch(launching):
+            return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
+        return told
+
     def annotate(self, key: str, title: str, caller: Caller = DIRECTOR) -> SessionView:
         """The session's title changed (empty clears it), for the Director, its owner and the session itself; nothing else of it changes,
         no run or message is touched, nothing is woken, and an archived session can be retitled. The first verb to enforce rights."""
@@ -170,10 +194,11 @@ class Sessions:
             [x] = self._store.listed(id=s.id)
             return SessionView.of(x)
 
-    def sweep(self, rank: Rank | None = None) -> Swept:
+    def sweep(self, rank: Rank | None = None, renew: Renew | None = None) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages), each in its own
         transaction, its run launched once that one is committed. `rank` (given by the brick above that knows what a session works
-        for) orders those that wait: the lowest first, the oldest first among equals; none: the oldest first."""
+        for) orders those that wait: the lowest first, the oldest first among equals; none: the oldest first. `renew` (the same brick's)
+        says when a session that waits gives way to a new one, its context read at the end of the run that just settled (`Renewal`)."""
         with self._lock:
             live = self._store.live_runs()
         settled = sum(self._settle(r) for r in live)
@@ -183,9 +208,16 @@ class Sessions:
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
+        renewals = {s.id: renew(party_key(s.owner), s.role) for s in waiting if s.context.used} if renew is not None else {}
         for s in waiting:
             with self._acting():
-                launching = self._prepare(s, engine("sweep")) if isinstance(gates.admit(self._facts(paused)), gates.Go) else None
+                go = isinstance(gates.admit(self._facts(paused)), gates.Go)
+                r = renewals.get(s.id)
+                if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
+                    if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
+                        continue
+                    s = self._succeed(s, r, engine("sweep"), self._clock())
+                launching = self._prepare(s, engine("sweep")) if go else None
                 if launching is not None:
                     self._act("deliver", engine("sweep"), s.id, launching.run.id)
             if launching is not None and self._launch(launching):
@@ -422,6 +454,12 @@ class Sessions:
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
         live = next((r for r in self._store.runs(s.id) if r.live), None)
+        due = not created and live is None and req.renew is not None and d.renews(s.context, req.renew.at)
+        if due and req.renew is not None and req.renew.hold:
+            verdict = gates.Held("RELIEF", "contexte plein : la session attend sa relève")
+        elif due and req.renew is not None and not isinstance(verdict, gates.Held):
+            s = self._succeed(s, req.renew, caller, at)
+            created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
         self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept)))
         if live is not None:
@@ -460,6 +498,37 @@ class Sessions:
             raise invalid("NAME", f"nom invalide {req.name!r} : minuscules, chiffres, . _ - (64 au plus)")
         name = req.name if req.name and not self._store.name_taken(req.name) else self._free_name()
         return None, name, start.model_copy(update={"owner": req.owner, "role": req.role})
+
+    def _succeed(self, s: SessionEntry, r: Renewal, caller: Caller, at: str) -> SessionEntry:
+        """Inside a transaction: `s` archived, and a new session of its owner and role, with its name and options, in its place; told
+        first `r.instructions` and where `s` stopped (`model.succession_note`), then what waited for `s`, its files read where `s` keeps
+        them. What waited is delivered on `s`: its successor reads it."""
+        pending, runs, why = self._store.pending(s.id), self._store.runs(s.id), d.renewed(s.context, r.at)
+        self._store.save_session(d.archive(s, at, why))
+        self._act("archive", caller, s.id, detail=why, at=at)
+        n = SessionEntry(
+            id=self._new_id(),
+            name=s.name if not self._store.name_taken(s.name) else self._free_name(),
+            started_at=at,
+            owner=s.owner,
+            requester=caller,
+            cwd=s.cwd,
+            model=s.model,
+            effort=s.effort,
+            role=s.role,
+            title=s.title,
+            thread=s.thread,
+            args=s.args,
+        )
+        self._store.save_session(n)
+        self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
+        first = SEPARATOR.join(x for x in (r.instructions.strip(), d.succession_note(s, runs[-1] if runs else None)) if x)
+        self._store.add_message(Message(n.id, at, first, by=caller))
+        for m in pending:
+            body = d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names])
+            self._store.add_message(Message(n.id, m.at, body, by=m.by))
+        self._store.deliver([m.id for m in pending if m.id is not None], "", at)
+        return n
 
     def _prepare(self, s: SessionEntry, caller: Caller) -> _Launching | None:
         """Inside a transaction: a new run of `s` reading everything pending in one batch, written with the delivery; None when there

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from debussy.agent import model as d
 from debussy.agent.identity import Agent
@@ -27,6 +27,8 @@ class Birth(BaseModel):
     brief: str = ""
     default: Agent | None = None  # the core's declaration of the role; None: the core declares none
     over: Agent | None = None  # what the brick above declares over the instance's; None: nothing
+    threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
+    relief: bool = False  # its post relieves it at its threshold (a master's: ADR 0042, D5), rather than it starting a new session
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -75,10 +77,12 @@ class AssignmentView(View):
     sessions: int = 0
     cost_usd: float = 0.0  # what all its sessions cost
     archived: bool = False  # all its sessions are
+    due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
 
     @classmethod
-    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None) -> AssignmentView:
-        """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it."""
+    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None, due: bool = False) -> AssignmentView:
+        """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it; `due`: whether
+        its context reached its threshold, as the service reads it."""
         a = x.entry
         assert a.id is not None
         return cls(
@@ -99,6 +103,7 @@ class AssignmentView(View):
             sessions=x.sessions,
             cost_usd=x.cost_usd,
             archived=x.archived,
+            due=due,
         )
 
 
