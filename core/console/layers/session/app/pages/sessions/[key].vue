@@ -67,11 +67,13 @@ useHead({ title: computed(() => name.value) });
         <SessionComposer v-model="draft" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="send" />
       </template>
     </SessionChat>
-    <div v-else-if="shown && layout" ref="treeEl" class="tree" :data-narrow="narrow || undefined" :data-open="sheet || undefined" data-test="tree">
-      <SessionSequence :layout="layout" :pair="pair" :item="item" @select="select" />
-      <SessionLinkPanel v-if="panel" :view="panel" :item="item" @step="step" @close="sheet = false" />
-    </div>
-    <BaseEmpty v-else data-test="tree-empty">Pas encore de sous-session : l'arbre se dessine dès que cette session en lance une.</BaseEmpty>
+    <template v-else-if="layout">
+      <div ref="treeEl" class="tree" :data-narrow="narrow || undefined" :data-open="sheet || undefined" data-test="tree">
+        <SessionSequence :layout="layout" :pair="pair" :item="item" @select="select" />
+        <SessionLinkPanel v-if="panel" :view="panel" :item="item" @step="step" @close="sheet = false" />
+      </div>
+      <BaseEmpty v-if="!shown" data-test="tree-empty">Cette session n'a lancé aucune sous-session : l'arbre s'étoffera dès qu'elle en lancera une.</BaseEmpty>
+    </template>
     <template #rail>
       <SessionRail :detail="data" :trace="trace" :chat="chat" :now="now" :busy="railBusy" :failure="railFailure" @stop="stop" @archive="archive" />
     </template>
