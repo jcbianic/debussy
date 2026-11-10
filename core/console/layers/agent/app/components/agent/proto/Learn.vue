@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // PROTOTYPE: asking an agent to learn from its assignments (the Director's answer on memory: the agent keeps none, but it can be asked to
-// read its history and to propose a new version of its instructions, which the Director accepts or not). Nothing is sent: a stub.
+// read its history and to propose a new version of its instructions, which the Director accepts or not). The Director alone asks it, from
+// the agent's page: neither the agent above nor a rhythm does. Nothing is sent: a stub.
 import type { ProtoAgent } from "../../../utils/prototypeOrg";
 
 const props = defineProps<{ agent: ProtoAgent; total: number }>();

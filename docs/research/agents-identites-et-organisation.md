@@ -180,6 +180,8 @@ Chacune une PR, dans l'ordre, chacune utile seule :
 5. **L'organisation** : `department`, `reports_to`, `functions` ; l'organigramme.
 6. **Les alternatives** : un type de carte qui nomme plusieurs agents, la règle de choix ; la comparaison calculée par Card.
 7. **La hiérarchie qui agit** : la délégation bornée par l'organigramme (ADR 0028, « Ce qui suit », 2).
+8. **Apprendre de ses affectations** : un acte du Directeur seul, depuis la page de l'agent ; une affectation de l'agent relit celles
+   qu'il choisit et propose une version de ses instructions, une décision du Directeur.
 
 ## 7. Les questions à trancher
 
@@ -190,7 +192,8 @@ Chacune une PR, dans l'ordre, chacune utile seule :
    sur la base de cet historique.* Ce que le prototype en fait : « Apprendre de ses affectations », sur la page de l'agent, fait relire
    à une affectation de cet agent celles qu'on choisit (depuis sa version, les dix dernières, toutes), et elle propose une nouvelle
    version de ses instructions, une décision du Directeur ; l'ADR 0028 D1 tient (aucune mémoire d'une affectation à l'autre), ce qui
-   s'apprend devient une version. Reste à trancher : qui le déclenche (le Directeur seul, ou l'agent au-dessus, ou un rythme) ?
+   s'apprend devient une version. *Qui le déclenche (2026-11-10) : « le Directeur seul, depuis la fiche de l'agent ».* Ni l'agent
+   au-dessus, ni un rythme : l'apprentissage est un acte du Directeur, un bouton de la page de l'agent, et rien d'autre ne le lance.
 3. **La hiérarchie.** Un dessin, qui peut déléguer à qui, à qui monte une question, qui relit qui ?
 4. **Les départements.** Une étiquette, une couche de réglages partagés ?
 5. **Les alternatives.** Choisies par qui (le Directeur, l'alternance, des poids), et jugées sur quoi (issue, coût, durée,
