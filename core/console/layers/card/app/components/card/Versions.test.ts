@@ -4,6 +4,8 @@ import { mount } from "../../../../../test/mount.ts";
 import { DEMO, FRAMING, PR, PR_URL } from "../../../test/fixtures.ts";
 import Versions from "./Versions.vue";
 
+const click = (el: Element | null) => (el as HTMLButtonElement).click();
+
 test("a type's versions are drawn the newest first and open, each with the decision that closed it and its note", async () => {
   const { findAll, find } = await mount(Versions, { shelf: FRAMING, card: 1, texts: { 5: "# Cadrage v2", 3: "- un" } });
   const versions = findAll("details.card-version");
@@ -19,6 +21,21 @@ test("the current version says a decision awaits on it; an image is drawn; every
   assert.match(find("[data-test=card-version-1] summary")!.textContent!, /2 fichiers.*décision attendue/);
   assert.deepEqual(findAll("img").map((i) => i.getAttribute("src")), ["/api/cards/1/artifacts/8", "/api/cards/1/artifacts/9"]);
   assert.deepEqual(findAll("figcaption a").map((a) => a.textContent), ["avant.png", "apres.png"]);
+});
+
+test("an image opens in the viewer with the version's other images a step away, and closes back to the files", async () => {
+  const { find, findAll } = await mount(Versions, { shelf: DEMO, card: 1, texts: {} });
+  click(findAll("[data-test=card-image-open]")[1]!);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(find("[data-test=card-viewer] img")!.getAttribute("src"), "/api/cards/1/artifacts/9");
+  assert.equal(find("[data-test=viewer-count]")!.textContent, "2 / 2");
+  click(find("[data-test=viewer-next]"));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(find("[data-test=card-viewer] img")!.getAttribute("src"), "/api/cards/1/artifacts/8");
+  click(find("[data-test=card-viewer-close]"));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(find("[data-test=card-viewer]"), null);
+  assert.equal(findAll("[data-test=card-image-open]").length, 2);
 });
 
 test("a type with nothing deposited says so", async () => {
