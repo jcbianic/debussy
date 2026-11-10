@@ -256,3 +256,49 @@ def test_the_quota_s_level_is_its_worst_window_s_and_neutral_without_any():
     assert levels(window(0.2), window(0.99, resets_at="2026-11-09T09:10:00Z"))[1] == "ok"
     assert levels() == ([], "neutral")
     assert quota_of([None], None, "", "2026-11-09T09:30:00Z").level == "neutral"
+
+
+# ------------------------------------------------------------------------------------------------------------------------ target
+
+
+def spent(kind, used, resets_at, status="allowed"):
+    return QuotaWindow(kind=kind, used=used, resets_at=resets_at, status=status)
+
+
+def judged(w, now="2026-11-09T12:00:00Z"):
+    reading = quota_of([Reading(seen_at=now, windows=[w], source="probe")], None, "", now).reading
+    assert reading is not None
+    [out] = reading.windows
+    return out
+
+
+@pytest.mark.parametrize(
+    ("kind", "resets_at", "target"),
+    [
+        ("five_hour", "2026-11-09T14:30:00Z", 0.5),  # 2h30 gone of 5h
+        ("seven_day", "2026-11-13T00:00:00Z", 0.5),  # 3d12h gone of 7d
+        ("seven_day_opus", "2026-11-13T00:00:00Z", 0.5),
+        ("five_hour", "2026-11-09T17:00:00Z", 0.0),  # starts now
+        ("five_hour", "2026-11-09T20:00:00Z", 0.0),  # more than a window left: not yet started, held at 0
+    ],
+)
+def test_the_target_is_the_share_of_the_window_gone_by(kind, resets_at, target):
+    assert judged(spent(kind, 0.5, resets_at)).target == pytest.approx(target)
+
+
+@pytest.mark.parametrize(
+    ("used", "pace"),
+    [(0.56, "above"), (0.55, "on"), (0.5, "on"), (0.45, "on"), (0.44, "below")],
+)
+def test_the_pace_is_the_share_used_against_the_target_within_the_tolerance(used, pace):
+    assert judged(spent("seven_day", used, "2026-11-13T00:00:00Z")).pace == pace
+
+
+def test_a_window_with_no_target_has_an_unknown_pace():
+    for w in (
+        spent("monthly", 0.5, "2026-11-13T00:00:00Z"),  # its length is not known
+        spent("five_hour", 0.5, ""),  # nor when it resets
+        spent("five_hour", 0.5, "2026-11-09T11:00:00Z"),  # it started again since: not known
+    ):
+        out = judged(w)
+        assert out.target is None and out.pace == "unknown"

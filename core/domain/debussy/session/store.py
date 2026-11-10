@@ -107,6 +107,11 @@ SCHEMA_V4 = """
     CREATE INDEX runs_rate_limits_at ON runs(rate_limits_at) WHERE rate_limits_at IS NOT NULL;
 """
 
+# 21. a session's launch arguments: what its starter adds to each run's command line, a JSON list kept and given, never read (ADR 0032).
+SCHEMA_V5 = """
+    ALTER TABLE sessions ADD COLUMN args TEXT NOT NULL DEFAULT '';
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}

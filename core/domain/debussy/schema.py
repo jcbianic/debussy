@@ -35,6 +35,10 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V7,  # 17. cards.issue: the issue a card was armed from
     board.SCHEMA_V3,  # 18. board_issue_groups: a board's issue groups and their filters, this machine's
     instance.SCHEMA_V1,  # 19. instance_mode: the instance's mode on this machine (dev from a checkout, or production)
+    board.SCHEMA_V4,  # 20. board_capacity: how many cards a board lets work at once, this machine's
+    session.SCHEMA_V5,  # 21. sessions.args: what a session's starter adds to each run's command line, never read
+    agent.SCHEMA_V2,  # 22. agents.args: an agent's declared role in Claude Code's words, given to each session it starts
+    board.SCHEMA_V5,  # 23. board_journal: what happened to a board, each line signed
 )
 
 

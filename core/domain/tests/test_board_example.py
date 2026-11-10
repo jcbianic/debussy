@@ -5,11 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from debussy.card import Decide, NewCard
+from debussy.board import model
+from debussy.card import Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
-EXAMPLE = Path(__file__).resolve().parents[3] / "docs" / "examples" / "self.toml"
+EXAMPLES = Path(__file__).resolve().parents[3] / "docs" / "examples"
+EXAMPLE = EXAMPLES / "self.toml"
 ORCHESTRATOR = Caller("session", "id-0001")  # the first card's orchestrator, the world's first session
 
 
@@ -49,6 +51,24 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     deposit("demo")
     assert move("validation") == "validation"
     decide("validation", "ok")
+    with pytest.raises(DomainError):
+        move("landing")  # the Director validated, but no pull request is declared on the card yet
+    world.cards.deposit(c, "pr", caller=ORCHESTRATOR, url="https://github.com/acme/produit/pull/12", title="Une idée")
     assert move("landing") == "landing" and move("delivered") == "delivered"
     with pytest.raises(DomainError):
         move("closed")  # a card delivered is not closed afterwards
+
+
+def test_the_card_part_of_the_release_board_reads_and_its_question_is_answered_by_naming_it(world):
+    """The release board's `lanes` come with the Lane brick; what it declares for its cards reads now (`answers`, ADR 0024 D13)."""
+    text = (EXAMPLES / "release.toml").read_text()
+    cards = text.split("# Les lanes du board", 1)[0]
+    assert "[[lanes" not in cards and "answers" in cards
+    assert [k.answers for t in model.parse(cards).cards.types for k in t.journal] == ["", "question", "", "question"]
+    world.define("release", cards)
+    c = str(world.cards.create(NewCard(title="Une idée", board="release")).id)
+    asked = world.cards.write(c, Write(kind="question", text="Une page ou deux ?"), ORCHESTRATOR).entry
+    assert [(w.id, w.kind) for w in world.cards.get(c).waiting] == [(asked.id, "question")]
+    assert world.cards.get(c).activity.word == "awaits"
+    world.cards.write(c, Write(kind="answer", text="Une seule.", to=asked.id), DIRECTOR)
+    assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word == "running"

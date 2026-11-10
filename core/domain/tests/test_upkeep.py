@@ -63,7 +63,9 @@ def test_a_subject_is_a_sub_agent_of_the_instance_s_master_its_session_in_its_fo
         "Master de l'instance Démo",
     )
     [first] = prompts(world)
-    assert first.startswith("Tu es la session de l'instance « Démo »") and first.endswith("---\n\nLe Product a changé de nom.\nVérifie-le.")
+    assert first.startswith("L'instance « Démo », c'est son dépôt") and first.endswith("---\n\nLe Product a changé de nom.\nVérifie-le.")
+    args = world.agent.launches[-1][0].args
+    assert args[args.index("--append-system-prompt") + 1].startswith("Tu es une session de l'instance de Debussy")  # its role
     assert "acme/app" in first and str(tmp_path / "state") in first and "debussy instance restart" in first
 
 

@@ -1,19 +1,21 @@
-"""store: the Board brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
+"""store: the Board brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
 brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
 valid text of its file (a file edited into a mistake leaves the board on it); `board_clones`, the path designated for a board's clone,
 a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
-`board_issue_groups`, a board's issue groups and their filters, set on this machine too (ADR 0029), in the order they were first set.
-The file's machinery is the kernel's `Ledger`.
+`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_issue_groups`, a board's issue groups and
+their filters, set on this machine too (ADR 0029), in the order they were first set; `board_journal`, the append-only journal of each
+board, each line typed and signed. The file's machinery is the kernel's `Ledger`.
 
     store.board("self")            # by its id, or None
-    store.listed(query="livr")     # by id, a page of them"""
+    store.listed(query="livr")     # by id, a page of them
+    store.journal("self")          # its lines, oldest first"""
 
 from __future__ import annotations
 
 import sqlite3
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal, get_args
 
 from debussy.board.model import IssueGroup
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -39,6 +41,27 @@ SCHEMA_V3 = """
       milestone TEXT NOT NULL DEFAULT '', PRIMARY KEY (board, id));
 """
 
+# A board's capacity: how many cards work at once, set on this machine too; a board with no row has none (no limit).
+SCHEMA_V4 = """
+    CREATE TABLE board_capacity (board TEXT PRIMARY KEY, capacity INTEGER NOT NULL CHECK (capacity > 0));
+"""
+
+# A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
+# before it are given theirs, signed by who registered them, when they did.
+SCHEMA_V5 = """
+    CREATE TABLE board_journal (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, board TEXT NOT NULL REFERENCES boards(id), at TEXT NOT NULL,
+      actor_kind TEXT NOT NULL CHECK (actor_kind IN ('director', 'session', 'engine')), actor_ref TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL, text TEXT NOT NULL DEFAULT '');
+    CREATE INDEX board_journal_board ON board_journal(board, id);
+    INSERT INTO board_journal (board, at, actor_kind, actor_ref, kind, text)
+      SELECT id, created_at, requester_kind, requester_ref, 'created', name FROM boards ORDER BY created_at, id;
+"""
+
+type LineKind = Literal["created", "defined", "told", "note"]  # what the core writes in a board's journal
+
+LINE_KINDS: tuple[LineKind, ...] = get_args(LineKind.__value__)
+
 # What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
 
@@ -53,6 +76,20 @@ class BoardEntry:
     created_at: str
     updated_at: str
     requester: Caller = DIRECTOR
+
+
+@dataclass(frozen=True)
+class Line:
+    """One line of a board's journal: when, who (declared, never proven), what kind, and its text: the board's name (`created`), what
+    its new definition did to its states (`defined`, `+review -qa`; empty: they stayed), what was told to its master (`told`), a note
+    (`note`). `id` is its place in the journal."""
+
+    board: str
+    at: str
+    actor: Caller
+    kind: LineKind
+    text: str = ""
+    id: int | None = None
 
 
 def _where(query: str) -> tuple[str, list[Any]]:
@@ -97,6 +134,21 @@ class BoardStore:
         else:
             self._db.execute("DELETE FROM board_clones WHERE board=?", (id,))
 
+    def capacity(self, id: str) -> int:
+        """How many cards the board lets work at once, or 0 for no limit."""
+        r = self._db.execute("SELECT capacity FROM board_capacity WHERE board=?", (id,)).fetchone()
+        return int(r[0]) if r else 0
+
+    def set_capacity(self, id: str, n: int) -> None:
+        """The board's capacity at `n`; 0 lifts it."""
+        if n:
+            self._db.execute(
+                "INSERT INTO board_capacity (board, capacity) VALUES (?, ?) ON CONFLICT(board) DO UPDATE SET capacity=excluded.capacity",
+                (id, n),
+            )
+        else:
+            self._db.execute("DELETE FROM board_capacity WHERE board=?", (id,))
+
     def groups(self, board: str) -> list[IssueGroup]:
         """The board's issue groups, in the order they were first set: the first is the default."""
         sql = "SELECT id, label, state, assignee, milestone FROM board_issue_groups WHERE board=? ORDER BY rowid"
@@ -114,6 +166,17 @@ class BoardStore:
     def drop_group(self, board: str, id: str) -> bool:
         """The board's group `id` removed; False when there was none."""
         return self._db.execute("DELETE FROM board_issue_groups WHERE board=? AND id=?", (board, id)).rowcount > 0
+
+    def write(self, line: Line) -> Line:
+        """A line at the end of its board's journal; the line returned has its place."""
+        cur = self._db.execute(
+            "INSERT INTO board_journal (board, at, actor_kind, actor_ref, kind, text) VALUES (?, ?, ?, ?, ?, ?)",
+            (line.board, line.at, line.actor.kind, line.actor.ref, line.kind, line.text),
+        )
+        return Line(line.board, line.at, line.actor, line.kind, line.text, cur.lastrowid)
+
+    def journal(self, id: str) -> list[Line]:
+        return [_line(r) for r in self._db.execute("SELECT * FROM board_journal WHERE board=? ORDER BY id", (id,))]
 
     def ids(self) -> set[str]:
         return {r[0] for r in self._db.execute("SELECT id FROM boards")}
@@ -138,3 +201,7 @@ def _board(r: sqlite3.Row) -> BoardEntry:
         updated_at=r["updated_at"],
         requester=Caller(r["requester_kind"], r["requester_ref"]),
     )
+
+
+def _line(r: sqlite3.Row) -> Line:
+    return Line(r["board"], r["at"], Caller(r["actor_kind"], r["actor_ref"]), r["kind"], r["text"], r["id"])

@@ -6,8 +6,8 @@ import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
   card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "" },
-  activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "" },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], course: [], since: "", groups: [], waited: 0,
+  activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 },
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0,
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -41,7 +41,7 @@ test("a card on a board shows its orchestrator, or that it has none, and is told
 });
 
 test("the kinds the Director may write are offered, and a line is written from the rail", async () => {
-  const kinds = [{ id: "answer", label: "Réponse", by: "director" }, { id: "phase", label: "Phase", by: "" }];
+  const kinds = [{ id: "note", label: "Réponse", by: "director", answers: "" }, { id: "phase", label: "Phase", by: "", answers: "" }];
   const lines: unknown[] = [];
   const { find, set, emitted } = await mount(Rail, { detail: detail(null, "flux"), busy: false, failure: "", line: { kind: "", text: "" }, "onUpdate:line": (l: unknown) => lines.push(l) });
   assert.equal(find("[data-test=card-line]"), null); // nothing it may write

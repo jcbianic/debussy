@@ -1,12 +1,10 @@
 // The Board brick's model in the console, without Vue or Nuxt: the gateway's shapes (generated from its OpenAPI, see
 // app/utils/gateway.gen.ts) and the display rules. Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the
-// board's columns, each with its moves (the board's other states, and why the board refuses some), which the brick computes by the very
-// rule that judges the move; the console greys out a refused move and says why.
+// board's columns; how a card and its moves are drawn is shared with every page that draws a board's cards (app/utils/tile.ts).
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Destination } from "~/utils/keys";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
-import { ago, usd } from "../../../../app/utils/format.ts";
-
+import type { PlacedCard } from "~/utils/tile";
 
 export type BoardState = Schemas["StateView"];
 export type BoardView = Schemas["BoardView"];
@@ -16,14 +14,13 @@ export type BoardListing = Schemas["BoardListing"];
 export type BoardPending = Schemas["Pending"];
 /** A board's cards in its columns, each with its moves (computed by the brick, GET /cards/board/{id}). */
 export type BoardCards = Schemas["CardsOnBoard"];
-export type BoardColumn = Schemas["CardColumn"];
-export type BoardPlaced = Schemas["PlacedCard"];
-/** A move offered to a card: another state of the board, and why the board refuses it now (`refused`; empty: admitted). */
-export type BoardMove = Schemas["MoveView"];
-/** What a card is doing now, as the brick computed it (ADR 0022): its activity (`word`), since when, late or not, its sessions at
- * work and what they cost, its deposits, its last progress. */
-export type BoardActivity = Schemas["CardActivity"];
-export type BoardActivityWord = BoardActivity["word"];
+/** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number. */
+export type BoardTurns = Schemas["TurnsView"];
+
+/** A line of a board's journal: when, who signed it, what kind, its text (the brick says which states a definition gained and lost). */
+export type BoardLine = Schemas["BoardLineView"];
+/** A board's master: its current session (`BoardDetail.master`; none until a first message makes it born). */
+export type BoardMaster = Schemas["SessionView"];
 
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
@@ -138,13 +135,6 @@ export function boardIssueFacts(i: BoardIssue): string {
     .filter(Boolean).join(" · ");
 }
 
-/** Why the board refuses the card entering `to`; empty when it admits it, or when it is already its state. */
-export const boardRefusal = (p: BoardPlaced, to: string): string => p.moves.find((m) => m.state === to)?.refused ?? "";
-
-/** What a card on the board awaits, in words (empty: nothing): the decisions its board names, as the brick computed them. */
-export const boardAwaitedText = (p: Pick<BoardPlaced, "awaited">): string =>
-  p.awaited.length ? `attend : ${p.awaited.map((x) => x.label).join(", ")}` : "";
-
 /** Whence a state is entered, in words. */
 export function boardSources(s: BoardState): string {
   if (s.sources === null) return "depuis tout état";
@@ -168,51 +158,49 @@ export const boardDraft = (definition: string, f: BoardFile): string => (f.statu
  * read follows the new text, a draft being edited is kept. */
 export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);
 
-/** How the tile draws each activity the brick computes: its band's words and icon (a card that is done shows its state's label), and
- * the gesture its foot offers: decide (the Director's turn), relaunch (ask its orchestrator where it is), start (its orchestrator),
- * or open the card. */
-const ACTIVITIES: Record<BoardActivityWord, { label: string; icon: string; act: "decide" | "relaunch" | "start" | "open" }> = {
-  done: { label: "", icon: "i-lucide-circle-check", act: "open" },
-  awaits: { label: "À toi", icon: "i-lucide-hand", act: "decide" },
-  failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
-  running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
-  queued: { label: "En attente", icon: "i-lucide-clock", act: "open" },
-  unstarted: { label: "Sans orchestrateur", icon: "i-lucide-play", act: "start" },
-  idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
-  manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
-};
-export const boardActivity = (word: BoardActivityWord) => ACTIVITIES[word];
-
-/** A span of time, short, for a tile: « 40 s », « 12 min », « 3 h », « 2 j ». */
-export function boardSpan(start: string, end: string | null, now: number): string {
-  const from = Date.parse(start);
-  const to = end === null ? now : Date.parse(end);
-  if (Number.isNaN(from) || Number.isNaN(to)) return "—";
-  const s = Math.max(0, Math.round((to - from) / 1000));
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min`;
-  return s < 86_400 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86_400)} j`;
+/** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. */
+export function boardCapacityText(t: BoardTurns): string {
+  const waiting = t.queue.length ? ` · ${t.queue.length} en file` : "";
+  return t.capacity ? `${t.active.length} / ${t.capacity} actives${waiting}` : `Capacité : aucune${t.active.length ? ` · ${t.active.length} actives` : ""}`;
 }
 
-/** Since when the card does what its band says: « depuis 12 min »; a card that is done, « il y a 2 j ». */
-export const boardSince = (a: BoardActivity, now: number) => (a.word === "done" ? ago(a.since, now) : `depuis ${boardSpan(a.since, null, now)}`);
+/** The cards of the board that await the Director, by number: their place in the board's capacity is drawn with a ring. */
+export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
+  (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "awaits").map((p) => p.card.id)));
 
-/** The card's time, from its creation to its end state, or until now. */
-export const boardTime = (p: BoardPlaced, now: number) => boardSpan(p.card.created_at, p.activity.word === "done" ? p.activity.since : null, now);
-
-/** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
-export const boardCost = (a: BoardActivity) => (a.orchestrator || a.cost_usd ? usd(a.cost_usd) : "—");
-
-export type BoardMessage = { kind: "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
-/** The one thing a tile says under its title, by the card's activity: what it awaits, its orchestrator's failure, the gate that holds
- * it, or its last progress (else what it awaits from anyone); null when there is nothing to say. */
-export function boardMessage(p: BoardPlaced, now: number): BoardMessage | null {
-  const a = p.activity;
-  const say = (kind: BoardMessage["kind"], text: string, when = ""): BoardMessage => ({ kind, text, when });
-  if (a.word === "awaits") return say("awaits", boardAwaitedText(p));
-  if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
-  if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
-  if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
-  if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);
-  return p.awaited.length ? say("quiet", boardAwaitedText(p)) : null;
+/** The cards in the board's line, the next to start first, as the brick numbered them. */
+export function boardInLine(cards: BoardCards | null | undefined): PlacedCard[] {
+  const placed = (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards));
+  return (cards?.turns.queue ?? []).flatMap((id) => placed.filter((p) => p.card.id === id));
 }
+
+/** A journal line in words, after who signed it. */
+export function boardLineText(x: BoardLine): string {
+  if (x.kind === "created") return `a enregistré le board « ${x.text} »`;
+  if (x.kind === "defined") return x.text ? `a adopté une définition : états ${x.text}` : "a adopté une définition";
+  if (x.kind === "told") return `a dit au master : ${x.text}`;
+  return `a noté : ${x.text}`;
+}
+
+/** The views of a board's page, chosen in its header: its cards in their columns, or its own journal. It lives in the URL (`?view=journal`). */
+export type BoardTab = "cards" | "journal";
+type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
+
+export const BOARD_TABS: readonly { id: BoardTab; label: string; hint: string }[] = [
+  { id: "cards", label: "Cartes", hint: "ses cartes, dans ses colonnes" },
+  { id: "journal", label: "Journal", hint: "ce qui est arrivé au board, ce que son master y note : chaque ligne signée" },
+];
+
+/** What the URL asks the page to show; an odd value is its cards. */
+export function boardTab(query: RouteQuery): BoardTab {
+  const v = Array.isArray(query.view) ? query.view[0] : query.view;
+  return v === "journal" ? "journal" : "cards";
+}
+
+/** What goes into the URL: nothing for its cards, so that a board has a plain address. */
+export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "journal" ? { view: "journal" } : {});
+
+/** What a click on the master's pill does, in words, for its tooltip. */
+export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>
+  master ? `Parler au master du board ${b.name} (${master.name})` : `Démarrer le master du board ${b.name}`;
+

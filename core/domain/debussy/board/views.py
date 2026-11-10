@@ -9,8 +9,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from debussy.agent import Role
 from debussy.board import model as d
-from debussy.board.store import BoardEntry
+from debussy.board.store import BoardEntry, Line, LineKind
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -39,6 +40,20 @@ class GroupIssues(BaseModel):
     state: str = "open"
     assignee: str = "@me"
     milestone: str = ""
+
+
+CAPACITY_MAX = 99
+
+
+class SetCapacity(BaseModel):
+    """A board's capacity, set: how many of its cards may work at once, from 0 (no limit) to `CAPACITY_MAX`."""
+
+    value: int = Field(ge=0, le=CAPACITY_MAX)
+
+
+class CapacityView(View):
+    board: str
+    capacity: int = 0  # 0: no limit
 
 
 class NewType(BaseModel):
@@ -110,7 +125,7 @@ class ArtifactTypeView(View):
     id: str
     label: str
     group: str = ""  # the category the console files it under; empty: none
-    form: str = "file"  # file, or questionnaire
+    form: str = "file"  # file, questionnaire, link or captures
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
@@ -158,25 +173,41 @@ class ActivityView(View):
 
 
 class MasterView(View):
-    model: str = ""
-    instructions: str = ""
+    role: str  # the role it names (ADR 0032)
 
 
 class OrchestratorView(View):
-    model: str = ""
-    instructions: str = ""
+    role: str  # the role it names (ADR 0032)
 
 
 class JournalKindView(View):
-    """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either)."""
+    """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either), and
+    the kind it answers (`answers`; empty: none): a line of it names the line it answers (ADR 0024, D13)."""
 
     id: str
     label: str
     by: str = ""
+    answers: str = ""
 
     @classmethod
     def of(cls, k: d.JournalKind) -> JournalKindView:
-        return cls(id=k.id, label=k.label, by=k.by)
+        return cls(id=k.id, label=k.label, by=k.by, answers=k.answers)
+
+
+class WaitingView(View):
+    """A line of a card's journal that waits for its answer (ADR 0024, D13), as its board's rules read it: its place (`id`), its kind
+    and the kind's label, who may write the answer (`by`: `director`, `session`, empty: either), and the kinds the Director may write
+    to answer it (`answerable`; empty: he cannot, and the line does not wait for him)."""
+
+    id: int
+    kind: str
+    label: str
+    by: str = ""
+    answerable: list[JournalKindView] = []
+
+    @classmethod
+    def of(cls, w: d.Waiting) -> WaitingView:
+        return cls(id=w.line.id, kind=w.kind.id, label=w.kind.label, by=w.by, answerable=[JournalKindView.of(k) for k in w.directors])
 
 
 class CardTypeView(View):
@@ -206,7 +237,7 @@ class CardTypeView(View):
             artifacts=[ArtifactTypeView.of(a) for a in t.artifacts],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
-            orchestrator=OrchestratorView(model=o.model, instructions=o.instructions) if o else None,
+            orchestrator=OrchestratorView(role=o) if o else None,
         )
 
 
@@ -284,10 +315,13 @@ class Allowed(View):
 
 
 class Orchestration(View):
-    """What a card of the board is given as its orchestrator, from the board's rules alone: its model, and what it is told first before
-    its card. Where it works is the board's `workdir`."""
+    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, the core's declaration of it and
+    the board's (the instance's comes between, the Agent brick's to read), and what it is told first before its card. Where it works is
+    the board's `workdir`."""
 
-    model: str = ""
+    role: str
+    default: Role | None = None
+    over: Role | None = None
     brief: str
 
 
@@ -308,16 +342,17 @@ class BoardView(View):
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
-    master: MasterView = MasterView()
+    master: MasterView = MasterView(role=d.MASTER_ROLE)
     activity: ActivityView = ActivityView()
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
+    capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
-    def unreadable(cls, b: BoardEntry, problem: str, names: Mapping[str, str]) -> BoardView:
+    def unreadable(cls, b: BoardEntry, problem: str, names: Mapping[str, str], capacity: int = 0) -> BoardView:
         return cls(
             id=b.id,
             name=b.name,
@@ -328,15 +363,22 @@ class BoardView(View):
             start="",
             states=[],
             columns=[],
+            capacity=capacity,
             problem=problem,
         )
 
     @classmethod
     def of(
-        cls, b: BoardEntry, x: d.Definition, names: Mapping[str, str], product: str = "", groups: Sequence[d.IssueGroup] = ()
+        cls,
+        b: BoardEntry,
+        x: d.Definition,
+        names: Mapping[str, str],
+        product: str = "",
+        groups: Sequence[d.IssueGroup] = (),
+        capacity: int = 0,
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps."""
+        groups, which the ledger keeps; `capacity`: its capacity, which it keeps too."""
         return cls(
             id=b.id,
             name=x.name,
@@ -350,7 +392,8 @@ class BoardView(View):
             columns=[ColumnView.of(c) for c in x.columns],
             types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
             issues=[IssueGroupView.of(g) for g in groups],
-            master=MasterView(model=x.master.model, instructions=x.master.instructions),
+            capacity=capacity,
+            master=MasterView(role=x.master),
             activity=ActivityView.of(x.activity),
             repository=x.repository or product,
             product=not x.repository and bool(product),
@@ -378,15 +421,33 @@ class FileView(View):
     text: str = ""  # what the file holds ("" when missing)
 
 
+class BoardLineView(View):
+    """A line of a board's journal: its place, when, who signed it (`actor`, its key, and `actor_name`, what a person reads), what kind,
+    its text (the board's name, what a definition did to its states, what was told to its master, a note)."""
+
+    id: int
+    at: str
+    actor: str
+    actor_name: str
+    kind: LineKind
+    text: str = ""
+
+    @classmethod
+    def of(cls, line: Line, names: Mapping[str, str]) -> BoardLineView:
+        return cls(id=line.id or 0, at=line.at, actor=key(line.actor), actor_name=shown(line.actor, names), kind=line.kind, text=line.text)
+
+
 class BoardDetail(View):
     """A board, the text of its active definition, its clone, and the sessions of its agents (newest first, archived ones too, with
-    those it owns directly), its master's current session among them. Its file is no part of it (`Boards.file`): the console polls it."""
+    those it owns directly), its master's current session among them, and its journal, oldest first. Its file is no part of it
+    (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
     clone: CloneView
     master: SessionView | None = None
     sessions: list[SessionView] = []
+    journal: list[BoardLineView] = []
 
 
 class Unloaded(View):

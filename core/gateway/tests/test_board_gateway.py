@@ -45,6 +45,19 @@ def test_the_master_is_told_through_its_board_as_the_director(client, world):
     assert client.get("/boards/b").json()["master"]["name"] == "master-b"
 
 
+def test_the_journal_is_read_with_the_board_and_the_director_notes_in_it(client, world):
+    world.define("b", FLOW)
+    client.post("/boards/b/master", json={"text": "Où en est-on ?"})
+    noted = client.post("/boards/b/journal", json={"text": "Vu."})
+    line = noted.json()
+    assert noted.status_code == 201 and (line["kind"], line["actor_name"], line["text"]) == ("note", "director", "Vu.")
+    journal = client.get("/boards/b").json()["journal"]
+    assert [(x["kind"], x["text"]) for x in journal] == [("created", "Flux"), ("told", "Où en est-on ?"), ("note", "Vu.")]
+    assert client.post("/boards/b/journal", json={"text": ""}).status_code == 422
+    assert client.post("/boards/b/journal", json={"text": "  "}).json()["code"] == "TEXT"
+    assert client.post("/boards/absent/journal", json={"text": "x"}).status_code == 404
+
+
 def test_a_boards_repository_and_its_clone_are_asked_through_their_routes(client, world, tmp_path):
     assert client.post("/boards", json={"id": "site", "repository": "acme/site", "clone": str(tmp_path / "site")}).status_code == 201
     world.remote("acme/produit")
@@ -87,6 +100,20 @@ def test_a_boards_issue_groups_are_set_and_removed(client, world):
     assert client.put("/boards/zz/groups", json={"id": "b"}).status_code == 404
     assert [g["id"] for g in client.delete("/boards/p/groups/backlog").json()["groups"]] == ["bugs"]
     assert client.delete("/boards/p/groups/backlog").status_code == 404
+
+
+def test_a_boards_capacity_is_set_read_with_who_waits(client, world):
+    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n')
+    assert client.put("/boards/b/capacity", json={"value": 1}).json() == {"board": "b", "capacity": 1}
+    assert client.get("/boards/b").json()["board"]["capacity"] == 1
+    for title in ("un", "deux", "trois"):
+        client.post("/cards", json={"title": title, "board": "b"})
+    on = client.get("/cards/board/b").json()
+    assert on["turns"] == {"capacity": 1, "active": [1], "queue": [2, 3]}
+    queued = [p for col in on["columns"] for s in col["states"] for p in s["cards"] if p["activity"]["word"] == "queued"]
+    assert sorted(p["activity"]["turn"] for p in queued) == [1, 2]
+    assert client.put("/boards/b/capacity", json={"value": -1}).status_code == 422
+    assert client.put("/boards/zz/capacity", json={"value": 2}).status_code == 404
 
 
 def test_a_card_type_is_asked_of_the_boards_master(client, world):

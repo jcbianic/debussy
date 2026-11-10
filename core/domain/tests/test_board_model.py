@@ -52,7 +52,7 @@ id = "work"
 label = "Travail"
 states = ["doing", "review", "done"]
 
-[master]
+[roles.board-master]
 model = "opus"
 instructions = \"\"\"
 Veille sur la livraison.
@@ -66,6 +66,7 @@ name = "Auto"
 
 [[types]]
 id = "idea"
+orchestrator = "card-orchestrator"
 label = "Idée"
 
 [[types.artifacts]]
@@ -122,7 +123,7 @@ by = "director"
 [[types.journal]]
 id = "phase"
 
-[types.orchestrator]
+[roles.card-orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
 
@@ -161,14 +162,14 @@ def test_a_full_board_is_read_whole():
     [change] = d.cards.types
     assert (change.id, change.label) == ("change", "Changement") and d.cards.type("") is change and d.cards.type("change") is change
     assert [(a.id, a.label) for a in change.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
-    assert (d.master.model, d.master.instructions) == ("opus", "Veille sur la livraison.")
+    assert d.master == m.MASTER_ROLE and d.role(m.MASTER_ROLE) == {"model": "opus", "instructions": "Veille sur la livraison.\n"}
     assert d.cards.state("nowhere") is None
 
 
 def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
     assert d.cards.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
-    assert d.master == m.Master() and d.repository == "" and d.cards.states[0].when == ()
+    assert (d.master, d.roles) == (m.MASTER_ROLE, ()) and d.repository == "" and d.cards.states[0].when == ()
     assert d.cards.types == () and d.cards.type("") is None  # no type declared: the board takes no card (ADR 0030)
 
 
@@ -188,7 +189,8 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
         None,
     )
     assert [s.when for s in d.cards.states] == [(), (m.Decided("framing"),), (m.Deposited("demo"),), (m.Decided("validation"),)]
-    assert idea.orchestrator == m.Orchestrator("sonnet", "Fais avancer la carte.")
+    assert idea.orchestrator == m.ORCHESTRATOR_ROLE
+    assert d.role(m.ORCHESTRATOR_ROLE) == {"model": "sonnet", "instructions": "Fais avancer la carte."}
     assert idea.decision("framing") is framing and idea.decision("x") is None and idea.artifact("demo") == m.ArtifactType("demo", "La démo")
     assert idea.journal == (
         m.JournalKind("question", "Question au Directeur", "session"),
@@ -196,6 +198,12 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
         m.JournalKind("phase", "phase"),
     )
     assert idea.kind("phase") is idea.journal[2] and idea.kind("x") is None
+
+
+def test_a_journal_kind_may_say_the_kind_it_answers_even_when_it_is_declared_after_it():
+    asked = TYPE + '[[types.journal]]\nid = "answer"\nby = "director"\nanswers = "question"\n[[types.journal]]\nid = "question"\n'
+    t = m.parse(minimal(asked)).cards.types[0]
+    assert [(k.id, k.answers) for k in t.journal] == [("answer", "question"), ("question", "")]
 
 
 def test_a_board_may_name_its_repository():
@@ -252,9 +260,24 @@ def test_issue_groups_are_no_part_of_a_boards_file():
     assert refused(minimal('[[issues]]\nid = "b"\n')).startswith("issues : clé inconnue")
 
 
+def test_a_board_names_the_roles_of_its_agents_declared_by_it_the_instance_or_the_core():
+    text = minimal(
+        TYPE + 'orchestrator = "dev-lead"\n' + '[roles.chef]\nmodel = "opus"\n[roles.chef.persona]\nname = "Ravel"\n',
+    ).replace('name = "B"\n', 'name = "B"\nmaster = "chef"\n', 1)
+    d = m.parse(text, roles=["dev-lead"])  # dev-lead: the instance's (roles/dev-lead.toml)
+    assert (d.master, d.cards.types[0].orchestrator) == ("chef", "dev-lead") and d.role("dev-lead") is None
+    assert d.role("chef") == {"model": "opus", "persona": {"name": "Ravel"}}  # read as a role by the Agent brick's grammar
+    with pytest.raises(DomainError) as e:
+        m.parse(text, roles=[])
+    assert e.value.why.startswith("types[0].orchestrator : le rôle 'dev-lead' n'est déclaré ni par le board ([roles.dev-lead])")
+    assert m.parse(text).master == "chef"  # an adopted definition: its roles are not checked again
+    core = minimal(TYPE + 'orchestrator = "card-orchestrator"\n')
+    assert m.parse(core, roles=[]).cards.types[0].orchestrator == m.ORCHESTRATOR_ROLE  # the core's
+
+
 def test_the_starter_is_a_valid_board_with_its_name():
     d = m.parse(m.starter('Mon "board"'))
-    assert d.name == 'Mon "board"' and [s.id for s in d.cards.states] == ["todo", "doing", "done"] and d.master.instructions
+    assert d.name == 'Mon "board"' and [s.id for s in d.cards.states] == ["todo", "doing", "done"] and d.role(m.MASTER_ROLE)
     assert (d.icon, d.color) == ("kanban", "blue")
 
 
@@ -286,19 +309,39 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal(TYPE + '[[types.artifacts]]\nid = "d"\n[[types.artifacts]]\nid = "d"\n'), "types[0].artifacts : d est déclaré deux fois"),
         (minimal('[[artifacts]]\nid = "d"\n'), "artifacts : se déclare dans un type de carte : [[types]] puis [[types.artifacts]]"),
         (minimal('[[decisions]]\nid = "d"\n'), "decisions : se déclare dans un type de carte : [[types]] puis [[types.decisions]]"),
-        (minimal('[orchestrator]\nmodel = "x"\n'), "orchestrator : se déclare dans un type de carte : [[types]] puis [types.orchestrator]"),
+        (
+            minimal('[orchestrator]\nmodel = "x"\n'),
+            'orchestrator : se déclare dans un type de carte : [[types]] puis orchestrator = "<rôle>"',
+        ),
         (minimal(TYPE * 2), "types : t est déclaré deux fois"),
         (minimal(TYPE + 'kind = "x"\n'), "types[0].kind : clé inconnue"),
         (minimal(TYPE + '[[types.journal]]\nid = "state"\n'), "types[0].journal[0].id : state est un genre du core"),
         (minimal(TYPE + '[[types.journal]]\nid = "q"\nby = "engine"\n'), "types[0].journal[0].by : director, session, ou rien"),
         (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "q"\n'), "types[0].journal : q est déclaré deux fois"),
-        (minimal("[master]\nmodel = 4\n"), "master.model : un texte est attendu"),
-        (minimal('[master]\nprompt = "x"\n'), "master.prompt : clé inconnue"),
-        ('master = "x"\n' + minimal(), "master : une table est attendue"),
+        (
+            minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "a"\nanswers = "ask"\n'),
+            "types[0].journal[1].answers : 'ask' n'est pas un genre de ce type de carte ([[types.journal]])",
+        ),
+        (
+            minimal(TYPE + '[[types.journal]]\nid = "a"\nanswers = "state"\n'),
+            "types[0].journal[0].answers : state est un genre du core, qui n'attend aucune réponse",
+        ),
+        (
+            minimal(TYPE + '[[types.journal]]\nid = "a"\nanswers = "a"\n'),
+            "types[0].journal[0].answers : a ne peut pas se répondre à lui-même",
+        ),
+        (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "a"\nanswers = 3\n'), "types[0].journal[1].answers : un mot"),
+        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un rôle : master = "<id>", déclaré dans [roles.<id>]'),
+        ('master = "x"\n' + minimal(), 'master : nommez un rôle : master = "<id>"'),
+        ('[board]\nname = "B"\nmaster = "Deux mots"\n[[states]]\nid = "a"\n', "board.master : le nom d'un rôle, un mot en minuscules"),
+        ('[board]\nname = "B"\nmaster = 3\n[[states]]\nid = "a"\n', "board.master : le nom d'un rôle"),
+        (minimal('[roles."Deux mots"]\nmodel = "opus"\n'), "roles.Deux mots : le nom d'un rôle"),
+        (minimal("[roles]\nchef = 3\n"), "roles.chef : une table est attendue"),
+        ("roles = 3\n" + minimal(), "roles : une table est attendue"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('stages = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "stages : clé inconnue"),
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
-        (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), "types[0].orchestrator.prompt : clé inconnue"),
+        (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), 'types[0].orchestrator : nommez un rôle : orchestrator = "<id>"'),
         (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
         (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "types[0].decisions[0].options[0].green : true ou false"),
         (minimal(DECISION.format(options='{ id = "go", green = true }, { id = "go" }')), "options : go est déclaré deux fois"),
@@ -488,12 +531,12 @@ def test_an_id_is_a_word_for_a_file_and_an_owner():
         assert e.value.kind == Kind.INVALID and e.value.code == "ID"
 
 
-def test_the_master_is_briefed_on_its_board():
+def test_the_master_is_briefed_on_its_board_its_role_saying_what_it_is():
     text = m.brief("livraison", m.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
-    assert text.startswith("Veille sur la livraison.") and "## Le board « Livraison » (`livraison`)" in text
+    assert text.startswith("## Le board « Livraison » (`livraison`)") and "Veille sur la livraison." not in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
     assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
-    assert m.brief("b", m.parse(minimal())).startswith(m.INSTRUCTIONS) and "groupes d'issues" not in text
+    assert m.INSTRUCTIONS not in m.brief("b", m.parse(minimal())) and "groupes d'issues" not in text
     armed = m.brief("b", m.parse(minimal()), groups=GROUPS)
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in armed
 
@@ -501,7 +544,7 @@ def test_the_master_is_briefed_on_its_board():
 def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_decisions():
     d = m.parse(GATED)
     text = m.orchestration("auto", d, d.cards.types[0])
-    assert text.startswith("Fais avancer la carte.") and "## Le board « Auto » (`auto`)" in text
+    assert text.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in text  # its role says what it is
     assert "- `build` build ; depuis framing, review ; il faut une décision verte « Verdict de cadrage »" in text
     assert "- `demo` La démo" in text
     assert (
@@ -516,7 +559,7 @@ def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_d
     )
     assert "- `phase` phase, écrit par le Directeur ou une session" in text
     plain = m.parse(minimal(TYPE))
-    assert m.orchestration("b", plain, plain.cards.types[0]).startswith(m.ORCHESTRATION)
+    assert m.ORCHESTRATION not in m.orchestration("b", plain, plain.cards.types[0])
     assert "Pas encore de type de carte : aucune carte ne s'y pose" in m.brief("b", m.parse(minimal()))
 
 
@@ -541,6 +584,87 @@ def test_a_card_types_journal_takes_the_kinds_it_declares_from_the_authors_it_al
     assert e.value.why.endswith(": aucun")
 
 
+ASKING = (
+    TYPE
+    + """
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
+
+[[types.journal]]
+id = "advice"
+label = "Avis d'une session"
+by = "session"
+answers = "question"
+
+[[types.journal]]
+id = "phase"
+"""
+)
+
+
+def asking(*lines):
+    """The card's journal as the board reads it: (place, kind, to) of each line it has of the kinds its type declares."""
+    return Facts("todo", lines=tuple(m.Line(*x) for x in lines))
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code, e.value.why
+
+
+def test_a_line_of_a_kind_that_is_answered_waits_until_a_line_that_answers_it_names_it():
+    d = m.parse(minimal(ASKING))
+    ask = d.cards.waiting
+    assert ask(asking()) == ()
+    [first] = ask(asking((3, "question", 0), (4, "phase", 0)))  # a line of a kind nobody answers waits for nothing
+    assert (first.line, first.kind.id, [k.id for k in first.answering]) == (m.Line(3, "question"), "question", ["answer", "advice"])
+    both = ask(asking((3, "question", 0), (5, "question", 0), (6, "answer", 3)))
+    assert [w.line.id for w in both] == [5]  # the line 3 is answered: no longer awaited, and the answer waits for nothing
+    assert ask(asking((3, "question", 0), (6, "advice", 3), (7, "answer", 3))) == ()  # by either kind that answers it
+    assert [w.line.id for w in ask(asking((3, "question", 0), (6, "answer", 2)))] == [3]  # it names another line: line 3 still waits
+    assert [w.line.id for w in ask(asking((3, "question", 0), (6, "phase", 3)))] == [3]  # only a kind that answers answers
+    assert ask(Facts("todo", type="nope")) == ()
+
+
+def test_an_answer_names_the_waiting_line_it_answers_or_is_refused_with_its_reason():
+    d = m.parse(minimal(ASKING))
+    allow = d.cards.allow_write
+    waiting = asking((1, "created", 0), (3, "question", 0), (4, "phase", 0), (5, "question", 0), (6, "answer", 3))
+    assert allow(waiting, "answer", "director", 5).id == "answer"
+    assert allow(waiting, "advice", "session", 5).id == "advice"
+    assert allow(waiting, "question", "session").id == "question"  # a kind that answers nothing takes no `to`
+    assert refusal(lambda: allow(waiting, "answer", "director")) == (
+        Kind.INVALID,
+        "TO",
+        "une ligne « Réponse du Directeur » répond à une ligne « Question au Directeur » du journal : --to en donne la place (celles qui attendent : 5)",
+    )
+    assert refusal(lambda: allow(waiting, "question", "session", 5))[:2] == (Kind.INVALID, "TO")
+    assert "ne répond à rien" in refusal(lambda: allow(waiting, "phase", "director", 3))[2]
+    for place in (1, 4, 6):  # a line of the journal, but not of the kind it answers (the core's, a phase, an answer): malformed
+        kind, code, why = refusal(lambda place=place: allow(waiting, "answer", "director", place))
+        assert (kind, code) == (Kind.INVALID, "TO")
+        assert why == f"la ligne {place} n'est pas une ligne « Question au Directeur » (celles qui attendent : 5)"
+    kind, code, why = refusal(lambda: allow(waiting, "answer", "director", 99))  # no such line: it does not exist
+    assert (kind, code, why) == (Kind.NOT_FOUND, "TO", "le journal n'a pas de ligne 99 (celles qui attendent : 5)")
+    assert refusal(lambda: allow(waiting, "answer", "director", 3)) == (
+        Kind.REFUSED,
+        "ANSWERED",
+        "la ligne 3 « Question au Directeur » a déjà sa réponse (celles qui attendent : 5)",
+    )
+    assert refusal(lambda: allow(asking((3, "question", 0), (4, "answer", 3)), "advice", "session", 3))[:2] == (Kind.REFUSED, "ANSWERED")
+    assert "(aucune n'attend)" in refusal(lambda: allow(asking(), "answer", "director", 3))[2]
+    assert refusal(lambda: allow(waiting, "answer", "session", 5))[:2] == (Kind.REFUSED, "NOT_YOURS")  # `by` first, as before
+
+
 def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     typed = (
         '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "questions"\nlabel = "Questions"\ngroup = "Cadrage"\nform = "questionnaire"\n'
@@ -553,6 +677,13 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     plain = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
     assert "un questionnaire" not in m.orchestration("b", plain, plain.cards.types[0])
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
+
+
+def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_address():
+    d = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'))
+    t = d.cards.types[0]
+    assert [(a.id, a.form) for a in t.artifacts] == [("pr", "link")]
+    assert "`pr` La PR (un lien : `--url`, pas `--file`)" in m.orchestration("b", d, t)
     assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
 
 
@@ -731,3 +862,10 @@ def test_a_board_without_a_type_tells_its_sessions_and_the_master_is_asked_for_o
     assert 'git commit -m "board livraison : le type analyse"' in text
     assert "propose-lui son chemin" in m.type_prompt("b", "analyse", "Analyse", "")
     assert [t.id for t in m.parse(m.starter("B")).cards.types] == ["carte"]
+
+
+def test_captures_are_a_form_whose_grammar_the_session_is_told_and_comment_is_a_core_kind():
+    d = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\nlabel = "Écrans"\nform = "captures"\n'))
+    text = m.orchestration("b", d, d.cards.types[0])
+    assert "`screens` Écrans (des captures)" in text and "plan de preuves" in text and "[[shots]]" in text
+    assert "comment" in m.CORE_KINDS

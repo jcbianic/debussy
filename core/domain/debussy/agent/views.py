@@ -5,26 +5,30 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from debussy.agent import model as d
+from debussy.agent.roles import Role
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
 from debussy.kernel.views import View
-from debussy.session import Effort, SessionView
+from debussy.session import SessionView
 
 
 class Birth(BaseModel):
-    """What an agent is born with: its role, its owner, what its sessions are started with, and its brief, what its first session is
-    told before the first message (its instructions, what it works for)."""
+    """What an agent is born with: its role, its owner, where its sessions work, and its brief, what its first session is told before
+    the first message (what it works on). Its role is the core's declaration (`default`, from the brick that bears it), completed by
+    the instance's (`roles/<id>.toml`), then by `over` (the brick above's own files), field by field (ADR 0032)."""
 
     role: str
     owner: str = "director"  # director | agent:<id> | <kind>:<ref> of a brick above
     title: str = ""
-    model: str = ""  # empty: the instance's default model
-    effort: Effort = ""
     cwd: str = ""
     brief: str = ""
+    default: Role | None = None  # the core's declaration of the role; None: the core declares none
+    over: Role | None = None  # what the brick above declares over the instance's; None: nothing
+
+    model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
     @field_validator("role")
     @classmethod
@@ -108,14 +112,15 @@ class Owned(View):
     agents: list[AgentView] = []
     sessions: list[SessionView] = []
 
-    def agent(self, role: str) -> AgentView | None:
-        """Its agent in `role`: the one not archived first, then the newest."""
-        found = sorted((a for a in self.agents if a.role == role), key=lambda a: a.archived)
+    def agent(self, role: str = "", *, name: str = "") -> AgentView | None:
+        """Its agent in `role`, of `name`, each when given: the one not archived first, then the newest."""
+        mine = (a for a in self.agents if role in ("", a.role) and name in ("", a.name))
+        found = sorted(mine, key=lambda a: a.archived)
         return found[0] if found else None
 
-    def current(self, role: str) -> SessionView | None:
-        """The current session of its agent in `role`."""
-        a = self.agent(role)
+    def current(self, role: str = "", *, name: str = "") -> SessionView | None:
+        """The current session of its agent in `role`, of `name`, each when given."""
+        a = self.agent(role, name=name)
         return a.current if a is not None else None
 
 

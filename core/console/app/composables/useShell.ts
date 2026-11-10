@@ -24,7 +24,9 @@ export function useNavDrawer() {
     if (o) document.querySelector<HTMLElement>("#rail .rail__fold")?.focus();
     else document.getElementById("nav-menu")?.focus();
   });
-  defineShortcuts({ escape: () => { if (nav.open.value) nav.open.value = false; } });
+  // Only while the drawer is open: a shortcut that matches stops the key (preventDefault), and a dialog of another part (a panel, a modal)
+  // closes on Escape only if nobody stopped it.
+  defineShortcuts(computed(() => ({ escape: nav.open.value ? () => { nav.open.value = false; } : undefined })));
   return nav;
 }
 
@@ -53,7 +55,7 @@ export function useAsideDrawer() {
     if (o) document.querySelector<HTMLElement>("#page-rail .page__close")?.focus();
     else document.getElementById("aside-menu")?.focus();
   });
-  defineShortcuts({ escape: () => { if (aside.open.value) aside.open.value = false; } });
+  defineShortcuts(computed(() => ({ escape: aside.open.value ? () => { aside.open.value = false; } : undefined })));   // only while it is open
   return aside;
 }
 

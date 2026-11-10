@@ -1,7 +1,7 @@
 # Un board de livraison à releases (ADR 0024) : des cartes « à la self » (cadrage, construction, démo, validation, PR), groupées en
 # lanes, une release ou une feature qui atterrit dans une release, chacune menée par son orchestrateur. Le Directeur garde le
-# périmètre, les verdicts et la fusion sur le tronc. La section `lanes` et la clé `answers` arrivent avec la brique Lane (ADR 0024) ;
-# un test lit ce fichier.
+# périmètre, les verdicts et la fusion sur le tronc. La clé `answers` (une question qui attend sa réponse) est lue pour les cartes
+# (ADR 0024, D13) ; la section `lanes` arrive avec la brique Lane. Un test lit la partie des cartes, avant la section `lanes`.
 [board]
 name = "Livraison"
 description = "Des cartes qui deviennent des PR, groupées en releases qui atterrissent d'un bloc sur le tronc."
@@ -62,6 +62,7 @@ states = ["landing", "integrated", "delivered", "closed"]
 # Une idée : cadrée et validée par le Directeur.
 [[types]]
 id = "idea"
+orchestrator = "orchestrateur-idea"
 label = "Idée"
 
 [[types.artifacts]]
@@ -104,7 +105,7 @@ label = "Réponse du Directeur"
 by = "director"
 answers = "question"
 
-[types.orchestrator]
+[roles.orchestrateur-idea]
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
@@ -126,6 +127,7 @@ Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionné
 # Un lot de release : né du scope d'une lane, que le Directeur a validé ; pas de cadrage à part.
 [[types]]
 id = "lot"
+orchestrator = "orchestrateur-lot"
 label = "Lot de release"
 
 [[types.artifacts]]
@@ -153,7 +155,7 @@ label = "Réponse du Directeur"
 by = "director"
 answers = "question"
 
-[types.orchestrator]
+[roles.orchestrateur-lot]
 instructions = """
 Tu es l'orchestrateur de cette carte, née du scope d'une lane que le Directeur a validé : elle n'a pas de cadrage à part.
 

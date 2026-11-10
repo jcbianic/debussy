@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { detail } from "../../../test/fixtures.ts";
+import { ADVICE, CAPTURES, CHANGES, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import Dashboard from "./Dashboard.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
@@ -32,4 +32,64 @@ test("an archived card awaits nothing, and a card with no board has no course to
   const { find } = await mount(Dashboard, props({ detail: detail({ card: { ...detail().card, archived_at: "x" }, course: [] }) }));
   assert.equal(find("[data-test=card-decisions]"), null);
   assert.equal(find("[data-test=card-course]"), null);
+});
+
+test("a captures type's tab draws its captures, not its files, and a comment on one is passed on", async () => {
+  const { find, emitted } = await mount(Dashboard, props({ tab: "screens", detail: detail({ groups: [{ label: "", types: [CAPTURES] }] }) }));
+  assert.ok(find("[data-test=card-captures]"));
+  assert.equal(find("[data-test=card-versions]"), null);
+  const note = find("[data-test=card-comment-before]") as HTMLTextAreaElement;
+  note.value = "Trop sombre.";
+  note.dispatchEvent(new Event("input"));
+  await Promise.resolve();
+  (find("[data-test=card-comment-send-before]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.comment, [[{ artifact: 21, text: "Trop sombre." }]]);
+});
+
+test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
+  const withPr = detail({ groups: [...detail().groups, { label: "Livraison", types: [PR] }] });
+  const { find, emitted, set } = await mount(Dashboard, props({ detail: withPr, tab: "pr", links: { 14: { id: 14, pull: true, state: "open", title: "" } } }));
+  assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*1 version · 2 liens/);
+  assert.equal(find("[data-test=card-link-14] [data-test=card-link-state]")!.textContent, "Ouverte");
+  (find("[data-test=card-links-refresh]") as HTMLButtonElement).click();
+  assert.equal(emitted.links?.length, 1);
+  await set({ tab: "demo" });
+  assert.equal(find("[data-test=card-links-refresh]"), null);
+});
+
+test("the diff tab draws what the card's sessions changed", async () => {
+  const { find } = await mount(Dashboard, props({ tab: "diff", changes: CHANGES }));
+  assert.match(find("[data-test=card-panel]")!.textContent!, /Diff/);
+  assert.ok(find("[data-test=card-changes]"));
+  assert.equal(find("[data-test=card-versions]"), null);
+});
+
+test("the timeline's tab draws the journal told as time once it is read, and says it is being read until then", async () => {
+  const timeline = {
+    card: 1, start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, total_s: 3600, split: { work_s: 600, wait_s: 0, system_s: 3000 },
+    cost_usd: 0, waiting_s: 0, friction: [], phases: [],
+  };
+  const { find, set } = await mount(Dashboard, props({ tab: "timeline", timeline: null }));
+  assert.match(find("[data-test=card-panel]")!.textContent!, /Chronologie[\s\S]*La chronologie se lit/);
+  assert.equal(find("[data-test=card-timeline]"), null);
+  await set({ timeline });
+  assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /En cours depuis 1 h 00\./);
+  assert.equal(find("[data-test=card-journal]"), null);
+});
+
+test("the lines that wait for an answer are drawn at the foot with the decisions, and an answer goes up", async () => {
+  const { find, emitted, set } = await mount(Dashboard, props({ detail: detail({ waiting: [WAITING, ADVICE] }) }));
+  assert.ok(find(".card-foot [data-test=card-waiting] [data-test=card-ticket-14]") && find(".card-foot [data-test=card-decisions]"));
+  const field = find("[data-test=card-reply-14]") as HTMLTextAreaElement;
+  field.value = "Une seule.";
+  field.dispatchEvent(new Event("input"));
+  await Promise.resolve();
+  (find("[data-test=card-reply-14-answer]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.reply, [[{ kind: "answer", to: 14, text: "Une seule." }]]);
+  await set({ detail: detail({ awaited: [], waiting: [WAITING] }) });
+  assert.ok(find("[data-test=card-waiting]") && !find("[data-test=card-decisions]")); // a card may await a line alone
+  await set({ detail: detail({ awaited: [], waiting: [] }) });
+  assert.equal(find(".card-foot"), null);
+  await set({ detail: detail({ card: { ...detail().card, archived_at: "x" }, waiting: [WAITING] }) });
+  assert.equal(find("[data-test=card-waiting]"), null); // an archived card awaits nothing
 });

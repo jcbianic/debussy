@@ -47,6 +47,11 @@ SCHEMA_V1 = """
     DROP TABLE agents_adopted;
 """
 
+# 2. An agent's role in Claude Code's words, as it was declared at its birth (ADR 0032): given to each session it starts.
+SCHEMA_V2 = """
+    ALTER TABLE agents ADD COLUMN args TEXT NOT NULL DEFAULT '';
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
 _OWN = "s.owner_kind = 'agent' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
@@ -77,6 +82,7 @@ def _load(r: sqlite3.Row) -> Listed:
         effort=r["effort"],
         cwd=r["cwd"],
         brief=r["brief"],
+        args=r["args"],
         id=r["id"],
     )
     return Listed(
@@ -100,8 +106,8 @@ class AgentStore:
 
     def add(self, a: AgentEntry) -> AgentEntry:
         cur = self._db.execute(
-            "INSERT INTO agents (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO agents (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
+            " args) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
                 a.born_at,
@@ -115,6 +121,7 @@ class AgentStore:
                 a.effort,
                 a.cwd,
                 a.brief,
+                a.args,
             ),
         )
         return replace(a, id=cur.lastrowid)

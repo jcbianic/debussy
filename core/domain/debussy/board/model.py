@@ -2,10 +2,10 @@
 
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
-carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **orchestrator** it is given, the session
-that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look (an
-icon and a colour, to tell it apart at a glance), the instructions of its **master**, the session it owns that watches over it as a
-whole, which of its states are **end states**, and how it weighs its cards' **activity** (ADR 0023). The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
+carries: its types of artifact, its **decisions**, the kinds of line of its journal, the role of the **orchestrator** it is given, the
+agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
+(an icon and a colour, to tell it apart at a glance), the role of its **master**, the agent it owns that watches over it as a whole, the
+**roles** it declares or completes for its agents (ADR 0032), which of its states are **end states**, and how it weighs its cards' **activity** (ADR 0023). The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
 
     [board]
@@ -14,6 +14,7 @@ whose grammar is this module's:
     repository = "acme/livraison"       # optional: the repository its cards move forward, owner/name (default: the instance's Product)
     icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
+    master = "chef"                     # optional: the role of its master (default: board-master, the core's)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -37,6 +38,8 @@ whose grammar is this module's:
     [[types]]                           # the board's card types (none: the board takes no card); a card has one, the first by default,
     id = "idea"                         # which framing may change while the card's state is on the new type's path
     label = "Idée"                      # optional (default: the id)
+    orchestrator = "card-orchestrator"  # optional: the role of the agent each card of this type is given, born with the card (default:
+                                        # none; card-orchestrator is the core's)
     states = ["todo", "review", "done"] # optional: its path, the states its cards go through, in the board's order (default: all)
     from = { done = ["review"] }        # optional: replaces the board's `from` for these states, for its cards
 
@@ -44,8 +47,9 @@ whose grammar is this module's:
     id = "diff"
     label = "Le changement"
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
-    form = "file"                       # optional: file (shown as it is, the default) or questionnaire (a TOML of [[questions]],
-                                        # each answered by the Director: see the Card brick)
+    form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
+                                        # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for)
+                                        # or link (an https address, a PR, a ticket); see the Card brick
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -62,13 +66,19 @@ whose grammar is this module's:
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 
-    [types.orchestrator]                # optional: each card of this type is given one, a session it owns, started with the card
-    model = "sonnet"
-    instructions = "…"
+    [[types.journal]]
+    id = "answer"
+    label = "Réponse du Directeur"
+    by = "director"
+    answers = "question"                # optional: the kind of this type it answers. A line of that kind waits, and the card awaits the
+                                        # Director when he may write the answer (`by`), until a line of this kind names it by its place
+                                        # in the journal (its author says which line it answers). Never itself, nor a core kind.
 
-    [master]                            # optional: the board's master, a session the board owns
-    model = "sonnet"
+    [roles.chef]                        # optional: a role for its agents, declared, or completing the instance's (roles/<id>.toml) or the
+    model = "sonnet"                    # core's of the same id, field by field: the grammar of a role is the Agent brick's (ADR 0032)
     instructions = "…"
+    [roles.chef.persona]
+    name = "Ravel"
 
     [activity]                          # optional: how the board weighs its cards' activity (ADR 0023)
     first = "failed"                    # optional: "awaits" (default) or "failed", which a card shows when it awaits the Director
@@ -81,6 +91,9 @@ path), allows. A path follows the board's order and is reached whole from its bi
 board does not declare (a **stray**, after the board was edited or its type changed), may move to any state of its path, whatever its
 `from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
 alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
+
+A role the board names (its `master`, a type's `orchestrator`) is declared by the board, the instance or the core: checked when the
+file is checked, edited or adopted, given what the instance declares (`parse(text, roles=...)`).
 
 A condition (`when`) is one of two forms, naming what at least one card type declares, and concerning only the cards whose type
 declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
@@ -96,6 +109,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -111,6 +125,9 @@ LABEL_MAX = 60
 MASTER_ROLE = "board-master"
 AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
+ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
+CORE_ROLES = (MASTER_ROLE, AUTHOR_ROLE, ORCHESTRATOR_ROLE)  # the roles the core declares for a board's agents
+NAME_A_ROLE = 'nommez un rôle : {key} = "<id>", déclaré dans [roles.<id>] ou dans roles/<id>.toml de l\'instance'
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
 CORE_KINDS = (
@@ -122,12 +139,13 @@ CORE_KINDS = (
     "artifact",
     "decision",
     "reply",
+    "comment",
     "progress",
 )  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 
-FORMS = ("file", "questionnaire")  # an artifact type's `form`
+FORMS = ("file", "questionnaire", "link", "captures")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
@@ -166,14 +184,26 @@ type Condition = Deposited | Decided
 
 
 @dataclass(frozen=True)
+class Line:
+    """A line of a card's journal as the board reads it: its place in the journal, its kind and, for a line that answers another, the
+    place of the line it names (`to`; 0: none)."""
+
+    id: int
+    kind: str
+    to: int = 0
+
+
+@dataclass(frozen=True)
 class Facts:
     """What a board reads of a card, gathered by the card from its journal: where it is, its type, the place in the journal of the last deposit
-    of each type of artifact, and the last decision taken of each (its option, its place). The journal's order, not the clock's."""
+    of each type of artifact, the last decision taken of each (its option, its place), and the lines it was given, in order (the whole
+    journal when a card is read, the kinds a board reads on its page: `weighed`). The journal's order, not the clock's."""
 
     state: str = ""
     deposits: dict[str, int] = field(default_factory=dict)
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
     type: str = ""  # its card type; empty: the board's first
+    lines: tuple[Line, ...] = ()
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board
@@ -201,7 +231,7 @@ class ArtifactType:
     id: str
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
-    form: str = "file"  # FORMS: a file shown as it is, or a questionnaire the Director answers question by question
+    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, or captures (a proof plan, then screenshots)
 
 
 @dataclass(frozen=True)
@@ -225,22 +255,11 @@ class Decision:
 
 
 @dataclass(frozen=True)
-class Master:
-    model: str = ""  # empty: the instance's default model
-    instructions: str = ""
-
-
-@dataclass(frozen=True)
-class Orchestrator:
-    model: str = ""  # empty: the instance's default model
-    instructions: str = ""
-
-
-@dataclass(frozen=True)
 class JournalKind:
     id: str
     label: str
     by: str = ""  # DIRECTOR_ONLY, SESSION_ONLY, or "": either
+    answers: str = ""  # the kind of its type it answers (ADR 0024, D13): its lines name the line they answer; empty: it answers none
 
 
 @dataclass(frozen=True)
@@ -253,7 +272,7 @@ class CardType:
     artifacts: tuple[ArtifactType, ...] = ()
     decisions: tuple[Decision, ...] = ()
     journal: tuple[JournalKind, ...] = ()
-    orchestrator: Orchestrator | None = None  # None: its cards are given none
+    orchestrator: str | None = None  # the role of its cards' orchestrator; None: its cards are given none
     states: tuple[str, ...] = ()  # its path; empty: every state (a card off its type, moved by the board alone)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (state, from) its own; the others keep the board's, kept to its path
 
@@ -265,6 +284,14 @@ class CardType:
 
     def kind(self, id: str) -> JournalKind | None:
         return next((k for k in self.journal if k.id == id), None)
+
+    def answering(self, id: str) -> tuple[JournalKind, ...]:
+        """The kinds that answer the kind `id`, in the order the type declares them."""
+        return tuple(k for k in self.journal if k.answers == id)
+
+    def answered(self, f: Facts) -> set[tuple[int, str]]:
+        """The lines of the card already answered, each as (its place, its kind): those a line of a kind that answers it names (`to`)."""
+        return {(x.to, k.answers) for x in f.lines if x.to and (k := self.kind(x.kind)) is not None and k.answers}
 
 
 OFF = CardType("", "hors type")  # the type of a card whose board no longer declares its own: it carries nothing, moves by the board alone
@@ -299,6 +326,42 @@ class Issue:
     updated_at: str = ""
 
 
+PULL_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+(?:[/?#]\S*)?")
+
+
+def is_pull(url: str) -> bool:
+    """Whether `url` is the address of a pull request of GitHub: the one rule that says a link is a pull request."""
+    return PULL_URL.fullmatch(url) is not None
+
+
+@dataclass(frozen=True)
+class Pull:
+    """A pull request as GitHub tells it, when it is read: whether it is open, merged or closed, and its title."""
+
+    state: str  # open | merged | closed
+    title: str = ""
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """A line of a card's journal that waits for its answer (ADR 0024, D13): the line, its kind, and the kinds that answer it."""
+
+    line: Line
+    kind: JournalKind
+    answering: tuple[JournalKind, ...]
+
+    @property
+    def directors(self) -> tuple[JournalKind, ...]:
+        """The kinds the Director may write to answer it: when there is one, the line waits for him."""
+        return tuple(k for k in self.answering if may_write(k, "director"))
+
+    @property
+    def by(self) -> str:
+        """Who may write the answer: `DIRECTOR_ONLY`, `SESSION_ONLY`, or "" (the Director or a session)."""
+        kinds = {k.by for k in self.answering}
+        return kinds.pop() if len(kinds) == 1 else ""
+
+
 @dataclass(frozen=True)
 class Activity:
     """How the board weighs its cards' activity (ADR 0023): which comes `first` when a card awaits the Director and its orchestrator
@@ -314,7 +377,8 @@ class Cycle:
     (its end states, `State.end`), and its card types (what a card of each carries, and its path; none: the board takes no card). Its
     rules judge a card on its facts: where a new card of a type is born (`birth`), which state it may enter (`admit`, `moves`; a stray,
     off its type's path, may enter any of it), which type it may take (`retype`, `retypes`), the decisions it awaits and may be given
-    (`awaited`, `allow`), the kinds of line its journal takes (`writable`, `allow_write`)."""
+    (`awaited`, `allow`), the kinds of line its journal takes (`writable`, `allow_write`) and the lines of it that wait for an answer
+    (`waiting`)."""
 
     name: str  # the board's name, which its refusals name
     states: tuple[State, ...]
@@ -471,12 +535,15 @@ class Cycle:
         return x, o
 
     def writable(self, f: Facts, author: str) -> tuple[JournalKind, ...]:
-        """The kinds of line a caller of this kind may write to the card's journal, in the order its type declares them."""
-        return tuple(k for k in self.type_of(f).journal if may_write(k, author))
+        """The kinds of line a caller of this kind may write to the card's journal on its own, in the order its type declares them: a
+        kind that answers another names the line it answers (`waiting` says which, and with what the Director may answer it)."""
+        return tuple(k for k in self.type_of(f).journal if may_write(k, author) and not k.answers)
 
-    def allow_write(self, f: Facts, kind: str, author: str) -> JournalKind:
+    def allow_write(self, f: Facts, kind: str, author: str, to: int = 0) -> JournalKind:
         """A kind of line the card's journal takes from this author, or the refusal says why: its type declares it (the core's own
-        kinds are its verbs'), and its `by` lets this author write it."""
+        kinds are its verbs'), its `by` lets this author write it, and `to` (the place of a line) is given when the kind answers one,
+        names a line of the journal (else not found) of the kind it answers (else invalid) that is not yet answered (else refused), and
+        is given for no other kind."""
         t = self.type_of(f)
         k = t.kind(kind)
         if k is None:
@@ -485,7 +552,41 @@ class Cycle:
         if not may_write(k, author):
             who = "le Directeur" if k.by == DIRECTOR_ONLY else "une session"
             raise refused("NOT_YOURS", f"une ligne « {k.label} » s'écrit par {who} seulement")
+        asked = t.kind(k.answers)
+        if asked is None:
+            if to:
+                raise invalid("TO", f"une ligne « {k.label} » ne répond à rien : pas de --to")
+            return k
+        places = ", ".join(str(w.line.id) for w in self.waiting(f) if w.kind.id == asked.id)
+        waits = f" (celles qui attendent : {places})" if places else " (aucune n'attend)"
+        if not to:
+            raise invalid("TO", f"une ligne « {k.label} » répond à une ligne « {asked.label} » du journal : --to en donne la place{waits}")
+        line = next((x for x in f.lines if x.id == to), None)
+        if line is None:
+            raise not_found("TO", f"le journal n'a pas de ligne {to}{waits}")
+        if line.kind != asked.id:
+            raise invalid("TO", f"la ligne {to} n'est pas une ligne « {asked.label} »{waits}")
+        if (to, asked.id) in t.answered(f):
+            raise refused("ANSWERED", f"la ligne {to} « {asked.label} » a déjà sa réponse{waits}")
         return k
+
+    def waiting(self, f: Facts) -> tuple[Waiting, ...]:
+        """The lines of the card's journal that wait for an answer (ADR 0024, D13): those of a kind that another kind of its type answers,
+        until a line of such a kind names them. In the journal's order. The core knows only this form, never what a line asks."""
+        t = self.type_of(f)
+        done = t.answered(f)
+        found: list[Waiting] = []
+        for x in f.lines:
+            k = t.kind(x.kind)
+            if k is not None and (x.id, k.id) not in done and (answering := t.answering(k.id)):
+                found.append(Waiting(x, k, answering))
+        return tuple(found)
+
+    @property
+    def weighed(self) -> tuple[str, ...]:
+        """The kinds of line of its types that take part in an answer, whether they answer or are answered, sorted: what a card's
+        journal is read for, besides the core's own kinds, to know what waits."""
+        return tuple(sorted({x for t in self.types for k in t.journal if k.answers for x in (k.id, k.answers)}))
 
 
 @dataclass(frozen=True)
@@ -498,11 +599,17 @@ class Definition:
     cards: Cycle
     columns: tuple[Column, ...]
     description: str = ""
-    master: Master = field(default_factory=Master)
+    master: str = MASTER_ROLE  # the role of its master
     repository: str = ""  # owner/name; empty: the instance's Product
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
     activity: Activity = field(default_factory=Activity)
+    roles: tuple[tuple[str, dict[str, Any]], ...] = ()  # the roles it declares for its agents, as their tables say them: read as
+    # roles by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
+
+    def role(self, id: str) -> dict[str, Any] | None:
+        """The table in which the board declares the role `id`, None when it declares nothing of it."""
+        return next((r for i, r in self.roles if i == id), None)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
@@ -593,13 +700,34 @@ def may_write(k: JournalKind, author: str) -> bool:
     return not k.by or k.by == author
 
 
-def parse(text: str) -> Definition:
-    """A board from the text of its file, checked whole, or the first mistake refused with where it is."""
+def changed(before: Definition | None, after: Definition) -> str:
+    """What a new definition did to a board's states, a word each: the states it gained (`+review`), then those it lost (`-qa`); empty
+    when it kept them all (it changed a label, a rule, a role…). What the journal's `defined` line says. `before`
+    None: the definition it replaces no longer reads, so nothing is compared."""
+    if before is None:
+        return ""
+    old, new = [s.id for s in before.cards.states], [s.id for s in after.cards.states]
+    return " ".join([*(f"+{s}" for s in new if s not in old), *(f"-{s}" for s in old if s not in new)])
+
+
+def parse(text: str, roles: Collection[str] | None = None) -> Definition:
+    """A board from the text of its file, checked whole, or the first mistake refused with where it is. `roles`: the roles the instance
+    declares, the roles it names checked declared by the board, the instance or the core; None: not checked (an adopted definition)."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise invalid("DEFINITION", f"TOML illisible : {e}") from None
-    return _Reader().board(data)
+    x = _Reader().board(data)
+    if roles is not None:
+        known = {*CORE_ROLES, *roles, *(id for id, _ in x.roles)}
+        named = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
+        for at, role in named:
+            if role is not None and role not in known:
+                raise invalid(
+                    "DEFINITION",
+                    f"{at} : le rôle {role!r} n'est déclaré ni par le board ([roles.{role}]), ni par l'instance (roles/{role}.toml), ni par le core",
+                )
+    return x
 
 
 def starter(name: str) -> str:
@@ -639,8 +767,9 @@ fold = true  # ses cartes s'affichent repliées sur une ligne par défaut (le le
 id = "carte"
 label = "Carte"
 
-# Le master du board : une session que le board possède, qui veille sur lui tout entier.
-[master]
+# Le master du board : un agent que le board possède, qui veille sur lui tout entier. Son rôle, board-master, est celui du core ;
+# le board le complète ici (ses instructions, son modèle, son persona…), champ à champ.
+[roles.board-master]
 instructions = \"\"\"
 Tu es le master de ce board. Tu regardes ses cartes, où elles en sont et ce qui bloque,
 et tu en rends compte au Directeur en quelques lignes.
@@ -664,11 +793,13 @@ class _Reader:
                     moved,
                     f"se déclare dans un type de carte : [[types]] puis [[types.{moved}]]"
                     if moved != "orchestrator"
-                    else "se déclare dans un type de carte : [[types]] puis [types.orchestrator]",
+                    else 'se déclare dans un type de carte : [[types]] puis orchestrator = "<rôle>"',
                 )
-        self.keys(data, "", {"board", "states", "columns", "types", "master", "activity"})
+        if "master" in data:  # its inline instructions, before ADR 0032
+            raise self.bad("master", NAME_A_ROLE.format(key="master") + ", dans [board]")
+        self.keys(data, "", {"board", "states", "columns", "types", "activity", "roles"})
         head = self.table(data.get("board"), "board")
-        self.keys(head, "board", {"name", "description", "repository", "icon", "color"})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         repository = self.text(head.get("repository", ""), "board.repository")
@@ -695,12 +826,13 @@ class _Reader:
         if len(marked) > 1:
             raise self.bad("states", f"un seul état porte start = true, pas {', '.join(marked)}")
         columns = self.columns(data.get("columns"), states)
-        master = self.master(data.get("master", {}))
+        master = self.role_named(head.get("master", MASTER_ROLE), "board.master")
         start = marked[0] if marked else ids[0]
         activity = self.activity(data.get("activity", {}))
         cards = Cycle(name, states, start)
         cards = Cycle(name, states, start, tuple(self.path(t, cards) for t in types))
-        return Definition(name, cards, columns, description, master, repository, icon, color, activity)
+        roles = self.roles(data.get("roles", {}))
+        return Definition(name, cards, columns, description, master, repository, icon, color, activity, roles)
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
         self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", "orchestrator", "states", "from"})
@@ -717,7 +849,8 @@ class _Reader:
         self.unique([y.id for y in decisions], f"{at}.decisions")
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
         self.unique([k.id for k in journal], f"{at}.journal")
-        orchestrator = self.orchestrator(x["orchestrator"], f"{at}.orchestrator") if "orchestrator" in x else None
+        self.answering(journal, f"{at}.journal")
+        orchestrator = self.role_named(x["orchestrator"], f"{at}.orchestrator") if "orchestrator" in x else None
         return CardType(id, self.label(x.get("label"), id, f"{at}.label"), artifacts, decisions, journal, orchestrator)
 
     def path(self, t: CardType, cycle: Cycle) -> CardType:
@@ -757,14 +890,28 @@ class _Reader:
         return x
 
     def kind(self, k: dict[str, Any], at: str) -> JournalKind:
-        self.keys(k, at, {"id", "label", "by"})
+        self.keys(k, at, {"id", "label", "by", "answers"})
         id = self.word(k.get("id"), f"{at}.id")
         if id in CORE_KINDS:
             raise self.bad(f"{at}.id", f"{id} est un genre du core ({', '.join(CORE_KINDS)}) : choisissez-en un autre")
         by = k.get("by", "")
         if by not in ("", DIRECTOR_ONLY, SESSION_ONLY):
             raise self.bad(f"{at}.by", f"director, session, ou rien (l'un et l'autre), pas {by!r}")
-        return JournalKind(id, self.label(k.get("label"), id, f"{at}.label"), by)
+        answers = self.word(k["answers"], f"{at}.answers") if "answers" in k else ""
+        return JournalKind(id, self.label(k.get("label"), id, f"{at}.label"), by, answers)
+
+    def answering(self, journal: tuple[JournalKind, ...], at: str) -> None:
+        """What a kind answers is a kind of its own type (a core kind waits for nothing, and a kind never answers itself)."""
+        for i, k in enumerate(journal):
+            where = f"{at}[{i}].answers"
+            if not k.answers:
+                continue
+            if k.answers in CORE_KINDS:
+                raise self.bad(where, f"{k.answers} est un genre du core, qui n'attend aucune réponse")
+            if k.answers == k.id:
+                raise self.bad(where, f"{k.id} ne peut pas se répondre à lui-même")
+            if k.answers not in {x.id for x in journal}:
+                raise self.bad(where, f"{k.answers!r} n'est pas un genre de ce type de carte ([[types.journal]])")
 
     def state(self, s: dict[str, Any], at: str) -> State:
         self.keys(s, at, {"id", "label", "from", "when", "start", "end", "fold"})
@@ -820,12 +967,21 @@ class _Reader:
         id = self.word(o.get("id"), f"{at}.id")
         return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
 
-    def orchestrator(self, value: Any, at: str) -> Orchestrator:
-        o = self.table(value, at)
-        self.keys(o, at, {"model", "instructions"})
-        return Orchestrator(
-            self.text(o.get("model", ""), f"{at}.model"), self.text(o.get("instructions", ""), f"{at}.instructions", one_line=False)
-        )
+    def role_named(self, value: Any, at: str) -> str:
+        """A role named: its id. A table is the inline form before ADR 0032, refused saying what to write."""
+        if isinstance(value, dict):
+            raise self.bad(at, NAME_A_ROLE.format(key=at.rsplit(".", 1)[-1]))
+        if not isinstance(value, str) or not ROLE.fullmatch(value):
+            raise self.bad(at, f"le nom d'un rôle, un mot en minuscules, pas {value!r}")
+        return value
+
+    def roles(self, value: Any) -> tuple[tuple[str, dict[str, Any]], ...]:
+        """The roles' tables, each under a role's name: what they say is the Agent brick's grammar (`rules.declared`)."""
+        table = self.table(value, "roles")
+        for id, r in table.items():
+            self.role_named(id, f"roles.{id}")
+            self.table(r, f"roles.{id}")
+        return tuple(table.items())
 
     def activity(self, value: Any) -> Activity:
         a = self.table(value, "activity")
@@ -868,13 +1024,6 @@ class _Reader:
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
         return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form)
-
-    def master(self, value: Any) -> Master:
-        m = self.table(value, "master")
-        self.keys(m, "master", {"model", "instructions"})
-        return Master(
-            self.text(m.get("model", ""), "master.model"), self.text(m.get("instructions", ""), "master.instructions", one_line=False)
-        )
 
     # ---- the shapes
 
@@ -945,6 +1094,12 @@ class _Reader:
 INSTRUCTIONS = "Tu es le master de ce board : tu veilles sur lui tout entier, où en sont ses cartes et ce qui les retient, et tu en rends compte au Directeur."
 
 
+AUTHORING = (
+    "Tu es l'auteur d'un board de Debussy : tu écris son fichier dans le dépôt de l'instance, selon la grammaire d'un board, tu le"
+    " vérifies et tu le commites, sans toucher à rien d'autre."
+)
+
+
 ORCHESTRATION = (
     "Tu es l'orchestrateur de cette carte : tu fais le travail qu'elle demande, en le déléguant à des sessions s'il le faut, tu déposes"
     " ses artefacts, tu demandes les décisions qu'il lui faut et tu la fais avancer d'état en état."
@@ -957,28 +1112,35 @@ QUESTIONNAIRE = (
     " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
 )
 
+CAPTURES = (
+    "Des captures se déposent en un seul dépôt, une version : un fichier TOML, le manifeste, et les images qu'il décrit. Le manifeste est le"
+    " plan de preuves que tu écris avec le Directeur : des `[[keys]]` (`id`, `label`, `expect` : ce qu'on doit voir sur la capture, et"
+    ' `configs` : les combinaisons attendues, `"axe=valeur,…"`), `[axes]` si elles varient (`axe = ["valeur", …]`), et un `[[shots]]` par'
+    " image (`file`, `key`, `config`, `side` : before ou after, `ref` : le commit ou la branche dont elle est tirée). Un dépôt sans `[[shots]]`"
+    " ne pose que le plan : ce qui manque se voit. Le Directeur commente une capture ; chaque commentaire t'est dit par un message."
+)
+
 
 def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...] = ()) -> str:
-    """What a board's master is told first: its instructions, the board in a few lines (and its issue groups, which the ledger keeps),
-    how it reads and moves the cards (`cards`, in the Card brick's words: the board names no card command), and how it reads the board."""
+    """What a board's master is told first, its role saying what it is (ADR 0032): the board in a few lines (and its issue groups, which
+    the ledger keeps), how it reads and moves the cards (`cards`, in the Card brick's words: the board names no card command), and how it
+    reads the board."""
     return "\n".join(
         [
-            d.master.instructions or INSTRUCTIONS,
-            "",
             *_described(id, d),
             *_grouped(groups),
             "",
             *([cards] if cards else []),
-            f"Le board lui-même : `debussy board show --id {id}`.",
+            f"Le board lui-même et son journal : `debussy board show --id {id}` ; ce que tu constates ou décides pour le board, "
+            f'note-le à son journal : `debussy board note --id {id} "…"`.',
         ]
     )
 
 
 def orchestration(id: str, d: Definition, t: CardType) -> str:
-    """What the orchestrator of a card of type `t` is told first, before its card: its instructions, the board in a few lines, and its
-    type: what its card carries and what its journal takes."""
-    instructions = t.orchestrator.instructions if t.orchestrator else ""
-    return "\n".join([instructions or ORCHESTRATION, "", *_described(id, d), "", *_typed(t)])
+    """What the orchestrator of a card of type `t` is told first, before its card, its role saying what it is (ADR 0032): the board in a
+    few lines, and its type: what its card carries and what its journal takes."""
+    return "\n".join([*_described(id, d), "", *_typed(t)])
 
 
 def _described(id: str, d: Definition) -> list[str]:
@@ -1016,15 +1178,21 @@ def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
     ]
 
 
+_FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)"}
+
+
 def _typed(t: CardType) -> list[str]:
     """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions and their options, its
     journal's kinds and who writes them."""
     lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
     if t.artifacts:
-        lines += ["", "Ses artefacts (des fichiers déposés sur une carte) :"]
-        lines += [f"- `{a.id}` {a.label}" + (" (un questionnaire)" if a.form == "questionnaire" else "") for a in t.artifacts]
+        lines += ["", "Ses artefacts (des fichiers, ou des liens, déposés sur une carte) :"]
+        shown = {"questionnaire": " (un questionnaire)", "link": " (un lien : `--url`, pas `--file`)", "captures": " (des captures)"}
+        lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
+        if any(a.form == "captures" for a in t.artifacts):
+            lines += [CAPTURES]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:
@@ -1038,7 +1206,12 @@ def _typed(t: CardType) -> list[str]:
         lines += ["", "Ce que son journal prend :"]
         for k in t.journal:
             who = {DIRECTOR_ONLY: "le Directeur seul", SESSION_ONLY: "une session seule"}.get(k.by, "le Directeur ou une session")
-            lines.append(f"- `{k.id}` {k.label}, écrit par {who}")
+            line = f"- `{k.id}` {k.label}, écrit par {who}"
+            if k.answers:
+                line += f" : répond à `{k.answers}` (`--to` : la place de la ligne)"
+            if answered := t.answering(k.id):
+                line += (" : " if not k.answers else " ; ") + "attend une réponse (" + ", ".join(f"`{a.id}`" for a in answered) + ")"
+            lines.append(line)
     return lines
 
 
@@ -1056,12 +1229,10 @@ def unreadable(id: str, problem: str) -> str:
 def repair(id: str, problem: str) -> str:
     """What the master of a board whose definition no longer reads is told first, in place of its brief: why, the grammar (this
     module's), and how to repair the file with the Director, check it and commit it. Its file's instructions no longer read either:
-    it has the default ones."""
+    its role is the core's."""
     path = f"boards/{id}.toml"
     return "\n".join(
         [
-            INSTRUCTIONS,
-            "",
             unreadable(id, problem),
             "",
             "## La grammaire d'un board (TOML)",

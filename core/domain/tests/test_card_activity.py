@@ -15,6 +15,7 @@ name = "Act"
 
 [[types]]
 id = "idea"
+orchestrator = "card-orchestrator"
 label = "Idée"
 
 [[types.artifacts]]
@@ -33,7 +34,7 @@ id = "check"
 label = "Vérification"
 options = [{ id = "ok", label = "Vu", green = true }]
 
-[types.orchestrator]
+[roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[states]]
@@ -319,3 +320,24 @@ def test_an_archived_card_awaits_no_one(act, tmp_path):
     deposit(act, c, tmp_path)
     act.cards.archive(c, DIRECTOR, "en double")
     assert act.cards.awaiting().cards == []
+
+
+# ---- the diff: what its sessions changed
+
+
+def test_a_cards_diff_gathers_the_files_its_orchestrator_and_what_it_delegated_changed(act):
+    c = new(act)
+    act.agent.edit(act.sessions.get("card-1").runs[-1].id, "/w/a.py", "x\n", "y\nz\n")
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    act.agent.edit(helper.run, "/w/b.py", "", "n\n")
+    d = act.cards.diff(c)
+    assert d.card == int(c)
+    assert [(f.session_name, f.path, f.added, f.removed) for f in d.files] == [("card-1", "/w/a.py", 2, 1), ("aide", "/w/b.py", 1, 0)]
+    assert d.files[0].diff[-3:] == ["-x", "+y", "+z"] and d.files[1].session == helper.session
+
+
+def test_a_card_that_changed_nothing_has_an_empty_diff_and_an_unknown_card_has_none(act):
+    assert act.cards.diff(new(act)).files == []
+    with pytest.raises(DomainError) as e:
+        act.cards.diff("99")
+    assert e.value.kind is Kind.NOT_FOUND
