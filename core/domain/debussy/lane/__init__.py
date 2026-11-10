@@ -1,0 +1,33 @@
+"""lane: the Lane brick. A lane is a body of work on one board that lands as one: a release, or a big feature that coordinates several
+cards (ADR 0024). The core keeps its id (which names its branch), its board and type (fixed when it is opened), where it lands (the trunk,
+or another lane of its board), its state (a word its board declares for its lanes) and an append-only journal. The Director opens it.
+
+Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
+another brick, an extension):
+
+    from debussy.lane import Lanes, NewLane
+    lanes.open(NewLane(id="1.8.0", board="self", title="La release 1.8.0", type="release"), caller)    # LaneView: id, state, branch…
+    lanes.open(NewLane(id="tableau", board="self", title="Le tableau", destination="1.8.0"), caller)  # it lands in a lane of its board
+    lanes.get("1.8.0")    # a lane with its journal and its type
+
+    wire(ledger, sessions, boards)      the brick on the ledger, above the Board brick (its board says which states a lane may be born in,
+                                        and which types it has) and the Session brick (it shows the names of the sessions it names)
+    SCHEMA_V1                           its tables, an entry of the one ledger's migrations (`debussy.schema`)"""
+
+from __future__ import annotations
+
+from debussy.board import Boards
+from debussy.kernel.sqlite import Ledger
+from debussy.lane.service import Lanes
+from debussy.lane.store import SCHEMA_V1
+from debussy.lane.views import LaneDetail, LaneView, NewLane
+from debussy.session import Sessions
+
+
+def wire(ledger: Ledger, sessions: Sessions, boards: Boards) -> Lanes:
+    """The brick on the ledger, its boards' rules read through the Board brick, the names of the sessions it shows through the Session
+    brick. It reads no variable of its own yet."""
+    return Lanes(ledger, sessions, boards)
+
+
+__all__ = ["SCHEMA_V1", "LaneDetail", "LaneView", "Lanes", "NewLane", "wire"]

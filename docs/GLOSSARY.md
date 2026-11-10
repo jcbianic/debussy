@@ -546,8 +546,8 @@ _Avoid_: Station agent, hook, watcher (nothing runs on its own: the card's entry
 **Lane**:
 A body of work on one board that lands as one: a release, or a big feature that coordinates several cards. As the core holds it: its
 **brief** (what it covers, in words; it may start with no card), the board it sits on and its **lane type** (both fixed when it is
-opened), its **destination** (where it lands: its board's repository's default branch, or another lane of that board, one level
-only), its cards (a card is in at most one lane not archived), its **state**, its **journal**, its artifacts and decisions, as a
+opened), its **destination** (where it lands: its board's repository's default branch, which is **the trunk** (French: *le tronc*;
+`trunk` in the code and the CLI, where an empty destination means it), or another lane of that board, one level only), its cards (a card is in at most one lane not archived), its **state**, its **journal**, its artifacts and decisions, as a
 card's, its **branch**, its **Lane Master**, and the sessions it owns. What its states mean is its board's. Opening a lane, choosing
 its cards and archiving it are the Director's acts. It is never destroyed: it is archived, finished or abandoned, and may be
 unarchived. A lane is addressed by its id (`lane:<id>`). French: *lane*.
