@@ -36,7 +36,7 @@ const shown = computed(() => props.conversations.find((c) => c.name === props.se
         <label class="board-talk__archived"><input v-model="archived" type="checkbox" data-test="board-talk-archived" > Archivées</label>
         <UButton v-if="shown && !shown.archived && !fresh" size="sm" color="neutral" variant="ghost" icon="i-lucide-archive" label="Archiver" data-test="board-talk-archive" @click="$emit('archive', shown.name)" />
       </div>
-      <SessionChat v-if="master && chat" :chat="chat" :now="now">
+      <SessionChat v-if="master && chat" :chat="chat" :session="master.name" :now="now">
         <template #footer>
           <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire au master"
                         :placeholder="board.problem ? 'Aide-moi à réparer sa définition.' : 'Où en est le board ?'" data-test="board-talk" @submit="$emit('tell')" />

@@ -54,7 +54,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             <small>La conversation avec l'orchestrateur de la carte.</small>
             <UButton v-if="detail.orchestrator" :to="sessionPath(detail.orchestrator)" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" label="Sa page" data-test="card-talk-page" />
           </header>
-          <SessionChat v-if="detail.orchestrator && chat" :chat="chat" :now="now">
+          <SessionChat v-if="detail.orchestrator && chat" :chat="chat" :session="detail.orchestrator.name" :now="now">
             <template #footer>
               <BaseComposer v-model="message" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
             </template>

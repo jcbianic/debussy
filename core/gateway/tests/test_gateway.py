@@ -49,7 +49,11 @@ def test_health(client):
 
 
 def test_the_limits_are_the_bricks_own(client):
-    assert client.get("/limits").json() == {"session": {"title": SessionLimits().title}, "board": {"id": BoardLimits().id}}
+    limits = SessionLimits()
+    assert client.get("/limits").json() == {
+        "session": {"title": limits.title, "file_bytes": limits.file_bytes, "files": limits.files},
+        "board": {"id": BoardLimits().id},
+    }
 
 
 def test_the_listing_passes_its_filters_to_the_brick_and_hides_the_archived_unless_asked(client):
@@ -314,3 +318,14 @@ def test_the_console_asks_an_update_of_a_checkout_and_an_installed_debussy_is_re
     installed = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=defined)))
     r = installed.post("/instance/update")
     assert r.status_code == 409 and r.json()["code"] == "INSTALLED"
+
+
+def test_a_message_carries_files_and_each_is_served_by_its_name(client, world):
+    client.post("/sessions", json={"name": "alpha", "text": "un", "start": {"cwd": "/w"}})
+    body = {"files": [{"name": "photo.png", "data": "iVBORw0K"}]}  # no text: the file alone is the message
+    assert client.post("/sessions/alpha/messages", json=body).status_code == 200
+    [f] = client.get("/sessions/alpha").json()["messages"][-1]["files"]
+    served = client.get(f"/sessions/alpha/files/{f['name']}")
+    assert served.status_code == 200 and served.content == b"\x89PNG\r\n" and served.headers["content-type"] == "image/png"
+    assert client.get("/sessions/alpha/files/nothing.png").status_code == 404
+    assert client.post("/sessions/alpha/messages", json={"files": [{"name": "x", "data": ""}]}).status_code == 422

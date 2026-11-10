@@ -17,7 +17,7 @@ export const useSessionsApi = (gateway = useGateway()) => ({   // with the Direc
   /** The title only; empty, it is cleared. */
   annotate: (key: string, title: string) => gateway<SessionView>(`${at(key)}/annotate`, { method: "POST", body: { title } }),
   create: (body: NewSessionRequest) => gateway<Told>("/api/sessions", { method: "POST", body }),
-  tell: (key: string, text: string) => gateway<Told>(`${at(key)}/messages`, { method: "POST", body: { text } }),
+  tell: (key: string, text: string, files: { name: string; data: string }[] = []) => gateway<Told>(`${at(key)}/messages`, { method: "POST", body: { text, files } }),
   /** Interrupts the live run; the session stays and a message wakes it. */
   stop: (key: string, reason = "") => gateway(`${at(key)}/stop`, { method: "POST", body: { reason } }),
   /** Takes it out of the default lists and frees its name; it stays wakeable. */

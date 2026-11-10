@@ -124,7 +124,7 @@ One execution of a session, which handles a batch of messages; the runs of a ses
 _Avoid_: Job, task, turn (a turn is one exchange inside a run)
 
 **Message**:
-Something told to a session, kept until a run reads it.
+Something told to a session, kept until a run reads it, with the files attached to it, if any (ADR 0043): a run reads them at their path.
 _Avoid_: Prompt, mail
 
 **Owner**:

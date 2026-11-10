@@ -11,7 +11,9 @@ GET  /sessions/{key}?steps=N                       one session: its runs, its me
 GET  /sessions/{key}/trace                         what its runs did: words, tools, files changed, skills, connectors, context, folder
 GET  /sessions/{key}/tree                          its family: the root, every sub-session below, who said what to whom, its links
 POST /sessions/{key}/annotate                      {title}  change its title, only that (empty clears it)
-POST /sessions/{key}/messages                      {text}  tell an existing session (archived or not: it wakes)
+POST /sessions/{key}/messages                      {text, files?: [{name, data (base64)}]}  tell an existing session (archived or not: it
+                                                   wakes); files alone make a message
+GET  /sessions/{key}/files/{name}                  a file attached to one of its messages, shown inline
 POST /sessions/{key}/stop                          {reason?}  interrupt its run; the session stays
 POST /sessions/{key}/archive                       {reason?}  out of the default lists, its name free"""
 
@@ -20,15 +22,22 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from fastapi.responses import FileResponse
+from pydantic import Base64Bytes, BaseModel
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Archived, Detail, Listing, SessionView, Start, Stopped, Tell, Told, Trace, Tree
+from debussy.session import Archived, Attachment, Detail, Listing, SessionView, Start, Stopped, Tell, Told, Trace, Tree
+
+
+class Upload(BaseModel):
+    name: str
+    data: Base64Bytes
 
 
 class Say(BaseModel):
-    text: str
+    text: str = ""
+    files: list[Upload] = []
 
 
 class Annotate(BaseModel):
@@ -92,7 +101,12 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{key}/messages", response_model=Told)
     def tell_session(key: str, body: Say) -> Told:
-        return bricks().sessions.tell(Tell(name=key, text=body.text), DIRECTOR)
+        files = [Attachment(name=f.name, data=f.data) for f in body.files]
+        return bricks().sessions.tell(Tell(name=key, text=body.text, files=files), DIRECTOR)
+
+    @r.get("/{key}/files/{name}", response_class=FileResponse)
+    def session_file(key: str, name: str) -> FileResponse:
+        return FileResponse(bricks().sessions.attachment(key, name), content_disposition_type="inline")
 
     @r.post("/{key}/stop", response_model=Stopped)
     def stop_session(key: str, body: Why | None = None) -> Stopped:

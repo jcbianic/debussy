@@ -425,6 +425,23 @@ test("an archived session is woken by a message, and stays archived", async () =
   assert.equal(await page.locator("button:has-text('Archiver')").count(), 0);
 });
 
+test("a file joined to a message is drawn in the conversation, and the run is told where it is", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.locator("[data-test=message]").waitFor();
+  const png = solid(240, 140, [30, 120, 160]);
+  await page.setInputFiles("[data-test=picker]", [{ name: "photo.png", mimeType: "image/png", buffer: png }, { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("des notes") }]);
+  assert.equal(await page.locator("[data-test=chip]").count(), 2);
+  await page.fill("[data-test=message]", "regarde ceci");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "composer-files.png") });   // for a demo, not a check
+  await page.click("button:has-text('Envoyer')");
+  await said("Réponse à : regarde ceci").waitFor({ timeout: 20000 });
+  assert.equal(await page.locator("[data-test=chip]").count(), 0, "the files are sent, the chips gone");
+  await page.locator("[data-test=file-image] img").waitFor();
+  assert.equal(await page.locator("[data-test=file-image] img").evaluate((i) => i.naturalWidth), 240, "the gateway serves the image");
+  assert.match(await page.locator("[data-test=file-link]").first().textContent(), /notes\.txt/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "conversation-files.png") });   // for a demo, not a check
+});
+
 test("the sidebar folds and remembers it", async () => {
   await page.getByRole("button", { name: "Replier la barre" }).click();
   await page.waitForSelector(".shell[data-collapsed]");

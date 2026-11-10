@@ -11,6 +11,7 @@ export type SessionView = Schemas["SessionView"];
 export type ToolView = Schemas["ToolView"];
 export type RunView = Schemas["RunView"];
 export type MessageView = Schemas["MessageView"];
+export type AttachmentView = Schemas["AttachmentView"];
 export type WorkspaceView = Schemas["WorkspaceView"];
 export type ChangeView = Schemas["ChangeView"];
 export type SkillView = Schemas["SkillView"];
@@ -202,3 +203,14 @@ export function treeRows(roots: readonly SessionView[], subs: Readonly<Record<st
 
 /** The flat list: a sub-session says which session it is the sub-session of. */
 export const flatRows = (sessions: readonly SessionView[]): SessionRow[] => sessions.map((session) => ({ session, depth: 0, open: false, ownerSession: ownerSession(session) }));
+
+/** Where the gateway serves a file attached to a message of a session (inline, for an image or a video to be drawn). */
+export const sessionFileUrl = (session: string, name: string) => `/api/sessions/${encodeURIComponent(session)}/files/${encodeURIComponent(name)}`;
+
+/** A file the Director chose, as the gateway takes it: its name and its bytes in base64. */
+export async function toUpload(file: File): Promise<{ name: string; data: string }> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { name: file.name, data: btoa(binary) };
+}
