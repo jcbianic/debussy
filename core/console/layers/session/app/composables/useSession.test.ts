@@ -1,11 +1,10 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, nuxt, settle, start, stop, tick } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, tick, startEach } from "../../../../test/composable.ts";
 import { useSession } from "./useSession.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 const run = (n: number, status: string) => ({ id: `r${n}`, n, status, started_at: "2026-01-01T00:00:00Z", ended_at: null, cost_usd: 0, turns: 1 });
 const detail = (status: string, runs: ReturnType<typeof run>[]) => ({ session: { id: "s1", name: "alpha", status }, runs, messages: [] });

@@ -15,7 +15,7 @@ from typing import Any, cast
 import pytest
 
 from debussy import account, instance
-from debussy.agent import Agents
+from debussy.agent import Assignments
 from debussy.board import BoardFiles, Boards, Issue, IssueGroup, Pull
 from debussy.build import Debussy
 from debussy.card import Cards, commands_on_board
@@ -176,6 +176,20 @@ LOGGED_IN = {
 }
 
 
+MIGRATED: list[bytes] = []  # a `:memory:` ledger at the last version, as bytes, migrated once for the suite
+
+
+def migrated_ledger() -> Ledger:
+    """A private ledger at the last version, a copy of one migrated once for the suite: migrating anew took a World 8 ms of its 9
+    (every migration, each statement), a test's setup over and over. What the migrations do is pinned by the tests that run them."""
+    if not MIGRATED:
+        migrated = open_ledger(":memory:")  # held while it is read: a ledger let go closes its connection
+        MIGRATED.append(migrated.db.serialize())
+    ledger = Ledger(":memory:", ())  # opened empty: nothing to migrate, then filled with the copy, its `user_version` with it
+    ledger.db.deserialize(MIGRATED[0])
+    return ledger
+
+
 LANE_BOARD = """
 [board]
 name = "{name}"
@@ -189,6 +203,10 @@ label = "Scope"
 [[lanes.states]]
 id = "building"
 from = ["scope"]
+[[lanes.states]]
+id = "ready"
+label = "Prête"
+from = ["building"]
 [[lanes.types]]
 id = "release"
 label = "Release"
@@ -200,7 +218,7 @@ label = "Feature"
 
 
 class World:
-    """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.agents`, `world.boards` (their
+    """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.lanes`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
     `world.claude(...)` sets; GitHub is played too: `world.on_github[repo]` the issues it gives for any group of `repo`, `world.github_asked`
@@ -208,7 +226,7 @@ class World:
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
-        self.ledger = ledger = open_ledger(":memory:")
+        self.ledger = ledger = migrated_ledger()
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
@@ -233,7 +251,7 @@ class World:
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
-        self.agents = Agents(ledger, self.sessions, roles=self.folder.parent / "roles", clock=clock)
+        self.assignments = Assignments(ledger, self.sessions, roles=self.folder.parent / "roles", clock=clock)
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroup]] = []
@@ -245,7 +263,7 @@ class World:
         self.boards = Boards(
             ledger,
             self.sessions,
-            self.agents,
+            self.assignments,
             files,
             cwd=str(self.folder.parent),
             instance="Test",
@@ -262,7 +280,7 @@ class World:
         self.cards = Cards(
             ledger,
             self.sessions,
-            self.agents,
+            self.assignments,
             self.boards,
             media=self.media,
             clock=clock,
@@ -281,7 +299,7 @@ class World:
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
             sessions=self.sessions,
-            agents=self.agents,
+            assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
             lanes=self.lanes,
@@ -328,7 +346,7 @@ class World:
             self.ledger,
             s,
             self.sessions,
-            self.agents,
+            self.assignments,
             tags=outside(self.ledger, "Debussy's repository", self._tags),
             ls=outside(self.ledger, "the Product's repository", lambda url: self.product_down),
             clock=self.clock,
@@ -344,7 +362,7 @@ class World:
         """`Debussy` on the world's bricks, for the instance `settings` define."""
         return Debussy(
             sessions=self.sessions,
-            agents=self.agents,
+            assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
             lanes=self.lanes,
@@ -382,7 +400,8 @@ class World:
         return self.define(id, text + '[[types]]\nid = "card"\nlabel = "Carte"\n')
 
     def add_lane_board(self, id):
-        """A board that opens lanes born at `scope`, of two types: `release` (branch `release/<id>`) and `feature` (`lane/<id>`)."""
+        """A board that opens lanes born at `scope`, then `building` (from `scope` only) and `ready` (from `building` only), of two types:
+        `release` (branch `release/<id>`) and `feature` (`lane/<id>`)."""
         return self.define(id, LANE_BOARD.format(name=id))
 
     @property

@@ -8,7 +8,7 @@
         a card armed from the issue N of one of the board's groups: its title and text the issue's, which it keeps
     debussy card show --id N [--json]
         a card: its board, state, what it is doing now (its activity, its last progress), brief, where it may go, the decisions it
-        awaits and the lines of its journal that wait for an answer, its artifacts and decisions, its journal, and its agents' sessions
+        awaits and the lines of its journal that wait for an answer, its artifacts and decisions, its journal, and its assignments' sessions
         (its orchestrator's among them)
     debussy card timeline --id N [--json]
         its journal told as time: a phase per state it went through, its time as work (its sessions' runs), the Director's wait (a
@@ -44,7 +44,7 @@
     debussy card progress --id N TEXT… [--json]
         where the card is, in a few words on one line: a line of its journal, the last one shown with its activity
 
-A card is its number (`--id 12`); its orchestrator is an agent it owns (`debussy agent list --owner card:12`)."""
+A card is its number (`--id 12`); its orchestrator is an assignment it owns (`debussy assignment list --owner card:12`)."""
 
 from __future__ import annotations
 
@@ -163,7 +163,7 @@ def arm(
 @app.command()
 @guarded
 def show(id: Id = "", as_json: Json = False) -> None:
-    """A card: its board, state, brief, journal, its agents' sessions, and on a board where it may move (and why not)."""
+    """A card: its board, state, brief, journal, its assignments' sessions, and on a board where it may move (and why not)."""
 
     def text(d: CardDetail) -> str:
         c = d.card

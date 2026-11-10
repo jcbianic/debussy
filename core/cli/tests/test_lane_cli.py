@@ -51,3 +51,69 @@ def test_refusals_are_exit_codes(world, cli):
     assert cli("lane", "open", "--board", "flux", "--id", "1.8.0", "--title", "T").exit_code == 3  # it exists
     assert cli("lane", "show").exit_code == 2  # no --id
     assert cli("lane", "show", "--id", "7.7.7").exit_code == 1
+
+
+def open_lane(cli, id="1.8.0", *more):
+    return cli("lane", "open", "--board", "flux", "--id", id, "--title", f"La {id}", *more)
+
+
+def test_state_moves_a_lane_the_board_admits_and_show_says_where_it_may_go(world, cli):
+    world.add_lane_board("flux")
+    open_lane(cli)
+    before = cli("lane", "show", "--id", "1.8.0").output
+    assert "may move to building" in before and "may not move to ready: " in before
+    r = cli("lane", "state", "--id", "1.8.0", "--to", "building")
+    assert r.exit_code == 0 and r.output.strip() == "state 1.8.0 building"
+    shown = cli("lane", "show", "--id", "1.8.0").output
+    assert "state building" in shown and "may move to scope" in shown and "may move to ready" in shown
+    assert "director             state    building" in shown  # the journal's line, who wrote it
+    assert json.loads(cli("lane", "state", "--id", "1.8.0", "--to", "scope", "--json").output)["state"] == "scope"
+
+
+def test_state_the_board_refuses_is_exit_3_with_its_reason(world, cli):
+    world.add_lane_board("flux")
+    open_lane(cli)
+    refused = cli("lane", "state", "--id", "1.8.0", "--to", "ready")
+    assert refused.exit_code == 3 and "FROM" in refused.output and "building" in refused.output
+    assert "state ready" not in cli("lane", "show", "--id", "1.8.0").output  # nothing was written
+    assert cli("lane", "state", "--id", "1.8.0", "--to", "no-such-state").exit_code == 2
+    assert cli("lane", "state", "--id", "7.7.7", "--to", "building").exit_code == 1
+    assert cli("lane", "state", "--to", "building").exit_code == 2  # no --id
+
+
+def test_a_session_moves_a_lane_but_archiving_is_the_directors(world, cli):
+    world.add_lane_board("flux")
+    open_lane(cli)
+    t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
+    env = {"DEBUSSY_SESSION_ID": t.session}
+    assert cli("lane", "state", "--id", "1.8.0", "--to", "building", env=env).exit_code == 0
+    assert "orch" in cli("lane", "show", "--id", "1.8.0").output  # the journal signs it with the session's name
+    r = cli("lane", "archive", "--id", "1.8.0", env=env)
+    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
+    assert "archived" not in cli("lane", "show", "--id", "1.8.0").output
+
+
+def test_archive_leaves_the_default_list_and_freezes_the_state(world, cli):
+    world.add_lane_board("flux")
+    open_lane(cli)
+    open_lane(cli, "1.9.0")
+    r = cli("lane", "archive", "--id", "1.8.0", "--reason", "abandonnée")
+    assert r.exit_code == 0 and r.output.strip() == "archived 1.8.0 « La 1.8.0 »"
+    listed = cli("lane", "list").output
+    assert "1.8.0" not in listed and "1.9.0" in listed and "-- 1 lane(s)" in listed
+    every = cli("lane", "list", "--all").output
+    assert "1.8.0" in every and "archived" in every and "-- 2 lane(s)" in every
+    shown = cli("lane", "show", "--id", "1.8.0").output
+    assert "archived 2026-" in shown and "abandonnée" in shown and "may move" not in shown  # when, then why in the journal; it goes nowhere
+    assert cli("lane", "state", "--id", "1.8.0", "--to", "building").exit_code == 3  # ARCHIVED
+    assert json.loads(cli("lane", "archive", "--id", "1.8.0", "--json").output)["archived_at"]  # idempotent
+    assert cli("lane", "archive").exit_code == 2  # no --id
+    assert cli("lane", "archive", "--id", "7.7.7").exit_code == 1
+
+
+def test_an_archived_lane_is_no_destination(world, cli):
+    world.add_lane_board("flux")
+    open_lane(cli)
+    cli("lane", "archive", "--id", "1.8.0")
+    r = open_lane(cli, "tableau", "--type", "feature", "--destination", "1.8.0")
+    assert r.exit_code == 3 and "DESTINATION" in r.output and "archivée" in r.output

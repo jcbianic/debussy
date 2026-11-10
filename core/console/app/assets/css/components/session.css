@@ -223,6 +223,10 @@
 .tree[data-narrow] .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-panel-radius) var(--sk-panel-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
 .tree[data-narrow][data-open] .linkpanel { display: flex; }
 .tree[data-narrow] .linkpanel__close { display: block; }
+/* Inline (a tree drawn inside another page's panel): narrow, the link stays in the flow, under the sequence: no sheet over the page. */
+.tree[data-inline][data-narrow] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.tree[data-inline][data-narrow] .linkpanel { display: flex; position: static; max-height: 440px; border-radius: var(--sk-panel-radius); box-shadow: var(--sk-elevation); }
+.tree[data-inline][data-narrow] .linkpanel__close { display: none; }
 
 /* SessionTitle: a session's title under its name, and its editing in place. */
 .sess-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; }

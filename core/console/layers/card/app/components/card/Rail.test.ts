@@ -15,14 +15,14 @@ const button = (find: (s: string) => Element | null, test: string) => find(`[dat
 test("a card is archived in two steps, and an archived card is unarchived in one", async () => {
   const { find, set, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
   assert.equal(button(find, "card-unarchive"), null);
-  button(find, "card-archive")!.click();
+  button(find, "archive")!.click();
   await set({});
-  button(find, "card-archive-confirm")!.click();
+  button(find, "archive-confirm")!.click();
   assert.deepEqual(emitted.archive, [[]]);
 
   await set({ detail: detail("2026-11-09T10:00:00Z") });
-  assert.equal(button(find, "card-archive"), null);
-  assert.equal(button(find, "card-archive-confirm"), null);
+  assert.equal(button(find, "archive"), null);
+  assert.equal(button(find, "archive-confirm"), null);
   assert.equal(find("[data-test=card-next-state]"), null);   // an archived card's state no longer changes
   button(find, "card-unarchive")!.click();
   assert.deepEqual(emitted.unarchive, [[]]);
@@ -31,7 +31,7 @@ test("a card is archived in two steps, and an archived card is unarchived in one
 test("a card on a board shows its orchestrator, or that it has none; it is told in the talk tab, not from the rail", async () => {
   const { find, set } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
   await set({ detail: detail(null, "flux") });
-  assert.match(find(".card-none")!.textContent!, /Pas d'orchestrateur/);
+  assert.match(find(".rail-note")!.textContent!, /Pas d'orchestrateur/);
   const orchestrator = { id: "s1", name: "card-1", status: "idle" } as unknown as CardDetail["orchestrator"];
   await set({ detail: { ...detail(null, "flux"), orchestrator } });
   assert.equal(find("[data-test=card-orchestrator] a")!.getAttribute("href"), "/sessions/s1"); // by its id, never its name
@@ -84,4 +84,27 @@ test("a stray says so, and a card on no board has no type to change", async () =
   await set({ detail: detail(null) });
   assert.equal(find("[data-test=card-retype]"), null);
   assert.doesNotMatch(find("[data-test=card-facts]")!.textContent!, /Type/);
+});
+
+test("on a board, a card is moved to one of the states its board offers, one it refuses greyed out with its reason", async () => {
+  const moves = [{ state: "doing", label: "En cours", refused: "" }, { state: "done", label: "Fait", refused: "pas depuis todo" }];
+  const { find, emitted } = await mount(Rail, { detail: { ...detail(null, "flux"), moves }, busy: false, failure: "" });
+  const pick = find("[data-test=card-move]") as HTMLSelectElement;
+  assert.deepEqual([...pick.options].map((o) => [o.textContent, o.disabled]), [["déplacer vers…", false], ["En cours", false], ["Fait — pas depuis todo", true]]);
+  pick.value = "doing";
+  pick.dispatchEvent(new Event("change"));
+  await new Promise((r) => setTimeout(r));
+  (find("[data-test=moves-submit]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.state, [["doing"]]);
+});
+
+test("on no board, a card is given a state by a word", async () => {
+  const { find, emitted } = await mount(Rail, { detail: detail(null), busy: false, failure: "" });
+  assert.equal(find("[data-test=card-move]"), null);
+  const word = find("[data-test=card-next-state]") as HTMLInputElement;
+  word.value = " idee ";
+  word.dispatchEvent(new Event("input"));
+  await new Promise((r) => setTimeout(r));
+  find("[data-test=card-state-submit]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.state, [["idee"]]);
 });

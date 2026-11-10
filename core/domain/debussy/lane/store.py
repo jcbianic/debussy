@@ -24,6 +24,8 @@ SCHEMA_V1 = """
       kind TEXT NOT NULL, text TEXT NOT NULL DEFAULT '');
     CREATE INDEX lane_journal_lane ON lane_journal(lane_id, id);
 """
+# A lane is archived, never destroyed: when, or NULL while it is not (its journal says who and why).
+SCHEMA_V2 = "ALTER TABLE lanes ADD COLUMN archived_at TEXT;"
 
 
 class LaneStore:
@@ -46,10 +48,27 @@ class LaneStore:
             (lane.id, lane.board, lane.type, lane.title, lane.brief, lane.destination, lane.branch, lane.state, lane.created_at),
         )
 
-    def listed(self, *, board: str = "") -> list[LaneEntry]:
-        """The lanes, newest first; those of `board` only when it is given."""
-        where, args = (" WHERE board=?", (board,)) if board else ("", ())
-        return [_lane(r) for r in self._db.execute(f"SELECT * FROM lanes{where} ORDER BY created_at DESC, rowid DESC", args)]
+    def set_state(self, id: str, state: str) -> None:
+        self._db.execute("UPDATE lanes SET state=? WHERE id=?", (state, id))
+
+    def archive(self, id: str, at: str) -> None:
+        self._db.execute("UPDATE lanes SET archived_at=? WHERE id=?", (at, id))
+
+    def landing_in(self, id: str) -> list[str]:
+        """The state of each lane not archived that lands in lane `id`: what the board reads of it for a condition `{ lanes }`."""
+        rows = self._db.execute("SELECT state FROM lanes WHERE destination=? AND archived_at IS NULL ORDER BY rowid", (id,))
+        return [r["state"] for r in rows]
+
+    def listed(self, *, board: str = "", include_archived: bool = False) -> list[LaneEntry]:
+        """The lanes not archived, newest first (`include_archived`: the archived ones too); those of `board` only when it is given."""
+        where: list[str] = []
+        if board:
+            where.append("board=?")
+        if not include_archived:
+            where.append("archived_at IS NULL")
+        clause = f" WHERE {' AND '.join(where)}" if where else ""
+        rows = self._db.execute(f"SELECT * FROM lanes{clause} ORDER BY created_at DESC, rowid DESC", (board,) if board else ())
+        return [_lane(r) for r in rows]
 
     def write(self, e: Entry) -> Entry:
         cur = self._db.execute(

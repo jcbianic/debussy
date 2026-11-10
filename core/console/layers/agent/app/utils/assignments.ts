@@ -3,5 +3,7 @@
 // through the Session brick's components.
 import type { Schemas } from "~/utils/gateway.gen";
 
-export type AgentView = Schemas["AgentView"];
-export type AgentListing = Schemas["AgentListing"];
+export type AssignmentView = Schemas["AssignmentView"];
+export type AssignmentListing = Schemas["AssignmentListing"];
+export type RoleListing = Schemas["RoleListing"];
+export type RoleView = RoleListing["roles"][number];   // a view nested in the listing: the schema has no name of its own for it in the console's use

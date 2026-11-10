@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { ADVICE, CAPTURES, CHANGES, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
@@ -116,4 +116,32 @@ test("the talk tab of a card with no orchestrator says the first message starts 
   await set({ detail: detail({ orchestrator: ORCHESTRATOR }) });
   assert.match(find("[data-test=card-talk-start]")!.textContent!, /La conversation se lit/);
   assert.ok(find("[data-test=card-tell]"));
+});
+
+const FAMILY = {
+  root: "s1", focus: "s1", partial: false, counts: { sessions: 1, runs: 0, running: 0, cost_usd: 0 },
+  sessions: [{ id: "s1", name: "card-42", title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: "2026-11-08T10:00:00Z", ended_at: null, cost_usd: 0, runs: [], link: null }],
+  messages: [], links: [],
+};
+
+test("the talk tab switches between the conversation and the tree of the orchestrator's family; the page's width goes to the talk", async () => {
+  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, tree: FAMILY as never }));
+  assert.equal(find(".card-split")!.getAttribute("data-wide"), "true");
+  assert.ok(find("[data-test=thread]"));
+  assert.equal(find("[data-test=tree]"), null);
+  (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
+  await nextTick();
+  assert.ok(find("[data-test=tree]"));
+  assert.equal(find("[data-test=tree]")!.getAttribute("data-inline"), "true", "no sheet over the card's page");
+  assert.equal(find("[data-test=thread]"), null);
+  assert.ok(find("[data-test=tree-empty]"), "alone in its tree, it says so");
+});
+
+test("with no tree read yet, the tree view says so; another tab keeps its columns", async () => {
+  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] } }));
+  (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
+  await nextTick();
+  assert.match(find("[data-test=card-panel]")!.textContent!, /L'arbre se lit/);
+  const other = await mount(Dashboard, props({ tab: "journal" }));
+  assert.equal(other.find(".card-split")!.getAttribute("data-wide"), null);
 });

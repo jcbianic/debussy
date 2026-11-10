@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import AgentView, Role
+from debussy.agent import AssignmentView, Role
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -113,8 +113,8 @@ class StateView(View):
 
 
 class MoveView(View):
-    """A state a card may be moved to on its board, and why its board refuses it now (`refused`, in words; empty: admitted). The
-    board judges it once (`model.admit`); the card carries it, the console draws a refused move disabled with its reason."""
+    """A state a card, or a lane, may be moved to on its board, and why its board refuses it now (`refused`, in words; empty: admitted).
+    The board judges it once (`model.admit`); the card or the lane carries it, the console draws a refused move disabled with its reason."""
 
     state: str
     label: str
@@ -511,7 +511,7 @@ class BoardLineView(View):
 
 
 class BoardDetail(View):
-    """A board, the text of its active definition, its clone, and the sessions of its agents (newest first, archived ones too, with
+    """A board, the text of its active definition, its clone, and the sessions of its assignments (newest first, archived ones too, with
     those it owns directly), its master's current session among them, and its journal, oldest first. Its file is no part of it
     (`Boards.file`): the console polls it."""
 
@@ -519,7 +519,7 @@ class BoardDetail(View):
     definition: str
     clone: CloneView
     master: SessionView | None = None  # the current session of its newest conversation not archived
-    conversations: list[AgentView] = []  # its master's conversations, archived ones too, newest first
+    conversations: list[AssignmentView] = []  # its master's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
     journal: list[BoardLineView] = []
 

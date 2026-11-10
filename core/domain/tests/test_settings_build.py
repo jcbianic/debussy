@@ -134,7 +134,7 @@ def test_what_waits_is_ranked_by_role_then_by_the_board_and_the_state_of_the_car
     a = d.cards.create(NewCard(title="x", board="a")).id
     b = d.cards.create(NewCard(title="y", board="b")).id
     d.cards.set_state(str(b), "landing")
-    on = {card: d.agents.birth(f"agent-{card}", Birth(role="card-orchestrator", owner=f"card:{card}")).key for card in (a, b)}
+    on = {card: d.assignments.birth(f"agent-{card}", Birth(role="card-orchestrator", owner=f"card:{card}")).key for card in (a, b)}
     assert rank("board:a", "board-master") == (0, 1, 2)  # a master: its board, no state
     assert rank(on[b], "card-orchestrator") == (1, 0, 0)  # through its agent to its card: board b, at landing
     assert rank(on[a], "card-orchestrator") == (1, 1, 1)

@@ -1,4 +1,4 @@
-// End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
+// End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start` (ledger, the console built unless a build of its sources for this gateway is there, gateway, console), with a fake
 // `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -70,7 +70,7 @@ before(async () => {
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
-  procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
+  procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
   await until(BASE, "the console");
   key = readFileSync(join(tmp, "runtime", "director.key"), "utf8").trim();   // made by `debussy start`, before the gateway
@@ -171,8 +171,8 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité"]);
+  // the sessions, Organisation and Observabilité; a board defined has its own entry too, once the engine's pass has registered it
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Organisation", "Observabilité"]);
   // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
   assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
@@ -889,8 +889,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.locator("[data-test=board-card] a", { hasText: "Une carte de trop" }).click();
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
-  await page.click("[data-test=card-archive]");
-  await page.click("[data-test=card-archive-confirm]");
+  await page.click("[data-test=archive]");
+  await page.click("[data-test=archive-confirm]");
   await page.waitForURL(/\/boards\/self$/);
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
@@ -898,13 +898,13 @@ test("the list shows the cards, each opening in its board; a card is archived in
   assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
   await page.goto(`${BASE}/observability/host`);   // the badges are on every tab of the page, so the tabs do not jump from one to the next
   await page.locator("[data-test=tab-count-Cartes]").waitFor();
-  assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^[\d–]+$/);
+  assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^[\d–]+$/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
   assert.match(await page.locator("[data-test=card-journal] li").first().innerText(), /director a archivé la carte/);
-  assert.equal(await page.locator("[data-test=card-archive]").count(), 0);
+  assert.equal(await page.locator("[data-test=archive]").count(), 0);
 });
 
 test("the archived cards are listed apart; one is unarchived from its page and is back on its board", async () => {
@@ -917,7 +917,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await cardRow("Une carte de trop").locator("a").click();
   await page.waitForURL("**/boards/self/cards/2");
   await page.click("[data-test=card-unarchive]");
-  await page.locator("[data-test=card-archive]").waitFor();   // back: it may be archived again, and its state changes again
+  await page.locator("[data-test=archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
   await page.waitForFunction(() => /director a désarchivé la carte/.test(document.querySelector("[data-test=card-journal] li")?.textContent ?? ""));   // the newest first
   await page.goto(`${BASE}/boards/self`);
@@ -933,8 +933,8 @@ test("a card with no board is seen among the cards, and archived leads back to t
   await page.goto(`${BASE}/cards/${id}`);
   await page.locator("[data-test=card-meta]", { hasText: "sans board" }).waitFor();
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
-  await page.click("[data-test=card-archive]");
-  await page.click("[data-test=card-archive-confirm]");
+  await page.click("[data-test=archive]");
+  await page.click("[data-test=archive-confirm]");
   await page.waitForURL(/\/observability\/cards$/);
 });
 
@@ -956,8 +956,13 @@ test("a pull request deposited on a card is seen on it with its state read from 
 // ---- the Board brick
 
 const boardCard = (title) => page.locator("[data-test=board-card]", { hasText: title });
-// A refusal the test asks for reaches the browser as a failed request: it is taken off the errors, once.
-const expected = (status) => { const i = errors.findIndex((e) => e.includes(`status of ${status}`)); if (i >= 0) errors.splice(i, 1); };
+// A refusal the test asks for reaches the browser as a failed request to `route`: it is taken off the errors, once. The browser may
+// say it a moment after the page shows the refusal: it is waited for (a second at most).
+async function expected(status, route) {
+  const at = () => errors.findIndex((e) => e.includes(`status of ${status}`) && e.endsWith(`${route})`));
+  for (let i = 0; i < 50 && at() < 0; i++) await new Promise((r) => setTimeout(r, 20));
+  if (at() >= 0) errors.splice(at(), 1);
+}
 
 test("the boards are a page of the instance: it lists them, says which files are none, and searches", async () => {
   await page.goto(`${BASE}/instance`);
@@ -1015,6 +1020,7 @@ test("a board's configuration draws its workflow above its definition: a state s
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), "TEXTAREA");
   await page.fill("[data-test=board-editor]", text + "[[states]]\n");
   await page.locator("[data-test=board-flow-problem]").waitFor();   // a draft that does not read: why, over the last drawing
+  await expected(422, "/api/boards/check");
   await page.locator("[data-test=board-flow-state-done]").waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-2-draft-that-does-not-read.png") });
   await page.goto(`${BASE}/instance/boards`);
@@ -1105,14 +1111,19 @@ test("the definition is edited on its configuration: a mistake is refused with i
   await page.waitForURL("**/instance/boards/flux");
   const editor = page.locator("[data-test=board-editor]");
   assert.match(await editor.inputValue(), /name = "Le flux"/);
+  // A draft that does not read is refused twice: by the check that draws it (once the typing pauses), then by the save.
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["nowhere"]\n');
+  await page.locator("[data-test=board-flow-problem]", { hasText: "states[1].from" }).waitFor();
+  await expected(422, "/api/boards/check");
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].from" }).waitFor();
-  expected(422);
+  await expected(422, "/api/boards/flux/definition");
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nwhen = { artifact = "proof" }\n');
+  await page.locator("[data-test=board-flow-problem]", { hasText: "'proof'" }).waitFor();
+  await expected(422, "/api/boards/check");
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].when.artifact : 'proof' n'est pas un type d'artefact" }).waitFor();
-  expected(422);
+  await expected(422, "/api/boards/flux/definition");
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
     + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
     + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
@@ -1211,7 +1222,7 @@ test("a board's repository is the instance's Product by default, and a path is d
   await page.fill("[data-test=board-clone-path]", "relatif");
   await page.click("[data-test=board-clone-designate]");
   await page.locator("[data-test=board-clone-error]", { hasText: "absolu" }).waitFor();
-  expected(422);
+  await expected(422, "/api/boards/flux/clone");
 });
 
 test("a board's file is read when its configuration is shown, and again when the Director asks, not on every tick", async () => {
@@ -1223,6 +1234,8 @@ test("a board's file is read when its configuration is shown, and again when the
   await page.locator("[data-test=board-file-status]", { hasText: "fichier invalide" }).waitFor();
   await page.locator("[data-test=board-file-problem]", { hasText: "au moins un état" }).waitFor();
   assert.match(await page.locator("[data-test=board-editor]").inputValue(), /cassé/);   // a draft left as it was follows the file
+  await page.locator("[data-test=board-flow-problem]", { hasText: "au moins un état" }).waitFor();   // and is checked, as one typed
+  await expected(422, "/api/boards/check");
   writeFileSync(flux, saved);
   await page.click("[data-test=board-file-reread]");
   await page.locator("[data-test=board-file-status]").waitFor({ state: "detached" });
@@ -1247,7 +1260,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await page.locator("[data-test=card-facts]", { hasText: "Rapide" }).waitFor();
   await page.locator("[data-test=card-journal] li", { hasText: "a changé le type de la carte : rapide" }).waitFor();
   await page.selectOption("[data-test=card-move]", "done");
-  await page.click("[data-test=card-state-submit]");
+  await page.click("[data-test=moves-submit]");
   await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
 });
 
@@ -1587,7 +1600,7 @@ const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = 
 
 test("a board's issue group is set on its configuration, not in its file", async () => {
   writeFileSync(join(instance, "boards", "produit.toml"), PRODUIT);
-  for (let i = 0; i < 100 && (await fetch(`http://127.0.0.1:${GATEWAY}/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  for (let i = 0; i < 100 && (await gateway(`/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/instance/boards/produit`);
   await page.locator("[data-test=board-groups-none]").waitFor();
   await page.fill("[data-test=board-group-label]", "À cadrer");
@@ -1676,7 +1689,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await field("go.account").fill("cmd+m");
   await page.click("[data-test=shortcuts-save]");
   await page.locator("[data-test=shortcuts-error]", { hasText: "ne se lit pas" }).waitFor();
-  expected(422);
+  await expected(422, "/api/instance/shortcuts");
   // a session of the instance on its shortcuts: told the console's commands and their keys, then what the Director writes
   await page.locator("[data-test=shortcuts-ask]").fill("g p pour le board produit");
   await page.getByRole("button", { name: "Ouvrir la session" }).click();
@@ -1743,6 +1756,16 @@ test("an icon sent from the page and a definition changed are announced, and the
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
+test("the Organisation page, reached from the sidebar, lists the roles the core declares", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.click("[data-test=nav-organisation]");
+  await page.waitForURL(/\/organisation$/);
+  await page.locator("[data-test=role-row]").first().waitFor();
+  const ids = await page.locator("[data-test=role-row] .agent-name").allInnerTexts();
+  assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master", "lane-orchestrator"]);
+  assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
+});
+
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
   await page.goto(`${BASE}/sessions`);
   await page.click("[data-test=account-link]");   // not an entry of the navigation: a link at the foot, beside the appearance
@@ -1803,7 +1826,9 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   await text("Capacité : aucune").waitFor();
   await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
   await text("0 / 1 actives").waitFor();
-  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "capacite" }) }).then((r) => r.json());
+  // A card holds a place only while its orchestrator works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long
+  // enough to see the place held, then given.
+  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, brief: "[lent]", board: "capacite" }) }).then((r) => r.json());
   const first = await put("Première");
   await put("Seconde");
   await text("1 / 1 actives · 1 en file").waitFor();
@@ -1854,6 +1879,9 @@ test("a state is paused from its popover: a card that arrives waits in line, and
   const move = (id, to) => gateway(`/cards/${id}/state`, { method: "POST", headers: json, body: JSON.stringify({ to }) });
   const there = await put("Déjà là");
   await move(there.id, "build");
+  // The ledger's time is to the second, and a card that entered in the second the state was paused waits as one that came after: the
+  // pause comes in the next second, so that this one was there before it.
+  await new Promise((r) => setTimeout(r, 1050 - (Date.now() % 1000)));
   await page.goto(`${BASE}/boards/pause`);
   await page.locator("[data-test=column-limit-build]").click();
   await page.locator("[data-test=column-limit-pause]").click();   // from now on no card is placed at the state that was not there
@@ -1903,15 +1931,15 @@ test("the floating button puts a card on a board from a page that is none, and s
 
 test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", async () => {
   const tops = [];
-  for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["agents", "Agents"]]) {
+  for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["assignments", "Affectations"]]) {
     await page.goto(`${BASE}/observability/${path}`);
     await page.locator(`[data-test=tab-${tab}][aria-current=page]`).waitFor();
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `observability-${path}.png`) });   // for a demo, not a check
     tops.push((await page.locator("nav.tabs").boundingBox()).y);
   }
   assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
-  await page.goto(`${BASE}/observability/agents`);
-  assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^\d+$/);
+  await page.goto(`${BASE}/observability/assignments`);
+  assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^\d+$/);
 });
 
 test("the images of a demo open in a viewer: a step to the next, zoomed, full screen, closed back to the files", async () => {
@@ -1992,14 +2020,14 @@ test("a lane is opened from a board's lanes: it is born in the first state of it
   await page.fill("[data-test=lane-new-title]", "La 1.8.0");
   await page.click("button:has-text('Ouvrir')");
   await page.getByText("il nomme une branche").waitFor();   // an id that could not name a branch: the brick says why, in the form
-  expected(422);
+  await expected(422, "/api/lanes");
   await page.fill("[data-test=lane-new-id]", "1.8.0");
   await page.fill("[data-test=lane-new-brief]", "Les cartes de la release 1.8.0.");
   await page.click("button:has-text('Ouvrir')");
   await page.waitForURL("**/boards/chantier/lanes/1.8.0");
   await page.locator("[data-test=lane-meta]", { hasText: "Release" }).waitFor();
   const meta = await page.locator("[data-test=lane-meta]").innerText();
-  assert.match(meta, /scope/);
+  assert.match(meta, /Scope/);
   assert.match(meta, /atterrit dans\s*le tronc/);
   assert.match(meta, /branche\s*release\/1\.8\.0/);
   await page.locator("[data-test=lane-brief]", { hasText: "Les cartes de la release 1.8.0." }).waitFor();
@@ -2007,7 +2035,7 @@ test("a lane is opened from a board's lanes: it is born in the first state of it
   await page.goto(`${BASE}/boards/chantier/lanes`);
   const lane = page.locator("[data-test=lane-row]", { hasText: "1.8.0" });
   await lane.waitFor();
-  assert.match(await lane.innerText(), /La 1\.8\.0\s+release\s+scope/);
+  assert.match(await lane.innerText(), /La 1\.8\.0\s+release\s+Scope/);
   await page.click("[data-test=lane-new]");   // the form offers the board's lane types and the lanes that can be a destination
   assert.deepEqual(await page.locator("[data-test=lane-new-type] option").allInnerTexts(), ["Release", "Feature"]);
   assert.deepEqual(await page.locator("[data-test=lane-new-destination] option").allInnerTexts(), ["le tronc", "la lane 1.8.0"]);
@@ -2022,6 +2050,48 @@ test("a lane is opened from a board's lanes: it is born in the first state of it
   assert.match(await page.locator("[data-test=lane-branch]").innerText(), /branche\s*lane\/tableau/);
 });
 
+test("a lane is moved from its rail to a state its board offers, a refused one greyed out with its reason; archived, it leaves the list and no longer moves", async () => {
+  writeFileSync(join(instance, "boards", "avance.toml"),   // a board of its own, and lanes of its own: nothing here is another test's
+    '[board]\nname = "Avance"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n'
+    + '[[lanes.states]]\nid = "scope"\nlabel = "Scope"\n[[lanes.states]]\nid = "building"\nlabel = "En construction"\nfrom = ["scope"]\n'
+    + '[[lanes.states]]\nid = "ready"\nlabel = "Prête"\nfrom = ["building"]\n'
+    + '[[lanes.types]]\nid = "release"\nlabel = "Release"\n[[lanes.types]]\nid = "feature"\nlabel = "Feature"\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/avance")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  for (const lane of [{ id: "9.1.0", title: "La 9.1.0" }, { id: "vignette", title: "La vignette", type: "feature", destination: "9.1.0" }]) {
+    const r = await gateway("/lanes", { method: "POST", headers: json, body: JSON.stringify({ board: "avance", ...lane }) });
+    assert.equal(r.status, 201);
+  }
+  await page.goto(`${BASE}/boards/avance/lanes/9.1.0`);
+  await page.locator("[data-test=lane-move]").waitFor();
+  assert.equal((await page.locator("[data-test=lane-state]").innerText()).trim(), "Scope");   // as its board calls it
+  const refused = page.locator("[data-test=lane-move] option", { hasText: "Prête" });
+  assert.match(await refused.innerText(), /^Prête — on n'entre dans ready que depuis building, pas depuis scope$/);   // the board's reason, said by the brick
+  assert.equal(await refused.isDisabled(), true);
+  assert.equal(await page.locator("[data-test=lane-move] option", { hasText: "En construction" }).isDisabled(), false);
+  await page.selectOption("[data-test=lane-move]", "building");
+  await page.click("[data-test=moves-submit]");
+  await page.waitForFunction(() => document.querySelector("[data-test=lane-state]")?.textContent?.trim() === "En construction");
+  await page.locator("[data-test=lane-line]", { hasText: "a passé la lane à building" }).waitFor();   // the journal keeps the id
+  assert.deepEqual(await page.locator("[data-test=lane-move] option").allInnerTexts(), ["déplacer vers…", "Scope", "Prête"]);   // from there, the board admits both
+  await page.click("[data-test=archive]");
+  await page.fill("[data-test=archive-reason]", "abandonnée");
+  await page.click("[data-test=archive-confirm]");
+  await page.locator("[data-test=lane-archived]").waitFor();
+  await page.locator("[data-test=lane-line]", { hasText: "a archivé la lane : abandonnée" }).waitFor();
+  assert.match(await page.locator("[data-test=lane-frozen]").innerText(), /son état ne change plus/);
+  assert.equal(await page.locator("[data-test=lane-move]").count(), 0);
+  assert.equal(await page.locator("[data-test=archive]").count(), 0);
+  await page.goto(`${BASE}/boards/avance/lanes`);
+  await page.locator("[data-test=lane-row]", { hasText: "vignette" }).waitFor();
+  assert.equal(await page.locator("[data-test=lane-row]").count(), 1);   // the archived lane is left out of the list
+  await page.check("[data-test=lanes-archived]");
+  await page.waitForURL("**/boards/avance/lanes?archived=1");   // the address keeps the choice, as the cards' list does
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=lane-row]").length === 2);
+  assert.match(await page.locator("[data-test=lane-row]", { has: page.locator("[data-test=lane-archived]") }).innerText(), /9\.1\.0\s+La 9\.1\.0\s+release\s+En construction\s+archivée/);
+  await page.click("[data-test=lane-new]");   // an archived lane is no longer offered as a destination
+  assert.deepEqual(await page.locator("[data-test=lane-new-destination] option").allInnerTexts(), ["le tronc"]);
+});
+
 test("a board that declares no lane type opens no lane, and the form says why", async () => {
   await page.goto(`${BASE}/boards/self/lanes`);
   await page.locator("[data-test=lanes-none]").waitFor();
@@ -2030,7 +2100,7 @@ test("a board that declares no lane type opens no lane, and the form says why", 
   await page.fill("[data-test=lane-new-title]", "La 2.0.0");
   await page.click("button:has-text('Ouvrir')");
   await page.getByText("n'a pas de type de lane").waitFor();   // the board's refusal, in the form
-  expected(409);
+  await expected(409, "/api/lanes");
   const before = errors.length;
   await page.goto(`${BASE}/boards/self/lanes/2.0.0`);   // nothing was opened
   await page.getByText("Lane introuvable : 2.0.0").waitFor();

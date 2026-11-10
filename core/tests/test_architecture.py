@@ -7,6 +7,7 @@ tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`
 from __future__ import annotations
 
 import ast
+import functools
 import importlib
 import re
 import tomllib
@@ -330,15 +331,25 @@ def exported(module: str) -> list[str]:
     return [e.value for e in ast.walk(names) if isinstance(e, ast.Constant) and isinstance(e.value, str)]
 
 
+@functools.cache
+def imports_and_reads(source: str) -> tuple[list[ast.ImportFrom], list[tuple[str, str]]]:
+    """What `source` imports from a module, and the names it reads on something (`account.wire`: `("account", "wire")`), walked once:
+    every module's guard reads every file of production."""
+    nodes = list(ast.walk(ast.parse(source)))
+    reads = [(ast.unparse(n.value), n.attr) for n in nodes if isinstance(n, ast.Attribute)]
+    return [n for n in nodes if isinstance(n, ast.ImportFrom)], reads
+
+
 def names_used(module: str, source: str) -> set[str]:
     """The names of `debussy.<module>` that `source` uses: imported from its package, or read on it (`account.wire`)."""
-    tree, used, bound = ast.parse(source), set(), {f"debussy.{module}"}
-    for n in ast.walk(tree):
-        if isinstance(n, ast.ImportFrom) and n.module == f"debussy.{module}":
+    imports, reads = imports_and_reads(source)
+    used, bound = set(), {f"debussy.{module}"}
+    for n in imports:
+        if n.module == f"debussy.{module}":
             used |= {a.name for a in n.names}
-        if isinstance(n, ast.ImportFrom) and n.module == "debussy":
+        if n.module == "debussy":
             bound |= {a.asname or a.name for a in n.names if a.name == module}
-    return used | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and ast.unparse(n.value) in bound}
+    return used | {name for on, name in reads if on in bound}
 
 
 def production_outside(module: str) -> list[str]:
@@ -500,6 +511,72 @@ def test_the_reader_guard_bites():
     assert where_a_reader_looks("host", brick=False, **{**full, "brick_entry": ""}) == []  # a module is not listed among the bricks
 
 
+# AGENTS.md's map names every file of a brick, a module, the kernel and the Python edges on that folder's line (its package, `__init__`,
+# aside), and every file of the domain's root on a line of its own: a file added without its words fails here, not in a reader's search.
+MAPPED = {f"core/domain/debussy/{name}/": DOMAIN / name for name in [*bricks(), *MODULES, "kernel"]} | {
+    "core/cli/debussy_cli/": CLI,
+    "core/gateway/debussy_gateway/": GATEWAY,
+}
+
+
+def unmapped(files: list[str], line: str) -> list[str]:
+    """The `files` (by name) that `line` does not name: a name inside another (`_supervise.py`, `kernel/instance.py`) is not it."""
+    return [f for f in files if not re.search(rf"(?<![\w./]){re.escape(f)}\b", line)]
+
+
+def test_every_file_is_named_on_its_line_of_the_map():
+    lines = [line.strip() for line in (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()]
+    missing = []
+    for prefix, folder in MAPPED.items():
+        line = next((x for x in lines if x.startswith(prefix)), "")
+        files = sorted(p.name for p in folder.glob("*.py") if p.name != "__init__.py")
+        missing += [f"AGENTS.md: the line of `{prefix}` does not name {f}" for f in unmapped(files, line)]
+    roots = sorted(p.name for p in DOMAIN.glob("*.py") if p.name != "__init__.py")
+    missing += [
+        f"AGENTS.md has no line for `core/domain/debussy/{f}`"
+        for f in roots
+        if not any(x.startswith(f"core/domain/debussy/{f}") for x in lines)
+    ]
+    assert not missing, "\n".join(missing)
+
+
+def test_the_map_guard_bites():
+    line = "core/domain/debussy/host/   model.py (pure) · probe.py, store.py · _supervise.py"
+    assert unmapped(["model.py", "probe.py", "store.py", "_supervise.py"], line) == []
+    assert unmapped(["views.py", "supervise.py"], line) == ["views.py", "supervise.py"]
+    assert unmapped(["instance.py"], "its definition stays in kernel/instance.py") == ["instance.py"]
+
+
+# A stamp is read and written by the kernel's clock alone (`kernel/clock.py`: `instant`, `stamp`, `seconds`, `shifted`): its format
+# parsed or written anywhere else is a second rule of time, free to drift from the first.
+STAMPING = re.compile(r"\b(strptime|strftime|fromisoformat|fromtimestamp)\b|%Y-%m-%d")
+
+
+def stamped_outside_the_clock(sources: dict[str, str]) -> list[str]:
+    """The lines of `sources` (by file) that read or write a stamp themselves."""
+    return [
+        f"{name}:{n}: a stamp read or written outside kernel/clock.py"
+        for name, text in sorted(sources.items())
+        for n, line in enumerate(text.splitlines(), 1)
+        if STAMPING.search(line)
+    ]
+
+
+def test_a_stamp_is_read_and_written_by_the_clock_alone():
+    clock = DOMAIN / "kernel" / "clock.py"
+    sources = {str(p.relative_to(CORE)): p.read_text() for root in (DOMAIN, CLI, GATEWAY) for p in root.rglob("*.py") if p != clock}
+    found = stamped_outside_the_clock(sources)
+    assert not found, "\n".join(found)
+
+
+def test_the_clock_guard_bites():
+    sources = {"a.py": "x = 1\nt = datetime.strptime(at, STAMP)", "b.py": 'f"{t:%Y-%m-%dT%H}"', "c.py": "t = instant(at)"}
+    assert stamped_outside_the_clock(sources) == [
+        "a.py:2: a stamp read or written outside kernel/clock.py",
+        "b.py:1: a stamp read or written outside kernel/clock.py",
+    ]
+
+
 def adr_numbers(names: list[str]) -> list[str]:
     """The numbers carried by more than one ADR file."""
     numbers = [n[:4] for n in names]
@@ -524,14 +601,21 @@ def names_of_instances_in(text: str, names: list[str]) -> list[str]:
     return [n for n in names if re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE)]
 
 
+def files_of_the_core() -> list[Path]:
+    """Every file of the core but SKIPPED_FILES, those of SKIPPED_FOLDERS never entered (node_modules and .venv hold tens of thousands)."""
+    found = []
+    for folder, folders, files in CORE.walk():
+        folders[:] = [f for f in folders if f not in SKIPPED_FOLDERS]
+        found += [folder / f for f in files if f not in SKIPPED_FILES and (folder / f).is_file()]
+    return found
+
+
 def test_the_core_names_no_instance():
     # ADR 0015: an instance is a repository of its own; Debussy knows it only through its `debussy.toml`.
     instances = sorted(p.name for p in (ROOT / "instance").iterdir() if p.is_dir())
     assert instances, "instance/ holds no instance: the guard would hold nothing"
     found = []
-    for path in CORE.rglob("*"):
-        if not path.is_file() or path.name in SKIPPED_FILES or SKIPPED_FOLDERS & set(path.relative_to(CORE).parts):
-            continue
+    for path in files_of_the_core():
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:

@@ -1,11 +1,10 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, settle, start, stop, tick } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, tick, startEach } from "../../../../test/composable.ts";
 import type { Call } from "../../../../test/nuxt.ts";
 import { useSessionTable } from "./useSessionTable.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 const session = (id: string) => ({ id, name: id, status: "done", owner: "director", owner_name: "Director", sub_sessions: id === "root" ? 1 : 0 });
 const listing = (total: number, ids: string[] = []) => ({ sessions: ids.map(session), total, capacity: {} });

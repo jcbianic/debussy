@@ -194,6 +194,8 @@ same context and the same owner. A card is archived too, never deleted: it leave
 whose line says who archived it and why, and its state no longer changes; its number still answers, and its sessions stay its own.
 **Unarchiving** a card brings it back: in the default lists and on its board, at the state it was archived at (a stray if its board
 no longer declares it), its state free to change again; a line of its journal says who brought it back and why. French: *désarchiver*.
+A lane is archived the same way, by the Director alone, with a reason if he gives one: it leaves the default lists, keeps its journal, whose
+line says who archived it and why, and its state no longer changes.
 _Avoid_: Close, delete, remove; restore, reopen (for unarchiving)
 
 **Annotate**:
@@ -322,8 +324,8 @@ core's kind `reply` settles, an avis (ADR 0025). French: *ligne qui attend*.
 _Avoid_: Question (what a type may call its kind), pending, open (said of a questionnaire's questions)
 
 **State**:
-The one word a card is at, which the core stores without understanding it. Which states exist and what it takes to enter one are the
-board's, and which of them a card goes through is its card type's (its **path**); on no board, any word is a state.
+The one word a card, or a lane, is at, which the core stores without understanding it. Which states exist and what it takes to enter one are the
+board's (a cycle for its cards, another for its lanes), and which of them a card goes through is its card type's (its **path**); on no board, any word is a state.
 _Avoid_: Stage, step, column, status (a session's status is another thing)
 
 **Artifact**:

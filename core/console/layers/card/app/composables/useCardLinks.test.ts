@@ -1,18 +1,17 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, settle, start, stop } from "../../../../test/composable.ts";
+import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
 import { useCardLinks } from "./useCardLinks.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 const merged = { links: [{ id: 7, pull: true, state: "merged", title: "Le tableau" }] };
 
 test("the links are read once the page shows them, again when one is deposited and when the Director asks, never with no link", async () => {
   gateway.on("GET /api/cards/1/links", merged);
   const shown = ref<number[]>([]);
-  const { result } = await mountComposable(() => useCardLinks(() => "1", () => shown.value));
+  const { result, unmount } = await mountComposable(() => useCardLinks(() => "1", () => shown.value));
   await settle();
   assert.equal(gateway.to("GET /api/cards/1/links").length, 0, "nothing deposited, nothing asked");
   shown.value = [7];
@@ -29,14 +28,16 @@ test("the links are read once the page shows them, again when one is deposited a
   shown.value = [];
   await settle();
   assert.deepEqual(result.states.value, {});
+  await unmount();
 });
 
 test("a read that fails says why and leaves the states as they were", async () => {
   gateway.on("GET /api/cards/1/links", merged);
-  const { result } = await mountComposable(() => useCardLinks(() => "1", () => [7]));
+  const { result, unmount } = await mountComposable(() => useCardLinks(() => "1", () => [7]));
   await settle();
   gateway.on("GET /api/cards/1/links", () => { throw gateway.failure(404, "pas de carte 1"); });
   assert.equal(await result.read(), false);
   assert.equal(result.failure.value, "pas de carte 1");
   assert.equal(result.states.value[7]!.state, "merged");
+  await unmount();
 });
