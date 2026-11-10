@@ -346,7 +346,7 @@ class BoardView(View):
     start: str
     states: list[StateView]
     columns: list[ColumnView]
-    types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
+    types: list[CardTypeView] = []  # its card types, the first the default (none implied: with none, the board takes no card)
     issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
     master: MasterView = MasterView(role=d.MASTER_ROLE)
     activity: ActivityView = ActivityView()
