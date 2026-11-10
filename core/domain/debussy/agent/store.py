@@ -3,7 +3,7 @@ brick's dataclasses. It writes only its own table, `assignments`: what an agent 
 cost, whether all are archived) is read from Session's table in a join, never kept twice; its current session is Session's to pick
 (`Sessions.held`).
 
-    store.agent("lead-7")             # by `agent:<id>`, or by name (the one not archived, else the newest)
+    store.agent("lead-7")             # by `assignment:<id>`, or by name (the one not archived, else the newest)
     store.listed(owner=Owner("ticket", "12"), role="lead")   # newest first"""
 
 from __future__ import annotations
@@ -139,7 +139,7 @@ class AssignmentStore:
         return replace(a, id=cur.lastrowid)
 
     def assignment(self, key: str) -> Listed | None:
-        """By `agent:<id>`, or by name: the agent of that name not archived, else the newest."""
+        """By `assignment:<id>`, or by name: the agent of that name not archived, else the newest."""
         if key.startswith("assignment:"):
             ref = key.removeprefix("assignment:")
             found = self.listed(id=int(ref)) if ref.isdigit() else []

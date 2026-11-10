@@ -21,7 +21,7 @@ class Birth(BaseModel):
     the instance's (`roles/<id>.toml`), then by `over` (the brick above's own files), field by field (ADR 0032)."""
 
     role: str
-    owner: str = "director"  # director | agent:<id> | <kind>:<ref> of a brick above
+    owner: str = "director"  # director | assignment:<id> | <kind>:<ref> of a brick above
     title: str = ""
     cwd: str = ""
     brief: str = ""
@@ -48,7 +48,7 @@ class Birth(BaseModel):
 
 
 class AssignmentTell(BaseModel):
-    """A message to an agent: by its name (or `agent:<id>`), and with `birth`, born first if there is none of that name. Without a
+    """A message to an agent: by its name (or `assignment:<id>`), and with `birth`, born first if there is none of that name. Without a
     name, a birth makes a new agent, named by the brick. The text may be empty when the agent's brief says it all."""
 
     name: str = ""
@@ -59,7 +59,7 @@ class AssignmentTell(BaseModel):
 
 class AssignmentView(View):
     id: int
-    key: str  # `agent:<id>`: what a link follows and an owner names
+    key: str  # `assignment:<id>`: what a link follows and an owner names
     name: str
     role: str
     owner: str

@@ -749,10 +749,10 @@ class Cards:
         """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
         played it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when it is no one's but the Director's."""
         owner, seen = self._sessions.get(session).session.owner, {session}
-        while owner not in seen and owner.partition(":")[0] not in ("agent", "card", "board", "director", "external"):
+        while owner not in seen and owner.partition(":")[0] not in ("assignment", "card", "board", "director", "external"):
             seen.add(owner)
             owner = self._sessions.get(owner).session.owner
-        if owner.startswith("agent:"):
+        if owner.startswith("assignment:"):
             owner = self._agents.get(owner).assignment.owner
         kind, _, ref = owner.partition(":")
         with self._lock:

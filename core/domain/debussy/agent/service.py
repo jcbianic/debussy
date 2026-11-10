@@ -9,7 +9,7 @@
   owned(owner)               what an owner has through its assignments: its assignments, archived ones too, and all their sessions
   owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
 
-An agent's sessions are owned by `agent:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
+An agent's sessions are owned by `assignment:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
 ledger's lock guards its connection, nothing else: `Sessions.tell` is called with it released (it launches a process once its own
 transaction is committed). A birth is one transaction, its first session another: Session's, addressed by the agent's owner key and
 role, which picks its current session or starts it (two first messages at once end as one session told both)."""
@@ -150,7 +150,7 @@ class Assignments:
         return self._sessions.tell(Tell(owner=_own(a), role=e.role, name=e.name, text=text, files=list(files), start=start), caller)
 
     def _owner(self, text: str) -> d.Owner:
-        """The owner a request names; an agent owner by `agent:<id>` or by its name, kept by its id."""
+        """The owner a request names; an agent owner by `assignment:<id>` or by its name, kept by its id."""
         o = d.parse_owner(text)
         if o.kind != "assignment":
             return o

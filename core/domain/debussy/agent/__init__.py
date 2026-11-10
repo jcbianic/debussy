@@ -1,5 +1,5 @@
 """agent: the Agent brick. An agent is a role held for an owner, played by sessions (ADR 0028): the bricks above give it its role
-and its owner (an orchestrator, a master, the instance's master and its sub-assignments). Its sessions are owned by `agent:<id>`, the one kind of owner it gives Session; its
+and its owner (an orchestrator, a master, the instance's master and its delegations). Its sessions are owned by `assignment:<id>`, the one kind of owner it gives Session; its
 current session, the newest not archived, hears what is said to it and bears its name. It stands on Session and names no brick above it:
 its owner is an opaque `<kind>:<ref>` it keeps and never reads, as Session does (ADR 0016).
 
@@ -9,7 +9,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7", brief="…")), caller)   # born, then told
     assignments.tell(AssignmentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
-    assignments.get("lead-7"); assignments.get("agent:3")      # the agent, its current session, all its sessions
+    assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
     assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
 

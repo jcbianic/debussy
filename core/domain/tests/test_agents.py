@@ -313,11 +313,9 @@ def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_le
 def test_the_migration_renames_agents_to_assignments_and_the_kind_of_their_owner(tmp_path):
     path = tmp_path / "l.sqlite"
     old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V3)])
+    old.db.execute("INSERT INTO agents (name, born_at, role, owner_kind, requester_kind) VALUES ('master', 't', 'm', 'ticket', 'director')")
     old.db.execute(
-        "INSERT INTO assignments (name, born_at, role, owner_kind, requester_kind) VALUES ('master', 't', 'm', 'ticket', 'director')"
-    )
-    old.db.execute(
-        "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind) VALUES ('sub', 't', 's', 'agent', '1', 'director')"
+        "INSERT INTO agents (name, born_at, role, owner_kind, owner_ref, requester_kind) VALUES ('sub', 't', 's', 'agent', '1', 'director')"
     )
     old.db.execute(
         "INSERT INTO sessions (id, name, started_at, owner_kind, owner_ref, requester_kind, status, role, model)"
