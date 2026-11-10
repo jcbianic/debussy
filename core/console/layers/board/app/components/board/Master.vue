@@ -45,7 +45,7 @@ const shown = computed(() => props.conversations.find((c) => c.name === props.se
       <div v-else class="board-talk__start" data-test="board-talk-start">
         <BaseEmpty v-if="master">La conversation se lit…</BaseEmpty>
         <BaseEmpty v-else-if="fresh">Nouvelle conversation : le premier message la fait naître, avec les instructions du board.</BaseEmpty>
-        <BaseEmpty v-else>Pas encore de master : le premier message le fait naître, un agent du board, avec les instructions du board.</BaseEmpty>
+        <BaseEmpty v-else>Pas encore de master : le premier message le fait naître, une affectation du board, avec les instructions du board.</BaseEmpty>
         <BaseComposer v-model="message" :busy="busy" :failure="failure" :rows="3" label="Dire au master"
                       :placeholder="board.problem ? 'Aide-moi à réparer sa définition.' : 'Où en est le board ?'" data-test="board-talk" @submit="$emit('tell')" />
       </div>

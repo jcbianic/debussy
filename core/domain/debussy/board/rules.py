@@ -31,7 +31,7 @@ from debussy.kernel.errors import DomainError, invalid, refused
 
 
 def core_role(id: str) -> Role | None:
-    """The core's declaration of a role of a board's agents, None for a role it does not declare (ADR 0032)."""
+    """The core's declaration of a role of a board's assignments, None for a role it does not declare (ADR 0032)."""
     said = {
         d.MASTER_ROLE: d.INSTRUCTIONS,
         d.AUTHOR_ROLE: d.AUTHORING,

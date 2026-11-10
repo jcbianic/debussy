@@ -31,13 +31,13 @@ MIGRATIONS: tuple[str, ...] = (
     account.SCHEMA_V2,  # 13. account: the account the instance expects, and the one Claude Code was last seen logged in to
     card.SCHEMA_V5,  # 14. cards.state_at: when a card entered its state
     card.SCHEMA_V6,  # 15. card_journal.state: the state the card was at once the line was written
-    agent.SCHEMA_V1,  # 16. agents: a role held for an owner, played by sessions; the sessions a brick above owned are adopted
+    agent.SCHEMA_V1,  # 16. assignments: a role held for an owner, played by sessions; the sessions a brick above owned are adopted
     card.SCHEMA_V7,  # 17. cards.issue: the issue a card was armed from
     board.SCHEMA_V3,  # 18. board_issue_groups: a board's issue groups and their filters, this machine's
     instance.SCHEMA_V1,  # 19. instance_mode: the instance's mode on this machine (dev from a checkout, or production)
     board.SCHEMA_V4,  # 20. board_capacity: how many cards a board lets work at once, this machine's
     session.SCHEMA_V5,  # 21. sessions.args: what a session's starter adds to each run's command line, never read
-    agent.SCHEMA_V2,  # 22. agents.args: an agent's declared role in Claude Code's words, given to each session it starts
+    agent.SCHEMA_V2,  # 22. assignments.args: an agent's declared role in Claude Code's words, given to each session it starts
     board.SCHEMA_V5,  # 23. board_journal: what happened to a board, each line signed
     board.SCHEMA_V6,  # 24. board_state_capacity: how many cards a board lets be at one of its states, this machine's
     card.SCHEMA_V8,  # 25. card_in_line: a card told it waits in line at a state, until it is told its turn
@@ -47,6 +47,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V8,  # 29. board_issue_groups.status: the status on a GitHub Project an arming dialog first shows
     card.SCHEMA_V10,  # 30. cards.routine: the routine a card was opened by; card_routine_off: the routines switched off, this machine's
     lane.SCHEMA_V1,  # 31. lanes, lane_journal
+    agent.SCHEMA_V3,  # 32. agents become assignments: the table, and the kind `assignment` of the owner of their sessions
 )
 
 

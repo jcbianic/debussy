@@ -128,7 +128,7 @@ def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(a
     d = auto.cards.get(c)
     o = d.orchestrator
     assert o is not None and (o.name, o.role, o.model, o.cwd) == ("card-1", ORCHESTRATOR_ROLE, "sonnet", str(auto.folder.parent))
-    agent = auto.agents.get(o.owner).agent
+    agent = auto.assignments.get(o.owner).assignment
     assert (agent.name, agent.owner, agent.role, agent.current.id) == ("card-1", "card:1", ORCHESTRATOR_ROLE, o.id)
     assert [s.id for s in d.sessions] == [o.id]
     [first] = auto.sessions.get("card-1").messages
@@ -171,7 +171,7 @@ def test_a_session_of_another_owner_under_the_orchestrators_name_does_not_block_
     assert told.outcome == "started" and told.name != "card-1"  # started under a name the brick chose
     d = auto.cards.get(c)
     assert d.orchestrator is not None and d.orchestrator.name == told.name
-    assert auto.agents.get(d.orchestrator.owner).agent.owner == "card:1"
+    assert auto.assignments.get(d.orchestrator.owner).assignment.owner == "card:1"
     assert [m.body for m in auto.sessions.get("card-1").messages] == ["x"]  # the squatter was not told
 
 
@@ -181,7 +181,7 @@ def test_two_messages_in_a_row_start_one_orchestrator(auto):
     auto.paused = False
     first, second = auto.cards.tell(c, "un"), auto.cards.tell(c, "deux")
     assert (first.outcome, second.outcome, second.name) == ("started", "queued", "card-1")
-    assert len(auto.agents.owned("card:1").sessions) == 1 and auto.agents.list(owner="card:1").total == 1
+    assert len(auto.assignments.owned("card:1").sessions) == 1 and auto.assignments.list(owner="card:1").total == 1
 
 
 def test_a_blank_message_to_the_orchestrator_is_refused(auto):

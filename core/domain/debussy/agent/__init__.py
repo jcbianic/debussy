@@ -1,17 +1,17 @@
 """agent: the Agent brick. An agent is a role held for an owner, played by sessions (ADR 0028): the bricks above give it its role
-and its owner (an orchestrator, a master, the instance's master and its sub-agents). Its sessions are owned by `agent:<id>`, the one kind of owner it gives Session; its
+and its owner (an orchestrator, a master, the instance's master and its sub-assignments). Its sessions are owned by `agent:<id>`, the one kind of owner it gives Session; its
 current session, the newest not archived, hears what is said to it and bears its name. It stands on Session and names no brick above it:
 its owner is an opaque `<kind>:<ref>` it keeps and never reads, as Session does (ADR 0016).
 
 Its interface is this package, and nothing else may be imported from outside the brick:
 
-    from debussy.agent import Agents, AgentTell, Birth
-    agents.tell(AgentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7", brief="…")), caller)   # born, then told
-    agents.tell(AgentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
-    agents.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
-    agents.get("lead-7"); agents.get("agent:3")      # the agent, its current session, all its sessions
-    agents.list(owner="ticket:7", role="lead")       # the agents not archived, newest first
-    agents.owned("ticket:7").current("lead")        # what an owner has through its agents; the current session of the one in a role
+    from debussy.agent import Assignments, AssignmentTell, Birth
+    assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7", brief="…")), caller)   # born, then told
+    assignments.tell(AssignmentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
+    assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
+    assignments.get("lead-7"); assignments.get("agent:3")      # the agent, its current session, all its sessions
+    assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
+    assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
 
     Birth(role="lead", default=Role("lead", instructions="Tu mènes."), over=Role("lead", model="opus"))   # its declared role (ADR 0032)
     parse_role(id, table, where)   a role a table declares (a brick above's file), `Role` and its `Persona`
@@ -19,34 +19,35 @@ Its interface is this package, and nothing else may be imported from outside the
     wire(ledger, settings, sessions)   the brick on the ledger, starting its sessions through Session, the instance's roles in its `roles/`
     SCHEMA_V1, SCHEMA_V2      its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
-Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Agents`), views.py
+Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), roles.py (a declared role: its grammar, its completion, its words for Claude Code). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
 from debussy.agent.roles import ROLES, Persona, Role
 from debussy.agent.roles import parse as parse_role
-from debussy.agent.service import Agents
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2
-from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth
+from debussy.agent.service import Assignments
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.agent.views import AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Agents:
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the roles the instance declares read from its `roles/`."""
-    return Agents(ledger, sessions, roles=settings.instance.folder / ROLES if settings.instance else None)
+    return Assignments(ledger, sessions, roles=settings.instance.folder / ROLES if settings.instance else None)
 
 
 __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
-    "AgentDetail",
-    "AgentListing",
-    "AgentTell",
-    "AgentView",
-    "Agents",
+    "SCHEMA_V3",
+    "AssignmentDetail",
+    "AssignmentListing",
+    "AssignmentTell",
+    "AssignmentView",
+    "Assignments",
     "Birth",
     "Persona",
     "Role",

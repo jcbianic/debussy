@@ -414,7 +414,7 @@ class CardActivity(View):
 
 
 class CardDetail(View):
-    """A card, its journal (oldest first), its agents' sessions (newest first, archived ones too, with those it owns directly) and its
+    """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
     state of it with why the board refuses it now (empty on no board: any word is a state), the decisions it awaits (since when, on
     which deposits) and the lines of its journal that wait for an answer (`waiting`, ADR 0024, D13). What its page draws: its course
@@ -457,7 +457,7 @@ class CardChange(View):
 
 
 class CardDiff(View):
-    """What a card's sessions changed (`Cards.diff`): the files of its agents' sessions, of those it owns directly and of what they
+    """What a card's sessions changed (`Cards.diff`): the files of its assignments' sessions, of those it owns directly and of what they
     delegated, the oldest session first. Dearer than `get` (it reads each session's stream), so it is read apart."""
 
     card: int

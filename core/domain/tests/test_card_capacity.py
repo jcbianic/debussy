@@ -1,6 +1,6 @@
 """A board's capacity held by `Cards` (a card waits its turn): the cards whose orchestrator works are its active ones, a card born when
 the board is full is created whole but waits, in order, for a place, and the engine's pass (`Cards.sweep`) starts it when one frees up.
-Through the interface, on an in-memory ledger shared with `Sessions`, `Agents` and `Boards`."""
+Through the interface, on an in-memory ledger shared with `Sessions`, `Assignments` and `Boards`."""
 
 import pytest
 

@@ -78,7 +78,7 @@ def test_the_source_is_read_from_the_environment_and_the_running_version_from_th
     s = Settings.from_env({"DEBUSSY_HOME": "/h", "DEBUSSY_UPSTREAM": "https://x/d.git"})
     assert instance.upstream(s) == "https://x/d.git" and instance.upstream(Settings.from_env({"DEBUSSY_HOME": "/h"})) == instance.UPSTREAM
     c = instance.wire(
-        world.ledger, s, world.sessions, world.agents, tags=lambda url: ["99.0.0" if url == "https://x/d.git" else "999.0.0"]
+        world.ledger, s, world.sessions, world.assignments, tags=lambda url: ["99.0.0" if url == "https://x/d.git" else "999.0.0"]
     ).check()
     assert (c.source, c.running, c.behind) == ("https://x/d.git", debussy_version(), ["99.0.0"])
 
@@ -188,7 +188,7 @@ def test_the_keeper_reads_the_commit_that_runs_once(world, tmp_path):
         return "abc1234"
 
     k = instance.wire(
-        world.ledger, Settings(home=Path("/src/debussy"), runtime=tmp_path / "st"), world.sessions, world.agents, git=fake_git
+        world.ledger, Settings(home=Path("/src/debussy"), runtime=tmp_path / "st"), world.sessions, world.assignments, git=fake_git
     )
     assert k.about().commit == "abc1234"
     k.state()
@@ -211,7 +211,7 @@ def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_m
     (src / "core").mkdir(parents=True)
     (src / "core" / "pyproject.toml").write_text("")
     settings = Settings(home=src, runtime=tmp_path / "st", instance=read(folder))
-    k = instance.wire(world.ledger, settings, world.sessions, world.agents, git=fake_git, tags=lambda url: ["9.0.0"], running="0.0.0")
+    k = instance.wire(world.ledger, settings, world.sessions, world.assignments, git=fake_git, tags=lambda url: ["9.0.0"], running="0.0.0")
     first = k.check()
     assert (first.by, first.behind) == ("tag", ["9.0.0"])
     k.set_dev(True)  # no restart: the next check counts the commits of Debussy's checkout

@@ -4,7 +4,7 @@ one table only, its mode on this machine (`SCHEMA_V1`); its definition (`debussy
 gateway, `debussy.build`, `debussy.schema`):
 
     from debussy.instance import Keeper, wire, create
-    keeper = wire(ledger, settings, sessions, agents)  # `Debussy.instance`, wired by `debussy.build`
+    keeper = wire(ledger, settings, sessions, assignments)  # `Debussy.instance`, wired by `debussy.build`
     keeper.about()                            # which Debussy runs (its version; from a checkout, its commit), for which instance,
                                               # in which mode on this machine (`dev`: the checkout it runs from, or None)
     keeper.set_dev(dev, caller, checkout=)    # the instance runs here as a dev instance, from a checkout of Debussy, or in
@@ -17,7 +17,7 @@ gateway, `debussy.build`, `debussy.schema`):
     keeper.known()                            # the last check of the kind the instance counts now (the gateway checks at start
                                               # and every 6 h), or one now
     keeper.state(); keeper.start(text, caller); keeper.restart(caller)
-                                              # the instance's subjects (agents of role `instance`, under its master), the restart (`<runtime>/RESTART`);
+                                              # the instance's subjects (assignments of role `instance`, under its master), the restart (`<runtime>/RESTART`);
                                               # the state also says what waits for the Director (`attention`)
     keeper.product()                          # whether the Product answers, checked now
     keeper.icon()                             # the file of the instance's icon
@@ -47,7 +47,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from debussy.agent import Agents
+from debussy.agent import Assignments
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck, remote_head
 from debussy.instance.scaffold import Created
@@ -78,7 +78,7 @@ def wire(
     ledger: Ledger,
     settings: Settings,
     sessions: Sessions,
-    agents: Agents,
+    assignments: Assignments,
     *,
     tags: Callable[[str], Iterable[str]] = remote_tags,
     git: Callable[..., str] = run_git,
@@ -88,13 +88,13 @@ def wire(
 ) -> Keeper:
     """The instance's module on the ledger (its mode on this machine) and the settings: its definition, Debussy's repository (`tags`
     reads its versions: `git ls-remote` here, any list in the tests; `git` reads Debussy's checkout: the commit that runs, and for a
-    dev instance the commits to take; `ls` asks the Product for its head), the instance's sessions and agents. `running`: the version
+    dev instance the commits to take; `ls` asks the Product for its head), the instance's sessions and assignments. `running`: the version
     updates are counted from (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version)."""
     updates: dict[By, Updates] = {
         "tag": Updates(releases(upstream(settings), running=running or debussy_version(), tags=tags), clock=clock),
         "commit": Updates(commits(settings.home, git=git), clock=clock),
     }
-    upkeep = Upkeep(sessions, agents, settings.instance, settings.runtime, clock=clock, paused=settings.paused)
+    upkeep = Upkeep(sessions, assignments, settings.instance, settings.runtime, clock=clock, paused=settings.paused)
     return Keeper(ledger, settings.instance, settings.home, updates, upkeep, runtime=settings.runtime, ls=ls, git=git, clock=clock)
 
 

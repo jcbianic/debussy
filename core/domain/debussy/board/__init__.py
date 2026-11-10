@@ -57,7 +57,7 @@ another brick, an extension):
     Issue, IssueGroup, Pull             what the seams that read GitHub take and give (`Boards(github=…, pulls=…)`, fakes in the tests)
     boards.is_pull(url)                 whether a link is a pull request of GitHub
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
-    wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
+    wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
     SCHEMA_V1…SCHEMA_V8                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
@@ -73,7 +73,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from debussy.agent import Agents
+from debussy.agent import Assignments
 from debussy.board.files import FOLDER, BoardFiles
 from debussy.board.github import Gh
 from debussy.board.model import (
@@ -137,19 +137,19 @@ from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents, *, cards: Callable[[str], str]) -> Boards:
-    """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its agents work too, its
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: Assignments, *, cards: Callable[[str], str]) -> Boards:
+    """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too, its
     issues read by `gh` (DEBUSSY_GH). Without an instance, there is no folder: boards are read from the ledger, none is created or
     edited. `cards`: what a board's master is told of its cards, in the Card brick's words, which the composition root hands it (a
     brick names none above it)."""
     gh = Gh(settings.env.get("DEBUSSY_GH", "gh"))
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, sessions, agents, None, cards=cards, github=gh.issues, pulls=gh.pull)
+        return Boards(ledger, sessions, assignments, None, cards=cards, github=gh.issues, pulls=gh.pull)
     return Boards(
         ledger,
         sessions,
-        agents,
+        assignments,
         BoardFiles(inst.folder / FOLDER),
         cwd=str(inst.folder),
         instance=inst.name,

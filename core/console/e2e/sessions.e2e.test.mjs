@@ -1813,15 +1813,15 @@ test("the floating button puts a card on a board from a page that is none, and s
 
 test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", async () => {
   const tops = [];
-  for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["agents", "Agents"]]) {
+  for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["assignments", "Affectations"]]) {
     await page.goto(`${BASE}/observability/${path}`);
     await page.locator(`[data-test=tab-${tab}][aria-current=page]`).waitFor();
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `observability-${path}.png`) });   // for a demo, not a check
     tops.push((await page.locator("nav.tabs").boundingBox()).y);
   }
   assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
-  await page.goto(`${BASE}/observability/agents`);
-  assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^\d+$/);
+  await page.goto(`${BASE}/observability/assignments`);
+  assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^\d+$/);
 });
 
 test("the images of a demo open in a viewer: a step to the next, zoomed, full screen, closed back to the files", async () => {

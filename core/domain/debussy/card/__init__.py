@@ -1,5 +1,5 @@
 """card: the Card brick. A card carries a piece of work that will be delivered: what is asked, the board it sits on, a state (a word
-the core keeps without understanding it), an append-only journal, and the agents it owns (its orchestrator). The core holds its shape; what its states
+the core keeps without understanding it), an append-only journal, and the assignments it owns (its orchestrator). The core holds its shape; what its states
 mean is the board's, declared by the instance (the Board brick).
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
@@ -33,7 +33,7 @@ another brick, an extension):
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
     cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
 
-    wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
+    wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
     SCHEMA_V1…SCHEMA_V10                its tables, entries of the one ledger's migrations (`debussy.schema`)
@@ -46,7 +46,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from debussy.agent import Agents
+from debussy.agent import Assignments
 from debussy.board import Boards
 from debussy.card.model import ENTRY_KINDS, commands_on_board
 from debussy.card.service import Cards
@@ -92,7 +92,7 @@ def wire(
     ledger: Ledger,
     settings: Settings,
     sessions: Sessions,
-    agents: Agents,
+    assignments: Assignments,
     boards: Boards,
     *,
     quota: Callable[[str], bool] = lambda worst: True,
@@ -101,7 +101,7 @@ def wire(
     names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `quota`: whether the account's quota is
     at worst a level, what a board's routines ask (the composition root hands `Accounts.within`: Card names no Account). Debussy's pause
     is the settings'. It reads no variable of its own yet."""
-    return Cards(ledger, sessions, agents, boards, media=settings.runtime / "media" / "cards", paused=settings.paused, quota=quota)
+    return Cards(ledger, sessions, assignments, boards, media=settings.runtime / "media" / "cards", paused=settings.paused, quota=quota)
 
 
 __all__ = [

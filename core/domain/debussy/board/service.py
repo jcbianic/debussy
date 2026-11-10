@@ -5,7 +5,7 @@
                             registers the board once its file is there. In an instance only.
   check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
-  get(key)                  a board: its active definition, its clone, its agents' sessions and its master's among them, its journal;
+  get(key)                  a board: its active definition, its clone, its assignments' sessions and its master's among them, its journal;
                             what the console polls, so it reads no file
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
                             a verb of its own, read when it is shown rather than on every tick
@@ -54,7 +54,7 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 
-from debussy.agent import Agents, AgentTell, AgentView, Birth
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
 from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
@@ -128,7 +128,7 @@ class Boards:
         self,
         ledger: Ledger,
         sessions: Sessions,
-        agents: Agents,
+        assignments: Assignments,
         files: BoardFiles | None,
         *,
         cwd: str = "",
@@ -147,7 +147,7 @@ class Boards:
         what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition
         root); `github`: the issues of a group in a repository, read on GitHub
         (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`)."""
-        self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, agents, files, clock
+        self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, assignments, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
         self._cards = cards
         gh = Gh()
@@ -176,7 +176,7 @@ class Boards:
             brief=prompt,
             default=core_role(d.AUTHOR_ROLE),
         )
-        told = self._agents.tell(AgentTell(name=f"author-{id}", birth=author), caller)
+        told = self._agents.tell(AssignmentTell(name=f"author-{id}", birth=author), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return told
@@ -238,9 +238,9 @@ class Boards:
         name, role = (x.name, x.master) if x else (b.name, d.MASTER_ROLE)  # unreadable: the core's role, to repair the file
         brief = d.brief(b.id, x, self._cards(b.id), groups) if x else d.repair(b.id, problem)
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        talks = _conversations(self._agents.owned(f"board:{b.id}").agents, b.id)
+        talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := self._conversation(talks, conversation, new)) is not None:
-            return self._agents.tell(AgentTell(name=held.key, text=why + text), caller)  # its role, whatever the board names now
+            return self._agents.tell(AssignmentTell(name=held.key, text=why + text), caller)  # its role, whatever the board names now
         free = (f"master-{b.id}", *(f"master-{b.id}.{n}" for n in range(2, len(talks) + 3)))
         born = next(n for n in free if all(a.name != n or a.archived for a in talks))
         birth = Birth(
@@ -252,10 +252,10 @@ class Boards:
             default=core_role(role),
             over=declared(x, role) if x else None,
         )
-        return self._agents.tell(AgentTell(name=born, text=why + text, birth=birth), caller)
+        return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth), caller)
 
     @staticmethod
-    def _conversation(talks: list[AgentView], name: str, new: bool) -> AgentView | None:
+    def _conversation(talks: list[AssignmentView], name: str, new: bool) -> AssignmentView | None:
         """The conversation a message goes to: the one named (archived or not), none if `new`, else the newest not archived."""
         if new:
             return None
@@ -418,7 +418,7 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> BoardDetail:
-        """A board as the ledger keeps it, with its clone and the sessions of its agents: cheap enough to poll, its file is `file`'s."""
+        """A board as the ledger keeps it, with its clone and the sessions of its assignments: cheap enough to poll, its file is `file`'s."""
         with self._lock:
             b = self._need(key)
             where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
@@ -427,7 +427,7 @@ class Boards:
             paused = self._store.state_pause(b.id)
             journal = self._store.journal(b.id)
         owned = self._agents.owned(f"board:{b.id}")
-        talks = _conversations(owned.agents, b.id)
+        talks = _conversations(owned.assignments, b.id)
         names = self._actors(journal)
         return BoardDetail(
             board=self._view(b, self._names(b), groups, capacity, by_state, paused),
@@ -476,7 +476,7 @@ class Boards:
                     session_name=a.current.name if a.current else a.name,
                     status=a.current.status if a.current else "held",
                 )
-                for a in self._agents.list(role=d.AUTHOR_ROLE).agents
+                for a in self._agents.list(role=d.AUTHOR_ROLE).assignments
                 if (board := a.owner.removeprefix("board:")) not in known
             ]
             groups = {b.id: self._store.groups(b.id) for b in found}
@@ -597,9 +597,9 @@ class Boards:
             )
         return self._files
 
-    def _authors(self, id: str) -> builtins.list[AgentView]:
-        """The agents writing the board `id`, not archived."""
-        return self._agents.list(owner=f"board:{id}", role=d.AUTHOR_ROLE).agents
+    def _authors(self, id: str) -> builtins.list[AssignmentView]:
+        """The assignments writing the board `id`, not archived."""
+        return self._agents.list(owner=f"board:{id}", role=d.AUTHOR_ROLE).assignments
 
     def _readable(self, id: str) -> str | None:
         """The text of the board's file, None when there is none or it is no text (the pass leaves it aside, the list says why)."""
@@ -651,11 +651,11 @@ def _checked_path(text: str) -> str:
     return str(path)
 
 
-def _conversations(agents: Sequence[AgentView], board: str) -> list[AgentView]:
-    """The board's conversations with its master, newest first: its agents named `master-<id>`, `master-<id>.2`…"""
-    return [a for a in agents if a.name == f"master-{board}" or a.name.startswith(f"master-{board}.")]
+def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:
+    """The board's conversations with its master, newest first: its assignments named `master-<id>`, `master-<id>.2`…"""
+    return [a for a in assignments if a.name == f"master-{board}" or a.name.startswith(f"master-{board}.")]
 
 
-def _live(talks: list[AgentView]) -> AgentView | None:
+def _live(talks: list[AssignmentView]) -> AssignmentView | None:
     """The conversation a message reaches by default: the newest not archived."""
     return next((a for a in talks if not a.archived), None)

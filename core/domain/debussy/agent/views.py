@@ -1,4 +1,4 @@
-"""views: what crosses the Agent brick's interface. The requests (`Birth`, `AgentTell`) are validated once here; the answers are
+"""views: what crosses the Agent brick's interface. The requests (`Birth`, `AssignmentTell`) are validated once here; the answers are
 `View`s, read from the brick's dataclasses by attribute. An agent's sessions are Session's own views, as Session answers them."""
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ class Birth(BaseModel):
         return checked_title(v)
 
 
-class AgentTell(BaseModel):
+class AssignmentTell(BaseModel):
     """A message to an agent: by its name (or `agent:<id>`), and with `birth`, born first if there is none of that name. Without a
     name, a birth makes a new agent, named by the brick. The text may be empty when the agent's brief says it all."""
 
@@ -56,7 +56,7 @@ class AgentTell(BaseModel):
     birth: Birth | None = None
 
 
-class AgentView(View):
+class AssignmentView(View):
     id: int
     key: str  # `agent:<id>`: what a link follows and an owner names
     name: str
@@ -76,13 +76,13 @@ class AgentView(View):
     archived: bool = False  # all its sessions are
 
     @classmethod
-    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None) -> AgentView:
+    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None) -> AssignmentView:
         """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it."""
         a = x.entry
         assert a.id is not None
         return cls(
             id=a.id,
-            key=f"agent:{a.id}",
+            key=f"assignment:{a.id}",
             name=a.name,
             role=a.role,
             owner=key(a.owner),
@@ -101,29 +101,29 @@ class AgentView(View):
         )
 
 
-class AgentDetail(View):
-    agent: AgentView
+class AssignmentDetail(View):
+    assignment: AssignmentView
     sessions: list[SessionView] = []  # all its sessions, newest first
 
 
 class Owned(View):
-    """What an owner has through its agents: its agents, archived ones too, and all their sessions, newest first."""
+    """What an owner has through its assignments: its assignments, archived ones too, and all their sessions, newest first."""
 
-    agents: list[AgentView] = []
+    assignments: list[AssignmentView] = []
     sessions: list[SessionView] = []
 
-    def agent(self, role: str = "", *, name: str = "") -> AgentView | None:
-        """Its agent in `role`, of `name`, each when given: the one not archived first, then the newest."""
-        mine = (a for a in self.agents if role in ("", a.role) and name in ("", a.name))
+    def assignment(self, role: str = "", *, name: str = "") -> AssignmentView | None:
+        """Its assignment in `role`, of `name`, each when given: the one not archived first, then the newest."""
+        mine = (a for a in self.assignments if role in ("", a.role) and name in ("", a.name))
         found = sorted(mine, key=lambda a: a.archived)
         return found[0] if found else None
 
     def current(self, role: str = "", *, name: str = "") -> SessionView | None:
-        """The current session of its agent in `role`, of `name`, each when given."""
-        a = self.agent(role, name=name)
+        """The current session of its assignment in `role`, of `name`, each when given."""
+        a = self.assignment(role, name=name)
         return a.current if a is not None else None
 
 
-class AgentListing(View):
-    agents: list[AgentView]
+class AssignmentListing(View):
+    assignments: list[AssignmentView]
     total: int

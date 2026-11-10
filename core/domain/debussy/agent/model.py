@@ -44,7 +44,7 @@ def checked_role(role: str) -> str:
 
 
 @dataclass(frozen=True)
-class AgentEntry:
+class AssignmentEntry:
     """An agent as the ledger holds it: what it was born with. Its sessions say the rest (`Listed`)."""
 
     name: str
@@ -65,7 +65,7 @@ class AgentEntry:
 class Listed:
     """An agent as a read shows it: what it was born with, and what its sessions say of it."""
 
-    entry: AgentEntry
+    entry: AssignmentEntry
     sessions: int = 0
     live: int = 0  # its sessions not archived
     cost_usd: float = 0.0

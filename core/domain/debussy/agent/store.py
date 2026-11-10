@@ -1,5 +1,5 @@
 """store: the Agent brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own table, `agents`: what an agent was born with. What its sessions say of it (how many, their
+brick's dataclasses. It writes only its own table, `assignments`: what an agent was born with. What its sessions say of it (how many, their
 cost, whether all are archived) is read from Session's table in a join, never kept twice; its current session is Session's to pick
 (`Sessions.held`).
 
@@ -14,7 +14,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.agent.model import AgentEntry, Listed, Owner
+from debussy.agent.model import AssignmentEntry, Listed, Owner
 from debussy.kernel.caller import Caller, CallerKind
 from debussy.kernel.sqlite import Ledger
 
@@ -52,16 +52,28 @@ SCHEMA_V2 = """
     ALTER TABLE agents ADD COLUMN args TEXT NOT NULL DEFAULT '';
 """
 
+# 3. An agent is an assignment (ADR 0042): the table and the kind of its owner take the new word, in the table itself and in the
+# sessions it owns. The only place the old word is still written.
+SCHEMA_V3 = """
+    ALTER TABLE agents RENAME TO assignments;
+    DROP INDEX agents_name;
+    DROP INDEX agents_owner;
+    CREATE INDEX assignments_name ON assignments(name);
+    CREATE INDEX assignments_owner ON assignments(owner_kind, owner_ref);
+    UPDATE sessions SET owner_kind = 'assignment' WHERE owner_kind = 'agent';
+    UPDATE assignments SET owner_kind = 'assignment' WHERE owner_kind = 'agent';
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
-_OWN = "s.owner_kind = 'agent' AND s.owner_ref = CAST(a.id AS TEXT)"
+_OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
     SELECT a.*,
       (SELECT COUNT(*) FROM sessions s WHERE {_OWN}) AS n_sessions,
       (SELECT COUNT(*) FROM sessions s WHERE {_OWN} AND s.archived_at IS NULL) AS n_live,
       (SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN}) AS cost,
       COALESCE(o.name, '') AS owner_name
-    FROM agents a
-    LEFT JOIN agents o ON a.owner_kind = 'agent' AND CAST(o.id AS TEXT) = a.owner_ref"""
+    FROM assignments a
+    LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND CAST(o.id AS TEXT) = a.owner_ref"""
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 
 
@@ -71,7 +83,7 @@ def _caller(kind: str, ref: str) -> Caller:
 
 
 def _load(r: sqlite3.Row) -> Listed:
-    entry = AgentEntry(
+    entry = AssignmentEntry(
         name=r["name"],
         born_at=r["born_at"],
         role=r["role"],
@@ -94,7 +106,7 @@ def _load(r: sqlite3.Row) -> Listed:
     )
 
 
-class AgentStore:
+class AssignmentStore:
     def __init__(self, ledger: Ledger):
         self._ledger = ledger
         self._db = ledger.db
@@ -104,9 +116,9 @@ class AgentStore:
         commit, and everything written is kept whole, or not at all."""
         return self._ledger.transaction()
 
-    def add(self, a: AgentEntry) -> AgentEntry:
+    def add(self, a: AssignmentEntry) -> AssignmentEntry:
         cur = self._db.execute(
-            "INSERT INTO agents (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
+            "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
             " args) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
@@ -126,10 +138,10 @@ class AgentStore:
         )
         return replace(a, id=cur.lastrowid)
 
-    def agent(self, key: str) -> Listed | None:
+    def assignment(self, key: str) -> Listed | None:
         """By `agent:<id>`, or by name: the agent of that name not archived, else the newest."""
-        if key.startswith("agent:"):
-            ref = key.removeprefix("agent:")
+        if key.startswith("assignment:"):
+            ref = key.removeprefix("assignment:")
             found = self.listed(id=int(ref)) if ref.isdigit() else []
         else:
             found = self.listed(name=key, archived=None)
@@ -162,7 +174,7 @@ class AgentStore:
     def free_name(self, prefix: str) -> str:
         """`<prefix>-<n>`, the first number from 1 that no agent not archived holds."""
         n = 1
-        while (held := self.agent(f"{prefix}-{n}")) is not None and not held.archived:
+        while (held := self.assignment(f"{prefix}-{n}")) is not None and not held.archived:
             n += 1
         return f"{prefix}-{n}"
 
