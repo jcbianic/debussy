@@ -751,6 +751,14 @@ def test_find_by_several_owners_keeps_the_sessions_of_any_of_them(world):
     assert kind_of(lambda: world.sessions.find(owners=["nobody:"])) == (Kind.INVALID, "OWNER")
 
 
+def test_find_by_more_owners_than_a_query_may_chain_keeps_the_sessions_of_any_of_them(world):
+    tell(world, "a", "x", Start(owner="ticket:1"))
+    tell(world, "b", "x", Start(owner="ticket:1000"))
+    tell(world, "c", "x", Start(owner="ticket:1001"))
+    found = world.sessions.find(owners=[f"ticket:{n}" for n in range(1001)])  # SQLite refuses a chain of more than 1000 ORs
+    assert [s.name for s in found] == ["b", "a"]
+
+
 def test_an_archived_sub_session_is_not_counted(world):
     tell(world, "root", "x", START)
     tell(world, "sub", "x", Start(owner="session:root"))
