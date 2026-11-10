@@ -382,6 +382,17 @@ class IssueGroup:
     state: str = "open"
     assignee: str = ""
     milestone: str = ""
+    status: str = (
+        ""  # a status on a GitHub Project (its column); empty: none. What the arming dialog first shows: a choice, not a filter of the read
+    )
+
+
+@dataclass(frozen=True)
+class IssueProject:
+    """An issue's place on a GitHub Project: the project's title and the issue's status there (its column; empty: none)."""
+
+    project: str
+    status: str = ""
 
 
 @dataclass(frozen=True)
@@ -398,6 +409,7 @@ class Issue:
     milestone: str = ""
     labels: tuple[str, ...] = ()
     updated_at: str = ""
+    projects: tuple[IssueProject, ...] = ()
 
 
 PULL_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+(?:[/?#]\S*)?")
@@ -827,10 +839,12 @@ def checked_repository(text: str) -> str:
     return text
 
 
-def checked_group(id: str, label: str = "", state: str = "open", assignee: str = "", milestone: str = "") -> IssueGroup:
+def checked_group(id: str, label: str = "", state: str = "open", assignee: str = "", milestone: str = "", status: str = "") -> IssueGroup:
     """An issue group as a caller set it, trimmed, or refused: its id a word, its label one line (default: the id), its state one of
-    `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any)."""
+    `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any),
+    its status one line (empty: none)."""
     id, label, assignee, milestone = id.strip(), label.strip() or id.strip(), assignee.strip(), milestone.strip()
+    status = status.strip()
     if not WORD.fullmatch(id):
         raise invalid("GROUP", f"id de groupe invalide {id!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
     if len(label) > LABEL_MAX or "\n" in label:
@@ -841,13 +855,29 @@ def checked_group(id: str, label: str = "", state: str = "open", assignee: str =
         raise invalid("ASSIGNEE", f"un login GitHub, ou @me (vide : n'importe qui), pas {assignee!r}")
     if len(milestone) > LABEL_MAX * 2 or "\n" in milestone:
         raise invalid("MILESTONE", f"le titre d'un milestone : une ligne, {LABEL_MAX * 2} caractères au plus")
-    return IssueGroup(id, label, state, assignee, milestone)
+    if len(status) > LABEL_MAX or "\n" in status:
+        raise invalid("STATUS", f"le statut d'une issue sur son projet : une ligne, {LABEL_MAX} caractères au plus")
+    return IssueGroup(id, label, state, assignee, milestone, status)
+
+
+def statuses(issues: tuple[Issue, ...]) -> list[str]:
+    """The statuses the issues have on their projects, each once, in the order they are met: what the arming dialog may filter on."""
+    return list(dict.fromkeys(p.status for i in issues for p in i.projects if p.status))
 
 
 def criteria(g: IssueGroup) -> str:
     """An issue group's criteria in words, for a person: `ouvertes · assignées à octocat · milestone « v5 »`."""
     who = {"": "", "@me": "assignées à vous (@me)"}.get(g.assignee, f"assignées à {g.assignee}")
-    return " · ".join(x for x in (ISSUE_STATES[g.state], who, f"milestone « {g.milestone} »" if g.milestone else "") if x)
+    return " · ".join(
+        x
+        for x in (
+            ISSUE_STATES[g.state],
+            who,
+            f"milestone « {g.milestone} »" if g.milestone else "",
+            f"statut « {g.status} »" if g.status else "",
+        )
+        if x
+    )
 
 
 def issue_ref(repository: str, number: int) -> str:

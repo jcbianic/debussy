@@ -30,6 +30,8 @@
 .board-arm__list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .board-arm__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .board-arm__criteria { margin: 0; color: var(--sk-ink2); font-size: 13px; overflow-wrap: anywhere; }
+.board-arm__filters { display: flex; gap: 8px; }
+.board-arm__filters .search { flex: 1; min-width: 0; }
 .board-arm__empty { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .board-arm__issues { display: flex; flex-direction: column; max-height: 55vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .board-arm__issues li { display: flex; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--sk-line); }

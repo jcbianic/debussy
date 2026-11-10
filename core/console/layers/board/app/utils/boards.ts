@@ -139,20 +139,21 @@ export type BoardCardType = Schemas["CardTypeView"];
 /** An issue group of the board: its criteria, and those criteria in words (`criteria`), computed by the brick. */
 export type BoardIssueGroup = Schemas["IssueGroupView"];
 /** An issue group as its form sets it (PUT /boards/{id}/groups): open issues assigned to @me by default. */
-export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string }
-export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "" });
+export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string; status: string }
+export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "" });
 /** The states a group may filter on, in words. */
 export const BOARD_ISSUE_STATES = [{ value: "open", label: "ouvertes" }, { value: "closed", label: "fermées" }, { value: "all", label: "ouvertes ou fermées" }];
 export const boardIssueStateText = (state: string): string => BOARD_ISSUE_STATES.find((s) => s.value === state)?.label ?? state;
 /** A group's form filled from the group, to change its label or filters. */
-export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone });
+export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status });
 /** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
 export type BoardArmable = Schemas["ArmableIssues"];
 export type BoardIssue = Schemas["IssueView"];
-/** The form of a card armed from an issue: the group ("" the board's first) and the issue chosen (0: none yet). One issue at a time; the
- * card takes the board's first type. */
-export interface BoardArming { group: string; issue: number }
-export const emptyBoardArming = (): BoardArming => ({ group: "", issue: 0 });
+/** The form of a card armed from an issue: the group ("" the board's first), the issue chosen (0: none yet), what the list is searched
+ * for, and the status it is filtered on (null: not chosen, the group's own; "": any). One issue at a time; the card takes the board's
+ * first type. */
+export interface BoardArming { group: string; issue: number; query: string; status: string | null }
+export const emptyBoardArming = (): BoardArming => ({ group: "", issue: 0, query: "", status: null });
 /** What the gateway receives (POST /cards/arm). */
 export const toBoardArmRequest = (board: string, f: BoardArming): Schemas["Arm"] => ({ board, group: f.group, issue: f.issue });
 /** The issue the form chose, among those read (null: none chosen, or not read). */
@@ -161,6 +162,20 @@ export const boardChosenIssue = (armable: BoardArmable | null, f: BoardArming): 
 /** The form's group: the one it names, or the board's first. */
 export const boardArmingGroup = (groups: readonly BoardIssueGroup[], f: BoardArming): BoardIssueGroup | undefined =>
   groups.find((g) => g.id === f.group) ?? groups[0];
+/** The status the list is filtered on: the one chosen in the dialog, or else the group's own ("": any). */
+export const boardArmingStatus = (groups: readonly BoardIssueGroup[], f: BoardArming): string => f.status ?? boardArmingGroup(groups, f)?.status ?? "";
+/** The statuses an issue has on its projects, in a line (empty: it is on none). */
+export const boardIssueStatus = (i: BoardIssue): string => [...new Set(i.projects.map((p) => p.status).filter(Boolean))].join(", ");
+/** The issues the list shows: those with the status chosen on one of their projects, and whose number, title, text or labels hold the
+ * words searched (all of them, whatever their case). */
+export function boardArmableIssues(armable: BoardArmable, f: BoardArming, status: string) {
+  const words = f.query.toLowerCase().replace(/#/g, "").split(/\s+/).filter(Boolean);
+  return armable.issues.filter(({ issue: i }) => {
+    if (status && !i.projects.some((p) => p.status === status)) return false;
+    const text = [String(i.number), i.title, i.body, ...i.labels].join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
 /** What an issue says besides its title, in a line: its labels, whom it is assigned to, its milestone, and whether it is closed. */
 export function boardIssueFacts(i: BoardIssue): string {
   return [i.state === "closed" ? "fermée" : "", i.labels.join(", "), i.assignees.map((a) => `@${a}`).join(" "), i.milestone && `milestone ${i.milestone}`]

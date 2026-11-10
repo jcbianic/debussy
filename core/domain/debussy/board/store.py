@@ -53,6 +53,10 @@ SCHEMA_V6 = """
 """
 
 # A state's pause: since when no card is placed at it that was not there already, set on this machine too; a state with no row is not paused.
+SCHEMA_V8 = """
+    ALTER TABLE board_issue_groups ADD COLUMN status TEXT NOT NULL DEFAULT '';
+"""
+
 SCHEMA_V7 = """
     CREATE TABLE board_state_pause (board TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, state));
 """
@@ -158,16 +162,16 @@ class BoardStore:
 
     def groups(self, board: str) -> list[IssueGroup]:
         """The board's issue groups, in the order they were first set: the first is the default."""
-        sql = "SELECT id, label, state, assignee, milestone FROM board_issue_groups WHERE board=? ORDER BY rowid"
+        sql = "SELECT id, label, state, assignee, milestone, status FROM board_issue_groups WHERE board=? ORDER BY rowid"
         return [IssueGroup(*r) for r in self._db.execute(sql, (board,))]
 
     def set_group(self, board: str, g: IssueGroup) -> None:
         """The board's group `g.id` set to `g`: a new one comes last, one set again keeps its place."""
         self._db.execute(
-            "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone) VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone, status) VALUES (?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT(board, id) DO UPDATE SET label=excluded.label, state=excluded.state, assignee=excluded.assignee,"
-            " milestone=excluded.milestone",
-            (board, g.id, g.label, g.state, g.assignee, g.milestone),
+            " milestone=excluded.milestone, status=excluded.status",
+            (board, g.id, g.label, g.state, g.assignee, g.milestone, g.status),
         )
 
     def drop_group(self, board: str, id: str) -> bool:

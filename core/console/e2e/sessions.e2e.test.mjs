@@ -1499,6 +1499,13 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
   await issue("Le tableau des issues").waitFor();   // read on GitHub when the dialog opens
   assert.equal(await page.locator("[data-test=board-arm-criteria]").innerText(), "À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 » — acme/demo");
   assert.equal(await page.locator("[data-test=board-arm-submit]").count(), 0);   // nothing chosen yet
+  assert.deepEqual(await page.locator("[data-test=board-arm-issue-status]").allInnerTexts(), ["In progress", "Todo"]);   // each issue's status on its project
+  await page.fill("[data-test=board-arm-search]", "autre");
+  assert.equal(await page.locator("[data-test=board-arm-issue]").count(), 1);   // searched
+  await page.fill("[data-test=board-arm-search]", "");
+  await page.selectOption("[data-test=board-arm-status]", "In progress");
+  assert.equal(await page.locator("[data-test=board-arm-issue]").count(), 1);   // filtered on a status, in the dialog
+  await page.selectOption("[data-test=board-arm-status]", "");
   await issue("Le tableau des issues").click();
   assert.match(await page.locator("[data-test=board-arm-preview]").innerText(), /#12\s+Le tableau des issues\s+ui · @octocat · milestone v5/);
   assert.equal(await page.locator("[data-test=board-arm-body]").innerText(), "Une page qui liste les issues.");
