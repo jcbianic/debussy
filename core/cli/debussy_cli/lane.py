@@ -5,9 +5,13 @@ debussy lane open --id I --board B --title T [--brief X] [--type T] [--destinati
     board and lane type (default: the board's first) are fixed, it is born in the first state of its type's path and lands in the
     trunk, or in the lane D of its board that lands in none. Prints `opened <id> « <title> »`
 debussy lane show --id I [--json]
-    a lane: its board, type, state, where it lands, its branch, its brief and its journal
-debussy lane list [--board B] [--json]
-    the lanes, newest first"""
+    a lane: its board, type, state, where it lands, its branch, its brief, where it may go (and why not) and its journal
+debussy lane list [--board B] [-a] [--json]
+    the lanes not archived, newest first (-a: the archived ones too)
+debussy lane state --id I --to S [--json]
+    the lane's state becomes S if its board admits it (exit 3 and its reason otherwise); the journal says who and when
+debussy lane archive --id I [--reason R] [--json]
+    the Director's act (exit 3 for a session): out of the default lists, its state no longer changes; the journal says who and why"""
 
 from __future__ import annotations
 
@@ -20,7 +24,7 @@ from debussy.lane import LaneDetail, LaneListing, LaneView, NewLane
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
-app = typer.Typer(help="Lanes: open one on a board, read it, list them.", no_args_is_help=True)
+app = typer.Typer(help="Lanes: open one on a board, read it, list them, change its state, archive it.", no_args_is_help=True)
 
 Id = Annotated[str, typer.Option("--id", help="A lane: its id, which names its branch.")]
 Board = Annotated[str, typer.Option("--board", help="The board it sits on, by id.")]
@@ -50,13 +54,19 @@ def open_(
 
 
 def line(lane: LaneView) -> str:
-    return f"{lane.id:<14} {lane.type:<12} {lane.state:<12} {lane.board:<12} {lane.title}"
+    return f"{lane.id:<14} {lane.type:<12} {lane.state:<12} {lane.board:<12} {lane.title}" + ("  archived" if lane.archived_at else "")
+
+
+def _needed(id: str) -> str:
+    if not id:
+        raise invalid("ID", "précisez --id")
+    return id
 
 
 @app.command()
 @guarded
 def show(id: Id = "", as_json: Json = False) -> None:
-    """A lane: its board, type, state, where it lands, its branch, its brief and its journal."""
+    """A lane: its board, type, state, where it lands, its branch, its brief, where it may go (and why not) and its journal."""
 
     def text(d: LaneDetail) -> str:
         x = d.lane
@@ -65,11 +75,12 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"board {x.board}  type {x.type}  state {x.state}  created {x.created_at}",
             f"lands in {lands(x)}  branch {x.branch}",
         ]
+        lines += [f"archived {x.archived_at}"] if x.archived_at else []
+        lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
         lines += ["", x.brief.rstrip(), ""] if x.brief else []
         return "\n".join([*lines, *(f"{e.at}  {e.actor_name:<20} {e.kind:<8} {e.text}" for e in d.journal)])
 
-    if not id:
-        raise invalid("ID", "précisez --id")
+    id = _needed(id)
     output(wiring.debussy().lanes.get(id), as_json, text)
 
 
@@ -77,11 +88,32 @@ def show(id: Id = "", as_json: Json = False) -> None:
 @guarded
 def list_(
     board: Annotated[str, typer.Option(help="Only this board.")] = "",
+    every: Annotated[bool, typer.Option("-a", "--all", help="Archived lanes too.")] = False,
     as_json: Json = False,
 ) -> None:
-    """The lanes, newest first."""
+    """The lanes not archived, newest first."""
 
     def text(listing: LaneListing) -> str:
         return "\n".join([*(line(x) for x in listing.lanes), f"-- {len(listing.lanes)} lane(s)"])
 
-    output(wiring.debussy().lanes.list(board=board), as_json, text)
+    output(wiring.debussy().lanes.list(board=board, include_archived=every), as_json, text)
+
+
+@app.command()
+@guarded
+def state(
+    id: Id = "",
+    to: Annotated[str, typer.Option("--to", help="The new state, one its board declares for its lanes.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Change a lane's state if its board admits it; the journal says who and when."""
+    debussy = wiring.debussy()
+    output(debussy.lanes.set_state(_needed(id), to, caller_of(debussy)), as_json, lambda x: f"state {x.id} {x.state}")
+
+
+@app.command()
+@guarded
+def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
+    """Archive a lane (the Director's act): out of the default lists, its state no longer changes; the journal says who and why."""
+    debussy = wiring.debussy()
+    output(debussy.lanes.archive(_needed(id), caller_of(debussy), reason), as_json, lambda x: f"archived {x.id} « {x.title} »")
