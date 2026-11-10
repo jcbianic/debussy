@@ -8,6 +8,8 @@
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
   owned(owner)               what an owner has through its assignments: its assignments, archived ones too, and all their sessions
   owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
+  functions()                each agent the core or the instance declares, by id, with its function ("": none): what a brick above
+                             checks the agents it puts at a post against (a read of files: not for a page that polls)
   agents()                   every agent declared, by the core and the instance, or played, each completed, with its assignments and
                              what they cost (a read of files: not for a page that polls)
   agent(id)                  one agent: its identity, its assignments each with its version, its versions (a read of its file: the same)
@@ -53,12 +55,20 @@ from debussy.session import Attachment, Effort, Sessions, SessionView, Start, Te
 
 class Assignments:
     def __init__(
-        self, ledger: Ledger, sessions: Sessions, *, agents: Path | None = None, core: Sequence[Agent] = (), clock: Callable[[], str] = now
+        self,
+        ledger: Ledger,
+        sessions: Sessions,
+        *,
+        agents: Path | None = None,
+        core: Sequence[Agent] = (),
+        functions: Sequence[str] = (),
+        clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
-        `core`: the agents the bricks above declare in their code, the ones `agents()` lists first."""
+        `core`: the agents the bricks above declare in their code, the ones `agents()` lists first; `functions`: the words of the posts
+        the bricks above give, one of which an agent's function is (ADR 0042, D4)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
-        self._core = {r.id: r for r in core}
+        self._core, self._functions = {r.id: r for r in core}, tuple(functions)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -77,8 +87,17 @@ class Assignments:
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
-    def declared(self) -> list[str]:
-        """The agents the instance declares, a file each in its `agents/` (a read of files: not for a page that polls)."""
+    def functions(self) -> dict[str, str]:
+        """Each agent the core or the instance declares, by id, with its function, the core's completed by the instance's ("": none; a
+        file that does not read leaves the core's). Files are read, the lock is not held for it."""
+        found = {}
+        for id in sorted({*self._core, *self._files()}):
+            core, mine, _ = self._declarations(id)
+            found[id] = (core or Agent(id)).over(mine).function or ""
+        return found
+
+    def _files(self) -> list[str]:
+        """The agents the instance declares, a file each in its `agents/`."""
         return sorted(p.stem for p in self._agents.glob("*.toml")) if self._agents is not None else []
 
     def agents(self) -> AgentListing:
@@ -87,7 +106,7 @@ class Assignments:
         Files are read, the lock is not held for it."""
         with self._lock:
             held = self._store.listed(archived=None)
-        ids = sorted({*self._core, *self.declared(), *(x.entry.role for x in held)})
+        ids = sorted({*self._core, *self._files(), *(x.entry.role for x in held)})
         return AgentListing(agents=[self._identity(id, [x for x in held if x.entry.role == id]) for id in ids])
 
     def agent(self, id: str) -> AgentDetail:
@@ -179,7 +198,7 @@ class Assignments:
     def _declarations(self, id: str) -> tuple[Agent | None, Agent | None, str]:
         """The agent `id` as the core and the instance declare it (None: not there), and why the instance's file does not read."""
         try:
-            return self._core.get(id), _declared_by(self._agents, id) if self._agents is not None else None, ""
+            return self._core.get(id), _declared_by(self._agents, id, self._functions) if self._agents is not None else None, ""
         except DomainError as e:
             return self._core.get(id), None, e.why
 
@@ -193,14 +212,14 @@ class Assignments:
         above's. A role declared nowhere is a bare one: Claude Code's defaults."""
         if birth is None:
             return None
-        instance = _declared_by(self._agents, birth.role) if self._agents is not None else None
+        instance = _declared_by(self._agents, birth.role, self._functions) if self._agents is not None else None
         return (birth.default or Agent(birth.role)).over(instance).over(birth.over)
 
     def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller) -> Listed:
         """Inside a transaction: the agent a request names, or the one it makes born (`model.target`) with its declared `role`."""
         found = self._store.assignment(name) if name else None
         owner = self._owner(birth.owner) if birth is not None else None
-        a = d.target(name, found, birth.role if birth else "", owner)
+        a = d.target(name, found, owner)
         if a is not None:
             return a
         assert birth is not None and owner is not None and role is not None
@@ -261,7 +280,7 @@ def _own(a: Listed) -> str:
     return f"assignment:{a.entry.id}"
 
 
-def _declared_by(folder: Path, id: str) -> Agent | None:
+def _declared_by(folder: Path, id: str, functions: Sequence[str]) -> Agent | None:
     """The agent `<folder>/<id>.toml` declares (the instance's `agents/`), None when there is no such file; INVALID when it does not
     read, or when the former `roles/<id>.toml` is still there (ADR 0042)."""
     d.checked_role(id)
@@ -274,4 +293,4 @@ def _declared_by(folder: Path, id: str) -> Agent | None:
         data = tomllib.loads(path.read_text())
     except tomllib.TOMLDecodeError as e:
         raise invalid("BAD_AGENT", f"{path} : {e}") from None
-    return identity.parse(id, data, str(path))
+    return identity.parse(id, data, str(path), functions)

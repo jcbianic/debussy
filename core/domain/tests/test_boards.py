@@ -324,7 +324,7 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
         "director",
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
-    assert t.orchestrator is not None and t.orchestrator.role == ORCHESTRATOR_ROLE
+    assert t.orchestrator is not None and [(a.agent, a.weight, a.share) for a in t.orchestrator.agents] == [(ORCHESTRATOR_ROLE, 1, 100)]
     plain = world.define("b", TWO).types
     assert plain == []  # no type declared: none, the board takes no card (ADR 0030)
 
@@ -356,7 +356,7 @@ def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     o = world.boards.rules("auto").cards.orchestration()
     assert o is not None and (o.role, o.default, o.over) == (
         ORCHESTRATOR_ROLE,
-        Agent(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION),
+        Agent(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION, function="orchestrator"),
         Agent(ORCHESTRATOR_ROLE, instructions="Fais avancer la carte.", model="sonnet"),
     )
     assert o.brief.startswith("## Le board « Auto » (`auto`)")
@@ -400,7 +400,9 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
 def test_the_master_is_of_the_role_the_board_names_completed_by_the_instance_then_the_board(world):
     roles = world.folder.parent / "agents"
     roles.mkdir()
-    (roles / "chef.toml").write_text('model = "haiku"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n')
+    (roles / "chef.toml").write_text(
+        'model = "haiku"\nfunction = "board-master"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n'
+    )
     world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "chef"\n') + '[agents.chef]\ninstructions = "Tu veilles."\n')
     world.boards.tell("b", "Où en est-on ?")
     s = world.sessions.get("master-b").session
@@ -411,11 +413,26 @@ def test_the_master_is_of_the_role_the_board_names_completed_by_the_instance_the
     assert world.boards.get("b").master.id == s.id and world.boards.tell("b", "Et ensuite ?").session == s.id
 
 
+def test_each_conversation_of_the_master_draws_its_agent_from_the_boards_post(world):
+    agents = '[agents.ravel]\nfunction = "board-master"\n[agents.messiaen]\nfunction = "board-master"\n'
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.chance = lambda ids, weights: "messiaen"
+    world.boards.tell("b", "Bonjour.")
+    world.chance = lambda ids, weights: "ravel"
+    world.boards.tell("b", "Et ensuite ?")  # the same conversation: its agent stays
+    world.boards.tell("b", "Un autre sujet.", new=True)
+    assert [(a.name, a.role) for a in world.assignments.list(owner="board:b").assignments] == [
+        ("master-b.2", "ravel"),
+        ("master-b", "messiaen"),
+    ]
+    assert [(a.agent, a.weight, a.share) for a in world.boards.get("b").board.master.agents] == [("ravel", 2, 67), ("messiaen", 1, 33)]
+
+
 def test_a_role_the_board_declares_reads_by_the_agent_bricks_grammar_or_the_board_does_not_check(world):
     with pytest.raises(DomainError) as e:
         world.boards.check(TWO + '[agents.chef]\nmodele = "opus"\n')
     assert e.value.code == "DEFINITION" and e.value.why.startswith("agents.chef.modele : clé inconnue")
-    assert core_agent("chef") is None and core_agent(MASTER_ROLE) == Agent(MASTER_ROLE, instructions=INSTRUCTIONS)
+    assert core_agent("chef") is None and core_agent(MASTER_ROLE) == Agent(MASTER_ROLE, instructions=INSTRUCTIONS, function="board-master")
 
 
 def test_a_board_naming_a_role_declared_nowhere_does_not_check_until_the_instance_declares_it(world):
@@ -425,6 +442,10 @@ def test_a_board_naming_a_role_declared_nowhere_does_not_check_until_the_instanc
     assert e.value.why.startswith("board.master : l'agent 'chef' n'est déclaré ni par le board")
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "chef.toml").write_text('model = "opus"\n')
+    with pytest.raises(DomainError) as e:
+        world.boards.check(text)  # declared, but of no function: it holds no post
+    assert e.value.why.startswith("board.master : l'agent 'chef' n'est pas de la fonction board-master (la sienne : aucune)")
+    (world.folder.parent / "agents" / "chef.toml").write_text('model = "opus"\nfunction = "board-master"\n')
     assert world.boards.check(text).name == "Deux"
 
 

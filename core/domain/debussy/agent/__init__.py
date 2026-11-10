@@ -19,7 +19,10 @@ Its interface is this package, and nothing else may be imported from outside the
     Birth(role="lead", default=Agent("lead", instructions="Tu mènes."), over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
-    wire(ledger, settings, sessions, core=)   the brick on the ledger, starting its sessions through Session, the instance's agents in its `agents/`
+    assignments.functions()           each agent the core or the instance declares, with its function: what a post is checked against
+
+    wire(ledger, settings, sessions, core=, functions=)   the brick on the ledger, starting its sessions through Session, the instance's
+                              agents in its `agents/`, their functions among the words the bricks above give
     SCHEMA_V1, SCHEMA_V2      its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
@@ -39,10 +42,12 @@ from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, core: Sequence[Agent] = ()) -> Assignments:
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, core: Sequence[Agent] = (), functions: Sequence[str] = ()) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `core`: the agents
-    the bricks above declare in their code, which `agents` lists (the brick names none of them: `build.py` hands them down)."""
-    return Assignments(ledger, sessions, agents=settings.instance.folder / AGENTS if settings.instance else None, core=core)
+    the bricks above declare in their code, which `agents` lists; `functions`: the words of the posts they give (ADR 0042, D4). The
+    brick names none of them: `build.py` hands them down."""
+    folder = settings.instance.folder / AGENTS if settings.instance else None
+    return Assignments(ledger, sessions, agents=folder, core=core, functions=functions)
 
 
 __all__ = [

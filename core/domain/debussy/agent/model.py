@@ -89,10 +89,11 @@ class Listed:
         return self.sessions > 0 and self.live == 0
 
 
-def target(name: str, found: Listed | None, role: str, owner: Owner | None) -> Listed | None:
+def target(name: str, found: Listed | None, owner: Owner | None) -> Listed | None:
     """The agent a `tell` speaks to: `found` (by name or key), or None for an agent to be born. Without a birth (`owner` None) the agent
-    must exist, archived or not (a message wakes it). With one, the agent of that name not archived is told if it holds that role for
-    that owner, and refused if it holds another; an archived one frees its name, as a session does."""
+    must exist, archived or not (a message wakes it). With one, the agent of that name not archived is told if it is that owner's, in
+    the role it was born with whatever role the birth names now (a post draws one at each birth: ADR 0032 D3, 0042 D3), and refused if
+    it is another owner's; an archived one frees its name, as a session does."""
     if owner is None:
         if not name:
             raise invalid("NAME", "donnez le nom d'un agent, ou de quoi le faire naître")
@@ -100,8 +101,8 @@ def target(name: str, found: Listed | None, role: str, owner: Owner | None) -> L
             raise not_found("UNKNOWN", f"pas d'agent {name!r}")
         return found
     if found is not None and not found.archived and found.entry.name == name:
-        if (found.entry.role, found.entry.owner) != (role, owner):
-            raise refused("EXISTS", f"l'agent {name!r} existe déjà, pour un autre rôle ou un autre owner")
+        if found.entry.owner != owner:
+            raise refused("EXISTS", f"l'agent {name!r} existe déjà, pour un autre owner")
         return found
     if name and NAME.fullmatch(name) is None:
         raise invalid("NAME", f"nom invalide {name!r} : minuscules, chiffres, . _ - (64 au plus)")
