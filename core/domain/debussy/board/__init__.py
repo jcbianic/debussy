@@ -1,6 +1,6 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
-kinds, an orchestrator), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
+kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `model`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for its **clone**, a git clone of its repository on
@@ -19,12 +19,16 @@ another brick, an extension):
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
     boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
+    boards.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.state_capacity("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
-    rules.activity                               # how the board weighs its cards' activity (`first`, `late`): the board's, no cycle's
+    rules.cards.doing(facts, awaited, asked, Works(orchestrator_status="idle"), at=stamps, entered=t, now=now)    # what a card is doing
+                                                 # now (`Doing`: its activity, since when, late), by the cycle's end states and the board's
+                                                 # `[activity]` (`first`, `late`: the board's, not the cycle's; ADR 0023, 0024 D14)
+    Rules.none()                                 # the rules of a card on no board: no end state, the default weighing
     rules.cards.admit(Facts(state="todo"), "doing")    # a card with these facts may enter `doing`, or the refusal says why
     rules.cards.moves(facts); rules.cards.awaited(facts)    # each other state and why it may not enter it now; the decisions it awaits
     rules.cards.type("idea"); rules.cards.type_of(facts)    # a card type ("" the first; none: refused); a card's (OFF once undeclared)
@@ -35,10 +39,14 @@ another brick, an extension):
     rules.cards.writable(facts, "director"); rules.cards.orchestration("idea")    # the kinds it may write on its own; its orchestrator, briefed
     rules.cards.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`, ADR 0024 D13)
     rules.cards.waiting(facts); rules.cards.weighed    # the lines of its journal that wait for an answer; the kinds read to know it
+    rules.lanes                                  # (`CycleRules`, the same verbs) the cycle of its lanes, judging a lane on its facts, which gain the
+                                                 # states of its cards and of the lanes that land in it (`Facts.cards`, `.lanes`); `rules.lanes.type()`
+                                                 # is refused when the board declares no lane type (ADR 0024, D3)
     boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
+    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
@@ -48,7 +56,7 @@ another brick, an extension):
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
     wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V5                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V6                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -74,17 +82,21 @@ from debussy.board.model import (
     ICONS,
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
+    ActivityWord,
+    Doing,
     Facts,
     Issue,
     IssueGroup,
     Line,
     Pull,
+    Works,
     checked_id,
     checked_state,
+    fold,
 )
 from debussy.board.rules import CycleRules, Rules
 from debussy.board.service import Boards
-from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
+from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
 from debussy.board.views import (
     CAPACITY_MAX,
     ActivityView,
@@ -170,7 +182,9 @@ __all__ = [
     "SCHEMA_V3",
     "SCHEMA_V4",
     "SCHEMA_V5",
+    "SCHEMA_V6",
     "ActivityView",
+    "ActivityWord",
     "Allowed",
     "ArtifactTypeView",
     "BoardDetail",
@@ -188,6 +202,7 @@ __all__ = [
     "CycleRules",
     "DecisionView",
     "Designate",
+    "Doing",
     "Facts",
     "FileView",
     "GroupIssues",
@@ -215,7 +230,9 @@ __all__ = [
     "Synced",
     "Unloaded",
     "WaitingView",
+    "Works",
     "checked_id",
     "checked_state",
+    "fold",
     "wire",
 ]

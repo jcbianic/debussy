@@ -258,3 +258,26 @@ def test_type_asks_the_boards_master_for_a_card_type_and_show_says_when_there_is
     f.write_text("depuis un fichier")
     assert cli("board", "type", "--id", "nu", "--type", "bug", "--brief-file", str(f)).exit_code == 0
     assert cli("board", "type", "--id", "nu", "--type", "Deux mots").exit_code == 2
+
+
+def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(world, cli):
+    world.define(
+        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+    )
+    assert (
+        cli("board", "capacity", "--id", "b", "--state", "doing").output.strip() == "capacity b doing: no limit; placed: none; none in line"
+    )
+    r = cli("board", "capacity", "--id", "b", "--state", "doing", "--value", "1")
+    assert r.exit_code == 0 and r.output.strip() == "capacity b doing: 1 card(s) at it at once; placed: none; none in line"
+    for title in ("un", "deux"):
+        assert cli("card", "create", "--title", title, "--board", "b").exit_code == 0
+        assert cli("card", "state", "--id", str(1 + (title == "deux")), "--to", "doing").exit_code == 0
+    assert cli("board", "capacity", "--id", "b", "--state", "doing").output.strip() == (
+        "capacity b doing: 1 card(s) at it at once; placed: 1; in line: 2"
+    )
+    assert json.loads(cli("board", "capacity", "--id", "b", "--state", "doing", "--json").output) == {
+        "capacity": 1,
+        "placed": [1],
+        "queue": [2],
+    }
+    assert cli("board", "capacity", "--id", "b", "--state", "nowhere", "--value", "1").exit_code == 2

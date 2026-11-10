@@ -33,19 +33,19 @@ another brick, an extension):
     wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V7                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V8                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
-folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables), media.py (its artifacts' files),
-service.py (`Cards`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables),
+service.py (`Cards`; its artifacts' files are kept by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
 from debussy.agent import Agents
 from debussy.board import Boards
-from debussy.card.model import ACTIVITIES, ENTRY_KINDS, commands_on_board
+from debussy.card.model import ENTRY_KINDS, commands_on_board
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
 from debussy.card.views import (
     Answer,
     Answered,
@@ -78,6 +78,7 @@ from debussy.card.views import (
     NewCard,
     PlacedCard,
     Released,
+    StateLineView,
     Timeline,
     TimelineFriction,
     TimelinePhase,
@@ -100,7 +101,6 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, agents: Agents,
 
 
 __all__ = [
-    "ACTIVITIES",
     "ENTRY_KINDS",
     "SCHEMA_V1",
     "SCHEMA_V2",
@@ -109,6 +109,7 @@ __all__ = [
     "SCHEMA_V5",
     "SCHEMA_V6",
     "SCHEMA_V7",
+    "SCHEMA_V8",
     "Answer",
     "Answered",
     "Arm",
@@ -141,6 +142,7 @@ __all__ = [
     "NewCard",
     "PlacedCard",
     "Released",
+    "StateLineView",
     "TimeSplit",
     "Timeline",
     "TimelineFriction",

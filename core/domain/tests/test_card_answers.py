@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from debussy.board import WaitingView
 from debussy.card import Decide, NewCard, Write
 from debussy.card import journal as j
-from debussy.card.model import awaiting_since
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -193,6 +192,18 @@ def test_a_waiting_line_counts_next_to_the_decisions_since_the_earliest_of_them(
     assert ask.cards.get(c).activity.since == later.at
 
 
+def test_a_card_on_its_board_carries_the_waiting_lines_the_director_may_answer_and_no_other(ask):
+    c, advised = new(ask), new(ask, "advice")
+    q = put(ask, c).entry
+    put(ask, advised)  # only a session may answer this one
+    [line] = placed(ask, c).waiting
+    assert (line.id, line.kind, line.label, [k.id for k in line.answerable]) == (q.id, "question", "Question au Directeur", ["answer"])
+    assert placed(ask, advised, "advice").waiting == [] and placed(ask, advised, "advice").activity.word == "running"
+    assert ask.cards.get(advised).waiting  # its detail still says it waits, and for whom
+    put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
+    assert placed(ask, c).waiting == []
+
+
 def test_the_directors_queue_lists_a_card_that_awaits_only_a_waiting_line_and_not_one_a_session_answers(ask):
     c, quiet = new(ask), new(ask, "advice")
     q = put(ask, c).entry
@@ -254,16 +265,9 @@ def test_an_answer_keeps_the_rules_of_a_line_who_writes_it_and_what_it_says(ask)
 # ---- since when, and the edges
 
 
-def test_since_when_a_card_awaits_is_the_earliest_of_its_decisions_and_its_waiting_lines():
-    at = {3: "10:03", 5: "10:05", 8: "10:08"}
-    since = lambda on=(), deposits=None, lines=(): awaiting_since(on, deposits or {}, at, "10:00", lines)  # noqa: E731
-    assert since() == ""  # nothing awaited
-    assert since([["framing"]], {"framing": 5}) == "10:05" and since([[]]) == "10:00"  # a decision on nothing: the card's entry
-    assert since([["framing"]], {"framing": 5}, lines=[8]) == "10:05"
-    assert since([["framing"]], {"framing": 8}, lines=[3]) == "10:03"
-    assert since(lines=[8, 5]) == "10:05"
-    assert since(lines=[99]) == ""  # a line the journal does not hold is left out...
-    assert j.waiting([WaitingView(id=99, kind="question", label="Q")], [], {}) == []  # ...as the card's view leaves it out
+def test_a_waiting_line_the_journal_does_not_hold_is_left_out_of_the_cards_view():
+    # since when a card awaits, and the line the board's rule leaves out as well, is the board's (`test_board_activity.py`)
+    assert j.waiting([WaitingView(id=99, kind="question", label="Q")], [], {}) == []
 
 
 def test_a_board_edited_so_that_it_no_longer_declares_the_answering_kind_still_reads_and_its_answered_lines_reopen(ask):

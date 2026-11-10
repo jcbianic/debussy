@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.board import (
+    ActivityWord,
     CardTypeView,
     DecisionView,
     IssueGroupView,
@@ -20,7 +21,7 @@ from debussy.board import (
     WaitingView,
 )
 from debussy.card import timeline as tl
-from debussy.card.model import Activity, CardEntry, issue_url
+from debussy.card.model import CardEntry, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -394,7 +395,7 @@ class CardActivity(View):
     follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
     types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
 
-    word: Activity
+    word: ActivityWord
     since: str = ""
     late: bool = False
     orchestrator: str = ""
@@ -465,12 +466,15 @@ class CardListing(View):
 
 class PlacedCard(View):
     """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), the
-    decisions it awaits, and what it is doing now (what the Director sees on the board without opening the card)."""
+    decisions it awaits, the lines of its journal that wait for an answer the Director may write (`waiting`: those, and no other, that
+    make it `awaits`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
+    opening the card)."""
 
     card: CardView
     activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
+    waiting: list[WaitingView] = []
     outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
 
 
@@ -529,6 +533,16 @@ class CardsOnBoard(View):
     strays: list[PlacedCard] = []
     total: int = 0
     turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
+    state_lines: dict[str, StateLineView] = {}  # its states' capacities held against the cards at them, for the states with a limit
+
+
+class StateLineView(View):
+    """A board's capacity for one of its states held against the cards at it (what its page shows): the capacity, the cards that have
+    a place (by number) and those in line (by number, the next to be placed first)."""
+
+    capacity: int = 0
+    placed: list[int] = []
+    queue: list[int] = []
 
 
 class TimeSplit(View):

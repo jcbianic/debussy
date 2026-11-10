@@ -2,8 +2,11 @@
 whether a card may enter a state, `moves` asks it of every state, `allow` whether a decision may be taken, `awaited` which a card
 awaits."""
 
+from dataclasses import dataclass, field
+
 import pytest
 
+from debussy.board import fold
 from debussy.board import model as m
 from debussy.board.model import Facts
 from debussy.kernel.errors import DomainError, Kind
@@ -869,3 +872,35 @@ def test_captures_are_a_form_whose_grammar_the_session_is_told_and_comment_is_a_
     text = m.orchestration("b", d, d.cards.types[0])
     assert "`screens` Écrans (des captures)" in text and "plan de preuves" in text and "[[shots]]" in text
     assert "comment" in m.CORE_KINDS
+
+
+# ---- the fold of a journal into what a board reads (ADR 0024, D10)
+
+
+@dataclass(frozen=True)
+class Said:
+    """A line of a journal as another brick than the Card's might keep it: only what the board reads of one."""
+
+    id: int | None
+    kind: str
+    data: dict[str, str] = field(default_factory=dict)
+
+
+def test_a_board_reads_a_journal_as_the_last_deposit_of_each_type_and_the_last_decision_of_each():
+    lines = [
+        Said(1, "created"),
+        Said(2, "artifact", {"type": "diff", "file": "1-a.diff"}),
+        Said(3, "artifact", {"type": "proof"}),
+        Said(4, "artifact", {"type": "diff"}),
+        Said(5, "decision", {"decision": "framing", "option": "revise", "note": "non"}),
+        Said(6, "phase"),  # a kind of its card's type: it says nothing the board folds
+        Said(7, "decision", {"decision": "framing", "option": "go"}),
+        Said(8, "decision", {"decision": "landing", "option": "fix"}),
+    ]
+    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)})
+    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {})  # any iterable, once
+
+
+def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_to_nothing():
+    assert fold([Said(None, "artifact", {"type": "diff"}), Said(None, "decision", {"decision": "framing", "option": "go"})]) == ({}, {})
+    assert fold([]) == ({}, {})
