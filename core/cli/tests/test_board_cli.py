@@ -222,7 +222,7 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
     assert "done             done  if une décision verte « Validation »" in shown
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo (the Director only): ok (green), fix (note)" in shown
-    assert "  orchestrator: each card is given one, role card-orchestrator" in shown
+    assert "  orchestrator: each card is given one, its agent drawn among card-orchestrator (100 %)" in shown
 
 
 def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, cli):

@@ -7,7 +7,8 @@
         rest, archived or not), is queued behind a running run, or is held by a soft gate. Prints `<outcome> <name> <run n>`; held
         is exit 0, the pass delivers it. --file attaches a file (repeat it): the session reads it at its path. The owner defaults to the calling session, or the Director.
     debussy session show [--name N] [--steps N] [--wait S] [--runs] [--json]
-        a session: its owner, requester, role, thread, runs, messages, latest steps; without --name, the declared one (like whoami)
+        a session: its owner, requester, role, thread, runs, how full its context was at its last run's end, messages, latest
+        steps; without --name, the declared one (like whoami)
     debussy session trace [--name N] [--json]
         what its runs did: where it works, the files changed, the skills, the connectors, the tools, how full the context is, and
         each run's tools; without --name, the declared session
@@ -94,7 +95,7 @@ def show(
     runs: Annotated[bool, typer.Option("--runs", help="Also every run, oldest first.")] = False,
     as_json: Json = False,
 ) -> None:
-    """A session: its owner, requester, role, thread, runs, messages, latest steps."""
+    """A session: its owner, requester, role, thread, runs, its context at its last run's end, messages, latest steps."""
     target = name or declared()
     if not target:
         raise invalid("NO_SESSION", "no session: give --name, or declare one (DEBUSSY_SESSION_ID)")
@@ -110,6 +111,8 @@ def show(
             lines.append(f"archived {s.archived_reason}".rstrip())
         last = d.runs[-1] if d.runs else None
         lines.append(f"run {last.n} {last.status}" if last else "run -")
+        if c := s.context:
+            lines.append(f"context {c.used}/{c.window} ({round(c.share * 100)}%) {c.level}")
         if runs:
             lines += [f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g}" for r in d.runs]
         lines += [f"[{m.sender_name}] {m.body[:100]} ({m.state})" for m in d.messages]

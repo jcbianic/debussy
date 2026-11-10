@@ -12,46 +12,70 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
     assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
     assignments.agents()                                   # every agent declared (the core's, the instance's) or played, each completed, with its assignments
-    assignments.agent("lead")         # one agent: its identity, its assignments each with the version it was born of, its versions
+    assignments.agent("lead")         # one agent: its identity, its posts, its assignments each with the version it was born of, its versions
     assignments.face("lead")          # the image its persona names, in the instance's repository
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
 
     Birth(role="lead", default=Agent("lead", instructions="Tu mènes."), over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
-    wire(ledger, settings, sessions, core=)   the brick on the ledger, starting its sessions through Session, the instance's agents in its `agents/`
-    SCHEMA_V1, SCHEMA_V2      its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    assignments.functions()           each agent the core or the instance declares, with its function: what a post is checked against
+
+    wire(ledger, settings, sessions, core=, functions=, posts=)   the brick on the ledger, starting its sessions through Session,
+                              the instance's agents in its `agents/`, their functions among the words the bricks above give, the
+                              posts they hold as the bricks above say them
+    SCHEMA_V1…SCHEMA_V4       its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
-from debussy.agent.views import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
+from debussy.agent.views import (
+    AgentDetail,
+    AgentListing,
+    AgentPost,
+    AssignmentDetail,
+    AssignmentListing,
+    AssignmentTell,
+    AssignmentView,
+    Birth,
+)
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, core: Sequence[Agent] = ()) -> Assignments:
+def wire(
+    ledger: Ledger,
+    settings: Settings,
+    sessions: Sessions,
+    core: Sequence[Agent] = (),
+    functions: Sequence[str] = (),
+    posts: Callable[[str], Sequence[AgentPost]] = lambda id: (),
+) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `core`: the agents
-    the bricks above declare in their code, which `agents` lists (the brick names none of them: `build.py` hands them down)."""
-    return Assignments(ledger, sessions, agents=settings.instance.folder / AGENTS if settings.instance else None, core=core)
+    the bricks above declare in their code, which `agents` lists; `functions`: the words of the posts they give (ADR 0042, D4);
+    `posts`: the posts an agent holds, as they say them. The brick names none of them: `build.py` hands them down."""
+    folder = settings.instance.folder / AGENTS if settings.instance else None
+    return Assignments(ledger, sessions, agents=folder, core=core, functions=functions, posts=posts)
 
 
 __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "SCHEMA_V4",
     "Agent",
     "AgentDetail",
     "AgentListing",
+    "AgentPost",
     "AssignmentDetail",
     "AssignmentListing",
     "AssignmentTell",

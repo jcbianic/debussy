@@ -751,6 +751,14 @@ def test_find_by_several_owners_keeps_the_sessions_of_any_of_them(world):
     assert kind_of(lambda: world.sessions.find(owners=["nobody:"])) == (Kind.INVALID, "OWNER")
 
 
+def test_find_by_more_owners_than_a_query_may_chain_keeps_the_sessions_of_any_of_them(world):
+    tell(world, "a", "x", Start(owner="ticket:1"))
+    tell(world, "b", "x", Start(owner="ticket:1000"))
+    tell(world, "c", "x", Start(owner="ticket:1001"))
+    found = world.sessions.find(owners=[f"ticket:{n}" for n in range(1001)])  # SQLite refuses a chain of more than 1000 ORs
+    assert [s.name for s in found] == ["b", "a"]
+
+
 def test_an_archived_sub_session_is_not_counted(world):
     tell(world, "root", "x", START)
     tell(world, "sub", "x", Start(owner="session:root"))
@@ -816,3 +824,40 @@ def test_the_pass_serves_what_waits_in_the_order_a_brick_above_ranks_it_the_olde
     small.agent.finish(small.sessions.get("urgent").runs[-1].id)
     small.sessions.sweep(rank)
     assert small.sessions.get("old").session.status == "starting"  # equal ranks: the older of the two
+
+
+# ---- the context: how full it is, kept at the end of each run for a cheap read
+
+
+def test_a_run_s_end_keeps_how_full_the_context_is_and_the_session_shows_it(world):
+    t1 = tell(world, "alpha", "un", START)
+    world.agent.init(t1.run, model="claude-opus-x")
+    world.agent.usage(t1.run, used=50_000, window=200_000)
+    world.sessions.sweep()
+    assert world.sessions.get("alpha").session.context is None  # a run going: kept at its end
+    settle(world, t1)
+    c = world.sessions.get("alpha").session.context
+    assert c is not None and (c.used, c.window, c.model, c.share, c.level) == (50_000, 200_000, "claude-opus-x", 0.25, "ok")
+    assert world.store.session("alpha").context_used == 50_000  # in the ledger: read with no stream
+
+    t2 = tell(world, "alpha", "deux")
+    world.agent.usage(t2.run, used=150_000)  # lost before its `result`: no window, the same model's holds
+    world.agent.vanish(t2.run)
+    world.sessions.sweep()
+    c = world.sessions.find(owner="director")[0].context
+    assert c is not None and (c.used, c.window, c.share, c.level) == (150_000, 200_000, 0.75, "warn")
+
+    t3 = tell(world, "alpha", "trois")
+    settle(world, t3)  # a run that reported no usage changes nothing
+    c = world.sessions.get("alpha").session.context
+    assert c is not None and c.used == 150_000
+
+
+def test_a_session_whose_model_said_no_window_is_shown_against_the_default_one(world):
+    t = tell(world, "alpha", "un", START)
+    world.agent.usage(t.run, used=20_000)
+    settle(world, t)
+    s = world.store.session("alpha")
+    assert (s.context_used, s.context_window) == (20_000, 0)  # kept as said
+    c = world.sessions.get("alpha").session.context
+    assert c is not None and c.window == 200_000 and c.share == 0.1

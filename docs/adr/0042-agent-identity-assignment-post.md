@@ -1,6 +1,7 @@
 # ADR 0042 — L'agent est une identité ; il tient des postes, qui lui donnent des affectations
 
-**Statut** : accepté (2026-11-10). Tranché avec le Directeur, question par question, dans l'exploration
+**Statut** : accepté (2026-11-10) ; amendé le 2026-11-10 (D2 : ce qui fait une version ; ce qui n'est pas décidé : la priorité
+par fonction, le seuil lu au lancement d'un run ; ce qui suit, 8 : la piste d'un agent RH), avec le Directeur. Tranché avec le Directeur, question par question, dans l'exploration
 `docs/research/agents-identites-et-organisation.md` (ses mots : « une identité, ce serait un nom et un visage […], un set de
 permissions, des instructions, et puis un type d'affectation » ; « ce qu'on a défini préalablement comme agent serait une affectation
 de l'agent » ; « la notion de poste […] si un agent est sur un poste seul, il prend toutes ses affectations ; s'il partage le poste,
@@ -36,6 +37,15 @@ l'agent vaut pour elle (son owner fixé à sa naissance, sa session courante, so
 aucune mémoire d'un owner à l'autre). Toute session est celle d'une affectation. Une affectation dont l'owner est une affectation est une
 **délégation** (le sous-agent de l'ADR 0028) : les sujets que le Directeur ouvre sous l'Instance Master, la relecture qu'un
 orchestrateur demande. Chaque affectation garde l'agent tel qu'il était à sa naissance (ADR 0032 D5) : son empreinte est sa **version**.
+
+*Amendé le 2026-11-10.* Ce qui fait une nouvelle **version** d'un agent, ce sont ses **instructions** et ses **permissions** (ses
+skills, les outils qu'il a, ceux qu'il n'a jamais) : son persona (son nom, sa personnalité, son visage), son modèle, son effort et la
+façon d'écrire son fichier n'en font pas. Un board qui complète ses instructions ou ses permissions en fait une. Le modèle et l'effort
+restent ceux de chaque affectation, qu'elle montre à côté de sa version : un agent essayé sur un autre modèle reste la même version, et
+la comparaison (D9) les distingue au besoin. L'affectation garde à sa naissance l'agent résolu entier (son identité, en JSON), d'où se
+lit sa version et que la tranche 8 relira ; une affectation née avant le lit au mieux de ses mots pour Claude Code (ses permissions
+exactes, ses instructions telles qu'ajoutées à son prompt système, précédées de son persona s'il en avait un : une marche, sa version à
+part de celles nées après d'un agent à persona).
 
 **D3. Un poste : une fonction tenue pour un périmètre par un ou plusieurs agents, chacun avec un poids.** Chaque affectation qu'il donne
 tire son agent parmi eux **au hasard pondéré** (à poids égaux, le hasard simple) ; un agent seul les prend toutes. Un board met des
@@ -124,8 +134,11 @@ a dessinées sur des données fictives, dans l'histoire de la branche de cet ADR
 
 ## Ce qui n'est pas décidé
 
-- **La priorité** (ADR 0038) se dit par rôle : par agent, par fonction ou par poste ?
-- Le seuil par défaut, et ce qu'on fait d'un master qui atteint le seuil au milieu d'un run.
+- Le seuil par défaut.
+
+*Tranché le 2026-11-10* : **la priorité** (ADR 0038), qui se disait par rôle, se dit surtout par **fonction** ; **le seuil** (D5, D6)
+se lit au lancement d'un nouveau run, jamais pendant un run : un master qui l'atteint au milieu d'un run le finit, et la relève se fait
+avant le suivant.
 - Ce que la hiérarchie des agents ferait d'autre que borner la délégation.
 - Éditer un agent depuis la console (écrire son fichier, comme les raccourcis de l'ADR 0031).
 
@@ -142,4 +155,5 @@ Chacune une pull request, dans l'ordre :
 5. **L'organisation** : le département, `reports_to`, la page Organisation et ses vues.
 6. **La comparaison** des agents d'un poste.
 7. **La délégation par la ligne des agents** (ADR 0028, « Ce qui suit », 2).
-8. **Apprendre de ses affectations.**
+8. **Apprendre de ses affectations.** Une piste du Directeur (2026-11-10) : un agent de type RH relit les affectations d'un agent et
+   propose une amélioration, une nouvelle version de l'agent, que le Directeur valide.

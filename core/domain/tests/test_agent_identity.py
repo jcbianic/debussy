@@ -113,3 +113,25 @@ def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_
     assert args[5] == "Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes."
     assert Agent("lead").args() == []
     assert Agent("lead", instructions="Tu mènes.").args() == ["--append-system-prompt", "Tu mènes."]
+
+
+# ---- its function: the post it may hold (ADR 0042, D4)
+
+FUNCTIONS = ("chief", "runner")  # made-up words: the bricks above give theirs
+
+
+def test_an_agent_declares_one_function_among_those_it_is_given_and_a_declaration_above_replaces_it():
+    assert parse_agent("lead", {"function": "chief"}, "x", FUNCTIONS).function == "chief"
+    assert parse_agent("lead", {}, "x", FUNCTIONS).function is None  # none: it holds no post
+    assert Agent("lead", function="chief").over(Agent("lead", function="runner")).function == "runner"
+    assert Agent("lead", function="chief").over(Agent("lead")).function == "chief"
+    assert "--agents" not in Agent("lead", function="chief").args()  # Debussy's word, not Claude Code's
+
+
+def test_a_function_that_is_not_one_of_those_given_is_refused_saying_which_are():
+    with pytest.raises(DomainError) as e:
+        parse_agent("lead", {"function": "boss"}, "agents/lead.toml", FUNCTIONS)
+    assert e.value.why == "agents/lead.toml.function : une fonction parmi chief, runner, pas 'boss'"
+    with pytest.raises(DomainError) as e:
+        parse_agent("lead", {"function": ["chief"]}, "agents/lead.toml", FUNCTIONS)
+    assert e.value.why.startswith("agents/lead.toml.function : une fonction parmi")

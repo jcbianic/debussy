@@ -136,7 +136,8 @@ def _described(id: str, d: Definition) -> list[str]:
         line += {"success": " (une carte y a fini, réussie)", "failure": " (une carte y a fini, échouée)"}.get(s.end, "")
         line += " (ses cartes s'affichent repliées)" if s.fold else ""
         if s.master:
-            line += f" (son stage master, de rôle {s.master}, est prévenu de chaque carte qui y entre"
+            held = ", ".join(a for a, _ in s.master.agents)
+            line += f" (son stage master, {held}, est prévenu de chaque carte qui y entre"
             line += f", une fois qu'elle y est restée {s.master_after} min)" if s.master_after else ")"
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"

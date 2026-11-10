@@ -13,23 +13,26 @@ field, a field written replacing the one below whole. Every key is known; anothe
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
     reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
+    function = "<word>"                      # optional: the post it may hold, one of the words the bricks above give (ADR 0042, D4)
 
     [persona]                                # optional: who the agent presents itself as
     name = "Ravel"
     face = "imagery/ravel.png"               # an image of the instance's repository, by a relative path
     personality = "…"
 
-    parse(id, table, where, line=)   the agent a table declares; INVALID with where it is wrong (`line` False: a brick above's,
-                               which writes neither its department nor its chief: an agent has one line, wherever it works)
+    parse(id, table, where, functions, line=)   the agent a table declares, its function one of `functions`; INVALID with where it
+                               is wrong (`line` False: a brick above's, which writes neither its department nor its chief: an agent has
+                               one line, wherever it works)
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.over(other)          this agent completed by `other`
-    agent.args()               its launch arguments for Claude Code"""
+    agent.args()               its launch arguments for Claude Code
+    agent.kept()               the agent whole, as an assignment keeps the one it was born of"""
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
-from dataclasses import dataclass, fields, replace
+from collections.abc import Callable, Collection
+from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
 from debussy.agent.model import KIND, checked_role
@@ -64,6 +67,7 @@ class Agent:
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
     effort: str | None = None
+    function: str | None = None  # the post it may hold (ADR 0042, D4): a word of the bricks above, never Claude Code's
     department: str | None = None
     reports_to: str | None = None  # the id of the agent it reports to
     persona: Persona = Persona()
@@ -81,6 +85,11 @@ class Agent:
         p = self.persona
         lines = [*([f"Tu t'appelles {p.name}."] if p.name else []), *([p.personality.strip()] if p.personality else [])]
         return "\n\n".join(x for x in ("\n".join(lines), (self.instructions or "").strip()) if x)
+
+    def kept(self) -> str:
+        """The agent whole, as JSON: what an assignment keeps of the agent it was born of, to read its version again (`model.fingerprint`)
+        and what it was."""
+        return json.dumps(asdict(self), ensure_ascii=False)
 
     def args(self) -> list[str]:
         """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
@@ -110,9 +119,10 @@ def an_image(face: str) -> bool:
     return face.lower().endswith(FACES)
 
 
-def parse(id: str, table: Any, where: str, *, line: bool = True) -> Agent:
-    """The agent `table` declares under the id `id`; INVALID (`BAD_AGENT`) saying `where` it is wrong. `line` False: the declaration
-    of a brick above, which may not write the agent's department nor its chief (ADR 0042, D7: one line per agent, whatever its posts)."""
+def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, line: bool = True) -> Agent:
+    """The agent `table` declares under the id `id`, its function one of `functions` (the bricks above give their words: this brick
+    knows none); INVALID (`BAD_AGENT`) saying `where` it is wrong. `line` False: the declaration of a brick above, which may not write
+    the agent's department nor its chief (ADR 0042, D7: one line per agent, whatever its posts)."""
 
     def bad(at: str, why: str) -> DomainError:
         return invalid("BAD_AGENT", f"{where}{at} : {why}")
@@ -123,7 +133,7 @@ def parse(id: str, table: Any, where: str, *, line: bool = True) -> Agent:
         raise bad("", f"l'id d'un agent est un mot en minuscules (lead), pas {id!r}") from None
     if not isinstance(table, dict):
         raise bad("", "une table est attendue")
-    known = {"instructions", "model", "effort", "persona", *LISTS, *LINE}
+    known = {"instructions", "model", "effort", "function", "persona", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
     if not line and (written := [k for k in LINE if k in table]):
@@ -146,6 +156,9 @@ def parse(id: str, table: Any, where: str, *, line: bool = True) -> Agent:
     effort = table.get("effort")
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
+    function = table.get("function")
+    if function is not None and function not in functions:
+        raise bad(".function", f"une fonction parmi {', '.join(functions)}, pas {function!r}")
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
@@ -163,6 +176,7 @@ def parse(id: str, table: Any, where: str, *, line: bool = True) -> Agent:
         disallowed_tools=strings("disallowed_tools", table["disallowed_tools"]) if "disallowed_tools" in table else None,
         model=text("model", table["model"], line=True) if "model" in table else None,
         effort=effort,
+        function=function,
         department=department,
         reports_to=chief,
         persona=_persona(table.get("persona", {}), bad),

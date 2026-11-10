@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// An agent's versions, newest first (ADR 0042, D2): what it was in Claude Code's words when an assignment was born, its fingerprint, when
+// An agent's versions, newest first (ADR 0042, D2): its instructions and its permissions when an assignment was born, its fingerprint, when
 // the first of its assignments was born, how many were and what they cost, always shown together (D9); the one the core and the instance
 // declare now says so.
 import type { AgentVersion } from "../../utils/assignments";

@@ -165,6 +165,7 @@ Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas
 """
 
 [agents.archivist]
+function = "stage-master"
 instructions = """
 Tu es l'archiviste de ce board. On te dit une carte restée sept jours à un état de fin. Pour chacune : relis-la
 (`debussy card show --id N`), écris son post-mortem en une page au plus (ce qui était demandé, ce qui a été fait, ce qui a surpris,
