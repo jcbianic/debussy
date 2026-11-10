@@ -40,7 +40,7 @@ id = "framing"
 [[states]]
 id = "build"
 from = ["framing", "review"]
-when = { decision = "framing" }
+when = [{ decision = "framing" }, { demanded = true }]
 
 [[states]]
 id = "review"
@@ -144,6 +144,16 @@ def test_a_demand_is_refused_when_the_board_cannot_serve_it(world_, ask, expecte
     c = new(world_)
     assert code(lambda: world_.cards.demand(c, ask)) == expected
     assert kinds(world_, c) == ["created", "state"]
+
+
+def test_a_demand_for_a_step_that_never_applies_it_is_refused(world_):
+    c = new(world_)
+    assert code(lambda: world_.cards.demand(c, Ask(to="delivered", required=["demo"]))) == (Kind.INVALID, "DEMAND")
+
+
+def test_the_right_is_checked_before_the_board(world_):
+    loose = new(world_, board="")
+    assert code(lambda: world_.cards.demand(loose, Ask(required=["demo"]), ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
 
 
 def test_a_card_on_no_board_or_archived_is_not_asked_anything(world_):

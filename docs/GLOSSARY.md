@@ -507,8 +507,9 @@ What the Director asks for a step of a card, one step at a time: at its creation
 card type declares) he wants for a step ahead, each **required** or **optional**. It is a line of the card's journal (kind `demand`),
 never rewritten; the last demand for a step replaces the one before, and demands for different steps stand together. A board that
 names `{ demanded = true }` in a state keeps the card out of it until each required artifact is deposited after the demand; an
-optional one is shown, never in the way. It adds to the board's own conditions (a note the board always asks for stays asked), never
-lifts them. French: *demande*.
+optional one is shown, never in the way. A demand aims only at a state that names that condition. It adds to the board's own
+conditions (a note the board always asks for stays asked, and a type the board already asks for must also be deposited after the
+demand), never lifts them. French: *demande*.
 _Avoid_: Request (a message, a `Tell`), requirement, order
 
 **Move**:

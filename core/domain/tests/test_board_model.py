@@ -922,7 +922,7 @@ def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_t
 ASKED = minimal(
     TYPE
     + '[[types.artifacts]]\nid = "framing"\n[[types.artifacts]]\nid = "shots"\nlabel = "Captures"\n[[types.artifacts]]\nid = "proto"\n',
-    states='[[states]]\nid = "framing"\n[[states]]\nid = "review"\n'
+    states='[[states]]\nid = "framing"\n[[states]]\nid = "review"\nwhen = { demanded = true }\n'
     '[[states]]\nid = "validation"\nwhen = [{ artifact = "framing" }, { demanded = true }]\n'
     '[[states]]\nid = "done"\n',
 )
@@ -1004,6 +1004,7 @@ def test_a_demand_aims_at_the_next_state_of_the_path_unless_one_ahead_is_named()
         ("framing", "", ["shots"], ["shots"], "« shots » est demandé obligatoire et facultatif"),
         ("framing", "", ["plan"], [], "n'a pas de type d'artefact 'plan' : framing, shots, proto"),
         ("framing", "mars", ["shots"], [], "n'a pas d'état 'mars'"),
+        ("review", "done", ["shots"], [], "l'état « done » n'applique pas les demandes"),
         ("review", "framing", ["shots"], [], "une demande vise une étape à venir : validation, done"),
         ("review", "review", ["shots"], [], "une demande vise une étape à venir"),
         ("done", "", ["shots"], [], "une demande vise une étape à venir : aucune"),

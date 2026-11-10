@@ -180,8 +180,9 @@ def _question_of(x: dict[str, Any]) -> Question:
 
 def facts(state: str, lines: Iterable[Entry], type: str = "") -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
-    of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it answers), by the journal's order.
-    The board folds the deposits and the decisions (`board.fold`); the card says which line answers which."""
+    of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it
+    answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
+    line answers which."""
     found = list(lines)
     deposits, decisions, demands = fold(found)
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)

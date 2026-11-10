@@ -122,7 +122,7 @@ options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label =
 id = "review"
 [[states]]
 id = "delivered"
-when = { decision = "validation" }
+when = [{ decision = "validation" }, { demanded = true }]
 [agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]
@@ -457,6 +457,7 @@ def test_a_demand_is_asked_at_creation_alone_or_with_a_decision(world, tmp_path,
     r = cli("card", "create", "--title", "T", "--board", "auto", "--ask", "demo", "--ask", "pr:optional")
     assert r.exit_code == 0 and r.output.strip() == "created 1 « T »"  # aimed at the next step: delivered
     assert "demand delivered: La démo required, missing" in cli("card", "show", "--id", "1").output
+    assert "demand   pour « delivered » : « La démo » (obligatoire), « La PR » (facultatif)" in cli("card", "show", "--id", "1").output
     assert "demand delivered: La PR optional, missing" in cli("card", "show", "--id", "1").output
     r = cli("card", "demand", "--id", "1", "--ask", "pr", "--for", "delivered")
     assert r.exit_code == 0 and r.output.startswith("demanded ") and "pour « delivered » : « La PR » (obligatoire)" in r.output

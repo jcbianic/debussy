@@ -394,10 +394,10 @@ class Cards:
     def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:
         """A demand written to the card's journal, in the caller's transaction: the Director's only, on a card of a board, judged by the
         board's rules on the card's facts (the step, the types)."""
-        if not c.board:
-            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de demande (son board en déclare les types d'artefact)")
         if caller.kind != "director":
             raise refused("DIRECTOR_ONLY", "une demande d'artefacts se pose par le Directeur seul")
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de demande (son board en déclare les types d'artefact)")
         cycle = self._boards.rules(c.board).cards
         facts = self._facts(c, self._store.journal(c.id))
         step = cycle.demand(facts, req.to.strip(), req.required, req.optional)

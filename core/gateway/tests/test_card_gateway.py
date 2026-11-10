@@ -27,7 +27,7 @@ options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label =
 id = "review"
 [[states]]
 id = "delivered"
-when = { decision = "validation" }
+when = [{ decision = "validation" }, { demanded = true }]
 [agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]

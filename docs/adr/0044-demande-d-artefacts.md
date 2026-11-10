@@ -29,11 +29,13 @@ Seule (`card demand`, `POST /cards/{id}/demand`), elle sert aussi à demander ap
 **D4. Le board gagne une forme de condition : `{ demanded = true }`.** Elle tient quand chaque type **obligatoire** demandé
 **pour l'état qu'on entre** a un dépôt **postérieur à la demande** (un vieux dépôt ne répond pas à une nouvelle demande), et quand
 rien n'a été demandé pour cet état. Le **facultatif ne bloque jamais**. La condition vaut pour l'état qu'on entre : `holds` reçoit
-l'état visé. Forme de carte seulement (refusée dans un état de lane).
+l'état visé. Forme de carte seulement (refusée dans un état de lane). Une demande ne vise qu'un état qui porte cette condition : sinon elle ne
+serait jamais appliquée, et elle est refusée (`invalid`).
 
 **D5. Elle s'ajoute, elle ne remplace pas.** Toutes les conditions d'un état tiennent. La règle statique du board (« le cadrage est
 toujours là » : `{ artifact = "framing" }`) reste ; la demande ne peut qu'ajouter des exigences, jamais en lever. Une demande d'un
-type que le board exige déjà est sans effet de plus : la vue le dit (`always`).
+type que le board exige déjà ajoute pourtant une exigence : il faut aussi un dépôt **postérieur à la demande** (un vieux dépôt ne
+suffit plus) ; la vue le dit (`always`).
 
 **D6. La brique Board lit, ne nomme pas la carte.** Le genre `demand` rejoint les genres que le core écrit (`CORE_KINDS`,
 `EntryKind`) ; `fold` plie le journal en une troisième valeur, les demandes par état (`Facts.demands`), comme il plie les dépôts et
