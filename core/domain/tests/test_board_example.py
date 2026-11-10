@@ -71,3 +71,15 @@ def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by
     assert world.cards.get(c).activity.word == "awaits"
     world.cards.write(c, Write(kind="answer", text="Une seule.", to=asked.id), DIRECTOR)
     assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word == "running"
+
+
+def test_the_orchestrator_of_the_example_board_asks_the_director_by_a_question_in_the_journal(world):
+    """A card of the `self` board that asks waits for the Director (`debussy card awaiting`) until he answers: a `progress` alone says nothing."""
+    world.define("self", EXAMPLE.read_text())
+    c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
+    world.cards.progress(c, "J'attends le feu vert.", ORCHESTRATOR)
+    assert world.cards.get(c).activity.word != "awaits"
+    asked = world.cards.write(c, Write(kind="question", text="Conflit de fond : lequel garder ?"), ORCHESTRATOR).entry
+    assert world.cards.get(c).activity.word == "awaits"
+    world.cards.write(c, Write(kind="answer", text="Celui de #341.", to=asked.id), DIRECTOR)
+    assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word != "awaits"
