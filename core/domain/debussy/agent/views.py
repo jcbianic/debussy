@@ -214,12 +214,14 @@ class AgentView(View):
 
 
 class PostHolder(View):
-    """An agent at a post: its id, its name (its persona's, else its id), its weight there and its share of the post's assignments (%)."""
+    """An agent at a post: its id, its name (its persona's, else its id), its weight there, its share of the post's assignments (%),
+    and whether it is on duty there (a relief of it not archived)."""
 
     id: str
     name: str
     weight: int
     share: int
+    on_duty: bool = False
 
 
 class PostBox(View):
@@ -239,7 +241,7 @@ class PostBox(View):
             box = found.setdefault(
                 (p.scope, p.post), cls(scope=p.scope, scope_name=p.scope_name, post=p.post, function=p.function, agents=[])
             )
-            box.agents.append(PostHolder(id=p.agent, name=names.get(p.agent, p.agent), weight=p.weight, share=p.share))
+            box.agents.append(PostHolder(id=p.agent, name=names.get(p.agent, p.agent), weight=p.weight, share=p.share, on_duty=p.on_duty))
         return list(found.values())
 
 
@@ -300,7 +302,7 @@ class AgentVersion(View):
 class AgentPost(View):
     """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
     `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
-    assignments (%)."""
+    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5)."""
 
     agent: str
     scope: str
@@ -309,6 +311,7 @@ class AgentPost(View):
     function: str
     weight: int
     share: int
+    on_duty: bool = False
 
 
 class AgentDetail(View):

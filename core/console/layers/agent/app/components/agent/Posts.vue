@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The posts (ADR 0042, D10, « Postes »): a box per post, where it is and its function, its agents' faces each with its weight and its
-// share of the post's assignments, in the order the bricks above give them. Who is on duty waits for the reliefs (ADR 0042, D5).
+// share of the post's assignments, and who is on duty there (a relief of it not archived, ADR 0042 D5), in the order the bricks above
+// give them.
 import type { AgentView } from "../../utils/assignments";
 import type { AgentPostBox } from "../../utils/organisation";
 
@@ -17,6 +18,7 @@ const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
         <li v-for="h in p.agents" :key="h.id" data-test="org-post-agent">
           <AgentBadge v-if="byId.get(h.id)" :agent="byId.get(h.id)!" />
           <NuxtLink v-else :to="agentPath(h.id)" class="agent-link">{{ h.name }}</NuxtLink>
+          <span v-if="h.on_duty" class="org-post-duty" data-test="org-post-duty">de garde</span>
           <span class="num">poids {{ h.weight }} · {{ h.share }} %</span>
         </li>
       </ul>

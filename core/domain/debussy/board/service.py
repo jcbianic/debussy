@@ -425,14 +425,16 @@ class Boards:
         post's assignments. What the Agent brick shows of the organisation, and of each agent."""
         with self._lock:
             found = self._store.listed()
+        owned = self._agents.owned_by([f"board:{b.id}" for b in found]) if found else {}
         held = []
         for b in found:
             try:
                 x = _read(b)
             except DomainError:
                 continue
+            live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
             for label, post in x.posts():
-                shares = post.shares()
+                shares, duty = post.shares(), _on_duty(b.id, x, label, live)
                 held += [
                     AgentPost(
                         agent=id,
@@ -442,6 +444,7 @@ class Boards:
                         function=post.function,
                         weight=weight,
                         share=shares[id],
+                        on_duty=id in duty,
                     )
                     for id, weight in post.agents
                 ]
@@ -778,3 +781,12 @@ def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[As
 def _live(talks: list[AssignmentView]) -> AssignmentView | None:
     """The conversation a message reaches by default: the newest not archived."""
     return next((a for a in talks if not a.archived), None)
+
+
+def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:
+    """The agents on duty at the post `label` of `board`: those of its reliefs not archived (`live`), known by the names the board gives
+    them (`_birth_of` reads them the same way): a conversation of its master, a state's stage master. Another post has no relief."""
+    if label == "Board Master":
+        return {a.role for a in live if a.name == f"master-{board}" or a.name.startswith(f"master-{board}.")}
+    stage = next((s.id for s in x.cards.states if s.master and label == definition.stage_post(s.label)), None)
+    return {a.role for a in live if stage is not None and a.name == f"stage-{board}-{stage}"}
