@@ -169,3 +169,13 @@ def test_tell_starts_the_orchestrator_and_open_takes_a_first_message(world, cli,
     assert cli("lane", "tell", "x", "--id", "nulle").exit_code == 1  # no such lane
     cli("lane", "open", "--board", "flux", "--id", "tableau", "--title", "T", "--type", "feature")
     assert cli("lane", "tell", "x", "--id", "tableau").exit_code == 1  # its type declares no orchestrator
+
+
+def test_progress_is_said_and_shown(world, cli):
+    world.add_lane_board("flux")
+    cli("lane", "open", "--board", "flux", "--id", "1.8.0", "--title", "T")
+    assert cli("lane", "progress", "Le", "scope", "est", "posé", "--id", "1.8.0").output.strip() == "progress 1.8.0: Le scope est posé"
+    shown = cli("lane", "show", "--id", "1.8.0").output
+    assert "progress Le scope est posé" in shown and "doing manual" in shown
+    assert cli("lane", "progress", "--id", "1.8.0").exit_code == 2  # nothing to say
+    assert cli("lane", "progress", "x", "--id", "nulle").exit_code == 1
