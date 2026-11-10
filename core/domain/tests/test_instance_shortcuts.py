@@ -170,7 +170,7 @@ def test_a_session_of_the_instance_on_its_shortcuts_is_told_their_grammar_the_co
     told = keeper(world, demo, tmp_path).start_shortcuts("Mets g p pour le board produit", commands)
     s = world.sessions.get(told.session).session
     assert (s.role, s.title) == (ROLE, "Mets g p pour le board produit") and s.owner.startswith(
-        "agent:"
+        "assignment:"
     )  # a subject of the instance's master
     [launch, _] = world.agent.launches[0]
     brief, subject, text = launch.prompt.split("\n\n---\n\n")

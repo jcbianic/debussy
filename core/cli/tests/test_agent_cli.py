@@ -1,11 +1,12 @@
-"""`debussy agent …` through typer, on the in-memory bricks: each verb calls `Agents` and prints its view. The owners are made up
+"""`debussy assignment …` through typer, on the in-memory bricks: each verb calls `Assignments` and prints its view. The owners are made up
 (`ticket:7`): Agent names no brick above it."""
 
 import json
+from dataclasses import replace
 
 from typer.testing import CliRunner
 
-from debussy.agent import AgentTell, Birth, Role
+from debussy.agent import Assignments, AssignmentTell, Birth, Role
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
@@ -14,13 +15,13 @@ run = CliRunner()
 
 def agent(world, monkeypatch, *args):
     monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
-    return run.invoke(debussy.app, ["agent", *args])
+    return run.invoke(debussy.app, ["assignment", *args])
 
 
 def born(world):
     lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", default=Role("lead", model="opus"))
-    world.agents.tell(AgentTell(name="lead-7", text="x", birth=lead))
-    world.agents.birth("keeper", Birth(role="keeper", owner="ticket:8"))
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=lead))
+    world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:8"))
 
 
 def test_list_prints_each_agent_its_role_its_owner_and_its_current_session(world, monkeypatch):
@@ -28,26 +29,39 @@ def test_list_prints_each_agent_its_role_its_owner_and_its_current_session(world
     r = agent(world, monkeypatch, "list")
     assert r.exit_code == 0
     lines = r.output.splitlines()
-    assert lines[0].split() == ["agent:2", "keeper", "keeper", "for", "ticket:8", "no", "session", "$0.00"]
-    assert lines[1].split() == ["agent:1", "lead-7", "lead", "for", "ticket:7", "lead-7", "starting", "$0.00"]
-    assert lines[-1] == "-- 2 of 2 agent(s)"
-    assert agent(world, monkeypatch, "list", "--owner", "ticket:7").output.splitlines()[-1] == "-- 1 of 1 agent(s)"
+    assert lines[0].split() == ["assignment:2", "keeper", "keeper", "for", "ticket:8", "no", "session", "$0.00"]
+    assert lines[1].split() == ["assignment:1", "lead-7", "lead", "for", "ticket:7", "lead-7", "starting", "$0.00"]
+    assert lines[-1] == "-- 2 of 2 assignment(s)"
+    assert agent(world, monkeypatch, "list", "--owner", "ticket:7").output.splitlines()[-1] == "-- 1 of 1 assignment(s)"
     assert json.loads(agent(world, monkeypatch, "list", "--role", "keeper", "-a", "--json").output)["total"] == 1
 
 
 def test_show_prints_an_agent_and_its_sessions(world, monkeypatch):
     born(world)
     out = agent(world, monkeypatch, "show", "--name", "lead-7").output.splitlines()
-    assert out[0] == "agent:1  lead-7  « Mène le ticket 7 »"
+    assert out[0] == "assignment:1  lead-7  « Mène le ticket 7 »"
     assert out[1].startswith("role lead  for ticket:7  asked by director  born 2026-11-08T10:")
     assert out[2:] == ["model opus  effort -  in -  cost $0.00", "current session lead-7 starting", "session lead-7 starting  $0.00"]
-    assert agent(world, monkeypatch, "show", "--name", "agent:2").output.splitlines()[-1].startswith("no session yet")
+    assert agent(world, monkeypatch, "show", "--name", "assignment:2").output.splitlines()[-1].startswith("no session yet")
     world.sessions.archive("lead-7")
     assert agent(world, monkeypatch, "show", "--name", "lead-7").output.splitlines()[0].endswith("archived")
-    assert agent(world, monkeypatch, "list").output.splitlines()[-1] == "-- 1 of 1 agent(s)"
+    assert agent(world, monkeypatch, "list").output.splitlines()[-1] == "-- 1 of 1 assignment(s)"
     assert "archived" in agent(world, monkeypatch, "list", "-a").output
 
 
 def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
     assert agent(world, monkeypatch, "show").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "personne").exit_code == 1
+
+
+def test_roles_prints_each_declared_role_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
+    assert agent(world, monkeypatch, "roles").output.strip() == "no role declared"
+    assignments = Assignments(world.ledger, world.sessions, roles=world.folder.parent / "roles", core=(Role("lead", model="opus"),))
+    (world.folder.parent / "roles").mkdir(exist_ok=True)
+    (world.folder.parent / "roles" / "scribe.toml").write_text('modele = "x"\n')
+    (world.folder.parent / "roles" / "lead.toml").write_text('[persona]\nname = "Ravel"\n')
+    world.debussy = replace(world.debussy, assignments=assignments)
+    lines = agent(world, monkeypatch, "roles").output.splitlines()
+    assert lines[0].split() == ["lead", "core+instance", "model", "opus", "effort", "-", "0", "assignment(s)", "$0.00", "as", "Ravel"]
+    assert lines[1].split()[:2] == ["scribe", "-"] and lines[2].startswith("  ! ") and "clé inconnue" in lines[2]
+    assert json.loads(agent(world, monkeypatch, "roles", "--json").output)["roles"][0]["id"] == "lead"

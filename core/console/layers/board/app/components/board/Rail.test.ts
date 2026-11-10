@@ -28,7 +28,7 @@ test("its master and the other sessions it owns lead to their pages by their ids
 
 test("without a master, the first message makes it born, an agent of the board", async () => {
   const { find } = await mount(Rail, { detail: detail(null, []), busy: false, failure: "", message: "" });
-  assert.match(find(".board-none")!.textContent!, /premier message le fait naître, un agent du board/);
+  assert.match(find(".board-none")!.textContent!, /premier message le fait naître, une affectation du board/);
   assert.equal(find("[data-test=board-sessions]"), null);
 });
 

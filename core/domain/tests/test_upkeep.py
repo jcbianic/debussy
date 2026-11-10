@@ -22,7 +22,7 @@ def kept(world, tmp_path):
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text(TOML)
-    return Upkeep(world.sessions, world.agents, read(folder), tmp_path / "state", clock=lambda: "2026-11-08T12:00:00Z")
+    return Upkeep(world.sessions, world.assignments, read(folder), tmp_path / "state", clock=lambda: "2026-11-08T12:00:00Z")
 
 
 def prompts(world):
@@ -51,8 +51,8 @@ def test_a_subject_is_a_sub_agent_of_the_instance_s_master_its_session_in_its_fo
     told = kept.start("  Le Product a changé de nom.\nVérifie-le.  ")
     assert (told.outcome, told.name) == ("started", "instance-1")
     [s] = kept.state().sessions
-    subject = world.agents.get(s.owner).agent
-    master = world.agents.get(subject.owner).agent
+    subject = world.assignments.get(s.owner).assignment
+    master = world.assignments.get(subject.owner).assignment
     assert (s.role, s.cwd, s.title) == (ROLE, str(tmp_path / "demo"), "Le Product a changé de nom.")
     assert (subject.name, subject.role, subject.owner_name) == ("instance-1", ROLE, MASTER)
     assert (master.name, master.role, master.owner, master.current, master.title) == (
@@ -73,7 +73,7 @@ def test_the_instance_s_session_title_is_cut_to_the_title_s_limit_whatever_its_n
     folder = tmp_path / "long"
     folder.mkdir()
     (folder / FILE).write_text(TOML.replace('"Démo"', '"' + "D" * 200 + '"'))
-    Upkeep(world.sessions, world.agents, read(folder), tmp_path / "state").start("")
+    Upkeep(world.sessions, world.assignments, read(folder), tmp_path / "state").start("")
     [s] = world.sessions.list().sessions
     assert s.title.startswith("L'instance DDD") and len(s.title) == TITLE_MAX
 
@@ -83,7 +83,10 @@ def test_each_start_is_a_new_sub_agent_one_per_subject_under_one_master_newest_f
     assert prompts(world) == [brief(read(tmp_path / "demo"), tmp_path / "state")]
     second = kept.start("x" * 200)
     assert second.session != first.session and (first.name, second.name) == ("instance-1", "instance-2")  # named by the brick
-    assert [a.name for a in world.agents.list(owner="agent:1").agents] == ["instance-2", "instance-1"]  # one master, born once
+    assert [a.name for a in world.assignments.list(owner="assignment:1").assignments] == [
+        "instance-2",
+        "instance-1",
+    ]  # one master, born once
     sessions = kept.state().sessions
     assert [s.id for s in sessions] == [second.session, first.session]
     assert sessions[1].title == "L'instance Démo" and len(sessions[0].title) == 120 and sessions[0].title.endswith("…")
@@ -95,7 +98,7 @@ def test_a_name_held_by_a_session_of_no_agent_lets_session_name_the_subject_s(wo
     world.sessions.tell(Tell(name="instance-1", text="autre chose", start=Start()))
     told = kept.start("x")
     assert told.outcome == "started" and told.name != "instance-1" and world.sessions.get("instance-1").session.role == ""
-    assert world.agents.get("instance-1").agent.current.id == told.session  # the subject keeps its name; its session another
+    assert world.assignments.get("instance-1").assignment.current.id == told.session  # the subject keeps its name; its session another
 
 
 def test_the_state_says_when_the_file_differs_from_the_running_definition_or_does_not_read(kept, tmp_path):
@@ -142,7 +145,7 @@ def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path
         world.ledger,
         Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")}),
         world.sessions,
-        world.agents,
+        world.assignments,
     )
     assert u.restart().asked_at and Cycle(tmp_path / "st").phase().state == "asked"
 
@@ -164,7 +167,7 @@ def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing
     folder.mkdir()
     (folder / FILE).write_text(TOML)
     installed = instance.wire(
-        world.ledger, Settings(home=None, runtime=tmp_path / "state", instance=read(folder)), world.sessions, world.agents
+        world.ledger, Settings(home=None, runtime=tmp_path / "state", instance=read(folder)), world.sessions, world.assignments
     )
     with pytest.raises(DomainError) as e:
         installed.update()
@@ -180,7 +183,7 @@ def test_an_installed_debussy_is_not_updated_this_way_and_a_bare_one_has_nothing
 def test_the_state_says_when_debussy_is_paused(world, tmp_path):
     (tmp_path / FILE).write_text(TOML)
     settings = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")})
-    k = instance.wire(world.ledger, settings, world.sessions, world.agents)
+    k = instance.wire(world.ledger, settings, world.sessions, world.assignments)
     assert k.state().paused is False
     (tmp_path / "st").mkdir()
     (tmp_path / "st" / "PAUSE").write_text("")
