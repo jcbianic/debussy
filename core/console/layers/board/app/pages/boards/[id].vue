@@ -29,8 +29,9 @@ const now = useNow();
 const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
 const sessionTo = (key: string) => sessionPath({ id: key });
 // Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
-const talk = useBoardMaster(computed(() => data.value?.master?.id ?? ""));
-const tell = async () => { if (await b.tell()) await talk.refresh(); };
+const talk = useBoardMaster(data, b.refresh);
+const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(); };
+const tellRail = async () => { if (await b.tell()) await talk.refresh(); };
 await Promise.all([b.ready, journal.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
@@ -78,15 +79,16 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseFold v-if="!data.board.problem && (turns.capacity || inLine.length)" title="File d'attente" icon="i-lucide-clock" :count="inLine.length">
         <BoardLine :cards="inLine" />
       </BaseFold>
-      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
+      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tellRail" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />
         <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
                      empty="Rien n'est écrit sur ses cartes." @older="older" />
       </BaseFold>
     </template>
-    <BoardMaster v-model:open="talk.open.value" v-model:message="message" :board="data.board" :master="data.master ?? null" :chat="talk.chat.value" :now="now"
-                 :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
+    <BoardMaster v-model:open="talk.open.value" v-model:message="message" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+                 :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
+                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Board introuvable : {{ id }}</BaseNotice>

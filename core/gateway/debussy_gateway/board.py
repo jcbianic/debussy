@@ -10,7 +10,8 @@ GET    /boards/{id}                  one board: its active definition, its clone
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
                                      folder: the console reads it when it shows it, not on every tick
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
-POST   /boards/{id}/master           {text}  a message to its master, started on the first one; the journal keeps it
+POST   /boards/{id}/master           {text, conversation?, new?}  a message to its master, in the conversation named (archived or
+                                     not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
 PUT    /boards/{id}/pause           {state, paused}  a state paused or resumed (ADR 0037; an unknown or end state 422), the ledger's
 PUT    /boards/{id}/capacity        {value}  how many of its cards may work at once (0: no limit; 0 to 99, else 422), the ledger's
 POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
@@ -56,6 +57,11 @@ class Text(BaseModel):
     text: str
 
 
+class Say(Text):
+    conversation: str = ""
+    new: bool = False
+
+
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/boards", tags=["boards"])
 
@@ -80,8 +86,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().boards.edit(id, body.text, DIRECTOR)
 
     @r.post("/{id}/master", response_model=Told)
-    def tell_master(id: str, body: Text) -> Told:
-        return bricks().boards.tell(id, body.text, DIRECTOR)
+    def tell_master(id: str, body: Say) -> Told:
+        return bricks().boards.tell(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
 
     @r.put("/{id}/capacity", response_model=CapacityView)
     def set_capacity(id: str, body: SetCapacity) -> CapacityView:
