@@ -1,3 +1,4 @@
+import contextlib
 import dataclasses
 import itertools
 import json
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 from types import FrameType
 from typing import Any, cast
@@ -91,14 +93,49 @@ class Watched:
 
 
 def outside(ledger: Ledger, what: str, f: Any) -> Any:
-    """`f`, slow and outside the ledger (a process, a file, the network), watched: called with the ledger's lock held, a breach."""
+    """`f`, slow and outside the ledger (a process, a file, the network), watched: called with the ledger's lock held, a breach; called
+    while `touching()` is open, noted there."""
 
     def call(*args: Any, **kwargs: Any) -> Any:
         if held(ledger.lock):
             FAULTS.append(f"{what} called with the ledger's lock held")
+        if TOUCHED:
+            TOUCHED[-1].append(what)
         return f(*args, **kwargs)
 
     return call
+
+
+# What is touched outside the ledger while `touching()` is open: the World's adapters called (`outside`), and the files opened or listed
+# and the processes started, which Python's audit events say (an import is not counted: a module read the first time it is needed).
+TOUCHED: list[list[str]] = []
+AUDITED = {"open", "os.listdir", "os.scandir", "glob.glob", "glob.glob/2", "subprocess.Popen", "os.posix_spawn", "os.system"}
+
+
+def _importing(frame: FrameType | None) -> bool:
+    while frame is not None:
+        if frame.f_code.co_filename.startswith("<frozen importlib"):
+            return True
+        frame = frame.f_back
+    return False
+
+
+def _audit(event: str, args: tuple[Any, ...]) -> None:
+    if TOUCHED and event in AUDITED and not _importing(sys._getframe(1)):
+        TOUCHED[-1].append(f"{event} {args[0]}" if args else event)
+
+
+sys.addaudithook(_audit)
+
+
+@contextlib.contextmanager
+def touching() -> Iterator[list[str]]:
+    """What is touched outside the ledger inside: the World's adapters called, the files opened or listed, the processes started."""
+    TOUCHED.append([])
+    try:
+        yield TOUCHED[-1]
+    finally:
+        TOUCHED.pop()
 
 
 @pytest.fixture(autouse=True, scope="session")
