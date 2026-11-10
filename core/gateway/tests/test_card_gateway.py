@@ -292,3 +292,31 @@ def test_a_cards_timeline_is_read_apart(client, world):
     assert (t["card"], t["live"], [p["state"] for p in t["phases"]]) == (1, True, ["todo", "draft"])
     assert t["total_s"] == sum(t["split"].values()) and t["phases"][1]["open"]
     assert client.get("/cards/9/timeline").status_code == 404
+
+
+def test_a_demand_is_asked_as_the_director_at_creation_alone_or_with_a_decision(client, world, tmp_path):
+    world.define("auto", AUTO)
+    born = client.post("/cards", json={"title": "T", "board": "auto", "ask": {"required": ["demo"], "optional": ["pr"]}})
+    assert born.status_code == 201
+    asked = client.post("/cards/1/demand", json={"to": "delivered", "required": ["demo"]})
+    assert asked.status_code == 200 and asked.json()["entry"]["kind"] == "demand" and asked.json()["entry"]["actor"] == "director"
+    demands = client.get("/cards/1").json()["demands"]
+    assert [(x["state"], x["type"], x["required"], x["missing"]) for x in demands] == [("delivered", "demo", True, True)]
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    world.cards.deposit("1", "demo", f)
+    body = {"decision": "validation", "option": "ok", "ask": {"optional": ["pr"]}}
+    assert client.post("/cards/1/decisions", json=body).json()["taken"]["green"] is True
+    assert [(x["type"], x["required"]) for x in client.get("/cards/1").json()["demands"]] == [("pr", False)]
+
+
+def test_a_demand_refused_is_404_422_or_409(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.post("/cards/9/demand", json={"required": ["demo"]}).status_code == 404
+    assert client.post("/cards/1/demand", json={"required": ["plan"]}).status_code == 422  # a type the card does not carry
+    assert client.post("/cards/1/demand", json={}).status_code == 422  # nothing asked
+    assert client.post("/cards/1/demand", json={"to": "review", "required": ["demo"]}).status_code == 422  # not ahead
+    assert client.post("/cards", json={"title": "U", "board": "auto", "ask": {"required": ["plan"]}}).status_code == 422
+    client.post("/cards/1/archive")
+    assert client.post("/cards/1/demand", json={"required": ["demo"]}).status_code == 409
