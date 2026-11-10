@@ -56,6 +56,11 @@ from debussy.card.views import (
 from debussy.kernel import clock
 from debussy.kernel.caller import Caller, key, shown
 
+OFF_BOARD = (
+    "off-board",
+    "Hors du board",
+)  # the id and the label of the stage of the states a card went to that its board no longer declares
+
 WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision")
 
 
@@ -376,7 +381,7 @@ def course(lines: Iterable[Entry], words: Words, state: str, now: str) -> list[C
 
     out = [stage(c.id, c.label, c.states) for c in words.columns]
     if strays := [s for s in visits if s not in words.states]:
-        out.append(stage("", "Hors du board", strays))
+        out.append(stage(*OFF_BOARD, strays))
     return out
 
 
