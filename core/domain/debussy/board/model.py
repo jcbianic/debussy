@@ -5,7 +5,7 @@ enter each and what must hold for it to enter, how the console groups them in co
 carries: its types of artifact, its **decisions**, the kinds of line of its journal, the role of the **orchestrator** it is given, the
 agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
 (an icon and a colour, to tell it apart at a glance), the role of its **master**, the agent it owns that watches over it as a whole, the
-**roles** it declares or completes for its agents (ADR 0032), which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
+**roles** it declares or completes for its assignments (ADR 0032), which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
 the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into, and its **routines** (ADR 0041), the cards it opens
 by itself at a regular interval, under conditions. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
@@ -77,7 +77,7 @@ whose grammar is this module's:
                                         # Director when he may write the answer (`by`), until a line of this kind names it by its place
                                         # in the journal (its author says which line it answers). Never itself, nor a core kind.
 
-    [roles.chef]                        # optional: a role for its agents, declared, or completing the instance's (roles/<id>.toml) or the
+    [roles.chef]                        # optional: a role for its assignments, declared, or completing the instance's (roles/<id>.toml) or the
     model = "sonnet"                    # core's of the same id, field by field: the grammar of a role is the Agent brick's (ADR 0032)
     instructions = "…"
     [roles.chef.persona]
@@ -165,7 +165,7 @@ AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in t
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 LANE_ORCHESTRATOR_ROLE = "lane-orchestrator"  # the session a lane owns (ADR 0024, D4)
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-CORE_ROLES = (MASTER_ROLE, AUTHOR_ROLE, ORCHESTRATOR_ROLE, LANE_ORCHESTRATOR_ROLE)  # the roles the core declares for a board's agents
+CORE_ROLES = (MASTER_ROLE, AUTHOR_ROLE, ORCHESTRATOR_ROLE, LANE_ORCHESTRATOR_ROLE)  # the roles the core declares for a board's assignments
 NAME_A_ROLE = 'nommez un rôle : {key} = "<id>", déclaré dans [roles.<id>] ou dans roles/<id>.toml de l\'instance'
 DIRECTOR_ONLY = "director"  # a decision's or a journal kind's `by`: the Director only
 SESSION_ONLY = "session"  # a journal kind's `by`: a session only
@@ -850,7 +850,7 @@ class Definition:
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
     activity: Activity = field(default_factory=Activity)
-    roles: tuple[tuple[str, dict[str, Any]], ...] = ()  # the roles it declares for its agents, as their tables say them: read as
+    roles: tuple[tuple[str, dict[str, Any]], ...] = ()  # the roles it declares for its assignments, as their tables say them: read as
     # roles by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
     lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
     routines: tuple[Routine, ...] = ()

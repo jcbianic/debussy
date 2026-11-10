@@ -1,11 +1,10 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, start, stop, tick } from "../../../../test/composable.ts";
+import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
 import { useCardTalk } from "./useCardTalk.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 const session = (status: string) => ({ session: { id: "s1", name: "card-42", status }, runs: [], messages: [], steps: [] });
 

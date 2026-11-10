@@ -1,10 +1,9 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, settle, start, stop } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import { useInstanceShortcuts } from "./useInstanceShortcuts.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 const chosen = (c: Record<string, string[]>) => ({ chosen: c, problem: "" });
 
