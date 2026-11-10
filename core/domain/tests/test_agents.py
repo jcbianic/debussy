@@ -378,3 +378,117 @@ def test_the_former_roles_folder_is_refused_saying_where_an_agent_is_written(wor
         tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT")
     assert e.value.why == "roles/lead.toml ne se lit plus : l'agent s'écrit agents/lead.toml"
+
+
+# ---- one agent read: its identity, its assignments, its versions (ADR 0042, D2, D10)
+
+
+def test_an_agent_is_read_with_its_identity_its_assignments_and_its_versions_newest_first(world):
+    declare(world, "lead", 'model = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    first = tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    world.agent.finish(first.run, cost=0.25)
+    world.sessions.sweep()
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))  # born of the same file: the same version
+    declare(world, "lead", 'model = "opus"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')  # a new version
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
+    d = world.assignments.agent("lead")
+    assert (d.agent.id, d.agent.declared_by, d.agent.model, d.agent.skills, d.agent.name, d.agent.face) == (
+        "lead",
+        ["instance"],
+        "opus",
+        ["tdd"],
+        "Ravel",
+        "imagery/ravel.png",
+    )
+    assert (d.agent.assignments, d.agent.cost_usd) == (3, 0.25)
+    assert [(a.name, a.owner, a.owner_name, a.current.name, a.cost_usd, a.archived, a.version) for a in d.assignments] == [
+        ("lead-9", "ticket:9", "ticket:9", "lead-9", 0.0, False, 2),
+        ("lead-8", "ticket:8", "ticket:8", "lead-8", 0.0, False, 1),
+        ("lead-7", "ticket:7", "ticket:7", "lead-7", 0.25, False, 1),
+    ]
+    assert [(v.number, v.assignments, v.cost_usd, v.declared) for v in d.versions] == [(2, 1, 0.0, True), (1, 2, 0.25, False)]
+    assert d.versions[1].since == d.assignments[2].born_at and d.versions[0].since == d.assignments[0].born_at
+    assert d.versions[0].fingerprint != d.versions[1].fingerprint and len(d.versions[0].fingerprint) == 12
+
+
+def test_a_version_is_what_the_agent_was_in_claude_codes_words_not_its_face_nor_the_way_its_file_is_written(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    declare(world, "lead", '# Ravel, en somme\n[persona]\nface = "imagery/ravel-2.png"\nname = "Ravel"\n')  # the same agent for Claude Code
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9", over=Agent("lead", effort="max")))  # completed by the brick above
+    d = world.assignments.agent("lead")
+    assert [a.version for a in d.assignments] == [2, 1, 1]
+    assert [(v.number, v.assignments, v.declared) for v in d.versions] == [(2, 1, False), (1, 2, True)]
+
+
+def test_an_agent_of_more_assignments_than_a_query_may_name_is_read_whole(world):
+    for n in range(1001):  # an orchestrator's, a card each: more owners than one expression of SQLite may name (1000)
+        world.assignments.birth(f"lead-{n}", Birth(role="lead", owner=f"ticket:{n}"))
+    tell(world, "lead-1000", "x")
+    d = world.assignments.agent("lead")
+    assert (len(d.assignments), d.assignments[0].current.name, d.assignments[1].current) == (1001, "lead-1000", None)
+
+
+def test_an_agent_adopted_before_any_declaration_and_one_born_bare_are_one_version(world):
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))  # declared nowhere: Claude Code's own
+    world.ledger.db.execute("UPDATE assignments SET args = '' WHERE name = 'lead-7'")  # as the migration adopted it, before ADR 0032
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    assert [(v.number, v.assignments) for v in world.assignments.agent("lead").versions] == [(1, 2)]
+
+
+def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed_declared_by_nobody(world):
+    declare(world, "scout", 'model = "opus"\n')
+    tell(world, "scout-7", "x", Birth(role="scout", owner="ticket:7"))
+    (world.folder.parent / "agents" / "scout.toml").unlink()
+    d = world.assignments.agent("scout")
+    assert (d.agent.declared_by, d.agent.model, d.agent.assignments) == ([], "", 1) and [a.name for a in d.assignments] == ["scout-7"]
+    assert [(v.number, v.declared) for v in d.versions] == [(1, False)]  # nobody declares it now
+    assert [(r.id, r.declared_by, r.assignments) for r in world.assignments.agents().agents] == [("scout", [], 1)]
+
+
+def test_an_agent_nobody_declares_and_no_assignment_plays_is_not_found_and_a_malformed_id_is_invalid(world):
+    assert kind_of(lambda: world.assignments.agent("personne")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.assignments.agent("Pas un id")) == (Kind.INVALID, "AGENT")
+    declare(world, "lead", 'modele = "opus"\n')
+    d = world.assignments.agent("lead")  # declared by a file that does not read: read, with why
+    assert (d.agent.declared_by, d.assignments, d.versions) == ([], [], []) and "clé inconnue" in d.agent.error
+
+
+def test_the_core_declaration_completed_by_the_instances_is_the_one_read(world):
+    core = Agent("lead", instructions="Tu mènes.", model="haiku")
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(core,))
+    declare(world, "lead", 'model = "sonnet"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7", default=core))
+    d = world.assignments.agent("lead")
+    assert (d.agent.declared_by, d.agent.model, d.agent.instructions) == (["core", "instance"], "sonnet", "Tu mènes.")
+    assert [(v.number, v.declared) for v in d.versions] == [(1, True)]
+
+
+# ---- its face: an image of the instance's repository (ADR 0032, D8)
+
+
+def test_the_face_is_the_image_its_persona_names_in_the_instances_repository(world):
+    repository = world.folder.parent
+    declare(world, "lead", '[persona]\nface = "imagery/ravel.png"\n')
+    assert kind_of(lambda: world.assignments.face("lead")) == (Kind.NOT_FOUND, "NO_FACE")  # named, but no such file
+    (repository / "imagery").mkdir()
+    (repository / "imagery" / "ravel.png").write_bytes(b"\x89PNG")
+    assert world.assignments.face("lead").read_bytes() == b"\x89PNG"
+    declare(world, "scribe", 'effort = "low"\n')
+    assert kind_of(lambda: world.assignments.face("scribe")) == (Kind.NOT_FOUND, "NO_FACE")  # it has no face
+    assert kind_of(lambda: world.assignments.face("personne")) == (Kind.NOT_FOUND, "NO_FACE")
+    assert kind_of(lambda: world.assignments.face("Pas un id")) == (Kind.INVALID, "AGENT")
+
+
+def test_a_face_that_leaves_the_repository_or_is_no_image_is_refused(world, tmp_path):
+    repository = world.folder.parent
+    outside = tmp_path.parent / f"{tmp_path.name}-outside.png"
+    outside.write_bytes(b"\x89PNG")
+    (repository / "imagery").mkdir(parents=True)
+    (repository / "imagery" / "out.png").symlink_to(outside)  # a path the grammar lets through, a file outside the repository
+    declare(world, "lead", '[persona]\nface = "imagery/out.png"\n')
+    assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
+    (repository / "notes.txt").write_text("secret")
+    declare(world, "lead", '[persona]\nface = "notes.txt"\n')
+    assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
