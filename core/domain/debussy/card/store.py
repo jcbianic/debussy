@@ -236,6 +236,15 @@ class CardStore:
     def journal(self, card: int) -> list[Entry]:
         return [_entry(r) for r in self._db.execute("SELECT * FROM card_journal WHERE card_id=? ORDER BY id", (card,))]
 
+    def journals(self, cards: Iterable[int]) -> dict[int, list[Entry]]:
+        """The journals of these cards, by number, each in its order (a card without a line is left out). One query."""
+        found: dict[int, list[Entry]] = {}
+        sql = "SELECT * FROM card_journal WHERE card_id IN (SELECT value FROM json_each(?)) ORDER BY id"
+        for r in self._db.execute(sql, (json.dumps(sorted(set(cards))),)):
+            e = _entry(r)
+            found.setdefault(e.card, []).append(e)
+        return found
+
     def entry(self, card: int, id: int) -> Entry | None:
         r = self._db.execute("SELECT * FROM card_journal WHERE card_id=? AND id=?", (card, id)).fetchone()
         return _entry(r) if r else None

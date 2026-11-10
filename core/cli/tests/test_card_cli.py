@@ -5,7 +5,8 @@ import json
 from debussy.board import GroupIssues, Issue, Pull
 from debussy.card import TimelineRow
 from debussy.session import Start, Tell
-from debussy_cli.card import duration, row_text
+from debussy_cli.card import row_text
+from debussy_cli.common import duration
 
 
 def test_create_show_list_state_archive(world, cli):

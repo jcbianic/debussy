@@ -8,6 +8,8 @@
         every agent declared, by the core and by the instance's `agents/`, or played: who declares it, its assignments and their cost
     debussy agent show --name ID [--json]
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions
+    debussy agent compare --name ID [--json]
+        the agents of each post it holds compared on the post's assignments, by agent and by version, always with their number
 
 An assignment is its name or its key (`--name assignment:3`). It is spoken to through the brick of its owner, which makes it born when it has
 to."""
@@ -18,10 +20,10 @@ from typing import Annotated
 
 import typer
 
-from debussy.agent import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, AssignmentView
+from debussy.agent import AgentComparisons, AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, AssignmentView, Tallied
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, guarded, output
+from debussy_cli.common import Json, duration, guarded, output
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 app = typer.Typer(help="Assignments: a role held for an owner, played by sessions. List them, read one.", no_args_is_help=True)
@@ -133,3 +135,31 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().assignments.agent(name.strip()), as_json, text)
+
+
+@agents.command("compare")
+@guarded
+def compare_agent(name: AgentId = "", as_json: Json = False) -> None:
+    """The agents of each post an agent holds compared on the post's assignments (ADR 0042, D9): for each agent, then each of its
+    versions, how many assignments, how many finished and how (their outcomes), and over the finished ones the mean of their cost (their
+    tree's, delegations included), of their duration (the time a run of their tree went) and of the Director's interventions. A post
+    it no longer holds is not compared; an agent the post no longer holds, whose assignments are there, has a weight of 0."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+
+    def tallied(x: Tallied) -> str:
+        how = ", ".join(f"{o} {n}" for o, n in x.outcomes.items())
+        done = f"{x.finished} finished" + (f" ({how})" if how else "")
+        means = f"  mean ${x.cost_usd:.2f}  {duration(x.work_s)}  {x.interventions:g} intervention(s)" if x.finished else ""
+        return f"{x.assignments} assignment(s), {done}{means}"
+
+    def text(c: AgentComparisons) -> str:
+        lines = []
+        for p in c.posts:
+            lines.append(f"{p.post}  on {p.scope_name} ({p.scope})")
+            for a in p.agents:
+                lines.append(f"  {a.agent}" + (f" as {a.name}" if a.name else "") + f"  weight {a.weight}  {a.share} %  {tallied(a)}")
+                lines += [f"    v{v.number}  {tallied(v)}" for v in a.versions]
+        return "\n".join(lines) if lines else "no post to compare: it holds none whose work is compared"
+
+    output(wiring.debussy().assignments.compared(name.strip()), as_json, text)

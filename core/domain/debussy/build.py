@@ -82,18 +82,18 @@ def build(settings: Settings | None = None) -> Debussy:
         core=(*board.core_agents(), *instance.CORE_AGENTS),
         functions=(*board.FUNCTIONS, *instance.FUNCTIONS),
         posts=lambda id: boards.posts(id),
-    )  # the agents the bricks above declare, the posts they give, those an agent holds
+        works=lambda id: cards.works(id),
+    )  # the agents the bricks above declare, the posts they give, those an agent holds and their work
     boards = board.wire(
         ledger, s, sessions, assignments, cards=card.commands_on_board
     )  # a board's master is told of its cards in Card's words
     accounts = account.wire(ledger, s, sessions)
+    cards = card.wire(ledger, s, sessions, assignments, boards, quota=lambda worst: accounts.within(worst))  # a routine asks the quota
     return Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
-        cards=card.wire(
-            ledger, s, sessions, assignments, boards, quota=lambda worst: accounts.within(worst)
-        ),  # a board's routines ask the quota's level
+        cards=cards,
         lanes=lane.wire(ledger, sessions, boards),
         host=host.wire(ledger, s),
         instance=instance.wire(ledger, s, sessions, assignments),

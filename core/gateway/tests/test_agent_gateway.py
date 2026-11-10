@@ -4,6 +4,7 @@
 from dataclasses import replace
 
 from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.card import NewCard
 
 
 def test_the_agents_listed_narrowed_and_one_read_with_its_sessions(world, client):
@@ -64,3 +65,19 @@ def test_an_agent_unknown_malformed_or_whose_face_leaves_the_repository_is_refus
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nface = "debussy.toml"\n')
     assert client.get("/agents/lead/face").status_code == 422
+
+
+def test_an_agents_page_carries_the_comparison_of_each_post_it_holds(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "satie.toml").write_text('function = "orchestrator"\n')
+    world.define(
+        "dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = ["satie"]\n[[states]]\nid = "todo"\n'
+    )
+    world.cards.create(NewCard(title="Une carte", board="dev"))
+    [post] = client.get("/agents/satie").json()["comparisons"]
+    assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (
+        "Orchestrateur des cartes « Travail »",
+        "satie",
+        1,
+        0,
+    )

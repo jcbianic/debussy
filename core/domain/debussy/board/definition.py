@@ -83,6 +83,10 @@ class Cycle:
         """A card's type: its own, or `OFF` when the board no longer declares it (the card moves by the board alone)."""
         return self.type(f.type) or OFF
 
+    def post(self, t: CardType) -> str:
+        """What a person reads of the post of a type's orchestrator (ADR 0042, D3): a card type's Orchestrator, a lane type's Lane Master."""
+        return f"Orchestrateur des cartes « {t.label} »" if self.noun == "carte" else f"Lane Master des lanes « {t.label} »"
+
     def birth(self, t: CardType) -> str:
         """Where a new card of type `t` is born: the board's first state if it is on its path, its path's first otherwise."""
         return self.start if not t.states or self.start in t.states else t.states[0]
@@ -368,8 +372,8 @@ class Definition:
         """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
         found = [("Board Master", self.master)]
         found += [(f"Stage Master de l'état « {s.label} »", s.master) for s in self.cards.states if s.master]
-        found += [(f"Orchestrateur des cartes « {t.label} »", t.orchestrator) for t in self.cards.types if t.orchestrator]
-        found += [(f"Lane Master des lanes « {t.label} »", t.orchestrator) for t in self.lanes.types if t.orchestrator]
+        found += [(self.cards.post(t), t.orchestrator) for t in self.cards.types if t.orchestrator]
+        found += [(self.lanes.post(t), t.orchestrator) for t in self.lanes.types if t.orchestrator]
         return found
 
 

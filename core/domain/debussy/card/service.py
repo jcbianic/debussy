@@ -44,6 +44,8 @@ its verbs:
                                 (work, the Director's wait, the system), what happened in each; from the ledger alone
   journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
                                 last lines, as a person reads them
+  works(agent)                  the work of each orchestrator post an agent holds (ADR 0042, D9): a card type of a board, its holders,
+                                and each card of that type with its outcome and the Director's interventions; the Agent brick compares
 
 The core gives a state no meaning (`model`): a card's board does, by its rules (`Boards.rules`, its active definition read once a
 verb). A card on a board is born in the board's first state and enters another only when its board admits it (`rules.cards.admit`: a
@@ -68,7 +70,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, OwnerWork, PostHolder, PostWork
 from debussy.board import (
     DIRECTOR_ONLY,
     ArtifactTypeView,
@@ -785,6 +787,42 @@ class Cards:
         )
         words = self._words([c], {c.board: rules} if rules else {}).get((c.board, c.type), Words())
         return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
+
+    def works(self, agent: str) -> builtins.list[PostWork]:
+        """The work of each orchestrator post `agent` holds (ADR 0042, D9), in its boards' order then its types': the post is one per
+        card type of a board, so its cards, archived ones too, are the same work for each of its agents; each says how it ended (its
+        state's outcome: "" until it is at an end state) and how many times the Director stepped in (`model.interventions`). From the
+        ledger alone: what the Agent brick compares an agent's page on."""
+        found = []
+        for board in dict.fromkeys(p.scope.removeprefix("board:") for p in self._boards.posts(agent)):
+            rules = self._boards.rules(board)  # it reads: `posts` gives none of a board that does not
+            with self._lock:
+                cards = self._store.listed(board=board, archived=None)
+                journals = self._store.journals(c.id for c in cards)
+            for t in rules.cards.types:
+                holders = t.orchestrator.agents if t.orchestrator else []
+                if agent not in [h.agent for h in holders]:
+                    continue
+                assert t.orchestrator is not None
+                mine = [c for c in cards if rules.cards.type_of(Facts(type=c.type)).id == t.id]
+                found.append(
+                    PostWork(
+                        scope=f"board:{board}",
+                        scope_name=rules.cards.board_name,
+                        post=rules.cards.post(t.id),
+                        function=t.orchestrator.function,
+                        holders=[PostHolder(agent=h.agent, weight=h.weight, share=h.share) for h in holders],
+                        owners=[
+                            OwnerWork(
+                                owner=f"card:{c.id}",
+                                outcome=rules.cards.outcome(c.state),
+                                interventions=d.interventions(journals.get(c.id, [])),
+                            )
+                            for c in mine
+                        ],
+                    )
+                )
+        return found
 
     # --------------------------------------------------------------------------------------------------------------- internals
 

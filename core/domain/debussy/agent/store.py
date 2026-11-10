@@ -4,7 +4,8 @@ cost, whether all are archived) is read from Session's table in a join, never ke
 (`Sessions.held`).
 
     store.agent("lead-7")             # by `assignment:<id>`, or by name (the one not archived, else the newest)
-    store.listed(owner=Owner("ticket", "12"), role="lead")   # newest first"""
+    store.listed(owner=Owner("ticket", "12"), role="lead")   # newest first
+    store.measured([1, 2])            # what the tree of each costs, and its runs: its sessions, theirs, its delegations'"""
 
 from __future__ import annotations
 
@@ -84,6 +85,15 @@ _LISTED = f"""
     LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND CAST(o.id AS TEXT) = a.owner_ref"""
 _PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
+# The tree of each assignment given (a JSON list of ids): its delegations at any depth (`d`), then their sessions and every sub-session
+# below them (`t`), each row keeping the assignment it was reached from (`root`).
+_TREE = """
+    WITH RECURSIVE
+      d(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)
+        UNION SELECT d.root, c.id, d.depth + 1 FROM assignments c JOIN d ON c.owner_kind = 'assignment' AND c.owner_ref = CAST(d.id AS TEXT)
+        WHERE d.depth < 64),
+      t(root, id, depth) AS (SELECT d.root, s.id, 0 FROM sessions s JOIN d ON s.owner_kind = 'assignment' AND s.owner_ref = CAST(d.id AS TEXT)
+        UNION SELECT t.root, s.id, t.depth + 1 FROM sessions s JOIN t ON s.owner_kind = 'session' AND s.owner_ref = t.id WHERE t.depth < 64)"""
 
 
 def _caller(kind: str, ref: str) -> Caller:
@@ -181,6 +191,17 @@ class AssignmentStore:
     def counted(self, *, owner: Owner | None = None, role: str = "", archived: bool | None = None) -> int:
         sql, args = self._where(owner=owner, role=role, archived=archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM ({_LISTED}) x{sql}", args).fetchone()[0])
+
+    def measured(self, ids: Sequence[int]) -> dict[int, tuple[float, list[tuple[str, str | None]]]]:
+        """For each assignment, what its tree cost (its sessions, their sub-sessions, its delegations' at any depth) and its runs, as
+        `(started_at, ended_at)`; an assignment without a session is left out. Two recursive queries, whatever their number."""
+        tree = json.dumps(list(ids))
+        cost = self._db.execute(f"{_TREE} SELECT t.root, SUM(s.cost_usd) FROM t JOIN sessions s ON s.id = t.id GROUP BY t.root", (tree,))
+        found: dict[int, tuple[float, list[tuple[str, str | None]]]] = {int(r[0]): (round(float(r[1]), 6), []) for r in cost}
+        runs = f"{_TREE} SELECT t.root, r.started_at, r.ended_at FROM t JOIN runs r ON r.session_id = t.id"
+        for r in self._db.execute(runs, (tree,)):
+            found[int(r[0])][1].append((r[1], r[2]))
+        return found
 
     def free_name(self, prefix: str) -> str:
         """`<prefix>-<n>`, the first number from 1 that no agent not archived holds."""
