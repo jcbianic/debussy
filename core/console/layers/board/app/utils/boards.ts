@@ -205,6 +205,47 @@ export const boardDraft = (definition: string, f: BoardFile): string => (f.statu
  * read follows the new text, a draft being edited is kept. */
 export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);
 
+/** A routine of the board and where it is (GET /boards/{id}/routines): what it declares, its last card, when it is due, what holds it back. */
+export type BoardRoutine = Schemas["RoutineState"];
+
+/** An interval, as a person says it: « 30 min », « 2 h », « 1 j » (the largest unit that divides it). */
+export function boardEveryText(minutes: number): string {
+  if (minutes % 1440 === 0) return `${minutes / 1440} j`;
+  return minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`;
+}
+
+/** The time until an instant of the ledger, as the page says it: « dans moins d'une minute », « dans 12 min », « dans 2 h 05 ». */
+export function boardUntilText(at: string, now: number): string {
+  const s = Math.ceil((Date.parse(at) - now) / 1000);
+  if (Number.isNaN(s) || s <= 0) return "à la prochaine passe";
+  if (s < 60) return "dans moins d'une minute";
+  const m = Math.ceil(s / 60);
+  return m < 60 ? `dans ${m} min` : `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+
+/** What holds a routine back, in a word for its pill (the brick says why, in `why`). */
+export const BOARD_ROUTINE_HELD: Record<string, string> = {
+  off: "Coupée",
+  paused: "En pause",
+  running: "Carte en cours",
+  waiting: "En attente",
+  quota: "Retenue par le quota",
+  places: "Retenue : pas de place",
+};
+
+/** When a routine opens its next card, or why not now: « prochaine dans 12 min », what holds it, or « prête : à la prochaine passe ». */
+export function boardRoutineNext(r: BoardRoutine, now: number): string {
+  if (r.held === "waiting") return `prochaine ${boardUntilText(r.next_at, now)}`;
+  return r.held ? r.why : "prête : s'ouvre à la prochaine passe";
+}
+
+/** What a routine asks besides its interval, as a person reads it: « quota ok au pire · 2 places libres »; empty when nothing. */
+export function boardRoutineAsks(r: BoardRoutine["routine"]): string {
+  const quota = r.quota ? `quota « ${r.quota} » au pire` : "";
+  const places = r.places ? `${r.places} ${r.places === 1 ? "place libre" : "places libres"}` : "";
+  return [quota, places].filter(Boolean).join(" · ");
+}
+
 /** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. */
 export function boardCapacityText(t: BoardTurns): string {
   const waiting = t.queue.length ? ` · ${t.queue.length} en file` : "";

@@ -168,3 +168,26 @@ def test_a_state_is_paused_read_with_who_waits_and_resumed(client, world):
     assert client.put("/boards/b/pause", json={"state": "nulle", "paused": True}).status_code == 422
     assert client.put("/boards/b/pause", json={"state": "doing"}).status_code == 422
     assert client.put("/boards/zz/pause", json={"state": "doing", "paused": True}).status_code == 404
+
+
+def test_a_boards_routines_are_read_run_and_switched(client, world):
+    world.define(
+        "b",
+        FLOW
+        + 'orchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+        + '[[routines]]\nid = "hygiene"\nevery = "30m"\ntitle = "Hygiène"\n[routines.when]\nplaces = 1\n',
+    )
+    world.at = "2026-11-10T10:00:00Z"
+    assert [r["id"] for r in client.get("/boards/b").json()["board"]["routines"]] == ["hygiene"]
+    got = client.get("/boards/b/routines").json()
+    assert got["board"] == "b" and got["routines"][0]["held"] == "" and got["routines"][0]["routine"]["every"] == 30
+    off = client.put("/boards/b/routines/hygiene", json={"on": False})
+    assert off.status_code == 200 and (off.json()["on"], off.json()["held"]) == (False, "off")
+    run = client.post("/boards/b/routines/hygiene/run")
+    assert run.status_code == 201 and (run.json()["routine"], run.json()["requester"]) == ("hygiene", "director")
+    assert client.get("/boards/b/routines").json()["routines"][0]["card"] == run.json()["id"]
+    assert client.get("/cards/1").json()["card"]["routine"] == "hygiene"
+    assert client.post("/boards/b/routines/nowhere/run").status_code == 404
+    assert client.put("/boards/b/routines/nowhere", json={"on": True}).status_code == 404
+    assert client.put("/boards/b/routines/hygiene", json={}).status_code == 422
+    assert client.get("/boards/zz/routines").status_code == 404

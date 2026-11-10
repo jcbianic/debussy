@@ -9,7 +9,8 @@ else names them. Its interface, the verbs of both halves and one read:
                                       them; returns its kind, or None when nothing is asked
     cycle.fail(why)                   a step failed: Debussy keeps the former code, or restarts on the former definition
     cycle.settle(debussy)             everything is up again, on that version of Debussy: the cycle taken is done (it went through
-                                      unless a step failed); a restart asked of a `start` that was gone is dropped
+                                      unless a step failed); a restart asked of a `start` that was gone is dropped. Returns the kind
+                                      of the cycle that went through, None when none was taken or a step failed
     cycle.phase()                     Phase: nothing | asked (requested, not taken yet) | going (taken, not settled: an update stays
                                       going until settled) | done | failed, with its kind and times. A request is the newest thing: it
                                       shows as asked over an earlier record, which a `start` killed half-way would leave going for good
@@ -85,10 +86,13 @@ class Cycle:
         if (r := self._record()) is not None and r.done_at is None:
             self._keep(r.model_copy(update={"ok": False, "why": why}))
 
-    def settle(self, debussy: str) -> None:
+    def settle(self, debussy: str) -> Kind | None:
+        went: Kind | None = None
         if (r := self._record()) is not None and r.done_at is None:
             self._keep(r.model_copy(update={"done_at": self._clock(), "ok": r.ok is not False, "debussy": debussy}))
+            went = r.kind if r.ok is not False else None
         self._request("restart").unlink(missing_ok=True)
+        return went
 
     def phase(self) -> Phase:
         if (kind := self._asked()) is not None:
