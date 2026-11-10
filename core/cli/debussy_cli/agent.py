@@ -63,7 +63,8 @@ def list_(
 @app.command()
 @guarded
 def show(name: Name = "", as_json: Json = False) -> None:
-    """An assignment: its role, its owner, who asked for it, its current session and all its sessions, what they cost."""
+    """An assignment: its role, its owner, who asked for it, its current session and all its sessions, what they cost; how many times
+    it changed session at its threshold, and why each former one was archived."""
     if not name.strip():
         raise invalid("NAME", "donnez une affectation : --name <nom> ou --name assignment:<id>")
 
@@ -73,12 +74,26 @@ def show(name: Name = "", as_json: Json = False) -> None:
             f"{a.key}  {a.name}" + (f"  « {a.title} »" if a.title else "") + ("  archived" if a.archived else ""),
             f"role {a.role}  for {a.owner_name}  asked by {a.requester_name}  born {a.born_at}",
             f"model {a.model or '-'}  effort {a.effort or '-'}  in {a.cwd or '-'}  cost ${a.cost_usd:.2f}",
-            f"current session {a.current.name} {a.current.status}" if a.current else "no session yet: its first message starts one",
+            (f"current session {a.current.name} {a.current.status}" + _changed(a.sessions))
+            if a.current
+            else "no session yet: its first message starts one",
         ]
-        lines += [f"session {s.name} {s.status}  ${s.cost_usd:.2f}" + ("  archived" if s.archived else "") for s in d.sessions]
+        lines += [f"session {s.name} {s.status}  ${s.cost_usd:.2f}" + _archived(s.archived, s.archived_reason) for s in d.sessions]
         return "\n".join(lines)
 
     output(wiring.debussy().assignments.get(name), as_json, text)
+
+
+def _changed(sessions: int) -> str:
+    """How many times an assignment changed session at its threshold (ADR 0042, D5): one session each time."""
+    if sessions < 2:
+        return ""
+    nth = {2: "2nd", 3: "3rd"}.get(sessions, f"{sessions}th")
+    return f"  its {nth} session: it changed session {sessions - 1} time(s) at its threshold"
+
+
+def _archived(archived: bool, reason: str) -> str:
+    return (f"  archived: {reason}" if reason else "  archived") if archived else ""
 
 
 @agents.command("list")

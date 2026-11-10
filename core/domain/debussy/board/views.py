@@ -393,6 +393,7 @@ class Orchestration(View):
     over: Agent | None = None
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
+    threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
 
 
 class BoardView(View):

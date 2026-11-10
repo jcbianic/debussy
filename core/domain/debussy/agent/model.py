@@ -72,6 +72,7 @@ class AssignmentEntry:
     brief: str = ""  # what its first session is told before the first message: what it works on (its role says what it is)
     args: str = ""  # its role in Claude Code's words (`Agent.args`), a JSON list, given to each session it starts
     agent: str = ""  # the agent it was born of, whole (`Agent.kept`), a JSON object; '' when born before it was kept
+    threshold: int = 0  # its post's threshold, in percent of its sessions' window, as its birth gave it; 0: none (ADR 0042, D6)
     id: int | None = None  # the ledger's, None before it is added
 
 

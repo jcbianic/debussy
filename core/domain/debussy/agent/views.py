@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from debussy.agent import model as d
 from debussy.agent.identity import Agent
@@ -27,6 +27,7 @@ class Birth(BaseModel):
     brief: str = ""
     default: Agent | None = None  # the core's declaration of the role; None: the core declares none
     over: Agent | None = None  # what the brick above declares over the instance's; None: nothing
+    threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 

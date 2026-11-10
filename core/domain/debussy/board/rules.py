@@ -222,7 +222,9 @@ class CycleRules:
             return None
         role = t.orchestrator.draw(self._chance)
         brief = self._briefed(self._board, self._x, t)
-        return Orchestration(role=role, default=core_agent(role), over=declared(self._x, role), brief=brief)
+        return Orchestration(
+            role=role, default=core_agent(role), over=declared(self._x, role), brief=brief, threshold=t.orchestrator.threshold
+        )
 
     def stage(self, state: str) -> Orchestration | None:
         """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
@@ -231,7 +233,14 @@ class CycleRules:
         if s is None or s.master is None:
             return None
         brief, role = prompts.stage(self._board, self._x, state), s.master.draw(self._chance)
-        return Orchestration(role=role, default=core_agent(role), over=declared(self._x, role), brief=brief, after=s.master_after)
+        return Orchestration(
+            role=role,
+            default=core_agent(role),
+            over=declared(self._x, role),
+            brief=brief,
+            after=s.master_after,
+            threshold=s.master.threshold,
+        )
 
 
 @dataclass(frozen=True)

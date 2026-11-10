@@ -290,6 +290,33 @@ def test_a_bad_priority_is_invalid_and_says_where(tmp_path, table):
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "priority" in e.value.why
 
 
+def test_the_relief_threshold_is_70_percent_by_default_a_model_s_over_it_a_post_s_over_both(tmp_path):
+    r = read(define(tmp_path)).relief
+    assert (r.threshold, r.of("opus"), r.of("opus", post=50)) == (70, 70, 50)
+    text = TOML + "[relief]\nthreshold = 80\nmodels = { opus = 60, sonnet = 75 }\n"
+    r = read(define(tmp_path, text)).relief
+    assert (r.of("sonnet"), r.of("haiku"), r.of(""), r.of("opus", post=90)) == (75, 80, 80, 90)
+    assert r.of("claude-opus-5-5") == 60  # a model as Claude Code serves it: by the word it holds
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "relief = 3",
+        "[relief]\nthreshold = 0",
+        "[relief]\nthreshold = 101",
+        "[relief]\nthreshold = '70'",
+        "[relief]\nmodels = { opus = true }",
+        "[relief]\nmodels = 60",
+        "[relief]\nlevel = 70",
+    ],
+)
+def test_a_bad_relief_is_invalid_and_says_where(tmp_path, table):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "relief" in e.value.why
+
+
 def test_init_ships_the_meta_board_and_keeps_one_already_there(tmp_path):
     made = init(tmp_path / "a", "Acme", "acme/app", debussy="0.0.0", upstream="u")
     text = (made.instance.folder / "boards" / "meta.toml").read_text(encoding="utf-8")

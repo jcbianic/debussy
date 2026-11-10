@@ -14,6 +14,10 @@ owns it, and its definition is a versioned file of its repository, not a table o
     boards    = ["self", "libon"]
     states    = ["landing", "build"]
 
+    [relief]                    # optional: how full a session's context may get before its assignment is relieved or starts a new
+    threshold = 70              # session (ADR 0042, D6): a share of its model's window, in percent (default: 70)
+    models = { opus = 60 }      # a model's own, over the instance's; a post's, in a board's file, over both
+
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
     debussy_version()    the version of Debussy that runs (its package's)
@@ -58,6 +62,25 @@ class Priority(View):
         )
 
 
+THRESHOLD = 70  # the instance's threshold when its file says none (ADR 0042, D6: the default left open, proposed at 70 %)
+
+
+class Relief(View):
+    """How full a session's context may get before its assignment is relieved or starts a new session, in percent of its model's
+    window: the instance's `threshold`, a model's in `models` over it (ADR 0042, D6)."""
+
+    threshold: int = THRESHOLD
+    models: dict[str, int] = Field(default_factory=dict)
+
+    def of(self, model: str, post: int = 0) -> int:
+        """The threshold of a session of `model`: the post's when it says one (`post`, 0: none), else its model's, else the instance's.
+        A model is found by its name, or by the word of its name a served model holds (`opus` in `claude-opus-5-5`)."""
+        if post:
+            return post
+        words = model.split("-")
+        return next((t for m, t in self.models.items() if m == model or m in words), self.threshold)
+
+
 class Instance(View):
     folder: Path
     id: str
@@ -66,6 +89,7 @@ class Instance(View):
     icon: str | None = None
     product: str | None = None
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
+    relief: Relief = Field(default=Relief(), exclude=True)  # the same
 
 
 def find(start: Path) -> Path | None:
@@ -111,6 +135,7 @@ def read(folder: Path) -> Instance:
         icon=icon,
         product=product,
         priority=_priority(data.get("priority", {}), bad),
+        relief=_relief(data.get("relief", {}), bad),
     )
 
 
@@ -125,6 +150,23 @@ def _priority(table: object, bad: Callable[[str], DomainError]) -> Priority:
         if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words) or len(set(words)) != len(words):
             raise bad(f"priority.{name} : une liste de mots, sans doublon, du plus urgent au moins urgent")
     return Priority(**{name: tuple(words) for name, words in table.items()})
+
+
+def _relief(table: object, bad: Callable[[str], DomainError]) -> Relief:
+    def share(v: object) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 100
+
+    if not isinstance(table, dict):
+        raise bad("relief : une table est attendue, [relief]")
+    if unknown := sorted(set(table) - set(Relief.model_fields)):
+        raise bad(f"relief : clé inconnue {unknown[0]!r}, threshold ou models sont attendues")
+    threshold = table.get("threshold", THRESHOLD)
+    if not share(threshold):
+        raise bad("relief.threshold : une part de la fenêtre de contexte, en pour cent, un entier de 1 à 100")
+    models = table.get("models", {})
+    if not isinstance(models, dict) or not all(isinstance(m, str) and m and share(t) for m, t in models.items()):
+        raise bad("relief.models : une table de modèles et de leurs seuils, { opus = 60 }, chacun un entier de 1 à 100")
+    return Relief(threshold=threshold, models=models)
 
 
 def debussy_version() -> str:
