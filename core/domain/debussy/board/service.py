@@ -55,7 +55,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import clones
+from debussy.board import clones, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
@@ -168,7 +168,7 @@ class Boards:
                 raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
             if authors := self._authors(id):
                 raise refused("CREATING", f"le board {id} est déjà en création : agent {authors[0].name}")
-        prompt = d.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
+        prompt = prompts.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         author = Birth(
             role=d.AUTHOR_ROLE,
             owner=f"board:{id}",
@@ -249,8 +249,8 @@ class Boards:
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
         name, role = (x.name, x.master) if x else (b.name, d.MASTER_ROLE)  # unreadable: the core's role, to repair the file
-        brief = d.brief(b.id, x, self._cards(b.id), groups) if x else d.repair(b.id, problem)
-        why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
+        brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
+        why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := self._conversation(talks, conversation, new)) is not None:
             return self._agents.tell(
@@ -288,7 +288,7 @@ class Boards:
             b = self._need(key)
         if not _problem(b.definition) and _parsed(b.definition).cards.type(type) is not None:
             raise refused("EXISTS", f"le board {b.id} a déjà un type de carte {type}")
-        told = self._tell(b.id, d.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
+        told = self._tell(b.id, prompts.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
         with self._lock, self._store.transaction():
             self._write(b.id, caller, "told", f"un type de carte « {type} » à écrire dans le board")  # not the whole prompt it was told
         return told
