@@ -33,7 +33,7 @@ another brick, an extension):
     wire(ledger, settings, sessions, agents, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V8                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V9                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: every view of a card is
 folded from it, pure), timeline.py (its journal told as time, pure), store.py (its tables),
@@ -45,7 +45,7 @@ from debussy.agent import Agents
 from debussy.board import Boards
 from debussy.card.model import ENTRY_KINDS, commands_on_board
 from debussy.card.service import Cards
-from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
+from debussy.card.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
 from debussy.card.views import (
     Answer,
     Answered,
@@ -96,6 +96,7 @@ __all__ = [
     "SCHEMA_V6",
     "SCHEMA_V7",
     "SCHEMA_V8",
+    "SCHEMA_V9",
     "Answer",
     "Answered",
     "Arm",

@@ -30,6 +30,7 @@ whose grammar is this module's:
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
+    master = "promoter"                 # optional: the role of its stage master, an agent the board owns, told each card that enters (ADR 0038)
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -286,6 +287,7 @@ class State:
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
     end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
     fold: bool = False  # the console shows its cards folded to a line by default
+    master: str = ""  # the role of its stage master, the agent told each card that enters it (ADR 0038); "": none
 
 
 @dataclass(frozen=True)
@@ -905,6 +907,7 @@ def parse(text: str, roles: Collection[str] | None = None) -> Definition:
         known = {*CORE_ROLES, *roles, *(id for id, _ in x.roles)}
         named = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
         named += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
+        named += [(f"states[{i}].master", s.master or None) for i, s in enumerate(x.cards.states)]
         for at, role in named:
             if role is not None and role not in known:
                 raise invalid(
@@ -1140,7 +1143,7 @@ class _Reader:
 
     def state(self, s: dict[str, Any], at: str) -> State:
         known = {"id", "label", "from", "when", "start", "end"}
-        self.keys(s, at, known if self.lane else {*known, "fold"})
+        self.keys(s, at, known if self.lane else {*known, "fold", "master"})
         id = s["id"]
         sources = None
         if "from" in s:
@@ -1149,7 +1152,8 @@ class _Reader:
         end = s.get("end", "")
         if "end" in s and end not in OUTCOMES:
             raise self.bad(f"{at}.end", f'comment une {self.noun} y finit : "success" ou "failure", pas {end!r}')
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at))
+        master = self.role_named(s["master"], f"{at}.master") if "master" in s else ""
+        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master)
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
         """A condition, or a list of them (all of them)."""
@@ -1388,6 +1392,18 @@ def orchestration(id: str, d: Definition, t: CardType) -> str:
     return "\n".join([*_described(id, d), "", *_typed(t)])
 
 
+def stage(id: str, d: Definition, state: str) -> str:
+    """What the stage master of a state is told first, before its first card, its role saying what it is (ADR 0038): the board in a few
+    lines and the state it watches, which it hears of each card that enters."""
+    return "\n".join(
+        [
+            *_described(id, d),
+            "",
+            f"Tu es le stage master de l'état `{state}` : tu es prévenu de chaque carte qui y entre, et des cartes qui y sont déjà.",
+        ]
+    )
+
+
 def lane_orchestration(id: str, d: Definition, t: CardType) -> str:
     """What the orchestrator of a lane of type `t` is told first, before its lane, its role saying what it is: the board in a few
     lines (its cards' states, which its lane's cards go through), the cycle of its lanes, and its type: where its branch is named, what
@@ -1434,6 +1450,7 @@ def _described(id: str, d: Definition) -> list[str]:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
         line += {"success": " (une carte y a fini, réussie)", "failure": " (une carte y a fini, échouée)"}.get(s.end, "")
         line += " (ses cartes s'affichent repliées)" if s.fold else ""
+        line += f" (son stage master, de rôle {s.master}, est prévenu de chaque carte qui y entre)" if s.master else ""
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:

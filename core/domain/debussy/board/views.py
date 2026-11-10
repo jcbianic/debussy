@@ -94,6 +94,7 @@ class StateView(View):
     when: str = ""  # what it takes to enter, in words; empty: nothing
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
+    master: str = ""  # the role of its stage master (ADR 0038); empty: none
 
     @classmethod
     def of(cls, s: d.State, x: d.Cycle) -> StateView:
@@ -105,6 +106,7 @@ class StateView(View):
             when=" et ".join(x.describe(c) for c in s.when),
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
+            master=s.master,
         )
 
 
