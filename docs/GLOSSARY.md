@@ -131,7 +131,7 @@ _Avoid_: Prompt, mail
 Who a session works for, one and only one, given when it is created and never changed: the Director, another session, *external* (a
 session started outside Debussy's model, whose owner is told nothing), or something of another brick, such as an assignment, a card, a board
 or a lane. The Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps, shows and
-filters on, and never reads (ADR 0016). An assignment owns its sessions (ADR 0028, 0041); a session owns the sessions it
+filters on, and never reads (ADR 0016). An assignment owns its sessions (ADR 0028, 0042); a session owns the sessions it
 starts unless it names another owner. An assignment has an owner too, in the same words: a card (its orchestrator), a board (its
 master), a lane, the instance, the Director, or another assignment.
 _Avoid_: Parent, holder, creator, requester
@@ -225,7 +225,7 @@ An identity the instance declares, one file each in its repository: a name, a fa
 its instructions, its permissions (its skills, the tools it has, the tools it never has), its model and effort, its **function**, its
 **department** and the agent it **reports to**. The core gives the agents every instance needs; a board may complete one for itself:
 each thing it says replaces what was said below, the rest stays (ADR 0032). An agent plays **assignments**; it keeps no memory from
-one to another, and learns only when the Director asks it to read its assignments and to propose a new version of itself (ADR 0041).
+one to another, and learns only when the Director asks it to read its assignments and to propose a new version of itself (ADR 0042).
 French: *agent*.
 _Avoid_: Role, persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
 
@@ -243,7 +243,7 @@ _Avoid_: Team, division, board (a board is a line of work, a department a group 
 A function held for a scope by one agent or more, each with its **weight**: the instance (its Instance Master), a board (its Board
 Master), a lane type (its Lane Master), a state (its Stage Master), a card type (its Orchestrator). Each assignment it gives draws its
 agent among them at weighted random; it takes only agents of its function. The posts are the organisation of the work: a board's under
-its Board Master's, the Board Masters under the Instance Master's (ADR 0041). French: *poste*.
+its Board Master's, the Board Masters under the Instance Master's (ADR 0042). French: *poste*.
 _Avoid_: Role, seat, slot, position
 
 **Assignment**:
@@ -252,7 +252,7 @@ assignment's. It works for one owner, given at its birth, and carries nothing fr
 and of card 15 may be the same agent, never the same memory. One of its sessions is its **current session** (the newest not archived),
 the one that hears what is said to it; when that session's context reaches the **threshold**, an orchestrator's assignment starts a new
 session, a master's is relieved. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes
-it. It keeps no journal of its own (ADR 0028, 0041). French: *affectation*.
+it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*.
 _Avoid_: Agent (the identity it plays), session (one of its sessions), job, mission
 
 **Delegation**:
@@ -263,12 +263,12 @@ _Avoid_: Sub-agent (ADR 0028's word), sub-session (a session's), child, helper
 **Relief**:
 An assignment of a master's post: it holds the post until its session's context reaches the threshold, then the post hands over to a
 new one, its agent drawn again. The one that leaves writes its **handover** in its owner's journal, the memory from one relief to the
-next. A conversation of a board's master is one (ADR 0039, 0041). French: *relève*, *passation*.
+next. A conversation of a board's master is one (ADR 0039, 0042). French: *relève*, *passation*.
 _Avoid_: Shift, rotation (the whole of them), term
 
 **Threshold**:
 How full a session's context may get before its assignment is relieved or starts a new session, as a share of its model's context
-window: the instance's, a model's over it, a post's over both (ADR 0041). French: *seuil*.
+window: the instance's, a model's over it, a post's over both (ADR 0042). French: *seuil*.
 _Avoid_: Limit, quota (the account's), capacity (a host's, a board's)
 
 ### Host
@@ -309,7 +309,7 @@ a journal of the same shape, its kinds declared by its lane type.
 A card's journal keeps, on each line, the state the card was at once it was written, and is also read wider, its lines always in
 the journal's order: a **board's** is the lines of its cards (archived ones too), a **state's** the lines written while a card was at
 that state of the board, the **instance's** every card's line. A board has lines of its own too (ADR 0017, A11), the only memory
-its assignments share, from one relief of its master to the next (ADR 0028, 0041): it registered, each definition adopted (the states it gained and lost), each message told to its master,
+its assignments share, from one relief of its master to the next (ADR 0028, 0042): it registered, each definition adopted (the states it gained and lost), each message told to its master,
 and the **notes** its master or the Director write in it.
 _Avoid_: Log, history, card log
 
@@ -401,7 +401,7 @@ _Avoid_: Template, kind (a journal line's), category, label
 The assignment a card owns (`card:<id>`) to make it move forward, given by the post its card type declares, to an agent whose function
 is Orchestrator: it delegates the work, deposits the artifacts, asks for the decisions, says the card's progress and moves the card.
 Started when the card is created, if its card type has such a post; each decision taken and each journal line written by another is told
-to it. It is never relieved: at its threshold, the same agent starts a new session (ADR 0041). A lane has a **Lane Master** instead.
+to it. It is never relieved: at its threshold, the same agent starts a new session (ADR 0042). A lane has a **Lane Master** instead.
 French: *orchestrateur*.
 _Avoid_: Card session, worker, taskmaster
 
@@ -523,14 +523,14 @@ The post a board gives to watch over it as a whole, its **Board Master**, held b
 what they see or decide, they note in the board's journal. French: *master du board*.
 Its reliefs are its **conversations** (`master-<id>`, `master-<id>.2`…): a message goes to the one it names, to a new one, or by default
 to the newest not archived; archiving a conversation is archiving its session, and the threshold opens the next one in the place of the
-one that fills (ADR 0039, 0041). French: *conversation du master*.
+one that fills (ADR 0039, 0042). French: *conversation du master*.
 _Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
 
 **Stage master**:
 The post a board gives one of its states, held by the agents that state names (`master = …`; the core gives none, the instance or the
 board does): its assignment, owned by the board (`board:<id>`) and born by the first card that enters the state, is told each card that
 enters it, with the cards already there, once per entry (the engine's pass tells a card the pause refused). A message, never a barrier:
-it moves no card of itself and never holds one back (ADR 0040); it is relieved like a master's (ADR 0041). What it does is its agent's. French: *stage master*, *maître d'étape*.
+it moves no card of itself and never holds one back (ADR 0040); it is relieved like a master's (ADR 0042). What it does is its agent's. French: *stage master*, *maître d'étape*.
 _Avoid_: Station agent, hook, watcher (nothing runs on its own: the card's entry tells it)
 
 ### Lanes
@@ -560,7 +560,7 @@ destination and lands there. Debussy names it; the lane's Lane Master makes, mer
 **Lane Master**:
 The post a lane type gives its lanes, held by the agents it names, of the function Lane Master: its assignment, owned by the lane
 (`lane:<id>`) and started by the first message told to it, cuts the lane's branch, proposes its cards and merges their work into the
-branch; it is relieved like a board's master (ADR 0024, 0041). French: *lane master*.
+branch; it is relieved like a board's master (ADR 0024, 0042). French: *lane master*.
 _Avoid_: Lane orchestrator (ADR 0024's word)
 
 **Join**:

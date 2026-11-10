@@ -1,6 +1,6 @@
 # Les agents comme identités, leurs affectations, leur organisation
 
-Une exploration, pas une décision : ce que le Directeur en a tranché est l'**ADR 0041** et le glossaire, qui l'emportent sur cette
+Une exploration, pas une décision : ce que le Directeur en a tranché est l'**ADR 0042** et le glossaire, qui l'emportent sur cette
 note. Elle part de sa demande du 2026-11-10 : « une identité, ce serait un nom et un visage […], un set de
 permissions, des instructions, et puis un type d'affectation » ; « peut-être que c'est plus logique de parler d'agent pour ces
 identités, et ce qu'on a défini préalablement comme agent serait une affectation de l'agent » ; « une organisation avec des
@@ -202,7 +202,7 @@ Chacune une PR, dans l'ordre, chacune utile seule :
 
 ## 8. Le prototype
 
-Jetable, dans la vraie console, retiré avant la fusion : il vit dans l'histoire de la branche de l'ADR 0041, au commit `aef3bec` (`core/console/layers/agent/app/{pages/prototype,components/agent/proto,utils/prototypeOrg.ts}`,
+Jetable, dans la vraie console, retiré avant la fusion : il vit dans l'histoire de la branche de l'ADR 0042, au commit `aef3bec` (`core/console/layers/agent/app/{pages/prototype,components/agent/proto,utils/prototypeOrg.ts}`,
 `app/assets/css/components/prototype-org.css`, une entrée « Organisation » dans la barre
 latérale). Des données fictives, rien n'est lu de la passerelle. `pnpm dev` dans `core/console`, puis :
 
@@ -315,4 +315,4 @@ hiérarchie des postes lui donne un chef par poste, celle des agents un seul.
 ### Le reste, tranché
 
 Le mot : la **fonction** de l'agent, pas son type (« oui ça me va »). La hiérarchie des agents ne fait rien d'autre que dire à qui un
-agent peut déléguer ; la page la montre. Le tout est l'ADR 0041.
+agent peut déléguer ; la page la montre. Le tout est l'ADR 0042.

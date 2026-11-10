@@ -1,4 +1,4 @@
-# ADR 0041 — L'agent est une identité ; il tient des postes, qui lui donnent des affectations
+# ADR 0042 — L'agent est une identité ; il tient des postes, qui lui donnent des affectations
 
 **Statut** : accepté (2026-11-10). Tranché avec le Directeur, question par question, dans l'exploration
 `docs/research/agents-identites-et-organisation.md` (ses mots : « une identité, ce serait un nom et un visage […], un set de
