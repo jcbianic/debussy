@@ -8,7 +8,7 @@ import Columns from "./Columns.vue";
 const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", review: "En revue" };
 /** A move to `state`, refused with `why` (empty: admitted), as the brick judged it. */
 const move = (state: string, why = ""): PlacedMove => ({ state, label: LABELS[state] ?? state, refused: why });
-const quiet: PlacedActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 };
+const quiet: PlacedActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false };
 const placed = (id: number, at: string, moves: PlacedMove[], awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "" },
   activity: { ...quiet, ...activity }, moves, awaited, waiting: [], outcome: "",
@@ -127,4 +127,13 @@ test("it follows the start mark onto another column", async () => {
   const { find } = await mount(wrapper);
   assert.ok(find("[data-test=board-column-work] [data-test=board-state-review] [data-test=new]"));
   assert.equal(find("[data-test=board-state-todo] [data-test=new]"), null);
+});
+
+test("the page draws what holds a state's cards back in the head of a column that has one state, in each state's head otherwise", async () => {
+  const wrapper = defineComponent({ render: () => h(Columns, props(), { limit: (p: { state: string }) => h("i", { class: "slot-limit" }, p.state) }) });
+  const { find, findAll } = await mount(wrapper);
+  assert.deepEqual(findAll(".slot-limit").map((e) => e.textContent), ["todo", "doing", "review"]);
+  assert.ok(find("[data-test=board-column-todo] header .slot-limit"));   // one state: in the column's head
+  assert.equal(find("[data-test=board-column-work] header .slot-limit"), null);
+  assert.ok(find("[data-test=board-state-doing] .columns__state-head .slot-limit"));   // several: in each state's head
 });

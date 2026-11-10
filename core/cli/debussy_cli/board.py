@@ -27,9 +27,10 @@
         say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--json]
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
-    debussy board capacity --id ID [--value N] [--json]
+    debussy board capacity --id ID [--state S] [--value N] [--pause | --resume] [--json]
         how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
-        work and those that wait their turn; this machine's, kept by the ledger, never in the board's file
+        work and those that wait their turn; with --state S, how many may be at that state, and --pause holds it (no card is placed
+        at it that was not there) until --resume; this machine's, kept by the ledger, never in the board's file
     debussy board clone --id ID [--json]
         the board's clone made where it belongs, if no git clone is there: `git clone` of its repository (exit 3 when git fails)
     debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--json]
@@ -64,6 +65,7 @@ from debussy.board import (
     NewBoard,
     NewType,
     SetCapacity,
+    SetPause,
     StateView,
 )
 from debussy.card import StateLineView, TurnsView
@@ -308,11 +310,17 @@ def capacity(
     state: Annotated[
         str, typer.Option(help="A state of the board: its capacity is how many cards may be at it at once, the others queue.")
     ] = "",
+    paused: Annotated[bool | None, typer.Option("--pause/--resume", help="With --state: no card is placed at it until resumed.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Set a board's capacity, or say it with the cards at work and those that wait their turn; with `--state`, that state's."""
+    """Set a board's capacity, or say it with the cards at work and those that wait their turn; with `--state`, that state's, and
+    its pause (`--pause`: no card is placed at it that was not there; `--resume`)."""
     debussy = wiring.debussy()
     key = _needed(id)
+    if paused is not None:
+        if not state:
+            raise invalid("STATE", "--state manque : dites quel état mettre en pause ou reprendre")
+        debussy.boards.set_pause(key, SetPause(state=state, paused=paused), caller_of(debussy))
     if value is not None:
         debussy.boards.set_capacity(key, SetCapacity(value=value, state=state), caller_of(debussy))
     on = debussy.cards.on_board(key)
@@ -325,6 +333,7 @@ def capacity(
 def state_line_text(id: str, state: str, x: StateLineView) -> str:
     limit = f"{x.capacity} card(s) at it at once" if x.capacity else "no limit"
     line = f" in line: {', '.join(map(str, x.queue))}" if x.queue else " none in line"
+    limit += ", paused" if x.paused else ""
     return f"capacity {id} {state}: {limit}; placed: {', '.join(map(str, x.placed)) or 'none'};{line}"
 
 

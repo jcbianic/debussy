@@ -18,7 +18,7 @@ const id = computed(() => String(route.params.id));
 const tab = computed(() => boardTab(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: boardTabQuery(t) });
 const b = useBoard(id);
-const { data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
+const { data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
@@ -65,6 +65,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :columns="columns" :strays="strays" :busy="moving.busy.value || relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
                    :card-to="cardTo" :session-to="sessionTo" @move="b.move" @relaunch="b.relaunch" @fold="fold">
+        <template #limit="{ state }">
+          <BoardColumnLimit v-if="!data.board.states.find((st) => st.id === state)?.end" :state="data.board.states.find((st) => st.id === state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
+        </template>
         <template #start>
           <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
           <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :born="data.board.states.find((s) => s.start)?.label" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
@@ -74,9 +77,6 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #rail>
       <BaseFold v-if="!data.board.problem && (turns.capacity || inLine.length)" title="File d'attente" icon="i-lucide-clock" :count="inLine.length">
         <BoardLine :cards="inLine" />
-      </BaseFold>
-      <BaseFold v-if="!data.board.problem" title="Capacité des états" icon="i-lucide-gauge">
-        <BoardStateCapacity :states="data.board.states" :lines="stateLines" :busy="capacitating.busy.value" @set="setStateCapacity" />
       </BaseFold>
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
