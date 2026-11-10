@@ -49,9 +49,16 @@ export function useCardPage(id: Ref<string>) {
     }
     return done;
   };
-  const inbox = useCardPrototypeInbox(card.prototyped);
+  const inbox = useCardPrototypeInbox();
+  /** The proposal of a prototype, sent: taken off the page first, so that the Director sees what comes of it and a next proposal may come. */
+  const sendPrototype = async () => {
+    const m = inbox.proposal.value;
+    if (!m) return;
+    inbox.drop();
+    await card.prototyped(m);
+  };
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
-  return { ...card, decide, tell, frame: inbox.frame, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline };
+  return { ...card, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline };
 }

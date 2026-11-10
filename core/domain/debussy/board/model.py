@@ -1545,12 +1545,15 @@ QUESTIONNAIRE = (
 PROTOTYPE = (
     "Un prototype se dépose comme un seul fichier `.html`, en UTF-8, de 200 Ko au plus : une page autonome (son script et son style"
     " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans requête réseau (ni fetch, ni ressource, ni script"
-    ' externes), sans accès à la console. Le Directeur l\'essaie, et la page lui répond par `parent.postMessage(message, "*")` (la cible'
-    " est `*` : un cadre isolé n'a pas d'origine, et n'envoie que des données) : un choix, `{type: \"choice\", artifact: <la ligne du"
-    ' questionnaire que tu as déposé avant>, question: "<id>", option: "<id>", note: "…"}` (la note est facultative), qui répond à'
-    ' la question de ce questionnaire ; ou une note libre, `{type: "note", text: "…"}`, une ligne `prototype-answer` du journal (si'
-    " le type de ta carte la déclare). Un autre message est ignoré. Chaque retour t'est dit par un message ; le dernier compte ; il ne"
-    " déplace pas la carte."
+    ' externes), sans accès à la console. Le Directeur l\'essaie, et la page lui propose une réponse par `parent.postMessage(message, "*")`'
+    " (la cible est `*` : un cadre isolé n'a pas d'origine, et n'envoie que des données) : un choix, `{type: \"choice\", artifact: <la"
+    ' ligne du questionnaire que tu as déposé avant>, question: "<id>", option: "<id>", note: "…"}` (la note est facultative), qui'
+    ' répond à la question de ce questionnaire ; ou une note libre, `{type: "note", text: "…"}`, une ligne `prototype-answer` du journal'
+    " (si le type de ta carte la déclare). `question` et `option` font 200 caractères au plus, une note 4000 ; un autre message est ignoré."
+    " Rien n'est écrit sur le seul message : la console montre au Directeur ce que le prototype propose, et le retour ne part qu'à son clic"
+    " sur Envoyer. Un seul message attend à la fois, le dernier remplace le précédent : n'en envoie pas deux d'affilée. La page ne sait"
+    " pas si son message a été accepté ou refusé (le refus du core n'est montré qu'au Directeur) : ne bâtis pas sur un accusé. Chaque retour"
+    " envoyé t'est dit par un message ; le dernier compte ; il ne déplace pas la carte."
 )
 
 CAPTURES = (

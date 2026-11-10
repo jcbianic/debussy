@@ -22,9 +22,10 @@ export function useCard(id: Ref<string>) {
   const decide = (choice: CardChoice) => deciding.run(async () => { await api.decide(id.value, choice); await refresh(); });
   const answering = useAct();
   const answer = (a: CardAnswer) => answering.run(async () => { await api.answer(id.value, a); await refresh(); });
-  /** What a prototype said: a choice is an answer to the questionnaire it names, a note a line of the journal; the core refuses what the
-   *  card's questionnaire or board does not know, and its why is in `answering.failure`, as for a question answered. */
-  const prototyped = (m: CardPrototypeMessage) => answering.run(async () => {
+  const prototyping = useAct();
+  /** What a prototype proposed, sent once the Director confirmed it: a choice is an answer to the questionnaire it names, a note a line of
+   *  the journal; the core refuses what the questionnaire or the board does not know, and its why is in `prototyping.failure`. */
+  const prototyped = (m: CardPrototypeMessage) => prototyping.run(async () => {
     if (m.type === "choice") await api.answer(id.value, { artifact: m.artifact, question: m.question, option: m.option, note: m.note ?? "" });
     else await api.write(id.value, { kind: CARD_PROTOTYPE_NOTE, text: m.text });
     await refresh();
@@ -52,5 +53,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
+  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
 }

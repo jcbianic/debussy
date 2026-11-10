@@ -889,6 +889,7 @@ def test_a_prototype_is_a_form_the_session_is_told_and_another_word_is_refused_w
     assert "`maquette` Maquette (un prototype)" in text and "fichier `.html`" in text and "200 Ko" in text
     assert 'parent.postMessage(message, "*")' in text and '{type: "choice", artifact:' in text and '{type: "note", text:' in text
     assert "ne te renvoie rien" not in text
+    assert "200 caractères" in text and "4000" in text and "clic sur Envoyer" in text and "ne sait pas si son message a été accepté" in text
     with pytest.raises(DomainError, match="prototype"):
         m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "maquette"\nform = "proto"\n'))
 
