@@ -753,6 +753,28 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
 
 
+def test_an_artifact_type_may_be_optional_and_a_board_cannot_ask_for_one():
+    typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\noptional = true\n[[types.artifacts]]\nid = "diff"\n'
+    t = grammar.parse(minimal(typed)).cards.types[0]
+    assert [(a.id, a.optional) for a in t.artifacts] == [("screens", True), ("diff", False)]
+    assert "true ou false" in refused(minimal(typed.replace("optional = true", 'optional = "oui"')))
+    asked = typed + '[[states]]\nid = "done"\nwhen = {{ artifact = "{}" }}\n'
+    assert grammar.parse(minimal(asked.format("diff"))).cards.types[0].artifacts[1].id == "diff"
+    why = refused(minimal(asked.format("screens")))
+    assert "un artefact optionnel ne peut pas être exigé" in why and "screens" in why
+    on = typed + '[[types.decisions]]\nid = "d"\non = ["screens"]\noptions = [{ id = "ok", green = true }]\n'
+    assert "un artefact optionnel ne peut pas être exigé" in refused(minimal(on))
+
+
+def test_an_id_optional_in_one_type_cannot_be_asked_by_an_entry_though_the_other_type_declares_it_plain():
+    two = '[[types]]\nid = "a"\n[[types.artifacts]]\nid = "screens"\noptional = true\n[[types]]\nid = "b"\n[[types.artifacts]]\nid = "screens"\n'
+    assert "un artefact optionnel ne peut pas être exigé" in refused(
+        minimal(two + '[[states]]\nid = "done"\nwhen = { artifact = "screens" }\n')
+    )
+    plain = two + '[[types.decisions]]\nid = "d"\non = ["screens"]\noptions = [{ id = "ok", green = true }]\n'
+    assert grammar.parse(minimal(plain)).cards.types[1].decisions[0].on == ("screens",)  # a `on` is held to its own type's
+
+
 def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_address():
     d = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'))
     t = d.cards.types[0]

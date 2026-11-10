@@ -176,6 +176,15 @@ def test_a_mistake_in_the_lanes_is_refused_with_its_place(old, new, at):
     assert at in refusal(BOARD.replace(old, new))
 
 
+def test_an_optional_artifact_of_a_lane_type_cannot_be_asked_for_by_a_lane_state_or_a_decision():
+    optional = BOARD.replace('id = "scope"\nlabel = "Le scope"', 'id = "scope"\nlabel = "Le scope"\noptional = true')
+    assert "un artefact optionnel ne peut pas être exigé" in refusal(optional)  # the decision `scope` is taken on it
+    entry = optional.replace('on = ["scope"]', "on = []").replace('when = { decision = "scope" }', 'when = { artifact = "scope" }')
+    why = refusal(entry)
+    assert "un artefact optionnel ne peut pas être exigé" in why and "lanes.states" in why
+    assert grammar.parse(entry.replace("optional = true", "optional = false"))  # asked for, not optional: read
+
+
 def test_the_lanes_section_is_closed_and_asks_for_states_and_a_type():
     assert "lanes.extra" in refusal(BOARD.replace("[[lanes.states]]", "[lanes]\nextra = 1\n\n[[lanes.states]]", 1))
     assert "lanes.types" in refusal(BOARD.split("[[lanes.types]]", 1)[0])  # states without a type: no implicit one, no lane could open
