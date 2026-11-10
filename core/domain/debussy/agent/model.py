@@ -229,6 +229,16 @@ def line(chiefs: Mapping[str, str]) -> dict[str, Place]:
     }
 
 
+def reported(name: str, agent: str, n: int, status: str, result: str) -> str:
+    """What the owner of a delegation is told when one of its runs ends (ADR 0028, « Ce qui suit », 2): which, how, the end of its
+    result, and where to read it all."""
+    lines = [f"La délégation {name} ({agent}) a fini son run {n} : {status}."]
+    if result:
+        lines += ["", result]
+    lines += ["", f"Tout ce qu'elle a fait : `debussy session show --name {name}`."]
+    return "\n".join(lines)
+
+
 def under(places: Mapping[str, Place], chief: str) -> list[str]:
     """Every agent below `chief` in the line (`line`'s places), directly or further down, depth first and by id: those it may delegate
     to (ADR 0042, D7). A broken link is not followed: an agent whose chief is unknown or loops heads its own line."""

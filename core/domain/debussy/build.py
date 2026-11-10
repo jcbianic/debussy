@@ -75,11 +75,12 @@ class Debussy:
         """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
         return self.assignments.renewal(owner, role)
 
-    def sweep(self) -> dict[str, session.Swept | board.Synced | card.Released | Sampled | QuotaSampled]:
-        """The engine's pass over every brick, in order. Idempotent. An agent has none of its own: it tells Session's when its sessions
-        give way to a new one (`renewal`)."""
+    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled]:
+        """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
+        (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
             "sessions": self.sessions.sweep(self.ranking(), self.renewal),
+            "assignments": self.assignments.report(),
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
             "host": self.host.sample(),

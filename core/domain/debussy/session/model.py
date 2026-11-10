@@ -328,11 +328,15 @@ def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
 RESULT_TOLD = 1500  # how much of a sub-session's result its owner is told; the rest is in its run
 
 
+def result_end(run: Run) -> str:
+    """The end of a run's result, what its owner is told of it (`RESULT_TOLD` characters at most); the rest is in its run."""
+    result = run.result.strip()
+    return "…" + result[-RESULT_TOLD:] if len(result) > RESULT_TOLD else result
+
+
 def ended_note(name: str, run: Run) -> str:
     """What the owner of a sub-session is told when one of its runs ends: which, how, the end of its result, and where to read it all."""
-    result = run.result.strip()
-    if len(result) > RESULT_TOLD:
-        result = "…" + result[-RESULT_TOLD:]
+    result = result_end(run)
     lines = [f"La sous-session {name} a fini son run {run.n} : {run.status}."]
     if result:
         lines += ["", result]
