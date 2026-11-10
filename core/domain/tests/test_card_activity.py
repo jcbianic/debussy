@@ -2,6 +2,8 @@
 awaits that the Director alone takes, the sessions it owns and their trees; since when, whether it is late; its progress, a line of its
 journal; relaunching it. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
 
+import subprocess
+
 import pytest
 
 from conftest import touching
@@ -348,8 +350,69 @@ def test_a_cards_diff_gathers_the_files_its_orchestrator_and_what_it_delegated_c
     assert d.files[0].diff[-3:] == ["-x", "+y", "+z"] and d.files[1].session == helper.session
 
 
+# ---- the home: where a session belongs
+
+
+def test_a_session_belongs_to_the_card_of_its_orchestrator_whatever_its_depth(act):
+    c = new(act)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    deeper = act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner=f"session:{helper.session}", cwd="/w")), ORCHESTRATOR)
+    direct = act.sessions.tell(Tell(name="direct", text="x", start=Start(owner=f"card:{c}", cwd="/w")))
+    for s in ("card-1", helper.session, deeper.session, direct.session):
+        h = act.cards.home(s)
+        assert (h.card, h.card_title, h.board, h.board_name) == (int(c), "Un tableau", "act", "Act")
+
+
+def test_a_session_of_no_card_has_no_home_and_an_unknown_one_is_not_found(act):
+    free = act.sessions.tell(Tell(name="libre", text="x", start=Start(cwd="/w")))
+    assert act.cards.home(free.session).model_dump() == {"card": 0, "card_title": "", "board": "", "board_name": ""}
+    with pytest.raises(DomainError):
+        act.cards.home("nope")
+
+
+def test_a_boards_session_belongs_to_the_board_alone(act):
+    s = act.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:act", cwd="/w")))
+    h = act.cards.home(s.session)
+    assert (h.card, h.board, h.board_name) == (0, "act", "Act")
+
+
+def test_a_session_of_a_board_not_registered_belongs_to_nothing(act):
+    s = act.sessions.tell(Tell(name="auteur", text="x", start=Start(owner="board:fantome", cwd="/w")))
+    assert act.cards.home(s.session).model_dump() == {"card": 0, "card_title": "", "board": "", "board_name": ""}
+
+
 def test_a_card_that_changed_nothing_has_an_empty_diff_and_an_unknown_card_has_none(act):
     assert act.cards.diff(new(act)).files == []
     with pytest.raises(DomainError) as e:
         act.cards.diff("99")
     assert e.value.kind is Kind.NOT_FOUND
+
+
+def _git(where, *args):
+    subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+
+
+def test_a_cards_diff_is_what_its_branch_changed_even_when_its_sessions_edited_through_bash(act):
+    c = new(act)
+    repo = act.folder.parent
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "keep.txt").write_text("a\n")
+    (repo / "gone.txt").write_text("x\n")
+    _git(repo, "add", "."), _git(repo, "commit", "-qm", "base")
+    (
+        _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD"),
+        _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
+    )
+    assert act.cards.diff(c).files == []  # no branch named after the card: its sessions' edits, none here
+    _git(repo, "checkout", "-q", "-b", f"card-{c}-sujet")
+    (repo / "keep.txt").write_text("a\nb\n")
+    (repo / "new.py").write_text("print(1)\n")
+    (repo / "gone.txt").unlink()
+    _git(repo, "add", "-A"), _git(repo, "commit", "-qm", "work")
+    files = {f.path: f for f in act.cards.diff(c).files}
+    assert {p: (f.kind, f.added, f.removed) for p, f in files.items()} == {
+        "keep.txt": ("edit", 1, 0),
+        "new.py": ("write", 1, 0),
+        "gone.txt": ("edit", 0, 1),
+    }
+    assert files["keep.txt"].diff == ["@@ -1 +1,2 @@", " a", "+b"] and files["keep.txt"].session == ""

@@ -3,6 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import zlib from "node:zlib";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -424,6 +425,23 @@ test("an archived session is woken by a message, and stays archived", async () =
   assert.equal(await page.locator("button:has-text('Archiver')").count(), 0);
 });
 
+test("a file joined to a message is drawn in the conversation, and the run is told where it is", async () => {
+  await page.goto(`${BASE}/sessions/demo`);
+  await page.locator("[data-test=message]").waitFor();
+  const png = solid(240, 140, [30, 120, 160]);
+  await page.setInputFiles("[data-test=picker]", [{ name: "photo.png", mimeType: "image/png", buffer: png }, { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("des notes") }]);
+  assert.equal(await page.locator("[data-test=chip]").count(), 2);
+  await page.fill("[data-test=message]", "regarde ceci");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "composer-files.png") });   // for a demo, not a check
+  await page.click("button:has-text('Envoyer')");
+  await said("Réponse à : regarde ceci").waitFor({ timeout: 20000 });
+  assert.equal(await page.locator("[data-test=chip]").count(), 0, "the files are sent, the chips gone");
+  await page.locator("[data-test=file-image] img").waitFor();
+  assert.equal(await page.locator("[data-test=file-image] img").evaluate((i) => i.naturalWidth), 240, "the gateway serves the image");
+  assert.match(await page.locator("[data-test=file-link]").first().textContent(), /notes\.txt/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "conversation-files.png") });   // for a demo, not a check
+});
+
 test("the sidebar folds and remembers it", async () => {
   await page.getByRole("button", { name: "Replier la barre" }).click();
   await page.waitForSelector(".shell[data-collapsed]");
@@ -783,17 +801,32 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.click("[data-test=board-new-card]");
   assert.equal(await page.locator("button:has-text('Poser')").isDisabled(), true);   // the title is the only required field
   await page.fill("[data-test=board-new-card-title]", "Le tableau des cartes");
-  await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
+  await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.\n\n## Détails\n\n" + Array.from({ length: 10 }, (_, i) => `- le point **${i + 1}** de la demande`).join("\n"));
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-state-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
+  const clamp = page.locator("[data-test=card-brief]");   // markdown, held to a fixed height, unfolded by its button
+  assert.equal(await clamp.locator("h4", { hasText: "Détails" }).count(), 1);
+  assert.equal(await clamp.locator("li strong").count(), 10);
+  const folded = (await clamp.locator(".clamp__box").boundingBox()).height;
+  assert.ok(folded < 200);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-1-folded.png") });   // for a demo, not a check
+  await clamp.locator("[data-test=clamp-toggle]", { hasText: "Tout afficher" }).click();
+  assert.ok((await clamp.locator(".clamp__box").boundingBox()).height > folded + 100);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-2-unfolded.png") });
+  await clamp.locator("[data-test=clamp-toggle]", { hasText: "Réduire" }).click();
+  assert.equal((await clamp.locator(".clamp__box").boundingBox()).height, folded);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+Carte\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
-  await crumbs().locator("[aria-current=page]", { hasText: "1" }).waitFor();
-  assert.match(await crumbs().innerText(), /self\s+1/);
+  await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
+  assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Journal/);
+  await page.click("[data-test=card-tab-diff]");
+  await crumbs().locator("[aria-current=page]", { hasText: "Diff" }).waitFor();
+  await page.click("[data-test=card-tab-journal]");   // back to the journal, where the next tests read the card
+  await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();   // seen in its board
 });
 
@@ -812,7 +845,13 @@ test("the sessions a card owns are in its rail", async () => {
     body: JSON.stringify({ name: "orch-1", text: "au travail", start: { owner: "card:1", cwd: tmp } }),
   });
   assert.equal(r.status, 201);
-  await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).waitFor();
+  await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).click();
+  await page.waitForURL(/\/sessions\//);
+  // A session of a card is drawn under it, under its board: Board › Carte › Session, and the card's crumb leads back to it.
+  await crumbs().locator("[aria-current=page]", { hasText: "orch-1" }).waitFor();
+  assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+orch-1/);
+  await crumbs().locator("a", { hasText: "Le tableau des cartes" }).click();
+  await page.waitForURL("**/boards/self/cards/1");
 });
 
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
@@ -857,6 +896,10 @@ test("the list shows the cards, each opening in its board; a card is archived in
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
   await page.goto(`${BASE}/observability/cards`);
   assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
+  await page.goto(`${BASE}/observability/host`);   // the badges are on every tab of the page, so the tabs do not jump from one to the next
+  await page.locator("[data-test=tab-count-Cartes]").waitFor();
+  assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^[\d–]+$/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
   await page.goto(`${BASE}/cards/2`);   // led to its board; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
@@ -948,6 +991,32 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.locator("[data-test=page-rail] [data-test=board-tell]").waitFor();   // its master, spoken to from here too
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/self");
+  await page.goto(`${BASE}/instance/boards`);
+});
+
+test("a board's configuration draws its workflow above its definition: a state says what it takes, a draft redraws it", async () => {
+  await page.goto(`${BASE}/instance/boards/self`);
+  await page.locator("[data-test=board-flow-state-draft]").waitFor();
+  await page.locator("[data-test=board-flow-state-on-hold]").waitFor();
+  assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /Cliquez un état/);
+  await page.locator("[data-test=board-flow-state-on-hold]").click();
+  assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /On y vient de partout/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-1-state-selected.png") });   // for a demo, not a check
+  await page.locator("[data-test=board-flow-type] button", { hasText: "Carte" }).click();
+  await page.locator("[data-test=board-flow-state-draft][data-lit]").waitFor();
+  const text = await page.inputValue("[data-test=board-editor]");
+  await page.fill("[data-test=board-editor]", text + '[[states]]\nid = "review"\nlabel = "Revue"\nfrom = ["on-hold", "done"]\n[[states]]\nid = "done"\nlabel = "Fini"\nfrom = ["review"]\nwhen = { artifact = "pr" }\nend = "success"\n'
+    + '[[states]]\nid = "dropped"\nlabel = "Abandonné"\nfrom = ["draft", "on-hold", "review"]\nend = "failure"\n');
+  await page.locator("[data-test=board-flow-state-done]").waitFor();   // redrawn once the typing pauses, nothing saved
+  await page.locator("[data-test=board-flow-state-done]").click();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-0-draft-redrawn.png") });   // for a demo, not a check
+  assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /Il faut un artefact « La PR »/);
+  await page.click("[data-test=board-flow-reveal]");
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "TEXTAREA");
+  await page.fill("[data-test=board-editor]", text + "[[states]]\n");
+  await page.locator("[data-test=board-flow-problem]").waitFor();   // a draft that does not read: why, over the last drawing
+  await page.locator("[data-test=board-flow-state-done]").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-2-draft-that-does-not-read.png") });
   await page.goto(`${BASE}/instance/boards`);
 });
 
@@ -1285,6 +1354,15 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
   await page.locator("[data-test=chat]", { hasText: "Où en es-tu, orchestrateur ?" }).waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-tab.png") });   // for a demo, not a check
+  // A file dropped on that composer (a real drop, with its DataTransfer) waits as a chip, goes with the message, and is drawn in the thread.
+  const dropped = await page.evaluateHandle(() => { const dt = new DataTransfer(); dt.items.add(new File(["des notes"], "glisse.txt", { type: "text/plain" })); return dt; });
+  await page.locator("[data-test=composer]", { has: page.locator("[data-test=card-tell]") }).dispatchEvent("drop", { dataTransfer: dropped });
+  await page.locator("[data-test=chip]", { hasText: "glisse.txt" }).waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-chip.png") });   // for a demo, not a check
+  await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
+  await page.locator("[data-test=file-link]", { hasText: "glisse.txt" }).waitFor();
+  assert.equal(await page.locator("[data-test=chip]").count(), 0, "sent: the chip is gone");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-sent.png") });   // for a demo, not a check
   await page.click("[data-test=card-tab-demo]");
   assert.match(await page.locator("[data-test=card-course]").innerText(), /En revue\s+1 passage/);
   await page.locator("[data-test=card-decision-since]").waitFor();
@@ -1294,8 +1372,21 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
   await page.click("[data-test=card-tab-demo]");
+  // Its decisions are docked at the foot of the screen, whatever the height of the page, on a ground that is opaque under every skin.
+  for (const skin of ["strip", "orbite"]) {
+    await page.evaluate((s) => { document.documentElement.dataset.skin = s; }, skin);
+    const gap = await page.evaluate(() => innerHeight - document.querySelector(".card-foot").getBoundingClientRect().bottom);
+    assert.ok(gap >= 0 && gap <= 24, `${skin}: the foot is docked at the bottom of the screen (${gap}px)`);   // held
+    assert.match(await page.evaluate(() => getComputedStyle(document.querySelector("[data-test=card-decisions]")).backgroundColor), /^rgb\(/, `${skin}: opaque`);   // held
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `bandeau-${skin}.png`) });   // for a demo, not a check
+  }
+  await page.evaluate(() => { document.documentElement.dataset.skin = "strip"; });
   assert.ok(await page.locator("[data-test=card-option-validation-fix]").isDisabled());   // « Corriger » asks for a note
+  assert.equal(await page.locator("[data-test=card-option-validation-ok]").getAttribute("class").then((c) => /bg-primary/.test(c ?? "")), true);   // no note: « Validé » is the main button
+  if (process.env.E2E_SHOTS) await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, "decision-1-no-note.png") });   // for a demo, not a check
   await page.fill("[data-test=card-note-validation]", "Trop petit.");
+  await page.waitForFunction(() => /bg-primary/.test(document.querySelector("[data-test=card-option-validation-fix]")?.className ?? ""));   // a note: « Corriger » takes over
+  if (process.env.E2E_SHOTS) { await page.mouse.move(0, 0); await page.waitForTimeout(500); await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, "decision-2-note.png") }); }   // for a demo, not a check
   await page.click("[data-test=card-option-validation-fix]");
   await page.locator("[data-test=card-version-1] summary", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
   await page.click("[data-test=card-tab-journal]");
@@ -1323,7 +1414,7 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
   await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
-  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["CADRAGE", "REVUE", "LA CARTE"]);
+  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["CADRAGE", "REVUE", "OBSERVABILITÉ"]);
   await page.click("[data-test=card-tab-questions]");
   await page.click("[data-test=card-answer-tri-a]");
   await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
@@ -1395,6 +1486,22 @@ label = "En revue"
 [roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 `;
+/** A plain PNG of the size and colour given (a stripe across it, so that a zoom is seen). */
+function solid(w, h, [r, g, b]) {
+  const rows = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const stripe = y > h / 2 - 8 && y < h / 2 + 8, o = y * (w * 3 + 1) + 1 + x * 3;
+    rows.set(stripe ? [255, 255, 255] : [r, g, b], o);
+  }
+  const chunk = (type, data) => {
+    const head = Buffer.alloc(8), t = Buffer.from(type);
+    head.writeUInt32BE(data.length); t.copy(head, 4);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(Buffer.concat([t, data])));
+    return Buffer.concat([head, data, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w); ihdr.writeUInt32BE(h, 4); ihdr.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
 const MANIFEST = `[axes]
 device = ["mobile", "desktop"]
 [[keys]]
@@ -1458,14 +1565,14 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   assert.equal(await page.locator("[data-test=card-overlay] img").count(), 2);
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /v5/);   // both refs stay in the stacked view
   assert.match(await page.locator("[data-test=card-band-after]").innerText(), /card-8/);
-  await page.click("[data-test=card-zoom-in]");
-  assert.equal(await page.locator("[data-test=card-zoom-level]").innerText(), "150 %");
-  await page.click("[data-test=card-full]");   // the whole screen, to navigate and compare there
+  await page.click("[data-test=viewer-zoom-in]");
+  assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");
+  await page.click("[data-test=viewer-full]");   // the whole screen, to navigate and compare there
   await page.locator("[data-test=card-captures][data-full]").waitFor();
   assert.ok(await page.evaluate(() => document.fullscreenElement?.getAttribute("data-test") === "card-captures"));
   await page.click("[data-test=card-key-next]");   // still navigable
   await page.click("[data-test=card-key-prev]");
-  await page.click("[data-test=card-full]");   // and back
+  await page.click("[data-test=viewer-full]");   // and back
   await page.locator("[data-test=card-captures]:not([data-full])").waitFor();
   await page.fill("[data-test=card-comment-after]", "Le bandeau déborde.");
   await page.click("[data-test=card-comment-send-after]");
@@ -1807,6 +1914,36 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
   assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^\d+$/);
 });
 
+test("the images of a demo open in a viewer: a step to the next, zoomed, full screen, closed back to the files", async () => {
+  writeFileSync(join(instance, "boards", "demos.toml"), ECRANS.replace('name = "Écrans"', 'name = "Démos"').replace('id = "screens"\nlabel = "Les écrans"\nform = "captures"', 'id = "demo"\nlabel = "La démo"\nform = "file"'));
+  for (let i = 0; i < 100 && (await gateway(`/boards/demos`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo à voir", board: "demos" }) });
+  const { id } = await r.json();
+  const files = [["avant.png", [200, 80, 60]], ["apres.png", [60, 160, 90]]].map(([n, rgb]) => { const f = join(tmp, n); writeFileSync(f, solid(900, 450, rgb)); return f; });
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", ...files.flatMap((f) => ["--file", f]));
+  assert.equal(deposit.status, 0, deposit.stderr);
+  await page.goto(`${BASE}/boards/demos/cards/${id}?vue=demo`);
+  await page.locator("[data-test=card-image-open]").first().waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-1-the-files.png") });   // for a demo, not a check
+  await page.locator("[data-test=card-image-open]").first().click();
+  assert.equal(await page.locator("[data-test=viewer-count]").innerText(), "1 / 2");
+  assert.match((await page.locator("[data-test=card-viewer] img").getAttribute("src")) ?? "", /\/artifacts\//);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-2-opened.png") });
+  await page.click("[data-test=viewer-next]");
+  assert.equal(await page.locator("[data-test=viewer-count]").innerText(), "2 / 2");
+  await page.click("[data-test=viewer-zoom-in]");
+  assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-3-next-zoomed.png") });
+  await page.click("[data-test=viewer-full]");
+  await page.locator("[data-test=card-viewer][data-full]").waitFor();
+  await page.keyboard.press("ArrowLeft");   // still navigable, by the keyboard
+  assert.equal(await page.locator("[data-test=viewer-count]").innerText(), "1 / 2");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-4-full-screen.png") });
+  await page.click("[data-test=viewer-full]");
+  await page.click("[data-test=card-viewer-close]");
+  await page.locator("[data-test=card-image-open]").first().waitFor();
+});
+
 // With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.
 const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`) });
 
@@ -1840,6 +1977,65 @@ test("a board's routine opens its card by itself; the rail says where it is, run
   await shot("apres-routine-coupee");
   await routine.locator("[data-test=board-routine-switch]", { hasText: "Réactiver" }).click();
   await routine.locator("[data-test=board-routine-held]", { hasText: "Coupée" }).waitFor({ state: "detached" });
+});
+
+test("a lane is opened from a board's lanes: it is born in the first state of its path, its branch named, and its page tells its journal", async () => {
+  writeFileSync(join(instance, "boards", "chantier.toml"),
+    '[board]\nname = "Chantier"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n'
+    + '[[lanes.states]]\nid = "scope"\nlabel = "Scope"\n[[lanes.states]]\nid = "building"\nlabel = "En construction"\nfrom = ["scope"]\n'
+    + '[[lanes.types]]\nid = "release"\nlabel = "Release"\nbranch = "release"\n[[lanes.types]]\nid = "feature"\nlabel = "Feature"\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/chantier")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  await page.goto(`${BASE}/boards/chantier/lanes`);
+  await page.locator("[data-test=lanes-none]").waitFor();
+  await page.click("[data-test=lane-new]");
+  await page.fill("[data-test=lane-new-id]", "1..8");
+  await page.fill("[data-test=lane-new-title]", "La 1.8.0");
+  await page.click("button:has-text('Ouvrir')");
+  await page.getByText("il nomme une branche").waitFor();   // an id that could not name a branch: the brick says why, in the form
+  expected(422);
+  await page.fill("[data-test=lane-new-id]", "1.8.0");
+  await page.fill("[data-test=lane-new-brief]", "Les cartes de la release 1.8.0.");
+  await page.click("button:has-text('Ouvrir')");
+  await page.waitForURL("**/boards/chantier/lanes/1.8.0");
+  await page.locator("[data-test=lane-meta]", { hasText: "Release" }).waitFor();
+  const meta = await page.locator("[data-test=lane-meta]").innerText();
+  assert.match(meta, /scope/);
+  assert.match(meta, /atterrit dans\s*le tronc/);
+  assert.match(meta, /branche\s*release\/1\.8\.0/);
+  await page.locator("[data-test=lane-brief]", { hasText: "Les cartes de la release 1.8.0." }).waitFor();
+  await page.locator("[data-test=lane-line]", { hasText: "a ouvert la lane « La 1.8.0 »" }).waitFor();
+  await page.goto(`${BASE}/boards/chantier/lanes`);
+  const lane = page.locator("[data-test=lane-row]", { hasText: "1.8.0" });
+  await lane.waitFor();
+  assert.match(await lane.innerText(), /La 1\.8\.0\s+release\s+scope/);
+  await page.click("[data-test=lane-new]");   // the form offers the board's lane types and the lanes that can be a destination
+  assert.deepEqual(await page.locator("[data-test=lane-new-type] option").allInnerTexts(), ["Release", "Feature"]);
+  assert.deepEqual(await page.locator("[data-test=lane-new-destination] option").allInnerTexts(), ["le tronc", "la lane 1.8.0"]);
+  await page.fill("[data-test=lane-new-id]", "tableau");
+  await page.fill("[data-test=lane-new-title]", "Le tableau");
+  await page.selectOption("[data-test=lane-new-type]", "feature");
+  await page.selectOption("[data-test=lane-new-destination]", "1.8.0");
+  await page.click("button:has-text('Ouvrir')");
+  await page.waitForURL("**/boards/chantier/lanes/tableau");
+  await page.locator("[data-test=lane-meta]", { hasText: "Feature" }).waitFor();
+  assert.match(await page.locator("[data-test=lane-lands]").innerText(), /atterrit dans\s*la lane 1\.8\.0/);
+  assert.match(await page.locator("[data-test=lane-branch]").innerText(), /branche\s*lane\/tableau/);
+});
+
+test("a board that declares no lane type opens no lane, and the form says why", async () => {
+  await page.goto(`${BASE}/boards/self/lanes`);
+  await page.locator("[data-test=lanes-none]").waitFor();
+  await page.click("[data-test=lane-new]");
+  await page.fill("[data-test=lane-new-id]", "2.0.0");
+  await page.fill("[data-test=lane-new-title]", "La 2.0.0");
+  await page.click("button:has-text('Ouvrir')");
+  await page.getByText("n'a pas de type de lane").waitFor();   // the board's refusal, in the form
+  expected(409);
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/self/lanes/2.0.0`);   // nothing was opened
+  await page.getByText("Lane introuvable : 2.0.0").waitFor();
+  await page.goto("about:blank");   // its page reads it again every 2 s, a 404 the browser logs each time, until it is left
+  errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

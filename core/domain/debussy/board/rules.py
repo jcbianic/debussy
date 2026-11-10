@@ -73,6 +73,11 @@ class CycleRules:
         self._board, self._x, self._cycle, self._briefed = board, x, cycle, briefed
 
     @property
+    def board_name(self) -> str:
+        """The name of the board these rules are read from."""
+        return self._x.name
+
+    @property
     def start(self) -> str:
         """The state a card is born in."""
         return self._cycle.start
@@ -166,6 +171,11 @@ class CycleRules:
             known = ", ".join(y.id for y in self._cycle.types)
             raise invalid("TYPE", f"le board « {self._cycle.name} » n'a pas de type de {noun} {type!r} : {known}")
         return self._types[t.id]
+
+    @property
+    def types(self) -> list[CardTypeView]:
+        """The types the board declares for this cycle, in order: the first is the default (none declared: none)."""
+        return [self._types[t.id] for t in self._cycle.types]
 
     def type_of(self, facts: d.Facts) -> CardTypeView:
         """The card's type: its own, or `OFF` ("" its id) once the board no longer declares it (`model.Cycle.type_of`)."""

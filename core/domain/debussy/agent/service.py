@@ -32,7 +32,7 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.sqlite import Ledger
-from debussy.session import Effort, Sessions, SessionView, Start, Tell, Told
+from debussy.session import Attachment, Effort, Sessions, SessionView, Start, Tell, Told
 
 
 class Agents:
@@ -47,7 +47,7 @@ class Agents:
         role = self._declared(req.birth)
         with self._lock, self._store.transaction():
             a = self._resolve(req.name.strip(), req.birth, role, caller)
-        return self._speak(a, req.text.strip(), caller)
+        return self._speak(a, req.text.strip(), caller, req.files)
 
     def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AgentView:
         role = self._declared(birth)
@@ -135,7 +135,7 @@ class Agents:
         )
         return Listed(self._store.add(entry))
 
-    def _speak(self, a: Listed, text: str, caller: Caller) -> Told:
+    def _speak(self, a: Listed, text: str, caller: Caller, files: Sequence[Attachment] = ()) -> Told:
         """`text` told to the agent's current session, the one it holds in its role (`Sessions.held`); while it has none, Session starts
         it in the same transaction, bearing the agent's name when it is free, its brief told before the text."""
         e = a.entry
@@ -147,7 +147,7 @@ class Agents:
             instructions=e.brief,
             args=json.loads(e.args) if e.args else [],
         )
-        return self._sessions.tell(Tell(owner=_own(a), role=e.role, name=e.name, text=text, start=start), caller)
+        return self._sessions.tell(Tell(owner=_own(a), role=e.role, name=e.name, text=text, files=list(files), start=start), caller)
 
     def _owner(self, text: str) -> d.Owner:
         """The owner a request names; an agent owner by `agent:<id>` or by its name, kept by its id."""

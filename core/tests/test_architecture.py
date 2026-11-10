@@ -76,7 +76,8 @@ ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "workspace", "fake"},
     "agent": {"service", "store"},
     "board": {"service", "store", "files", "clones", "github"},
-    "card": {"service", "store"},
+    "card": {"service", "store", "git"},
+    "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
     "account": {"service", "store", "claude", "quota"},
     "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
@@ -229,9 +230,12 @@ def test_a_brick_names_no_command_of_a_brick_above_it():
 
 
 def test_the_command_guard_bites():
-    assert above("board") == ["card", "instance"] and "board" in above("session") and above("card") == []
+    assert above("board") == ["lane", "instance", "card"] and "board" in above("session")
+    assert above("card") == ["lane", "instance"] and above("lane") == []
     assert commands_named("board", "`debussy card list --board x` ; `debussy board show`") == ["debussy card"]
     assert commands_named("card", "`debussy card show` ; `debussy board show`") == []
+    assert commands_named("card", "`debussy lane show` ; `debussy card show`") == ["debussy lane"]
+    assert commands_named("lane", "`debussy lane show` ; `debussy card list` ; `debussy instance about`") == []
 
 
 # Nor does a brick name an option that only the commands of a brick above it take (`--to` of `debussy card write`, in Board's prompts
@@ -312,6 +316,7 @@ FOR_TESTS = {
         "Pull",
     },
     "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
+    "lane": set(),
     "host": {"Reading"},  # what the World's machine says
     "account": set(),
     "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
@@ -388,7 +393,7 @@ def test_the_interface_guard_bites():
 # Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
 # it, in its code, its SQL, its help, its routes, its screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`;
 # the tests use made-up kinds (`ticket:12`).
-ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?)\b", re.IGNORECASE)
+ABOVE_SESSION = re.compile(r"\b(cards?|cartes?|boards?|lanes?)\b", re.IGNORECASE)
 BELOW_THE_BOARD = ["session", "agent"]
 
 
@@ -423,7 +428,29 @@ def test_the_guard_reads_every_file_of_both():
 
 def test_the_guard_bites():
     assert ABOVE_SESSION.search('owner="card:12"') and ABOVE_SESSION.search("une Carte") and ABOVE_SESSION.search("the Board")
-    assert not ABOVE_SESSION.search("dashboard, clipboard, cardinal, discard")
+    assert ABOVE_SESSION.search('owner="lane:1.8.0"') and ABOVE_SESSION.search("a Lane")
+    assert not ABOVE_SESSION.search("dashboard, clipboard, cardinal, discard, swimlane, plane")
+
+
+# The Lane brick stands right above Card (ADR 0024, D1): the card names no lane, in its code, its SQL, its help, its routes, its
+# screens or its tests. What its orchestrator must know of its lane, the lane tells it (`Cards.tell`).
+LANE = re.compile(r"\blanes?\b", re.IGNORECASE)
+
+
+def test_the_card_names_no_lane():
+    named = [
+        f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
+        for p in brick_files("card")
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if (m := LANE.search(line))
+    ]
+    assert not named, "the card names a brick above it (ADR 0024, D1):\n" + "\n".join(named)
+
+
+def test_the_lane_guard_reads_every_file_of_the_card_and_bites():
+    assert {p.name for p in brick_files("card")} >= {"model.py", "store.py", "service.py", "test_cards.py", "card.py"}
+    assert {p.name for p in brick_files("lane")} >= {"model.py", "store.py", "service.py", "test_lanes.py", "lane.py"}
+    assert LANE.search("a Lane") and LANE.search("owner=lane:1.8.0") and not LANE.search("swimlane, plane, lanes_of")
 
 
 # What a reader looks for, and finds: every brick and module is named in the package's docstring, in AGENTS.md's map and in the glossary,

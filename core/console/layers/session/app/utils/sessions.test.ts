@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, sessionPath, sessionTab, sessionTabQuery,
-  SESSION_COMMANDS, SESSIONS_COMMANDS, sessionActs, sessionPageActs, sessionTabs, statusTone, subSessionsQuery, toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
+  SESSION_COMMANDS, SESSIONS_COMMANDS, sessionActs, sessionFileUrl, sessionPageActs, sessionTabs, statusTone, subSessionsQuery, toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
 } from "./sessions.ts";
 
 test("statusTone groups the statuses by what they mean", () => {
@@ -146,4 +146,8 @@ test("the sessions' table declares the next page (n) and the previous one (p), e
   const both = sessionPageActs(2, 3, (p) => shown.push(p));
   both["sessions.page.next"]!(); both["sessions.page.previous"]!();
   assert.deepEqual(shown, [3, 1]);
+});
+
+test("a session's file is served by its route, the name quoted", () => {
+  assert.equal(sessionFileUrl("k", "x y.png"), "/api/sessions/k/files/x%20y.png");
 });

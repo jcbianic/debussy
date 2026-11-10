@@ -42,12 +42,14 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title
 from debussy.session import gates, tree, workspace
@@ -108,13 +110,14 @@ class Sessions:
         ledger: Ledger,
         runner: AgentRunner,
         *,
+        media: Path,
         model: str = "sonnet",
         cap: int = 4,
         paused: Callable[[], bool] = lambda: False,
         clock: Callable[[], str] = now,
         new_id: Callable[[], str] = new_id,
     ):
-        self._store, self._runner = SessionStore(ledger), runner
+        self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
         self._model, self._cap, self._paused, self._clock, self._new_id = model, cap, paused, clock, new_id
         self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
 
@@ -218,6 +221,14 @@ class Sessions:
             messages=[MessageView.of(m, names) for m in messages],
             steps=seen,
         )
+
+    def attachment(self, key: str, name: str) -> Path:
+        """Where a file attached to a message of the session is kept; only a name one of its messages carries is served."""
+        with self._lock:
+            sid = self._need(key).id
+            if not any(name in m.names for m in self._store.messages(sid)):
+                raise not_found("FILE", f"pas de fichier {name!r} dans cette session")
+        return self._media.path(sid, name)
 
     def held(self, owner: str, role: str) -> SessionView | None:
         """The session `owner` holds in `role` (`session:<name>`, `<kind>:<ref>`…), or None: the one not archived first, the newest
@@ -382,7 +393,8 @@ class Sessions:
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
         instructions = start.instructions if s is None and start is not None else ""
-        if not instructions.strip():
+        d.check_files([len(f.data) for f in req.files])
+        if not instructions.strip() and not req.files:
             checked_text(req.text)  # a text may be blank only when the tell starts a session with instructions
         body = SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
         verdict = gates.admit(self._facts(paused))
@@ -411,7 +423,8 @@ class Sessions:
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
         live = next((r for r in self._store.runs(s.id) if r.live), None)
-        self._store.add_message(Message(s.id, at, body, by=caller))
+        kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
+        self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept)))
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
@@ -460,7 +473,7 @@ class Sessions:
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)
-        prompt = SEPARATOR.join(m.body for m in pending)
+        prompt = SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
         return _Launching(
             run,
             Launch(session=s.id, run=run.id, prompt=prompt, cwd=s.cwd, model=s.model, effort=s.effort, args=s.launch_args),

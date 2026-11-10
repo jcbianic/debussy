@@ -21,7 +21,7 @@ const search = ref(boardSearch(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 const b = useBoard(id, search);
-const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
+const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking, note, noting } = b;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
@@ -94,7 +94,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
                      empty="Rien n'est écrit sur ses cartes." @older="older" />
       </BaseFold>
     </template>
-    <BoardMaster v-model:open="talk.open.value" v-model:message="message" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+    <BoardMaster v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
   </AppPage>

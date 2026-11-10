@@ -15,6 +15,7 @@ test("an option that asks for a note is chosen once it is written, and the choic
   const { find, emitted, set } = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "" });
   const fix = find("[data-test=card-option-validation-fix]") as HTMLButtonElement;
   assert.ok(fix.disabled);
+  assert.equal(find("[data-test=card-note-validation]")!.getAttribute("rows"), "3");
   const note = find("[data-test=card-note-validation]") as HTMLTextAreaElement;
   note.value = "Trop lent.";
   note.dispatchEvent(new Event("input"));
@@ -24,4 +25,16 @@ test("an option that asks for a note is chosen once it is written, and the choic
   await set({ decisions: [{ ...AWAITED, deposits: [], since: "" }], failure: "refusé" });
   assert.match(find("[data-decision=validation]")!.textContent!, /sur demo/);
   assert.match(find("[data-test=card-decisions]")!.textContent!, /refusé/);
+});
+
+test("the main button is the green option until a note is written, then the one that sends the card back", async () => {
+  const { find } = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "" });
+  const solid = (id: string) => find(`[data-test=card-option-validation-${id}]`)!.getAttribute("variant") === "solid";
+  assert.ok(solid("ok") && !solid("fix"));
+  const note = find("[data-test=card-note-validation]") as HTMLTextAreaElement;
+  note.value = "Trop lent.";
+  note.dispatchEvent(new Event("input"));
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.ok(solid("fix") && !solid("ok"));
 });

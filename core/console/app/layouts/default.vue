@@ -12,13 +12,16 @@ const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives o
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
 const route = useRoute();
 const crumbNames = useCrumbNames();   // what a page calls a value of its route (useCrumbName)
-const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value));
+const trail = useCrumbTrail();   // the trail a page draws itself (useCrumbs), for its own path only
+const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "sessions-key" ? String(route.params.key) : ""));   // a session of a card: Board › Carte › Session
+const crumbs = computed(() => (trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value)));
 
 const { skin, skins } = useSkin();
 const { mode, modes } = useMode();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
+provideObservabilityCounts({ Cartes: useCardCount(), Agents: useAgentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { quota, reload: reloadQuota } = useAccountQuota({ look: true });
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });   // read when the quota's popover opens

@@ -50,7 +50,7 @@ verb). A card on a board is born in the board's first state and enters another o
 state it declares, from where the card is, what it takes to enter holding on what the card gathered from its journal, its deposits and
 its decisions); the moves a card is shown are its board's judgement of each state (`rules.cards.moves`), the same rule; its activity
 is weighed by its board's rules (`rules.cards.doing`: its end states, how the board weighs it). A board's capacity is how many of its
-cards work at once: a card whose orchestrator works holds a place until its end state or its archiving; a card born when the board is
+cards work at once: a card whose orchestrator works (a run, a gate, a sub-session, a message to read) holds a place; one whose orchestrator rests holds none; a card born when the board is
 full is written whole but its orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`). Its
 orchestrator works where its board says (`Boards.workdir`). The core moves no card of itself: its orchestrator does (ADR 0021). Every
 line of a journal is written and read through `journal`, which folds it into what the card shows. A card on no board takes any well-formed word. Each write reads what it
@@ -84,6 +84,7 @@ from debussy.board import (
     checked_id,
     checked_state,
 )
+from debussy.card import git
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import timeline as tl
@@ -124,6 +125,7 @@ from debussy.card.views import (
     Released,
     Routines,
     RoutineState,
+    SessionHome,
     StateLineView,
     Timeline,
     TurnsView,
@@ -136,7 +138,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
-from debussy.session import Sessions, SessionView, Told
+from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 
@@ -414,17 +416,17 @@ class Cards:
         told, why = self._tell_orchestrator(c, said, caller)
         return Answered(text=text, told=told, why=why)
 
-    def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
+    def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None) -> Told:
         """A message to the card's orchestrator, an agent the card owns, woken even archived; when it has none, it is born, if its board
-        gives one, its first session told its brief before the message."""
-        return self._tell(key, checked_text(text), caller)
+        gives one, its first session told its brief before the message. Files may go with it, and then the text may be empty."""
+        return self._tell(key, text if files else checked_text(text), caller, files)
 
-    def _tell(self, key: str, text: str, caller: Caller) -> Told:
+    def _tell(self, key: str, text: str, caller: Caller, files: list[Attachment] | None = None) -> Told:
         """`tell` without the text rule: `relaunch` starts an orchestrator with nothing to add to what it is told first."""
         with self._lock:
             c = self._need(key)
         if (orchestrator := self._orchestrator(c.id)) is not None:  # one it has, whatever its board says now
-            return self._agents.tell(AgentTell(name=orchestrator.key, text=text), caller)
+            return self._agents.tell(AgentTell(name=orchestrator.key, text=text, files=files or []), caller)
         rules = self._boards.rules(c.board) if c.board else None
         o = rules.cards.orchestration(c.type) if rules else None
         if rules is not None and (rank := self._line(c.board, rules)[0].rank(c.id)):
@@ -434,7 +436,7 @@ class Cards:
         if o is None:
             where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
-        return self._agents.tell(self._address(c, o, self._boards.workdir(c.board), text), caller)
+        return self._agents.tell(self._address(c, o, self._boards.workdir(c.board), text).model_copy(update={"files": files or []}), caller)
 
     def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
         """The card's orchestrator asked, in the brick's words, where the card is, then to go on (ADR 0023); when it has no session
@@ -485,6 +487,7 @@ class Cards:
         )
         return CardDetail(
             card=CardView.of(c, names),
+            board_name=rules.cards.board_name if rules else "",
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=sessions,
@@ -511,6 +514,13 @@ class Cards:
         with self._lock:
             c = self._need(key)
             direct = self._sessions.find(owner=f"card:{c.id}", archived=None)
+        if c.board and (changed := git.branch_changes(Path(self._boards.workdir(c.board)), c.id)):
+            return CardDiff(
+                card=c.id,
+                files=[
+                    CardChange(session="", session_name="", path=p, kind=k, added=a, removed=r, run=0, diff=d) for p, k, a, r, d in changed
+                ],
+            )
         level = [*direct, *self._agents.owned(f"card:{c.id}").sessions]
         found = list(level)
         while any(s.sub_sessions for s in level):
@@ -734,6 +744,26 @@ class Cards:
         lines = j.read(found, cards, self._names(e.actor for e in found), self._words(cards.values(), known))
         return JournalPage(lines=lines, more=more)
 
+    def home(self, session: str) -> SessionHome:
+        """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
+        played it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when it is no one's but the Director's."""
+        owner, seen = self._sessions.get(session).session.owner, {session}
+        while owner not in seen and owner.partition(":")[0] not in ("agent", "card", "board", "director", "external"):
+            seen.add(owner)
+            owner = self._sessions.get(owner).session.owner
+        if owner.startswith("agent:"):
+            owner = self._agents.get(owner).agent.owner
+        kind, _, ref = owner.partition(":")
+        with self._lock:
+            c = self._store.card(int(ref)) if kind == "card" and ref.isdigit() else None
+        board, name = c.board if c else ref if kind == "board" else "", ""
+        if board:
+            try:
+                name = self._boards.get(board).board.name
+            except DomainError:  # a board not registered (yet): its author's session belongs to nothing shown
+                board = ""
+        return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
+
     def timeline(self, key: str) -> Timeline:
         """The card's journal told as time: its lines; the runs of the sessions it owns (its agents' and those given it by hand) and of
         their sub-sessions (`Sessions.tree`); and, replayed line after line, the decisions only the Director takes that its board then
@@ -873,7 +903,10 @@ class Cards:
         for c in sorted(cards, key=lambda c: c.id):
             if c.state in ends or not gives.setdefault(c.type, rules.cards.orchestration(c.type) is not None):
                 continue
-            (active if agents[f"card:{c.id}"].current() is not None else waiting).append(c.id)
+            if (current := agents[f"card:{c.id}"].current()) is None:
+                waiting.append(c.id)
+            elif current.status in ("held", "starting", "running") or current.tree_active or current.pending:
+                active.append(c.id)  # a run, a gate, a sub-session at work, a message to be read; otherwise it rests, consumes nothing
         return d.Turns(capacity, tuple(active), tuple(waiting))
 
     @staticmethod

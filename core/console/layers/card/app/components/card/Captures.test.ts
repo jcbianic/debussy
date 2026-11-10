@@ -53,17 +53,17 @@ test("the sides are shown side by side, or stacked under both bands with the aft
 
 test("zoom steps in and out with the buttons and the keys, and goes back to 100 %", async () => {
   const { find } = await mount(Captures, props);
-  const level = () => find("[data-test=card-zoom-level]")!.textContent;
+  const level = () => find("[data-test=viewer-zoom-level]")!.textContent;
   assert.equal(level(), "100 %");
-  click(find("[data-test=card-zoom-in]"));
-  click(find("[data-test=card-zoom-in]"));
+  click(find("[data-test=viewer-zoom-in]"));
+  click(find("[data-test=viewer-zoom-in]"));
   await Promise.resolve();
   assert.equal(level(), "200 %");
-  assert.equal(find("[data-test=card-shots]")!.getAttribute("data-zoom"), "200");
+  assert.equal(find("[data-test=card-captures]")!.getAttribute("data-zoom"), "200");
   find("[data-test=card-captures]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "-", bubbles: true }));
   await Promise.resolve();
   assert.equal(level(), "150 %");
-  click(find("[data-test=card-zoom-level]"));
+  click(find("[data-test=viewer-zoom-level]"));
   await Promise.resolve();
   assert.equal(level(), "100 %");
 });
@@ -93,17 +93,17 @@ test("the captures go full screen, from the button or the f key, and say so; the
   const root = find("[data-test=card-captures]") as HTMLElement;
   let asked = 0;
   root.requestFullscreen = () => { asked++; return Promise.resolve(); };
-  click(find("[data-test=card-full]"));
+  click(find("[data-test=viewer-full]"));
   root.dispatchEvent(new KeyboardEvent("keydown", { key: "f", bubbles: true }));
   assert.equal(asked, 2);
   Object.defineProperty(document, "fullscreenElement", { value: root, configurable: true });
   document.dispatchEvent(new Event("fullscreenchange"));
   await Promise.resolve();
   assert.equal(root.getAttribute("data-full"), "true");
-  assert.equal(find("[data-test=card-full]")!.textContent!.trim(), "Quitter le plein écran");
+  assert.equal(find("[data-test=viewer-full]")!.textContent!.trim(), "Quitter le plein écran");
   let left = 0;
   document.exitFullscreen = () => { left++; return Promise.resolve(); };
-  click(find("[data-test=card-full]"));
+  click(find("[data-test=viewer-full]"));
   assert.equal(left, 1);
   Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
   document.dispatchEvent(new Event("fullscreenchange"));

@@ -1,0 +1,20 @@
+/* The Lane brick's look: a board's lanes (a table whose id leads to the lane's page) and a lane's page, from top to bottom: its brief
+   and its journal. Colours only through the skins' tokens (--sk-*). */
+.lane-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
+.lane-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* LaneBrief and LaneJournal: a section under the header, a small heading above what it holds. */
+.lane-section { display: flex; flex-direction: column; gap: 10px; max-width: 920px; margin-top: 18px; }
+.lane-section h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.lane-brief { max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
+
+/* LaneJournal: what happened to the lane, oldest first, each line signed. */
+.lane-journal { margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font-size: 13.5px; }
+.lane-journal li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 9px 12px; }
+.lane-journal li + li { border-top: 1px solid var(--sk-line); }
+.lane-journal time { color: var(--sk-ink2); font-size: 12px; }
+.lane-journal p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lane-journal li[data-kind="opened"] p { color: var(--sk-ink2); }
+
+/* LaneNew: the choice of a lane's type and of where it lands, a select that fills the form's width. */
+.lane-select { width: 100%; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }

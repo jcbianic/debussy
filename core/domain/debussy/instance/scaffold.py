@@ -1,5 +1,5 @@
 """scaffold: a new instance in a folder (`debussy instance init`, and `debussy start` where it finds none): its `debussy.toml` (id
-from the name, version 0.1.0) and, unless one is there, a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
+from the name, version 0.1.0), a `boards/meta.toml` (the board of the instance itself, meta.toml here, unless one is there) and, unless one is there, a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
 Debussy's repository, tag v<version>), or, for a dev instance, Debussy's checkout (an editable path: `git pull` there updates it, no
 tag). Refused: in Debussy's checkout (IN_CHECKOUT), a dev instance with no checkout (NO_CHECKOUT), EXISTS when one is defined there
 already. The folder becomes a git repository when it is not in one and was new or empty, or when the caller says so. No ledger
@@ -18,6 +18,7 @@ from debussy.kernel.instance import FILE, PRODUCT, Instance, read
 from debussy.kernel.views import View
 
 FIRST_VERSION = "0.1.0"
+META_BOARD = Path(__file__).with_name("meta.toml")  # the board every new instance ships with, `boards/meta.toml`
 
 
 class Created(View):
@@ -77,6 +78,10 @@ def init(
         f"version = {q(FIRST_VERSION)}\nproduct = {q(product)}\n"
     )
     files = [FILE]
+    if not (folder / "boards" / "meta.toml").exists():
+        (folder / "boards").mkdir(exist_ok=True)
+        (folder / "boards" / "meta.toml").write_text(META_BOARD.read_text(encoding="utf-8"), encoding="utf-8")
+        files.append("boards/meta.toml")
     if not (folder / "pyproject.toml").exists():
         if checkout is None:
             source = f'{{ git = {q(upstream)}, tag = {q("v" + debussy)}, subdirectory = "core/cli" }}'

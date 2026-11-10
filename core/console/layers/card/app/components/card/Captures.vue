@@ -2,9 +2,8 @@
 // The captures of a card, as its proof plan asks them: a version (the newest first), its keys one click or an arrow apart (each said
 // by what to expect of it, and how many of its configs are paired), the configs of the key chosen, and its two sides, side by side or
 // stacked (the after over the before, shown alone or blended). Each side carries a band of its own colour with its ref (the commit or
-// the branch it was taken from). A capture zooms in and out and is commented, a comment being told to the orchestrator; what is missing
-// is said. It goes full screen (the browser's, Escape leaves it) to navigate and compare at the size of the screen. The brick pairs
-// the sides: this only draws.
+// the branch it was taken from). A capture is commented, a comment being told to the orchestrator; what is missing is said. It is drawn
+// in a BaseViewer (zoom, full screen), whose ← → step from key to key. The brick pairs the sides: this only draws.
 import type { CardComment, CardProof, CardShelf } from "../../utils/cards";
 
 const props = defineProps<{ shelf: CardShelf; card: number; busy: boolean; failure: string }>();
@@ -19,19 +18,7 @@ const key = ref<string | null>(null);
 const config = ref<string | null>(null);
 const mode = ref<"side" | "overlay">("side");
 const mix = ref<"before" | "blend" | "after">("blend");
-const zoom = ref<number>(100);
 const notes = ref<Record<number, string>>({});
-const root = ref<HTMLElement | null>(null);
-const full = ref(false);
-const onFull = () => { full.value = document.fullscreenElement === root.value; };
-onMounted(() => document.addEventListener("fullscreenchange", onFull));
-onBeforeUnmount(() => document.removeEventListener("fullscreenchange", onFull));
-/** Takes the captures to the whole screen, or gives it back. */
-function toggleFull() {
-  if (document.fullscreenElement) void document.exitFullscreen();
-  else void root.value?.requestFullscreen?.();
-}
-
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
 const current = computed(() => versions.value.find((v) => v.n === version.value) ?? versions.value[0]);
 const keys = computed(() => cardCaptureKeys(current.value?.proofs ?? []));
@@ -45,17 +32,6 @@ function step(by: 1 | -1) {
   const next = keys.value[(i + by + keys.value.length) % keys.value.length];
   if (next) pick(next.key);
 }
-function onKey(e: KeyboardEvent) {
-  if ((e.target as HTMLElement).closest("textarea,input")) return;
-  if (e.key === "ArrowRight") step(1);
-  else if (e.key === "ArrowLeft") step(-1);
-  else if (e.key === "+" || e.key === "=") zoom.value = cardZoomed(zoom.value, 1);
-  else if (e.key === "-") zoom.value = cardZoomed(zoom.value, -1);
-  else if (e.key === "0") zoom.value = cardZoomed(zoom.value, 0);
-  else if (e.key === "f") toggleFull();
-  else return;
-  e.preventDefault();
-}
 function send(artifact: number) {
   const text = (notes.value[artifact] ?? "").trim();
   if (!text) return;
@@ -65,21 +41,17 @@ function send(artifact: number) {
 </script>
 
 <template>
-  <div ref="root" class="card-captures" tabindex="0" :data-full="full || undefined" data-test="card-captures" @keydown="onKey">
-    <BaseEmpty v-if="!current || !keys.length">Aucun plan de preuves n'est encore déposé : l'orchestrateur le dépose avec le Directeur (le manifeste d'un dépôt de captures), puis les captures.</BaseEmpty>
-    <template v-else>
-      <div class="card-captures__bar">
+  <BaseViewer class="card-captures" data-test="card-captures" @step="step">
+    <template #bar>
+      <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: `Version ${v.n}` }))" label="Version" @update:model-value="version = Number($event); key = null; config = null" />
         <BaseSegmented v-model="mode" :options="MODES" label="Mode d'affichage" />
         <BaseSegmented v-if="mode === 'overlay'" v-model="mix" :options="MIXES" label="Superposition" />
-        <span class="card-captures__zoom" role="group" aria-label="Zoom">
-          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-out" aria-label="Dézoomer" :disabled="zoom === CARD_ZOOMS[0]" data-test="card-zoom-out" @click="zoom = cardZoomed(zoom, -1)" />
-          <button type="button" class="card-captures__level num" aria-label="Zoom à 100 %" data-test="card-zoom-level" @click="zoom = cardZoomed(zoom, 0)">{{ zoom }} %</button>
-          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-zoom-in" aria-label="Zoomer" :disabled="zoom === CARD_ZOOMS[CARD_ZOOMS.length - 1]" data-test="card-zoom-in" @click="zoom = cardZoomed(zoom, 1)" />
-        </span>
-        <UButton size="xs" color="neutral" variant="outline" :icon="full ? 'i-lucide-minimize' : 'i-lucide-maximize'" :label="full ? 'Quitter le plein écran' : 'Plein écran'" data-test="card-full" @click="toggleFull" />
-      </div>
+      </template>
+    </template>
 
+    <BaseEmpty v-if="!current || !keys.length">Aucun plan de preuves n'est encore déposé : l'orchestrateur le dépose avec le Directeur (le manifeste d'un dépôt de captures), puis les captures.</BaseEmpty>
+    <template v-else>
       <nav class="card-captures__keys" aria-label="Clés du plan de preuves">
         <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" aria-label="Clé précédente" data-test="card-key-prev" @click="step(-1)" />
         <button
@@ -94,7 +66,7 @@ function send(artifact: number) {
         <button v-for="(p, i) in open.proofs" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-test="`card-config-${i}`" @click="config = p.config">{{ cardConfigText(p.config) }}</button>
       </div>
 
-      <div v-if="proof" class="card-shots" :data-mode="mode" :data-mix="mix" :data-zoom="zoom" data-test="card-shots">
+      <div v-if="proof" class="card-shots" :data-mode="mode" :data-mix="mix" data-test="card-shots">
         <figure v-for="s in SIDES" :key="s.id" class="card-shot" :data-side="s.tone" :data-missing="!proof[s.id] || undefined" :data-test="`card-shot-${s.id}`">
           <figcaption class="card-shot__band" :data-test="`card-band-${s.id}`">
             <b>{{ s.label }}</b>
@@ -124,5 +96,5 @@ function send(artifact: number) {
       </section>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     </template>
-  </div>
+  </BaseViewer>
 </template>

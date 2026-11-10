@@ -8,6 +8,7 @@ POST   /cards/arm                               {board, group?, issue, type?}  a
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}?query=              a board's cards not archived (those that match `query`) in its columns, each with its moves: every other state, and
                                                  why refused; `turns`: its capacity, who works and who waits for a place
+GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a master), or nothing
 GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
@@ -60,12 +61,14 @@ from debussy.card import (
     Decided,
     JournalPage,
     NewCard,
+    SessionHome,
     Timeline,
     Write,
     Written,
 )
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
+from debussy_gateway.session import Upload
 
 
 class To(BaseModel):
@@ -78,6 +81,11 @@ class CardWhy(BaseModel):
 
 class CardText(BaseModel):
     text: str
+
+
+class CardSay(BaseModel):
+    text: str = ""  # may be empty when files go with it
+    files: list[Upload] = []
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -122,6 +130,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
     def armable_issues(board: str, group: str = "") -> ArmableIssues:
         return bricks().cards.armable(board, group)
+
+    @r.get("/home", response_model=SessionHome)
+    def session_home(session: str) -> SessionHome:
+        return bricks().cards.home(session)
 
     @r.get("/{id}", response_model=CardDetail)
     def get_card(id: str) -> CardDetail:
@@ -177,8 +189,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.write(id, body, DIRECTOR)
 
     @r.post("/{id}/orchestrator", response_model=Told)
-    def tell_card_orchestrator(id: str, body: CardText) -> Told:
-        return bricks().cards.tell(id, body.text, DIRECTOR)
+    def tell_card_orchestrator(id: str, body: CardSay) -> Told:
+        return bricks().cards.tell(id, body.text, DIRECTOR, [f.attachment() for f in body.files])
 
     @r.post("/{id}/relaunch", response_model=Told)
     def relaunch_card(id: str) -> Told:

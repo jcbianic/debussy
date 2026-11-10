@@ -2,13 +2,22 @@
 // A type of artifact on a card: its versions, the newest open and the older ones folded, each with its deposits (an image drawn, a
 // text shown as it is once the page has read it, a markdown formatted unless its source is asked for, a diff tinted, any file opened; a link as a
 // row, with what GitHub says of it once the page has read it), and the decision that closed it with its note; the current one
-// says when a decision awaits on it.
-import type { CardLinkState, CardShelf } from "../../utils/cards";
+// says when a decision awaits on it. A click on an image opens the version's images in a BaseViewer (zoom, full screen, a step to the next).
+import type { CardArtifact, CardLinkState, CardShelf } from "../../utils/cards";
 
 defineProps<{ shelf: CardShelf; card: number; texts: Readonly<Record<number, string>>; links?: Readonly<Record<number, CardLinkState>> }>();
 
 const VIEWS = [{ id: "formatted", label: "Formaté" }, { id: "source", label: "Source" }] as const;
 const source = ref<Record<number, boolean>>({});
+const viewing = ref<Record<number, number>>({});   // the image shown in the viewer, by the version it is in (none: the viewer is closed)
+const images = (deposits: readonly CardArtifact[]) => deposits.filter(cardArtifactIsImage);
+function stepImage(version: number, by: 1 | -1, count: number) {
+  viewing.value = { ...viewing.value, [version]: viewerStepped(viewing.value[version] ?? 0, by, count) };
+}
+function closeViewer(version: number) {
+  const { [version]: _, ...rest } = viewing.value;
+  viewing.value = rest;
+}
 </script>
 
 <template>
@@ -22,11 +31,24 @@ const source = ref<Record<number, boolean>>({});
         <BasePill v-else-if="i === 0 && shelf.awaited" tone="warn" outline>décision attendue</BasePill>
       </summary>
       <blockquote v-if="v.decision?.note" class="card-line__note">{{ v.decision.note }}</blockquote>
-      <div class="card-version__files">
+      <BaseViewer v-if="viewing[v.n] !== undefined" :count="images(v.deposits).length" :index="viewing[v.n]!" data-test="card-viewer" @step="stepImage(v.n, $event, images(v.deposits).length)">
+        <template #bar>
+          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" label="Fermer" data-test="card-viewer-close" @click="closeViewer(v.n)" />
+        </template>
+        <template #default>
+          <figure class="card-file">
+            <div class="viewer__stage"><img :src="cardArtifactUrl(card, images(v.deposits)[viewing[v.n]!]!.id)" :alt="images(v.deposits)[viewing[v.n]!]!.name"></div>
+            <figcaption>{{ images(v.deposits)[viewing[v.n]!]!.name }}</figcaption>
+          </figure>
+        </template>
+      </BaseViewer>
+      <div v-else class="card-version__files">
         <template v-for="d in v.deposits" :key="d.id">
         <CardLink v-if="shelf.form === 'link'" :link="d" :read="links?.[d.id]" />
         <figure v-else class="card-file" :data-wide="cardArtifactIsText(d) || undefined">
-          <img v-if="cardArtifactIsImage(d)" :src="cardArtifactUrl(card, d.id)" :alt="d.name" loading="lazy">
+          <button v-if="cardArtifactIsImage(d)" type="button" class="card-file__open" aria-label="Agrandir l'image" data-test="card-image-open" @click="viewing = { ...viewing, [v.n]: images(v.deposits).indexOf(d) }">
+            <img :src="cardArtifactUrl(card, d.id)" :alt="d.name" loading="lazy">
+          </button>
           <template v-else-if="cardArtifactIsText(d)">
             <BaseSegmented v-if="cardArtifactIsMarkdown(d)" :model-value="source[d.id] ? 'source' : 'formatted'" :options="VIEWS" label="Affichage du fichier" @update:model-value="source[d.id] = $event === 'source'" />
             <BaseMarkdown v-if="cardArtifactIsMarkdown(d) && !source[d.id]" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />

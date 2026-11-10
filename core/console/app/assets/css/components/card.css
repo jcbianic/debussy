@@ -8,7 +8,7 @@
 /* CardDashboard: a card's page under its header, from top to bottom: what is asked, its course, its totals, its tabs and their panel,
    and, held at its foot, the decisions it awaits. */
 .card-dash { display: flex; flex-direction: column; gap: 16px; }
-.card-brief { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-brief { max-width: 72ch; color: var(--sk-ink2); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
 
 /* CardCourse: a segment per state of its board, the current one marked, those it never went to dimmed. */
 .card-course { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 3px; }
@@ -75,6 +75,7 @@
 .card-version__files { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .card-file { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
 .card-file[data-wide] { grid-column: 1 / -1; }
+.card-file__open { padding: 0; border: 0; background: none; cursor: zoom-in; }
 .card-file img { display: block; max-width: 100%; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
 .card-file figcaption { font-size: 12.5px; }
 
@@ -101,22 +102,26 @@
 .card-question__answer { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ok); font-size: 13px; }
 .card-question__answer b { color: var(--sk-ink); }
 
-/* CardDecisions: the decisions a card awaits, held at the foot of its page while it scrolls. */
-.card-ask { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-human-bg) 50%, var(--sk-raised)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+/* CardDecisions: the decisions a card awaits, docked at the foot of its page: at the bottom of the screen whatever the content's height
+   (the page is at least a screen tall, the foot goes to its bottom), and held there while a long page scrolls. Its ground is opaque
+   (--sk-docked): a skin's glass would show what scrolls under it. */
+.page:has(.card-foot) { min-height: calc(100dvh - 52px); padding-bottom: 12px; }
+.page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
+.page__main > .card-dash:has(.card-foot) { flex: 1; }
+.card-ask { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)) var(--sk-docked); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
 .card-decision { display: flex; flex-direction: column; gap: 8px; }
 .card-decision-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 14px; }
 .card-decision-title small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-decision__on { padding: 0 2px; border: 0; background: none; font: inherit; cursor: pointer; }
-.card-decision__act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.card-decision__act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
 .card-options { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 700px) { .card-decision__act { grid-template-columns: minmax(0, 1fr); } }
 
 /* CardWaiting: the lines of its journal that wait for an answer, dashed tickets held at the foot of the page with the decisions. */
-.card-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; }
-.card-foot > .card-ask { position: static; }
+.card-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-direction: column; gap: 10px; margin-top: auto; max-height: 60vh; overflow-y: auto; }
 .card-tickets { display: flex; flex-direction: column; gap: 10px; }
-.card-ticket { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1.5px dashed color-mix(in oklab, var(--sk-human) 60%, transparent); border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-human-bg) 50%, var(--sk-raised)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
-.card-ticket:not([data-answerable]) { border-color: var(--sk-line2); background: var(--sk-raised); box-shadow: none; }
+.card-ticket { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1.5px dashed color-mix(in oklab, var(--sk-human) 60%, transparent); border-radius: var(--sk-radius); background: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)) var(--sk-docked); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-ticket:not([data-answerable]) { border-color: var(--sk-line2); background: var(--sk-docked); box-shadow: none; }
 .card-ticket__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 14px; }
 .card-ticket__title small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-ticket__text { max-height: 40vh; overflow: auto; font-size: 13.5px; }
@@ -165,12 +170,8 @@
 .card-awaiting:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
 
 /* CardCaptures: a proof plan's keys, one click apart; a key's two sides, side by side or stacked, each under a band of its own colour
-   that says its ref; zoomed by steps (`data-zoom`, per cent); a comment under each side. */
-.card-captures { display: flex; flex-direction: column; gap: 12px; outline: none; }
-.card-captures:focus-visible { outline: 2px solid var(--sk-human); outline-offset: 4px; border-radius: var(--sk-radius); }
-.card-captures__bar, .card-captures__keys, .card-captures__configs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.card-captures__zoom { display: inline-flex; align-items: center; margin-left: auto; }
-.card-captures__level { min-width: 52px; padding: 2px 6px; border: 0; background: none; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
+   that says its ref (zoomed and taken full screen by the BaseViewer around it); a comment under each side. */
+.card-captures__keys, .card-captures__configs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .card-key, .card-config { padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; cursor: pointer; }
 .card-key small { margin-left: 4px; color: var(--sk-warn); }
 .card-key[data-complete] small { color: var(--sk-ok); }
@@ -185,11 +186,6 @@
 .card-shot[data-side="before"] .card-shot__band { background: color-mix(in oklab, var(--sk-warn) 28%, var(--sk-raised)); }
 .card-shot[data-side="after"] .card-shot__band { background: color-mix(in oklab, var(--sk-ok) 28%, var(--sk-raised)); }
 .card-shot__stage { max-height: 70vh; overflow: auto; padding: 8px; }
-.card-shot__stage img { display: block; width: 100%; max-width: none; height: auto; }
-.card-shots[data-zoom="150"] img { width: 150%; }
-.card-shots[data-zoom="200"] img { width: 200%; }
-.card-shots[data-zoom="300"] img { width: 300%; }
-.card-shots[data-zoom="400"] img { width: 400%; }
 .card-shots[data-mode="overlay"] { gap: 0 12px; }
 .card-shots[data-mode="overlay"] .card-shot { border: 0; border-radius: 0; background: none; }
 .card-shots[data-mode="overlay"] .card-shot__band { border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
@@ -202,8 +198,7 @@
 .card-comments h3 { margin: 0; color: var(--sk-ink2); font-size: 12.5px; font-weight: 600; }
 .card-comments__new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 @media (max-width: 900px) { .card-shots { grid-template-columns: minmax(0, 1fr); } }
-.card-captures[data-full] { padding: 16px; overflow: auto; background: var(--sk-surface); }
-.card-captures[data-full] .card-shot__stage { max-height: calc(100vh - 260px); }
+.viewer[data-full] .card-shot__stage { max-height: calc(100vh - 260px); }
 
 /* CardTimeline: the journal told as time, as the V4 drew it. Three parts: the work full (the accent), the Director's wait hatched
    (his colour), the system dotted. Where the time went, in a box; then the frieze of the states, a node each on a line, a bar as long

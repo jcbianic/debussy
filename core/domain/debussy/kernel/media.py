@@ -4,6 +4,7 @@ the Card brick's is `<runtime>/media/cards`), the key a number of its own (a car
 
     media = Media(settings.runtime / "media" / "cards")
     media.keep(12, Path("demo.gif"))   # the file copied; its name where it is kept
+    media.write(12, "a.png", data)     # bytes received rather than a file; the same
     media.path(12, name)               # where it is
     media.drop(12, name)               # gone: a deposit refused after its copy"""
 
@@ -12,6 +13,7 @@ from __future__ import annotations
 import re
 import shutil
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 from debussy.kernel.errors import invalid, not_found
@@ -24,20 +26,27 @@ class Media:
     def __init__(self, root: Path):
         self._root = root
 
-    def keep(self, key: int, source: Path) -> str:
+    def keep(self, key: int | str, source: Path) -> str:
         """`source` copied among the files of `key`, under a name no other deposit has; that name."""
         if not source.is_file():
             raise not_found("FILE", f"pas de fichier {source}")
-        name = f"{uuid.uuid4().hex[:12]}-{_UNSAFE.sub('-', source.name)[-NAME_MAX:]}"
+        return self._put(key, source.name, lambda to: shutil.copyfile(source, to), str(source))
+
+    def write(self, key: int | str, name: str, data: bytes) -> str:
+        """`data` kept among the files of `key` as `name` would be by `keep`; the name it is kept under."""
+        return self._put(key, name, lambda to: to.write_bytes(data), name)
+
+    def _put(self, key: int | str, name: str, put: Callable[[Path], object], shown: str) -> str:
+        kept = f"{uuid.uuid4().hex[:12]}-{_UNSAFE.sub('-', name)[-NAME_MAX:]}"
         try:
             (self._root / str(key)).mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, self.path(key, name))
+            put(self.path(key, kept))
         except OSError as e:
-            raise invalid("FILE", f"{source} : {e.strerror}") from None
-        return name
+            raise invalid("FILE", f"{shown} : {e.strerror}") from None
+        return kept
 
-    def path(self, key: int, name: str) -> Path:
+    def path(self, key: int | str, name: str) -> Path:
         return self._root / str(key) / name
 
-    def drop(self, key: int, name: str) -> None:
+    def drop(self, key: int | str, name: str) -> None:
         self.path(key, name).unlink(missing_ok=True)
