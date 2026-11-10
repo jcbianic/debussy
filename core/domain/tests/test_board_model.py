@@ -1027,3 +1027,11 @@ def test_the_demands_of_a_card_say_for_each_type_whether_it_is_required_deposite
         ("validation", "proto", False, True, False, False),  # deposited after it
     ]
     assert d.cards.demands(Facts("review", type="t")) == []
+
+
+def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_apply_demands():
+    c = grammar.parse(ASKED).cards
+    assert [s.id for s in c.ask_steps(Facts("framing", type="t"))] == ["review", "validation"]  # `done` applies none
+    assert [s.id for s in c.ask_steps(Facts("review", type="t"))] == ["validation"]  # `review` itself is where the card is
+    assert c.ask_steps(Facts("validation", type="t")) == ()  # nothing ahead applies demands
+    assert c.ask_steps(Facts("gone", type="t")) == ()  # a stray has no step to come

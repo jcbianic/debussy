@@ -122,6 +122,13 @@ class MoveView(View):
     refused: str = ""
 
 
+class StepView(View):
+    """A state of a card's board, as a step a demand may aim at: its id and its label."""
+
+    state: str
+    label: str
+
+
 class RetypeView(View):
     """A type a card may be given on its board, and why its board refuses it now (`refused`, in words; empty: admitted), judged once
     (`definition.Cycle.retype`); the console offers a refused one disabled, with its reason."""

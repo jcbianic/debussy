@@ -532,6 +532,7 @@ class Cards:
             writable=cycle_rules.writable(facts, "director") if cycle_rules else [],
             artifacts=j.artifacts(journal, w, names),
             decisions=j.decisions(journal, names),
+            ask_steps=cycle_rules.ask_steps(facts) if cycle_rules else [],
             demands=cycle_rules.demands(facts) if cycle_rules else [],
             moves=cycle_rules.moves(facts) if cycle_rules else [],
             awaited=j.awaiting(awaited, journal, w, names, now),

@@ -295,9 +295,9 @@ class Cycle:
             if t.artifact(a) is None:
                 known = ", ".join(y.id for y in t.artifacts) or "aucun"
                 raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {a!r} : {known}")
-        path = [s.id for s in self.states if self.on_path(t, s.id)]
         if to and self.state(to) is None:
             raise invalid("STATE", f"le board « {self.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in self.states)}")
+        path = [s.id for s in self.states if self.on_path(t, s.id)]
         if f.state not in path:
             raise invalid("PATH", f"la {self.noun} est à {f.state or 'aucun état'}, hors du chemin de son type : pas d'étape à venir")
         ahead = path[path.index(f.state) + 1 :]
@@ -307,6 +307,14 @@ class Cycle:
         if step is None or not any(isinstance(c, Demanded) for c in step.when):
             raise invalid("DEMAND", f"l'état « {to or ahead[0]} » n'applique pas les demandes : le board n'y met pas {{ demanded = true }}")
         return step.id, tuple(dict.fromkeys(required)), tuple(dict.fromkeys(optional))
+
+    def ask_steps(self, f: Facts) -> tuple[State, ...]:
+        """The states a demand may aim at for this card: those ahead of it on its type's path that apply demands (`{ demanded = true }`),
+        in the path's order; none for a card off its path."""
+        t = self.type_of(f)
+        path = [s for s in self.states if self.on_path(t, s.id)]
+        here = next((i for i, s in enumerate(path) if s.id == f.state), None)
+        return () if here is None else tuple(s for s in path[here + 1 :] if any(isinstance(c, Demanded) for c in s.when))
 
     def demands(self, f: Facts) -> list[Wanted]:
         """The artifact types demanded for the card, state by state in the board's order, each required or not, deposited after the

@@ -204,3 +204,9 @@ def test_a_session_may_not_ask_through_a_decision_either(world_, tmp_path):
     d = Decide(decision="framing", option="go", ask=Ask(required=["shots"]))
     assert code(lambda: world_.cards.decide(c, d, ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert "decision" not in kinds(world_, c)
+
+
+def test_a_card_says_which_steps_a_demand_may_aim_at(world_):
+    c = new(world_)
+    assert [(s.state, s.label) for s in world_.cards.get(c).ask_steps] == [("build", "build"), ("review", "review")]
+    assert world_.cards.get(new(world_, board="")).ask_steps == []  # a card on no board offers none
