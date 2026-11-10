@@ -2,10 +2,11 @@
 (`ticket:7`): Agent names no brick above it."""
 
 import json
+from dataclasses import replace
 
 from typer.testing import CliRunner
 
-from debussy.agent import AgentTell, Birth, Role
+from debussy.agent import Agents, AgentTell, Birth, Role
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
@@ -51,3 +52,16 @@ def test_show_prints_an_agent_and_its_sessions(world, monkeypatch):
 def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
     assert agent(world, monkeypatch, "show").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "personne").exit_code == 1
+
+
+def test_roles_prints_each_declared_role_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
+    assert agent(world, monkeypatch, "roles").output.strip() == "no role declared"
+    agents = Agents(world.ledger, world.sessions, roles=world.folder.parent / "roles", core=(Role("lead", model="opus"),))
+    (world.folder.parent / "roles").mkdir(exist_ok=True)
+    (world.folder.parent / "roles" / "scribe.toml").write_text('modele = "x"\n')
+    (world.folder.parent / "roles" / "lead.toml").write_text('[persona]\nname = "Ravel"\n')
+    world.debussy = replace(world.debussy, agents=agents)
+    lines = agent(world, monkeypatch, "roles").output.splitlines()
+    assert lines[0].split() == ["lead", "core+instance", "model", "opus", "effort", "-", "0", "agent(s)", "$0.00", "as", "Ravel"]
+    assert lines[1].split()[:2] == ["scribe", "-"] and lines[2].startswith("  ! ") and "clé inconnue" in lines[2]
+    assert json.loads(agent(world, monkeypatch, "roles", "--json").output)["roles"][0]["id"] == "lead"

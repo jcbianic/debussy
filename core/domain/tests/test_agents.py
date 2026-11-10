@@ -97,6 +97,45 @@ def test_the_cores_role_is_completed_by_the_instances_then_by_the_brick_above_fi
     assert world.sessions.get("lead-7").messages[0].body == "go"  # what it is goes in its role, not in its first message
 
 
+def test_every_declared_role_is_listed_the_cores_completed_by_the_instances_with_its_agents_and_what_they_cost(world):
+    world.agents = agent_brick.Agents(
+        world.ledger,
+        world.sessions,
+        roles=world.folder.parent / "roles",
+        core=(Role("lead", instructions="Tu mènes.", model="haiku", skills=("tdd",)), Role("keeper")),
+    )
+    declare(world, "lead", 'model = "sonnet"\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    declare(world, "scribe", 'effort = "low"\n')
+    tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
+    keeper, lead, scribe = world.agents.roles().roles  # by id
+    assert (lead.id, lead.declared_by, lead.model, lead.instructions, lead.skills) == (
+        "lead",
+        ["core", "instance"],
+        "sonnet",
+        "Tu mènes.",
+        ["tdd"],
+    )
+    assert (lead.name, lead.face, lead.agents) == ("Ravel", "imagery/ravel.png", 1)
+    assert (keeper.id, keeper.declared_by, keeper.agents) == ("keeper", ["core"], 0)
+    assert (scribe.id, scribe.declared_by, scribe.effort, scribe.model, scribe.agents) == ("scribe", ["instance"], "low", "", 0)
+
+
+def test_a_role_file_that_does_not_read_is_listed_with_its_error_and_the_cores_declaration(world):
+    world.agents = agent_brick.Agents(
+        world.ledger, world.sessions, roles=world.folder.parent / "roles", core=(Role("lead", model="haiku"),)
+    )
+    declare(world, "lead", 'modele = "opus"\n')
+    declare(world, "scribe", "effort = 3\n")
+    lead, scribe = world.agents.roles().roles
+    assert (lead.id, lead.model, lead.declared_by) == ("lead", "haiku", ["core"]) and "clé inconnue" in lead.error
+    assert (scribe.id, scribe.declared_by) == ("scribe", []) and "effort" in scribe.error  # declared by nobody that reads
+
+
+def test_a_bare_instance_declares_only_the_cores_roles(world):
+    bare = agent_brick.Agents(world.ledger, world.sessions, core=(Role("lead"),))
+    assert [r.id for r in bare.roles().roles] == ["lead"]
+
+
 def test_a_role_declared_nowhere_is_claude_codes_own(world):
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
     assert world.agent.launches[-1][0].args == ()

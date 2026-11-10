@@ -8,6 +8,8 @@
   list(owner=, role=, archived=)   the agents not archived (by default), newest first, a page of them and how many match
   owned(owner)               what an owner has through its agents: its agents, archived ones too, and all their sessions
   owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
+  roles()                    every role declared, by the core and the instance, each completed, with its agents and what they cost
+                             (a read of files: not for a page that polls)
 
 An agent's sessions are owned by `agent:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
 ledger's lock guards its connection, nothing else: `Sessions.tell` is called with it released (it launches a process once its own
@@ -27,18 +29,22 @@ from debussy.agent import roles
 from debussy.agent.model import AgentEntry, Listed
 from debussy.agent.roles import Role
 from debussy.agent.store import AgentStore
-from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth, Owned
+from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth, Owned, RoleListing, RoleView
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
-from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Attachment, Effort, Sessions, SessionView, Start, Tell, Told
 
 
 class Agents:
-    def __init__(self, ledger: Ledger, sessions: Sessions, *, roles: Path | None = None, clock: Callable[[], str] = now):
-        """`roles`: the instance's `roles/` folder, where it declares its roles (None: Debussy runs bare, no instance declares any)."""
+    def __init__(
+        self, ledger: Ledger, sessions: Sessions, *, roles: Path | None = None, core: Sequence[Role] = (), clock: Callable[[], str] = now
+    ):
+        """`roles`: the instance's `roles/` folder, where it declares its roles (None: Debussy runs bare, no instance declares any);
+        `core`: the roles the bricks above declare in their code, the ones `roles()` lists first."""
         self._store, self._sessions, self._roles, self._clock = AgentStore(ledger), sessions, roles, clock
+        self._core = {r.id: r for r in core}
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -60,6 +66,29 @@ class Agents:
     def declared(self) -> list[str]:
         """The roles the instance declares, a file each in its `roles/` (a read of files: not for a page that polls)."""
         return sorted(p.stem for p in self._roles.glob("*.toml")) if self._roles is not None else []
+
+    def roles(self) -> RoleListing:
+        """Every role the core or the instance declares, by id: the core's declaration completed by the instance's file (a file that
+        does not read leaves the core's and says why), with how many agents have it and what they cost. Files are read, the lock is not
+        held for it."""
+        found: dict[str, tuple[Role | None, Role | None, str]] = {r.id: (r, None, "") for r in self._core.values()}
+        folder = self._roles
+        for path in sorted(folder.glob("*.toml")) if folder else []:
+            mine, error = None, ""
+            try:
+                mine = _declared_by(path.parent, path.stem)
+            except DomainError as e:
+                error = e.why
+            found[path.stem] = (found.get(path.stem, (None, None, ""))[0], mine, error)
+        with self._lock:
+            held = self._store.listed(archived=None)
+        count = {role: [x for x in held if x.entry.role == role] for role in found}
+        return RoleListing(
+            roles=[
+                RoleView.of(id, core, mine, error, len(count[id]), sum(x.cost_usd for x in count[id]))
+                for id, (core, mine, error) in sorted(found.items())
+            ]
+        )
 
     def get(self, key: str) -> AgentDetail:
         with self._lock:
