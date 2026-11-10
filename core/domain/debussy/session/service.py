@@ -528,6 +528,10 @@ class Sessions:
                 transcript=ev.transcript,
             )
             self._store.save_run(ended)
+            s = self._need(r.session)
+            u = ev.trace.usage
+            c = d.filled(s.context, u.used, u.window, ev.trace.init.model)
+            self._store.save_session(replace(s, context_used=c.used, context_window=c.window, context_model=c.model))
             self._refresh(r.session)
             self._act("settle", engine("sweep"), r.session, r.id, outcome=status)
             self._tell_owner(ended)

@@ -11,17 +11,19 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
     assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
     assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
-    assignments.agents()                                   # every role declared (the core's, the instance's), each completed, with its assignments
+    assignments.agents()                                   # every agent declared (the core's, the instance's) or played, each completed, with its assignments
+    assignments.agent("lead")         # one agent: its identity, its assignments each with the version it was born of, its versions
+    assignments.face("lead")          # the image its persona names, in the instance's repository
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
 
     Birth(role="lead", default=Agent("lead", instructions="Tu mènes."), over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
     parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
     wire(ledger, settings, sessions, core=)   the brick on the ledger, starting its sessions through Session, the instance's agents in its `agents/`
-    SCHEMA_V1, SCHEMA_V2      its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V4       its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
-(what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code). Refusals are `kernel.errors.DomainError`s."""
+(what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
@@ -30,8 +32,8 @@ from collections.abc import Sequence
 from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
-from debussy.agent.views import AgentListing, AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
+from debussy.agent.views import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
@@ -47,7 +49,9 @@ __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "SCHEMA_V4",
     "Agent",
+    "AgentDetail",
     "AgentListing",
     "AssignmentDetail",
     "AssignmentListing",

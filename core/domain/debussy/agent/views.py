@@ -137,7 +137,7 @@ class AgentView(View):
     id: str
     declared_by: list[str]  # `core` and/or `instance`, in the order that completes it
     name: str = ""  # its persona's
-    face: str = ""  # a relative path in the instance's repository: the image is not served yet
+    face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
     personality: str = ""
     instructions: str = ""
     model: str = ""
@@ -173,3 +173,43 @@ class AgentView(View):
 
 class AgentListing(View):
     agents: list[AgentView]
+
+
+class AgentAssignment(AssignmentView):
+    """An assignment as its agent's page shows it: with the version of the agent it was born of."""
+
+    version: int  # its `AgentVersion.number`
+
+
+class AgentVersion(View):
+    """A version of an agent (ADR 0042, D2): its instructions and its permissions when an assignment was born (`model.fingerprint`), with
+    how many assignments were born of it and what they cost, always shown together (D9)."""
+
+    number: int  # 1: the first it was born of
+    fingerprint: str
+    since: str  # when the first assignment of it was born
+    declared: bool  # the agent as the core and the instance declare it now: an assignment born now, that no brick above completes, is of it
+    assignments: int
+    cost_usd: float
+
+    @classmethod
+    def of(cls, v: d.Version, declared: str) -> AgentVersion:
+        """`declared`: the fingerprint of the agent as declared now, empty when nobody declares it or its file does not read."""
+        return cls(
+            number=v.number,
+            fingerprint=v.fingerprint,
+            since=v.since,
+            declared=v.fingerprint == declared,
+            assignments=len(v.assignments),
+            cost_usd=v.cost_usd,
+        )
+
+
+class AgentDetail(View):
+    """One agent: its identity as the core and the instance declare it, its assignments (archived ones too) and its versions, newest
+    first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
+    assignments."""
+
+    agent: AgentView
+    assignments: list[AgentAssignment] = []
+    versions: list[AgentVersion] = []
