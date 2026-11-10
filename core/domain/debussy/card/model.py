@@ -395,7 +395,7 @@ def due_at(last: str, every: int) -> str:
 @dataclass(frozen=True)
 class Turns:
     """A board's capacity held against its cards: how many may work at once (`capacity`, 0: no limit), the cards whose orchestrator
-    works (`active`, a card keeps its place while it awaits the Director, until its end or its archiving) and those that need theirs
+    works (`active`: a run, a gate, a sub-session or a message to read; a card whose orchestrator rests holds no place, even awaiting the Director) and those that need theirs
     started (`waiting`), both by card number, oldest first. A card waits its turn, in the order of their numbers: `starts` are the
     waiting ones a free place is left for, `queue` the others, whose place is their `rank`."""
 

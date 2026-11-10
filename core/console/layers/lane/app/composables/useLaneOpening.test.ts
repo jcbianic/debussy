@@ -1,11 +1,10 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, nuxt, start, stop } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
 import { useLaneOpening } from "./useLaneOpening.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 test("a lane opened on the board of the page leads to its page, and the form is emptied", async () => {
   gateway.on("POST /api/lanes", (call: { body?: unknown }) => ({ ...(call.body as object), type: "release", state: "scope", destination: "", branch: "release/1.8.0", brief: "" }));

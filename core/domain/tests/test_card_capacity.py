@@ -1,6 +1,6 @@
 """A board's capacity held by `Cards` (a card waits its turn): the cards whose orchestrator works are its active ones, a card born when
 the board is full is created whole but waits, in order, for a place, and the engine's pass (`Cards.sweep`) starts it when one frees up.
-Through the interface, on an in-memory ledger shared with `Sessions`, `Agents` and `Boards`."""
+Through the interface, on an in-memory ledger shared with `Sessions`, `Assignments` and `Boards`."""
 
 import pytest
 
@@ -148,3 +148,33 @@ def test_a_card_in_line_may_be_moved_but_its_orchestrator_is_not_started_by_hand
     assert kind_of(lambda: cap.cards.relaunch(str(held))) == (Kind.REFUSED, "QUEUED")
     assert kind_of(lambda: cap.cards.tell(str(held), "vas-y")) == (Kind.REFUSED, "QUEUED")
     assert cap.cards.get(str(held)).orchestrator is None
+
+
+def rest(w, c):
+    """The card's orchestrator ends its run and the pass settles it: it rests, its session is still there."""
+    w.agent.finish(w.sessions.get(f"card-{c}").runs[-1].id)
+    w.sessions.sweep()
+
+
+def test_a_card_whose_orchestrator_rests_holds_no_place_and_the_pass_starts_the_next_in_line(cap, tmp_path):
+    capacity(cap, 1)
+    first, second = new(cap), new(cap)
+    f = tmp_path / "cadrage.md"
+    f.write_text("le cadrage")
+    cap.cards.deposit(str(first), "framing", f)
+    rest(cap, first)  # it awaits the Director, and its orchestrator no longer consumes anything
+    assert word(cap, first) == ("awaits", 0)
+    assert turns(cap) == (1, [], [])  # the place is free: the second is the next the pass starts
+    assert cap.cards.sweep().started == [second]
+    assert turns(cap) == (1, [second], [])
+
+
+def test_a_card_that_rests_is_not_in_line_and_woken_it_works_again_beyond_the_capacity(cap):
+    capacity(cap, 1)
+    first, second = new(cap), new(cap)
+    rest(cap, first)
+    cap.cards.sweep()
+    assert turns(cap) == (1, [second], [])
+    cap.cards.tell(str(first), "reprends")  # a message is no barrier (ADR 0034): the board is over its capacity, none is stopped
+    assert turns(cap) == (1, [first, second], [])
+    assert cap.cards.sweep().started == []
