@@ -500,6 +500,42 @@ def test_the_reader_guard_bites():
     assert where_a_reader_looks("host", brick=False, **{**full, "brick_entry": ""}) == []  # a module is not listed among the bricks
 
 
+# AGENTS.md's map names every file of a brick, a module, the kernel and the Python edges on that folder's line (its package, `__init__`,
+# aside), and every file of the domain's root on a line of its own: a file added without its words fails here, not in a reader's search.
+MAPPED = {f"core/domain/debussy/{name}/": DOMAIN / name for name in [*bricks(), *MODULES, "kernel"]} | {
+    "core/cli/debussy_cli/": CLI,
+    "core/gateway/debussy_gateway/": GATEWAY,
+}
+
+
+def unmapped(files: list[str], line: str) -> list[str]:
+    """The `files` (by name) that `line` does not name: a name inside another (`_supervise.py`, `kernel/instance.py`) is not it."""
+    return [f for f in files if not re.search(rf"(?<![\w./]){re.escape(f)}\b", line)]
+
+
+def test_every_file_is_named_on_its_line_of_the_map():
+    lines = [line.strip() for line in (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()]
+    missing = []
+    for prefix, folder in MAPPED.items():
+        line = next((x for x in lines if x.startswith(prefix)), "")
+        files = sorted(p.name for p in folder.glob("*.py") if p.name != "__init__.py")
+        missing += [f"AGENTS.md: the line of `{prefix}` does not name {f}" for f in unmapped(files, line)]
+    roots = sorted(p.name for p in DOMAIN.glob("*.py") if p.name != "__init__.py")
+    missing += [
+        f"AGENTS.md has no line for `core/domain/debussy/{f}`"
+        for f in roots
+        if not any(x.startswith(f"core/domain/debussy/{f}") for x in lines)
+    ]
+    assert not missing, "\n".join(missing)
+
+
+def test_the_map_guard_bites():
+    line = "core/domain/debussy/host/   model.py (pure) · probe.py, store.py · _supervise.py"
+    assert unmapped(["model.py", "probe.py", "store.py", "_supervise.py"], line) == []
+    assert unmapped(["views.py", "supervise.py"], line) == ["views.py", "supervise.py"]
+    assert unmapped(["instance.py"], "its definition stays in kernel/instance.py") == ["instance.py"]
+
+
 def adr_numbers(names: list[str]) -> list[str]:
     """The numbers carried by more than one ADR file."""
     numbers = [n[:4] for n in names]
