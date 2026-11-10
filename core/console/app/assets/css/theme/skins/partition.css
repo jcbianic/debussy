@@ -16,6 +16,7 @@ html[data-skin="partition"] {
   --sk-accent-fill: var(--sk-accent); --sk-glow: none;
 
   --sk-ground: #f3f4f8; --sk-surface: #fbfbfd; --sk-sunk: #e8eaf1; --sk-raised: #ffffff;
+  --sk-docked: #ffffff; /* opaque: what is docked at a page's foot hides what scrolls under it */
   --sk-ink: #1b2236; --sk-ink2: #4b5470; --sk-ink3: #5f6884;
   --sk-line: #d9dce8; --sk-line2: #b6bbd0;
   --sk-accent: #5a49a6; --sk-on-accent: #ffffff;
@@ -36,6 +37,7 @@ html.dark[data-skin="partition"] {
   --sk-rail-ok: #6fcdb3; --sk-rail-warn: #e2ac55; --sk-rail-bad: #f08a86; --sk-rail-info: #84aaf0;
   --sk-human-on: #1a1207; --sk-logo-tile: #f1f2f8; --sk-bad-solid: #f08a86; --sk-bad-on: #2a0a07; --sk-scrim: rgb(0 0 0 / .6); --sk-shadow: rgb(0 0 0 / .35);
   --sk-ground: #12141f; --sk-surface: #181b29; --sk-sunk: #0d0f18; --sk-raised: #1e2233;
+  --sk-docked: #1e2233; /* opaque: what is docked at a page's foot hides what scrolls under it */
   --sk-ink: #e6e8f3; --sk-ink2: #a7aec8; --sk-ink3: #8089a8;
   --sk-line: #2a2f45; --sk-line2: #3d4463;
   --sk-accent: #a99af0; --sk-on-accent: #14102a;

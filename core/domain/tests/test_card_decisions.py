@@ -448,3 +448,13 @@ def test_the_migration_that_brings_the_cards_type_keeps_every_card_with_none(tmp
     del old
     [c] = CardStore(open_ledger(path)).listed()
     assert (c.title, c.type) == ("Ancienne", "")
+
+
+def test_files_alone_go_to_the_orchestrator_and_the_text_is_not_asked(auto):
+    from debussy.session import Attachment
+
+    c = new(auto)
+    file = Attachment(name="photo.png", data=b"\x89PNG")
+    told = auto.cards.tell(c, "", files=[file])
+    [view] = auto.sessions.get(told.session).messages[-1].files
+    assert auto.sessions.attachment(told.session, view.name).read_bytes() == b"\x89PNG"

@@ -1,0 +1,155 @@
+# The board every new instance ships with (`debussy instance init`, written to `boards/meta.toml`): the instance itself is a card here.
+# Same cycle as the Debussy example `docs/examples/self.toml`; the Director edits it freely (board check verifies it).
+[board]
+name = "Meta"
+description = "Faire évoluer l'instance elle-même : ses boards, ses rôles, ses raccourcis. Cadrage, verdict, construction, démo, validation, livraison."
+icon = "sparkles"
+color = "violet"
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+
+[[states]]
+id = "build"
+label = "Construction"
+from = ["framing", "validation"]
+when = { decision = "framing" }
+
+[[states]]
+id = "validation"
+label = "À valider"
+from = ["build"]
+when = { artifact = "demo" }
+
+[[states]]
+id = "landing"
+label = "Atterrissage"
+from = ["validation"]
+when = [{ decision = "validation" }, { artifact = "pr" }]
+
+[[states]]
+id = "delivered"
+label = "Livrée"
+from = ["landing"]
+end = "success"
+fold = true
+
+[[states]]
+id = "closed"
+label = "Fermée"
+from = ["framing", "build", "validation", "landing"]
+end = "success"
+fold = true
+
+# Une carte qui attend le Directeur depuis plus d'une heure est en retard (ADR 0023).
+[activity]
+late = 60
+
+[[columns]]
+id = "frame"
+label = "Cadrage"
+states = ["framing"]
+
+[[columns]]
+id = "build"
+label = "Construction"
+states = ["build", "validation"]
+
+[[columns]]
+id = "ship"
+label = "Livraison"
+states = ["landing", "delivered", "closed"]
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+group = "Cadrage"
+
+[[types.artifacts]]
+id = "questions"
+label = "Questions"
+group = "Cadrage"
+form = "questionnaire"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo (GIF, captures)"
+group = "Revue"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+group = "Livraison"
+form = "link"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+by = "director"
+options = [
+  { id = "go", label = "Go", green = true },
+  { id = "revise", label = "Réviser le cadrage", note = true },
+  { id = "drop", label = "Abandonner", note = true },
+]
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+by = "director"
+options = [
+  { id = "ok", label = "Validé", green = true },
+  { id = "fix", label = "Corriger", note = true },
+]
+
+# Une question de l'orchestrateur au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
+
+[roles.card-orchestrator]
+instructions = """
+Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
+
+1. Cadrage. Écris le cadrage dans un fichier : le problème, le changement proposé, ce qui montrera qu'il est fait. Dépose-le
+   (artefact `framing`), puis arrête-toi : le Directeur prend le « Verdict de cadrage ». Si un choix lui revient (une option de
+   conception, un compromis), pose-le dans un questionnaire (artefact `questions`) ; chaque réponse t'est dite par un message.
+2. Selon sa décision, que tu reçois par un message :
+   - « Go » : passe la carte en `build`.
+   - « Réviser le cadrage » : lis sa note, réécris le cadrage, redépose-le ; la décision est de nouveau attendue.
+   - « Abandonner » : passe la carte en `closed`.
+3. Construction. Travaille sur une branche du clone du board, nommée d'après la carte. Délègue ce qui peut l'être à des sessions
+   (`debussy session tell --create --name … "…"`) : elles t'appartiennent, et tu es réveillé chaque fois que l'une d'elles finit un
+   run, avec son résultat. Termine ton propre run en attendant : ne surveille pas.
+4. Démo. Montre le changement : un GIF ou des captures avant et après. Dépose chaque fichier (artefact `demo`) et passe la carte en
+   `validation` ; le Directeur prend la « Validation ».
+5. Selon sa décision :
+   - « Corriger » : lis sa note, ramène la carte en `build`, corrige, redépose une démo et repasse en `validation`.
+   - « Validé » : ouvre la PR vers la branche du dépôt du board, déclare-la sur la carte (artefact `pr`, un lien :
+     `debussy card artifact --id <carte> --type pr --url <adresse de la PR> --title "…"`), puis passe la carte en `landing` : le
+     board la refuse tant qu'aucune PR n'est déclarée.
+6. Atterrissage. La PR est sur la carte, avec son état : le Directeur l'ouvre d'un clic et la fusionne à la main. Quand elle est
+   fusionnée, passe la carte en `delivered`.
+
+Quand tu ne peux pas avancer sans le Directeur (un conflit de fond, un choix qui lui revient, un incident hors de ta carte), écris
+la question à son journal : `debussy card write --id <carte> --kind question "…"`, puis arrête-toi. Elle seule fait « attendre le
+Directeur » : un `progress` qui dit « j'attends » ne le prévient pas. Sa réponse (genre `answer`) te réveille.
+"""
+
+[roles.board-master]
+instructions = """
+Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board meta`) : celles qui attendent une décision du
+Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
+"""

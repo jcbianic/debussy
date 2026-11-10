@@ -137,6 +137,7 @@ def test_the_course_is_each_state_of_the_board_with_the_cards_visits(auto, tmp_p
     decide(auto, "validation", "fix", "La colonne déborde.")
     auto.cards.set_state("1", "build", ORCHESTRATOR)
     c = auto.cards.get("1")
+    assert c.board_name == "Auto"  # its board's name, for the header's crumbs
     assert [(s.state, s.label, s.status, len(s.visits)) for s in c.course] == [
         ("framing", "Cadrage", "visited", 1),
         ("build", "Construction", "current", 2),
@@ -164,6 +165,36 @@ def test_the_artifacts_are_filed_by_category_then_type_every_type_its_board_decl
         ("Cadrage", [("framing", "Le cadrage", "file", 0), ("questions", "Questions", "questionnaire", 0)]),
         ("Revue", [("demo", "La démo", "file", 1)]),
     ]
+
+
+def staged(world, board):
+    world.define("self", board)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    return [(g.label, [t.type for t in g.types]) for g in world.cards.get("1").groups]
+
+
+def test_without_a_group_the_artifacts_are_filed_by_the_stage_where_they_are_deposited(world):
+    plain = SELF.replace('group = "Cadrage"\n', "").replace('group = "Revue"\n', "")
+    board = plain.replace(
+        '[[types.decisions]]\nid = "framing"',
+        '[[types.artifacts]]\nid = "screens"\nlabel = "Écrans"\n\n[[types.decisions]]\nid = "framing"',
+        1,
+    )
+    assert staged(world, board) == [
+        ("Cadrage", ["framing"]),  # asked by the decision that opens `build`
+        ("Construction", ["demo"]),  # asked by the entry of `validation`
+        ("Autres artefacts", ["questions", "screens"]),  # asked by no entry
+    ]
+
+
+def test_a_group_the_board_declares_is_kept_and_follows_the_stages(world):
+    board = SELF.replace('group = "Revue"\n', "")  # `demo` is left to the stages, the others stay where the board files them
+    assert staged(world, board) == [("Construction", ["demo"]), ("Cadrage", ["framing", "questions"])]
+
+
+def test_a_board_that_asks_for_no_artifact_keeps_its_order(world):
+    board = SELF.replace('group = "Cadrage"\n', "").replace('group = "Revue"\n', "").replace("when = ", "# when = ")
+    assert staged(world, board) == [("", ["framing", "questions", "demo"])]
 
 
 def test_a_decision_closes_a_version_and_the_next_deposit_opens_the_next(auto, tmp_path):

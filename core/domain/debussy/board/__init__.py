@@ -13,7 +13,7 @@ another brick, an extension):
 
     from debussy.board import Boards, Facts, NewBoard
     boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its author, an agent, writes boards/livraison.toml
-    boards.check(text)                           # a definition read as a board, or its first mistake
+    boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
@@ -110,6 +110,7 @@ from debussy.board.views import (
     BoardView,
     CapacityView,
     CardTypeView,
+    Checked,
     CloneView,
     DecisionView,
     Designate,
@@ -190,6 +191,7 @@ __all__ = [
     "Boards",
     "CapacityView",
     "CardTypeView",
+    "Checked",
     "CloneView",
     "DecisionView",
     "Designate",

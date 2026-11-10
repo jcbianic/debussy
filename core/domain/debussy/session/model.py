@@ -10,6 +10,7 @@ batch per run. Its `status` is the roll-up of its runs (`held` while it has none
 from __future__ import annotations
 
 import json
+import mimetypes
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -33,6 +34,8 @@ STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE
 OWN_OWNERS = ("director", "session", "external")
 KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+FILE_MAX = 25 * 1024 * 1024  # a file attached to a message, in bytes
+FILES_MAX = 5  # the files one message carries
 
 
 def valid_name(name: str) -> bool:
@@ -166,6 +169,38 @@ class Message:
     run: str = ""
     delivered_at: str | None = None
     by: Caller = DIRECTOR
+    files: str = ""  # the names the media keeps its attached files under, one per line
+
+    @property
+    def names(self) -> list[str]:
+        return self.files.split("\n") if self.files else []
+
+
+def check_files(sizes: Sequence[int]) -> None:
+    """The files a message may carry, by their sizes: `FILES_MAX` at most, none empty, none over `FILE_MAX`."""
+    if len(sizes) > FILES_MAX:
+        raise invalid("FILES", f"trop de fichiers : {FILES_MAX} au plus par message")
+    if any(n == 0 for n in sizes) or any(n > FILE_MAX for n in sizes):
+        raise invalid("FILES", f"fichier vide ou trop gros : {FILE_MAX // 1024 // 1024} Mo au plus")
+
+
+def file_type(name: str) -> str:
+    """What a file is, by its name's extension (`image/png`); `application/octet-stream` when the extension says nothing."""
+    return mimetypes.guess_type(name)[0] or "application/octet-stream"
+
+
+def file_kind(name: str) -> str:
+    """How a person is shown a file: `image`, `video`, `text`, or `other` (offered to download)."""
+    major = file_type(name).split("/")[0]
+    return major if major in ("image", "video", "text") else "other"
+
+
+def with_files(body: str, paths: Sequence[str]) -> str:
+    """What a run reads of a message: its text, then where its attached files are and what they are."""
+    if not paths:
+        return body
+    listed = "\n".join(f"- {p} ({file_type(p)})" for p in paths)
+    return "\n\n".join(x for x in (body, f"Fichiers joints (à lire à leur chemin) :\n{listed}") if x)
 
 
 @dataclass(frozen=True)

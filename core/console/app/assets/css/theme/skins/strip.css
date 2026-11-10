@@ -17,6 +17,7 @@ html[data-skin="strip"] {
 
   /* light: a lit control room */
   --sk-ground: #dfe4e2; --sk-surface: #f4f6f5; --sk-sunk: #cfd6d3; --sk-raised: #ffffff;
+  --sk-docked: #ffffff; /* opaque: what is docked at a page's foot hides what scrolls under it */
   --sk-ink: #14211f; --sk-ink2: #44524f; --sk-ink3: #566360;
   --sk-line: #b9c2bf; --sk-line2: #94a09c;
   --sk-accent: #0d6574; --sk-on-accent: #ffffff;
@@ -38,6 +39,7 @@ html.dark[data-skin="strip"] {
   --sk-rail-ok: #6cc58b; --sk-rail-warn: #e0a63c; --sk-rail-bad: #ef7d73; --sk-rail-info: #78a6ee;
   --sk-human-on: #1a1207; --sk-logo-tile: #f4f6f8; --sk-bad-solid: #ef7d73; --sk-bad-on: #2a0a07; --sk-scrim: rgb(0 0 0 / .6); --sk-shadow: rgb(0 0 0 / .35);
   --sk-ground: #101516; --sk-surface: #171d1e; --sk-sunk: #0b0f10; --sk-raised: #1e2627;
+  --sk-docked: #1e2627; /* opaque: what is docked at a page's foot hides what scrolls under it */
   --sk-ink: #e4ecea; --sk-ink2: #a3b2af; --sk-ink3: #83938f;
   --sk-line: #2a3436; --sk-line2: #3d4a4c;
   --sk-accent: #5cc3d1; --sk-on-accent: #061416;

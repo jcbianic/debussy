@@ -125,6 +125,7 @@ from debussy.card.views import (
     Released,
     Routines,
     RoutineState,
+    SessionHome,
     StateLineView,
     Timeline,
     TurnsView,
@@ -137,7 +138,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
-from debussy.session import Sessions, SessionView, Told
+from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 
@@ -415,17 +416,17 @@ class Cards:
         told, why = self._tell_orchestrator(c, said, caller)
         return Answered(text=text, told=told, why=why)
 
-    def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
+    def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None) -> Told:
         """A message to the card's orchestrator, an agent the card owns, woken even archived; when it has none, it is born, if its board
-        gives one, its first session told its brief before the message."""
-        return self._tell(key, checked_text(text), caller)
+        gives one, its first session told its brief before the message. Files may go with it, and then the text may be empty."""
+        return self._tell(key, text if files else checked_text(text), caller, files)
 
-    def _tell(self, key: str, text: str, caller: Caller) -> Told:
+    def _tell(self, key: str, text: str, caller: Caller, files: list[Attachment] | None = None) -> Told:
         """`tell` without the text rule: `relaunch` starts an orchestrator with nothing to add to what it is told first."""
         with self._lock:
             c = self._need(key)
         if (orchestrator := self._orchestrator(c.id)) is not None:  # one it has, whatever its board says now
-            return self._agents.tell(AssignmentTell(name=orchestrator.key, text=text), caller)
+            return self._agents.tell(AssignmentTell(name=orchestrator.key, text=text, files=files or []), caller)
         rules = self._boards.rules(c.board) if c.board else None
         o = rules.cards.orchestration(c.type) if rules else None
         if rules is not None and (rank := self._line(c.board, rules)[0].rank(c.id)):
@@ -435,7 +436,7 @@ class Cards:
         if o is None:
             where = f"le board {c.board} n'en donne pas à ses cartes ([orchestrator])" if c.board else "elle n'est sur aucun board"
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
-        return self._agents.tell(self._address(c, o, self._boards.workdir(c.board), text), caller)
+        return self._agents.tell(self._address(c, o, self._boards.workdir(c.board), text).model_copy(update={"files": files or []}), caller)
 
     def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
         """The card's orchestrator asked, in the brick's words, where the card is, then to go on (ADR 0023); when it has no session
@@ -486,6 +487,7 @@ class Cards:
         )
         return CardDetail(
             card=CardView.of(c, names),
+            board_name=rules.cards.board_name if rules else "",
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=sessions,
@@ -742,6 +744,26 @@ class Cards:
             cards = self._store.cards(e.card for e in found)
         lines = j.read(found, cards, self._names(e.actor for e in found), self._words(cards.values(), known))
         return JournalPage(lines=lines, more=more)
+
+    def home(self, session: str) -> SessionHome:
+        """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
+        played it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when it is no one's but the Director's."""
+        owner, seen = self._sessions.get(session).session.owner, {session}
+        while owner not in seen and owner.partition(":")[0] not in ("agent", "card", "board", "director", "external"):
+            seen.add(owner)
+            owner = self._sessions.get(owner).session.owner
+        if owner.startswith("agent:"):
+            owner = self._agents.get(owner).assignment.owner
+        kind, _, ref = owner.partition(":")
+        with self._lock:
+            c = self._store.card(int(ref)) if kind == "card" and ref.isdigit() else None
+        board, name = c.board if c else ref if kind == "board" else "", ""
+        if board:
+            try:
+                name = self._boards.get(board).board.name
+            except DomainError:  # a board not registered (yet): its author's session belongs to nothing shown
+                board = ""
+        return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
 
     def timeline(self, key: str) -> Timeline:
         """The card's journal told as time: its lines; the runs of the sessions it owns (its assignments' and those given it by hand) and of

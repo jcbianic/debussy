@@ -40,6 +40,13 @@ class Start(BaseModel):
         return v
 
 
+class Attachment(BaseModel):
+    """A file told with a message: its name, where it came from, and its bytes."""
+
+    name: str
+    data: bytes
+
+
 class Tell(BaseModel):
     """One message to a session, addressed by `name` (a name, a uuid or a prefix; empty with `start`: the brick names the session) or
     by `owner` and `role` together: the session that owner holds in that role (`Sessions.held`), started by this tell when there is
@@ -51,6 +58,7 @@ class Tell(BaseModel):
     start: Start | None = None
     owner: str = ""  # the address by owner and role: both or neither, same words as `Start.owner`
     role: str = ""
+    files: list[Attachment] = []  # kept with the message, which then needs no text; `FILES_MAX` at most, none over `FILE_MAX`
 
     @field_validator("owner")
     @classmethod
@@ -100,6 +108,20 @@ class RateLimits(View):
     windows: list[RateWindowView]
 
 
+class AttachmentView(View):
+    """A file attached to a message: `name` is what the session keeps it under (what its route asks), `label` what it was called,
+    `kind` how to show it (`image`, `video`, `text`, `other`)."""
+
+    name: str
+    label: str
+    type: str
+    kind: str
+
+    @classmethod
+    def of(cls, name: str) -> AttachmentView:
+        return cls(name=name, label=name.split("-", 1)[-1], type=d.file_type(name), kind=d.file_kind(name))
+
+
 class MessageView(View):
     id: int | None
     at: str
@@ -108,10 +130,20 @@ class MessageView(View):
     body: str
     state: MessageState
     run: str = ""
+    files: list[AttachmentView] = []
 
     @classmethod
     def of(cls, m: Message, names: Mapping[str, str]) -> MessageView:
-        return cls(id=m.id, at=m.at, sender=key(m.by), sender_name=shown(m.by, names), body=m.body, state=m.state, run=m.run)
+        return cls(
+            id=m.id,
+            at=m.at,
+            sender=key(m.by),
+            sender_name=shown(m.by, names),
+            body=m.body,
+            state=m.state,
+            run=m.run,
+            files=[AttachmentView.of(n) for n in m.names],
+        )
 
 
 class TrailLine(View):
@@ -429,3 +461,5 @@ class SessionLimits(View):
     serves them, so the console never copies them."""
 
     title: int = TITLE_MAX
+    file_bytes: int = d.FILE_MAX
+    files: int = d.FILES_MAX

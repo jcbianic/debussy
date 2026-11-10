@@ -22,6 +22,7 @@ html[data-skin="contraste"] {
 
   /* light: black on white, on yellow */
   --sk-ground: #fff1b8; --sk-surface: #ffffff; --sk-sunk: #f3ead0; --sk-raised: #ffffff;
+  --sk-docked: #ffffff; /* opaque: what is docked at a page's foot hides what scrolls under it */
   --sk-ink: #000000; --sk-ink2: #1a1a1a; --sk-ink3: #333333;
   --sk-line: #000000; --sk-line2: #000000;
   --sk-accent: #0033c4; --sk-on-accent: #ffffff;
@@ -44,6 +45,7 @@ html.dark[data-skin="contraste"] {
   --sk-rail-ok: #7ee08f; --sk-rail-warn: #ffd400; --sk-rail-bad: #ff8f8f; --sk-rail-info: #8ec5ff;
   --sk-human-on: #000000; --sk-logo-tile: #ffffff; --sk-bad-solid: #ff8f8f; --sk-bad-on: #000000; --sk-scrim: rgb(0 0 0 / .75); --sk-shadow: rgb(0 0 0 / .5);
   --sk-ground: #161616; --sk-surface: #000000; --sk-sunk: #262626; --sk-raised: #0a0a0a;
+  --sk-docked: #0a0a0a; /* opaque: what is docked at a page's foot hides what scrolls under it */
   --sk-ink: #ffffff; --sk-ink2: #ededed; --sk-ink3: #cfcfcf;
   --sk-line: #ffffff; --sk-line2: #ffffff;
   --sk-accent: #ffd400; --sk-on-accent: #000000;
