@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Orchestrator: an agent's page (ADR 0042, D10). In its rail, who it presents itself as (its face, served by the gateway, its name, its
-// personality) and its permissions; three views, chosen in its header and kept in the URL, a command each (ADR 0031): its assignments
-// (archived ones too, each with the version it was born of, leading to its current session), its versions, its instructions. Read once:
+// personality), its permissions, its function and the posts it holds; three views, chosen in its header and kept in the URL, a
+// command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its versions, its instructions. Read once:
 // the gateway reads its file for it. It alone reads; the agent/ components only show.
 import { AGENT_COMMANDS, type AgentTab } from "../../utils/assignments";
 
@@ -42,7 +42,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
       <BaseMarkdown v-if="data.agent.instructions" :text="data.agent.instructions" class="agent-instructions" data-test="agent-instructions" />
       <BaseEmpty v-else>Aucune instruction : Claude Code tel qu'il est.</BaseEmpty>
     </template>
-    <template #rail><AgentRail :agent="data.agent" :face="face" /></template>
+    <template #rail><AgentRail :agent="data.agent" :face="face" :posts="data.posts" /></template>
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Agent introuvable : {{ id }}</BaseNotice>

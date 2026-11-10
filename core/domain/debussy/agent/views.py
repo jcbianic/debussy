@@ -158,6 +158,7 @@ class AgentView(View):
     skills: list[str] = []
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
+    function: str = ""  # the post it may hold (ADR 0042, D4); empty: none, it takes only delegations
     error: str = ""  # why the instance's file does not read: the role is then shown as the core declares it
     department: str = ""
     reports_to: str = ""  # the agent it reports to, followed (ADR 0042, D7); empty when it heads a line
@@ -195,6 +196,7 @@ class AgentView(View):
             skills=list(r.skills or ()),
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
+            function=r.function or "",
             error=error,
             department=r.department or "",
             reports_to=place.reports_to,
@@ -235,7 +237,7 @@ class AgentAssignment(AssignmentView):
 
 
 class AgentVersion(View):
-    """A version of an agent (ADR 0042, D2): what it was in Claude Code's words when an assignment was born (`model.fingerprint`), with
+    """A version of an agent (ADR 0042, D2): its instructions and its permissions when an assignment was born (`model.fingerprint`), with
     how many assignments were born of it and what they cost, always shown together (D9)."""
 
     number: int  # 1: the first it was born of
@@ -258,11 +260,24 @@ class AgentVersion(View):
         )
 
 
+class AgentPost(View):
+    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: where (`scope`, an opaque `<kind>:<ref>`, and
+    `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's assignments (%)."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    weight: int
+    share: int
+
+
 class AgentDetail(View):
     """One agent: its identity as the core and the instance declare it, its assignments (archived ones too) and its versions, newest
     first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
     assignments."""
 
     agent: AgentView
+    posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []

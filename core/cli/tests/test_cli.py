@@ -300,6 +300,16 @@ def test_tell_with_an_unknown_effort_is_exit_2(cli):
     assert cli("session", "tell", "x", "--create", "--effort", "enormous").exit_code == 2
 
 
+def test_show_prints_how_full_the_context_was_at_the_last_run_s_end(world, cli, spawn):
+    t = spawn(cwd="/w")
+    world.agent.usage(t.run, used=150_000, window=200_000)
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    out = cli("session", "show", "--name", "alpha").output
+    assert "context 150000/200000 (75%) warn" in out
+    assert json.loads(cli("session", "show", "--name", "alpha", "--json").output)["session"]["context"]["share"] == 0.75
+
+
 def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, cli, spawn):
     t = spawn(cwd="/w")
     world.agent.init(t.run, mode="bypassPermissions", servers=(("github", "connected"),))

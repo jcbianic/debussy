@@ -57,6 +57,8 @@ another brick, an extension):
     Issue, IssueGroup, Pull             what the seams that read GitHub take and give (`Boards(github=…, pulls=…)`, fakes in the tests)
     boards.is_pull(url)                 whether a link is a pull request of GitHub
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
+    FUNCTIONS                           the posts a board gives (board-master, stage-master, orchestrator, lane-master), the words of
+                                         an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
     SCHEMA_V1…SCHEMA_V8                 its tables, entries of the one ledger's migrations (`debussy.schema`)
@@ -82,6 +84,7 @@ from debussy.board.model import (
     COLORS,
     CORE_KINDS,
     DIRECTOR_ONLY,
+    FUNCTIONS,
     ICONS,
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
@@ -169,6 +172,7 @@ __all__ = [
     "COLORS",
     "CORE_KINDS",
     "DIRECTOR_ONLY",
+    "FUNCTIONS",
     "ICONS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
