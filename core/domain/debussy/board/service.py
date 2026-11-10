@@ -55,7 +55,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import clones
+from debussy.board import clones, definition, grammar, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
@@ -95,14 +95,14 @@ from debussy.session import Attachment, Sessions, Told
 
 
 @lru_cache(maxsize=64)
-def _parsed(text: str) -> d.Definition:
+def _parsed(text: str) -> definition.Definition:
     """A definition, read once: an active one was checked when it was adopted, though a grammar changed since may refuse it."""
-    return agents_read(d.parse(text))
+    return agents_read(grammar.parse(text))
 
 
-def _checked(text: str, agents: Sequence[str]) -> d.Definition:
+def _checked(text: str, agents: Sequence[str]) -> definition.Definition:
     """A definition checked whole, the agents it names declared by it, the instance (`agents`) or the core: before it is adopted."""
-    return agents_read(d.parse(text, agents))
+    return agents_read(grammar.parse(text, agents))
 
 
 def _problem(text: str) -> str:
@@ -114,7 +114,7 @@ def _problem(text: str) -> str:
     return ""
 
 
-def _read(b: BoardEntry) -> d.Definition:
+def _read(b: BoardEntry) -> definition.Definition:
     """The board's active definition, or refused when it no longer reads: what its cards ask waits for its file to be repaired."""
     try:
         return _parsed(b.definition)
@@ -168,7 +168,7 @@ class Boards:
                 raise refused("EXISTS", f"le board {id} existe déjà ({files.path(id)})")
             if authors := self._authors(id):
                 raise refused("CREATING", f"le board {id} est déjà en création : agent {authors[0].name}")
-        prompt = d.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
+        prompt = prompts.author_prompt(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         author = Birth(
             role=d.AUTHOR_ROLE,
             owner=f"board:{id}",
@@ -249,8 +249,8 @@ class Boards:
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
         name, role = (x.name, x.master) if x else (b.name, d.MASTER_ROLE)  # unreadable: the core's role, to repair the file
-        brief = d.brief(b.id, x, self._cards(b.id), groups) if x else d.repair(b.id, problem)
-        why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
+        brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
+        why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := self._conversation(talks, conversation, new)) is not None:
             return self._agents.tell(
@@ -288,7 +288,7 @@ class Boards:
             b = self._need(key)
         if not _problem(b.definition) and _parsed(b.definition).cards.type(type) is not None:
             raise refused("EXISTS", f"le board {b.id} a déjà un type de carte {type}")
-        told = self._tell(b.id, d.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
+        told = self._tell(b.id, prompts.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
         with self._lock, self._store.transaction():
             self._write(b.id, caller, "told", f"un type de carte « {type} » à écrire dans le board")  # not the whole prompt it was told
         return told
@@ -587,12 +587,12 @@ class Boards:
             return BoardView.unreadable(b, problem, names, capacity, by_state, paused)
         return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused)
 
-    def _adopt(self, b: BoardEntry, x: d.Definition, text: str, caller: Caller) -> None:
+    def _adopt(self, b: BoardEntry, x: definition.Definition, text: str, caller: Caller) -> None:
         """The board's new active definition, in the caller's transaction, and its line in the journal."""
         at = self._clock()
         self._store.adopt(b.id, x.name, text, at)
         before = None if _problem(b.definition) else _parsed(b.definition)
-        self._store.write(BoardLine(b.id, at, caller, "defined", d.changed(before, x)))
+        self._store.write(BoardLine(b.id, at, caller, "defined", definition.changed(before, x)))
 
     def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> BoardLine:
         return self._store.write(BoardLine(board, self._clock(), caller, kind, text))
