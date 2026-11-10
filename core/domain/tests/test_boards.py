@@ -2,6 +2,8 @@
 list, tell (its master), note (its journal), sync (the engine's pass over the files), and what the Card brick asks (rules, workdir,
 issues: its issue groups read on GitHub)."""
 
+import threading
+
 import pytest
 from pydantic import ValidationError
 
@@ -299,15 +301,13 @@ def test_a_board_says_which_states_show_their_cards_folded_by_default(world):
     assert [(s.state, s.fold) for c in on.columns for s in c.states] == [("a", False), ("z", True)]
 
 
-def test_a_boards_rules_carry_its_end_states_and_how_it_weighs_its_cards_activity(world):
+def test_a_boards_rules_carry_its_end_states(world):
+    # How the board weighs its cards' activity (`[activity]`) is judged by `rules.cards.doing`: `test_board_activity.py`.
     world.define(
         "fin", '[board]\nname = "F"\n[[states]]\nid = "a"\n[[states]]\nid = "z"\nend = "success"\n[activity]\nfirst = "failed"\nlate = 30\n'
     )
     rules = world.boards.rules("fin")
     assert [(s.id, s.end) for s in rules.cards.states] == [("a", ""), ("z", "success")]  # the card cycle's
-    assert (rules.activity.first, rules.activity.late) == ("failed", 30)  # the board's, for each of its cycles
-    world.define("b", TWO)
-    assert (world.boards.rules("b").activity.first, world.boards.rules("b").activity.late) == ("awaits", 0)
 
 
 def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
@@ -665,6 +665,74 @@ def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(wor
     boards.tell("b", "x")
     assert {verb for verb, _ in files.used} == {"read", "write", "ids"} and all(free for _, free in files.used)
     assert launched == [True, True]
+
+
+class _Held:
+    """The brick's connection, noting at each use whether another thread could take the ledger's lock meanwhile."""
+
+    def __init__(self, world, db):
+        self.world, self.db, self.used = world, db, []
+
+    def execute(self, sql, *args):
+        self.used.append((" ".join(sql.split())[:70], self.world.lock_free()))
+        return self.db.execute(sql, *args)
+
+
+def test_the_ledger_is_read_and_written_by_the_boards_with_its_lock_held(world):
+    # The ledger's one connection is shared by every brick and every thread of the gateway: its lock is what serialises its use.
+    world.define("a", TWO)
+    held = _Held(world, world.boards._store._db)
+    world.boards._store._db = held
+    boards = world.boards
+    boards.create(NewBoard(id="z"))
+    boards.list()
+    boards.get("a")
+    boards.rules("a")
+    boards.capacity("a")
+    boards.file("a")
+    boards.workdir("a")
+    boards.set_capacity("a", SetCapacity(value=2))
+    boards.group("a", GroupIssues(id="backlog"))
+    boards.issues("a", "backlog")
+    boards.ungroup("a", "backlog")
+    boards.designate("a", "/srv/a")
+    boards.edit("a", TWO + "# édité\n")
+    boards.note("a", "Un mot.")
+    boards.tell("a", "Où en est-on ?")
+    boards.sync()
+    assert len(held.used) > 30 and [sql for sql, free in held.used if free] == []  # what it did with the lock free, if anything
+
+
+def test_boards_read_by_several_threads_while_another_writes_never_trip_the_shared_connection(world):
+    for id in "abc":
+        world.define(id, TWO)
+    readers, rounds = 8, 100
+    start, errors = threading.Barrier(readers + 1), []
+
+    def reading():
+        start.wait()
+        for i in range(rounds):
+            try:
+                assert world.boards.list().total == 3
+                world.boards.get("abc"[i % 3])
+                world.boards.rules("abc"[i % 3])
+            except Exception as e:
+                errors.append(repr(e))
+
+    def writing():
+        start.wait()
+        for i in range(rounds):
+            try:
+                world.boards.set_capacity("a", SetCapacity(value=i % 4))
+            except Exception as e:
+                errors.append(repr(e))
+
+    threads = [threading.Thread(target=reading) for _ in range(readers)] + [threading.Thread(target=writing)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
 
 
 class Counted(BoardFiles):

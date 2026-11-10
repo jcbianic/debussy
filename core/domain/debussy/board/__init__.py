@@ -25,7 +25,10 @@ another brick, an extension):
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
     rules = boards.rules("livraison")            # what the Card brick asks: its rules, its active definition read once (`Rules`)
     rules.cards.start; rules.cards.states; rules.columns    # (`CycleRules`) where a card is born, its states (`end`), their columns
-    rules.activity                               # how the board weighs its cards' activity (`first`, `late`): the board's, no cycle's
+    rules.cards.doing(facts, awaited, asked, Works(orchestrator_status="idle"), at=stamps, entered=t, now=now)    # what a card is doing
+                                                 # now (`Doing`: its activity, since when, late), by the cycle's end states and the board's
+                                                 # `[activity]` (`first`, `late`: the board's, not the cycle's; ADR 0023, 0024 D14)
+    Rules.none()                                 # the rules of a card on no board: no end state, the default weighing
     rules.cards.admit(Facts(state="todo"), "doing")    # a card with these facts may enter `doing`, or the refusal says why
     rules.cards.moves(facts); rules.cards.awaited(facts)    # each other state and why it may not enter it now; the decisions it awaits
     rules.cards.type("idea"); rules.cards.type_of(facts)    # a card type ("" the first; none: refused); a card's (OFF once undeclared)
@@ -40,6 +43,7 @@ another brick, an extension):
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
+    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
@@ -75,13 +79,17 @@ from debussy.board.model import (
     ICONS,
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
+    ActivityWord,
+    Doing,
     Facts,
     Issue,
     IssueGroup,
     Line,
     Pull,
+    Works,
     checked_id,
     checked_state,
+    fold,
 )
 from debussy.board.rules import CycleRules, Rules
 from debussy.board.service import Boards
@@ -173,6 +181,7 @@ __all__ = [
     "SCHEMA_V5",
     "SCHEMA_V6",
     "ActivityView",
+    "ActivityWord",
     "Allowed",
     "ArtifactTypeView",
     "BoardDetail",
@@ -190,6 +199,7 @@ __all__ = [
     "CycleRules",
     "DecisionView",
     "Designate",
+    "Doing",
     "Facts",
     "FileView",
     "GroupIssues",
@@ -217,7 +227,9 @@ __all__ = [
     "Synced",
     "Unloaded",
     "WaitingView",
+    "Works",
     "checked_id",
     "checked_state",
+    "fold",
     "wire",
 ]

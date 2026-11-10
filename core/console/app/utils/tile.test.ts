@@ -5,9 +5,9 @@ import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileRef
 
 const QUIET: PlacedActivity = { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0 };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
-const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = []): PlacedCard => ({
+const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "" },
-  activity: { ...QUIET, ...activity }, moves: [], awaited, outcome: "",
+  activity: { ...QUIET, ...activity }, moves: [], awaited, waiting, outcome: "",
 });
 
 test("a board says why it refuses a card a state, and nothing for a state it admits or the card already holds", () => {
@@ -17,8 +17,19 @@ test("a board says why it refuses a card a state, and nothing for a state it adm
 
 test("what a card awaits reads as its decisions' labels, and nothing when it awaits nothing", () => {
   const x = (label: string) => ({ id: label, label, on: [], by: "", options: [] });
-  assert.equal(tileAwaitedText({ awaited: [] }), "");
-  assert.equal(tileAwaitedText({ awaited: [x("Verdict de cadrage"), x("Validation")] }), "attend : Verdict de cadrage, Validation");
+  assert.equal(tileAwaitedText({ awaited: [], waiting: [] }), "");
+  assert.equal(tileAwaitedText({ awaited: [x("Verdict de cadrage"), x("Validation")], waiting: [] }), "attend : Verdict de cadrage, Validation");
+});
+
+const LINE: PlacedCard["waiting"][number] = {
+  id: 14, kind: "question", label: "Question au Directeur", by: "director", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }],
+};
+
+test("the lines that wait for the Director's answer are named after the decisions, and a card may await a line alone", () => {
+  const x = (label: string) => ({ id: label, label, on: [], by: "director", options: [] });
+  assert.equal(tileAwaitedText({ awaited: [x("Verdict de cadrage")], waiting: [LINE] }), "attend : Verdict de cadrage, Question au Directeur");
+  assert.equal(tileAwaitedText({ awaited: [], waiting: [LINE] }), "attend : Question au Directeur");
+  assert.deepEqual(tileMessage(on({ word: "awaits" }, [], [LINE]), NOW), { kind: "awaits", text: "attend : Question au Directeur", when: "" });
 });
 
 test("each activity has its band's words and the one gesture the tile offers", () => {

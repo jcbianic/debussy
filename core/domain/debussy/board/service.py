@@ -192,7 +192,9 @@ class Boards:
             if text != b.definition:
                 self._adopt(b, x, text, caller)
             b = self._need(key)
-            return BoardView.of(b, x, self._names(b), self._product, self._store.groups(b.id), self._store.capacity(b.id))
+            return BoardView.of(
+                b, x, self._names(b), self._product, self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
+            )
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
         """A message to the board's master: the agent the board owns in the role `board-master`, woken even archived; the first
@@ -360,12 +362,12 @@ class Boards:
             b = self._need(key)
             where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
             direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
-            groups = self._store.groups(b.id)
+            groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
             journal = self._store.journal(b.id)
         owned = self._agents.owned(f"board:{b.id}")
         names = self._actors(journal)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups),
+            board=self._view(b, self._names(b), groups, capacity, by_state),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=owned.current(name=f"master-{b.id}"),
@@ -414,9 +416,11 @@ class Boards:
                 if (board := a.owner.removeprefix("board:")) not in known
             ]
             groups = {b.id: self._store.groups(b.id) for b in found}
+            capacities = {b.id: self._store.capacity(b.id) for b in found}
+            by_state = {b.id: self._store.state_capacity(b.id) for b in found}
         names = self._names(*found)
         return BoardListing(
-            boards=[self._view(b, names, groups[b.id]) for b in found],
+            boards=[self._view(b, names, groups[b.id], capacities[b.id], by_state[b.id]) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
@@ -482,11 +486,18 @@ class Boards:
             raise not_found("UNKNOWN", f"pas de board {key!r}")
         return b
 
-    def _view(self, b: BoardEntry, names: Mapping[str, str], groups: Sequence[d.IssueGroup] = ()) -> BoardView:
+    def _view(
+        self,
+        b: BoardEntry,
+        names: Mapping[str, str],
+        groups: Sequence[d.IssueGroup] = (),
+        capacity: int = 0,
+        by_state: Mapping[str, int] | None = None,
+    ) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
-        `groups`: its issue groups, which the ledger keeps)."""
+        `groups` and `capacity`: what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
+        reads no ledger)."""
         problem = _problem(b.definition)
-        capacity, by_state = self._store.capacity(b.id), self._store.state_capacity(b.id)
         if problem:
             return BoardView.unreadable(b, problem, names, capacity, by_state)
         return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state)

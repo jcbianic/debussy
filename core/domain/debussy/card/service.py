@@ -43,11 +43,11 @@ The core gives a state no meaning (`model`): a card's board does, by its rules (
 verb). A card on a board is born in the board's first state and enters another only when its board admits it (`rules.cards.admit`: a
 state it declares, from where the card is, what it takes to enter holding on what the card gathered from its journal, its deposits and
 its decisions); the moves a card is shown are its board's judgement of each state (`rules.cards.moves`), the same rule; its activity
-reads its board's end states and how the board weighs it (`rules.activity`). A board's capacity is how many of its cards work at once: a card whose
-orchestrator works holds a place until its end state or its archiving; a card born when the board is full is written whole but its
-orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`). Its orchestrator works where its board says
-(`Boards.workdir`). The core moves no card of itself: its orchestrator does (ADR 0021). Every line of a journal is written and read
-through `journal`, which folds it into what the card shows. A card on no board takes any well-formed word. Each write reads what it
+is weighed by its board's rules (`rules.cards.doing`: its end states, how the board weighs it). A board's capacity is how many of its
+cards work at once: a card whose orchestrator works holds a place until its end state or its archiving; a card born when the board is
+full is written whole but its orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`). Its
+orchestrator works where its board says (`Boards.workdir`). The core moves no card of itself: its orchestrator does (ADR 0021). Every
+line of a journal is written and read through `journal`, which folds it into what the card shows. A card on no board takes any well-formed word. Each write reads what it
 decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other bricks wired on the same
 ledger."""
 
@@ -65,7 +65,6 @@ from uuid import uuid4
 from debussy.agent import Agents, AgentTell, AgentView, Birth
 from debussy.board import (
     DIRECTOR_ONLY,
-    FAILED,
     ArtifactTypeView,
     Boards,
     CardTypeView,
@@ -74,6 +73,7 @@ from debussy.board import (
     Orchestration,
     Rules,
     WaitingView,
+    Works,
     checked_id,
     checked_state,
 )
@@ -81,7 +81,6 @@ from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import timeline as tl
 from debussy.card.journal import Words
-from debussy.card.media import Media
 from debussy.card.model import CardEntry, Choice, Deposit, Entry, Reply
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -124,6 +123,7 @@ from debussy.card.views import (
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Sessions, SessionView, Told
@@ -452,7 +452,7 @@ class Cards:
             with self._lock:
                 at = self._store.listed(board=c.board, state=c.state)
             turn = self._lines(self._boards.state_capacity(c.board), at).get(c.state, d.StateLine(0)).rank(c.id)
-        doing = self._activity(c, journal, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn)
+        doing = self._activity(c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn)
         return CardDetail(
             card=CardView.of(c, names),
             activity=doing,
@@ -566,6 +566,7 @@ class Cards:
                 activity=self._activity(
                     c,
                     weighed[c.id],
+                    facts[c.id],
                     owned[f"card:{c.id}"],
                     agents[f"card:{c.id}"].current(),
                     rules,
@@ -578,6 +579,7 @@ class Cards:
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
+                waiting=_for_the_director(asked[c.id]),
                 outcome=rules.cards.outcome(c.state),
             )
             for c in found
@@ -809,6 +811,7 @@ class Cards:
     def _activity(
         c: CardEntry,
         journal: Sequence[Entry],
+        facts: Facts,
         owned: Sequence[SessionView],
         orchestrator: SessionView | None,
         rules: Rules | None,
@@ -819,36 +822,29 @@ class Cards:
         now: str,
         turn: int = 0,
     ) -> CardActivity:
-        """What the card is doing now (ADR 0023), from its state and its board's end states, what it awaits from the Director (the
-        decisions he alone takes, the lines of its journal that wait for an answer he may write: ADR 0024, D13), its type's
-        orchestrator, its agents' sessions and their trees, and its journal (its deposits, its last progress): `journal` holds at
-        least its deposits, its decisions and the lines that wait. `rules`: its board's (None: on no board), which also say how the
-        board weighs its cards' activity."""
+        """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its agents' sessions and their trees, its
+        journal's stamps, its progress) given to its board's rules, which weigh it (`rules.cards.doing`: its end states, what it awaits
+        from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
+        lines that wait; `facts` are read from it. `rules`: its board's (None: on no board)."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
-        ends = {s.id for s in rules.cards.states if s.end} if rules is not None else set()
-        mine = [x for x in awaited if x.by == DIRECTOR_ONLY]
-        lines = [w.id for w in asked if w.answerable]  # the lines that wait for him
-        waits = bool(mine or lines)
-        entered = c.state_at or c.created_at
-        deposits, _ = d.fold(journal)
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
-        awaiting = d.awaiting_since([x.on for x in mine], deposits, {e.id: e.at for e in journal if e.id is not None}, entered, lines)
-        word = d.activity(
-            end=c.state in ends,
-            awaits=waits,
-            failed_first=rules is not None and rules.activity.first == FAILED,
+        entered = c.state_at or c.created_at
+        waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
+        status = "held" if waiting else orchestrator.status if orchestrator is not None else ""  # a message waits for a place
+        works = Works(
             orchestrated=type is not None and type.orchestrator is not None,
-            orchestrator=orchestrator.status if orchestrator is not None else "",
+            orchestrator_status=status,
+            started_at=orchestrator.started_at if orchestrator is not None else "",
+            ended_at=(orchestrator.ended_at or "") if orchestrator is not None else "",
             active=active,
             turn=turn,
         )
-        rested = (orchestrator.ended_at or orchestrator.started_at) if orchestrator is not None else ""
-        since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": orchestrator.started_at if orchestrator else ""}
-        threshold = rules.activity.late if rules is not None else 0
+        at = {e.id: e.at for e in journal if e.id is not None}
+        doing = (rules if rules is not None else Rules.none()).cards.doing(facts, awaited, asked, works, at=at, entered=entered, now=now)
         return CardActivity(
-            word=word,
-            since=since.get(word) or entered,
-            late=waits and bool(threshold) and d.minutes(awaiting, now) >= threshold,
+            word=doing.word,
+            since=doing.since,
+            late=doing.late,
             orchestrator=orchestrator.id if orchestrator is not None else "",
             orchestrator_name=orchestrator.name if orchestrator is not None else "",
             active=active,
@@ -973,6 +969,11 @@ def _checked_url(text: str) -> str:
     if not ok or len(url) > URL_MAX:
         raise invalid("URL", f"une adresse https d'au plus {URL_MAX} caractères, sans espace")
     return url
+
+
+def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
+    """The waiting lines the Director may answer: the ones that make a card await him, and that its tile on the board names."""
+    return [w for w in asked if w.answerable]
 
 
 def _party(text: str) -> Caller:
