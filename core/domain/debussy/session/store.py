@@ -121,6 +121,7 @@ SCHEMA_V6 = """
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
 _PARTY: dict[str, type[Owner] | type[Caller]] = {"owner": Owner, "requester": Caller, "requested_by": Caller, "by": Caller, "actor": Caller}
+_PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _LIVE = "('starting', 'running')"
 _FROM = (
     " FROM sessions s"
@@ -172,8 +173,8 @@ def _where(
         terms.append("s.owner_kind=? AND s.owner_ref=?")
         args += [owner.kind, owner.ref]
     if owners:
-        terms.append("(" + " OR ".join("(s.owner_kind=? AND s.owner_ref=?)" for _ in owners) + ")")
-        args += [x for o in owners for x in (o.kind, o.ref)]
+        terms.append(f"(s.owner_kind, s.owner_ref) IN {_PAIRS}")  # one parameter: a chain of ORs stops at 1000
+        args.append(json.dumps([[o.kind, o.ref] for o in owners]))
     if roots:
         terms.append("s.owner_kind != 'session'")
     if archived is not None:

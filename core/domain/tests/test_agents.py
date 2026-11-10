@@ -319,6 +319,15 @@ def test_what_an_owner_has_through_its_agents_and_the_current_session_of_the_one
     assert world.assignments.owned("ticket:9").assignments == []
 
 
+def test_more_owners_than_a_query_may_chain_are_read_at_once(world):
+    tell(world, "lead-7", "x", LEAD)
+    tell(world, "lead-8", "y", Birth(role="lead", owner="ticket:8"))
+    owners = [f"ticket:{n}" for n in range(1001)]  # SQLite refuses a chain of more than 1000 ORs
+    owned = world.assignments.owned_by(owners)
+    assert len(owned) == 1001 and [a.name for a in owned["ticket:7"].assignments] == ["lead-7"]
+    assert [s.name for s in owned["ticket:8"].sessions] == ["lead-8"] and owned["ticket:9"].assignments == []
+
+
 def test_the_list_is_narrowed_and_paged(world):
     for n in range(3):
         tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
