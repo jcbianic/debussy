@@ -149,3 +149,11 @@ def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_ro
         db.execute("INSERT INTO boards VALUES ('b', 'B', ?, 't', 't', 'director', '')", (text,))
     assert d.cards.sweep().opened == [1]  # the quota is not known: it is within any level
     assert d.cards.get("1").card.routine == "r"
+
+
+def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp_path):
+    d = _instance(tmp_path, "")
+    held = [(p.scope, p.post, p.share) for p in d.assignments.agent("board-master").posts]
+    assert held == [("board:a", "Board Master", 100), ("board:b", "Board Master", 100)]
+    assert [(p.scope, p.post) for p in d.assignments.agent("instance-master").posts] == [("instance:acme", "Instance Master")]
+    assert d.assignments.functions()["instance-master"] == "instance-master"  # the core's, handed down
