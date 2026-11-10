@@ -133,8 +133,9 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   the brick's `store.py`, exported by its package, and a new entry at the end of `schema.MIGRATIONS`, never an edit of an old one;
   `debussy start` applies what is missing; a migration runs with the foreign keys off, so it may rebuild a table. A write that decides on what it read does both in one `store.transaction()` (BEGIN IMMEDIATE):
   the gateway and a CLI inside a session are two processes on the same file. A table belongs to one brick, whose store alone writes it; another brick references it and reads it in joins. `test_every_brick_is_wired_served_spoken_and_shown` wants each brick's `SCHEMA_V1` in `schema.py`; `test_kernel.py` pins the migrations
-  (`test_a_new_file_gets_every_migration`, `test_a_failing_migration_leaves_the_file_at_its_version`, `test_a_transaction_keeps_all_or_nothing`); an old
-  one never edited and a table written by its store alone: the review holds them.
+  (`test_a_new_file_gets_every_migration`, `test_a_failing_migration_leaves_the_file_at_its_version`, `test_a_transaction_keeps_all_or_nothing`), and an old
+  one never edited: `test_a_migration_once_applied_is_never_rewritten` reads each one's fingerprint in `core/domain/tests/schema.lock`, where a new
+  migration adds its line. A table written by its store alone: the review holds it.
 - **A session's sender and requester are derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`)
   it is that session. Its owner is fixed at creation (by default the calling session, or the Director). A message to a running session
   is queued and read by its next run; an archived session is still woken by a message. Identity is declared, never proven (ADR 0018):
