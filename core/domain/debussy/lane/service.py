@@ -4,6 +4,7 @@
                           declares (the first by default), born in the first state of that type's path, landing in the trunk or in a
                           lane of its board that lands in none; its branch named `<prefix>/<id>`; the journal says who opened it
   get(key)                a lane: its journal, and its type as its board declares it now (none while its definition no longer reads)
+  list(board=)            the lanes, newest first; those of one board come with its lane types and the lanes that can be a destination
 
 The core gives a state no meaning: a lane's board does, by its rules (`Boards.rules(board).lanes`). A board that declares no lane type
 opens none, and says so (`NO_TYPE`). Each write reads what it decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the
@@ -22,7 +23,7 @@ from debussy.kernel.text import checked_title
 from debussy.lane import model as d
 from debussy.lane.model import Entry, LaneEntry
 from debussy.lane.store import LaneStore
-from debussy.lane.views import LaneDetail, LaneLine, LaneView, NewLane
+from debussy.lane.views import LaneDetail, LaneLine, LaneListing, LaneView, NewLane
 from debussy.session import Sessions
 
 
@@ -59,6 +60,18 @@ class Lanes:
         rules = self._rules(lane.board)
         type = rules.lanes.type_of(Facts(type=lane.type)) if rules else None
         return LaneDetail(lane=LaneView.of(lane), type=type, journal=[LaneLine.of(e, names) for e in journal])
+
+    def list(self, *, board: str = "") -> LaneListing:
+        """The lanes, newest first. Of one `board`: with its lane types (the first is the default) and the lanes that can be where a new
+        lane lands (`model.landing_refused`), which the form that opens a lane offers."""
+        with self._lock:
+            found = self._store.listed(board=board)
+        rules = self._rules(board) if board else None
+        return LaneListing(
+            lanes=[LaneView.of(x) for x in found],
+            types=rules.lanes.types if rules else [],
+            destinations=[x.id for x in found if board and not d.landing_refused(board, x)],
+        )
 
     # ------------------------------------------------------------------------------------------------------------------ helpers
 

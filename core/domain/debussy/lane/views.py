@@ -68,3 +68,12 @@ class LaneDetail(View):
     lane: LaneView
     type: CardTypeView | None = None
     journal: list[LaneLine]
+
+
+class LaneListing(View):
+    """The lanes, newest first. Those of one board come with what opening a lane there offers, which the brick computes: the board's lane
+    types (the first is the default) and the lanes that can be where a new lane lands (empty for the lanes of every board)."""
+
+    lanes: list[LaneView]
+    types: list[CardTypeView] = []
+    destinations: list[str] = []

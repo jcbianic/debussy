@@ -9,7 +9,7 @@
     debussy instance …    the instance Debussy runs for: its definition and the versions (instance.py, ADR 0015)
     debussy board …       the Board brick (board.py)
     debussy card …        the Card brick (card.py)
-    debussy lane …        the Lane brick: open, show (lane.py)
+    debussy lane …        the Lane brick: open, show, list (lane.py)
     debussy host …        the Host brick: the machine now, and its history (host.py)
     debussy account …     the Claude Code account the sessions run under: show, login, logout (account.py)
     debussy director …    the Director's login, which the console's door asks: password (director.py, ADR 0027)

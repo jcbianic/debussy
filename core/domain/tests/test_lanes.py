@@ -120,7 +120,7 @@ def test_a_destination_is_a_lane_of_the_same_board_whose_own_destination_is_not_
     assert kind_of(lambda: opened(world, "x", destination="x")) == (Kind.NOT_FOUND, "DESTINATION")  # not itself: it is not there yet
 
 
-# ---- get
+# ---- get, list
 
 
 def test_a_lane_is_read_with_its_type_as_its_board_declares_it_and_unknown_ones_are_not_found(world, flux):
@@ -137,3 +137,33 @@ def test_a_lane_is_still_read_when_its_board_no_longer_reads(world, flux):
     assert d.type is None  # the lane's words are shown as it carries them
     assert (d.lane.id, d.lane.type, d.lane.branch) == ("1.8.0", "release", "release/1.8.0")
     assert [x.kind for x in d.journal] == ["opened"]
+
+
+def test_lanes_are_listed_newest_first_and_narrowed_to_a_board(world, flux):
+    world.add_lane_board("autre")
+    for id, board in [("1.7.0", "flux"), ("2.0.0", "autre"), ("1.8.0", "flux")]:
+        opened(world, id, board=board)
+    assert [x.id for x in world.lanes.list().lanes] == ["1.8.0", "2.0.0", "1.7.0"]
+    assert [x.id for x in world.lanes.list(board="flux").lanes] == ["1.8.0", "1.7.0"]
+    assert world.lanes.list(board="rien").lanes == []
+
+
+def test_the_listing_of_a_board_offers_what_opening_a_lane_there_takes(world, flux):
+    world.add_lane_board("autre")
+    opened(world, "1.8.0")
+    opened(world, "tableau", type="feature", destination="1.8.0")
+    opened(world, "2.0.0", board="autre")
+    there = world.lanes.list(board="flux")
+    assert [(t.id, t.label) for t in there.types] == [("release", "Release"), ("feature", "Feature")]  # the first is the default
+    assert there.destinations == ["1.8.0"]  # not "tableau", which lands in a lane; not "2.0.0", of another board
+    for id in there.destinations:  # what is offered is what opening accepts
+        assert opened(world, f"sur-{id}", destination=id).destination == id
+    assert (world.lanes.list().types, world.lanes.list().destinations) == ([], [])  # every board's lanes: nothing to offer
+    assert world.lanes.list(board="rien").types == []
+
+
+def test_a_board_that_no_longer_reads_still_lists_its_lanes(world, flux):
+    opened(world, "1.8.0")
+    world.outdate("flux", "[board\n")
+    listing = world.lanes.list(board="flux")
+    assert [x.id for x in listing.lanes] == ["1.8.0"] and listing.types == [] and listing.destinations == ["1.8.0"]
