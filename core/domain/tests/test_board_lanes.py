@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.board import Facts, Rules, prompts
+from debussy.board import Facts, Rules, grammar, prompts
 from debussy.board import model as m
 from debussy.kernel.errors import DomainError, Kind
 
@@ -100,7 +100,7 @@ CARDS_ONLY = BOARD.split("[[lanes.states]]", 1)[0]  # the board without its lane
 
 def refusal(text: str, **kw) -> str:
     with pytest.raises(DomainError) as e:
-        m.parse(text, **kw)
+        grammar.parse(text, **kw)
     assert e.value.kind is Kind.INVALID and e.value.code == "DEFINITION"
     return e.value.why
 
@@ -116,7 +116,7 @@ def rules(world) -> Rules:
 
 
 def test_a_board_declares_the_cycle_of_its_lanes(world):
-    x = m.parse(BOARD)
+    x = grammar.parse(BOARD)
     assert [s.id for s in x.lanes.states] == ["scope", "building", "ready", "landed"] and x.lanes.start == "scope"
     assert x.lanes.outcome("landed") == "success"
     release, feature = x.lanes.types
@@ -197,12 +197,12 @@ def test_cards_and_lanes_conditions_belong_to_a_lane_and_are_refused_on_a_card_s
 
 def test_the_lanes_follow_the_cards_in_the_roles_they_name():
     assert "lanes.types[0].orchestrator" in refusal(BOARD.replace("[agents.chef-release]", "[agents.autre]"), agents=[])
-    m.parse(BOARD.replace("[agents.chef-release]", "[agents.autre]"), agents=["chef-release"])  # the instance declares it
+    grammar.parse(BOARD.replace("[agents.chef-release]", "[agents.autre]"), agents=["chef-release"])  # the instance declares it
 
 
 def test_the_example_release_board_reads_whole(world):
     text = (Path(__file__).resolve().parents[3] / "docs" / "examples" / "release.toml").read_text()
-    x = m.parse(text)
+    x = grammar.parse(text)
     assert [t.id for t in x.lanes.types] == ["release", "feature"] and x.lanes.start == "scope"
     assert x.lanes.types[0].branch == "release" and x.lanes.types[1].branch == "lane"
     world.define("release", text)
