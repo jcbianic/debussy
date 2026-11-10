@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.board import model
+from debussy.board import grammar
 from debussy.instance.scaffold import entries, in_checkout, init
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -287,7 +287,7 @@ def test_a_bad_priority_is_invalid_and_says_where(tmp_path, table):
 def test_init_ships_the_meta_board_and_keeps_one_already_there(tmp_path):
     made = init(tmp_path / "a", "Acme", "acme/app", debussy="0.0.0", upstream="u")
     text = (made.instance.folder / "boards" / "meta.toml").read_text(encoding="utf-8")
-    board = model.parse(text)
+    board = grammar.parse(text)
     assert board.name == "Meta" and board.repository == "" and board.cards.states[0].id == "framing"
     (tmp_path / "b" / "boards").mkdir(parents=True)
     (tmp_path / "b" / "boards" / "meta.toml").write_text("# mine\n")

@@ -184,19 +184,48 @@ def test_a_stage_is_a_column_of_its_board_with_its_states_as_steps(grouped, tmp_
     assert [len(s.visits) for g in c.course for s in g.steps] == [1, 2, 1, 0]  # the visits stay on each step
 
 
-def test_a_stage_the_card_never_went_to_is_never_and_the_one_it_is_at_current(grouped, tmp_path):
+def test_a_stage_the_card_never_went_to_is_never_and_the_one_it_is_at_current(grouped):
     assert [g.status for g in grouped.cards.get("1").course] == ["current", "never"]
-    deposit(grouped, "framing", tmp_path, "cadrage.md")
-    decide(grouped, "framing", "go")
-    grouped.cards.set_state("1", "build", ORCHESTRATOR)
-    assert [g.status for g in grouped.cards.get("1").course] == ["current", "never"]
+
+
+def test_a_stage_lasts_the_sum_of_its_states_and_stays_visited_once_the_card_is_back(world, tmp_path):
+    world.at = "2026-11-08T10:00:00Z"
+    world.define("self", SELF + COLUMNS)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    deposit(world, "framing", tmp_path, "cadrage.md")
+    decide(world, "framing", "go")
+    deposit(world, "demo", tmp_path, "a.png")
+    for at, state in (("11:00", "build"), ("13:00", "validation"), ("13:30", "build")):  # build → validation → build, then now is 14:00
+        world.at = f"2026-11-08T{at}:00Z"
+        world.cards.set_state("1", state, ORCHESTRATOR)
+    world.at = "2026-11-08T14:00:00Z"
+    frame, ship = world.cards.get("1").course
+    assert [s.seconds for s in frame.steps] == [3600, 7200 + 1800]  # framing; build, twice, the second to now
+    assert (frame.status, frame.seconds) == ("current", 3600 + 9000)
+    assert [s.seconds for s in ship.steps] == [1800, 0]
+    assert (ship.status, ship.seconds) == ("visited", 1800)  # the card left it and came back to the stage before: visited
 
 
 def test_a_state_the_board_no_longer_declares_comes_in_a_last_stage(world):
     c = world.cards.create(NewCard(title="Sans board", state="draft"))
     stages = world.cards.get(str(c.id)).course
     assert [(g.stage, g.label, g.status, [(s.state, s.status) for s in g.steps]) for g in stages] == [
-        ("", "Hors du board", "current", [("draft", "current")])
+        ("off-board", "Hors du board", "current", [("draft", "current")])
+    ]
+
+
+def test_a_card_that_went_to_a_state_since_gone_has_it_after_the_columns(world, tmp_path):
+    world.define("self", SELF + COLUMNS)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    walk(world, tmp_path)
+    kept = SELF.replace('from = ["framing", "validation"]\n', 'from = ["framing"]\n')
+    cut = kept[: kept.index('[[states]]\nid = "validation"')] + kept[kept.index("[agents.card-orchestrator]") :]
+    world.define("self", cut + COLUMNS.replace('["validation", "delivered"]', '["build"]').replace('["framing", "build"]', '["framing"]'))
+    stages = world.cards.get("1").course
+    assert [(g.stage, g.status, [s.state for s in g.steps]) for g in stages] == [
+        ("frame", "visited", ["framing"]),
+        ("ship", "current", ["build"]),
+        ("off-board", "visited", ["validation"]),
     ]
 
 

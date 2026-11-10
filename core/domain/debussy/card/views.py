@@ -318,7 +318,7 @@ class CourseStep(View):
 class CourseStage(View):
     """A big step of the card's course: a column of its board (the states it groups are its small steps, in order). Current if the
     card is at one of them, else visited if it went to one, else never; `seconds` is the time spent in all of them. A state the board
-    no longer declares, that the card went to, comes in a last stage of no id."""
+    no longer declares, that the card went to, comes in a last stage (`journal.OFF_BOARD`)."""
 
     stage: str
     label: str

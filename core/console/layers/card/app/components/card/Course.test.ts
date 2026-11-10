@@ -35,7 +35,9 @@ test("the course draws a segment per stage with its time, and a dot per state, t
   assert.deepEqual(steps.map((s) => s.textContent), ["", "", "", "Implémentation", "", ""]);
   assert.equal(find("[data-test=card-step-implementation]")!.getAttribute("aria-current"), "step");
   assert.equal(find("[data-test=card-step-idea]")!.getAttribute("title"), "Idée déposée · 1 passage · 1 h 00");
-  assert.equal(find("[data-test=card-step-review]")!.getAttribute("aria-label"), "Revue");
+  assert.equal(find("[data-test=card-step-review]")!.getAttribute("aria-label"), "Revue : jamais atteinte");
+  assert.equal(find("[data-test=card-step-idea]")!.getAttribute("aria-label"), "Idée déposée : passée");
+  assert.equal(find("[data-test=card-step-implementation]")!.getAttribute("aria-label"), "Implémentation : en cours");
 });
 
 test("a state is put forward with a click on its dot, and taken back with a second one", async () => {
@@ -46,4 +48,9 @@ test("a state is put forward with a click on its dot, and taken back with a seco
   assert.equal(find("[data-test=card-step-planning]")!.getAttribute("aria-pressed"), "true");
   (find("[data-test=card-step-planning]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.focus?.at(-1), [null]);
+});
+
+test("a stage of one state is that state: its label once, the dot unnamed even when current", async () => {
+  const { find } = await mount(Course, { course: [{ stage: "a", label: "Atterrissage", status: "current", seconds: 60, steps: [{ state: "a", label: "Atterrissage", status: "current", visits: [{ entered: "x", left: null }], seconds: 60 }] }], focus: null });
+  assert.equal(find("[data-test=card-stage-a]")!.textContent!.split("Atterrissage").length, 2);
 });

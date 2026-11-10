@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // A card's course on its board: a segment per stage (a column of the board), as wide as it has states, with the time spent in it;
-// in each, a dot per state, the one the card is at named. A click puts a state forward (`focus`: the journal shows what was written
+// in each, a dot per state, the one the card is at named (unless it is alone in its stage, whose label says it). A click puts a state forward (`focus`: the journal shows what was written
 // there), a second one takes it back.
 import type { CardStage } from "../../utils/cards";
 
 defineProps<{ course: readonly CardStage[]; focus: string | null }>();
+const STATUS = { current: "en cours", visited: "passée", never: "jamais atteinte" };
 const emit = defineEmits<{ focus: [state: string | null] }>();
 </script>
 
@@ -15,10 +16,10 @@ const emit = defineEmits<{ focus: [state: string | null] }>();
       <ul>
         <li v-for="s in g.steps" :key="s.state">
           <button
-            type="button" class="card-course__step" :data-status="s.status" :aria-pressed="focus === s.state" :aria-label="s.label" :title="`${s.label} · ${cardStepText(s)}`"
+            type="button" class="card-course__step" :data-status="s.status" :aria-pressed="focus === s.state" :aria-label="`${s.label} : ${STATUS[s.status]}`" :title="`${s.label} · ${cardStepText(s)}`"
             :aria-current="s.status === 'current' ? 'step' : undefined" :data-test="`card-step-${s.state}`" @click="emit('focus', focus === s.state ? null : s.state)"
           >
-            <i aria-hidden="true" /><span v-if="s.status === 'current'">{{ s.label }}</span>
+            <i aria-hidden="true" /><span v-if="s.status === 'current' && g.steps.length > 1">{{ s.label }}</span>
           </button>
         </li>
       </ul>
