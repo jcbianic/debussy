@@ -22,11 +22,10 @@ import re
 import tomllib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
 from typing import Any, Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.clock import STAMP
+from debussy.kernel.clock import shifted
 from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.text import TITLE_MAX
 
@@ -390,7 +389,7 @@ def checked_progress(text: str) -> str:
 
 def due_at(last: str, every: int) -> str:
     """When a routine that last opened a card at `last` (one of the ledger's stamps) is due again, `every` minutes later."""
-    return (datetime.strptime(last, STAMP) + timedelta(minutes=every)).strftime(STAMP)
+    return shifted(last, every * 60)
 
 
 @dataclass(frozen=True)

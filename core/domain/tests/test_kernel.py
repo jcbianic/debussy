@@ -6,6 +6,7 @@ import sqlite3
 import pytest
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.clock import instant, now, seconds, shifted, stamp
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.settings import checkout
@@ -22,6 +23,18 @@ def test_an_error_carries_its_kind_its_code_and_one_line():
     assert (e.kind, e.code, e.why, str(e)) == (Kind.REFUSED, "PAUSE", "en pause", "PAUSE: en pause")
     assert not_found("X", "x").kind == Kind.NOT_FOUND and invalid("X", "x").kind == Kind.INVALID
     assert isinstance(e, DomainError) and isinstance(e, Exception)
+
+
+def test_the_clock_reads_and_writes_the_ledgers_stamps():
+    at = "2026-11-08T10:00:00Z"
+    assert stamp(instant(at)) == at and instant(at).tzinfo is not None and len(now()) == len(at)
+    assert stamp(instant(at).timestamp()) == at and stamp(instant(at).timestamp() + 0.9) == at  # seconds since the epoch, to the second
+    assert stamp(instant("2026-11-08T11:00:00+01:00")) == at and stamp(instant("2026-11-08T10:00:00")) == at  # no offset: UTC
+    assert stamp(instant(at).replace(tzinfo=None)) == at
+    assert seconds(at, "2026-11-08T10:01:30Z") == 90 and seconds("2026-11-08T10:01:30Z", at) == -90
+    assert shifted(at, 90) == "2026-11-08T10:01:30Z" and shifted(at, -86400) == "2026-11-07T10:00:00Z"
+    with pytest.raises(ValueError, match="isoformat"):
+        instant("hier")
 
 
 class Notes(Ledger):
