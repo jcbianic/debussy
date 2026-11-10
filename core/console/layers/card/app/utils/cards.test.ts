@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint } from "./cards.ts";
+import { cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint } from "./cards.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -218,6 +218,14 @@ test("a row says a line after who signed it, a run of a session, or a Director's
     [row({ kind: "run" }), row({ kind: "run", friction: true }), row({ kind: "wait" }), row({ kind: "decision" }), row({ kind: "question" })].map(cardRowIcon),
     ["i-lucide-terminal", "i-lucide-circle-x", "i-lucide-hourglass", "i-lucide-gavel", "i-lucide-dot"],   // a kind its type declares has the journal's dot
   );
+});
+
+test("the main option is the green one, or the first that asks for a note once a note is written", () => {
+  const ok = { id: "ok", label: "Go", green: true, note: false }, fix = { id: "fix", label: "Corriger", green: false, note: true }, drop = { ...fix, id: "drop" };
+  assert.equal(cardPrimary([ok, fix, drop], ""), "ok");
+  assert.equal(cardPrimary([ok, fix, drop], "  "), "ok");
+  assert.equal(cardPrimary([ok, fix, drop], "non"), "fix");
+  assert.equal(cardPrimary([ok], "non"), "ok");
 });
 
 test("a card's trail is its board by its name, itself by its title, and the tab open", () => {
