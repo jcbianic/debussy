@@ -65,6 +65,6 @@ export const comparedRows = (p: PostComparison): ComparedRow[] =>
 
 const OUTCOMES: Record<string, [string, string]> = { success: ["réussie", "réussies"], failure: ["échouée", "échouées"] };
 
-/** How the finished assignments ended, in words: « 2 réussies · 1 échouée »; an outcome the console does not know, as its board says it. */
+/** How the finished assignments ended, in words: « 2 réussies · 1 échouée »; an outcome the console does not know, as the brick above says it. */
 export const comparedOutcomes = (outcomes: Record<string, number>): string =>
   Object.entries(outcomes).map(([o, n]) => `${n} ${OUTCOMES[o]?.[n > 1 ? 1 : 0] ?? o}`).join(" · ") || "—";
