@@ -8,6 +8,11 @@ POST   /lanes              {id, board, title, brief?, type?, destination?}  open
 GET    /lanes/{id}         one lane, archived or not: its journal, its type as its board declares it now, and where it can go
 POST   /lanes/{id}/state   {to}  its state becomes `to` if its board admits it; 409 when it does not (the reason is the detail) and on an
                            archived lane, 422 for a word that is no state
+POST   /lanes/{id}/join    {cards, move?}  cards of its board join it, all or none (the Director's act; 409 for a card of another board, an
+                           archived one, one in another lane without `move`, or an archived lane; 404 for a card that is none; 422 for
+                           none named): the cards it holds now, who was told of each
+POST   /lanes/{id}/leave   {cards}  cards leave it (404 for one it does not hold)
+GET    /lanes/{id}/cards   the cards it holds, placed in the columns of its board
 POST   /lanes/{id}/archive {reason?}  out of the default lists, its state no longer changes, kept with its journal"""
 
 from __future__ import annotations
@@ -18,12 +23,18 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from debussy.build import Debussy
+from debussy.card import CardsOnBoard
 from debussy.kernel.caller import DIRECTOR
-from debussy.lane import LaneDetail, LaneListing, LaneView, NewLane
+from debussy.lane import LaneDetail, LaneListing, LaneRoster, LaneView, NewLane
 
 
 class LaneTo(BaseModel):
     to: str
+
+
+class LaneCards(BaseModel):
+    cards: list[int]
+    move: bool = False
 
 
 class LaneWhy(BaseModel):
@@ -48,6 +59,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/state", response_model=LaneView)
     def set_lane_state(id: str, body: LaneTo) -> LaneView:
         return bricks().lanes.set_state(id, body.to, DIRECTOR)
+
+    @r.post("/{id}/join", response_model=LaneRoster)
+    def join_lane(id: str, body: LaneCards) -> LaneRoster:
+        return bricks().lanes.join(id, body.cards, DIRECTOR, body.move)
+
+    @r.post("/{id}/leave", response_model=LaneRoster)
+    def leave_lane(id: str, body: LaneCards) -> LaneRoster:
+        return bricks().lanes.leave(id, body.cards, DIRECTOR)
+
+    @r.get("/{id}/cards", response_model=CardsOnBoard)
+    def lane_cards(id: str) -> CardsOnBoard:
+        return bricks().lanes.cards(id)
 
     @r.post("/{id}/archive", response_model=LaneView)
     def archive_lane(id: str, body: LaneWhy | None = None) -> LaneView:

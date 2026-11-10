@@ -4,13 +4,13 @@ A **lane** is a body of work on one board that lands as one (ADR 0024). The core
 **type** (both fixed when it is opened), **title**, **brief**, **destination** (the trunk, the default branch of its board's repository,
 or another lane of that board, one level only), **branch** (`<prefix>/<id>`, named once), **state** (a word its board declares for its
 lanes) and **journal** (append-only, each line typed and signed). A lane is never destroyed: it is **archived**, and its state no longer
-changes (`movable`). Opening and archiving a lane are the Director's acts (`director_only`): a right that guards an honest party
+changes (`movable`). Opening and archiving a lane are the Director's acts (`director_only`), and so is choosing its cards (`joined`, `left`): a right that guards an honest party
 against a mistake, never Debussy against a hostile one (ADR 0018)."""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from debussy.kernel.caller import Caller
@@ -118,3 +118,52 @@ def director_only(caller: Caller, act: str) -> None:
     """A lane's perimeter is the Director's (ADR 0024, D6): a session that asks for `act` is refused."""
     if caller.kind == "session":
         raise refused("DIRECTOR_ONLY", f"seul le Directeur {act}")
+
+
+def checked_cards(cards: Sequence[int]) -> list[int]:
+    """The cards a caller named, each once and in order; none is an invalid request."""
+    if not cards:
+        raise invalid("CARDS", "précisez au moins une carte")
+    return list(dict.fromkeys(cards))
+
+
+def joinable(lane: LaneEntry) -> None:
+    """An archived lane takes no card (ADR 0024, D6); it keeps those it holds until they leave."""
+    if lane.archived_at is not None:
+        raise refused("ARCHIVED", f"la lane {lane.id} est archivée : aucune carte n'y entre plus")
+
+
+def entering(lane: LaneEntry, card: int, board: str, archived: bool, elsewhere: str, move: bool) -> None:
+    """Whether card `card`, of `board` (`archived`: it is), may join `lane`: of the lane's board, not archived, and in no other lane not
+    archived (`elsewhere` is its id) unless `move`, which takes it out of there by the same act."""
+    if board != lane.board:
+        raise refused(
+            "BOARD",
+            f"la carte {card} est du board {board or 'aucun'}, pas du board {lane.board} : une lane ne tient que les cartes de son board",
+        )
+    if archived:
+        raise refused("ARCHIVED", f"la carte {card} est archivée : elle n'entre pas dans une lane")
+    if elsewhere and elsewhere != lane.id and not move:
+        raise refused(
+            "IN_LANE",
+            f"la carte {card} est déjà dans la lane {elsewhere} : une carte n'est que dans une lane à la fois, déplacez-la pour qu'elle quitte l'autre",
+        )
+
+
+def joined_text(lane: LaneEntry, card: int, title: str, from_lane: str) -> str:
+    """What the card's orchestrator is told when its card joins `lane` (ADR 0024, D8): only the facts the core guarantees (where the card
+    is, its branch's start and its PR's target now, how to read the lane). Who merges, when and on what validation is the instance's: its
+    instructions to its agents say it; `from_lane` is the lane the card leaves by the same act."""
+    moved = f" Elle quitte la lane {from_lane}." if from_lane else ""
+    return (
+        f"Ta carte {card} « {title} » entre dans la lane {lane.id} « {lane.title} ».{moved} Sa branche de départ et la cible de sa PR sont"
+        f" désormais `{lane.branch}`, et non plus la branche par défaut du dépôt. Relis la lane : `debussy lane show --id {lane.id}`."
+    )
+
+
+def left_text(lane: LaneEntry, card: int, title: str) -> str:
+    """What the card's orchestrator is told when its card leaves `lane` (ADR 0024, D8): the facts only, as for `joined_text`."""
+    return (
+        f"Ta carte {card} « {title} » sort de la lane {lane.id}. Sa branche de départ et la cible de sa PR sont de nouveau la branche par"
+        f" défaut du dépôt. Relis la lane : `debussy lane show --id {lane.id}`."
+    )
