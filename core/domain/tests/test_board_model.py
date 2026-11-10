@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from debussy.board import fold, grammar, prompts
+from debussy.board import fold, grammar, prompts, rules
 from debussy.board import model as m
 from debussy.board.model import Facts
 from debussy.kernel.errors import DomainError, Kind
@@ -335,6 +335,12 @@ def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_
     drawn = [post.draw(m.weighted) for _ in range(300)]
     assert set(drawn) == {"ravel", "messiaen"} and 150 < drawn.count("ravel") < 250  # two in three, at random
     assert post.shares() == {"ravel": 67, "messiaen": 33}
+
+
+def test_a_board_writes_neither_the_department_nor_the_chief_of_an_agent():
+    with pytest.raises(DomainError) as e:
+        rules.agents_read(grammar.parse(minimal('[agents.chef]\nreports_to = "ravel"\n')))
+    assert e.value.why.startswith("agents.chef.reports_to : le département et la ligne d'un agent s'écrivent dans son fichier")
 
 
 def test_the_former_roles_table_is_refused_saying_where_an_agent_is_written():

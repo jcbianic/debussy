@@ -57,6 +57,30 @@ def test_what_a_role_cannot_be_is_refused_saying_where():
     assert why({"persona": {"personality": ""}}).startswith("agents/lead.toml.persona.personality")
 
 
+def test_an_agent_says_its_department_and_who_it_reports_to_and_neither_changes_its_version():
+    r = parse_agent("satie", {"department": " Tech ", "reports_to": "ravel"}, "agents/satie.toml")
+    assert (r.department, r.reports_to) == ("Tech", "ravel")
+    assert r.args() == Agent("satie").args()  # where an agent sits says nothing to Claude Code
+    assert Agent("satie", department="Tech").over(Agent("satie", reports_to="ravel")) == r
+
+
+def test_a_department_or_a_chief_one_file_can_tell_wrong_is_refused():
+    assert why({"department": "deux\nlignes"}).startswith("agents/lead.toml.department : un texte d'une ligne")
+    assert why({"department": "D" * 61}).startswith("agents/lead.toml.department")
+    assert why({"reports_to": "Ravel"}).startswith("agents/lead.toml.reports_to : l'id d'un agent")
+    assert why({"reports_to": "lead"}) == "agents/lead.toml.reports_to : un agent ne rend pas compte à lui-même"
+
+
+def test_a_board_writes_neither_the_department_nor_the_line_of_an_agent():
+    for key in ("department", "reports_to"):
+        with pytest.raises(DomainError) as e:
+            parse_agent("lead", {key: "x"}, "agents.lead", line=False)
+        assert e.value.why == (
+            f"agents.lead.{key} : le département et la ligne d'un agent s'écrivent dans son fichier, agents/lead.toml de l'instance :"
+            " un agent n'a qu'une ligne (ADR 0042, D7)"
+        )
+
+
 def test_a_role_completes_another_field_by_field_each_field_written_replacing_the_one_below_whole():
     below = parse_agent("lead", FULL, "x")
     above = Agent("lead", skills=(), model="sonnet", persona=Persona(name="Satie"))

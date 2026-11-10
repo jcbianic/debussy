@@ -85,17 +85,19 @@ def show(name: Name = "", as_json: Json = False) -> None:
 @guarded
 def list_agents(as_json: Json = False) -> None:
     """Every agent declared, by the core and by the instance's `agents/`: who declares it, its model and effort, how many assignments
-    have it and what they cost. A file that does not read, or one in the former `roles/`, is listed with why."""
+    have it and what they cost, its department. A file that does not read, or one in the former `roles/`, is listed with why, and so is
+    a chief that is no agent or a line that loops."""
 
     def text(listing: AgentListing) -> str:
         lines = []
         for r in listing.agents:
             lines.append(
                 f"{r.id:<20} {'+'.join(r.declared_by) or '-':<14} model {r.model or '-':<8} effort {r.effort or '-':<7}"
-                f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}" + (f"  as {r.name}" if r.name else "")
+                f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}"
+                + (f"  as {r.name}" if r.name else "")
+                + (f"  in {r.department}" if r.department else "")
             )
-            if r.error:
-                lines.append(f"  ! {r.error}")
+            lines += [f"  ! {x}" for x in (r.error, r.line_error) if x]
         return "\n".join(lines) if lines else "no agent declared"
 
     output(wiring.debussy().assignments.agents(), as_json, text)
@@ -104,8 +106,9 @@ def list_agents(as_json: Json = False) -> None:
 @agents.command("show")
 @guarded
 def show_agent(name: AgentId = "", as_json: Json = False) -> None:
-    """An agent: who it presents itself as, its model and effort, its permissions, its function and the posts it holds (where, its weight
-    and its share of their assignments), its personality and instructions, then its assignments
+    """An agent: who it presents itself as, its model and effort, its permissions, its department, whom it reports to and who reports to
+    it, its function and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
+    then its assignments
     (archived ones too), each with the version of the agent it was born of, and its versions, each with its assignments and their cost.
     An agent nobody declares is read by its assignments, and said so."""
     if not name.strip():
@@ -118,9 +121,12 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             f"{a.id}" + (f"  as {a.name}" if a.name else "") + f"  {declared}",
             f"model {a.model or '-'}  effort {a.effort or '-'}  face {a.face or '-'}",
             f"skills {', '.join(a.skills) or '-'}  tools {', '.join(a.allowed_tools) or 'all'}  never {', '.join(a.disallowed_tools) or '-'}",
+            f"department {a.department or '-'}  reports to "
+            + (f"{a.reports_to} ({a.reports_to_name})" if a.reports_to_name != a.reports_to else a.reports_to or "-")
+            + f"  reported to by {', '.join(r.id for r in a.reports) or '-'}",
             f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
             f"function {a.function or '-: it holds no post, it takes only delegations'}",
-            *([f"  ! {a.error}"] if a.error else []),
+            *[f"  ! {x}" for x in (a.error, a.line_error) if x],
             *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]

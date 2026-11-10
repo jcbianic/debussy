@@ -182,6 +182,10 @@ class AssignmentStore:
         sql, args = self._where(owner=owner, role=role, archived=archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM ({_LISTED}) x{sql}", args).fetchone()[0])
 
+    def roles(self) -> list[str]:
+        """The agents some assignment plays, by id."""
+        return [r[0] for r in self._db.execute("SELECT DISTINCT role FROM assignments ORDER BY role")]
+
     def free_name(self, prefix: str) -> str:
         """`<prefix>-<n>`, the first number from 1 that no agent not archived holds."""
         n = 1

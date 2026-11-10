@@ -19,3 +19,4 @@
 
 /* An agent's page: its instructions, as long as they are, in a readable measure. */
 .agent-instructions { max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
+.agent-reports { display: flex; flex-wrap: wrap; gap: 4px 10px; }
