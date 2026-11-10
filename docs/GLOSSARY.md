@@ -217,7 +217,7 @@ _Avoid_: Pool, saturation, slots
 
 **Priority**:
 The order in which sessions that wait for a place are served, as the instance declares it (`[priority]` of its `debussy.toml`): by
-role, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
+the **function** of the agent a session plays, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
 _Avoid_: Rank (what a brick above computes from it), preemption
 
 ### Agents
