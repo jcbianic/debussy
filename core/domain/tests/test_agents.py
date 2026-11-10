@@ -132,6 +132,23 @@ def test_a_role_file_that_does_not_read_is_listed_with_its_error_and_the_cores_d
     assert (scribe.id, scribe.declared_by) == ("scribe", []) and "effort" in scribe.error  # declared by nobody that reads
 
 
+def test_each_agent_declared_is_known_by_its_function_the_cores_completed_by_the_instances(world):
+    world.assignments = agent_brick.Assignments(
+        world.ledger,
+        world.sessions,
+        agents=world.folder.parent / "agents",
+        core=(Agent("lead", function="chief"), Agent("keeper"), Agent("scout", function="chief")),
+        functions=("chief", "runner"),
+    )
+    declare(world, "lead", 'function = "runner"\n')
+    declare(world, "scribe", 'effort = "low"\n')
+    declare(world, "scout", 'function = "boss"\n')  # does not read: the core's function stands
+    assert world.assignments.functions() == {"keeper": "", "lead": "runner", "scout": "chief", "scribe": ""}
+    lead = next(a for a in world.assignments.agents().agents if a.id == "lead")
+    assert lead.function == "runner"
+    assert "une fonction parmi chief, runner" in next(a for a in world.assignments.agents().agents if a.id == "scout").error
+
+
 def test_a_bare_instance_declares_only_the_cores_roles(world):
     bare = agent_brick.Assignments(world.ledger, world.sessions, core=(Agent("lead"),))
     assert [r.id for r in bare.agents().agents] == ["lead"]
@@ -186,14 +203,15 @@ def test_an_agent_is_named_by_the_brick_when_the_request_names_none(world):
     assert [x.name for x in world.assignments.list(owner="ticket:7").assignments] == ["lead-2", "lead-1"]
 
 
-def test_a_request_is_refused_when_it_names_no_agent_or_another_ones(world):
+def test_a_request_is_refused_when_it_names_no_agent_or_another_owners(world):
     assert kind_of(lambda: tell(world, "", "x")) == (Kind.INVALID, "NAME")
     assert kind_of(lambda: tell(world, "personne", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: tell(world, "Deux Mots", "x", LEAD)) == (Kind.INVALID, "NAME")
     tell(world, "lead-7", "x", LEAD)
     other = Birth(role="lead", owner="ticket:8")
     assert kind_of(lambda: tell(world, "lead-7", "x", other)) == (Kind.REFUSED, "EXISTS")  # the name is another owner's agent
-    assert kind_of(lambda: tell(world, "lead-7", "x", Birth(role="scout", owner="ticket:7"))) == (Kind.REFUSED, "EXISTS")
+    assert tell(world, "lead-7", "y", Birth(role="scout", owner="ticket:7")).name == "lead-7"  # its own: told, in the role it was born with
+    assert world.assignments.get("lead-7").assignment.role == "lead"
     assert kind_of(lambda: world.assignments.get("assignment:9")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: world.assignments.get("assignment:x")) == (Kind.NOT_FOUND, "UNKNOWN")
 
@@ -499,6 +517,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "disallowed_tools": None,
         "model": "opus",
         "effort": None,
+        "function": None,
         "persona": {"name": "Ravel", "face": None, "personality": None},
     }
 

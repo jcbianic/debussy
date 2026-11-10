@@ -100,8 +100,9 @@ def _parsed(text: str) -> definition.Definition:
     return agents_read(grammar.parse(text))
 
 
-def _checked(text: str, agents: Sequence[str]) -> definition.Definition:
-    """A definition checked whole, the agents it names declared by it, the instance (`agents`) or the core: before it is adopted."""
+def _checked(text: str, agents: Mapping[str, str]) -> definition.Definition:
+    """A definition checked whole, the agents its posts take declared by it, the instance or the core (`agents`, each with its
+    function), and of the post's function: before it is adopted."""
     return agents_read(grammar.parse(text, agents))
 
 
@@ -140,6 +141,7 @@ class Boards:
         cards: Callable[[str], str] = lambda board: "",
         github: Callable[[str, d.IssueGroup], tuple[d.Issue, ...]] | None = None,
         pulls: Callable[[str], d.Pull | None] | None = None,
+        chance: d.Draw = d.weighted,
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
@@ -147,10 +149,11 @@ class Boards:
         Debussy makes a board's clone when no path is designated (`<runtime>/clones`); `remote`: a repository's URL; `cards`:
         what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition
         root); `github`: the issues of a group in a repository, read on GitHub
-        (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`)."""
+        (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`);
+        `chance`: how a post draws the agent of an assignment (default: at weighted random)."""
         self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, assignments, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
-        self._cards = cards
+        self._cards, self._chance = cards, chance
         gh = Gh()
         self._github, self._pulls = github or gh.issues, pulls or gh.pull
         self._lock = ledger.lock
@@ -184,12 +187,12 @@ class Boards:
 
     def check(self, text: str) -> Checked:
         """A definition read as a board, the agents it names declared by it, the instance or the core; or its first mistake."""
-        x = _checked(text, self._agents.declared())
+        x = _checked(text, self._agents.functions())
         return Checked(name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states], workflow=Workflow.of(x.cards, text))
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it."""
-        x, files = _checked(text, self._agents.declared()), self._folder()
+        x, files = _checked(text, self._agents.functions()), self._folder()
         with self._lock:
             id = self._need(key).id
         files.write(id, text)
@@ -248,7 +251,7 @@ class Boards:
             groups = tuple(self._store.groups(b.id))
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
-        name, role = (x.name, x.master) if x else (b.name, d.MASTER_ROLE)  # unreadable: the core's role, to repair the file
+        name, post = (x.name, x.master) if x else (b.name, None)
         brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
@@ -258,6 +261,7 @@ class Boards:
             )  # its role, whatever the board names now
         free = (f"master-{b.id}", *(f"master-{b.id}.{n}" for n in range(2, len(talks) + 3)))
         born = next(n for n in free if all(a.name != n or a.archived for a in talks))
+        role = post.draw(self._chance) if post else d.MASTER_ROLE  # unreadable: the core's agent, to repair the file
         birth = Birth(
             role=role,
             owner=f"board:{b.id}",
@@ -410,7 +414,7 @@ class Boards:
         if self._files is None:
             return Synced()
         found = [(id, self._readable(id)) for id in self._files.ids() if d.ID.fullmatch(id)]
-        declared = self._agents.declared()
+        declared = self._agents.functions()
         with self._lock, self._store.transaction():
             for id, text in found:
                 b = self._store.board(id)
@@ -514,7 +518,7 @@ class Boards:
             if self._store.board(d.key(board)) is None and (authors := self._authors(board)):
                 raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {authors[0].name}) : pas encore de carte")
             b = self._need(board)
-        return Rules.of(b.id, _read(b))
+        return Rules.of(b.id, _read(b), self._chance)
 
     def issues(self, board: str, group: str = "") -> IssueListing:
         """The issues of one of the board's groups ("" its first), in its repository, read on GitHub now with the lock released: a read
@@ -642,7 +646,7 @@ class Boards:
                 found.append(Unloaded(id=id, path=path, problem="ce nom de fichier n'est pas un id de board (minuscules, chiffres, . _ -)"))
                 continue
             try:
-                _checked(self._files.read(id) or "", self._agents.declared())
+                _checked(self._files.read(id) or "", self._agents.functions())
             except DomainError as e:
                 found.append(Unloaded(id=id, path=path, problem=e.why))
                 continue

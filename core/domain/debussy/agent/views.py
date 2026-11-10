@@ -145,6 +145,7 @@ class AgentView(View):
     skills: list[str] = []
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
+    function: str = ""  # the post it may hold (ADR 0042, D4); empty: none, it takes only delegations
     error: str = ""  # why the instance's file does not read: the role is then shown as the core declares it
     assignments: int = 0  # the assignments that have this role, archived ones too
     cost_usd: float = 0.0  # what all their sessions cost
@@ -165,6 +166,7 @@ class AgentView(View):
             skills=list(r.skills or ()),
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
+            function=r.function or "",
             error=error,
             assignments=assignments,
             cost_usd=cost_usd,
