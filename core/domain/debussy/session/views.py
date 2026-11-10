@@ -201,6 +201,7 @@ class SessionView(View):
     tree_cost_usd: float = 0.0  # what its whole tree cost, itself included
     archived: bool = False
     archived_reason: str = ""
+    context: ContextView | None = None  # how full its context was at the end of its last run that said so; None before
 
     @classmethod
     def of(cls, x: Listed) -> SessionView:
@@ -229,6 +230,7 @@ class SessionView(View):
             tree_cost_usd=x.tree_cost,
             archived=s.archived,
             archived_reason=s.archived_reason,
+            context=ContextView.of(s.context) if s.context.used else None,
         )
 
 
@@ -278,14 +280,18 @@ class AccessView(View):
 
 
 class ContextView(View):
-    """How full the context is. `share`: used over the window, from 0 to 1 (beyond the window: 1; no window: 0); `level` judges it
-    (`trace.context_of`)."""
+    """How full the context is (`model.Context`): what it holds, the window (the default one when the stream said none), `share` the
+    first over the second, from 0 to 1, and `level`, which judges it."""
 
     used: int
     window: int
     model: str = ""  # the model Claude Code served (its `init`), whose window it is: the full id, not the alias asked
     share: float = 0.0
     level: Literal["ok", "warn", "bad"] = "ok"
+
+    @classmethod
+    def of(cls, c: d.Context) -> ContextView:
+        return cls(used=c.used, window=c.shown_window, model=c.model, share=c.share, level=c.level)
 
 
 class TraceStep(View):

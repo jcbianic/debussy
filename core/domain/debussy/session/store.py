@@ -117,6 +117,13 @@ SCHEMA_V6 = """
     ALTER TABLE messages ADD COLUMN files TEXT NOT NULL DEFAULT '';
 """
 
+# 35. how full a session's context was at the end of its last run that said so: what it held, its model's window, the model served.
+SCHEMA_V7 = """
+    ALTER TABLE sessions ADD COLUMN context_used INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN context_window INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN context_model TEXT NOT NULL DEFAULT '';
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
