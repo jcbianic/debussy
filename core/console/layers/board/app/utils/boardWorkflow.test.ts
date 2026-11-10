@@ -100,14 +100,27 @@ const landing: BoardFlow = {
   edges: [{ source: "impl", target: "val", types: [], back: false }, { source: "val", target: "impl", types: [], back: true }],
   stage_edges: [{ source: "s1", target: "s2", types: [], back: false }, { source: "s2", target: "s1", types: [], back: true }],
 };
-const ends = (d: string) => (d.match(/^M(\d+),(\d+) C.* (\d+),(\d+)$/) ?? []).slice(1).map(Number);
+const cubic = (d: string) => (d.match(/-?[\d.]+/g) ?? []).map(Number) as [number, number, number, number, number, number, number, number];
+const ends = (d: string) => { const [x1, y1, , , , , x2, y2] = cubic(d); return [x1, y1, x2, y2]; };
+/** Points along a link's curve, its two ends left out. */
+function along(d: string): { x: number; y: number }[] {
+  const [x0, y0, x1, y1, x2, y2, x3, y3] = cubic(d);
+  return Array.from({ length: 19 }, (_, i) => {
+    const t = (i + 1) / 20, u = 1 - t;
+    return { x: u ** 3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3, y: u ** 3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3 };
+  });
+}
+const within = (p: { x: number; y: number }, r: { x: number; y: number; w: number; h: number }) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
 
-test("a return between zones leaves the bottom of its own source and enters the bottom of its own target", () => {
+// The case the board needs shown: validation (the first of its zone) goes back to implementation (the second of the zone before),
+// with a box under validation in its stack that the return must not pass behind.
+test("a return between zones leaves the side of its own source and enters the side of its own target, behind no box", () => {
   const l = flowLayout(landing);
   const at = Object.fromEntries(l.nodes.map((n) => [n.state.id, n]));
-  const [x1, y1, x2, y2] = ends(l.links.find((x) => x.key === "val>impl")!.d);
-  assert.deepEqual([x1, y1], [at.val!.x + FLOW_BOX.w / 2, at.val!.y + FLOW_BOX.h], "from val, not from the lowest box of its zone");
-  assert.deepEqual([x2, y2], [at.impl!.x + FLOW_BOX.w / 2, at.impl!.y + FLOW_BOX.h]);
+  const back = l.links.find((x) => x.key === "val>impl")!;
+  assert.deepEqual(ends(back.d), [at.val!.x, at.val!.y + FLOW_BOX.h / 2, at.impl!.x + FLOW_BOX.w, at.impl!.y + FLOW_BOX.h / 2], "from val, to impl");
+  const boxes = l.nodes.map((n) => ({ x: n.x, y: n.y, w: FLOW_BOX.w, h: FLOW_BOX.h }));
+  assert.deepEqual(along(back.d).filter((p) => boxes.some((r) => within(p, r))), []);
 });
 
 test("a link is forward or back as its zones stand, whatever its states' order", () => {
@@ -148,4 +161,25 @@ test("a state says what it takes and where it is come from, a link what types ta
   assert.deepEqual(e.lines, ["Un retour en arrière.", "Aucun type ne la prend.", "Pour entrer en B : un artefact « X »."]);
   assert.equal(flowFacts(flow, "b>d")!.lines[0], "Types de carte qui la prennent : work.");
   assert.equal(flowFacts(flow, "zz"), null);
+});
+
+// Three big steps in a row, the first leading to the last: folded, the link must go round the one between.
+const three: BoardFlow = {
+  ...grouped,
+  states: [st("a", 0, { stage: "s1" }), st("b", 1, { stage: "s2" }), st("c", 2, { stage: "s3" })],
+  edges: [],
+  stages: [{ id: "s1", label: "Un", states: ["a"] }, { id: "s2", label: "Deux", states: ["b"] }, { id: "s3", label: "Trois", states: ["c"] }].map((g) => ({ ...g, states: [...g.states, `${g.id}-x`] })),
+  stage_edges: [{ source: "s1", target: "s2", types: [], back: false }, { source: "s1", target: "s3", types: [], back: false }, { source: "s3", target: "s1", types: [], back: true }],
+};
+
+test("a link between zones that skips one goes over it, and a return goes under all of them: through no zone", () => {
+  const l = flowLayout(three, "", ["s1", "s2", "s3"]);
+  const frame = (id: string) => l.zones.find((z) => z.stage.id === id)!;
+  const skip = l.links.find((x) => x.key === "stage:s1>s3")!, back = l.links.find((x) => x.key === "stage:s3>s1")!;
+  assert.deepEqual(along(skip.d).filter((p) => within(p, frame("s2"))), [], "forward, over the zone between");
+  assert.deepEqual(along(back.d).filter((p) => within(p, frame("s2"))), [], "back, under it");
+  assert.ok(along(skip.d).every((p) => p.y >= 0) && ends(skip.d)[1] === frame("s1").y, "over, but inside the drawing: from the top of the zone");
+  const next = l.links.find((x) => x.key === "stage:s1>s2")!;
+  assert.match(next.d, /^M\d+,\d+ C/);
+  assert.equal(ends(next.d)[1], frame("s1").y + frame("s1").h / 2, "a link to the next zone stays a plain curve, side to side");
 });

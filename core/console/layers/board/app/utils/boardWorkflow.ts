@@ -22,13 +22,26 @@ export const flowKey = (e: { source: string; target: string }) => `${e.source}>$
 
 /** A forward link leaves the right side of its source and enters the left side of its target; one that goes back (or stays) leaves
  *  the bottom of its source, swings under both boxes and enters the bottom of its target. */
-function curve(a: Rect, b: Rect, back: boolean): string {
+function curve(a: Rect, b: Rect, back: boolean, floor = 0): string {
   if (!back) {
     const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, mid = (x1 + x2) / 2;
     return `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
   }
-  const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y + b.h, drop = Math.max(y1, y2) + FLOW_BOX.gapY * 0.9;
+  const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y + b.h, drop = Math.max(y1, y2, floor) + FLOW_BOX.gapY * 0.9;
   return `M${x1},${y1} C${x1},${drop} ${x2},${drop} ${x2},${y2}`;
+}
+
+/** A link back to the zone on the left leaves the left side of its source and enters the right side of its target: it crosses the
+ *  room between the zones, never the boxes stacked under its source. */
+function against(a: Rect, b: Rect): string {
+  const x1 = a.x, y1 = a.y + a.h / 2, x2 = b.x + b.w, y2 = b.y + b.h / 2, mid = (x1 + x2) / 2;
+  return `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
+}
+
+/** A link to a zone further on goes over the ones between: from the top of its source to the top of its target. */
+function over(a: Rect, b: Rect, lift: number): string {
+  const x1 = a.x + a.w / 2, x2 = b.x + b.w / 2, top = Math.min(a.y, b.y) - lift * 1.2;
+  return `M${x1},${a.y} C${x1},${top} ${x2},${top} ${x2},${b.y}`;
 }
 
 /** A link between two boxes of one zone: forward on its right side, a return on its left. */
@@ -38,7 +51,7 @@ function beside(a: Rect, b: Rect, back: boolean): string {
 }
 
 /** The workflow placed. `type` (a card type's id, or "" for the board): what is not on its path is left unlit. `folded`: the zones
- *  (stage ids) drawn as one box. A flat board (the brick says so) has no zone. */
+ *  (stage ids) drawn as one box. A link goes round the zones between its ends, not through them. A flat board (the brick says so) has no zone. */
 export function flowLayout(flow: BoardFlow, type = "", folded: readonly string[] = []): FlowLayout {
   return flow.flat ? flatLayout(flow, type) : zonedLayout(flow, type, folded);
 }
@@ -67,36 +80,41 @@ function zonedLayout(flow: BoardFlow, type: string, folded: readonly string[]): 
   const zones: FlowZone[] = [];
   const nodes: FlowNode[] = [];
   const box = new Map<string, Rect>();
+  const place = new Map(flow.stages.map((g, i) => [g.id, i]));
+  const jumps = (e: WorkflowEdge) => !e.back && place.get(e.target)! - place.get(e.source)! > 1;
+  // A link that goes over a zone needs the room above the zones, only then.
+  const lift = flow.stage_edges.some((e) => jumps(e) && (folded.includes(e.source) || folded.includes(e.target))) ? gapY : 0;
+  const top = pad + lift;
   flow.stages.forEach((g, i) => {
     const members = flow.states.filter((s) => s.stage === g.id), closed = folded.includes(g.id), x = pad + i * (zw + gap);
     const inner = closed ? h : members.length * h + Math.max(0, members.length - 1) * gapY;
-    zones.push({ stage: g, x, y: pad, w: zw, h: head + inner + foot, folded: closed, lit: !type || members.some((s) => s.types.includes(type)) });
+    zones.push({ stage: g, x, y: top, w: zw, h: head + inner + foot, folded: closed, lit: !type || members.some((s) => s.types.includes(type)) });
     if (closed) return;
     members.forEach((s, j) => {
-      const p = { x: x + side, y: pad + head + j * (h + gapY), w, h };
+      const p = { x: x + side, y: top + head + j * (h + gapY), w, h };
       box.set(s.id, p);
       nodes.push({ state: s, x: p.x, y: p.y, lit: !type || s.types.includes(type) });
     });
   });
+  const tall = Math.max(0, ...zones.map((z) => z.h));
   const frame = new Map(zones.map((z) => [z.stage.id, z]));
   const open = (id: string) => !frame.get(id)!.folded;
   const stageOf = new Map(flow.states.map((s) => [s.id, s.stage]));
-  const place = new Map(flow.stages.map((g, i) => [g.id, i]));
   const links: FlowLink[] = [];
   const lit = (e: WorkflowEdge) => !type || e.types.includes(type);
   for (const e of flow.edges) {
     const a = stageOf.get(e.source)!, b = stageOf.get(e.target)!;
     if (!open(a) || !open(b)) continue;  // one end is folded: the link is aggregated below
     // Between two zones, back is where the zones stand (the columns may run against the states' order); in one, the states' order.
-    const d = a === b ? beside(box.get(e.source)!, box.get(e.target)!, e.back) : curve(box.get(e.source)!, box.get(e.target)!, place.get(b)! < place.get(a)!);
+    const d = a === b ? beside(box.get(e.source)!, box.get(e.target)!, e.back) : place.get(b)! < place.get(a)! ? against(box.get(e.source)!, box.get(e.target)!) : curve(box.get(e.source)!, box.get(e.target)!, false);
     links.push({ edge: e, key: flowKey(e), d, lit: lit(e), stage: false });
   }
   for (const e of flow.stage_edges) {
     if (open(e.source) && open(e.target)) continue;
-    links.push({ edge: e, key: `stage:${flowKey(e)}`, d: curve(frame.get(e.source)!, frame.get(e.target)!, e.back), lit: lit(e), stage: true });
+    const a = frame.get(e.source)!, b = frame.get(e.target)!;
+    links.push({ edge: e, key: `stage:${flowKey(e)}`, d: jumps(e) ? over(a, b, lift) : curve(a, b, e.back, top + tall), lit: lit(e), stage: true });
   }
-  const tall = Math.max(0, ...zones.map((z) => z.h));
-  return { width: pad * 2 + zones.length * zw + (zones.length - 1) * gap, height: pad * 2 + tall + gapY, nodes, links, zones };
+  return { width: pad * 2 + zones.length * zw + (zones.length - 1) * gap, height: top + pad + tall + gapY, nodes, links, zones };
 }
 
 /** What a selected state or link says, for the rail: a line per fact, in words. */
