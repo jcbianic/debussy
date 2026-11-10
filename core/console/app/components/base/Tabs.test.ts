@@ -8,3 +8,9 @@ test("a link per tab, in their order, under a named navigation", async () => {
   assert.equal(find("nav")!.getAttribute("aria-label"), "Observabilité");
   assert.deepEqual(findAll("a").map((a) => [a.getAttribute("href"), a.textContent]), [["/observability/host", "Machine"], ["/observability/account", "Compte"]]);
 });
+
+test("a badge on the tabs that have a count, none on the others", async () => {
+  const { find } = await mount(Tabs, { tabs: [{ to: "/a", label: "Cartes" }, { to: "/b", label: "Machine" }], label: "Observabilité", counts: { Cartes: 0 } });
+  assert.equal(find("[data-test=tab-count-Cartes]")!.textContent, "0");
+  assert.equal(find("[data-test=tab-count-Machine]"), null);
+});

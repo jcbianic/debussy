@@ -118,6 +118,17 @@ def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_one
     assert cli("board", "sync").output.strip() == "registered -; adopted flux"
 
 
+def test_tell_speaks_in_a_new_or_a_named_conversation_and_show_lists_them(world, cli):
+    world.define("b", FLOW)
+    cli("board", "tell", "--id", "b", "un")
+    assert "conversations:" not in cli("board", "show", "--id", "b").output
+    assert cli("board", "tell", "--id", "b", "--new", "deux").output.strip() == "started master-b.2 run 1"
+    assert cli("board", "tell", "--id", "b", "--conversation", "master-b", "trois").output.startswith("queued master-b")
+    assert cli("board", "tell", "--id", "b", "--conversation", "zz", "x").exit_code == 1
+    world.sessions.archive("master-b")
+    assert "  master-b (archived)" in cli("board", "show", "--id", "b").output
+
+
 def test_tell_starts_then_resumes_the_master(world, tmp_path, cli):
     world.define("b", FLOW)
     r = cli("board", "tell", "--id", "b", "où", "en", "est-on")
@@ -279,5 +290,25 @@ def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(wo
         "capacity": 1,
         "placed": [1],
         "queue": [2],
+        "paused": False,
     }
     assert cli("board", "capacity", "--id", "b", "--state", "nowhere", "--value", "1").exit_code == 2
+
+
+def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
+    world.define(
+        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+    )
+    r = cli("board", "capacity", "--id", "b", "--state", "doing", "--pause")
+    assert r.exit_code == 0 and r.output.strip() == "capacity b doing: no limit, paused; placed: none; none in line"
+    assert cli("card", "create", "--title", "un", "--board", "b").exit_code == 0
+    assert cli("card", "state", "--id", "1", "--to", "doing").exit_code == 0
+    assert cli("board", "capacity", "--id", "b", "--state", "doing").output.strip() == (
+        "capacity b doing: no limit, paused; placed: none; in line: 1"
+    )
+    assert json.loads(cli("board", "capacity", "--id", "b", "--state", "doing", "--json").output)["paused"] is True
+    r = cli("board", "capacity", "--id", "b", "--state", "doing", "--resume")
+    assert r.output.strip() == "capacity b doing: no limit; placed: none; none in line"  # no limit, not paused: no line to say
+    assert cli("board", "capacity", "--id", "b", "--pause").exit_code == 2  # which state?
+    assert cli("board", "capacity", "--id", "b", "--state", "nowhere", "--pause").exit_code == 2
+    assert cli("board", "capacity", "--id", "zz", "--state", "doing", "--pause").exit_code == 1

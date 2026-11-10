@@ -24,6 +24,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });
   /** The capacity of one of the board's states set to `value` (0: no limit): the cards read again; a refusal is in `capacitating.failure`. */
   const setStateCapacity = (state: string, value: number) => capacitating.run(async () => { await api.capacity(id.value, value, state); await refresh(); });
+  /** One of the board's states paused or resumed: the cards read again; a refusal is in `capacitating.failure`. */
+  const setStatePause = (state: string, paused: boolean) => capacitating.run(async () => { await api.pause(id.value, state, paused); await refresh(); });
   const moving = useAct();
   const adding = useAct();
   const telling = useAct();
@@ -60,7 +62,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** The issue chosen armed into a card of the board: the dialog closes and the form empties. */
   const arm = () => armed.run(async () => { await api.arm(id.value, arming.value); armOpen.value = false; arming.value = emptyBoardArming(); await refresh(); });
   /** The message to the board's master, which the first one starts. */
-  const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await detail.refresh(); });
+  const tell = (talk?: BoardTalk) => telling.run(async () => { await api.tell(id.value, message.value, talk); message.value = ""; await detail.refresh(); });
   /** The note written in the board's journal. */
   const addNote = () => noting.run(async () => { await api.note(id.value, note.value); note.value = ""; await detail.refresh(); });
 
@@ -75,7 +77,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready]).then(() => undefined);
   return {
-    ready, data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, telling, tell, newType, typing, asking, askType, note, noting, addNote,
   };
 }

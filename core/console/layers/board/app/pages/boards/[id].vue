@@ -21,7 +21,7 @@ const search = ref(boardSearch(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 const b = useBoard(id, search);
-const { data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
+const { data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
@@ -32,8 +32,9 @@ const now = useNow();
 const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
 const sessionTo = (key: string) => sessionPath({ id: key });
 // Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
-const talk = useBoardMaster(computed(() => data.value?.master?.id ?? ""));
-const tell = async () => { if (await b.tell()) await talk.refresh(); };
+const talk = useBoardMaster(data, b.refresh);
+const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(); };
+const tellRail = async () => { if (await b.tell()) await talk.refresh(); };
 await Promise.all([b.ready, journal.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
@@ -70,6 +71,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :columns="columns" :strays="strays" :busy="moving.busy.value || relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
                    :card-to="cardTo" :session-to="sessionTo" @move="b.move" @relaunch="b.relaunch" @fold="fold">
+        <template #limit="{ state }">
+          <BoardColumnLimit v-if="!data.board.states.find((st) => st.id === state)?.end" :state="data.board.states.find((st) => st.id === state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
+        </template>
         <template #start>
           <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
           <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :born="data.board.states.find((s) => s.start)?.label" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
@@ -80,18 +84,16 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseFold v-if="!data.board.problem && (turns.capacity || inLine.length)" title="File d'attente" icon="i-lucide-clock" :count="inLine.length">
         <BoardLine :cards="inLine" />
       </BaseFold>
-      <BaseFold v-if="!data.board.problem" title="Capacité des états" icon="i-lucide-gauge">
-        <BoardStateCapacity :states="data.board.states" :lines="stateLines" :busy="capacitating.busy.value" @set="setStateCapacity" />
-      </BaseFold>
-      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
+      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tellRail" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />
         <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
                      empty="Rien n'est écrit sur ses cartes." @older="older" />
       </BaseFold>
     </template>
-    <BoardMaster v-model:open="talk.open.value" v-model:message="message" :board="data.board" :master="data.master ?? null" :chat="talk.chat.value" :now="now"
-                 :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
+    <BoardMaster v-model:open="talk.open.value" v-model:message="message" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+                 :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
+                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Board introuvable : {{ id }}</BaseNotice>

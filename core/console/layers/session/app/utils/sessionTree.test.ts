@@ -84,6 +84,14 @@ test("the Director keeps its own colour; a session whose role is the word « dir
   assert.notEqual(roleHue("director"), "director");
 });
 
+test("a session with no sub-session is a flat tree: the Director's column, its own, and the bar of its run", () => {
+  const solo: Tree = { ...tree, sessions: [node({ id: "s", name: "s", runs: [{ n: 1, status: "done", started_at: T(0), ended_at: T(2), cost_usd: null, result: "" }] })], messages: [], links: [] };
+  const l = sequence(solo, buildPairs(solo), NOW);
+  assert.deepEqual(l.columns.map((c) => c.id), ["director", "s"]);
+  assert.equal(l.arrows.length, 0);
+  assert.equal(l.bars.length, 1);
+});
+
 test("every skin gives a colour to the Director, to no role and to each slot, in both modes", () => {
   const tokens = ["director", "none", ...Array.from({ length: ROLE_HUES }, (_, i) => String(i + 1))].map((t) => `--sk-role-${t}:`);
   for (const { id } of SKINS) {

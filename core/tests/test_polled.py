@@ -1,0 +1,129 @@
+"""What the console polls is cheap (AGENTS.md): a read it does again and again touches no file, starts no process and calls none of the
+World's adapters (the runner, the boards' files, GitHub, the machine). The reads are the console's own: every route a polling
+composable reaches (`usePolledRead`, `usePolling`) is read from its source, so a new one is held the day it is written, and each is asked
+of the gateway once warm, inside `touching()` (core/conftest.py). Those that touch something today are named, with why: the list only
+shrinks."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from conftest import touching
+from debussy.card import NewCard
+from debussy.session import Start, Tell
+
+CONSOLE = Path(__file__).resolve().parents[1] / "console"
+
+# The polled reads that touch the outside today, and why: a debt to pay, or a read made for it. A read listed that no longer touches
+# anything leaves the list.
+TOUCHING = {
+    "/boards": "the files of the folder that are no board yet (`unloaded`): to become a read of its own, done when its page shows",
+    "/sessions/{}/trace": "what its runs did, read from their streams: the console reads it only while a run goes",
+    "/host": "the machine read now (ADR 0019): /proc, every 10 s",
+    "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
+}
+
+
+def _call(text: str, at: int) -> str:
+    """The arguments of the call whose `(` is at `at`, its parentheses balanced."""
+    depth = 0
+    for i in range(at, len(text)):
+        depth += {"(": 1, ")": -1}.get(text[i], 0)
+        if depth == 0:
+            return text[at + 1 : i]
+    raise ValueError(f"unbalanced call at {at}")
+
+
+def api_routes(sources: dict[str, str]) -> dict[str, dict[str, str]]:
+    """The GET routes of each `use…Api` composable, by its method: {"useBoardsApi": {"detail": "/boards/{}"}}."""
+    routes: dict[str, dict[str, str]] = {}
+    for name, text in sources.items():
+        helpers = dict(re.findall(r"^const (\w+) = \([^)]*\) => `([^`]*)`;$", text, re.M))
+        routes[name] = {}
+        for method, rest in re.findall(r"^  (\w+): \([^)]*\) =>\s*gateway(?:<.*?>)?\((.*)$", text, re.M):
+            if "method:" in rest:
+                continue
+            for helper, template in helpers.items():  # `${at(id)}` inside a template, `at(id)` alone
+                rest = re.sub(rf"\$\{{{helper}\([^)]*\)\}}", template, rest)
+                rest = re.sub(rf"^\s*{helper}\([^)]*\)", f"`{template}`", rest)
+            path = re.match(r"""["`]([^"`]*)["`]""", rest.strip())
+            if path:
+                routes[name][method] = re.sub(r"\$\{[^}]*\}", "{}", path.group(1)).removeprefix("/api")
+    return routes
+
+
+def polled_calls(text: str) -> set[tuple[str, str]]:
+    """The api methods a polling composable reads again and again, as (its `use…Api`, the method): those its polled reads call
+    (`usePolledRead`, `usePolling`), through the functions of the file they name and the `useAsyncData` a `refresh` reads again."""
+    apis = dict(re.findall(r"const (\w+) = (use\w+Api)\(\)", text))
+    reach = [_call(text, m.end() - 1) for m in re.finditer(r"\b(?:usePolledRead|usePolling)\(", text)]
+    expanded: set[str] = set()
+    while names := set(re.findall(r"\b(\w+)\b", " ".join(reach))) - expanded:
+        expanded |= names
+        if "refresh" in names:
+            reach += [_call(text, m.end() - 1) for m in re.finditer(r"\buseAsyncData\(", text)]
+        for name in names:
+            found = re.search(rf"^\s*(?:async )?function {name}\(.*?^\s*\}}$", text, re.M | re.S) or re.search(
+                rf"^\s*const {name} = .*$", text, re.M
+            )
+            if found:
+                reach.append(found.group(0))
+    return {(apis[o], m) for o, m in re.findall(r"\b(\w+)\.(\w+)\(", " ".join(reach)) if o in apis}
+
+
+def polled_routes() -> set[str]:
+    """Every route the console reads again and again, from its source; a polled read whose route cannot be read fails."""
+    layers = CONSOLE / "layers"
+    routes = api_routes({f.stem: f.read_text() for f in layers.glob("*/app/composables/use*Api.ts")})
+    files = [f for f in [*layers.rglob("*.ts"), *layers.rglob("*.vue")] if ".test." not in f.name and "node_modules" not in f.parts]
+    calls = {c for f in files for c in polled_calls(f.read_text())}
+    unread = sorted(f"{api}.{method}" for api, method in calls if method not in routes.get(api, {}))
+    assert not unread, f"polled, but no GET route read for: {unread}"
+    return {routes[api][method] for api, method in calls}
+
+
+def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo):
+    world.add_board("b", "todo", "doing")
+    card = world.cards.create(NewCard(title="Un tableau", board="b"))
+    session = world.sessions.tell(Tell(name="s", text="salut", start=Start(cwd="/w"))).session
+    ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session}
+    polled = polled_routes()
+    assert len(polled) >= 15 and set(TOUCHING) <= polled, sorted(set(TOUCHING) - polled)
+    touched = {}
+    for route in sorted(polled):
+        url = re.sub(r"/(\w+)/\{\}", lambda m: f"/{m.group(1)}/{ids[m.group(1)]}", route)
+        assert demo.get(url).status_code == 200, url  # warm: what a route reads once (its modules, its views) is not counted
+        with touching() as t:
+            demo.get(url)
+        touched[route] = sorted(set(t))
+    assert {r: t for r, t in touched.items() if t and r not in TOUCHING} == {}
+    assert [r for r in TOUCHING if not touched[r]] == [], "no longer touches anything: leaves TOUCHING"
+
+
+def test_the_polled_reads_are_read_from_the_consoles_source():
+    api = """const at = (id: string) => `/api/things/${encodeURIComponent(id)}`;
+
+export const useThingsApi = (gateway = useGateway()) => ({
+  list: (q = "") => gateway<Listing>("/api/things", { query: { q } }),
+  detail: (id: string) => gateway<Schemas["Detail"]>(at(id)),
+  file: (id: string) => gateway<File>(`${at(id)}/file`),
+  edit: (id: string, text: string) => gateway<View>(`${at(id)}/file`, { method: "PUT", body: { text } }),
+});
+"""
+    assert api_routes({"useThingsApi": api}) == {"useThingsApi": {"list": "/things", "detail": "/things/{}", "file": "/things/{}/file"}}
+    composable = """export function useThings() {
+  const api = useThingsApi();
+  const asyncData = useAsyncData("things", () => api.list());
+  const { refresh } = asyncData;
+  const rereadOpen = () => Promise.all(open.map(readOne));
+  const readOne = async (id: string) => { one.value = await api.detail(id); };
+  usePolling(() => Promise.all([refresh(), rereadOpen()]), { key: "things" });
+  const file = usePolledRead(() => "file", () => api.file(id.value));
+  async function edit() {
+    await api.edit(id.value, "x");
+  }
+}
+"""
+    assert polled_calls(composable) == {("useThingsApi", "list"), ("useThingsApi", "detail"), ("useThingsApi", "file")}
+    assert polled_calls(composable.replace("refresh(), ", "")) == {("useThingsApi", "detail"), ("useThingsApi", "file")}

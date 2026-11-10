@@ -777,3 +777,24 @@ def test_names_gives_each_session_by_id_its_name_and_leaves_out_the_unknown(worl
     world.sessions.archive("beta", DIRECTOR)
     assert world.sessions.names([a.session, b.session, "id-inconnu"]) == {a.session: "alpha", b.session: "beta"}
     assert world.sessions.names([]) == {}
+
+
+def test_the_pass_serves_what_waits_in_the_order_a_brick_above_ranks_it_the_oldest_first_among_equals(world):
+    small = type(world)(cap=1)
+    running = tell(small, "running", "x", START)
+    for name, owner in (("old", "ticket:1"), ("urgent", "team:a"), ("other", "ticket:2")):
+        tell(small, name, "y", Start(cwd="/w", model="sonnet", owner=owner))
+    ranks = {"ticket:1": (1,), "team:a": (0,), "ticket:2": (1,)}
+    asked = []
+
+    def rank(owner, role):
+        asked.append((owner, role))
+        return ranks[owner]
+
+    small.agent.finish(running.run)
+    assert small.sessions.sweep(rank).delivered == 1
+    assert small.sessions.get("urgent").session.status == "starting" and small.sessions.get("old").session.status == "held"
+    assert {owner for owner, _ in asked} == set(ranks)
+    small.agent.finish(small.sessions.get("urgent").runs[-1].id)
+    small.sessions.sweep(rank)
+    assert small.sessions.get("old").session.status == "starting"  # equal ranks: the older of the two
