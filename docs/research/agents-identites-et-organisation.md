@@ -186,12 +186,33 @@ Chacune une PR, dans l'ordre, chacune utile seule :
 1. **Le renommage.** L'agent devient l'identité, l'agent d'aujourd'hui devient l'affectation ; le rôle et le persona se fondent dans
    l'agent ; la fonction reste le mot du core pour le type d'affectation. Et le nom de l'affectation dont l'owner est une affectation
    (délégation ? sous-affectation ?).
-2. **La mémoire.** L'agent reste sans mémoire (ADR 0028 D1) et ce qui s'apprend passe par ses instructions, versionnées, que le
-   Directeur (ou un agent qu'il charge de le proposer) réécrit au vu de l'historique ? Ou l'historique doit-il nourrir l'agent
-   lui-même ?
+2. **La mémoire.** *Réponse du Directeur (2026-11-10) : l'agent a la liste de ses affectations, et on peut lui demander d'apprendre
+   sur la base de cet historique.* Ce que le prototype en fait : « Apprendre de ses affectations », sur la page de l'agent, fait relire
+   à une affectation de cet agent celles qu'on choisit (depuis sa version, les dix dernières, toutes), et elle propose une nouvelle
+   version de ses instructions, une décision du Directeur ; l'ADR 0028 D1 tient (aucune mémoire d'une affectation à l'autre), ce qui
+   s'apprend devient une version. Reste à trancher : qui le déclenche (le Directeur seul, ou l'agent au-dessus, ou un rythme) ?
 3. **La hiérarchie.** Un dessin, qui peut déléguer à qui, à qui monte une question, qui relit qui ?
 4. **Les départements.** Une étiquette, une couche de réglages partagés ?
 5. **Les alternatives.** Choisies par qui (le Directeur, l'alternance, des poids), et jugées sur quoi (issue, coût, durée,
    interventions ; un verdict du Directeur en plus ?).
 6. **Où vit l'agent.** Dans les fichiers du dépôt de l'instance, versionnés et relus comme aujourd'hui ; la console qui l'édite écrit
    son fichier (comme les raccourcis, ADR 0031) ? Ou dans le registre, éditable sans commit ?
+
+## 8. Le prototype
+
+Jetable, dans la vraie console, sur cette branche seulement (`core/console/layers/agent/app/{pages/prototype,components/agent/proto,utils/prototypeOrg.ts}`,
+`app/assets/css/components/prototype-org.css`, `app/components/app/PrototypeSwitcher.vue`, une entrée « Organisation » dans la barre
+latérale). Des données fictives, rien n'est lu de la passerelle. `pnpm dev` dans `core/console`, puis :
+
+- `/prototype/organisation?variant=A` : l'organigramme, de haut en bas, une colonne par département, les agents en alternance
+  encadrés ensemble ;
+- `?variant=B` : l'arbre de la hiérarchie avec les chiffres de chacun sur sa ligne, et l'aperçu de l'agent choisi ;
+- `?variant=C` : les anneaux, un secteur par département ;
+- `/prototype/organisation/<id>` (`satie`, `ravel`…) : la page d'un agent, son persona, ses instructions, ses permissions, ses
+  affectations, et dans le rail son bilan, sa hiérarchie, ses versions, ses alternatives, son fichier ; « Apprendre de ses
+  affectations ».
+
+Ce que le prototype a appris en chemin : **un master ne tient qu'une affectation**, longue (son board, l'instance), que jouent ses
+sessions l'une après l'autre ; un orchestrateur en tient une par carte. Les chiffres ne se lisent donc pas pareil : le taux de réussite
+et le coût par affectation valent pour les orchestrateurs (de carte, de lane) et les délégations ; un master se juge au flux de son
+board, et ses versions se comptent en sessions.
