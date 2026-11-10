@@ -47,7 +47,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 // Its commands' acts (ADR 0031; its meta declares them): a tab each, and in the tree the next and the previous link.
 useCommands(() => sessionActs(showTab, tab.value === "tree" && pairs.value.length > 1 ? step : undefined));
 const name = computed(() => data.value?.session.name ?? key.value);
-useCrumbName(key, name);   // reached by its id, it is shown by its name
+useCrumbName(key, () => data.value?.session.name);   // reached by its id, it is shown by its name
 useHead({ title: computed(() => name.value) });
 </script>
 
