@@ -2,6 +2,8 @@
 awaits that the Director alone takes, the sessions it owns and their trees; since when, whether it is late; its progress, a line of its
 journal; relaunching it. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
 
+import subprocess
+
 import pytest
 
 from conftest import touching
@@ -353,3 +355,33 @@ def test_a_card_that_changed_nothing_has_an_empty_diff_and_an_unknown_card_has_n
     with pytest.raises(DomainError) as e:
         act.cards.diff("99")
     assert e.value.kind is Kind.NOT_FOUND
+
+
+def _git(where, *args):
+    subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+
+
+def test_a_cards_diff_is_what_its_branch_changed_even_when_its_sessions_edited_through_bash(act):
+    c = new(act)
+    repo = act.folder.parent
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "keep.txt").write_text("a\n")
+    (repo / "gone.txt").write_text("x\n")
+    _git(repo, "add", "."), _git(repo, "commit", "-qm", "base")
+    (
+        _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD"),
+        _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
+    )
+    assert act.cards.diff(c).files == []  # no branch named after the card: its sessions' edits, none here
+    _git(repo, "checkout", "-q", "-b", f"card-{c}-sujet")
+    (repo / "keep.txt").write_text("a\nb\n")
+    (repo / "new.py").write_text("print(1)\n")
+    (repo / "gone.txt").unlink()
+    _git(repo, "add", "-A"), _git(repo, "commit", "-qm", "work")
+    files = {f.path: f for f in act.cards.diff(c).files}
+    assert {p: (f.kind, f.added, f.removed) for p, f in files.items()} == {
+        "keep.txt": ("edit", 1, 0),
+        "new.py": ("write", 1, 0),
+        "gone.txt": ("edit", 0, 1),
+    }
+    assert files["keep.txt"].diff == ["@@ -1 +1,2 @@", " a", "+b"] and files["keep.txt"].session == ""

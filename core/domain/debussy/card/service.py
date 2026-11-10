@@ -78,6 +78,7 @@ from debussy.board import (
     checked_id,
     checked_state,
 )
+from debussy.card import git
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import timeline as tl
@@ -489,6 +490,13 @@ class Cards:
         with self._lock:
             c = self._need(key)
             direct = self._sessions.find(owner=f"card:{c.id}", archived=None)
+        if c.board and (changed := git.branch_changes(Path(self._boards.workdir(c.board)), c.id)):
+            return CardDiff(
+                card=c.id,
+                files=[
+                    CardChange(session="", session_name="", path=p, kind=k, added=a, removed=r, run=0, diff=d) for p, k, a, r, d in changed
+                ],
+            )
         level = [*direct, *self._agents.owned(f"card:{c.id}").sessions]
         found = list(level)
         while any(s.sub_sessions for s in level):
