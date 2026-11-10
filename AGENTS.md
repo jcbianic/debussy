@@ -11,8 +11,8 @@ engine and is not the starting point. Branch off `v5` for each task, commit ther
 
     core/domain/debussy/kernel/         what every brick shares, no brick owns: caller.py (`Caller`, and how any party is shown: `key`, `shown`), errors.py (DomainError: not found | invalid | refused), clock.py, sqlite.py (Ledger), media.py (`Media`: the files deposited on what a brick holds, kept in the runtime), settings.py (home: the checkout or none once installed, instance, runtime, PAUSE in it, env), director.py (the Director's key and login, in the runtime; ADR 0027), instance.py (the instance's definition, `debussy.toml`, found and read; ADR 0015), text.py (a title: one line, 120 at most), views.py (`View`, the base of every brick's views, read from any object by attribute: no mapper)
     core/domain/debussy/session/        the Session brick: model.py, gates.py, tree.py, trace.py (pure) · store.py, runner.py + _supervise.py, workspace.py, fake.py (adapters) · service.py (`Sessions`) · views.py · __init__.py (its interface, `wire`)
-    core/domain/debussy/agent/          the Agent brick, above Session (ADR 0028): a role held for an owner, played by sessions owned by `agent:<id>`; its current session, its cost and whether it is archived read from its sessions: model.py (pure) · store.py (its table; the adoption of the sessions a brick above owned) · service.py (`Agents`) · views.py · __init__.py (`wire(ledger, sessions)`)
-    core/domain/debussy/board/          the Board brick, above Agent and Session (its master and its author are agents): model.py (pure: the grammar of `boards/<id>.toml`, the entry rules, the activity rule, the fold of a journal into facts) · store.py · files.py · clones.py (its clone, `git clone` of its repository) · github.py (its repository's issues, read by `gh`) · rules.py (`Rules`, the entry rules and the activity rule on a definition read once, in views: `Boards.rules`) · service.py (`Boards`) · views.py · __init__.py (`wire(ledger, settings, sessions, agents, cards=)`)
+    core/domain/debussy/agent/          the Agent brick, above Session (ADR 0028): a role held for an owner, played by sessions owned by `agent:<id>`; its current session, its cost and whether it is archived read from its sessions: model.py, roles.py (a declared role: its grammar, pure) · store.py (its table; the adoption of the sessions a brick above owned) · service.py (`Agents`; reads the instance's roles) · views.py · __init__.py (`wire(ledger, sessions)`)
+    core/domain/debussy/board/          the Board brick, above Agent and Session (its master and its author are agents): model.py (pure: the grammar of `boards/<id>.toml`, the entry rules, the activity rule, the fold of a journal into facts) · records.py (what the ledger keeps of a board, pure) · store.py · files.py · clones.py (its clone, `git clone` of its repository) · github.py (its repository's issues, read by `gh`) · rules.py (`Rules`, the entry rules and the activity rule on a definition read once, in views: `Boards.rules`) · service.py (`Boards`) · views.py · __init__.py (`wire(ledger, settings, sessions, agents, cards=)`)
     core/domain/debussy/card/           the Card brick, above Board and Agent (a card asks its board which state it may enter; its orchestrator is an agent it owns): model.py, journal.py, timeline.py (pure) · store.py · service.py (`Cards`) · views.py · __init__.py (`wire(ledger, settings, sessions, agents, boards)`)
     core/domain/debussy/host/           the Host brick, beside Session (names no brick; ADR 0019): model.py (pure: the measures, their limits, the history's buckets) · probe.py (the machine read: /proc, `os`, `shutil`; `sysctl` and `vm_stat` on macOS) · store.py · service.py (`Host`) · views.py · __init__.py (`wire(ledger, settings)`)
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
@@ -58,6 +58,10 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   and body. English: the CLI's output and help (a command's docstring is its help; sessions read the CLI as much as the Director does),
   identifiers, comments, docstrings, test names, lint messages, commit messages. Error codes (`NOT_FOUND`) stay as they are; the ADRs
   and the glossary keep theirs. (No guard: the review holds it; the CLI quotes the console's French labels and passes on the French `why`s, so a lint cannot tell.)
+- **A brick's rules are pure; its adapters touch the outside.** A file of a brick or module that touches nothing outside (the ledger,
+  a file, a process, the network) is under a purity contract (`[tool.importlinter]`), so that it stays so; the others are its
+  adapters, declared in `ADAPTERS` (core/tests/test_architecture.py). A view is pure: what it shows is read by the service, which
+  hands it over. `test_every_file_of_a_brick_is_an_adapter_or_pure` holds it, and `lint-imports` the contracts.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
   where it lives, through its interface. Write the test first when you can (`/tdd`). A console presenter's test sits beside it
   (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out. `pytest --cov` fails under 95 % of lines and branches.
@@ -100,7 +104,11 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   flag on `get`), done with the brick's lock released (the lock guards the connection, nothing else), and the console reads it when
   something changed rather than on every tick. A brick above Session reads it through the reads made for it (`find`, `capacity`,
   `names`), never through `list`, the console's page (counts, capacity, summary): `test_a_brick_above_session_never_reads_the_consoles_page_of_sessions`
-  holds that part; the rest of it is the review's.
+  holds that part. The whole suite holds the lock's (core/conftest.py, `test_the_lock_guard_bites`): production code that uses the
+  ledger without its lock, or calls the World's runner, board files, GitHub or machine with it held, fails the test that did it.
+  `test_what_the_console_polls_touches_nothing_outside_the_ledger` (core/tests/test_polled.py) reads from the console's source every
+  route it polls and asks each of the gateway: none opens or lists a file, starts a process or calls an adapter, but those named in
+  `TOUCHING`, with why, a list that only shrinks.
 - **Exit codes** of the CLI: 0 done (a held message too); 1 not found: what the request names does not exist (or what it needs is not
   there: the instance, the checkout), and `debussy start|stop` failing; 2 invalid: the request is malformed or incomplete, fixing it
   fixes it; 3 refused: a well-formed request that the current state or the caller's rights forbid (a hard gate, a right, a conflict
