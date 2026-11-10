@@ -28,15 +28,17 @@ test("the draft is saved once edited", async () => {
 // module's:". The hint sums it up in French, a table per entry (its line and the indented lines under it); the tests below hold it to that
 // reference, table by table, key by key.
 const doc = readFileSync(new URL("../../../../../../domain/debussy/board/model.py", import.meta.url), "utf8").split('"""')[1]!;
+const block = doc.split("is this module's:")[1]!.split(/\n(?=\S)/)[0]!;
 const grammar = new Map<string, Set<string>>();
 let table = "";
-for (const line of doc.split("is this module's:")[1]!.split(/\n(?=\S)/)[0]!.split("\n")) {
+for (const line of block.split("\n")) {
   const head = /^ {4}(\[\[?[\w.]+\]\]?)/.exec(line)?.[1];
   const key = /^ {4}(\w+) =/.exec(line)?.[1];
   if (head) grammar.set((table = head), grammar.get(head) ?? new Set());
   else if (key) grammar.get(table)!.add(key);
 }
 const conditions = [...doc.matchAll(/`\{ (\w+) = "<\w+>" \}`/g)].map((m) => m[1]!);
+const laneConditions = [...new Set([...block.matchAll(/\{ (cards|lanes) = /g)].map((m) => m[1]!))]; // a lane's only (ADR 0024, D3)
 
 async function hint() {
   const entries = new Map<string, string>();
@@ -52,7 +54,10 @@ async function hint() {
 test("the reference is read: its tables, their keys, the forms of a condition", () => {
   assert.ok(grammar.size >= 9, [...grammar.keys()].join(" "));
   assert.deepEqual([...grammar.get("[[states]]")!], ["id", "label", "from", "when", "end", "fold"]);
+  assert.deepEqual([...grammar.get("[[lanes.states]]")!], ["id", "from", "when"]); // the cards' one step higher: no fold
+  assert.deepEqual([...grammar.get("[[lanes.types]]")!], ["id", "branch", "wake", "orchestrator"]);
   assert.deepEqual(conditions, ["artifact", "decision"]);
+  assert.deepEqual(laneConditions, ["cards", "lanes"]);
 });
 
 test("the hint gives every table of the grammar, with its keys, and no other", async () => {
@@ -67,4 +72,20 @@ test("the hint gives every table of the grammar, with its keys, and no other", a
 test("the hint gives both forms of a condition", async () => {
   const states = (await hint()).get("[[states]]")!;
   for (const c of conditions) assert.ok(states.includes(`{ ${c} =`), c);
+});
+
+test("the hint gives a lane's states the cards' two conditions and their own two, and a card's states only the cards'", async () => {
+  const entries = await hint();
+  for (const c of [...conditions, ...laneConditions]) assert.ok(entries.get("[[lanes.states]]")!.includes(`{ ${c} =`), c);
+  for (const c of laneConditions) assert.ok(!entries.get("[[states]]")!.includes(`{ ${c} =`), `${c} is a lane's alone`);
+});
+
+test("the hint says what a lane state and a lane type take that a card's do not, and what they do not", async () => {
+  const entries = await hint();
+  const states = entries.get("[[lanes.states]]")!;
+  for (const key of ["label", "start", "end"]) assert.match(states, new RegExp(`\\b${key}\\b`), `[[lanes.states]]: ${key}`);
+  assert.match(states, /pas de fold/); // the console folds cards, never lanes: the key is refused
+  const types = entries.get("[[lanes.types]]")!;
+  for (const key of ["label", "branch", "wake", "orchestrator", "states", "from"]) assert.match(types, new RegExp(`\\b${key}\\b`), `[[lanes.types]]: ${key}`);
+  for (const table of ["artifacts", "decisions", "journal"]) assert.ok(types.includes(`[[lanes.types.${table}]]`), table); // as a card type's
 });

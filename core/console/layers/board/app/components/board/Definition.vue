@@ -38,6 +38,14 @@ defineEmits<{ save: []; reset: [] }>();
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
+[[lanes.states]]              id, label, start = true, from = ["…"], end = "success" ou "failure"   (les états des lanes du board, comme [[states]] ;
+                              pas de fold : la console replie des cartes, pas des lanes ; sans lanes, le board n'en ouvre aucune)
+                              when = { artifact = "…" } ou { decision = "…" } (d'un type de lane), et ces deux-là, propres à la lane, vraies sans rien à attendre :
+                              { cards = "…" } (toutes ses cartes sont à l'un de ces états du board), { lanes = "…" } (toutes les lanes qui y atterrissent le sont à l'un de ces états de lane)
+[[lanes.types]]               id, label, branch = "…", wake = ["…"], orchestrator = "…", states = ["…"], from = { état = ["…"] }   (au moins un type si le board déclare des lanes ;
+                              une lane a le sien, fixé à son ouverture ; comme un type de carte, avec ses [[lanes.types.artifacts]], [[lanes.types.decisions]] et [[lanes.types.journal]])
+                              branch : le préfixe de la branche de ses lanes, un mot (sans : lane) ; wake : les états de carte du board qui réveillent son orchestrateur (sans : tous)
+                              orchestrator : le rôle de l'agent donné à chacune de ses lanes (lane-orchestrator : celui du core)
 [roles.chef]                  instructions, skills, allowed_tools, disallowed_tools, model, effort   (chef : l'id d'un rôle de ses agents ;
                               il complète, champ à champ, celui de l'instance, roles/chef.toml, et celui du core)
 [roles.chef.persona]          name, face, personality   (qui ses agents disent être ; face : une image du dépôt de l'instance)
