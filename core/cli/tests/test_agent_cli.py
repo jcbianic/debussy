@@ -6,20 +6,20 @@ from dataclasses import replace
 
 from typer.testing import CliRunner
 
-from debussy.agent import Assignments, AssignmentTell, Birth, Role
+from debussy.agent import Agent, Assignments, AssignmentTell, Birth
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
 run = CliRunner()
 
 
-def agent(world, monkeypatch, *args):
+def agent(world, monkeypatch, *args, noun="assignment"):
     monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
-    return run.invoke(debussy.app, ["assignment", *args])
+    return run.invoke(debussy.app, [noun, *args])
 
 
 def born(world):
-    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", default=Role("lead", model="opus"))
+    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", default=Agent("lead", model="opus"))
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=lead))
     world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:8"))
 
@@ -54,14 +54,59 @@ def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
     assert agent(world, monkeypatch, "show", "--name", "personne").exit_code == 1
 
 
-def test_roles_prints_each_declared_role_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
-    assert agent(world, monkeypatch, "roles").output.strip() == "no role declared"
-    assignments = Assignments(world.ledger, world.sessions, roles=world.folder.parent / "roles", core=(Role("lead", model="opus"),))
-    (world.folder.parent / "roles").mkdir(exist_ok=True)
-    (world.folder.parent / "roles" / "scribe.toml").write_text('modele = "x"\n')
-    (world.folder.parent / "roles" / "lead.toml").write_text('[persona]\nname = "Ravel"\n')
+def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
+    assert agent(world, monkeypatch, "list", noun="agent").output.strip() == "no agent declared"
+    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", model="opus"),))
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "scribe.toml").write_text('modele = "x"\n')
+    (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nname = "Ravel"\n')
     world.debussy = replace(world.debussy, assignments=assignments)
-    lines = agent(world, monkeypatch, "roles").output.splitlines()
+    lines = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
     assert lines[0].split() == ["lead", "core+instance", "model", "opus", "effort", "-", "0", "assignment(s)", "$0.00", "as", "Ravel"]
     assert lines[1].split()[:2] == ["scribe", "-"] and lines[2].startswith("  ! ") and "clé inconnue" in lines[2]
-    assert json.loads(agent(world, monkeypatch, "roles", "--json").output)["roles"][0]["id"] == "lead"
+    assert json.loads(agent(world, monkeypatch, "list", "--json", noun="agent").output)["agents"][0]["id"] == "lead"
+
+
+def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_its_versions(world, monkeypatch):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "lead.toml").write_text(
+        'instructions = "Tu mènes.\\nLa suite."\nmodel = "opus"\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n'
+        '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\npersonality = "Précis."\n'
+    )
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    out = agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()
+    assert out[:4] == [
+        "lead  as Ravel  declared by instance",
+        "model opus  effort -  face imagery/ravel.png",
+        "skills tdd  tools all  never WebFetch",
+        "1 assignment(s)  $0.00",
+    ]
+    assert out[4] == "function -: it holds no post, it takes only delegations"
+    assert out[5:7] == ["Précis.", "Tu mènes."] and out[7] == "La suite."
+    assert out[-2].split() == ["assignment:1", "lead-7", "v1", "for", "ticket:7", "lead-7", "starting", "$0.00"]
+    assert out[-1].split()[:6] == ["version", "1", "declared", "1", "assignment(s)", "$0.00"]
+    assert json.loads(agent(world, monkeypatch, "show", "--name", "lead", "--json", noun="agent").output)["versions"][0]["number"] == 1
+
+
+def test_agent_show_says_its_function_and_the_posts_it_holds(world, monkeypatch):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "satie.toml").write_text('function = "orchestrator"\n')
+    (agents / "poulenc.toml").write_text('function = "orchestrator"\n')
+    world.define(
+        "dev",
+        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
+        '[[states]]\nid = "todo"\n',
+    )
+    out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
+    assert out[4:6] == ["function orchestrator", "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"]
+
+
+def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monkeypatch):
+    world.assignments.tell(AssignmentTell(name="scout-7", text="x", birth=Birth(role="scout", owner="ticket:7")))
+    out = agent(world, monkeypatch, "show", "--name", "scout", noun="agent").output.splitlines()
+    assert out[0] == "scout  declared by nobody: neither the core nor the instance (its file is gone, or it is declared elsewhere)"
+    assert agent(world, monkeypatch, "show", noun="agent").exit_code == 2
+    assert agent(world, monkeypatch, "show", "--name", "Pas un id", noun="agent").exit_code == 2
+    assert agent(world, monkeypatch, "show", "--name", "personne", noun="agent").exit_code == 1

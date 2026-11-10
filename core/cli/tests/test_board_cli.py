@@ -216,13 +216,13 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
         "auto",
         '[board]\nname = "Auto"\n[[types]]\nid = "work"\norchestrator = "card-orchestrator"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
         'by = "director"\noptions = [{ id = "ok", green = true }, { id = "fix", note = true }]\n[[states]]\nid = "review"\n'
-        '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n[roles.card-orchestrator]\nmodel = "sonnet"\n',
+        '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n[agents.card-orchestrator]\nmodel = "sonnet"\n',
     )
     shown = cli("board", "show", "--id", "auto").output
     assert "done             done  if une décision verte « Validation »" in shown
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo (the Director only): ok (green), fix (note)" in shown
-    assert "  orchestrator: each card is given one, role card-orchestrator" in shown
+    assert "  orchestrator: each card is given one, its agent drawn among card-orchestrator (100 %)" in shown
 
 
 def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, cli):
@@ -241,7 +241,7 @@ def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, c
 
 def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(world, cli):
     world.define(
-        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'
     )
     assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit; at work: none; none in line"
     assert "card(s) at work at once" not in cli("board", "show", "--id", "b").output
@@ -273,7 +273,7 @@ def test_type_asks_the_boards_master_for_a_card_type_and_show_says_when_there_is
 
 def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(world, cli):
     world.define(
-        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'
     )
     assert (
         cli("board", "capacity", "--id", "b", "--state", "doing").output.strip() == "capacity b doing: no limit; placed: none; none in line"
@@ -297,7 +297,7 @@ def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(wo
 
 def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
     world.define(
-        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+        "b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'
     )
     r = cli("board", "capacity", "--id", "b", "--state", "doing", "--pause")
     assert r.exit_code == 0 and r.output.strip() == "capacity b doing: no limit, paused; placed: none; none in line"
@@ -316,7 +316,7 @@ def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
 
 ROUTINES = (
     LIVRAISON
-    + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+    + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'
     + '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "2h"\ntitle = "Hygiène"\n[routines.when]\nquota = "warn"\nplaces = 2\n'
     + '[[routines]]\nid = "vite"\nevery = "45m"\ntitle = "Vite"\n'
 )

@@ -257,6 +257,13 @@ session, a master's is relieved. What it cost is what its sessions cost; it is a
 it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*.
 _Avoid_: Agent (the identity it plays), session (one of its sessions), job, mission
 
+**Version** (of an agent):
+What an agent was when an assignment was born: its instructions and its permissions (its skills, the tools it has, the tools it never
+has), a board's completion of them included. The assignments born of the same version are counted and costed together; a version is
+numbered in the order of its first appearance, and an agent changed back is that version again. Its persona, its model, its effort and
+the way its file is written make none (ADR 0042). French: *version d'un agent*.
+_Avoid_: Version alone (a card's artifacts have theirs), revision, release
+
 **Delegation**:
 An assignment whose owner is another assignment: a subject the Director opens under the Instance Master, a review an orchestrator asks
 for. French: *délégation*.

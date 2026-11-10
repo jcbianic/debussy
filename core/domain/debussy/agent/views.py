@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from debussy.agent import model as d
-from debussy.agent.roles import Role
+from debussy.agent.identity import Agent
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
 from debussy.kernel.views import View
@@ -18,15 +18,15 @@ from debussy.session import Attachment, SessionView
 class Birth(BaseModel):
     """What an agent is born with: its role, its owner, where its sessions work, and its brief, what its first session is told before
     the first message (what it works on). Its role is the core's declaration (`default`, from the brick that bears it), completed by
-    the instance's (`roles/<id>.toml`), then by `over` (the brick above's own files), field by field (ADR 0032)."""
+    the instance's (`agents/<id>.toml`), then by `over` (the brick above's own files), field by field (ADR 0032)."""
 
     role: str
     owner: str = "director"  # director | assignment:<id> | <kind>:<ref> of a brick above
     title: str = ""
     cwd: str = ""
     brief: str = ""
-    default: Role | None = None  # the core's declaration of the role; None: the core declares none
-    over: Role | None = None  # what the brick above declares over the instance's; None: nothing
+    default: Agent | None = None  # the core's declaration of the role; None: the core declares none
+    over: Agent | None = None  # what the brick above declares over the instance's; None: nothing
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -130,14 +130,14 @@ class AssignmentListing(View):
     total: int
 
 
-class RoleView(View):
+class AgentView(View):
     """A role as the instance reads it: the core's declaration completed by the instance's, field by field (ADR 0032), and what the
     registry says of it. A field nobody writes is empty."""
 
     id: str
     declared_by: list[str]  # `core` and/or `instance`, in the order that completes it
     name: str = ""  # its persona's
-    face: str = ""  # a relative path in the instance's repository: the image is not served yet
+    face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
     personality: str = ""
     instructions: str = ""
     model: str = ""
@@ -145,14 +145,15 @@ class RoleView(View):
     skills: list[str] = []
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
+    function: str = ""  # the post it may hold (ADR 0042, D4); empty: none, it takes only delegations
     error: str = ""  # why the instance's file does not read: the role is then shown as the core declares it
     assignments: int = 0  # the assignments that have this role, archived ones too
     cost_usd: float = 0.0  # what all their sessions cost
 
     @classmethod
-    def of(cls, id: str, core: Role | None, instance: Role | None, error: str, assignments: int, cost_usd: float) -> RoleView:
+    def of(cls, id: str, core: Agent | None, instance: Agent | None, error: str, assignments: int, cost_usd: float) -> AgentView:
         """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's."""
-        r = (core or Role(id)).over(instance)
+        r = (core or Agent(id)).over(instance)
         return cls(
             id=id,
             declared_by=[w for w, x in (("core", core), ("instance", instance)) if x is not None],
@@ -165,11 +166,65 @@ class RoleView(View):
             skills=list(r.skills or ()),
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
+            function=r.function or "",
             error=error,
             assignments=assignments,
             cost_usd=cost_usd,
         )
 
 
-class RoleListing(View):
-    roles: list[RoleView]
+class AgentListing(View):
+    agents: list[AgentView]
+
+
+class AgentAssignment(AssignmentView):
+    """An assignment as its agent's page shows it: with the version of the agent it was born of."""
+
+    version: int  # its `AgentVersion.number`
+
+
+class AgentVersion(View):
+    """A version of an agent (ADR 0042, D2): its instructions and its permissions when an assignment was born (`model.fingerprint`), with
+    how many assignments were born of it and what they cost, always shown together (D9)."""
+
+    number: int  # 1: the first it was born of
+    fingerprint: str
+    since: str  # when the first assignment of it was born
+    declared: bool  # the agent as the core and the instance declare it now: an assignment born now, that no brick above completes, is of it
+    assignments: int
+    cost_usd: float
+
+    @classmethod
+    def of(cls, v: d.Version, declared: str) -> AgentVersion:
+        """`declared`: the fingerprint of the agent as declared now, empty when nobody declares it or its file does not read."""
+        return cls(
+            number=v.number,
+            fingerprint=v.fingerprint,
+            since=v.since,
+            declared=v.fingerprint == declared,
+            assignments=len(v.assignments),
+            cost_usd=v.cost_usd,
+        )
+
+
+class AgentPost(View):
+    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: where (`scope`, an opaque `<kind>:<ref>`, and
+    `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's assignments (%)."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    weight: int
+    share: int
+
+
+class AgentDetail(View):
+    """One agent: its identity as the core and the instance declare it, its assignments (archived ones too) and its versions, newest
+    first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
+    assignments."""
+
+    agent: AgentView
+    posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
+    assignments: list[AgentAssignment] = []
+    versions: list[AgentVersion] = []

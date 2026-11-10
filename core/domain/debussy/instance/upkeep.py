@@ -37,7 +37,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from debussy.agent import Assignments, AssignmentTell, Birth, Role
+from debussy.agent import Agent, Assignments, AssignmentTell, Birth
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck
@@ -78,7 +78,7 @@ def title(i: Instance, text: str, topic: str = "") -> str:
     return clipped_title(line or topic or f"L'instance {i.name}")
 
 
-# The core's roles of the instance's master and of its subjects (ADR 0032): what they are; the instance completes them in its `roles/`.
+# The core's agents of the instance's master and of its subjects (ADR 0032, 0042): what they are; the instance completes them in its `agents/`.
 MASTERING = "Tu es le master de l'instance : tu veilles sur elle tout entière avec le Directeur, et chacun de ses sujets est un de tes sous-assignments."
 SUBJECT = """Tu es une session de l'instance de Debussy (rôle `instance`). Le Directeur t'a ouverte depuis la page Instance de la console, pour un sujet : celui de son message.
 
@@ -86,9 +86,11 @@ Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeu
 
 Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
 
-CORE_ROLES = (
-    Role(MASTER, instructions=MASTERING),
-    Role(ROLE, instructions=SUBJECT),
+INSTANCE_MASTER = "instance-master"  # the post the instance gives, its master's function (ADR 0042): the core's agent holds it
+FUNCTIONS = (INSTANCE_MASTER,)  # the posts the instance gives, an agent's function among them
+CORE_AGENTS = (
+    Agent(MASTER, instructions=MASTERING, function=INSTANCE_MASTER),
+    Agent(ROLE, instructions=SUBJECT),
 )  # what the Agent brick lists, handed down by `build.py`
 
 VERIFY_TOPIC = "Vérification après la mise à jour"
@@ -157,7 +159,7 @@ class Upkeep:
             owner=f"instance:{i.id}",
             title=clipped_title(f"Master de l'instance {i.name}"),
             cwd=str(i.folder),
-            default=CORE_ROLES[0],
+            default=CORE_AGENTS[0],
         )
         owner = self._agents.birth(MASTER, master, caller).key
         told = "\n\n---\n\n".join(part for part in (brief(i, self._runtime), subject) if part)
@@ -167,7 +169,7 @@ class Upkeep:
             title=title(i, text, topic),
             cwd=str(i.folder),
             brief=told,
-            default=CORE_ROLES[1],
+            default=CORE_AGENTS[1],
         )
         return self._agents.tell(AssignmentTell(text=text, birth=born), caller)
 

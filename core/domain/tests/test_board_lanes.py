@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.board import Facts, Rules
+from debussy.board import Facts, Rules, grammar, prompts
 from debussy.board import model as m
 from debussy.kernel.errors import DomainError, Kind
 
@@ -90,7 +90,8 @@ answers = "question"
 id = "feature"
 states = ["scope", "building", "ready", "landed"]
 
-[roles.chef-release]
+[agents.chef-release]
+function = "lane-master"
 instructions = "Tu fais avancer une release."
 """
 
@@ -100,7 +101,7 @@ CARDS_ONLY = BOARD.split("[[lanes.states]]", 1)[0]  # the board without its lane
 
 def refusal(text: str, **kw) -> str:
     with pytest.raises(DomainError) as e:
-        m.parse(text, **kw)
+        grammar.parse(text, **kw)
     assert e.value.kind is Kind.INVALID and e.value.code == "DEFINITION"
     return e.value.why
 
@@ -116,11 +117,12 @@ def rules(world) -> Rules:
 
 
 def test_a_board_declares_the_cycle_of_its_lanes(world):
-    x = m.parse(BOARD)
+    x = grammar.parse(BOARD)
     assert [s.id for s in x.lanes.states] == ["scope", "building", "ready", "landed"] and x.lanes.start == "scope"
     assert x.lanes.outcome("landed") == "success"
     release, feature = x.lanes.types
-    assert (release.branch, release.wake, release.orchestrator) == ("release", ("integrated", "closed"), "chef-release")
+    assert (release.branch, release.wake) == ("release", ("integrated", "closed")) and release.orchestrator is not None
+    assert (release.orchestrator.function, release.orchestrator.agents) == ("lane-master", (("chef-release", 1),))  # its Lane Master
     assert [a.id for a in release.artifacts] == ["scope"] and [k.answers for k in release.journal] == ["", "question"]
     assert (feature.branch, feature.wake, feature.orchestrator) == (
         "lane",
@@ -195,21 +197,23 @@ def test_cards_and_lanes_conditions_belong_to_a_lane_and_are_refused_on_a_card_s
     assert "states[1].when" in why and "[[lanes.states]]" in why
 
 
-def test_the_lanes_follow_the_cards_in_the_roles_they_name():
-    assert "lanes.types[0].orchestrator" in refusal(BOARD.replace("[roles.chef-release]", "[roles.autre]"), roles=[])
-    m.parse(BOARD.replace("[roles.chef-release]", "[roles.autre]"), roles=["chef-release"])  # the instance declares it
+def test_the_lanes_follow_the_cards_in_the_agents_they_put_at_their_posts():
+    assert "lanes.types[0].orchestrator" in refusal(BOARD.replace("[agents.chef-release]", "[agents.autre]"), agents={})
+    other = BOARD.replace("[agents.chef-release]", "[agents.autre]")
+    grammar.parse(other, agents={"chef-release": "lane-master"})  # the instance declares it, a Lane Master
+    assert "n'est pas de la fonction lane-master" in refusal(other, agents={"chef-release": "orchestrator"})
 
 
 def test_the_example_release_board_reads_whole(world):
     text = (Path(__file__).resolve().parents[3] / "docs" / "examples" / "release.toml").read_text()
-    x = m.parse(text)
+    x = grammar.parse(text)
     assert [t.id for t in x.lanes.types] == ["release", "feature"] and x.lanes.start == "scope"
     assert x.lanes.types[0].branch == "release" and x.lanes.types[1].branch == "lane"
     world.define("release", text)
 
 
 def test_the_session_that_writes_a_board_is_shown_the_lanes():
-    prompt = m.author_prompt("livraison", "Livraison", "", "inst")
+    prompt = prompts.author_prompt("livraison", "Livraison", "", "inst")
     assert "[[lanes.states]]" in prompt and "{ cards =" in prompt
 
 
@@ -311,7 +315,9 @@ def test_the_orchestrator_of_a_lane_is_its_types_role_briefed_with_the_lane_cycl
 
 
 def test_a_lane_orchestrator_without_a_declared_role_is_the_cores(world):
-    text = BOARD.replace('orchestrator = "chef-release"', 'orchestrator = "lane-orchestrator"').replace("[roles.chef-release]", "[roles.x]")
+    text = BOARD.replace('orchestrator = "chef-release"', 'orchestrator = "lane-orchestrator"').replace(
+        "[agents.chef-release]", "[agents.x]"
+    )
     world.define("livraison", text)
     o = world.boards.rules("livraison").lanes.orchestration("release")
     assert o is not None and o.role == "lane-orchestrator" and o.default is not None and o.over is None

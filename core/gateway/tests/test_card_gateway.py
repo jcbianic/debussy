@@ -28,7 +28,7 @@ id = "review"
 [[states]]
 id = "delivered"
 when = { decision = "validation" }
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]
 id = "question"

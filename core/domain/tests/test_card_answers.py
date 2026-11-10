@@ -48,7 +48,7 @@ answers = "question"
 id = "phase"
 label = "Phase"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[states]]

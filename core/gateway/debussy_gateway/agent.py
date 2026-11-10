@@ -3,8 +3,12 @@
 GET  /assignments?owner=&role=&archived=&all=&limit=&offset=    the assignments not archived (by default), newest first, a page of them and
                                                             how many match
 GET  /assignments/{key}                                          an assignment (its name or `assignment:<id>`): its current session, all its sessions
-GET  /roles                                                 every role declared (the core's, the instance's), each with its assignments
-                                                            and what they cost: a read of files, which the console reads once
+GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its
+                                                            assignments and what they cost: a read of files, which the console reads once
+GET  /agents/{id}                                           one agent: its identity, its assignments each with its version, its versions:
+                                                            a read of its file, which the console reads once
+GET  /agents/{id}/face                                      the image its persona names, in the instance's repository; 404 when it names
+                                                            none or there is none, 422 when it names no image or a file outside
 
 An assignment is spoken to through the brick of its owner, which makes it born when it has to."""
 
@@ -13,9 +17,11 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from fastapi import APIRouter, Query
+from fastapi.responses import FileResponse
 
-from debussy.agent import AssignmentDetail, AssignmentListing, RoleListing
+from debussy.agent import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing
 from debussy.build import Debussy
+from debussy_gateway.instance import SHOWN
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -36,8 +42,16 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def get_assignment(key: str) -> AssignmentDetail:
         return bricks().assignments.get(key)
 
-    @r.get("/roles", response_model=RoleListing)
-    def list_roles() -> RoleListing:
-        return bricks().assignments.roles()
+    @r.get("/agents", response_model=AgentListing)
+    def list_declared_agents() -> AgentListing:
+        return bricks().assignments.agents()
+
+    @r.get("/agents/{id}", response_model=AgentDetail)
+    def get_agent(id: str) -> AgentDetail:
+        return bricks().assignments.agent(id)
+
+    @r.get("/agents/{id}/face", response_class=FileResponse, responses={200: {"content": {"image/*": {}}}})
+    def agent_face(id: str) -> FileResponse:
+        return FileResponse(bricks().assignments.face(id), headers=SHOWN)
 
     return r

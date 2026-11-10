@@ -13,7 +13,7 @@ await ready;
 <template>
   <AppPage>
     <template #title>Observabilité</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>Les rôles tenus pour un propriétaire, joués par des sessions.</span></BaseMeta></template>
+    <template #meta><BaseMeta class="meta--fixed"><span>Les agents donnés à un propriétaire, joués par des sessions.</span></BaseMeta></template>
 
     <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>

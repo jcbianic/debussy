@@ -4,8 +4,10 @@
         the assignments not archived, newest first (-a: the archived ones too): a role held for an owner, played by sessions
     debussy assignment show --name N [--json]
         an assignment: its role, its owner, who asked for it, its current session and all its sessions, what they cost
-    debussy assignment roles [--json]
-        every role declared, by the core and by the instance's `roles/`: what each is, who declares it, its assignments and their cost
+    debussy agent list [--json]
+        every agent declared, by the core and by the instance's `agents/`, or played: who declares it, its assignments and their cost
+    debussy agent show --name ID [--json]
+        an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions
 
 An assignment is its name or its key (`--name assignment:3`). It is spoken to through the brick of its owner, which makes it born when it has
 to."""
@@ -16,19 +18,23 @@ from typing import Annotated
 
 import typer
 
-from debussy.agent import AssignmentDetail, AssignmentListing, AssignmentView, RoleListing
+from debussy.agent import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, AssignmentView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, guarded, output
 
+agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 app = typer.Typer(help="Assignments: a role held for an owner, played by sessions. List them, read one.", no_args_is_help=True)
 
 Name = Annotated[str, typer.Option("--name", "--id", help="An assignment: its name, or its key (assignment:3).")]
+AgentId = Annotated[str, typer.Option("--name", "--id", help="An agent: its id, the name of its file in `agents/` (lead).")]
+NOBODY = "declared by nobody: neither the core nor the instance (its file is gone, or it is declared elsewhere)"
 
 
-def line(a: AssignmentView) -> str:
+def line(a: AssignmentView, what: str = "") -> str:
+    """An assignment on a line; `what`: the column after its name, its role unless said (an agent's page says its version there)."""
     session = f"{a.current.name} {a.current.status}" if a.current else "no session"
-    return f"{a.key:<9} {a.name:<20} {a.role:<18} for {a.owner_name:<16} {session}  ${a.cost_usd:.2f}" + (
+    return f"{a.key:<9} {a.name:<20} {what or a.role:<18} for {a.owner_name:<16} {session}  ${a.cost_usd:.2f}" + (
         "  archived" if a.archived else ""
     )
 
@@ -75,21 +81,55 @@ def show(name: Name = "", as_json: Json = False) -> None:
     output(wiring.debussy().assignments.get(name), as_json, text)
 
 
-@app.command()
+@agents.command("list")
 @guarded
-def roles(as_json: Json = False) -> None:
-    """Every role declared, by the core and by the instance's `roles/`: who declares it, its model and effort, its persona, how many
-    assignments have it and what they cost. A role file that does not read is listed with why."""
+def list_agents(as_json: Json = False) -> None:
+    """Every agent declared, by the core and by the instance's `agents/`: who declares it, its model and effort, how many assignments
+    have it and what they cost. A file that does not read, or one in the former `roles/`, is listed with why."""
 
-    def text(listing: RoleListing) -> str:
+    def text(listing: AgentListing) -> str:
         lines = []
-        for r in listing.roles:
+        for r in listing.agents:
             lines.append(
                 f"{r.id:<20} {'+'.join(r.declared_by) or '-':<14} model {r.model or '-':<8} effort {r.effort or '-':<7}"
                 f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}" + (f"  as {r.name}" if r.name else "")
             )
             if r.error:
                 lines.append(f"  ! {r.error}")
-        return "\n".join(lines) if lines else "no role declared"
+        return "\n".join(lines) if lines else "no agent declared"
 
-    output(wiring.debussy().assignments.roles(), as_json, text)
+    output(wiring.debussy().assignments.agents(), as_json, text)
+
+
+@agents.command("show")
+@guarded
+def show_agent(name: AgentId = "", as_json: Json = False) -> None:
+    """An agent: who it presents itself as, its model and effort, its permissions, its function and the posts it holds (where, its weight
+    and its share of their assignments), its personality and instructions, then its assignments
+    (archived ones too), each with the version of the agent it was born of, and its versions, each with its assignments and their cost.
+    An agent nobody declares is read by its assignments, and said so."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+
+    def text(d: AgentDetail) -> str:
+        a = d.agent
+        declared = f"declared by {'+'.join(a.declared_by)}" if a.declared_by else NOBODY
+        lines = [
+            f"{a.id}" + (f"  as {a.name}" if a.name else "") + f"  {declared}",
+            f"model {a.model or '-'}  effort {a.effort or '-'}  face {a.face or '-'}",
+            f"skills {', '.join(a.skills) or '-'}  tools {', '.join(a.allowed_tools) or 'all'}  never {', '.join(a.disallowed_tools) or '-'}",
+            f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
+            f"function {a.function or '-: it holds no post, it takes only delegations'}",
+            *([f"  ! {a.error}"] if a.error else []),
+            *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
+            *[x for x in (a.personality.strip(), a.instructions) if x],
+        ]
+        lines += [line(x, f"v{x.version}") for x in d.assignments]
+        lines += [
+            f"version {v.number}" + ("  declared" if v.declared else "") + f"  {v.assignments} assignment(s)  ${v.cost_usd:.2f}"
+            f"  since {v.since}  {v.fingerprint}"
+            for v in d.versions
+        ]
+        return "\n".join(lines)
+
+    output(wiring.debussy().assignments.agent(name.strip()), as_json, text)

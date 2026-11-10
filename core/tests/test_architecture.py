@@ -245,8 +245,9 @@ def test_the_command_guard_bites():
 NAMED_ABOVE = {
     # The card type's part of a board's prompts and the refusals of a journal line are Card's words, still written by Board: they move
     # into Card with the Board/Card rework (handed down by the composition root, as `card.commands_on_board` is).
-    ("domain/debussy/board/model.py", "--to"),
-    ("domain/debussy/board/model.py", "--url"),
+    ("domain/debussy/board/definition.py", "--to"),
+    ("domain/debussy/board/prompts.py", "--to"),
+    ("domain/debussy/board/prompts.py", "--url"),
 }
 
 
@@ -283,8 +284,8 @@ def test_the_option_guard_bites():
 
 
 def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
+    import debussy.agent.identity as agent_roles
     import debussy.agent.model as agent_model
-    import debussy.agent.roles as agent_roles
     import debussy.session.model as session_model
     from debussy.board import CORE_KINDS
     from debussy.card import ENTRY_KINDS

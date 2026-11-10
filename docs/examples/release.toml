@@ -105,7 +105,8 @@ label = "Réponse du Directeur"
 by = "director"
 answers = "question"
 
-[roles.orchestrateur-idea]
+[agents.orchestrateur-idea]
+function = "orchestrator"
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
@@ -155,7 +156,8 @@ label = "Réponse du Directeur"
 by = "director"
 answers = "question"
 
-[roles.orchestrateur-lot]
+[agents.orchestrateur-lot]
+function = "orchestrator"
 instructions = """
 Tu es l'orchestrateur de cette carte, née du scope d'une lane que le Directeur a validé : elle n'a pas de cadrage à part.
 
@@ -268,7 +270,8 @@ id = "merge"
 label = "Fusion dans la branche"
 by = "session"
 
-[roles.orchestrateur-release]
+[agents.orchestrateur-release]
+function = "lane-master"
 instructions = """
 Tu fais avancer cette release jusqu'au tronc, sans jamais décider à la place du Directeur.
 
@@ -288,7 +291,8 @@ Tu fais avancer cette release jusqu'au tronc, sans jamais décider à la place d
    Directeur que la lane peut être archivée.
 """
 
-[roles.orchestrateur-feature]
+[agents.orchestrateur-feature]
+function = "lane-master"
 instructions = """
 Tu fais avancer cette feature jusqu'à la branche de sa destination, une release, sans jamais décider à la place du Directeur.
 

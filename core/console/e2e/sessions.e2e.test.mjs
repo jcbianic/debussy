@@ -1327,7 +1327,7 @@ when = { decision = "validation" }
 id = "answer"
 label = "Réponse"
 by = "director"
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 `;
 // A PNG of one pixel: an artifact the card's page draws.
@@ -1496,7 +1496,7 @@ form = "captures"
 [[states]]
 id = "review"
 label = "En revue"
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 `;
 /** A plain PNG of the size and colour given (a stripe across it, so that a zoom is seen). */
@@ -1756,14 +1756,25 @@ test("an icon sent from the page and a definition changed are announced, and the
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
-test("the Organisation page, reached from the sidebar, lists the roles the core declares", async () => {
+test("the Organisation page, reached from the sidebar, lists the agents the core declares", async () => {
   await page.goto(`${BASE}/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
-  await page.locator("[data-test=role-row]").first().waitFor();
-  const ids = await page.locator("[data-test=role-row] .agent-name").allInnerTexts();
+  await page.locator("[data-test=agent-row]").first().waitFor();
+  const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
   assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master", "lane-orchestrator"]);
   assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
+  // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
+  await page.click("[data-test=agent-row] a:has-text('board-master')");
+  await page.waitForURL(/\/organisation\/board-master$/);
+  await page.locator("[data-test=agent-tab]").waitFor();
+  assert.match(await page.locator("[data-test=agent-permissions]").innerText(), /le core/);
+  await page.keyboard.press("i");
+  await page.waitForURL(/view=instructions/);
+  await page.locator("[data-test=agent-instructions]").waitFor();
+  await page.keyboard.press("v");
+  await page.waitForURL(/view=versions/);
+  assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
@@ -1819,7 +1830,7 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
 
 test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
   writeFileSync(join(instance, "boards", "capacite.toml"),
-    '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/capacite")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   await page.goto(`${BASE}/boards/capacite`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
@@ -1843,7 +1854,7 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
 
 test("a state's capacity is set from the chip in its column's head: the second card moved to a full state waits there in line, and is told its turn when the first leaves", async () => {
   writeFileSync(join(instance, "boards", "atterrissage.toml"),
-    '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/atterrissage")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "atterrissage" }) }).then((r) => r.json());
   const move = (id, to) => gateway(`/cards/${id}/state`, { method: "POST", headers: json, body: JSON.stringify({ to }) });
@@ -1873,7 +1884,7 @@ test("a state's capacity is set from the chip in its column's head: the second c
 
 test("a state is paused from its popover: a card that arrives waits in line, and is told its turn when the pause is lifted", async () => {
   writeFileSync(join(instance, "boards", "pause.toml"),
-    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
+    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "pause" }) }).then((r) => r.json());
   const move = (id, to) => gateway(`/cards/${id}/state`, { method: "POST", headers: json, body: JSON.stringify({ to }) });

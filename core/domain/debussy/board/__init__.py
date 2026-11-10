@@ -2,7 +2,7 @@
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
 kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
-`model`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
+`grammar`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for its **clone**, a git clone of its repository on
 this machine (Debussy's, in the instance's runtime, when none is), its **issue groups**, the issues of its repository on GitHub,
 by their filters, that a card may be armed from (both this machine's, never in the file), and its **journal**, what happened to it,
@@ -57,6 +57,8 @@ another brick, an extension):
     Issue, IssueGroup, Pull             what the seams that read GitHub take and give (`Boards(github=…, pulls=…)`, fakes in the tests)
     boards.is_pull(url)                 whether a link is a pull request of GitHub
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
+    FUNCTIONS                           the posts a board gives (board-master, stage-master, orchestrator, lane-master), the words of
+                                         an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
     SCHEMA_V1…SCHEMA_V8                 its tables, entries of the one ledger's migrations (`debussy.schema`)
@@ -82,6 +84,7 @@ from debussy.board.model import (
     COLORS,
     CORE_KINDS,
     DIRECTOR_ONLY,
+    FUNCTIONS,
     ICONS,
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
@@ -97,7 +100,7 @@ from debussy.board.model import (
     checked_state,
     fold,
 )
-from debussy.board.rules import Rules, core_roles
+from debussy.board.rules import Rules, core_agents
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
 from debussy.board.views import (
@@ -169,6 +172,7 @@ __all__ = [
     "COLORS",
     "CORE_KINDS",
     "DIRECTOR_ONLY",
+    "FUNCTIONS",
     "ICONS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
@@ -223,7 +227,7 @@ __all__ = [
     "Works",
     "checked_id",
     "checked_state",
-    "core_roles",
+    "core_agents",
     "fold",
     "wire",
 ]

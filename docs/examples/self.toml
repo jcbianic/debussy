@@ -35,6 +35,8 @@ label = "Livrée"
 from = ["landing"]
 end = "success"
 fold = true
+master = "archivist"      # l'archiviste (ci-dessous) est prévenu d'une carte livrée depuis sept jours : post-mortem, puis archivage
+master_after = "7d"
 
 [[states]]
 id = "closed"
@@ -42,6 +44,8 @@ label = "Fermée"
 from = ["framing", "build", "validation", "landing"]
 end = "success"
 fold = true
+master = "archivist"
+master_after = "7d"
 
 # Une carte qui attend le Directeur depuis plus d'une heure est en retard (ADR 0023).
 [activity]
@@ -82,6 +86,11 @@ label = "La démo (GIF, captures)"
 group = "Revue"
 
 [[types.artifacts]]
+id = "postmortem"
+label = "Le post-mortem"
+group = "Livraison"
+
+[[types.artifacts]]
 id = "pr"
 label = "La PR"
 group = "Livraison"
@@ -120,7 +129,7 @@ label = "Réponse du Directeur"
 by = "director"
 answers = "question"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
@@ -149,8 +158,18 @@ la question à son journal : `debussy card write --id <carte> --kind question "�
 Directeur » : un `progress` qui dit « j'attends » ne le prévient pas. Sa réponse (genre `answer`) te réveille.
 """
 
-[roles.board-master]
+[agents.board-master]
 instructions = """
 Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board self`) : celles qui attendent une décision du
 Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.
+"""
+
+[agents.archivist]
+function = "stage-master"
+instructions = """
+Tu es l'archiviste de ce board. On te dit une carte restée sept jours à un état de fin. Pour chacune : relis-la
+(`debussy card show --id N`), écris son post-mortem en une page au plus (ce qui était demandé, ce qui a été fait, ce qui a surpris,
+ce qu'il faut retenir), dépose-le (`debussy card artifact --id N --type postmortem --file <chemin>`), puis archive la carte
+(`debussy card archive --id N --reason "post-mortem fait"`). Dépose le post-mortem avant d'archiver : une carte archivée n'en reçoit plus.
+N'archive qu'une carte d'un état de fin ; si tu doutes, écris une question au Directeur.
 """

@@ -19,7 +19,7 @@ name = "Hygiène"
 id = "work"
 orchestrator = "card-orchestrator"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[states]]

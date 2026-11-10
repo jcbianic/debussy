@@ -71,7 +71,7 @@ id = "answer"
 label = "Réponse"
 by = "director"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
 
@@ -113,14 +113,38 @@ def decide(w, c, decision, option, note="", caller=DIRECTOR):
 
 
 def test_a_cards_orchestrator_is_of_the_role_its_type_names_and_keeps_it_when_the_board_names_another(world):
-    (world.folder.parent / "roles").mkdir()
-    (world.folder.parent / "roles" / "dev-lead.toml").write_text('model = "opus"\ninstructions = "Tu mènes le dev."\n')
+    (world.folder.parent / "agents").mkdir()
+    (world.folder.parent / "agents" / "dev-lead.toml").write_text(
+        'model = "opus"\nfunction = "orchestrator"\ninstructions = "Tu mènes le dev."\n'
+    )
     world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', 'orchestrator = "dev-lead"'))
     c = new(world, board="dev")
     o = world.cards.get(c).orchestrator
     assert o is not None and (o.role, o.model) == ("dev-lead", "opus")
     world.define("dev", AUTO)  # the board names another role: the card's orchestrator keeps its own
     assert world.cards.tell(c, "Où en es-tu ?").session == o.id and world.cards.get(c).orchestrator.role == "dev-lead"
+
+
+def test_each_card_draws_its_orchestrator_among_the_agents_of_its_types_post_by_their_weights(world):
+    (world.folder.parent / "agents").mkdir()
+    for id in ("satie", "poulenc"):
+        (world.folder.parent / "agents" / f"{id}.toml").write_text('function = "orchestrator"\n')
+    world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', "orchestrator = { satie = 3, poulenc = 1 }"))
+    asked = []
+
+    def chance(ids, weights):
+        asked.append((list(ids), list(weights)))
+        return "poulenc"
+
+    world.chance = chance
+    first = new(world, board="dev")
+    world.chance = lambda ids, weights: "satie"
+    second = new(world, board="dev")
+    assert [world.cards.get(c).orchestrator.role for c in (first, second)] == ["poulenc", "satie"]
+    assert asked[0] == (["satie", "poulenc"], [3, 1])
+    world.chance = lambda ids, weights: "satie"
+    world.cards.tell(first, "Où en es-tu ?")  # born: it keeps its agent, whatever is drawn now
+    assert world.cards.get(first).orchestrator.role == "poulenc"
 
 
 def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(auto):

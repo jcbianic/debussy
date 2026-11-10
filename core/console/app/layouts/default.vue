@@ -54,6 +54,7 @@ const bound = useKeymap({
   chosen: () => shortcuts.value?.chosen,
 });
 const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
+await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
 </script>
 
 <template>

@@ -1,5 +1,5 @@
-from debussy.session.model import Run
-from debussy.session.trace import DEFAULT_WINDOW, Call, Edit, Init, RunTrace, Usage
+from debussy.session.model import DEFAULT_WINDOW, Run
+from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 from debussy.session.trace import digest as digest_of
 from debussy.session.views import WorkspaceView
 
