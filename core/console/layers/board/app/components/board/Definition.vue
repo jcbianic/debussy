@@ -47,6 +47,7 @@ defineEmits<{ save: []; reset: [] }>();
                               from = { état = ["…"] }   (remplace celui du board, pour ses cartes)
                               orchestrator = "…"   (l'agent donné à chacune de ses cartes ; card-orchestrator : celui du core)
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
+                              optional = true   (facultatif : la carte ne le montre qu'après son premier dépôt ; rien ne peut l'exiger)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
 [agents.chef]                 instructions, skills, allowed_tools, disallowed_tools, model, effort   (chef : l'id d'un agent ;

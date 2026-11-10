@@ -33,6 +33,12 @@ test("a category with no name is the artifacts', a type with nothing deposited i
   assert.deepEqual(emitted.select?.at(-1), ["framing"]);
 });
 
+test("a type the page does not send (an optional one, nothing deposited yet) has no tab", async () => {
+  const { find } = await mount(Tabs, { groups: [GROUPS[0]!], active: "journal", journal: 0 });
+  assert.ok(find("[data-test=card-tab-framing]"));
+  assert.equal(find("[data-test=card-tab-demo]"), null);
+});
+
 test("a type of artifact that is a link has its own icon, a questionnaire its own", async () => {
   const { find } = await mount(Tabs, { groups: [...GROUPS, { label: "Livraison", types: [PR] }], active: "pr", journal: 0 });
   assert.deepEqual(["pr", "questions", "demo"].map((t) => find(`[data-test=card-tab-${t}] [data-icon]`)!.getAttribute("data-icon")), ["i-lucide-link", "i-lucide-list-checks", "i-lucide-file-text"]);

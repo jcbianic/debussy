@@ -145,10 +145,11 @@ class ArtifactTypeView(View):
     label: str
     group: str = ""  # the category the console files it under; empty: none
     form: str = "file"  # file, questionnaire, link or captures
+    optional: bool = False  # a card may never carry it: its page shows it from the first deposit
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
-        return cls(id=a.id, label=a.label, group=a.group, form=a.form)
+        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional)
 
 
 class OptionView(View):

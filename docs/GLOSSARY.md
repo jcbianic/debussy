@@ -333,8 +333,15 @@ A file or a link deposited on a card, of a type its card type declares (`[[types
 its state (`<runtime>/media/cards/<id>/`), a link's address stays in the journal line, which is where it is written. A deposit
 replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
 **category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, or a **link**. A **version** of a type is one deposit (one call, one or several files);
-a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). French: *artefact*.
+a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
+declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
+
+**Optional artifact**:
+An artifact type its board declares with `optional = true`: a card may never carry it (screenshots, for a change with no screen). Its
+page shows it from its first deposit (a category left with no type is omitted), and the board refuses that an entry (`when = { artifact }`) or
+a decision (`on`) asks for it, since it would be hidden and blocking at once. French: *artefact optionnel*.
+_Avoid_: Facultative artifact, hidden artifact
 
 **Link**:
 An artifact whose type's form is `link`: an https address (a pull request, a ticket), deposited with `--url` where a file takes
