@@ -52,7 +52,8 @@ whose grammar is this module's:
     label = "Le changement"
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
     form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
-                                        # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for)
+                                        # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
+                                        # prototype (one self-contained HTML page the console plays in an isolated frame)
                                         # or link (an https address, a PR, a ticket); see the Card brick
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
@@ -192,7 +193,7 @@ LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
-FORMS = ("file", "questionnaire", "link", "captures")  # an artifact type's `form`
+FORMS = ("file", "questionnaire", "link", "captures", "prototype")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
@@ -328,7 +329,7 @@ class ArtifactType:
     id: str
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
-    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, or captures (a proof plan, then screenshots)
+    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, captures (a proof plan, then screenshots), or a prototype (one HTML page, played apart)
 
 
 @dataclass(frozen=True)
@@ -1541,6 +1542,12 @@ QUESTIONNAIRE = (
     " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
 )
 
+PROTOTYPE = (
+    "Un prototype se dépose comme un seul fichier `.html`, en UTF-8, de 200 Ko au plus : une page autonome (son script et son style"
+    " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans réseau, sans ressource externe, sans accès à la"
+    " console. Le Directeur la voit et l'essaie ; elle ne te renvoie rien pour l'instant."
+)
+
 CAPTURES = (
     "Des captures se déposent en un seul dépôt, une version : un fichier TOML, le manifeste, et les images qu'il décrit. Le manifeste est le"
     " plan de preuves que tu écris avec le Directeur : des `[[keys]]` (`id`, `label`, `expect` : ce qu'on doit voir sur la capture, et"
@@ -1667,12 +1674,19 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
     lines = [f"## Le type de {noun} « {t.label} » (`{t.id}`)"]
     if t.artifacts:
         lines += ["", f"Ses artefacts (des fichiers, ou des liens, déposés sur une {noun}) :"]
-        shown = {"questionnaire": " (un questionnaire)", "link": " (un lien : `--url`, pas `--file`)", "captures": " (des captures)"}
+        shown = {
+            "questionnaire": " (un questionnaire)",
+            "link": " (un lien : `--url`, pas `--file`)",
+            "captures": " (des captures)",
+            "prototype": " (un prototype)",
+        }
         lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
         if any(a.form == "captures" for a in t.artifacts):
             lines += [CAPTURES]
+        if any(a.form == "prototype" for a in t.artifacts):
+            lines += [PROTOTYPE]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:

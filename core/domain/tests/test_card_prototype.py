@@ -1,0 +1,81 @@
+"""A prototype, the form of an artifact: one HTML page, checked at its deposit and kept as it is, which the gateway serves apart
+(`Cards.artifact` says its form). Through `Cards`, on an in-memory ledger."""
+
+import pytest
+
+from debussy.card import NewCard
+from debussy.card import model as d
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, Kind
+
+BOARD = """
+[board]
+name = "Auto"
+
+[[types]]
+id = "work"
+
+[[types.artifacts]]
+id = "maquette"
+label = "La maquette"
+form = "prototype"
+
+[[types.artifacts]]
+id = "notes"
+label = "Les notes"
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+"""
+
+PAGE = "<!doctype html><title>Trois variantes</title><script>document.body.textContent = 'é'</script>"
+ORCHESTRATOR = Caller("session", "id-0001")
+
+
+@pytest.fixture
+def card(world):
+    world.define("self", BOARD)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    return world
+
+
+def refused(w, files):
+    with pytest.raises(DomainError) as e:
+        w.cards.deposit_set("1", "maquette", files, ORCHESTRATOR)
+    return e.value.kind, e.value.code
+
+
+def test_an_html_page_is_a_prototype_and_the_card_says_its_form(card, tmp_path):
+    page = tmp_path / "variantes.html"
+    page.write_text(PAGE, encoding="utf-8")
+    deposited = card.cards.deposit("1", "maquette", page, ORCHESTRATOR)
+    assert card.cards.artifact("1", str(deposited.id)).form == "prototype"
+    note = tmp_path / "notes.txt"
+    note.write_text("x")
+    other = card.cards.deposit("1", "notes", note, ORCHESTRATOR)
+    assert card.cards.artifact("1", str(other.id)).form == "file"
+
+
+def test_a_prototype_is_refused_with_why_and_nothing_is_kept(card, tmp_path):
+    def html(name, body):
+        (tmp_path / name).write_bytes(body)
+        return tmp_path / name
+
+    one, two = html("a.html", PAGE.encode()), html("b.html", PAGE.encode())
+    assert refused(card, [one, two]) == (Kind.INVALID, "PROTOTYPE")  # one page, not two
+    assert refused(card, [html("a.png", PAGE.encode())]) == (Kind.INVALID, "PROTOTYPE")
+    assert refused(card, [html("big.html", b"x" * (d.PROTOTYPE_MAX + 1))]) == (Kind.INVALID, "PROTOTYPE")
+    assert refused(card, [html("latin.html", "é".encode("latin-1"))]) == (Kind.INVALID, "PROTOTYPE")
+    assert refused(card, []) == (Kind.INVALID, "FILE")
+    assert card.cards.get("1").artifacts == [] and not card.media.exists()
+    just = html("limit.html", b"x" * d.PROTOTYPE_MAX)
+    assert card.cards.deposit("1", "maquette", just, ORCHESTRATOR).id
+
+
+def test_an_artifact_whose_type_the_board_dropped_is_a_file(card, tmp_path):
+    page = tmp_path / "a.html"
+    page.write_text(PAGE)
+    deposited = card.cards.deposit("1", "maquette", page, ORCHESTRATOR)
+    card.define("self", BOARD.replace('form = "prototype"', ""))
+    assert card.cards.artifact("1", str(deposited.id)).form == "file"

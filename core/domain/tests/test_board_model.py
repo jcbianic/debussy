@@ -883,6 +883,14 @@ def test_captures_are_a_form_whose_grammar_the_session_is_told_and_comment_is_a_
     assert "comment" in m.CORE_KINDS
 
 
+def test_a_prototype_is_a_form_the_session_is_told_and_another_word_is_refused_with_the_forms():
+    d = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "maquette"\nlabel = "Maquette"\nform = "prototype"\n'))
+    text = m.orchestration("b", d, d.cards.types[0])
+    assert "`maquette` Maquette (un prototype)" in text and "fichier `.html`" in text and "200 Ko" in text
+    with pytest.raises(DomainError, match="prototype"):
+        m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "maquette"\nform = "proto"\n'))
+
+
 # ---- the fold of a journal into what a board reads (ADR 0024, D10)
 
 
