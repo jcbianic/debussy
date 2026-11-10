@@ -51,5 +51,5 @@ export function useCardPage(id: Ref<string>) {
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
-  return { ...card, decide, tell, chat: talk.chat, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline };
+  return { ...card, decide, tell, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline };
 }

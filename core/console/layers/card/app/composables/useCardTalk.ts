@@ -16,8 +16,14 @@ export function useCardTalk(id: () => string, open: () => boolean) {
   const runs = computed(() => detail.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
   watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
 
+  // Its family, for the tree view: read again while a session of it runs.
+  const family = usePolledRead(() => `card-talk-tree-${shown.value}`, () => (shown.value ? api.orchestratorTree(shown.value) : Promise.resolve(null)), {
+    watch: [shown], when: (t) => !!t && t.sessions.some((s) => isRunning(s.status)),
+  });
+  watch(runs, (now, before) => { if (before && now !== before) void family.refresh(); });
+
   const chat = computed(() => (shown.value && detail.data.value ? buildChat(detail.data.value, traced.data.value ?? null) : null));
   /** Read again now: after a message told to it. */
   const refresh = () => detail.refresh();
-  return { chat, refresh };
+  return { chat, tree: computed(() => (shown.value ? family.data.value ?? null : null)), refresh };
 }

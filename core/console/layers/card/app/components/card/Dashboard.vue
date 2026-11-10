@@ -7,7 +7,7 @@
 import type { CardAnswer, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardReply, CardTimelineView } from "../../utils/cards";
 
 const props = defineProps<{
-  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; chat?: Chat | null;
+  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; chat?: Chat | null; tree?: Tree | null;
   telling?: boolean; told?: string;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
@@ -17,6 +17,8 @@ const props = defineProps<{
 const who = defineModel<CardJournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: [] }>();
+const talkView = ref<"chat" | "tree">("chat");
+const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
@@ -32,8 +34,8 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
       <span class="card-totals__wait">Attente du Directeur <b>{{ cardDuration(detail.waited) }}</b><template v-if="waiting"> + {{ cardDuration(waiting) }} en cours</template></span>
       <span>Sessions <b>{{ detail.sessions.length }}</b></span>
     </p>
-    <div class="card-split">
-      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" @select="(t) => emit('tab', t)" />
+    <div class="card-split" :data-wide="tab === CARD_TALK_TAB || undefined">
+      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :live="!!detail.orchestrator && isOngoing(detail.orchestrator.status)" @select="(t) => emit('tab', t)" />
       <section class="card-panel" role="tabpanel" data-test="card-panel">
         <template v-if="shelf">
           <header class="card-panel__head">
@@ -52,9 +54,14 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           <header class="card-panel__head">
             <h2>Échange</h2>
             <small>La conversation avec l'orchestrateur de la carte.</small>
+            <BaseSegmented v-if="detail.orchestrator" v-model="talkView" :options="TALK_VIEWS" label="Vue de l'échange" data-test="card-talk-view" />
             <UButton v-if="detail.orchestrator" :to="sessionPath(detail.orchestrator)" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" label="Sa page" data-test="card-talk-page" />
           </header>
-          <SessionChat v-if="detail.orchestrator && chat" :chat="chat" :now="now">
+          <template v-if="talkView === 'tree' && detail.orchestrator">
+            <SessionTreeView v-if="tree" :tree="tree" :now="now" />
+            <BaseEmpty v-else>L'arbre se lit…</BaseEmpty>
+          </template>
+          <SessionChat v-else-if="detail.orchestrator && chat" :chat="chat" :now="now">
             <template #footer>
               <BaseComposer v-model="message" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
             </template>
