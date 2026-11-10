@@ -1767,7 +1767,8 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.goto(`${BASE}/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
-  // its departments first: the core's agents bear none, one column
+  // its departments first: the core's agents bear none, one column (waited for: the URL changes before the page is drawn)
+  await page.locator("[data-test=org-department]").first().waitFor();
   assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
   await page.keyboard.press("a");   // a command per view, kept in the URL
   await page.waitForURL(/view=tree/);
@@ -1793,6 +1794,9 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
   assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
+  await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no orchestrator post
+  await page.waitForURL(/view=comparison/);
+  await page.getByText("Rien à comparer").waitFor();
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
