@@ -4,10 +4,11 @@
 // and its acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail or its panel, note its
 // journal). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
 // conversation, through useBoardMaster.
-export function useBoard(id: Ref<string>) {
+export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value), { watch: [id] });
+  // `search` narrows the cards to those that match it (the brick finds them); a new text reads them again.
+  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value), { watch: [id, search] });
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh()]);
 

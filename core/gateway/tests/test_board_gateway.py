@@ -35,6 +35,8 @@ def test_a_card_is_moved_on_its_board_through_the_cards_routes_and_read_there(cl
     on = client.get("/cards/board/flux").json()
     assert [[s["state"] for s in col["states"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
     assert [x["id"] for x in client.get("/cards", params={"board": "flux"}).json()["cards"]] == [card["id"]]
+    assert client.get("/cards/board/flux", params={"query": "T"}).json()["total"] == 1
+    assert client.get("/cards/board/flux", params={"query": "absent"}).json()["total"] == 0
 
 
 def test_the_master_is_told_through_its_board_as_the_director(client, world):

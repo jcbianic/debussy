@@ -830,6 +830,21 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
   await page.click("button:has-text('Poser')");
+  // Searching among the board's cards: its title or its number; the text is in the URL; nothing found is said; emptied, all are back.
+  const search = page.locator("[data-test=board-search]");
+  await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
+  await search.fill("tableau");
+  await page.waitForURL(/\/boards\/self\?q=tableau$/);
+  await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-test=board-card]").count(), 1);
+  await search.fill("#2");
+  await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 1);
+  await search.fill("zzz");
+  await page.locator("[data-test=board-no-match]").waitFor();
+  await search.fill("");
+  await page.waitForURL(/\/boards\/self$/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 2);
   await page.locator("[data-test=board-card] a", { hasText: "Une carte de trop" }).click();
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
