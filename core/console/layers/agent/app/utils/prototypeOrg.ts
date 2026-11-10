@@ -178,7 +178,7 @@ const SEEDS: Seed[] = [
     active: 1, total: 8, cost30: 16.3, success: null, medianHours: 40, interventions: null, relay: true,
   },
   {
-    id: "chaminade", name: "Cécile Chaminade", department: "produit", reportsTo: "faure", kind: "Orchestrateur", functions: ["Orchestrateur · produit"], boards: ["produit"], model: "sonnet", effort: "medium",
+    id: "chaminade", name: "Cécile Chaminade", department: "produit", reportsTo: "faure", kind: "Orchestrateur", functions: ["Orchestrateur · produit · cartes cadrage"], boards: ["produit"], model: "sonnet", effort: "medium",
     face: person({ bg: "#f6e3d3", skin: "#f3cfb3", hair: "#7b3f1d", style: "bob", suit: "#8a5a3c" }),
     tagline: "Cadre une idée jusqu'à une carte prête pour le board dev.",
     personality: "Vive, concrète. Elle écrit des critères d'acceptation qu'on peut tester, et coupe ce qui n'en a pas.",
@@ -203,7 +203,7 @@ const SEEDS: Seed[] = [
     active: 1, total: 19, cost30: 47.7, success: null, medianHours: 18, interventions: null, relay: true,
   },
   {
-    id: "satie", name: "Erik Satie", department: "tech", reportsTo: "ravel", kind: "Orchestrateur", functions: ["Orchestrateur · dev"], boards: ["dev"], model: "sonnet", effort: "medium",
+    id: "satie", name: "Erik Satie", department: "tech", reportsTo: "ravel", kind: "Orchestrateur", functions: ["Orchestrateur · dev · cartes feature", "Orchestrateur · dev · cartes bug"], boards: ["dev"], model: "sonnet", effort: "medium",
     face: person({ bg: "#d9e8d6", skin: "#f2cdb0", hair: "#3a332d", style: "short", beard: "goatee", glasses: true, suit: "#33402f" }),
     tagline: "Orchestre une carte du board dev, en peu de mots et peu de dollars.",
     personality: "Laconique, économe, un peu ironique. Il fait la chose la plus simple qui marche et ne s'en excuse pas.",
@@ -213,7 +213,7 @@ const SEEDS: Seed[] = [
     active: 3, total: 18, cost30: 34.5, success: 0.72, medianHours: 3.1, interventions: 1.4,
   },
   {
-    id: "poulenc", name: "Francis Poulenc", department: "tech", reportsTo: "ravel", kind: "Orchestrateur", functions: ["Orchestrateur · dev"], boards: ["dev"], model: "opus", effort: "high",
+    id: "poulenc", name: "Francis Poulenc", department: "tech", reportsTo: "ravel", kind: "Orchestrateur", functions: ["Orchestrateur · dev · cartes feature"], boards: ["dev"], model: "opus", effort: "high",
     face: person({ bg: "#e8dcef", skin: "#e6b893", hair: "#4a3a30", style: "bald", suit: "#2f2a45" }),
     tagline: "Orchestre une carte du board dev, les tests d'abord.",
     personality: "Enjoué et rigoureux à la fois. Il prouve avant d'affirmer, et raconte où il en est sans qu'on le lui demande.",
@@ -243,7 +243,7 @@ const SEEDS: Seed[] = [
     active: 1, total: 14, cost30: 8.0, success: null, medianHours: 26, interventions: null, relay: true,
   },
   {
-    id: "metronome", name: "Métronome", department: "qualite", reportsTo: "messiaen", kind: "Orchestrateur", functions: ["Orchestrateur · qualité"], boards: ["qualite"], model: "haiku", effort: "low",
+    id: "metronome", name: "Métronome", department: "qualite", reportsTo: "messiaen", kind: "Orchestrateur", functions: ["Orchestrateur · qualité · cartes audit"], boards: ["qualite"], model: "haiku", effort: "low",
     face: METRONOME,
     tagline: "Lance les audits réguliers : tests, couverture, dépendances.",
     personality: "Un outil, pas un personnage : il ne parle que pour dire ce qu'il a mesuré.",
@@ -314,18 +314,19 @@ const CARD = "une carte ; au seuil, une nouvelle session";
 export const PROTO_POSTS: ProtoPost[] = [
   { id: "instance/master", label: "Instance Master", scope: "l'instance", board: null, parent: null, holders: [{ agent: "boulanger", weight: 1 }], rule: RELIEF, current: "boulanger", active: 1 },
   { id: "produit/master", label: "Board Master", scope: "board produit", board: "produit", parent: "instance/master", holders: [{ agent: "faure", weight: 1 }], rule: RELIEF, current: "faure", active: 1 },
-  { id: "produit/orchestrator", label: "Orchestrateur", scope: "board produit", board: "produit", parent: "produit/master", holders: [{ agent: "chaminade", weight: 1 }], rule: CARD, active: 2 },
+  { id: "produit/orchestrator/cadrage", label: "Orchestrateur", scope: "cartes cadrage", board: "produit", parent: "produit/master", holders: [{ agent: "chaminade", weight: 1 }], rule: CARD, active: 2 },
   { id: "dev/master", label: "Board Master", scope: "board dev", board: "dev", parent: "instance/master", holders: [{ agent: "ravel", weight: 2 }, { agent: "messiaen", weight: 1 }], rule: RELIEF, threshold: 50, current: "ravel", active: 1 },
-  { id: "dev/lane", label: "Lane Master", scope: "board dev", board: "dev", parent: "dev/master", holders: [{ agent: "honegger", weight: 1 }], rule: "une relève sur une lane, qui passe la main au seuil", active: 1 },
-  { id: "dev/orchestrator", label: "Orchestrateur", scope: "board dev", board: "dev", parent: "dev/master", holders: [{ agent: "satie", weight: 1 }, { agent: "poulenc", weight: 1 }], rule: CARD, active: 5 },
+  { id: "dev/lane", label: "Lane Master", scope: "lanes", board: "dev", parent: "dev/master", holders: [{ agent: "honegger", weight: 1 }], rule: "une relève sur une lane, qui passe la main au seuil", active: 1 },
+  { id: "dev/orchestrator/feature", label: "Orchestrateur", scope: "cartes feature", board: "dev", parent: "dev/master", holders: [{ agent: "satie", weight: 1 }, { agent: "poulenc", weight: 1 }], rule: CARD, active: 4 },
+  { id: "dev/orchestrator/bug", label: "Orchestrateur", scope: "cartes bug", board: "dev", parent: "dev/master", holders: [{ agent: "satie", weight: 1 }], rule: CARD, active: 1 },
   { id: "qualite/master", label: "Board Master", scope: "board qualité", board: "qualite", parent: "instance/master", holders: [{ agent: "messiaen", weight: 1 }], rule: RELIEF, current: "messiaen", active: 1 },
-  { id: "qualite/orchestrator", label: "Orchestrateur", scope: "board qualité", board: "qualite", parent: "qualite/master", holders: [{ agent: "metronome", weight: 1 }], rule: CARD, active: 0 },
+  { id: "qualite/orchestrator/audit", label: "Orchestrateur", scope: "cartes audit", board: "qualite", parent: "qualite/master", holders: [{ agent: "metronome", weight: 1 }], rule: CARD, active: 0 },
 ];
 
 /** The agents that hold no post: a delegation, an assignment owned by another (whose agents may delegate to them, by the agents' line). */
 export const PROTO_DELEGATIONS = [
   { agent: "signal", under: "instance/master", label: "les sujets de l'instance" },
-  { agent: "lili", under: "dev/orchestrator", label: "la relecture d'une PR" },
+  { agent: "lili", under: "dev/orchestrator/feature", label: "la relecture d'une PR" },
 ];
 
 export const agentProtoPost = (id: string) => PROTO_POSTS.find((p) => p.id === id);
@@ -337,6 +338,9 @@ export const agentProtoPostsOf = (agent: string) => PROTO_POSTS.filter((p) => p.
 /** Where a post hands over, as a person reads it: its own threshold, else each model's. */
 export const agentProtoThreshold = (p: ProtoPost) => p.threshold !== undefined ? `seuil : ${p.threshold} % (le poste)`
   : `seuil : ${PROTO_THRESHOLD.instance} %${Object.entries(PROTO_THRESHOLD.models).map(([m, t]) => `, ${m} ${t} %`).join("")}`;
+/** A post's whole name: « Board Master · board dev », « Orchestrateur · cartes feature du board dev ». */
+export const agentProtoPostName = (p: ProtoPost) => p.board && !p.scope.startsWith("board")
+  ? `${p.label} · ${p.scope} du board ${PROTO_BOARDS.find((b) => b.id === p.board)!.label}` : `${p.label} · ${p.scope}`;
 /** A holder's share of its post, as a person reads it. */
 export const agentProtoShare = (p: ProtoPost, agent: string) => {
   const total = p.holders.reduce((n, h) => n + h.weight, 0), w = p.holders.find((h) => h.agent === agent)?.weight ?? 0;

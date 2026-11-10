@@ -242,7 +242,7 @@ Les postes d'aujourd'hui, dans les mots du Directeur :
 | Board Master | un board | une relève |
 | Lane Master (plus tard) | un board, pour ses lanes | une relève sur une lane |
 | Task Master (plus tard) | quelques cartes | à définir (le moteur précédent en avait un : « un taskmaster veille sur quelques cartes ») |
-| Orchestrateur | un board (ou un type de carte : à trancher) | une carte, de sa naissance à son état de fin ; à son seuil, une nouvelle session du même agent |
+| Orchestrateur | un type de carte d'un board | une carte, de sa naissance à son état de fin ; à son seuil, une nouvelle session du même agent |
 
 **La rotation des masters.** « L'idée serait qu'on ait une rotation : Board Master du board X est un poste, un ou plusieurs agents
 peuvent être à ce poste, et ils vont faire des rotations pour éviter d'avoir un contexte trop rempli. » Une affectation de master
@@ -299,13 +299,20 @@ hiérarchie des postes lui donne un chef par poste, celle des agents un seul.
         [board]
         master = { agents = { ravel = 2, messiaen = 1 }, threshold = 50 }
 
+5. **Un poste d'orchestrateur par type de carte.** Pas un par board : « Orchestrateur des cartes `bug` du board dev » (Satie seul) et
+   « Orchestrateur des cartes `feature` du board dev » (Satie et Poulenc, à poids égaux) sont deux postes. C'est là que l'orchestrateur
+   est nommé aujourd'hui (`[[types]] orchestrator`), qui reçoit des agents et leurs poids au lieu d'un rôle ; un type sans poste donne
+   des cartes à la main, comme un type sans orchestrateur aujourd'hui. Les agents d'un même poste se comparent donc sur des cartes du
+   même type, à travail égal.
+
+        [[types]]
+        id = "feature"
+        orchestrator = { satie = 1, poulenc = 1 }   # le poste Orchestrateur des cartes feature
+        [[types]]
+        id = "bug"
+        orchestrator = ["satie"]
+
 ### Ce qui reste à trancher sur le poste
 
-1. **Un poste d'orchestrateur par board, ou par type de carte ?** Un board a plusieurs types de carte (dev : `feature`, `bug` ;
-   produit : `cadrage`), et c'est aujourd'hui chaque type qui nomme son orchestrateur. Deux lectures :
-   - **un poste par board** : « Orchestrateur du board dev », Satie et Poulenc, pour toutes ses cartes, quel que soit leur type ; un
-     type dit seulement si ses cartes ont un orchestrateur ;
-   - **un poste par type de carte** : « Orchestrateur des cartes `bug` du board dev » (Satie seul) et « … des cartes `feature` »
-     (Satie et Poulenc) ; plus fin, plus de postes.
-2. **La fonction ou le type** de l'agent : le mot (point 1 ci-dessus).
-3. **Ce qu'on fait de la hiérarchie des agents** au-delà de la délégation : rien pour l'instant, à mon avis ; la page la montre.
+1. **La fonction ou le type** de l'agent : le mot (point 1 ci-dessus).
+2. **Ce qu'on fait de la hiérarchie des agents** au-delà de la délégation : rien pour l'instant, à mon avis ; la page la montre.

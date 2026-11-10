@@ -43,7 +43,7 @@ const posts = computed(() => agentProtoPostsOf(props.agent.id));
       <dd><span v-if="agent.kind" class="proto-chip proto-chip--kind">{{ agent.kind }}</span><span v-else class="proto-none">aucune : ne tient pas de poste, reçoit des délégations</span></dd>
       <dt>{{ posts.length ? "Postes" : "Délégations" }}</dt>
       <dd>
-        <span v-for="{ post } in posts" :key="post.id" class="proto-chip">{{ post.label }} · {{ post.scope }} · {{ agentProtoShare(post, agent.id) }}</span>
+        <span v-for="{ post } in posts" :key="post.id" class="proto-chip">{{ agentProtoPostName(post) }} · {{ agentProtoShare(post, agent.id) }}</span>
         <template v-if="!posts.length"><span v-for="f in agent.functions" :key="f" class="proto-chip">{{ f.replace("Délégation : ", "") }}</span></template>
       </dd>
     </dl>

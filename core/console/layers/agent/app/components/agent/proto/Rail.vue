@@ -42,7 +42,7 @@ const holders = (p: ProtoPost) => p.holders.map((h) => props.agents.find((a) => 
   </BaseFold>
   <BaseFold v-if="posts.length" title="Ses postes" icon="i-lucide-briefcase" :count="posts.length">
     <div v-for="{ post } in posts" :key="post.id" class="proto-held">
-      <p class="proto-held__head"><b>{{ post.label }}</b> · {{ post.scope }}<span class="num">{{ agentProtoShare(post, agent.id) }}</span></p>
+      <p class="proto-held__head"><b>{{ agentProtoPostName(post) }}</b><span class="num">{{ agentProtoShare(post, agent.id) }}</span></p>
       <p class="proto-hint">{{ post.rule }}</p>
       <table v-if="post.holders.length > 1" class="proto-compare">
         <thead><tr><th /><th v-for="a in holders(post)" :key="a.id"><NuxtLink :to="agentProtoPath(a.id)" class="proto-compare__who"><AgentProtoFace :agent="a" size="s" />{{ a.name.split(" ").pop() }}</NuxtLink></th></tr></thead>
