@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A session's tree as a whole, drawn from what the gateway read (`tree`): the sequence of its messages and, beside it, the chosen link
 // word for word (a bottom sheet on a narrow screen, closed by × or Escape). It holds what is chosen and measures its own width; it reads
-// and acts on nothing. The session's page and the card's Échange tab both draw it.
+// and acts on nothing. The session's page draws it, and so does any page that has a tree to show.
 import type { Tree } from "../../utils/sessionTree";
 
 const props = defineProps<{ tree: Tree; now: number }>();

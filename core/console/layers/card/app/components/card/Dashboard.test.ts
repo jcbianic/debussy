@@ -1,7 +1,6 @@
-import { nextTick } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { ADVICE, CAPTURES, CHANGES, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
@@ -123,10 +122,10 @@ const FAMILY = {
   root: "s1", focus: "s1", partial: false, counts: { sessions: 1, runs: 0, running: 0, cost_usd: 0 },
   sessions: [{ id: "s1", name: "card-42", title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: "2026-11-08T10:00:00Z", ended_at: null, cost_usd: 0, runs: [], link: null }],
   messages: [], links: [],
-} as unknown as NonNullable<Parameters<typeof Dashboard>[0]>;
+};
 
 test("the talk tab switches between the conversation and the tree of the orchestrator's family; the page's width goes to the talk", async () => {
-  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, tree: FAMILY }));
+  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, tree: FAMILY as never }));
   assert.equal(find(".card-split")!.getAttribute("data-wide"), "true");
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=tree]"), null);

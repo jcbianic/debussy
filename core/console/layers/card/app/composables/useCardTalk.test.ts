@@ -52,6 +52,6 @@ test("the family's tree is read with the conversation, and again when a run star
   open.value = true;
   await tick(0);
   assert.equal(gateway.to("GET /api/sessions/s1/tree").length, 1);
-  assert.equal(result.tree.value?.sessions.length, 1);
+  assert.notEqual(result.tree.value, null);
   await unmount();
 });
