@@ -693,11 +693,11 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
 
 def test_an_artifact_type_may_be_optional_and_a_board_cannot_ask_for_one():
     typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\noptional = true\n[[types.artifacts]]\nid = "diff"\n'
-    t = m.parse(minimal(typed)).cards.types[0]
+    t = grammar.parse(minimal(typed)).cards.types[0]
     assert [(a.id, a.optional) for a in t.artifacts] == [("screens", True), ("diff", False)]
     assert "true ou false" in refused(minimal(typed.replace("optional = true", 'optional = "oui"')))
     asked = typed + '[[states]]\nid = "done"\nwhen = {{ artifact = "{}" }}\n'
-    assert m.parse(minimal(asked.format("diff"))).cards.types[0].artifacts[1].id == "diff"
+    assert grammar.parse(minimal(asked.format("diff"))).cards.types[0].artifacts[1].id == "diff"
     why = refused(minimal(asked.format("screens")))
     assert "un artefact optionnel ne peut pas être exigé" in why and "screens" in why
     on = typed + '[[types.decisions]]\nid = "d"\non = ["screens"]\noptions = [{ id = "ok", green = true }]\n'
