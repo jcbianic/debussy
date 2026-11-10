@@ -2119,6 +2119,98 @@ test("a board that declares no lane type opens no lane, and the form says why", 
   errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
 });
 
+// A board whose steps ask what the Director demanded (`{ demanded = true }`, ADR 0044): its verdict opens « Construction », which
+// also waits for what the card was created with; « À valider » waits for what the verdict asked.
+const DEMANDES = `
+[board]
+name = "Demandes"
+[[types]]
+id = "idea"
+label = "Idée"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[types.artifacts]]
+id = "proto"
+label = "Le prototype"
+[[types.artifacts]]
+id = "shots"
+label = "Les captures"
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+by = "director"
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+[[states]]
+id = "framing"
+label = "Cadrage"
+[[states]]
+id = "build"
+label = "Construction"
+from = ["framing"]
+when = [{ decision = "framing" }, { demanded = true }]
+[[states]]
+id = "validation"
+label = "À valider"
+from = ["build"]
+when = { demanded = true }
+`;
+
+test("the Director asks for artifacts step by step, and the board keeps the card out of a step until the required ones are deposited", async () => {
+  writeFileSync(join(instance, "boards", "demandes.toml"), DEMANDES);
+  for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const shot = async (name) => { if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `demande-${name}.png`) }); };   // for a demo, not a check
+  // At the card's creation: the framing required, a prototype optional, for the next step.
+  await page.goto(`${BASE}/boards/demandes`);
+  await page.click("[data-test=board-new-card]");
+  await page.fill("[data-test=board-new-card-title]", "Une idée à demander");
+  const dialog = page.locator("[role=dialog]");
+  await dialog.locator("[data-test=ask-framing] button", { hasText: "Obligatoire" }).click();
+  await dialog.locator("[data-test=ask-proto] button", { hasText: "Facultatif" }).click();
+  await shot("1-creation");
+  await page.click("button:has-text('Poser')");
+  await page.locator("[data-test=board-card] a", { hasText: "Une idée à demander" }).click();
+  await page.waitForURL(/\/boards\/demandes\/cards\/\d+$/);
+  const id = page.url().match(/cards\/(\d+)$/)[1];
+  const rail = page.locator("[data-test=page-rail]");
+  await rail.locator("[data-test=card-demands] li").first().waitFor();
+  assert.deepEqual(await rail.locator("[data-test=card-demands] li").allInnerTexts(), ["Le cadrage · obligatoire · manquant · pour Construction", "Le prototype · facultatif · manquant · pour Construction"]);
+  assert.equal(await page.locator("[data-test=card-tab-framing] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · manquant");
+  assert.equal(await page.locator("[data-test=card-tab-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");
+  await shot("2-card");
+  // The framing is deposited: the verdict is awaited, and carries what is asked for the step after: the captures, for « À valider ».
+  const framing = join(tmp, "framing.md");
+  writeFileSync(framing, "# Le cadrage\n");
+  assert.equal(debussy("card", "artifact", "--id", id, "--type", "framing", "--file", framing).status, 0);
+  const verdict = page.locator("[data-test=card-decisions]");
+  await verdict.waitFor();
+  await verdict.locator("[data-test=ask-shots] button", { hasText: "Obligatoire" }).click();
+  await verdict.locator("[data-test=ask-step]").selectOption("validation");
+  await shot("3-verdict");
+  await page.click("[data-test=card-option-framing-go]");
+  await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
+  assert.match(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
+  // « Construction » opens (the framing came after its demand, the prototype is only optional); « À valider » waits for the captures.
+  await page.selectOption("[data-test=card-move]", "build");
+  await page.click("[data-test=moves-submit]");
+  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "build");
+  const validation = page.locator("[data-test=card-move] option[value=validation]");
+  assert.equal(await validation.isDisabled(), true);
+  assert.match(await validation.innerText(), /les artefacts demandés : « Les captures »/);
+  assert.equal(await page.locator("[data-test=card-tab-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");   // never in the way
+  await shot("4-refused");
+  const captures = join(tmp, "captures.md");
+  writeFileSync(captures, "avant / après\n");
+  assert.equal(debussy("card", "artifact", "--id", id, "--type", "shots", "--file", captures).status, 0);
+  await page.waitForFunction(() => document.querySelector("[data-test=card-move] option[value=validation]")?.disabled === false);
+  await page.selectOption("[data-test=card-move]", "validation");
+  await page.click("[data-test=moves-submit]");
+  await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "validation");
+  assert.equal(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
+  await shot("5-opened");
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
