@@ -20,6 +20,7 @@ from debussy.board import (
     MoveView,
     RetypeView,
     RoutineView,
+    StepView,
     WaitingView,
 )
 from debussy.card import timeline as tl
@@ -454,6 +455,7 @@ class CardDetail(View):
     since: str = ""
     groups: list[ArtifactGroup] = []
     waited: int = 0
+    ask_steps: list[StepView] = []  # the steps a demand may aim at (ahead on its type's path, applying demands): what the console offers
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
 
 

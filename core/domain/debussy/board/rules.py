@@ -28,6 +28,7 @@ from debussy.board.views import (
     RetypeView,
     RoutineView,
     StateView,
+    StepView,
     WaitingView,
 )
 from debussy.kernel.errors import DomainError, invalid, refused
@@ -164,6 +165,10 @@ class CycleRules:
         state, need, wish = self._cycle.demand(facts, to, required, optional)
         label = next(s.label for s in self._cycle.states if s.id == state)
         return Asked(state=state, label=label, required=list(need), optional=list(wish))
+
+    def ask_steps(self, facts: d.Facts) -> list[StepView]:
+        """The steps a demand may aim at for the card (`definition.Cycle.ask_steps`), with their labels."""
+        return [StepView(state=s.id, label=s.label) for s in self._cycle.ask_steps(facts)]
 
     def demands(self, facts: d.Facts) -> list[DemandedView]:
         """The artifacts demanded for the card, state by state, with whether each is required, deposited, missing (`definition.Cycle.demands`)."""

@@ -50,6 +50,7 @@ another brick, an extension):
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
     rules.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
+    rules.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
     rules.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
     fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each,
                                                  # the last demand for each state
@@ -134,6 +135,7 @@ from debussy.board.views import (
     SetCapacity,
     SetPause,
     StateView,
+    StepView,
     Synced,
     WaitingView,
 )
@@ -223,6 +225,7 @@ __all__ = [
     "SetCapacity",
     "SetPause",
     "StateView",
+    "StepView",
     "Synced",
     "WaitingView",
     "Works",
