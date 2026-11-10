@@ -49,7 +49,10 @@ another brick, an extension):
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
-    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each
+    rules.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
+    rules.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
+    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each,
+                                                 # the last demand for each state
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
@@ -113,6 +116,7 @@ from debussy.board.views import (
     Checked,
     CloneView,
     DecisionView,
+    DemandedView,
     Designate,
     FileView,
     GroupIssues,
@@ -194,6 +198,7 @@ __all__ = [
     "Checked",
     "CloneView",
     "DecisionView",
+    "DemandedView",
     "Designate",
     "Doing",
     "Facts",

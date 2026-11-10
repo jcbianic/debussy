@@ -8,6 +8,8 @@ another brick, an extension):
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
+    cards.demand("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
+                                                                       # decision may carry it (`Decide.ask`), a new card too (`NewCard.ask`): the board judges the entry
     cards.arm(Arm(board="self", group="backlog", issue=12), caller)    # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
@@ -58,6 +60,7 @@ from debussy.card.views import (
     Arm,
     ArmableIssue,
     ArmableIssues,
+    Ask,
     AwaitingCards,
     CardActivity,
     CardCounts,
@@ -123,6 +126,7 @@ __all__ = [
     "Arm",
     "ArmableIssue",
     "ArmableIssues",
+    "Ask",
     "AwaitingCards",
     "CardActivity",
     "CardCounts",

@@ -908,10 +908,121 @@ def test_a_board_reads_a_journal_as_the_last_deposit_of_each_type_and_the_last_d
         Said(7, "decision", {"decision": "framing", "option": "go"}),
         Said(8, "decision", {"decision": "landing", "option": "fix"}),
     ]
-    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)})
-    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {})  # any iterable, once
+    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {})
+    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {})  # any iterable, once
 
 
 def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_to_nothing():
-    assert fold([Said(None, "artifact", {"type": "diff"}), Said(None, "decision", {"decision": "framing", "option": "go"})]) == ({}, {})
-    assert fold([]) == ({}, {})
+    assert fold([Said(None, "artifact", {"type": "diff"}), Said(None, "decision", {"decision": "framing", "option": "go"})]) == ({}, {}, {})
+    assert fold([]) == ({}, {}, {})
+
+
+# ---- the demand: what the Director asks for the entry into a state (card 54)
+
+ASKED = minimal(
+    TYPE
+    + '[[types.artifacts]]\nid = "framing"\n[[types.artifacts]]\nid = "shots"\nlabel = "Captures"\n[[types.artifacts]]\nid = "proto"\n',
+    states='[[states]]\nid = "framing"\n[[states]]\nid = "review"\n'
+    '[[states]]\nid = "validation"\nwhen = [{ artifact = "framing" }, { demanded = true }]\n'
+    '[[states]]\nid = "done"\n',
+)
+
+
+def asked(place=5, required=("shots",), optional=("proto",)):
+    return {"validation": m.Demand(place, tuple(required), tuple(optional))}
+
+
+def test_a_demand_is_a_line_the_board_folds_by_the_state_it_aims_at_the_last_of_a_state_replacing_the_one_before():
+    lines = [
+        Said(3, "demand", {"for": "validation", "required": "shots", "optional": "proto"}),
+        Said(4, "demand", {"for": "review", "required": "", "optional": "proto"}),
+        Said(6, "demand", {"for": "validation", "required": "shots proto", "optional": ""}),
+        Said(None, "demand", {"for": "done", "required": "shots", "optional": ""}),  # not placed yet
+    ]
+    _, _, demands = fold(lines)
+    assert demands == {"review": m.Demand(4, (), ("proto",)), "validation": m.Demand(6, ("shots", "proto"), ())}
+
+
+def test_a_state_asks_for_what_was_demanded_for_it_and_that_alone():
+    d = grammar.parse(ASKED)
+    framed = {"framing": 2}
+    d.cards.admit(Facts("review", framed, type="t"), "validation")  # nothing demanded: it holds
+    with pytest.raises(DomainError) as e:
+        d.cards.admit(Facts("review", framed, demands=asked(), type="t"), "validation")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
+    assert e.value.why == "pour entrer dans validation, il faut les artefacts demandés : « Captures »"
+    d.cards.admit(Facts("review", {**framed, "shots": 6}, demands=asked(), type="t"), "validation")
+    d.cards.admit(Facts("review", framed, demands={"done": m.Demand(5, ("shots",), ())}, type="t"), "validation")  # asked of another state
+
+
+def test_an_artifact_deposited_before_the_demand_does_not_answer_it():
+    d = grammar.parse(ASKED)
+    old = Facts("review", {"framing": 2, "shots": 4}, demands=asked(place=5), type="t")
+    with pytest.raises(DomainError):
+        d.cards.admit(old, "validation")
+    d.cards.admit(Facts("review", {"framing": 2, "shots": 6}, demands=asked(place=5), type="t"), "validation")
+
+
+def test_an_optional_artifact_never_stops_a_card_and_a_type_the_card_does_not_declare_does_not_concern_it():
+    d = grammar.parse(ASKED)
+    d.cards.admit(Facts("review", {"framing": 2}, demands=asked(required=(), optional=("proto",)), type="t"), "validation")
+    d.cards.admit(Facts("review", {"framing": 2}, demands=asked(required=("gone",), optional=()), type="t"), "validation")
+
+
+def test_a_demand_adds_to_the_boards_rules_and_never_lifts_them():
+    d = grammar.parse(ASKED)
+    with pytest.raises(DomainError) as e:  # the framing is the board's rule: always there, whatever is demanded
+        d.cards.admit(Facts("review", {"shots": 6}, demands=asked(), type="t"), "validation")
+    assert e.value.why == "pour entrer dans validation, il faut un artefact « framing »"
+
+
+@pytest.mark.parametrize(
+    ("when", "where"),
+    [
+        ("{ demanded = false }", "states[1].when.demanded : true"),
+        ('{ demanded = "oui" }', "states[1].when.demanded : true"),
+        ('{ demanded = true, artifact = "diff" }', "states[1].when : une condition est"),
+    ],
+)
+def test_the_demanded_condition_has_one_form(when, where):
+    board = minimal(TYPE + '[[types.artifacts]]\nid = "diff"\n', states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n')
+    assert where in refused(board)
+
+
+def test_a_demand_aims_at_the_next_state_of_the_path_unless_one_ahead_is_named():
+    c = grammar.parse(ASKED).cards
+    here = Facts("framing", type="t")
+    assert c.demand(here, "", ["shots"], ["proto"]) == ("review", ("shots",), ("proto",))
+    assert c.demand(here, "validation", ["shots", "shots"], []) == ("validation", ("shots",), ())  # each type once
+    assert c.demand(Facts("review", type="t"), "", [], ["proto"])[0] == "validation"
+
+
+@pytest.mark.parametrize(
+    ("state", "to", "required", "optional", "why"),
+    [
+        ("framing", "", [], [], "une demande nomme au moins un type d'artefact"),
+        ("framing", "", ["shots"], ["shots"], "« shots » est demandé obligatoire et facultatif"),
+        ("framing", "", ["plan"], [], "n'a pas de type d'artefact 'plan' : framing, shots, proto"),
+        ("framing", "mars", ["shots"], [], "n'a pas d'état 'mars'"),
+        ("review", "framing", ["shots"], [], "une demande vise une étape à venir : validation, done"),
+        ("review", "review", ["shots"], [], "une demande vise une étape à venir"),
+        ("done", "", ["shots"], [], "une demande vise une étape à venir : aucune"),
+        ("gone", "", ["shots"], [], "hors du chemin"),
+    ],
+)
+def test_a_demand_is_refused_with_the_reason(state, to, required, optional, why):
+    with pytest.raises(DomainError) as e:
+        grammar.parse(ASKED).cards.demand(Facts(state, type="t"), to, required, optional)
+    assert e.value.kind == Kind.INVALID and why in e.value.why
+
+
+def test_the_demands_of_a_card_say_for_each_type_whether_it_is_required_deposited_and_asked_anyway_by_the_board():
+    d = grammar.parse(ASKED)
+    f = Facts("review", {"framing": 2, "proto": 7}, demands={"validation": m.Demand(5, ("shots", "framing"), ("proto",))}, type="t")
+    got = [(x.state, x.type, x.required, x.deposited, x.missing, x.always) for x in d.cards.demands(f)]
+    assert got == [
+        ("validation", "shots", True, False, True, False),
+        ("validation", "framing", True, False, True, True),  # the board asks it anyway; deposited before the demand: not an answer
+        ("validation", "proto", False, True, False, False),  # deposited after it
+    ]
+    assert d.cards.demands(Facts("review", type="t")) == []

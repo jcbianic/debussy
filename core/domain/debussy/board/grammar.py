@@ -127,11 +127,13 @@ alone and carries nothing; it may be given any type. A card may change type only
 A role the board names (its `master`, a type's `orchestrator`) is declared by the board, the instance or the core: checked when the
 file is checked, edited or adopted, given what the instance declares (`parse(text, agents=...)`).
 
-A condition (`when`) is one of two forms, naming what at least one card type (a lane type, for a lane) declares, and concerning only
-the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
-`{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after the last deposit of
-each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator reads it and
-moves the card (ADR 0021, 0022).
+A condition (`when`) is one of three forms, the first two naming what at least one card type (a lane type, for a lane) declares, and
+concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
+deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
+the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator
+reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
+required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
+conditions, never replaces them (ADR 0044).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
 the board's repository on GitHub by their filters (`IssueGroup`, checked by `checked_group`); a card is **armed** from one of them."""
@@ -179,6 +181,7 @@ from debussy.board.model import (
     Condition,
     Decided,
     Decision,
+    Demanded,
     Deposited,
     JournalKind,
     Option,
@@ -472,9 +475,15 @@ class _Reader:
     def condition(self, value: Any, at: str) -> Condition:
         c = self.table(value, at)
         lane = {"cards", "lanes"} & c.keys()
-        if len(c) != 1 or not ({"artifact", "decision"} & c.keys() or lane):
-            more = " ou { cards = [...] } ou { lanes = [...] }" if self.lane else ""
+        if len(c) != 1 or not ({"artifact", "decision", "demanded"} & c.keys() or lane):
+            more = " ou { cards = [...] } ou { lanes = [...] }" if self.lane else " ou { demanded = true }"
             raise self.bad(at, f'une condition est {{ artifact = "<type>" }} ou {{ decision = "<id>" }}{more}')
+        if "demanded" in c:
+            if self.lane:
+                raise self.bad(f"{at}.demanded", "n'existe que pour une carte : [[states]]")
+            if c["demanded"] is not True:
+                raise self.bad(f"{at}.demanded", "true : les artefacts demandés pour entrer dans cet état")
+            return Demanded()
         if lane and not self.lane:
             raise self.bad(f"{at}.{next(iter(lane))}", "n'existe que pour une lane : [[lanes.states]]")
         if "cards" in c:

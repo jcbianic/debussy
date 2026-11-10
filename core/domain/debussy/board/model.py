@@ -51,6 +51,7 @@ CORE_KINDS = (
     "unarchived",
     "artifact",
     "decision",
+    "demand",
     "reply",
     "comment",
     "progress",
@@ -112,7 +113,40 @@ class AllLanes:
     states: tuple[str, ...]
 
 
-type Condition = Deposited | Decided | AllCards | AllLanes
+@dataclass(frozen=True)
+class Demanded:
+    """`{ demanded = true }`: every artifact the Director demanded for the entry into this state, as required, was deposited after the
+    demand. A card's condition only; it holds when nothing was demanded for the state. It adds to the board's other conditions."""
+
+
+type Condition = Deposited | Decided | AllCards | AllLanes | Demanded
+
+
+@dataclass(frozen=True)
+class Demand:
+    """What the Director demanded for the entry into a state: the place of the line that says it (the last demand of a state replaces
+    the one before) and the types of artifact it asks, those a card needs (`required`) and those it only shows (`optional`)."""
+
+    place: int
+    required: tuple[str, ...] = ()
+    optional: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Wanted:
+    """An artifact type demanded for a state, as a card shows it: whether it is `required`, whether it was `deposited` after the
+    demand, whether the board asks for it anyway (`always`: a condition of the state names it)."""
+
+    state: str
+    type: str
+    required: bool
+    deposited: bool
+    always: bool
+
+    @property
+    def missing(self) -> bool:
+        """It is required and still not deposited."""
+        return self.required and not self.deposited
 
 
 @dataclass(frozen=True)
@@ -134,6 +168,7 @@ class Facts:
     state: str = ""
     deposits: dict[str, int] = field(default_factory=dict)
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
+    demands: dict[str, Demand] = field(default_factory=dict)  # the last demand for each state, by the state (`Demanded`)
     type: str = ""  # its card type (a lane's, for a lane); empty: the board's first
     lines: tuple[Line, ...] = ()
     cards: tuple[str, ...] = ()  # a lane's: the state of each of its cards, not archived; empty for a card
@@ -152,12 +187,15 @@ class Journaled(Protocol):
     def data(self) -> Mapping[str, str]: ...
 
 
-def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
+def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]], dict[str, Demand]]:
     """What a board reads of a journal, in its order: the place of the last deposit of each type of artifact (a line of kind `artifact`,
-    its data's `type`), and the last decision taken of each (a line of kind `decision`: its data's `decision`, `option`), with its place.
-    A line not yet placed in the journal is left out. They are `Facts.deposits` and `Facts.decisions`."""
+    its data's `type`), the last decision taken of each (a line of kind `decision`: its data's `decision`, `option`), with its place,
+    and the last demand for each state (a line of kind `demand`: its data's `for`, and `required` and `optional`, each a list of
+    types separated by spaces). A line not yet placed in the journal is left out. They are `Facts.deposits`, `Facts.decisions` and
+    `Facts.demands`."""
     deposits: dict[str, int] = {}
     decisions: dict[str, tuple[str, int]] = {}
+    demands: dict[str, Demand] = {}
     for e in lines:
         if e.id is None:
             continue
@@ -165,7 +203,9 @@ def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[st
             deposits[e.data["type"]] = e.id
         elif e.kind == "decision":
             decisions[e.data["decision"]] = (e.data["option"], e.id)
-    return deposits, decisions
+        elif e.kind == "demand":
+            demands[e.data["for"]] = Demand(e.id, tuple(e.data["required"].split()), tuple(e.data["optional"].split()))
+    return deposits, decisions, demands
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board
@@ -542,8 +582,16 @@ def green(x: Decision, f: Facts) -> bool:
     return o is not None and o.green and all(f.deposits.get(a, 0) < at for a in x.on)
 
 
-def holds(t: CardType, c: Condition, f: Facts) -> bool:
-    """A condition on a card of type `t`; one that reads what `t` does not declare does not concern it, and holds."""
+def lacking(t: CardType, f: Facts, to: str) -> tuple[str, ...]:
+    """The artifact types demanded as required for the entry into `to` that the card still lacks: those `t` declares and that were
+    not deposited after the demand."""
+    ask = f.demands.get(to)
+    return tuple(a for a in ask.required if t.artifact(a) is not None and f.deposits.get(a, 0) < ask.place) if ask else ()
+
+
+def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
+    """A condition on a card of type `t` entering the state `to`; one that reads what `t` does not declare does not concern it, and
+    holds."""
     match c:
         case Deposited(type=a):
             return t.artifact(a) is None or a in f.deposits
@@ -554,6 +602,8 @@ def holds(t: CardType, c: Condition, f: Facts) -> bool:
             return all(c in ss for c in f.cards)
         case AllLanes(states=ss):
             return all(c in ss for c in f.lanes)
+        case Demanded():
+            return not lacking(t, f, to)
 
 
 def may_write(k: JournalKind, author: str) -> bool:

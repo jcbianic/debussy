@@ -1,0 +1,196 @@
+"""A demand (ADR 0044): the Director asks, at the card's creation or at a gate, for artifacts for a step ahead, each required or
+optional. It is a line of the journal that the board reads to judge the entry into that step. Through `Cards`, on an in-memory ledger."""
+
+import pytest
+
+from debussy.card import Ask, Decide, NewCard
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, Kind
+
+BOARD = """
+[board]
+name = "Demandes"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[types.artifacts]]
+id = "proto"
+label = "Le prototype"
+[[types.artifacts]]
+id = "shots"
+label = "Les captures"
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+by = "director"
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+from = ["framing", "review"]
+when = { decision = "framing" }
+
+[[states]]
+id = "review"
+from = ["build"]
+when = [{ artifact = "demo" }, { demanded = true }]
+
+[[states]]
+id = "delivered"
+from = ["review"]
+
+[agents.card-orchestrator]
+model = "sonnet"
+instructions = "Fais avancer la carte."
+"""
+
+ORCHESTRATOR = Caller("session", "id-0001")
+
+
+def code(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+@pytest.fixture
+def world_(world):
+    world.define("dem", BOARD)
+    return world
+
+
+def new(w, ask=None, board="dem"):
+    return str(w.cards.create(NewCard(title="Un tableau", board=board, ask=ask)).id)
+
+
+def deposit(w, c, type, tmp_path, caller=ORCHESTRATOR):
+    f = tmp_path / f"{type}.txt"
+    f.write_text("x")
+    return w.cards.deposit(c, type, f, caller)
+
+
+def kinds(w, c):
+    return [x.kind for x in w.cards.get(c).journal]
+
+
+def test_a_card_created_with_a_demand_has_its_line_right_after_its_birth_aimed_at_the_next_step(world_):
+    c = new(world_, Ask(required=["framing"], optional=["proto"]))
+    d = world_.cards.get(c)
+    assert [x.kind for x in d.journal] == ["created", "state", "demand"]
+    assert [(x.state, x.type, x.required, x.deposited, x.always) for x in d.demands] == [
+        ("build", "framing", True, False, False),
+        ("build", "proto", False, False, False),
+    ]
+    assert d.demands[0].state_label == "build" and d.demands[0].type_label == "Le cadrage" and d.demands[0].missing
+    assert d.journal[2].text == "pour « build » : « Le cadrage » (obligatoire), « Le prototype » (facultatif)"
+
+
+def test_a_demand_that_is_wrong_leaves_no_card(world_):
+    assert code(lambda: new(world_, Ask(required=["plan"]))) == (Kind.INVALID, "ARTIFACT")
+    assert code(lambda: new(world_, Ask())) == (Kind.INVALID, "DEMAND")
+    assert world_.cards.list().total == 0
+
+
+def test_the_director_alone_demands(world_):
+    c = new(world_)
+    assert code(lambda: world_.cards.demand(c, Ask(required=["demo"]), ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert code(lambda: world_.cards.create(NewCard(title="x", board="dem", ask=Ask(required=["demo"])), ORCHESTRATOR)) == (
+        Kind.REFUSED,
+        "DIRECTOR_ONLY",
+    )
+    assert kinds(world_, c) == ["created", "state"]
+
+
+def test_a_demand_is_written_and_told_to_the_orchestrator(world_):
+    c = new(world_)
+    w = world_.cards.demand(c, Ask(to="review", required=["shots"], optional=["proto"]))
+    assert w.entry.kind == "demand" and w.entry.state == "framing" and w.told in ("resumed", "queued", "started")
+    last = world_.sessions.get("card-1").messages[-1].body
+    assert "pour « review » : « Les captures » (obligatoire), « Le prototype » (facultatif)" in last
+
+
+def test_the_last_demand_of_a_step_replaces_the_one_before_and_those_of_other_steps_stay(world_):
+    c = new(world_)
+    world_.cards.demand(c, Ask(to="build", required=["framing"]))
+    world_.cards.demand(c, Ask(to="review", required=["shots"]))
+    world_.cards.demand(c, Ask(to="build", optional=["proto"]))
+    got = [(x.state, x.type, x.required) for x in world_.cards.get(c).demands]
+    assert got == [("build", "proto", False), ("review", "shots", True)]
+    assert kinds(world_, c).count("demand") == 3  # the journal keeps what was asked, it never rewrites
+
+
+@pytest.mark.parametrize(
+    ("ask", "expected"),
+    [
+        (Ask(required=["plan"]), (Kind.INVALID, "ARTIFACT")),
+        (Ask(to="framing", required=["shots"]), (Kind.INVALID, "STEP")),
+        (Ask(to="mars", required=["shots"]), (Kind.INVALID, "STATE")),
+        (Ask(required=["shots"], optional=["shots"]), (Kind.INVALID, "DEMAND")),
+    ],
+)
+def test_a_demand_is_refused_when_the_board_cannot_serve_it(world_, ask, expected):
+    c = new(world_)
+    assert code(lambda: world_.cards.demand(c, ask)) == expected
+    assert kinds(world_, c) == ["created", "state"]
+
+
+def test_a_card_on_no_board_or_archived_is_not_asked_anything(world_):
+    loose = new(world_, board="")
+    assert code(lambda: world_.cards.demand(loose, Ask(required=["demo"]))) == (Kind.INVALID, "NO_BOARD")
+    c = new(world_)
+    world_.cards.archive(c)
+    assert code(lambda: world_.cards.demand(c, Ask(required=["demo"]))) == (Kind.REFUSED, "ARCHIVED")
+
+
+def test_a_step_is_entered_once_what_was_demanded_for_it_is_deposited_after_the_demand_and_an_optional_never_stops_it(world_, tmp_path):
+    c = new(world_)
+    deposit(world_, c, "framing", tmp_path)
+    world_.cards.decide(c, Decide(decision="framing", option="go"))
+    world_.cards.set_state(c, "build")
+    deposit(world_, c, "shots", tmp_path)  # before the demand: it does not answer it
+    deposit(world_, c, "demo", tmp_path)
+    world_.cards.demand(c, Ask(required=["shots"], optional=["proto"]))
+    with pytest.raises(DomainError) as e:
+        world_.cards.set_state(c, "review")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
+    assert e.value.why == "pour entrer dans review, il faut les artefacts demandés : « Les captures »"
+    assert [m.refused for m in world_.cards.get(c).moves if m.state == "review"] == [e.value.why]
+    deposit(world_, c, "shots", tmp_path)  # after it: the optional prototype is still missing, and does not matter
+    assert world_.cards.set_state(c, "review").state == "review"
+    d = world_.cards.get(c)
+    assert [(x.type, x.deposited, x.missing) for x in d.demands] == [("shots", True, False), ("proto", False, False)]
+
+
+def test_a_decision_and_a_demand_are_one_gesture_and_neither_is_written_when_one_fails(world_, tmp_path):
+    c = new(world_)
+    deposit(world_, c, "framing", tmp_path)
+    before = kinds(world_, c)
+    bad = Decide(decision="framing", option="go", ask=Ask(required=["plan"]))
+    assert code(lambda: world_.cards.decide(c, bad)) == (Kind.INVALID, "ARTIFACT")
+    assert kinds(world_, c) == before and world_.cards.get(c).decisions == []  # an invalid demand: no decision either
+    refused = Decide(decision="framing", option="revise", ask=Ask(required=["shots"]))
+    assert code(lambda: world_.cards.decide(c, refused)) == (Kind.INVALID, "NOTE")
+    assert kinds(world_, c) == before  # a decision refused by its board: no demand
+    ok = world_.cards.decide(c, Decide(decision="framing", option="go", ask=Ask(required=["shots"], to="review")))
+    assert ok.taken.green and kinds(world_, c)[-2:] == ["decision", "demand"]
+    assert "pour « review »" in world_.sessions.get("card-1").messages[-1].body
+
+
+def test_a_session_may_not_ask_through_a_decision_either(world_, tmp_path):
+    c = new(world_)
+    deposit(world_, c, "framing", tmp_path)
+    d = Decide(decision="framing", option="go", ask=Ask(required=["shots"]))
+    assert code(lambda: world_.cards.decide(c, d, ORCHESTRATOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert "decision" not in kinds(world_, c)

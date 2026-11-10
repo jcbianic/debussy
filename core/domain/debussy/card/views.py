@@ -13,6 +13,7 @@ from debussy.board import (
     ActivityWord,
     CardTypeView,
     DecisionView,
+    DemandedView,
     IssueGroupView,
     IssueView,
     JournalKindView,
@@ -28,6 +29,16 @@ from debussy.kernel.views import View
 from debussy.session import SessionView
 
 
+class Ask(BaseModel):
+    """What the Director asks for a step of a card, artifacts each required (the board keeps the card out of the step until they are
+    deposited after the demand) or optional (asked and shown, never in the way): the step it aims at (`to`, a state ahead of the card
+    on its type's path; default: the next one), and the types of artifact its card type declares."""
+
+    to: str = ""
+    required: list[str] = []
+    optional: list[str] = []
+
+
 class NewCard(BaseModel):
     """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
     no board, its state may be given (a word), or left for later, and it has no type."""
@@ -37,6 +48,7 @@ class NewCard(BaseModel):
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
     type: str = ""  # its card type, one its board declares; default: the board's first
+    ask: Ask | None = None  # what the Director asks for the next step, written right after its birth (the Director alone)
 
 
 class Arm(BaseModel):
@@ -181,6 +193,7 @@ class Decide(BaseModel):
     decision: str = Field(min_length=1)
     option: str = Field(min_length=1)
     note: str = ""
+    ask: Ask | None = None  # what the Director asks for the next step, written with the decision, or neither (the Director alone)
 
 
 class QuestionOption(View):
@@ -441,6 +454,7 @@ class CardDetail(View):
     since: str = ""
     groups: list[ArtifactGroup] = []
     waited: int = 0
+    demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
 
 
 class CardChange(View):

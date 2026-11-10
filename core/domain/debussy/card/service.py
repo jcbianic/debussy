@@ -99,6 +99,7 @@ from debussy.card.views import (
     ArmableIssues,
     ArtifactFile,
     ArtifactView,
+    Ask,
     AwaitingCard,
     AwaitingCards,
     CardActivity,
@@ -172,7 +173,9 @@ class Cards:
         state = checked_state(req.state) if req.state.strip() else ""
         if req.type.strip() and not board:
             raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
-        return self._add(CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller), req.type, caller)
+        return self._add(
+            CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller), req.type, caller, req.ask
+        )
 
     def arm(self, req: Arm, caller: Caller = DIRECTOR) -> CardView:
         """A card armed from an issue of one of its board's groups, read on GitHub now with the lock released (`Boards.issues`): the
@@ -368,10 +371,40 @@ class Cards:
             note = req.note.strip()
             choice = Choice(ok.decision, ok.option, note, ok.green)
             e = self._store.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state))
+            asked = self._ask(c, req.ask, caller) if req.ask is not None else None
         taken = j.taken(e, self._names([caller]))
         text = f"Décision sur ta carte {c.id} « {c.title} » : {taken.text}" + (" (verte)" if ok.green else "") + "."
-        told, why = self._tell_orchestrator(c, text + (f"\nNote : {note}" if note else ""), caller)
+        text += f"\nNote : {note}" if note else ""
+        text += f"\nDemande du Directeur, {asked.text} : dépose-les avant d'entrer dans cette étape." if asked else ""
+        told, why = self._tell_orchestrator(c, text, caller)
         return Decided(taken=taken, told=told, why=why)
+
+    def demand(self, key: str, req: Ask, caller: Caller = DIRECTOR) -> Written:
+        """What the Director asks for a step ahead of the card (the next one by default): artifacts of its type, each required or
+        optional, written in the journal as a line of the core's kind `demand` (the Director alone, and refused by its board when the step
+        or a type is not one it serves). The board then keeps the card out of the step until the required ones are deposited after the
+        demand. Told to its orchestrator."""
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            e = self._ask(c, req, caller)
+            words = self._words([c])
+        told, why = self._tell_orchestrator(c, f"Demande du Directeur sur ta carte {c.id} « {c.title} », {e.text}.", caller)
+        return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
+
+    def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:
+        """A demand written to the card's journal, in the caller's transaction: the Director's only, on a card of a board, judged by the
+        board's rules on the card's facts (the step, the types)."""
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de demande (son board en déclare les types d'artefact)")
+        if caller.kind != "director":
+            raise refused("DIRECTOR_ONLY", "une demande d'artefacts se pose par le Directeur seul")
+        cycle = self._boards.rules(c.board).cards
+        facts = self._facts(c, self._store.journal(c.id))
+        step = cycle.demand(facts, req.to.strip(), req.required, req.optional)
+        labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
+        words = [f"« {labels[a]} » (obligatoire)" for a in step.required] + [f"« {labels[a]} » (facultatif)" for a in step.optional]
+        text = f"pour « {step.label} » : {', '.join(words)}"
+        return self._store.write(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
 
     def write(self, key: str, req: Write, caller: Caller = DIRECTOR) -> Written:
         """A line written to the card's journal, of a kind its type declares and lets this caller write (its board's rules,
@@ -499,6 +532,7 @@ class Cards:
             writable=cycle_rules.writable(facts, "director") if cycle_rules else [],
             artifacts=j.artifacts(journal, w, names),
             decisions=j.decisions(journal, names),
+            demands=cycle_rules.demands(facts) if cycle_rules else [],
             moves=cycle_rules.moves(facts) if cycle_rules else [],
             awaited=j.awaiting(awaited, journal, w, names, now),
             waiting=j.waiting(asked, journal, names),
@@ -788,10 +822,11 @@ class Cards:
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
-    def _add(self, c: CardEntry, type: str, caller: Caller) -> CardView:
+    def _add(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None) -> CardView:
         """`c` written as a new card, in one transaction: on a board, of a type it declares (the one named, else its first), born at the
         state its type is born in (another is refused); armed from an issue, refused if that issue armed a card not archived. The journal
-        says who created it (and its first state); then its orchestrator is started, if its type gives one."""
+        says who created it (and its first state), then what is asked for its next step (`ask`: refused, no card is born); then its
+        orchestrator is started, if its type gives one."""
         rules = None
         with self._lock, self._store.transaction():
             if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
@@ -807,6 +842,8 @@ class Cards:
             self._store.write(Entry(c.id, at, caller, "created", f"née de la routine {c.routine}" if c.routine else c.title))
             if c.state:
                 self._store.write(Entry(c.id, at, caller, "state", c.state, state=c.state))
+            if ask is not None:
+                self._ask(c, ask, caller)
         if rules is not None:
             self._orchestrate(c, rules, caller)
         return CardView.of(c, self._names([caller]))

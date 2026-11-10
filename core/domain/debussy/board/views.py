@@ -370,6 +370,30 @@ class Allowed(View):
     green: bool = False
 
 
+class Asked(View):
+    """A demand a card may be given, as its board names it: the state it aims at and its label, the artifact types it asks (ids), those
+    required and those optional."""
+
+    state: str
+    label: str
+    required: list[str]
+    optional: list[str]
+
+
+class DemandedView(View):
+    """An artifact type demanded for a state of a card, with the labels its board gives: whether it is required, deposited after the
+    demand, missing (required and not deposited), and asked by the board anyway (`always`)."""
+
+    state: str
+    state_label: str
+    type: str
+    type_label: str
+    required: bool
+    deposited: bool
+    missing: bool
+    always: bool
+
+
 class Orchestration(View):
     """What a card of the board is given as its orchestrator, from the board's rules alone: its role, the core's declaration of it and
     the board's (the instance's comes between, the Agent brick's to read), and what it is told first before its card. Where it works is
