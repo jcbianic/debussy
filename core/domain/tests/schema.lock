@@ -1,0 +1,35 @@
+# The fingerprint of each migration of debussy.schema.MIGRATIONS, in order: the first 16 hex digits of the sha256 of its SQL,
+# then its name. A migration applied is never edited (a file migrated past it would never see the change): a new one is a new
+# line at the end. Held by test_kernel.py (test_a_migration_once_applied_is_never_rewritten).
+fd943211bfdfea85 session.SCHEMA_V1
+91c5f4498ff33092 session.SCHEMA_V2
+9a283c8f44897388 card.SCHEMA_V1
+cb8c3b60bea70c29 session.SCHEMA_V3
+3ae01b9e2d944552 board.SCHEMA_V1
+e172b6a4537be0ae card.SCHEMA_V2
+2f4cf84673a001a1 board.SCHEMA_V2
+46e365dd007541a6 host.SCHEMA_V1
+23567cd54d3244d1 session.SCHEMA_V4
+5f405cb35a9b5f7b card.SCHEMA_V3
+8e2d5d274f017646 account.SCHEMA_V1
+05143e4e548820f1 card.SCHEMA_V4
+714b84a4e071a1fa account.SCHEMA_V2
+60e1a6bc8bb6bff5 card.SCHEMA_V5
+5d167b8278c3ea0f card.SCHEMA_V6
+97b7346ac8b3612e agent.SCHEMA_V1
+bd204c15e36614ec card.SCHEMA_V7
+53acb17285dbb001 board.SCHEMA_V3
+cea4162568b49f08 instance.SCHEMA_V1
+299172d76d50859d board.SCHEMA_V4
+14e0d56b7e50de8b session.SCHEMA_V5
+19f330c5d51aadc2 agent.SCHEMA_V2
+28fb3bfa84ac1c68 board.SCHEMA_V5
+25e6d3fddad13bf1 board.SCHEMA_V6
+9c7539b6c9f2d5d0 card.SCHEMA_V8
+81a1a64b90e76a14 board.SCHEMA_V7
+42396ac0b089030b account.SCHEMA_V3
+112a00c2f63e9dc5 card.SCHEMA_V9
+d7db068ad5d27de7 board.SCHEMA_V8
+f15d912f9ef26b3e card.SCHEMA_V10
+56ab5c0e8925057f lane.SCHEMA_V1
+f115757c16031746 session.SCHEMA_V6

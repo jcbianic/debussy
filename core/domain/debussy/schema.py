@@ -3,7 +3,7 @@ its board, a read can join them, and one transaction can span them.
 
 Its history is `MIGRATIONS`, in order, across bricks: each entry is one brick's change, whose SQL the brick exports from its package
 (`debussy.session.SCHEMA_V1`, `SCHEMA_V2`…). A schema change is a new constant in the brick and a new entry at the END of this tuple, never an edit
-of an old one; the file's `user_version` counts the entries applied (`kernel.sqlite.Ledger`).
+of an old one (its fingerprint is in `core/domain/tests/schema.lock`, and a new one adds its line there); the file's `user_version` counts the entries applied (`kernel.sqlite.Ledger`).
 
 Each table belongs to one brick (or to the instance's module: its mode on this machine), and only that brick's store writes it. Another brick may reference it (a foreign key on its id) and
 read it in a join; it changes it only through the owner's interface."""
