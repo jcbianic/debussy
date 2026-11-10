@@ -18,6 +18,7 @@ field, a field written replacing the one below whole. Every key is known; anothe
     personality = "…"
 
     parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
+    an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.over(other)          this agent completed by `other`
     agent.args()               its launch arguments for Claude Code"""
 
@@ -36,6 +37,7 @@ FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 NAME_MAX = 60
+FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,10 @@ class Agent:
         if prompt := self.prompt():
             args += ["--append-system-prompt", prompt]
         return args
+
+
+def an_image(face: str) -> bool:
+    return face.lower().endswith(FACES)
 
 
 def parse(id: str, table: Any, where: str) -> Agent:

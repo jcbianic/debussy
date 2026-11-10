@@ -4,10 +4,15 @@ An **agent** is a role held for an owner, played by sessions (ADR 0028). Its **o
 changed: the Director, another agent (it is then a **sub-agent**), or something of a brick above, which Agent keeps as an opaque
 `<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `assignment:<id>`; the one it holds in its role
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
-when all its sessions are."""
+when all its sessions are.
+
+An agent's **version** is what it was in Claude Code's words when an assignment was born (`fingerprint`, ADR 0042 D2); its versions are
+its assignments grouped by it (`versions`)."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -19,6 +24,7 @@ from debussy.kernel.errors import invalid, not_found, refused
 KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # a session's: the agent's current session bears its name
 NOT_OWNERS = ("engine", "session", "external")  # a caller; one of an agent's own sessions; a session outside Debussy's model
+FINGERPRINT = 12  # the hexadecimal digits a version's fingerprint keeps
 
 
 @dataclass(frozen=True)
@@ -41,6 +47,13 @@ def checked_role(role: str) -> str:
     if KIND.fullmatch(role) is None:
         raise invalid("ROLE", f"rôle invalide {role!r} : un mot en minuscules (lead)")
     return role
+
+
+def checked_agent(id: str) -> str:
+    """The id of a declared agent, as a read names it: the word its file is named after."""
+    if KIND.fullmatch(id) is None:
+        raise invalid("AGENT", f"agent invalide {id!r} : un mot en minuscules (lead)")
+    return id
 
 
 @dataclass(frozen=True)
@@ -109,3 +122,40 @@ def held[S: Played](sessions: Sequence[S], role: str) -> S | None:
     archived, else the newest archived), for a page that has already read them."""
     mine = [s for s in sessions if s.role == role]
     return next((s for s in mine if not s.archived), mine[0] if mine else None)
+
+
+def fingerprint(args: str) -> str:
+    """The version of the agent an assignment was born of (ADR 0042, D2): a fingerprint of its words for Claude Code, kept at its birth
+    (`AssignmentEntry.args`, ADR 0032 D5). They hold all it was given (its instructions, its persona's name and personality, its skills,
+    its tools, its model, its effort) and nothing it was not (its face, the way its file is written). Read as a list: an assignment
+    adopted before any declaration (`''`) is of the version of one born of an agent declared nowhere (`[]`)."""
+    words = json.loads(args) if args else []
+    return hashlib.sha256(json.dumps(words, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()[:FINGERPRINT]
+
+
+@dataclass(frozen=True)
+class Version:
+    """A version of an agent and the assignments born of it, newest first."""
+
+    number: int  # 1: the first it was born of
+    fingerprint: str
+    assignments: tuple[Listed, ...]
+
+    @property
+    def since(self) -> str:
+        """When the first assignment of it was born."""
+        return self.assignments[-1].entry.born_at
+
+    @property
+    def cost_usd(self) -> float:
+        return sum(a.cost_usd for a in self.assignments)
+
+
+def versions(assignments: Sequence[Listed]) -> list[Version]:
+    """An agent's versions, from its assignments read newest first: grouped by the fingerprint of what each was born of, numbered in the
+    order the first of each was born (an agent changed back to what it was is that version again), the newest first."""
+    born: dict[str, list[Listed]] = {}
+    for a in reversed(assignments):
+        born.setdefault(fingerprint(a.entry.args), []).append(a)
+    found = [Version(n, f, tuple(reversed(mine))) for n, (f, mine) in enumerate(born.items(), 1)]
+    return found[::-1]
