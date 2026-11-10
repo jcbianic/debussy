@@ -48,3 +48,10 @@ test("the list shows the lanes not archived, and the archived ones too when the 
   assert.deepEqual(lanesArchivedQuery(false), {});   // a plain list has a plain address
   assert.deepEqual(lanesArchivedQuery(true), { archived: "1" });
 });
+
+test("the lines of a lane's journal the cards and its orchestrator write are in words", () => {
+  const line = (kind: string, text: string) => ({ id: 1, at: "", actor: "director", actor_name: "director", kind, text });
+  assert.equal(laneLineText(line("joined", "12")), "a fait entrer la carte 12");
+  assert.equal(laneLineText(line("left", "12")), "a fait sortir la carte 12");
+  assert.equal(laneLineText(line("progress", "Le scope est posé")), "en est à : Le scope est posé");
+});

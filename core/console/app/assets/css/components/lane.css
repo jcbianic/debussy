@@ -15,3 +15,8 @@
 .lane-journal time { color: var(--sk-ink2); font-size: 12px; }
 .lane-journal p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lane-journal li[data-kind="opened"] p { color: var(--sk-ink2); }
+
+/* LaneRail: its orchestrator and the sessions it owns. */
+.lane-orchestrator { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; }
+.lane-sessions { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.lane-sessions li { display: flex; align-items: center; gap: 8px; }

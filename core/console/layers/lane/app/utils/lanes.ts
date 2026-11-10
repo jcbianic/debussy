@@ -7,6 +7,7 @@ export type LaneView = Schemas["LaneView"];
 export type LaneDetail = Schemas["LaneDetail"];
 export type LaneListing = Schemas["LaneListing"];
 export type LaneLine = Schemas["LaneLine"];
+export type LaneActivity = Schemas["LaneActivity"];
 export type NewLaneRequest = Schemas["NewLane"];
 /** A lane type of a board, as the brick lists it (the first is the default). */
 export type LaneType = Schemas["CardTypeView"];
@@ -47,5 +48,8 @@ export function laneLineText(l: LaneLine): string {
   if (l.kind === "opened") return `a ouvert la lane « ${l.text} »`;
   if (l.kind === "state") return `a passé la lane à ${l.text}`;
   if (l.kind === "archived") return l.text ? `a archivé la lane : ${l.text}` : "a archivé la lane";
+  if (l.kind === "joined") return `a fait entrer la carte ${l.text}`;
+  if (l.kind === "left") return `a fait sortir la carte ${l.text}`;
+  if (l.kind === "progress") return `en est à : ${l.text}`;
   return `${l.kind} : ${l.text}`;
 }
