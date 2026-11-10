@@ -115,6 +115,10 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   `test_what_the_console_polls_touches_nothing_outside_the_ledger` (core/tests/test_polled.py) reads from the console's source every
   route it polls and asks each of the gateway: none opens or lists a file, starts a process or calls an adapter, but those named in
   `TOUCHING`, with why, a list that only shrinks.
+- **The console rests when nothing changes.** It stays open all day: a state that lasts (a run, a card at work) is drawn still, an
+  animation plays a bounded number of times (stylelint's `declaration-property-value-disallowed-list`; the restart's wait is the one
+  loop, named in place). A hidden tab reads and ticks nothing, and a read that answers the same leaves its data as it is, so nothing
+  is drawn again (`whileShown`, `keepSame` in `app/utils/polling.ts`): `usePolledRead.test.ts` and `useNow.test.ts` hold it.
 - **Exit codes** of the CLI: 0 done (a held message too); 1 not found: what the request names does not exist (or what it needs is not
   there: the instance, the checkout), and `debussy start|stop` failing; 2 invalid: the request is malformed or incomplete, fixing it
   fixes it; 3 refused: a well-formed request that the current state or the caller's rights forbid (a hard gate, a right, a conflict
