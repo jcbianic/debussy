@@ -76,7 +76,7 @@ ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "workspace", "fake"},
     "agent": {"service", "store"},
     "board": {"service", "store", "files", "clones", "github"},
-    "card": {"service", "store"},
+    "card": {"service", "store", "git"},
     "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
     "account": {"service", "store", "claude", "quota"},
