@@ -134,7 +134,7 @@ class Assignments:
             of.setdefault(s.owner, []).append(s)
         versions = d.versions(held)
         number = {a.entry.id: v.number for v in versions for a in v.assignments}
-        now = d.fingerprint(json.dumps((core or Agent(id)).over(mine).args())) if (core or mine) and not error else ""
+        now = d.fingerprint((core or Agent(id)).over(mine).kept()) if (core or mine) and not error else ""
         return AgentDetail(
             agent=self._identity(id, held, (core, mine, error)),
             posts=posts,
@@ -243,6 +243,7 @@ class Assignments:
             cwd=birth.cwd,
             brief=birth.brief.strip(),
             args=json.dumps(role.args(), ensure_ascii=False),
+            agent=role.kept(),
         )
         return Listed(self._store.add(entry))
 

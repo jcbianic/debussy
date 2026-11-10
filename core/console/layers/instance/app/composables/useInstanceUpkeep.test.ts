@@ -42,6 +42,19 @@ test("a restart asked is followed: asked, going, down while the gateway is silen
   await unmount();
 });
 
+test("a restart whose gateway is already down when the page reads again is followed all the same", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  gateway.on("POST /api/instance/restart", { asked_at: "now" });
+  const { result, unmount } = await open();
+  gateway.on("GET /api/instance/upkeep", () => { throw gateway.failure(502, "passerelle arrêtée"); });   // `debussy start` took it at once
+  assert.equal(await result.restart(), true);
+  assert.deepEqual(result.transition.value, { kind: "restart", phase: "down" });
+  gateway.on("GET /api/instance/upkeep", upkeep("done", "restart"));
+  await tick(2000);
+  assert.deepEqual(result.transition.value, { kind: "restart", phase: "back" });
+  await unmount();
+});
+
 test("an update asked by another page is followed here too: the transition is shared", async () => {
   gateway.on("GET /api/instance/upkeep", upkeep("idle"));
   const { result, unmount } = await open();

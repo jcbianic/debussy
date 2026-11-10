@@ -6,8 +6,8 @@ changed: the Director, another agent (it is then a **sub-agent**), or something 
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
 when all its sessions are.
 
-An agent's **version** is what it was in Claude Code's words when an assignment was born (`fingerprint`, ADR 0042 D2); its versions are
-its assignments grouped by it (`versions`)."""
+A **version of an agent** is what it was when an assignment was born: its instructions and its permissions (`fingerprint`, ADR 0042
+D2); its versions are its assignments grouped by it (`versions`)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found, refused
@@ -71,6 +71,7 @@ class AssignmentEntry:
     cwd: str = ""
     brief: str = ""  # what its first session is told before the first message: what it works on (its role says what it is)
     args: str = ""  # its role in Claude Code's words (`Agent.args`), a JSON list, given to each session it starts
+    agent: str = ""  # the agent it was born of, whole (`Agent.kept`), a JSON object; '' when born before it was kept
     id: int | None = None  # the ledger's, None before it is added
 
 
@@ -125,13 +126,41 @@ def held[S: Played](sessions: Sequence[S], role: str) -> S | None:
     return next((s for s in mine if not s.archived), mine[0] if mine else None)
 
 
-def fingerprint(args: str) -> str:
-    """The version of the agent an assignment was born of (ADR 0042, D2): a fingerprint of its words for Claude Code, kept at its birth
-    (`AssignmentEntry.args`, ADR 0032 D5). They hold all it was given (its instructions, its persona's name and personality, its skills,
-    its tools, its model, its effort) and nothing it was not (its face, the way its file is written). Read as a list: an assignment
-    adopted before any declaration (`''`) is of the version of one born of an agent declared nowhere (`[]`)."""
-    words = json.loads(args) if args else []
-    return hashlib.sha256(json.dumps(words, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()[:FINGERPRINT]
+VERSIONED = (
+    "instructions",
+    "skills",
+    "allowed_tools",
+    "disallowed_tools",
+)  # what makes a version of an agent: its instructions, its permissions
+
+
+def fingerprint(agent: str, args: str = "") -> str:
+    """The version of the agent an assignment was born of (ADR 0042, D2): a fingerprint of its instructions and its permissions (its
+    skills, the tools it has, those it never has), read from the agent it kept (`AssignmentEntry.agent`, `Agent.kept`). Its persona, its
+    face, its model, its effort and the way its file is written make none: the instructions are read without their margins, a list in
+    any order, unwritten (all the tools) apart from empty. An assignment born before it kept its agent is read from its words for Claude
+    Code (`args`): its permissions exactly, from its definition (`--agents`), its instructions as they were added to its system prompt
+    (`--append-system-prompt`), its persona's name and personality first when it had any; one adopted before any declaration (`''`) is
+    of the version of one born of an agent declared nowhere."""
+    words: dict[str, Any] = json.loads(agent) if agent else _from_claude_code(json.loads(args) if args else [])
+    kept = {k: (words.get(k) or "").strip() if k == "instructions" else _set(words.get(k)) for k in VERSIONED}
+    return hashlib.sha256(json.dumps(kept, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()[:FINGERPRINT]
+
+
+def _set(names: list[str] | None) -> list[str] | None:
+    return None if names is None else sorted(set(names))
+
+
+def _from_claude_code(args: list[str]) -> dict[str, Any]:
+    """What an agent's words for Claude Code (`Agent.args`) say of what makes its version."""
+    after = {a: args[n + 1] for n, a in enumerate(args[:-1]) if a in ("--agents", "--append-system-prompt")}
+    defined: dict[str, Any] = next(iter(json.loads(after["--agents"]).values()), {}) if "--agents" in after else {}
+    return {
+        "instructions": after.get("--append-system-prompt", ""),
+        "skills": defined.get("skills"),
+        "allowed_tools": defined.get("tools"),
+        "disallowed_tools": defined.get("disallowedTools"),
+    }
 
 
 @dataclass(frozen=True)
@@ -153,10 +182,10 @@ class Version:
 
 
 def versions(assignments: Sequence[Listed]) -> list[Version]:
-    """An agent's versions, from its assignments read newest first: grouped by the fingerprint of what each was born of, numbered in the
+    """An agent's versions, from its assignments read newest first: grouped by the fingerprint of the agent each was born of, numbered in the
     order the first of each was born (an agent changed back to what it was is that version again), the newest first."""
     born: dict[str, list[Listed]] = {}
     for a in reversed(assignments):
-        born.setdefault(fingerprint(a.entry.args), []).append(a)
+        born.setdefault(fingerprint(a.entry.agent, a.entry.args), []).append(a)
     found = [Version(n, f, tuple(reversed(mine))) for n, (f, mine) in enumerate(born.items(), 1)]
     return found[::-1]
