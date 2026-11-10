@@ -67,6 +67,15 @@ def test_the_transcript_is_looked_for_only_once_the_run_has_ended(tmp_path):
     assert runner.observe(Ref("gone", None, "s-9")).transcript == str(proj / "s-9.jsonl")
 
 
+def test_a_transcript_the_ledger_knows_is_not_looked_for_again(tmp_path):
+    proj = tmp_path / "claude" / "projects" / "p"
+    proj.mkdir(parents=True)
+    (proj / "s-9.jsonl").write_text("{}")
+    runner = ClaudeLocal(tmp_path / "logs", claude_dir=tmp_path / "claude")
+    assert runner.observe(Ref("gone", None, "s-9", "/kept/s-9.jsonl")).transcript == "/kept/s-9.jsonl"  # not the one a search finds
+    assert runner.observe(Ref("live", os.getpid(), "s-9", "/kept/s-9.jsonl")).transcript is None  # alive: none yet
+
+
 def test_read_stream_reports_an_error_result(tmp_path):
     p = tmp_path / "r.jsonl"
     p.write_text(json.dumps({"type": "result", "is_error": True, "result": "boom", "num_turns": 1}) + "\n")

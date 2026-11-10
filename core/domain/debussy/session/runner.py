@@ -5,14 +5,15 @@ detached. The test double is `fake.FakeAgent`: two adapters, a real seam.
 
   launch(l)          a new Claude session (`--session-id <launch.session>`), in its own process group
   send(session, l)   a new run of an existing session (`--resume <session>`)
-  observe(ref, n)    where the run stands: alive, exit code, what it cost and said so far, its last `n` steps
+  observe(ref, n)    where the run stands: alive, exit code, what it cost and said so far, its last `n` steps, and once it has
+                     ended, the transcript of its session (the one `ref` carries, when the ledger knows it already)
   kill(ref)          SIGTERM the run's process group
 
 What the adapter hides: the run's files (<logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code) and a
 small supervisor (`_supervise.py`, started by its path) that waits for claude and writes `<run>.rc` once, so a run whose process is
 gone and whose `.rc` is missing is a lost one. A launched process gets DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID in its environment.
 The stream is read by `stream.parse_stream` (the same parse the fake's runs go through), again only when it has changed (its size or its time), so a run that ended is parsed once, and Claude Code's
-transcript is looked for only once the run has ended.
+transcript is looked for only once the run has ended, and not again once the ledger keeps it (`Ref.transcript`).
 """
 
 from __future__ import annotations
@@ -50,11 +51,13 @@ class Launch:
 
 @dataclass(frozen=True)
 class Ref:
-    """A run already started: its id, the pid of its supervisor (a process group leader), the session it belongs to."""
+    """A run already started: its id, the pid of its supervisor (a process group leader), the session it belongs to, and where Claude
+    Code keeps that session's transcript, once the ledger knows it."""
 
     run: str
     pid: int | None = None
     session: str = ""
+    transcript: str | None = None
 
 
 @dataclass(frozen=True)
@@ -110,7 +113,7 @@ class ClaudeLocal:
             exit_code=self._exit_code(ref.run),
             summary=summary,
             steps=all_steps[-steps:] if steps else (),
-            transcript=None if alive else self._transcript(ref.session),
+            transcript=None if alive else ref.transcript or self._transcript(ref.session),
             trace=trace,
         )
 

@@ -56,7 +56,7 @@ class FakeAgent:
             exit_code=run.rc,
             summary=summary,
             steps=tuple(all_steps[-steps:]) if steps else (),
-            transcript=None if run.alive else run.transcript,
+            transcript=None if run.alive else ref.transcript or run.transcript,
             trace=trace,
         )
 

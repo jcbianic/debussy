@@ -214,7 +214,7 @@ class Sessions:
         seen: list[StepView] = []
         if steps and runs:
             last = runs[-1]
-            seen = [StepView.model_validate(x) for x in self._runner.observe(Ref(last.id, last.pid, last.session), steps).steps]
+            seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last), steps).steps]
         return Detail(
             session=SessionView.of(x),
             runs=[RunView.model_validate(r) for r in runs],
@@ -255,7 +255,7 @@ class Sessions:
         with self._lock:
             s = self._need(key)
             runs = self._store.runs(s.id)
-        return tr.digest(s.id, [(r, self._runner.observe(Ref(r.id, r.pid, r.session)).trace) for r in runs], workspace.facts(s.cwd))
+        return tr.digest(s.id, [(r, self._runner.observe(_ref(r)).trace) for r in runs], workspace.facts(s.cwd))
 
     def list(
         self,
@@ -502,7 +502,7 @@ class Sessions:
 
     def _settle(self, r: Run) -> int:
         """Where a live run stands, from its process (read with the lock released); returns 1 when it ended."""
-        ev = self._runner.observe(Ref(r.id, r.pid, r.session))
+        ev = self._runner.observe(_ref(r))
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():
             now_r = self._store.run(r.id)
@@ -579,6 +579,11 @@ class Sessions:
         s = self._need(session)
         status, ended, cost = d.rollup(self._store.runs(session))
         self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))
+
+
+def _ref(r: Run) -> Ref:
+    """A run of the ledger as its runner knows it: with the transcript its end found, not to be looked for again."""
+    return Ref(r.id, r.pid, r.session, r.transcript)
 
 
 def _before(stamp: str, days: int) -> str:
