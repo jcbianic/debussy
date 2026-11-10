@@ -19,3 +19,10 @@
 
 /* An agent's page: its instructions, as long as they are, in a readable measure. */
 .agent-instructions { max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
+
+/* AgentComparison: a post, its name then where; an agent's versions under it, lighter; the number a mean is taken on, beside it. */
+.agent-post { display: flex; flex-direction: column; gap: 8px; }
+.agent-post + .agent-post { margin-top: 24px; }
+.agent-post h2 { margin: 0; font-size: 15px; }
+.agent-version { padding-left: 16px; color: var(--sk-ink2); }
+.agent-count { color: var(--sk-ink2); font-size: 12px; }
