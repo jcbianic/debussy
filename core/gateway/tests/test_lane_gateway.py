@@ -30,3 +30,49 @@ def test_refusals_have_their_status_and_their_code(client, world):
     assert no_type.status_code == 409 and no_type.json()["code"] == "NO_TYPE"
     client.post("/lanes", json={"id": "1.8.0", "board": "flux", "title": "T"})
     assert client.post("/lanes", json={"id": "1.8.0", "board": "flux", "title": "T"}).status_code == 409
+
+
+def test_a_lane_moves_where_its_board_admits_and_its_view_says_where_it_can_go(client, world):
+    world.add_lane_board("flux")
+    client.post("/lanes", json={"id": "1.8.0", "board": "flux", "title": "La 1.8.0"})
+    moves = client.get("/lanes/1.8.0").json()["moves"]
+    assert [(m["state"], m["label"], bool(m["refused"])) for m in moves] == [("building", "building", False), ("ready", "Prête", True)]
+    r = client.post("/lanes/1.8.0/state", json={"to": "building"})
+    assert r.status_code == 200 and r.json()["state"] == "building"
+    d = client.get("/lanes/1.8.0").json()
+    assert [m["state"] for m in d["moves"]] == ["scope", "ready"] and not d["moves"][1]["refused"]
+    assert [(x["kind"], x["text"], x["actor"]) for x in d["journal"]][-1] == ("state", "building", "director")
+
+
+def test_a_move_the_board_refuses_is_a_409_with_its_reason_and_a_word_that_is_no_state_a_422(client, world):
+    world.add_lane_board("flux")
+    client.post("/lanes", json={"id": "1.8.0", "board": "flux", "title": "La 1.8.0"})
+    refused = client.post("/lanes/1.8.0/state", json={"to": "ready"})
+    assert refused.status_code == 409 and refused.json()["code"] == "FROM" and "building" in refused.json()["detail"]
+    assert refused.json()["detail"].endswith(
+        client.get("/lanes/1.8.0").json()["moves"][1]["refused"]
+    )  # what was offered is what is refused
+    assert client.post("/lanes/1.8.0/state", json={"to": "no-such-state"}).status_code == 422
+    assert client.post("/lanes/1.8.0/state", json={}).status_code == 422  # malformed
+    assert client.post("/lanes/7.7.7/state", json={"to": "building"}).status_code == 404
+    assert client.get("/lanes/1.8.0").json()["lane"]["state"] == "scope"
+
+
+def test_an_archived_lane_leaves_the_default_list_keeps_its_page_and_no_longer_moves(client, world):
+    world.add_lane_board("flux")
+    for id in ("1.8.0", "1.9.0"):
+        client.post("/lanes", json={"id": id, "board": "flux", "title": f"La {id}"})
+    r = client.post("/lanes/1.8.0/archive", json={"reason": "abandonnée"})
+    assert r.status_code == 200 and r.json()["archived_at"]
+    assert [x["id"] for x in client.get("/lanes", params={"board": "flux"}).json()["lanes"]] == ["1.9.0"]
+    every = client.get("/lanes", params={"board": "flux", "all": "true"}).json()
+    assert [(x["id"], bool(x["archived_at"])) for x in every["lanes"]] == [("1.9.0", False), ("1.8.0", True)]
+    assert every["destinations"] == ["1.9.0"]  # an archived lane is no destination
+    d = client.get("/lanes/1.8.0").json()
+    assert d["moves"] == [] and (d["journal"][-1]["kind"], d["journal"][-1]["text"]) == ("archived", "abandonnée")
+    moved = client.post("/lanes/1.8.0/state", json={"to": "building"})
+    assert moved.status_code == 409 and moved.json()["code"] == "ARCHIVED"
+    assert client.post("/lanes/1.9.0/archive").status_code == 200  # a reason is optional
+    assert client.post("/lanes/7.7.7/archive").status_code == 404
+    again = client.post("/lanes", json={"id": "tableau", "board": "flux", "title": "T", "destination": "1.8.0"})
+    assert again.status_code == 409 and again.json()["code"] == "DESTINATION"

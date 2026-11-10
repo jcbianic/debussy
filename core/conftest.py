@@ -203,6 +203,10 @@ label = "Scope"
 [[lanes.states]]
 id = "building"
 from = ["scope"]
+[[lanes.states]]
+id = "ready"
+label = "Prête"
+from = ["building"]
 [[lanes.types]]
 id = "release"
 label = "Release"
@@ -396,7 +400,8 @@ class World:
         return self.define(id, text + '[[types]]\nid = "card"\nlabel = "Carte"\n')
 
     def add_lane_board(self, id):
-        """A board that opens lanes born at `scope`, of two types: `release` (branch `release/<id>`) and `feature` (`lane/<id>`)."""
+        """A board that opens lanes born at `scope`, then `building` (from `scope` only) and `ready` (from `building` only), of two types:
+        `release` (branch `release/<id>`) and `feature` (`lane/<id>`)."""
         return self.define(id, LANE_BOARD.format(name=id))
 
     @property

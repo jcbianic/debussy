@@ -31,7 +31,21 @@ export const toLaneRequest = (board: string, f: NewLaneForm): NewLaneRequest => 
 /** Where a lane lands, in words: the trunk (no destination), or the lane named. */
 export const laneLandsText = (l: Pick<LaneView, "destination">) => (l.destination ? `la lane ${l.destination}` : "le tronc");
 
+type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
+
+/** Whether the URL asks for the archived lanes too (`?archived=1`); an odd value is the default: they are left out. */
+export function lanesWithArchived(query: RouteQuery): boolean {
+  const v = Array.isArray(query.archived) ? query.archived[0] : query.archived;
+  return v === "1" || v === "true";
+}
+
+/** What goes into the URL: nothing for the default, so that a plain list has a plain address. */
+export const lanesArchivedQuery = (on: boolean): Record<string, string> => (on ? { archived: "1" } : {});
+
 /** A line of a lane's journal in words; a kind the console does not know yet is shown as the brick gave it. */
 export function laneLineText(l: LaneLine): string {
-  return l.kind === "opened" ? `a ouvert la lane « ${l.text} »` : `${l.kind} : ${l.text}`;
+  if (l.kind === "opened") return `a ouvert la lane « ${l.text} »`;
+  if (l.kind === "state") return `a passé la lane à ${l.text}`;
+  if (l.kind === "archived") return l.text ? `a archivé la lane : ${l.text}` : "a archivé la lane";
+  return `${l.kind} : ${l.text}`;
 }

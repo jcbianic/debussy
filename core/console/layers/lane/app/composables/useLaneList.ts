@@ -1,7 +1,7 @@
-// A board's lanes, newest first, read again and again.
-export function useLaneList(board: Ref<string>) {
+// A board's lanes, newest first, read again and again: those not archived, the archived ones too when `all`.
+export function useLaneList(board: Ref<string>, all: Ref<boolean>) {
   const api = useLanesApi();
-  const { ready, data, error, refresh } = usePolledRead(() => `lanes:${board.value}`, () => api.list(board.value), { watch: [board] });
+  const { ready, data, error, refresh } = usePolledRead(() => `lanes:${board.value}:${all.value}`, () => api.list(board.value, all.value), { watch: [board, all] });
   const lanes = computed(() => data.value?.lanes ?? []);
   /** What opening a lane here takes, which the brick computes: the board's lane types (the first is the default), the lanes that can be a destination. */
   const types = computed(() => data.value?.types ?? []);
