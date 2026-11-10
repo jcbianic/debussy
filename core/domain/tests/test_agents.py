@@ -403,14 +403,14 @@ def test_an_agent_is_read_with_its_identity_its_assignments_and_its_versions_new
     world.agent.finish(first.run, cost=0.25)
     world.sessions.sweep()
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))  # born of the same file: the same version
-    declare(world, "lead", 'model = "opus"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')  # a new version
+    declare(world, "lead", 'model = "opus"\nskills = ["tdd", "pr"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')  # a new one
     tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
     d = world.assignments.agent("lead")
     assert (d.agent.id, d.agent.declared_by, d.agent.model, d.agent.skills, d.agent.name, d.agent.face) == (
         "lead",
         ["instance"],
         "opus",
-        ["tdd"],
+        ["tdd", "pr"],
         "Ravel",
         "imagery/ravel.png",
     )
@@ -425,15 +425,97 @@ def test_an_agent_is_read_with_its_identity_its_assignments_and_its_versions_new
     assert d.versions[0].fingerprint != d.versions[1].fingerprint and len(d.versions[0].fingerprint) == 12
 
 
-def test_a_version_is_what_the_agent_was_in_claude_codes_words_not_its_face_nor_the_way_its_file_is_written(world):
-    declare(world, "lead", '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+def test_a_version_is_not_made_by_its_persona_its_face_its_model_its_effort_nor_the_way_its_file_is_written(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\nmodel = "sonnet"\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
-    declare(world, "lead", '# Ravel, en somme\n[persona]\nface = "imagery/ravel-2.png"\nname = "Ravel"\n')  # the same agent for Claude Code
+    declare(
+        world,
+        "lead",
+        '# Ravel, en somme\nmodel = "opus"\neffort = "max"\ninstructions = """\nTu mènes.\n"""\n'
+        '[persona]\nface = "imagery/ravel-2.png"\nname = "Maurice"\npersonality = "Précis."\n',
+    )
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
-    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9", over=Agent("lead", effort="max")))  # completed by the brick above
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9", over=Agent("lead", effort="low", model="haiku")))  # by a board
     d = world.assignments.agent("lead")
-    assert [a.version for a in d.assignments] == [2, 1, 1]
-    assert [(v.number, v.assignments, v.declared) for v in d.versions] == [(2, 1, False), (1, 2, True)]
+    assert [a.version for a in d.assignments] == [1, 1, 1]
+    assert [(v.number, v.assignments, v.declared) for v in d.versions] == [(1, 3, True)]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        'instructions = "Tu mènes, puis tu relis."\n',
+        'instructions = "Tu mènes."\nskills = ["tdd"]\n',
+        'instructions = "Tu mènes."\nallowed_tools = ["Read"]\n',
+        'instructions = "Tu mènes."\ndisallowed_tools = ["WebFetch"]\n',
+        'instructions = "Tu mènes."\nallowed_tools = []\n',  # none of the tools is not all of them (unwritten)
+    ],
+)
+def test_a_change_of_its_instructions_or_its_permissions_makes_a_version(world, changed):
+    declare(world, "lead", 'instructions = "Tu mènes."\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    declare(world, "lead", changed)
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1]
+
+
+@pytest.mark.parametrize("over", [Agent("lead", instructions="Tu mènes ce board."), Agent("lead", skills=("pr",))])
+def test_a_board_that_completes_its_instructions_or_its_permissions_makes_a_version(world, over):
+    declare(world, "lead", 'instructions = "Tu mènes."\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8", over=over))
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
+    d = world.assignments.agent("lead")
+    assert [a.version for a in d.assignments] == [1, 2, 1]
+    assert [(v.number, v.declared) for v in d.versions] == [(2, False), (1, True)]
+
+
+def test_the_order_of_a_list_of_permissions_makes_no_version(world):
+    declare(world, "lead", 'skills = ["tdd", "pr"]\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    declare(world, "lead", 'skills = ["pr", "tdd"]\n')
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    assert [a.version for a in world.assignments.agent("lead").assignments] == [1, 1]
+
+
+def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\nmodel = "opus"\n[persona]\nname = "Ravel"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7", over=Agent("lead", skills=("pr",))))
+    kept = json.loads(world.ledger.db.execute("SELECT agent FROM assignments WHERE name = 'lead-7'").fetchone()[0])
+    assert kept == {
+        "id": "lead",
+        "instructions": "Tu mènes.",
+        "skills": ["pr"],
+        "allowed_tools": None,
+        "disallowed_tools": None,
+        "model": "opus",
+        "effort": None,
+        "persona": {"name": "Ravel", "face": None, "personality": None},
+    }
+
+
+def unkept(world, name):
+    """As an assignment born before its agent was kept (agent.SCHEMA_V4): its words for Claude Code alone."""
+    world.ledger.db.execute("UPDATE assignments SET agent = '' WHERE name = ?", (name,))
+
+
+def test_an_assignment_born_before_its_agent_was_kept_is_read_from_its_words_for_claude_code(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\nskills = ["tdd"]\nallowed_tools = ["Read"]\nmodel = "opus"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    unkept(world, "lead-7")
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    declare(world, "lead", 'instructions = "Tu mènes."\nskills = ["tdd"]\nallowed_tools = ["Read", "Bash"]\n')
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
+    unkept(world, "lead-9")
+    assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1, 1]
+
+
+def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_version_of_its_own(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\n[persona]\nname = "Ravel"\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    unkept(world, "lead-7")  # its instructions are read as it received them, after who it presents itself as
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1]
 
 
 def test_an_agent_of_more_assignments_than_a_query_may_name_is_read_whole(world):
@@ -446,7 +528,7 @@ def test_an_agent_of_more_assignments_than_a_query_may_name_is_read_whole(world)
 
 def test_an_agent_adopted_before_any_declaration_and_one_born_bare_are_one_version(world):
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))  # declared nowhere: Claude Code's own
-    world.ledger.db.execute("UPDATE assignments SET args = '' WHERE name = 'lead-7'")  # as the migration adopted it, before ADR 0032
+    world.ledger.db.execute("UPDATE assignments SET args = '', agent = '' WHERE name = 'lead-7'")  # as adopted, before ADR 0032
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
     assert [(v.number, v.assignments) for v in world.assignments.agent("lead").versions] == [(1, 2)]
 

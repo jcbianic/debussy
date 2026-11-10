@@ -20,13 +20,14 @@ field, a field written replacing the one below whole. Every key is known; anothe
     parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.over(other)          this agent completed by `other`
-    agent.args()               its launch arguments for Claude Code"""
+    agent.args()               its launch arguments for Claude Code
+    agent.kept()               the agent whole, as an assignment keeps the one it was born of"""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, fields, replace
+from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
 from debussy.agent.model import checked_role
@@ -75,6 +76,11 @@ class Agent:
         p = self.persona
         lines = [*([f"Tu t'appelles {p.name}."] if p.name else []), *([p.personality.strip()] if p.personality else [])]
         return "\n\n".join(x for x in ("\n".join(lines), (self.instructions or "").strip()) if x)
+
+    def kept(self) -> str:
+        """The agent whole, as JSON: what an assignment keeps of the agent it was born of, to read its version again (`model.fingerprint`)
+        and what it was."""
+        return json.dumps(asdict(self), ensure_ascii=False)
 
     def args(self) -> list[str]:
         """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
