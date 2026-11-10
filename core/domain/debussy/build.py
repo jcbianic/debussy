@@ -60,10 +60,15 @@ class Debussy:
 
         return lambda owner, role: priority.rank(role, *place(owner))
 
+    def renewal(self, owner: str, role: str) -> session.Renewal | None:
+        """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
+        return self.assignments.renewal(owner, role)
+
     def sweep(self) -> dict[str, session.Swept | board.Synced | card.Released | Sampled | QuotaSampled]:
-        """The engine's pass over every brick, in order. Idempotent. An agent has none yet."""
+        """The engine's pass over every brick, in order. Idempotent. An agent has none of its own: it tells Session's when its sessions
+        give way to a new one (`renewal`)."""
         return {
-            "sessions": self.sessions.sweep(self.ranking()),
+            "sessions": self.sessions.sweep(self.ranking(), self.renewal),
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
             "host": self.host.sample(),

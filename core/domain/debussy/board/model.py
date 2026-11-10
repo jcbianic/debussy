@@ -190,6 +190,7 @@ class Post:
 
     function: str
     agents: tuple[tuple[str, int], ...]
+    threshold: int = 0  # its own threshold, in percent of its sessions' window (ADR 0042, D6); 0: none, its model's or the instance's
 
     def draw(self, chance: Draw) -> str:
         """The agent an assignment of this post is given, drawn by `chance` among its agents by their weights."""

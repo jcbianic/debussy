@@ -49,6 +49,18 @@ def test_show_prints_an_agent_and_its_sessions(world, monkeypatch):
     assert "archived" in agent(world, monkeypatch, "list", "-a").output
 
 
+def test_show_says_an_assignment_changed_session_at_its_threshold_and_why_the_former_one_was_archived(world, monkeypatch):
+    born(world)
+    first = world.sessions.get("lead-7").runs[-1].id
+    world.agent.usage(first, used=150_000, window=200_000)
+    world.agent.finish(first)
+    world.sessions.sweep()
+    world.assignments.tell(AssignmentTell(name="lead-7", text="encore"))
+    out = agent(world, monkeypatch, "show", "--name", "lead-7").output.splitlines()
+    assert out[3] == "current session lead-7 starting  its 2nd session: it changed session 1 time(s) at its threshold"
+    assert out[-1].endswith("archived: contexte rempli à 75 % de sa fenêtre (seuil 70 %) : une nouvelle session prend la suite")
+
+
 def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
     assert agent(world, monkeypatch, "show").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "personne").exit_code == 1

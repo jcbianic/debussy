@@ -14,11 +14,16 @@
                              what they cost (a read of files: not for a page that polls)
   agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions (a read of its file: the same)
   face(id)                   the image its persona names, in the instance's repository (a file)
+  renewal(owner, role)       when the sessions of an assignment (`assignment:<id>`) give way to a new one: its threshold, its post's
+                             else its model's else the instance's (`Relief.of`), and its brief, what the new one is told first; the
+                             pass's word to Session (`Sessions.sweep`), as `tell` gives it to its own (ADR 0042, D5, D6)
 
 An agent's sessions are owned by `assignment:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
 ledger's lock guards its connection, nothing else: `Sessions.tell` is called with it released (it launches a process once its own
 transaction is committed). A birth is one transaction, its first session another: Session's, addressed by the agent's owner key and
-role, which picks its current session or starts it (two first messages at once end as one session told both)."""
+role, which picks its current session or starts it (two first messages at once end as one session told both). Each launch of a run
+reads its threshold (`Renewal`): a session whose context reached it gives way to a new one of the same assignment, never during a
+run (ADR 0042, D5)."""
 
 from __future__ import annotations
 
@@ -50,8 +55,9 @@ from debussy.agent.views import (
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found
+from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
-from debussy.session import Attachment, Effort, Sessions, SessionView, Start, Tell, Told
+from debussy.session import Attachment, Effort, Renewal, Sessions, SessionView, Start, Tell, Told
 
 
 class Assignments:
@@ -64,14 +70,15 @@ class Assignments:
         core: Sequence[Agent] = (),
         functions: Sequence[str] = (),
         posts: Callable[[str], Sequence[AgentPost]] = lambda id: (),
+        relief: Relief | None = None,
         clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `core`: the agents the bricks above declare in their code, the ones `agents()` lists first; `functions`: the words of the posts
         the bricks above give, one of which an agent's function is (ADR 0042, D4); `posts`: the posts an agent holds, read by the bricks
-        above that give them (a read of their ledger: this brick names none of them)."""
+        above that give them (a read of their ledger: this brick names none of them); `relief`: the instance's thresholds (none: the default one's)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
-        self._core, self._functions, self._posts = {r.id: r for r in core}, tuple(functions), posts
+        self._core, self._functions, self._posts, self._relief = {r.id: r for r in core}, tuple(functions), posts, relief or Relief()
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -144,6 +151,24 @@ class Assignments:
             ],
             versions=[AgentVersion.of(v, now) for v in versions],
         )
+
+    def renewal(self, owner: str, role: str) -> Renewal | None:
+        """When the sessions `owner` holds in `role` give way to a new one: an assignment's (`assignment:<id>`, in its own role) at its
+        threshold, told its brief again (`Renewal`); None for any other owner. What the pass gives Session for what waits."""
+        kind, _, ref = owner.partition(":")
+        if kind != "assignment" or not ref.isdigit():
+            return None
+        with self._lock:
+            found = self._store.listed(id=int(ref))
+        if not found or found[0].entry.role != role:
+            return None
+        current = self._sessions.held(owner, role)
+        return self._renewal(found[0], current) if current is not None else None
+
+    def _renewal(self, a: Listed, current: SessionView) -> Renewal:
+        """The renewal of `a`'s sessions, its threshold read for the model of its current session (`Relief.of`)."""
+        model = current.context.model if current.context is not None and current.context.model else current.model
+        return Renewal(at=self._relief.of(model, a.entry.threshold) / 100, instructions=a.entry.brief)
 
     def face(self, id: str) -> Path:
         """The image the agent's persona names (`face`), in the instance's repository: NOT_FOUND when it names none or there is no such
@@ -244,13 +269,16 @@ class Assignments:
             brief=birth.brief.strip(),
             args=json.dumps(role.args(), ensure_ascii=False),
             agent=role.kept(),
+            threshold=birth.threshold,
         )
         return Listed(self._store.add(entry))
 
     def _speak(self, a: Listed, text: str, caller: Caller, files: Sequence[Attachment] = ()) -> Told:
         """`text` told to the agent's current session, the one it holds in its role (`Sessions.held`); while it has none, Session starts
-        it in the same transaction, bearing the agent's name when it is free, its brief told before the text."""
+        it in the same transaction, bearing the agent's name when it is free, its brief told before the text. A current session whose
+        context reached the threshold gives way to a new one, at the launch of its next run (`Renewal`)."""
         e = a.entry
+        current = self._sessions.held(_own(a), e.role)
         start = Start(
             title=e.title,
             model=e.model,
@@ -259,7 +287,10 @@ class Assignments:
             instructions=e.brief,
             args=json.loads(e.args) if e.args else [],
         )
-        return self._sessions.tell(Tell(owner=_own(a), role=e.role, name=e.name, text=text, files=list(files), start=start), caller)
+        renew = self._renewal(a, current) if current is not None else None
+        return self._sessions.tell(
+            Tell(owner=_own(a), role=e.role, name=e.name, text=text, files=list(files), start=start, renew=renew), caller
+        )
 
     def _owner(self, text: str) -> d.Owner:
         """The owner a request names; an agent owner by `assignment:<id>` or by its name, kept by its id."""

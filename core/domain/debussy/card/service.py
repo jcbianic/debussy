@@ -983,6 +983,7 @@ class Cards:
                 brief=o.brief,
                 default=o.default,
                 over=o.over,
+                threshold=o.threshold,
             )
             try:
                 self._agents.tell(
@@ -1008,6 +1009,7 @@ class Cards:
             brief=d.briefed(c, o.brief),
             default=o.default,
             over=o.over,
+            threshold=o.threshold,
         )
         return AssignmentTell(name=d.orchestrator(c.id), text=text, birth=birth)
 

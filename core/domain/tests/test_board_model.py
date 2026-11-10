@@ -304,6 +304,28 @@ def test_a_post_is_an_agent_a_list_of_agents_of_equal_weights_or_agents_and_thei
         assert refused(text.format(orchestrator=post)).startswith(why), post
 
 
+def test_a_post_may_say_its_threshold_in_its_long_form_its_agents_written_in_any_of_the_three():
+    text = minimal(TYPE + "orchestrator = {orchestrator}\n")
+    for agents, want in (
+        ('"satie"', (("satie", 1),)),
+        ('["satie", "ravel"]', (("satie", 1), ("ravel", 1))),
+        ("{ satie = 2 }", (("satie", 2),)),
+    ):
+        long = grammar.parse(text.format(orchestrator=f"{{ agents = {agents}, threshold = 60 }}")).cards.types[0].orchestrator
+        assert long == m.Post("orchestrator", want, threshold=60)
+    bare = grammar.parse(text.format(orchestrator='{ agents = "satie" }')).cards.types[0].orchestrator
+    assert bare is not None and bare.threshold == 0  # none: the model's or the instance's
+    for post, why in (
+        ('{ agents = "satie", threshold = 0 }', "types[0].orchestrator.threshold : une part de la fenêtre de contexte"),
+        ('{ agents = "satie", threshold = 101 }', "types[0].orchestrator.threshold : une part"),
+        ('{ agents = "satie", threshold = "60" }', "types[0].orchestrator.threshold : une part"),
+        ('{ agents = "satie", seuil = 60 }', "types[0].orchestrator.seuil : clé inconnue"),
+        ("{ threshold = 60 }", "types[0].orchestrator : la forme longue d'un poste nomme ses agents"),
+        ("{ satie = 1, threshold = 60 }", "types[0].orchestrator : la forme longue d'un poste nomme ses agents"),
+    ):
+        assert refused(text.format(orchestrator=post)).startswith(why), post
+
+
 def test_a_post_takes_only_agents_of_its_function_and_says_why_otherwise():
     text = minimal(TYPE + 'orchestrator = ["satie", "ravel"]\n')
     agents = {"satie": "orchestrator", "ravel": "board-master", "faure": ""}

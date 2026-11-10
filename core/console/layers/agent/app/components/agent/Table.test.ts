@@ -36,3 +36,13 @@ test("on an agent's page, each assignment shows the version it was born of in pl
   assert.doesNotMatch(now!.textContent!, /archivée/);
   assert.match(then!.textContent!, /lead-6[\s\S]*archivée[\s\S]*v1/);
 });
+
+test("an assignment that changed session at its threshold says which of its sessions is the current one", async () => {
+  const assignments = [assignment({ sessions: 3 }), assignment({ id: 2, key: "assignment:2", name: "lead-8" })];
+  const { findAll } = await mount(Table, { assignments });
+  const [renewed, once] = findAll("[data-test=assignment-row]");
+  const said = renewed!.querySelector("[data-test=assignment-renewed]")!;
+  assert.equal(said.textContent!.trim(), "3ᵉ session");
+  assert.match(said.getAttribute("title")!, /changé de session 2 fois/);
+  assert.equal(once!.querySelector("[data-test=assignment-renewed]"), null);
+});

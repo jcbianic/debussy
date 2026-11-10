@@ -13,7 +13,8 @@ another brick, an extension):
     sessions.held("ticket:12", "reviewer")   # that session (SessionView), the one not archived first, or None
     sessions.get("demo", steps=5); sessions.list(owner="ticket:12"); sessions.stop("demo", caller, reason="assez")
     sessions.trace("demo")     # what its runs did: their words and tools, the files changed, skills, connectors, context, its folder
-    sessions.archive("demo", caller); sessions.sweep()   # sweep(rank=): the order a brick above gives to what waits
+    sessions.archive("demo", caller); sessions.sweep()   # sweep(rank=, renew=): the order a brick above gives to what waits, and
+                               # when a session gives way to a new one of its owner and role (`Renewal`), as a tell's `renew` says it
     sessions.annotate("demo", "Un titre", caller)    # the title only
     sessions.trail("demo", limit=20)   # its trail, newest first: every act on it, who declared it, how it went (a refusal too)
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
@@ -60,6 +61,7 @@ from debussy.session.views import (
     Detail,
     Listing,
     RateWindowView,
+    Renewal,
     SessionLimits,
     SessionView,
     Start,
@@ -116,6 +118,7 @@ __all__ = [
     "Listing",
     "Rank",
     "RateWindowView",
+    "Renewal",
     "SessionLimits",
     "SessionView",
     "Sessions",
