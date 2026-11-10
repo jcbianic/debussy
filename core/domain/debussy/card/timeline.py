@@ -20,10 +20,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Literal
 
 from debussy.card.model import Entry
+from debussy.kernel.clock import instant, stamp
 
 LONG_WAIT_S = 20 * 60  # a Director's wait over this is friction
 FAILED = ("failed", "lost")  # a run that ended so is friction
@@ -242,9 +242,9 @@ def _measure(spans: list[Span], a: int, b: int) -> int:
 
 
 def _s(at: str) -> int:
-    return int(datetime.fromisoformat(at).timestamp())
+    return int(instant(at).timestamp())
 
 
 def _iso(t: int) -> str:
-    """An instant as the ledger stamps it (`kernel.clock`)."""
-    return datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """An instant as the ledger stamps it."""
+    return stamp(t)

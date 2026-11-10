@@ -4,13 +4,22 @@
 // as time). The page says which is open; a click asks for another.
 import type { CardGroup } from "../../utils/cards";
 
-defineProps<{ groups: readonly CardGroup[]; active: string; journal: number; diff?: number | null }>();
+defineProps<{ groups: readonly CardGroup[]; active: string; journal: number; diff?: number | null; live?: boolean }>();
 const TAB_ICONS: Record<string, string> = { questionnaire: "i-lucide-list-checks", link: "i-lucide-link" };
 const emit = defineEmits<{ select: [id: string] }>();
 </script>
 
 <template>
   <nav class="card-tabs" aria-label="Vues de la carte" data-test="card-tabs">
+    <div class="card-tabs__group card-tabs__group--talk">
+      <ul role="tablist">
+        <li>
+          <button type="button" role="tab" class="card-tab card-tab--talk" :aria-selected="active === CARD_TALK_TAB" data-test="card-tab-talk" @click="emit('select', CARD_TALK_TAB)">
+            <UIcon name="i-lucide-messages-square" /><span class="card-tab__label">Échange</span><span v-if="live" class="card-tab__live" title="L'orchestrateur travaille" />
+          </button>
+        </li>
+      </ul>
+    </div>
     <div v-for="(g, i) in groups" :key="g.label || i" class="card-tabs__group">
       <p class="card-tabs__label">{{ g.label || "Artefacts" }}</p>
       <ul role="tablist">
@@ -30,11 +39,6 @@ const emit = defineEmits<{ select: [id: string] }>();
     <div class="card-tabs__group">
       <p class="card-tabs__label">Observabilité</p>
       <ul role="tablist">
-        <li>
-          <button type="button" role="tab" class="card-tab" :aria-selected="active === CARD_TALK_TAB" data-test="card-tab-talk" @click="emit('select', CARD_TALK_TAB)">
-            <UIcon name="i-lucide-messages-square" /><span class="card-tab__label">Échange</span>
-          </button>
-        </li>
         <li>
           <button type="button" role="tab" class="card-tab" :aria-selected="active === 'diff'" :data-empty="!diff || undefined" data-test="card-tab-diff" @click="emit('select', 'diff')">
             <UIcon name="i-lucide-git-compare" /><span class="card-tab__label">Diff</span><span v-if="diff != null" class="card-tab__count num">{{ diff }}</span>

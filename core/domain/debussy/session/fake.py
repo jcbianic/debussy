@@ -14,9 +14,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any
 
+from debussy.kernel.clock import instant
 from debussy.session.runner import Events, Launch, LaunchError, Ref
 from debussy.session.stream import parse_stream
 from debussy.session.views import RateWindowView
@@ -56,7 +56,7 @@ class FakeAgent:
             exit_code=run.rc,
             summary=summary,
             steps=tuple(all_steps[-steps:]) if steps else (),
-            transcript=None if run.alive else run.transcript,
+            transcript=None if run.alive else ref.transcript or run.transcript,
             trace=trace,
         )
 
@@ -104,7 +104,7 @@ class FakeAgent:
         """What the run reports of the account's rate limits, so far: one `rate_limit_event` with all these windows."""
         given: dict[str, Any] = {}
         for w in windows:
-            at = {"resetsAt": datetime.fromisoformat(w.resets_at).timestamp()} if w.resets_at else {}
+            at = {"resetsAt": instant(w.resets_at).timestamp()} if w.resets_at else {}
             given[w.kind] = {"utilization": w.used, "status": w.status, **at}
         self._write(run, {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": given}})
 

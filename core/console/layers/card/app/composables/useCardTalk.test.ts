@@ -38,3 +38,19 @@ test("a card with no orchestrator reads nothing; its trace is read while a run g
   assert.equal(gateway.to("GET /api/sessions/s1").length, 2);
   await unmount();
 });
+
+test("the family's tree is read with the conversation, and again when a run starts or ends", async () => {
+  gateway.on("GET /api/sessions/s1", session("running"));
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  gateway.on("GET /api/sessions/s1/tree", { sessions: [{ id: "s1", status: "running" }], messages: [], links: [] });
+  const open = ref(false);
+  const { result, unmount } = await mountComposable(() => useCardTalk(() => "s1", () => open.value));
+  await tick(0);
+  assert.equal(result.tree.value, null);
+  assert.equal(gateway.to("GET /api/sessions/s1/tree").length, 0, "another tab is open");
+  open.value = true;
+  await tick(0);
+  assert.equal(gateway.to("GET /api/sessions/s1/tree").length, 1);
+  assert.notEqual(result.tree.value, null);
+  await unmount();
+});

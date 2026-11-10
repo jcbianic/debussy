@@ -266,6 +266,18 @@ def test_start_ports_override_the_environment(start_cmd, FakeStack):
     assert "gateway http://127.0.0.1:4000, console http://127.0.0.1:4001" in r.output
 
 
+@pytest.mark.parametrize("port", ["abc", "0", "70000", "3151 "])
+def test_a_port_the_environment_gives_that_is_no_port_is_exit_2_and_nothing_starts(verb, FakeStack, port):
+    fake = FakeStack()
+    r = verb(fake, "start", env={"DEBUSSY_GATEWAY_PORT": port})
+    assert r.exit_code == 2 and f"PORT: port invalide : DEBUSSY_GATEWAY_PORT vaut « {port} »" in r.output and fake.calls == []
+
+
+def test_an_empty_port_is_the_default_one(verb, FakeStack):
+    r = verb(FakeStack(), "start", "--no-console", env={"DEBUSSY_GATEWAY_PORT": "", "DEBUSSY_CONSOLE_PORT": ""})
+    assert r.exit_code == 0 and "gateway http://127.0.0.1:3151" in r.output
+
+
 def test_start_failure_is_exit_1_and_nothing_waits(start_cmd, FakeStack):
     fake = FakeStack(fail="gateway stopped at start (exit 1)")
     r = start_cmd(fake)

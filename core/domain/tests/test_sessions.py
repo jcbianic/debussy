@@ -557,6 +557,24 @@ def test_get_reads_no_stream_trace_does(world):
     assert (step := world.sessions.trace("alpha").runs[0].steps[0]).tool is not None and step.tool.name == "Read" and seen == [t.run]
 
 
+def test_trace_and_get_tell_the_runner_the_transcript_its_end_found(world):
+    t = tell(world, "alpha", "x", START)
+    world.agent.transcript(t.run, "/cd/projects/p/alpha.jsonl")
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    told: list[str | None] = []
+    observe = world.agent.observe
+
+    def watching(ref, steps=0):
+        told.append(ref.transcript)
+        return observe(ref, steps)
+
+    world.agent.observe = watching
+    world.sessions.trace("alpha")
+    world.sessions.get("alpha", steps=5)
+    assert told == ["/cd/projects/p/alpha.jsonl"] * 2  # what the ledger keeps: the runner does not look for it again
+
+
 def test_trace_is_read_with_the_lock_released(world):
     t = tell(world, "alpha", "x", START)
     held: list[bool] = []

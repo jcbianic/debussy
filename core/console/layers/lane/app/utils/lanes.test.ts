@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canOpenLane, emptyNewLane, laneLandsText, laneLineText, lanePath, lanesPath, toLaneRequest } from "./lanes.ts";
+import { canOpenLane, emptyNewLane, laneLandsText, laneLineText, lanePath, lanesArchivedQuery, lanesPath, lanesWithArchived, toLaneRequest } from "./lanes.ts";
 
 test("a lane's page is under its board's, by its id, encoded", () => {
   assert.equal(lanesPath("le flux"), "/boards/le%20flux/lanes");
@@ -31,4 +31,20 @@ test("a line of the journal is told in words; a kind the console does not know i
   const line = (kind: string, text: string) => ({ id: 1, at: "2026-11-10T09:00:00Z", actor: "director", actor_name: "director", kind, text });
   assert.equal(laneLineText(line("opened", "La 1.8.0")), "a ouvert la lane « La 1.8.0 »");
   assert.equal(laneLineText(line("merge", "la carte 4")), "merge : la carte 4");
+});
+
+test("a move and an archiving are told in words, with the reason when there is one; the state is told by its id, the journal's own", () => {
+  const line = (kind: string, text: string) => ({ id: 1, at: "2026-11-10T09:00:00Z", actor: "director", actor_name: "director", kind, text });
+  assert.equal(laneLineText(line("state", "building")), "a passé la lane à building");
+  assert.equal(laneLineText(line("archived", "abandonnée")), "a archivé la lane : abandonnée");
+  assert.equal(laneLineText(line("archived", "")), "a archivé la lane");
+});
+
+test("the list shows the lanes not archived, and the archived ones too when the address asks, as the cards' list does", () => {
+  assert.equal(lanesWithArchived({}), false);
+  assert.equal(lanesWithArchived({ archived: "1" }), true);
+  assert.equal(lanesWithArchived({ archived: ["true"] }), true);
+  assert.equal(lanesWithArchived({ archived: "non" }), false);
+  assert.deepEqual(lanesArchivedQuery(false), {});   // a plain list has a plain address
+  assert.deepEqual(lanesArchivedQuery(true), { archived: "1" });
 });

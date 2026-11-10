@@ -1,0 +1,42 @@
+<script setup lang="ts">
+// A session's tree as a whole, drawn from what the gateway read (`tree`): the sequence of its messages and, beside it, the chosen link
+// word for word (a bottom sheet on a narrow screen, closed by × or Escape; `inline`: under the sequence instead, for a tree drawn inside another page's panel). It holds what is chosen and measures its own width; it reads
+// and acts on nothing. The session's page draws it, and so does any page that has a tree to show.
+import type { Tree } from "../../utils/sessionTree";
+
+const props = defineProps<{ tree: Tree; now: number; inline?: boolean }>();
+const el = ref<HTMLElement | null>(null);
+const width = ref(0);
+let sizer: ResizeObserver | undefined;
+watch(el, (e) => {
+  sizer?.disconnect();
+  if (!e) return;
+  sizer = new ResizeObserver(([entry]) => { if (entry) width.value = Math.round(entry.contentRect.width); });
+  sizer.observe(e);
+}, { flush: "post" });
+onBeforeUnmount(() => sizer?.disconnect());
+
+const pairs = computed(() => buildPairs(props.tree));
+const layout = computed(() => sequence(props.tree, pairs.value, props.now, sequenceWidth(width.value) || undefined));
+const shown = computed(() => props.tree.sessions.length > 1);
+const narrow = computed(() => width.value < BESIDE_MIN);
+const pair = ref<number | null>(0);
+const item = ref<string | null>(null);
+const sheet = ref(false);
+const panel = computed(() => (pair.value === null ? null : pairView(props.tree, pairs.value, pair.value, props.now)));
+const select = (p: number, id: string) => { pair.value = p; item.value = id; sheet.value = true; };
+const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") sheet.value = false; };
+onMounted(() => window.addEventListener("keydown", onKey));
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+const step = (by: number) => { if (pairs.value.length) { pair.value = ((pair.value ?? 0) + by + pairs.value.length) % pairs.value.length; item.value = null; } };
+/** `pairs`: the links of the tree; `step`: the next or the previous one (the page's commands). */
+defineExpose({ pairs, step });
+</script>
+
+<template>
+  <div ref="el" class="tree" :data-narrow="narrow || undefined" :data-inline="inline || undefined" :data-open="sheet || undefined" data-test="tree">
+    <SessionSequence :layout="layout" :pair="pair" :item="item" @select="select" />
+    <SessionLinkPanel v-if="panel" :view="panel" :item="item" @step="step" @close="sheet = false" />
+  </div>
+  <BaseEmpty v-if="!shown" data-test="tree-empty">Cette session n'a lancé aucune sous-session : l'arbre s'étoffera dès qu'elle en lancera une.</BaseEmpty>
+</template>

@@ -1,11 +1,17 @@
 """The kernel: who asks, the errors and their kinds, the ledger's machinery that every brick's store uses, the media where files
 deposited on what a brick holds are kept."""
 
+import hashlib
+import re
 import sqlite3
+from pathlib import Path
+from types import ModuleType
 
 import pytest
 
+from debussy import schema
 from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.clock import instant, now, seconds, shifted, stamp
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.settings import checkout
@@ -22,6 +28,18 @@ def test_an_error_carries_its_kind_its_code_and_one_line():
     assert (e.kind, e.code, e.why, str(e)) == (Kind.REFUSED, "PAUSE", "en pause", "PAUSE: en pause")
     assert not_found("X", "x").kind == Kind.NOT_FOUND and invalid("X", "x").kind == Kind.INVALID
     assert isinstance(e, DomainError) and isinstance(e, Exception)
+
+
+def test_the_clock_reads_and_writes_the_ledgers_stamps():
+    at = "2026-11-08T10:00:00Z"
+    assert stamp(instant(at)) == at and instant(at).tzinfo is not None and len(now()) == len(at)
+    assert stamp(instant(at).timestamp()) == at and stamp(instant(at).timestamp() + 0.9) == at  # seconds since the epoch, to the second
+    assert stamp(instant("2026-11-08T11:00:00+01:00")) == at and stamp(instant("2026-11-08T10:00:00")) == at  # no offset: UTC
+    assert stamp(instant(at).replace(tzinfo=None)) == at
+    assert seconds(at, "2026-11-08T10:01:30Z") == 90 and seconds("2026-11-08T10:01:30Z", at) == -90
+    assert shifted(at, 90) == "2026-11-08T10:01:30Z" and shifted(at, -86400) == "2026-11-07T10:00:00Z"
+    with pytest.raises(ValueError, match="isoformat"):
+        instant("hier")
 
 
 class Notes(Ledger):
@@ -120,6 +138,54 @@ def test_a_file_newer_than_the_code_is_refused(tmp_path):
     Notes(tmp_path / "n.sqlite")
     with pytest.raises(RuntimeError, match="v2"):
         Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,))
+
+
+# A migration applied is never edited: a file migrated past it would never see the change. `schema.lock` carries the fingerprint of
+# each one, in order; the migrations of `debussy.schema` must start with them, and a new one is a new line at the end.
+LOCK = Path(__file__).with_name("schema.lock")
+
+
+def fingerprint(sql: str) -> str:
+    return hashlib.sha256(sql.encode()).hexdigest()[:16]
+
+
+def rewritten(locked: list[str], migrations: list[tuple[str, str]]) -> list[str]:
+    """What breaks the rule, for `migrations` (each its name and its SQL, in order) against the `locked` fingerprints: one edited, one
+    removed, and one added that the lock does not carry yet (with the line to append)."""
+    found = [fingerprint(sql) for _, sql in migrations]
+    wrong = [
+        f"migration {n} ({name}) was edited: a change is a new migration at the end"
+        for n, ((name, _), was, now) in enumerate(zip(migrations, locked, found, strict=False), 1)
+        if was != now
+    ]
+    wrong += [f"migration {n} is gone: one applied is never removed" for n in range(len(found) + 1, len(locked) + 1)]
+    wrong += [
+        f"migration {n} is not in schema.lock: append `{found[n - 1]} {name}`"
+        for n, (name, _) in enumerate(migrations, 1)
+        if n > len(locked)
+    ]
+    return wrong
+
+
+def test_a_migration_once_applied_is_never_rewritten():
+    bricks = [m for m in vars(schema).values() if isinstance(m, ModuleType) and m.__name__.startswith("debussy.")]
+    names: dict[str, str] = {}
+    for b in bricks:
+        for k, v in vars(b).items():
+            if re.fullmatch(r"SCHEMA_V\d+", k):
+                names.setdefault(v, f"{b.__name__.rpartition('.')[2]}.{k}")
+    locked = [line.split()[0] for line in LOCK.read_text().splitlines() if line.strip() and not line.startswith("#")]
+    wrong = rewritten(locked, [(names.get(sql, "?"), sql) for sql in schema.MIGRATIONS])
+    assert not wrong, "\n".join(wrong)
+
+
+def test_the_migration_guard_bites():
+    a, b = ("x.SCHEMA_V1", "CREATE TABLE a (x);"), ("x.SCHEMA_V2", "ALTER TABLE a ADD COLUMN y;")
+    locked = [fingerprint(a[1]), fingerprint(b[1])]
+    assert rewritten(locked, [a, b]) == []
+    assert rewritten(locked, [a, (b[0], b[1] + " ")]) == ["migration 2 (x.SCHEMA_V2) was edited: a change is a new migration at the end"]
+    assert rewritten(locked, [a]) == ["migration 2 is gone: one applied is never removed"]
+    assert rewritten(locked[:1], [a, b]) == [f"migration 2 is not in schema.lock: append `{locked[1]} x.SCHEMA_V2`"]
 
 
 def test_a_transaction_keeps_all_or_nothing():

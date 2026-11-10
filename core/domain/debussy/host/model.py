@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Literal
 
+from debussy.kernel.clock import instant, stamp
 from debussy.kernel.errors import invalid
 
 type MeasureKey = Literal["cpu", "mem", "swap", "disk"]
@@ -99,17 +100,9 @@ def checked_period(period: str) -> Period:
     raise invalid("PERIOD", f"période inconnue : {period} (attendu : {', '.join(PERIODS)})")
 
 
-def instant(at: str) -> datetime:
-    return datetime.fromisoformat(at).astimezone(UTC)
-
-
 def slot(at: str) -> int:
     """The slot of STEP seconds `at` falls in: the pass records a sample in a slot that has none."""
     return int(instant(at).timestamp()) // STEP
-
-
-def stamp(t: datetime) -> str:
-    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass(frozen=True)
@@ -137,7 +130,7 @@ def history(readings: Sequence[Reading], period: Period, now: datetime) -> list[
     for b in sorted(buckets):
         rows = buckets[b]
         mean = {k: round(sum(xs) / len(xs), 1) if (xs := [x[k] for x in rows if k in x]) else None for k in LIMITS}
-        start = stamp(datetime.fromtimestamp(b * width, UTC))
+        start = stamp(b * width)
         points.append(Point(start, mean["cpu"], mean["mem"], mean["swap"], mean["disk"], gap=previous is not None and b - previous > 1))
         previous = b
     return points
