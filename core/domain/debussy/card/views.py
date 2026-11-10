@@ -405,6 +405,7 @@ class CardActivity(View):
     deposited: list[DepositCount] = []
     progress: str = ""
     progress_at: str = ""
+    paused: bool = False  # it waits in line at a state that is paused (`turn`: its place), for the pause to be lifted
     turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
 
 
@@ -492,6 +493,12 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
+class CardCounts(View):
+    """How many cards not archived each board has, by state (`{board: {state: count}}`): what the console's sidebar draws."""
+
+    boards: dict[str, dict[str, int]]
+
+
 class CardsAtState(View):
     """A state of the board, in its column, and the cards at it, newest first."""
 
@@ -543,6 +550,7 @@ class StateLineView(View):
     capacity: int = 0
     placed: list[int] = []
     queue: list[int] = []
+    paused: bool = False  # it is paused: no card is placed at it that was not there when it was paused
 
 
 class TimeSplit(View):

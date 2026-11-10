@@ -38,9 +38,22 @@ test("a state's capacity is set with its state, and the lines of the board read 
   const { result, unmount } = await open();
   assert.deepEqual(result.stateLines.value, {});
   gateway.on("PUT /api/boards/b1/capacity", { board: "b1", capacity: 1, state: "landing" });
-  gateway.on("GET /api/cards/board/b1", { ...cards(1), state_lines: { landing: { capacity: 1, placed: [1], queue: [2] } } });
+  gateway.on("GET /api/cards/board/b1", { ...cards(1), state_lines: { landing: { capacity: 1, placed: [1], queue: [2], paused: false } } });
   await result.setStateCapacity("landing", 1);
   assert.deepEqual(gateway.to("PUT /api/boards/b1/capacity")[0]?.body, { value: 1, state: "landing" });
   assert.deepEqual(result.stateLines.value.landing?.queue, [2]);
+  await unmount();
+});
+
+test("a state is paused or resumed by its name and the lines of the board read again follow it", async () => {
+  const { result, unmount } = await open();
+  gateway.on("PUT /api/boards/b1/pause", { board: "b1", state: "landing", paused: true });
+  gateway.on("GET /api/cards/board/b1", { ...cards(1), state_lines: { landing: { capacity: 0, placed: [], queue: [2], paused: true } } });
+  await result.setStatePause("landing", true);
+  assert.deepEqual(gateway.to("PUT /api/boards/b1/pause")[0]?.body, { state: "landing", paused: true });
+  assert.equal(result.stateLines.value.landing?.paused, true);
+  gateway.on("PUT /api/boards/b1/pause", () => { throw gateway.failure(422, "état inconnu"); });
+  await result.setStatePause("nulle", true);
+  assert.match(result.capacitating.failure.value, /état inconnu/);
   await unmount();
 });

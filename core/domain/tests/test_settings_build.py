@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 
 from debussy import account, board, build, host, session
+from debussy.agent import Birth
+from debussy.card import NewCard
 from debussy.kernel import settings
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
@@ -105,3 +107,34 @@ def test_every_brick_lives_in_the_one_ledger():
     ledger = open_ledger(":memory:")
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"sessions", "runs", "events", "messages", "instance_mode"} <= tables
+
+
+def _instance(folder: Path, priority: str) -> build.Debussy:
+    (folder / "boards").mkdir(parents=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n' + priority)
+    for id in ("a", "b"):
+        (folder / "boards" / f"{id}.toml").write_text(
+            f'[board]\nname = "{id}"\n[[states]]\nid = "build"\n[[states]]\nid = "landing"\n[[types]]\nid = "card"\nlabel = "Carte"\n'
+        )
+    env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(folder / "runtime"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
+    d = build.build(Settings.from_env(env))
+    d.boards.sync()
+    return d
+
+
+def test_without_a_priority_the_instance_orders_nothing(tmp_path):
+    assert _instance(tmp_path, "").ranking() is None
+
+
+def test_what_waits_is_ranked_by_role_then_by_the_board_and_the_state_of_the_card_its_agent_works_for(tmp_path):
+    d = _instance(tmp_path, '[priority]\nroles = ["board-master"]\nboards = ["b", "a"]\nstates = ["landing", "build"]\n')
+    rank = d.ranking()
+    assert rank is not None
+    a = d.cards.create(NewCard(title="x", board="a")).id
+    b = d.cards.create(NewCard(title="y", board="b")).id
+    d.cards.set_state(str(b), "landing")
+    on = {card: d.agents.birth(f"agent-{card}", Birth(role="card-orchestrator", owner=f"card:{card}")).key for card in (a, b)}
+    assert rank("board:a", "board-master") == (0, 1, 2)  # a master: its board, no state
+    assert rank(on[b], "card-orchestrator") == (1, 0, 0)  # through its agent to its card: board b, at landing
+    assert rank(on[a], "card-orchestrator") == (1, 1, 1)
+    assert rank("director", "x") == (1, 2, 2)

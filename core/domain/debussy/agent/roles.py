@@ -1,4 +1,5 @@
-"""roles: a declared role (ADR 0032), its grammar, how one completes another, and what it is in Claude Code's words.
+"""roles: a declared role (ADR 0032), its grammar, how one completes another, and what it is in Claude Code's words (pure: the
+service reads the instance's files).
 
 A role is declared by the core (the brick that bears its agents, in its code), by the instance (`roles/<id>.toml`, in its
 repository) and by the brick above that bears its agents, in its own files, in that order: each completes the one below it, field by
@@ -17,17 +18,14 @@ field, a field written replacing the one below whole. Every key is known; anothe
     personality = "…"
 
     parse(id, table, where)    the role a table declares; INVALID with where it is wrong
-    read(folder, id)           the role `<folder>/<id>.toml` declares, None when there is no such file
     role.over(other)           this role completed by `other`
     role.args()                its launch arguments for Claude Code"""
 
 from __future__ import annotations
 
 import json
-import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
-from pathlib import Path, PurePosixPath
 from typing import Any
 
 from debussy.agent.model import checked_role
@@ -148,24 +146,8 @@ def _persona(table: Any, bad: Callable[[str, str], DomainError]) -> Persona:
     name, face, personality = table.get("name"), table.get("face"), table.get("personality")
     if name is not None and (not isinstance(name, str) or not name.strip() or "\n" in name or len(name.strip()) > NAME_MAX):
         raise bad(".persona.name", f"un nom d'une ligne est attendu ({NAME_MAX} caractères au plus)")
-    if face is not None and (
-        not isinstance(face, str) or not face.strip() or PurePosixPath(face).is_absolute() or ".." in PurePosixPath(face).parts
-    ):
+    if face is not None and (not isinstance(face, str) or not face.strip() or face.startswith("/") or ".." in face.split("/")):
         raise bad(".persona.face", "le chemin relatif d'une image, dans le dépôt de l'instance")
     if personality is not None and (not isinstance(personality, str) or not personality.strip()):
         raise bad(".persona.personality", "un texte non vide est attendu")
     return Persona(name.strip() if name else None, face, personality)
-
-
-def read(folder: Path, id: str) -> Role | None:
-    """The role `<folder>/<id>.toml` declares (the instance's `roles/`), None when there is no such file; INVALID when it does not
-    read."""
-    checked_role(id)
-    path = folder / f"{id}.toml"
-    if not path.is_file():
-        return None
-    try:
-        data = tomllib.loads(path.read_text())
-    except tomllib.TOMLDecodeError as e:
-        raise invalid("BAD_ROLE", f"{path} : {e}") from None
-    return parse(id, data, str(path))

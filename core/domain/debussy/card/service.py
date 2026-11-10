@@ -32,6 +32,7 @@ its verbs:
   progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
                                 and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
+  counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
                                 place (its capacity, `Boards.capacity`; none: no limit)
   timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
@@ -96,6 +97,7 @@ from debussy.card.views import (
     CardActivity,
     CardChange,
     CardColumn,
+    CardCounts,
     CardDetail,
     CardDiff,
     CardLinks,
@@ -448,11 +450,16 @@ class Cards:
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
         turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
+        paused = False
         if rules and not turn and c.archived_at is None:  # or its state's
             with self._lock:
                 at = self._store.listed(board=c.board, state=c.state)
-            turn = self._lines(self._boards.state_capacity(c.board), at).get(c.state, d.StateLine(0)).rank(c.id)
-        doing = self._activity(c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn)
+            line = self._lines(self._boards.state_capacity(c.board), self._boards.state_pause(c.board), at).get(c.state, d.StateLine(0))
+            turn = line.rank(c.id)
+            paused = bool(turn) and line.paused
+        doing = self._activity(
+            c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn, paused
+        )
         return CardDetail(
             card=CardView.of(c, names),
             activity=doing,
@@ -556,7 +563,7 @@ class Cards:
             o: sorted([*(s for s in direct if s.owner == o), *agents[o].sessions], key=lambda s: s.started_at, reverse=True) for o in owners
         }
         turns = self._turns(capacity, rules, found, agents)
-        lines = self._lines(self._boards.state_capacity(board), found)
+        lines = self._lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: rules.cards.waiting(facts[c.id]) for c in found}
@@ -576,6 +583,7 @@ class Cards:
                     said.get(c.id),
                     now,
                     turns.rank(c.id) or (lines[c.state].rank(c.id) if c.state in lines else 0),
+                    not turns.rank(c.id) and c.state in lines and lines[c.state].paused and bool(lines[c.state].rank(c.id)),
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -603,7 +611,9 @@ class Cards:
         ]
         strays = [placed[c.id] for c in found if not rules.cards.on_path(facts[c.id])]
         shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue))
-        in_line = {s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue)) for s, x in lines.items()}
+        in_line = {
+            s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
+        }
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
 
     def sweep(self) -> Released:
@@ -624,16 +634,31 @@ class Cards:
             self._announce(board, engine("sweep"))
         return Released(started=started)
 
+    def counts(self) -> CardCounts:
+        """How many cards not archived each board has, by state: cheap, from the ledger alone (the console's sidebar polls it)."""
+        with self._lock:
+            rows = self._store.counts()
+        boards: dict[str, dict[str, int]] = {}
+        for board, state, n in rows:
+            boards.setdefault(board, {})[state] = n
+        return CardCounts(boards=boards)
+
     def awaiting(self) -> AwaitingCards:
-        """The cards not archived that await the Director, on every board, the longest wait first: each board's own reading of its
-        cards (`on_board`), so what is listed is what the boards show as `awaits`. Cheap, from the ledger alone: the console polls it."""
-        waits = [
-            AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late)
-            for b in self._boards.list().boards
-            for on in [self.on_board(b.id)]
-            for p in [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
-            if p.activity.word == "awaits"
-        ]
+        """The cards not archived that await the Director, on every board that has some, the longest wait first: each board's own
+        reading of its cards (`on_board`), so what is listed is what the boards show as `awaits`. Cheap, from the ledger alone: the
+        console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
+        with self._lock:
+            boards = self._store.boards()
+        waits: builtins.list[AwaitingCard] = []
+        for board in boards:
+            try:
+                on = self.on_board(board)
+            except DomainError:
+                continue
+            placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
+            waits += [
+                AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late) for p in placed if p.activity.word == "awaits"
+            ]
         return AwaitingCards(cards=sorted(waits, key=lambda a: (a.since, a.card.id)))
 
     def journal(
@@ -746,28 +771,34 @@ class Cards:
         return d.Turns(capacity, tuple(active), tuple(waiting))
 
     @staticmethod
-    def _lines(capacities: Mapping[str, int], cards: Sequence[CardEntry]) -> dict[str, d.StateLine]:
-        """The board's capacities for its states held against `cards` (those not archived): who has a place at each state, who is in line."""
-        return {s: d.lined(n, [(c.id, c.state_at) for c in cards if c.state == s]) for s, n in capacities.items()}
+    def _lines(capacities: Mapping[str, int], pauses: Mapping[str, str], cards: Sequence[CardEntry]) -> dict[str, d.StateLine]:
+        """The board's capacities and pauses for its states held against `cards` (those not archived): who has a place at each state
+        that has a limit or is paused, who is in line."""
+        return {
+            s: d.lined(capacities.get(s, 0), [(c.id, c.state_at) for c in cards if c.state == s], pauses.get(s, ""))
+            for s in {*capacities, *pauses}
+        }
 
     def _announce(self, board: str, caller: Caller) -> None:
         """Each card in line at a state of the board is told once, by its orchestrator's messages, its rank and who holds the place; one
         that has been told it waits and has a place now is told it is its turn. Idempotent: the pass and a move ask it. A card whose
         orchestrator could not be told (the pause) is told by a later pass."""
-        capacities = self._boards.state_capacity(board)
-        if not capacities:
-            return
+        capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
         with self._lock:
             live = self._store.listed(board=board)
             told = self._store.in_line(c.id for c in live)
+        if not capacities and not pauses and not told:
+            return
         by_id = {c.id: c for c in live}
-        for state, line in self._lines(capacities, live).items():
+        left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
+        for state, line in self._lines({**left, **capacities}, pauses, live).items():
             for id in line.queue:
                 c = by_id[id]
                 if told.get(id) != (state, c.state_at):
                     holders = ", ".join(map(str, line.placed))
+                    why = "l'état est en pause" if line.paused else f"la carte {holders} y a sa place"
                     text = (
-                        f"Ta carte {id} « {c.title} » est en file à l'état {state} : la carte {holders} y a sa place, tu es n° {line.rank(id)}. "
+                        f"Ta carte {id} « {c.title} » est en file à l'état {state} : {why}, tu es n° {line.rank(id)}. "
                         "Ne rebase rien, ne lance rien de long : tu seras prévenue quand ce sera ton tour."
                     )
                     if self._tell_orchestrator(c, text, caller)[0]:
@@ -821,6 +852,7 @@ class Cards:
         said: Entry | None,
         now: str,
         turn: int = 0,
+        paused: bool = False,
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its agents' sessions and their trees, its
         journal's stamps, its progress) given to its board's rules, which weigh it (`rules.cards.doing`: its end states, what it awaits
@@ -853,6 +885,7 @@ class Cards:
             progress=said.text if said is not None else "",
             progress_at=said.at if said is not None else "",
             turn=turn,
+            paused=paused,
         )
 
     def _rules(self, c: CardEntry) -> Rules | None:

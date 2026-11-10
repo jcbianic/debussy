@@ -1,14 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { PlacedCard } from "../../../../app/utils/tile.ts";
 import type { BoardCards, BoardLine, BoardState, BoardView } from "./boards.ts";
-import { boardAwaiting, boardCapacityText, boardStateLineText, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
+import { boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { role: "board-master" }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {},
+  types: [], issues: [], master: { role: "board-master" }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {},
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -70,22 +69,24 @@ test("a board's repository and its clone, in words", () => {
   assert.equal(boardCloneText({ path: "", designated: false, present: false }), "nulle part : désignez un chemin");
 });
 
-const at = (state: string, n: number) => ({ state, label: state.toUpperCase(), start: false, fold: false, cards: Array.from({ length: n }, () => ({}) as PlacedCard) });
-const CARDS: BoardCards = { board: "flux", total: 3, strays: [], turns: { capacity: 0, active: [], queue: [] }, state_lines: {}, columns: [
-  { id: "x", label: "X", count: 2, states: [at("todo", 2), at("doing", 0)] }, { id: "y", label: "Y", count: 1, states: [at("done", 1)] }] };
+const COUNTED = { todo: 2, doing: 0 };
 
 test("a board's cards are spread by state in its columns' order, empty states included, each placed along the flow", () => {
-  assert.deepEqual(boardPipeline(CARDS), [
-    { id: "todo", label: "TODO", n: 2, progress: 0 }, { id: "doing", label: "DOING", n: 0, progress: 50 }, { id: "done", label: "DONE", n: 1, progress: 100 }]);
-  assert.deepEqual(boardPipeline({ ...CARDS, columns: [] }), []);
-  assert.deepEqual(boardPipeline({ ...CARDS, columns: [{ id: "x", label: "X", count: 0, states: [at("only", 0)] }] }), [{ id: "only", label: "ONLY", n: 0, progress: 0 }]);
+  assert.deepEqual(boardPipeline(BOARD, COUNTED), [{ id: "todo", label: "À faire", n: 2, progress: 0 }, { id: "doing", label: "doing", n: 0, progress: 100 }]);
+  assert.deepEqual(boardPipeline({ ...BOARD, columns: [] }, COUNTED), []);
+  assert.deepEqual(boardPipeline({ ...BOARD, columns: [{ id: "x", label: "X", states: ["todo"] }] }, {}), [{ id: "todo", label: "À faire", n: 0, progress: 0 }]);
 });
 
-test("a board whose cards are read shows how many and how they are spread; the others keep a plain entry", () => {
-  const [flux] = boardNavItems([BOARD], { flux: CARDS });
-  assert.equal(flux!.hint, "3 carte(s)");
-  assert.equal(flux!.pipeline!.length, 3);
-  assert.equal(boardNavItems([BOARD], { other: CARDS })[0]!.pipeline, undefined);
+test("a board whose cards are counted shows how many and how they are spread; the others keep a plain entry", () => {
+  const [flux] = boardNavItems([BOARD], { flux: { todo: 2, doing: 1, gone: 1 } });   // a card at a state no column shows counts in the total
+  assert.equal(flux!.hint, "4 carte(s)");
+  assert.deepEqual(flux!.pipeline!.map((s) => s.n), [2, 1]);
+  const [empty] = boardNavItems([BOARD], {});   // counted, no card yet
+  assert.equal(empty!.hint, "0 carte(s)");
+  assert.deepEqual(empty!.pipeline!.map((s) => s.n), [0, 0]);
+  assert.equal(boardNavItems([BOARD])[0]!.pipeline, undefined);   // not counted (yet, or the read failed)
+  assert.equal(boardNavItems([UNREADABLE], { flux: { todo: 1 } })[0]!.hint, "définition illisible");
+  assert.equal(boardNavItems([UNREADABLE], { flux: { todo: 1 } })[0]!.pipeline, undefined);
 });
 
 test("a board's look is its icon, Lucide's, on a tile of its colour in its entry when it has one", () => {
@@ -166,9 +167,26 @@ test("a master's pill says in its tooltip what a click does", () => {
 });
 
 
-test("a state's capacity is said as the places taken over the places it has and what is in line; none says it has no limit", () => {
-  assert.equal(boardStateLineText({ capacity: 2, placed: [1, 2], queue: [3] }), "2 / 2 places · 1 en file");
-  assert.equal(boardStateLineText({ capacity: 2, placed: [1], queue: [] }), "1 / 2 places");
-  assert.equal(boardStateLineText({ capacity: 0, placed: [], queue: [] }), "aucune limite");
+test("a state's limit is said as the places taken over the places it has, its pause and what is in line; none says it has no limit", () => {
+  assert.equal(boardStateLineText({ capacity: 2, placed: [1, 2], queue: [3], paused: false }), "2 / 2 places · 1 en file");
+  assert.equal(boardStateLineText({ capacity: 2, placed: [1], queue: [], paused: false }), "1 / 2 places");
+  assert.equal(boardStateLineText({ capacity: 0, placed: [], queue: [], paused: false }), "aucune limite");
+  assert.equal(boardStateLineText({ capacity: 0, placed: [1], queue: [4, 5], paused: true }), "aucune limite · en pause · 2 en file");
+  assert.equal(boardStateLineText({ capacity: 1, placed: [1], queue: [], paused: true }), "1 / 1 places · en pause");
   assert.equal(boardStateLineText(undefined), "aucune limite");
+});
+
+test("a state's chip is the cards placed over its places and what is in line, short; none has no figure", () => {
+  assert.equal(boardStateChip({ capacity: 2, placed: [1], queue: [3, 4], paused: false }), "1/2 +2");
+  assert.equal(boardStateChip({ capacity: 0, placed: [1, 2], queue: [], paused: true }), "2");
+  assert.equal(boardStateChip(undefined), "");
+});
+
+test("a card may be put on any board whose definition reads; the button opens on the board shown, else on the first", () => {
+  const boards = [{ id: "a", problem: "" }, { id: "b", problem: "grammaire" }, { id: "c", problem: "" }];
+  assert.deepEqual(boardsOpenToCards(boards).map((b) => b.id), ["a", "c"]);
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), "c"), "c");
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), "b"), "a");   // the board shown cannot take it
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), undefined), "a");
+  assert.equal(cardFabBoard([], "a"), "");
 });

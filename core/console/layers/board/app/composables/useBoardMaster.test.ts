@@ -7,11 +7,16 @@ import { useBoardMaster } from "./useBoardMaster.ts";
 beforeEach(start);
 afterEach(stop);
 
-const session = (status: string) => ({ session: { id: "s1", name: "master-flux", status }, runs: [], messages: [], steps: [] });
+const session = (status: string, id = "s1") => ({ session: { id, name: "master-flux", status }, runs: [], messages: [], steps: [] });
+const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
+type Detail = Parameters<typeof useBoardMaster>[0];
+const board = (conversations: ReturnType<typeof talk>[], master = conversations.find((c) => !c.archived)?.current ?? null): Detail =>
+  ref({ board: { id: "flux" }, master, conversations } as never) as Detail;
+const noop = async () => undefined;
 
 test("the master's conversation is read only while its panel is open", async () => {
   gateway.on("GET /api/sessions/s1", session("done"));
-  const { result, unmount } = await mountComposable(() => useBoardMaster(ref("s1")));
+  const { result, unmount } = await mountComposable(() => useBoardMaster(board([talk("master-flux", "s1")]), noop));
   assert.equal(result.open.value, false);
   assert.equal(result.chat.value, null);
   assert.equal(gateway.to("GET /api/sessions/s1").length, 0);
@@ -24,12 +29,12 @@ test("the master's conversation is read only while its panel is open", async () 
 
 test("a board with no master yet reads nothing, whatever the panel; its master, once born, is read when it is shown", async () => {
   gateway.on("GET /api/sessions/s1", session("starting"));
-  const id = ref("");
-  const { result, unmount } = await mountComposable(() => useBoardMaster(id));
+  const detail = board([]);
+  const { result, unmount } = await mountComposable(() => useBoardMaster(detail, noop));
   result.open.value = true;
   await tick(0);
   assert.equal(gateway.calls.length, 0);
-  id.value = "s1";
+  detail.value = board([talk("master-flux", "s1")]).value;
   await tick(0);
   assert.equal(gateway.to("GET /api/sessions/s1").length, 1);
   await unmount();
@@ -38,11 +43,54 @@ test("a board with no master yet reads nothing, whatever the panel; its master, 
 test("its trace is read while a run goes, and the conversation is read again on demand", async () => {
   gateway.on("GET /api/sessions/s1", session("running"));
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
-  const { result, unmount } = await mountComposable(() => useBoardMaster(ref("s1")));
+  const { result, unmount } = await mountComposable(() => useBoardMaster(board([talk("master-flux", "s1")]), noop));
   result.open.value = true;
   await tick(0);
   assert.equal(gateway.to("GET /api/sessions/s1/trace").length, 1);
   await result.refresh();
   assert.equal(gateway.to("GET /api/sessions/s1").length, 2);
+  await unmount();
+});
+
+test("the default is the board's master; picking a conversation shows it and aims a message at it; begin aims at a new one", async () => {
+  gateway.on("GET /api/sessions/s2", session("done", "s2"));
+  gateway.on("GET /api/sessions/s1", session("done", "s1"));
+  const { result, unmount } = await mountComposable(() => useBoardMaster(board([talk("master-flux.2", "s2"), talk("master-flux", "s1")]), noop));
+  assert.equal(result.selected.value, "master-flux.2");
+  assert.equal(result.target.value, undefined);
+  result.open.value = true;
+  result.pick("master-flux");
+  await tick(0);
+  assert.deepEqual([result.selected.value, result.target.value, result.session.value?.id], ["master-flux", { conversation: "master-flux" }, "s1"]);
+  assert.equal(gateway.to("GET /api/sessions/s1").length, 1);
+  result.begin();
+  await tick(0);
+  assert.deepEqual([result.selected.value, result.target.value, result.session.value, result.chat.value], ["", { new: true }, null, null]);
+  await unmount();
+});
+
+test("a new conversation told is the one shown once born", async () => {
+  const detail = board([talk("master-flux", "s1")]);
+  const { result, unmount } = await mountComposable(() => useBoardMaster(detail, noop));
+  result.begin();
+  detail.value = board([talk("master-flux.2", "s2"), talk("master-flux", "s1")]).value;
+  gateway.on("GET /api/sessions/s2", session("starting", "s2"));
+  result.open.value = true;
+  await result.told();
+  assert.equal(result.fresh.value, false);
+  assert.equal(result.selected.value, "master-flux.2");
+  await unmount();
+});
+
+test("archiving a conversation archives its session, then reads the board again, and leaves the one shown", async () => {
+  gateway.on("POST /api/sessions/s1/archive", { archived: true });
+  let reloaded = 0;
+  const { result, unmount } = await mountComposable(() => useBoardMaster(board([talk("master-flux", "s1")]), async () => { reloaded++; }));
+  result.pick("master-flux");
+  assert.equal(await result.archive("master-flux"), true);
+  assert.equal(gateway.to("POST /api/sessions/s1/archive").length, 1);
+  assert.deepEqual([reloaded, result.target.value], [1, undefined]);
+  assert.equal(await result.archive("absent"), true);   // nothing to archive: nothing is asked
+  assert.equal(gateway.to("POST /api/sessions/s1/archive").length, 1);
   await unmount();
 });

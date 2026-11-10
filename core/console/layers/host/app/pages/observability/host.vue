@@ -18,6 +18,7 @@ const { history } = past;
 <template>
   <AppPage>
     <template #title>Observabilité</template>
+    <template #meta><BaseMeta class="meta--fixed"><span>La machine qui fait tourner Debussy, ses mesures et leur historique.</span></BaseMeta></template>
     <BaseTabs :tabs="tabs" label="Observabilité" />
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="host">

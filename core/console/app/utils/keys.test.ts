@@ -99,7 +99,7 @@ test("a page's commands act while it gives them an act: those without one are ne
 });
 
 test("the catalogue has every command, the console's gestures whether they act here or not, each page's with the keys that act there", () => {
-  assert.deepEqual(consoleSpecs().map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
+  assert.deepEqual(consoleSpecs().map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
   const global = [{ id: "go.sessions", label: "Sessions", group: "go" as const, keys: ["g s"] }, { id: "up", label: "Remonter", group: "go" as const, keys: ["u"] }];
   const pages = [
     { page: "Session", list: [{ id: "session.chat", label: "Conversation", keys: ["c", "u"] }] },

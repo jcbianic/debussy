@@ -9,9 +9,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import Role
+from debussy.agent import AgentView, Role
 from debussy.board import model as d
-from debussy.board.store import BoardEntry, Line, LineKind
+from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -50,6 +50,19 @@ class SetCapacity(BaseModel):
 
     value: int = Field(ge=0, le=CAPACITY_MAX)
     state: str = ""  # empty: the board's own capacity
+
+
+class SetPause(BaseModel):
+    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused."""
+
+    state: str
+    paused: bool
+
+
+class PauseView(View):
+    board: str
+    state: str
+    paused: bool
 
 
 class CapacityView(View):
@@ -356,11 +369,18 @@ class BoardView(View):
     color: str = ""  # one of `model.COLORS`; empty: none
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
+    state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
     def unreadable(
-        cls, b: BoardEntry, problem: str, names: Mapping[str, str], capacity: int = 0, state_capacity: Mapping[str, int] | None = None
+        cls,
+        b: BoardEntry,
+        problem: str,
+        names: Mapping[str, str],
+        capacity: int = 0,
+        state_capacity: Mapping[str, int] | None = None,
+        state_pause: Mapping[str, str] | None = None,
     ) -> BoardView:
         return cls(
             id=b.id,
@@ -374,6 +394,7 @@ class BoardView(View):
             columns=[],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
+            state_pause=dict(state_pause or {}),
             problem=problem,
         )
 
@@ -387,9 +408,10 @@ class BoardView(View):
         groups: Sequence[d.IssueGroup] = (),
         capacity: int = 0,
         state_capacity: Mapping[str, int] | None = None,
+        state_pause: Mapping[str, str] | None = None,
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps; `capacity` and `state_capacity`: its capacities, which it keeps too."""
+        groups, which the ledger keeps; `capacity`, `state_capacity` and `state_pause`: its capacities and pauses, which it keeps too."""
         return cls(
             id=b.id,
             name=x.name,
@@ -405,6 +427,7 @@ class BoardView(View):
             issues=[IssueGroupView.of(g) for g in groups],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
+            state_pause=dict(state_pause or {}),
             master=MasterView(role=x.master),
             activity=ActivityView.of(x.activity),
             repository=x.repository or product,
@@ -445,7 +468,7 @@ class BoardLineView(View):
     text: str = ""
 
     @classmethod
-    def of(cls, line: Line, names: Mapping[str, str]) -> BoardLineView:
+    def of(cls, line: BoardLine, names: Mapping[str, str]) -> BoardLineView:
         return cls(id=line.id or 0, at=line.at, actor=key(line.actor), actor_name=shown(line.actor, names), kind=line.kind, text=line.text)
 
 
@@ -457,7 +480,8 @@ class BoardDetail(View):
     board: BoardView
     definition: str
     clone: CloneView
-    master: SessionView | None = None
+    master: SessionView | None = None  # the current session of its newest conversation not archived
+    conversations: list[AgentView] = []  # its master's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
     journal: list[BoardLineView] = []
 

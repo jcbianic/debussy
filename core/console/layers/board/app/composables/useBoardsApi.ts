@@ -2,7 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
+import type { BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -17,8 +17,10 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
   /** The whole definition replaced: checked, written to its file and adopted; a mistake changes nothing. */
   edit: (id: string, text: string) => gateway<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
-  /** A message to the board's master, started by the first. */
-  tell: (id: string, text: string) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text } }),
+  /** A message to the board's master, in the conversation `talk` names, a new one, or by default the newest not archived. */
+  tell: (id: string, text: string, talk: BoardTalk = {}) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text, ...talk } }),
+  /** A conversation with the master archived, by its session's id (the Session brick's route): its name is free. */
+  archiveMaster: (session: string) => gateway<Schemas["Archived"]>(`/api/sessions/${encodeURIComponent(session)}/archive`, { method: "POST", body: {} }),
   /** A card type asked of the board: its master is told to write it in the board's file. */
   askType: (id: string, body: Schemas["NewType"]) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body }),
   /** A note in the board's journal, signed by the Director. */
@@ -34,8 +36,12 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** How many of the board's cards may work at once (0: no limit); this machine's, kept by the ledger. */
   capacity: (id: string, value: number, state = "") =>
     gateway<Schemas["CapacityView"]>(`${at(id)}/capacity`, { method: "PUT", body: state ? { value, state } : { value } }),
+  /** A state paused, or resumed: no card is placed at it that was not there when it was paused (ADR 0037); this machine's, kept by the ledger. */
+  pause: (id: string, state: string, paused: boolean) => gateway<Schemas["PauseView"]>(`${at(id)}/pause`, { method: "PUT", body: { state, paused } }),
   /** The board's cards in its columns, each with the states it may go to. */
   cards: (id: string) => gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
+  /** Every board's cards not archived, counted by state: one light read of the ledger for the sidebar's bars. */
+  counts: () => gateway<Schemas["CardCounts"]>("/api/cards/counts"),
   /** A card put on the board: it is born in its first state. */
   addCard: (id: string, card: NewBoardCard) =>
     gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title: card.title.trim(), brief: card.brief.trim(), board: id, type: card.type } }),

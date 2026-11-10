@@ -20,6 +20,7 @@ another brick, an extension):
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
     boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
     boards.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.state_capacity("livraison")
+    boards.set_pause("livraison", SetPause(state="landing", paused=True))   # no card is placed at it any more; boards.state_pause("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
@@ -56,13 +57,14 @@ another brick, an extension):
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
     wire(ledger, settings, sessions, agents, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V6                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V7                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
-Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), store.py (its tables), files.py (the
-definitions' files), clones.py (its clone, a git clone of its repository), github.py (its repository's issues, read by `gh`),
-service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges by), views.py (what crosses the interface).
+Behind it, the brick's own files: model.py (the grammar and the rules of a cycle, pure), records.py (what the ledger keeps of a
+board, pure), store.py (its tables), files.py (the definitions' files), clones.py (its clone, a git clone of its repository),
+github.py (its repository's issues, read by `gh`), service.py (`Boards`), rules.py (`Rules`, the rules a definition read once judges
+by), views.py (what crosses the interface).
 Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
@@ -78,7 +80,6 @@ from debussy.board.model import (
     COLORS,
     CORE_KINDS,
     DIRECTOR_ONLY,
-    FAILED,
     ICONS,
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
@@ -94,13 +95,11 @@ from debussy.board.model import (
     checked_state,
     fold,
 )
-from debussy.board.rules import CycleRules, Rules
+from debussy.board.rules import Rules
 from debussy.board.service import Boards
-from debussy.board.store import LINE_KINDS, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
+from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
 from debussy.board.views import (
     CAPACITY_MAX,
-    ActivityView,
-    Allowed,
     ArtifactTypeView,
     BoardDetail,
     BoardLimits,
@@ -109,31 +108,25 @@ from debussy.board.views import (
     BoardView,
     CapacityView,
     CardTypeView,
-    Checked,
     CloneView,
-    ColumnView,
     DecisionView,
     Designate,
     FileView,
     GroupIssues,
     IssueGroups,
     IssueGroupView,
-    IssueListing,
     IssueView,
     JournalKindView,
-    MasterView,
     MoveView,
     NewBoard,
     NewType,
-    OptionView,
     Orchestration,
-    OrchestratorView,
-    Pending,
+    PauseView,
     RetypeView,
     SetCapacity,
+    SetPause,
     StateView,
     Synced,
-    Unloaded,
     WaitingView,
 )
 from debussy.kernel.settings import Settings
@@ -172,9 +165,7 @@ __all__ = [
     "COLORS",
     "CORE_KINDS",
     "DIRECTOR_ONLY",
-    "FAILED",
     "ICONS",
-    "LINE_KINDS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
     "SCHEMA_V1",
@@ -183,9 +174,8 @@ __all__ = [
     "SCHEMA_V4",
     "SCHEMA_V5",
     "SCHEMA_V6",
-    "ActivityView",
+    "SCHEMA_V7",
     "ActivityWord",
-    "Allowed",
     "ArtifactTypeView",
     "BoardDetail",
     "BoardFiles",
@@ -196,10 +186,7 @@ __all__ = [
     "Boards",
     "CapacityView",
     "CardTypeView",
-    "Checked",
     "CloneView",
-    "ColumnView",
-    "CycleRules",
     "DecisionView",
     "Designate",
     "Doing",
@@ -210,25 +197,21 @@ __all__ = [
     "IssueGroup",
     "IssueGroupView",
     "IssueGroups",
-    "IssueListing",
     "IssueView",
     "JournalKindView",
     "Line",
-    "MasterView",
     "MoveView",
     "NewBoard",
     "NewType",
-    "OptionView",
     "Orchestration",
-    "OrchestratorView",
-    "Pending",
+    "PauseView",
     "Pull",
     "RetypeView",
     "Rules",
     "SetCapacity",
+    "SetPause",
     "StateView",
     "Synced",
-    "Unloaded",
     "WaitingView",
     "Works",
     "checked_id",

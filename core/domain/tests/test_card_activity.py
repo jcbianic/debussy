@@ -4,6 +4,7 @@ journal; relaunching it. Through the interface, on an in-memory ledger shared wi
 
 import pytest
 
+from conftest import touching
 from debussy.card import Decide, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -313,6 +314,17 @@ def test_a_card_that_no_longer_awaits_the_director_leaves_the_list(act, tmp_path
     assert [a.card.id for a in act.cards.awaiting().cards] == [int(c)]
     act.cards.decide(c, _go())
     assert act.cards.awaiting().cards == []
+
+
+def test_what_awaits_is_read_from_the_ledger_and_a_board_that_no_longer_reads_keeps_its_cards_aside(act, tmp_path):
+    act.define("act2", ACT)
+    c, aside = new(act), new(act, board="act2")
+    deposit(act, c, tmp_path)
+    deposit(act, aside, tmp_path)
+    act.outdate("act2", ACT + '[[decisions]]\nid = "go"\n')  # adopted under a grammar Debussy no longer reads
+    with touching() as touched:
+        got = act.cards.awaiting().cards
+    assert [a.card.id for a in got] == [int(c)] and touched == []
 
 
 def test_an_archived_card_awaits_no_one(act, tmp_path):
