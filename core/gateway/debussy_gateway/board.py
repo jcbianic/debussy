@@ -41,6 +41,7 @@ from debussy.board import (
     BoardListing,
     BoardView,
     CapacityView,
+    Checked,
     CloneView,
     Designate,
     FileView,
@@ -81,6 +82,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("", response_model=Told, status_code=201)
     def create_board(body: NewBoard) -> Told:
         return bricks().boards.create(body, DIRECTOR)
+
+    @r.post("/check", response_model=Checked)
+    def check_board(body: Text) -> Checked:
+        return bricks().boards.check(body.text)
 
     @r.get("/{id}", response_model=BoardDetail)
     def get_board(id: str) -> BoardDetail:

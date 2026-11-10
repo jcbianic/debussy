@@ -94,3 +94,38 @@ test("a refused save keeps the draft and says why, under the save alone", async 
   assert.equal(result.cloning.failure.value, "");
   await unmount();
 });
+
+const flowOf = (id: string) => ({ workflow: { states: [{ id }], edges: [], types: [] } });
+
+test("the draft's workflow is read when the page opens, then a moment after the typing stops; a draft that does not read keeps the last one", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", flowOf("first"));
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.equal(result.flow.value!.states[0]!.id, "first");
+  gateway.on("POST /api/boards/check", flowOf("second"));
+  result.draft.value = "typed";
+  await tick(0);   // the watcher runs, the timer is set
+  await tick(500);
+  assert.equal(result.flow.value!.states[0]!.id, "second");
+  gateway.on("POST /api/boards/check", () => { throw gateway.failure(422, "board.name : manque"); });
+  result.draft.value = "typed too";
+  await tick(0);   // the watcher runs, the timer is set
+  await tick(500);
+  assert.equal(result.flow.value!.states[0]!.id, "second");
+  assert.notEqual(result.flowProblem.value, "");
+  await unmount();
+});
+
+test("the editor is sent to a line, or nowhere when the state has none", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", flowOf("a"));
+  const { result, unmount } = await open();
+  result.reveal(0);
+  assert.equal(result.cursor.value, null);
+  result.reveal(7);
+  assert.equal(result.cursor.value!.line, 7);
+  await unmount();
+});
