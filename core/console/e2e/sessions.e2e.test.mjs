@@ -1826,7 +1826,9 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   await text("Capacité : aucune").waitFor();
   await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
   await text("0 / 1 actives").waitFor();
-  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "capacite" }) }).then((r) => r.json());
+  // A card holds a place only while its orchestrator works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long
+  // enough to see the place held, then given.
+  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, brief: "[lent]", board: "capacite" }) }).then((r) => r.json());
   const first = await put("Première");
   await put("Seconde");
   await text("1 / 1 actives · 1 en file").waitFor();
