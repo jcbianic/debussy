@@ -422,17 +422,23 @@ class StateLine:
     capacity: int
     placed: tuple[int, ...] = ()
     queue: tuple[int, ...] = ()
+    paused: bool = False
 
     def rank(self, card: int) -> int:
         """The card's place in the line, from 1 (the next to be placed); 0: not in it."""
         return self.queue.index(card) + 1 if card in self.queue else 0
 
 
-def lined(capacity: int, entered: Iterable[tuple[int, str]]) -> StateLine:
-    """`capacity` held against the cards at a state, each `(number, when it entered)`: the oldest entries take the places, the others
-    queue, in order. Nobody is moved out: a capacity lowered under the cards that hold places leaves them there."""
-    order = [n for n, _ in sorted(entered, key=lambda x: (x[1], x[0]))]
-    return StateLine(capacity, tuple(order[:capacity]), tuple(order[capacity:]))
+def lined(capacity: int, entered: Iterable[tuple[int, str]], paused_since: str = "") -> StateLine:
+    """`capacity` (0: no limit) held against the cards at a state, each `(number, when it entered)`: the oldest entries take the places,
+    the others queue, in order. Nobody is moved out: a capacity lowered under the cards that hold places leaves them there. A state
+    paused since `paused_since` (ADR 0037) places no card that entered after: those that were there keep their places, and the
+    others queue behind, in order, until the pause is lifted."""
+    order = sorted(entered, key=lambda x: (x[1], x[0]))
+    before = [n for n, at in order if not paused_since or at < paused_since]
+    held = [n for n, at in order if paused_since and at >= paused_since]
+    room = capacity or len(before)
+    return StateLine(capacity, tuple(before[:room]), tuple(before[room:] + held), bool(paused_since))
 
 
 def relaunched(c: CardEntry) -> str:

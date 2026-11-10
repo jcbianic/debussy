@@ -52,6 +52,11 @@ SCHEMA_V6 = """
       board TEXT NOT NULL, state TEXT NOT NULL, capacity INTEGER NOT NULL CHECK (capacity > 0), PRIMARY KEY (board, state));
 """
 
+# A state's pause: since when no card is placed at it that was not there already, set on this machine too; a state with no row is not paused.
+SCHEMA_V7 = """
+    CREATE TABLE board_state_pause (board TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, state));
+"""
+
 # A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
 # before it are given theirs, signed by who registered them, when they did.
 SCHEMA_V5 = """
@@ -139,6 +144,17 @@ class BoardStore:
             )
         else:
             self._db.execute("DELETE FROM board_state_capacity WHERE board=? AND state=?", (id, state))
+
+    def state_pause(self, id: str) -> dict[str, str]:
+        """The board's states that are paused, with since when (a time of the clock)."""
+        return {r[0]: str(r[1]) for r in self._db.execute("SELECT state, since FROM board_state_pause WHERE board=?", (id,))}
+
+    def set_state_pause(self, id: str, state: str, since: str) -> None:
+        """The `state` paused since `since`; an empty `since` lifts the pause. A pause already there keeps its time."""
+        if since:
+            self._db.execute("INSERT OR IGNORE INTO board_state_pause (board, state, since) VALUES (?, ?, ?)", (id, state, since))
+        else:
+            self._db.execute("DELETE FROM board_state_pause WHERE board=? AND state=?", (id, state))
 
     def groups(self, board: str) -> list[IssueGroup]:
         """The board's issue groups, in the order they were first set: the first is the default."""

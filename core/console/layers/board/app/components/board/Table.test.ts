@@ -7,7 +7,7 @@ import Table from "./Table.vue";
 const board = (id: string, name: string, problem = ""): BoardView => ({
   id, name, description: "", created_at: "", updated_at: "2026-11-08T10:00:00Z", requester: "director", requester_name: "director", start: "todo",
   states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false }, { id: "done", label: "Fait", start: false, sources: ["todo"], when: "", end: "success", fold: false }],
-  columns: [], types: [], issues: [], master: { role: "board-master" }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem, icon: "kanban", color: "", capacity: 0, state_capacity: {},
+  columns: [], types: [], issues: [], master: { role: "board-master" }, activity: { first: "awaits", late: 0 }, repository: "acme/p", product: true, problem, icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {},
 });
 
 test("a board's row shows its states in order, its id links to its configuration, and a click on the row selects it", async () => {

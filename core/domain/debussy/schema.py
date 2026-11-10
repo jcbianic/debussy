@@ -41,6 +41,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V5,  # 23. board_journal: what happened to a board, each line signed
     board.SCHEMA_V6,  # 24. board_state_capacity: how many cards a board lets be at one of its states, this machine's
     card.SCHEMA_V8,  # 25. card_in_line: a card told it waits in line at a state, until it is told its turn
+    board.SCHEMA_V7,  # 26. board_state_pause: a state paused, since when, this machine's
 )
 
 

@@ -23,6 +23,8 @@ export function useBoard(id: Ref<string>) {
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });
   /** The capacity of one of the board's states set to `value` (0: no limit): the cards read again; a refusal is in `capacitating.failure`. */
   const setStateCapacity = (state: string, value: number) => capacitating.run(async () => { await api.capacity(id.value, value, state); await refresh(); });
+  /** One of the board's states paused or resumed: the cards read again; a refusal is in `capacitating.failure`. */
+  const setStatePause = (state: string, paused: boolean) => capacitating.run(async () => { await api.pause(id.value, state, paused); await refresh(); });
   const moving = useAct();
   const adding = useAct();
   const telling = useAct();
@@ -74,7 +76,7 @@ export function useBoard(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready]).then(() => undefined);
   return {
-    ready, data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, data, error, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, telling, tell, newType, typing, asking, askType, note, noting, addNote,
   };
 }

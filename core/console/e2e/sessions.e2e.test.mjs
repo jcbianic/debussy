@@ -1664,7 +1664,7 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]", { hasText: "En file" }).count(), 0);
 });
 
-test("a state's capacity is set from the rail: the second card moved to a full state waits there in line, and is told its turn when the first leaves", async () => {
+test("a state's capacity is set from the chip in its column's head: the second card moved to a full state waits there in line, and is told its turn when the first leaves", async () => {
   writeFileSync(join(instance, "boards", "atterrissage.toml"),
     '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/atterrissage")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
@@ -1675,21 +1675,51 @@ test("a state's capacity is set from the rail: the second card moved to a full s
   await move(first.id, "landing");
   await move(second.id, "landing");
   await page.goto(`${BASE}/boards/atterrissage`);
-  const row = page.locator("[data-test=board-state-capacity-landing]");
-  await row.locator("[data-test=board-state-capacity-text]", { hasText: "aucune limite" }).waitFor();
+  await page.locator("[data-test=column-limit-landing]").click();   // the chip opens the settings
+  const text = (t) => page.locator("[data-test=column-limit-pop] [data-test=column-limit-text]", { hasText: t });
+  await text("aucune limite").waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-1-before-no-limit.png") });   // for a demo, not a check
-  await row.locator("[data-test=board-state-capacity-more]").click();   // a plus on the state's row: one card at a time
-  await row.locator("[data-test=board-state-capacity-text]", { hasText: "1 / 1 places · 1 en file" }).waitFor();
+  await page.locator("[data-test=column-limit-more]").click();   // a plus in the popover: one card at a time
+  await text("1 / 1 places · 1 en file").waitFor();
+  await page.locator("[data-test=column-limit-landing] [data-test=column-limit-chip]", { hasText: "1/1 +1" }).waitFor();
   assert.match(await page.locator("[data-test=board-card]", { hasText: "Seconde carte" }).locator("[data-test=board-card-band]").innerText(), /en file · n° 1/i);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-2-second-card-in-line.png") });
   const told = async (id) => (await (await gateway(`/sessions/card-${id}`)).json()).messages.map((m) => m.body).join("\n");
   const toldOf = async (id, re) => { for (let i = 0; i < 100 && !re.test(await told(id)); i++) await new Promise((r) => setTimeout(r, 200)); return told(id); };
   assert.match(await toldOf(second.id, /en file à l'état landing/), /en file à l'état landing/);
   await move(first.id, "done");   // the first leaves: the pass tells the next its turn
-  await row.locator("[data-test=board-state-capacity-text]", { hasText: /^1 \/ 1 places$/ }).waitFor();
+  await text(/1 \/ 1 places$/).waitFor();
   assert.match(await toldOf(second.id, /À toi/), /À toi/);
   await page.locator("[data-test=board-card]", { hasText: "Seconde carte" }).locator("[data-test=board-card-band]", { hasText: "En file" }).waitFor({ state: "hidden" });
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-3-its-turn.png") });
+});
+
+test("a state is paused from its popover: a card that arrives waits in line, and is told its turn when the pause is lifted", async () => {
+  writeFileSync(join(instance, "boards", "pause.toml"),
+    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "pause" }) }).then((r) => r.json());
+  const move = (id, to) => gateway(`/cards/${id}/state`, { method: "POST", headers: json, body: JSON.stringify({ to }) });
+  const there = await put("Déjà là");
+  await move(there.id, "build");
+  await page.goto(`${BASE}/boards/pause`);
+  await page.locator("[data-test=column-limit-build]").click();
+  await page.locator("[data-test=column-limit-pause]").click();   // from now on no card is placed at the state that was not there
+  await page.locator("[data-test=column-limit-build][data-paused]").waitFor();
+  const late = await put("Arrivée en pause");
+  await move(late.id, "build");
+  const tile = page.locator("[data-test=board-card]", { hasText: "Arrivée en pause" });
+  await tile.locator("[data-test=board-card-band]", { hasText: /en file · n° 1/i }).waitFor();
+  assert.match(await tile.innerText(), /en pause/i);   // the tile says why it waits
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Déjà là" }).locator("[data-test=board-card-band]", { hasText: /en file/i }).count(), 0);   // the one that was there keeps its place
+  const told = async (id) => (await (await gateway(`/sessions/card-${id}`)).json()).messages.map((m) => m.body).join("\n");
+  for (let i = 0; i < 100 && !/en file à l'état build/.test(await told(late.id)); i++) await new Promise((r) => setTimeout(r, 200));
+  assert.match(await told(late.id), /l'état est en pause/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-pause-1-paused-card-in-line.png") });   // for a demo, not a check
+  await page.locator("[data-test=column-limit-pause]").click();   // lifted: the pass tells it its turn
+  await tile.locator("[data-test=board-card-band]", { hasText: /en file/i }).waitFor({ state: "hidden" });
+  for (let i = 0; i < 100 && !/À toi/.test(await told(late.id)); i++) await new Promise((r) => setTimeout(r, 200));
+  assert.match(await told(late.id), /À toi/);
 });
 
 test("the floating button puts a card on a board from a page that is none, and says where it went", async () => {

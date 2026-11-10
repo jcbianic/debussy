@@ -212,6 +212,7 @@
 .columns { display: flex; gap: 14px; margin-top: 4px; padding-bottom: 8px; overflow-x: auto; align-items: flex-start; }
 .columns__column { display: flex; flex: 1 1 0; min-width: 220px; flex-direction: column; gap: 10px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .columns__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.columns__head-end { display: inline-flex; align-items: center; gap: 8px; }
 .columns__head .num { color: var(--sk-ink2); font-size: 12px; }
 .columns__state { display: flex; flex-direction: column; gap: 8px; min-height: 48px; padding: 6px; border: 1px dashed transparent; border-radius: var(--sk-radius); }
 .columns__state[data-over] { border-color: var(--sk-accent); background: var(--sk-sunk); }
