@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { gateway, mountComposable, start, stop, tick } from "../../test/composable.ts";
 import { usePolledRead } from "./usePolledRead.ts";
 
@@ -72,5 +72,44 @@ test("`when` decides on each tick, from the data as it stands", async () => {
   const { unmount } = await mountComposable(() => usePolledRead("a", () => $fetch<{ running: boolean }>("/api/a"), { ms: 1000, when: (d) => !!d?.running }));
   await tick(3000);
   assert.equal(gateway.to("GET /api/a").length, 1, "not polled while it does not run");
+  await unmount();
+});
+
+/** The page goes to the background (`true`) or comes back, as the browser tells it. */
+function hide(hidden: boolean) {
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+test("a hidden page reads nothing; shown again, it reads at once, then every period", async (t) => {
+  t.after(() => { delete (document as { hidden?: boolean }).hidden; });
+  gateway.on("GET /api/a", { n: 1 });
+  const { result, unmount } = await mountComposable(() => usePolledRead("a", () => $fetch<{ n: number }>("/api/a"), { ms: 1000 }));
+  hide(true);
+  gateway.on("GET /api/a", { n: 2 });
+  await tick(5000);
+  assert.equal(gateway.to("GET /api/a").length, 1, "nothing read for a tab nobody looks at");
+  hide(false);
+  await tick(0);
+  assert.deepEqual([gateway.to("GET /api/a").length, result.data.value], [2, { n: 2 }]);
+  await tick(1000);
+  assert.equal(gateway.to("GET /api/a").length, 3);
+  await unmount();
+});
+
+test("an answer that says the same keeps the data as it is: what draws it is not drawn again", async () => {
+  gateway.on("GET /api/a", { cards: [{ id: 1 }] });
+  const { result, unmount } = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
+  const first = result.data.value;
+  let drawn = 0;
+  const stop = watch(result.data, () => { drawn++; });
+  await tick(3000);
+  assert.equal(gateway.to("GET /api/a").length, 4);
+  assert.equal(result.data.value, first, "the same object");
+  assert.equal(drawn, 0);
+  gateway.on("GET /api/a", { cards: [{ id: 1 }, { id: 2 }] });
+  await tick(1000);
+  assert.deepEqual([result.data.value, drawn], [{ cards: [{ id: 1 }, { id: 2 }] }, 1]);
+  stop();
   await unmount();
 });
