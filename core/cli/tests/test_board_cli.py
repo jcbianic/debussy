@@ -312,3 +312,47 @@ def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
     assert cli("board", "capacity", "--id", "b", "--pause").exit_code == 2  # which state?
     assert cli("board", "capacity", "--id", "b", "--state", "nowhere", "--pause").exit_code == 2
     assert cli("board", "capacity", "--id", "zz", "--state", "doing", "--pause").exit_code == 1
+
+
+ROUTINES = (
+    LIVRAISON
+    + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+    + '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "2h"\ntitle = "Hygiène"\n[routines.when]\nquota = "warn"\nplaces = 2\n'
+    + '[[routines]]\nid = "vite"\nevery = "45m"\ntitle = "Vite"\n'
+)
+
+
+def test_a_boards_routines_are_said_run_and_switched(world, cli):
+    world.define("b", ROUTINES)
+    world.at = "2026-11-10T10:00:00Z"
+    assert "routine hygiene « Hygiène »: a card every 2h" in cli("board", "show", "--id", "b").output
+    r = cli("board", "routines", "--id", "b")
+    assert r.exit_code == 0 and r.output.splitlines() == [
+        "hygiene « Hygiène »: every 2h, on, asks quota warn, 2 place(s); never opened a card; nothing holds it",
+        "vite « vite »: every 45m, on; never opened a card; nothing holds it",
+    ]
+    r = cli("board", "routine", "run", "--id", "b", "--routine", "hygiene")
+    assert r.exit_code == 0 and r.output.strip() == "opened card 1 « Hygiène » of the routine hygiene"
+    assert world.cards.get("1").card.requester == "director"
+    assert (
+        cli("board", "routines", "--id", "b")
+        .output.splitlines()[0]
+        .endswith(
+            "last card 1 at 2026-11-10T10:00:00Z, next 2026-11-10T12:00:00Z; held: running (la carte 1 de cette routine travaille encore)"
+        )
+    )
+    r = cli("board", "routine", "off", "--id", "b", "--routine", "vite")
+    assert r.exit_code == 0 and "off" in r.output and "held: off (coupée sur cette machine)" in r.output
+    assert cli("board", "routine", "on", "--id", "b", "--routine", "vite").output.strip().endswith("nothing holds it")
+    assert json.loads(cli("board", "routine", "run", "--id", "b", "--routine", "vite", "--json").output)["routine"] == "vite"
+    assert json.loads(cli("board", "routines", "--id", "b", "--json").output)["routines"][0]["routine"]["id"] == "hygiene"
+
+
+def test_a_routine_that_does_not_exist_or_is_not_named_is_refused(world, cli):
+    world.define("b", ROUTINES)
+    world.define("nu", LIVRAISON)
+    assert cli("board", "routine", "run", "--id", "b", "--routine", "nowhere").exit_code == 1
+    assert cli("board", "routine", "off", "--id", "b").exit_code == 2
+    assert cli("board", "routines", "--id", "zz").exit_code == 1
+    assert cli("board", "routines").exit_code == 2
+    assert cli("board", "routines", "--id", "nu").output.strip() == "nu: no routine"

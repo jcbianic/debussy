@@ -403,6 +403,14 @@ others stay at it in its line. A state may also be **paused** (ADR 0037): no car
 those that were keep their places, and the others wait in its line until it is resumed. French: *capacité*, *pause*.
 _Avoid_: Limit, quota (the account's), WIP
 
+**Routine**:
+A card a board opens by itself, every so often, under conditions (ADR 0041): declared in the board's file (`[[routines]]`: an interval
+of one minute to a week, the type, title and brief of the card, and `when`: the account's quota at worst a level, a number of free
+places). The pass opens it when its interval has elapsed since the last card it opened and nothing holds it back (it is switched off
+on this machine, Debussy is paused, its last card is not done, the quota, the places); never two cards of one routine in flight, and
+nothing is caught up after a stop. The card keeps its routine and its journal says it was born of it. French: *routine*.
+_Avoid_: Cron, schedule, job
+
 **Line**:
 The cards of a full board that wait their turn, in the order of their numbers; the first is the next to start when a place frees up,
 and a card shows its place in it (*en file*, n° 1). A state with a capacity has one too, in the order the cards entered it; the

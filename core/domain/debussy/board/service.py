@@ -314,6 +314,20 @@ class Boards:
         with self._lock:
             return self._store.state_capacity(self._need(key).id)
 
+    def routined(self) -> builtins.list[str]:
+        """The boards whose active definition declares routines (ADR 0041), by id, from the ledger alone; one that no longer reads is
+        left out. Whose pass the Card brick asks for."""
+        with self._lock:
+            found = self._store.listed()
+        boards: builtins.list[str] = []
+        for b in found:
+            try:
+                if _read(b).routines:
+                    boards.append(b.id)
+            except DomainError:
+                continue
+        return boards
+
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
         """A state paused or resumed (ADR 0037): while it is paused, no card is placed at it that was not there when it was paused.
         Kept by the ledger, the machine's, like the capacities; pausing a paused state keeps its first time."""
