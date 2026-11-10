@@ -50,6 +50,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V6,  # 32. messages.files: the files attached to a message, kept in the media
     agent.SCHEMA_V3,  # 33. agents become assignments: the table, and the kind `assignment` of the owner of their sessions
     lane.SCHEMA_V2,  # 34. lanes.archived_at: when a lane was archived
+    lane.SCHEMA_V3,  # 35. lane_cards: which cards a lane holds, an index of its journal
 )
 
 

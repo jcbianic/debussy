@@ -11,26 +11,43 @@ another brick, an extension):
     lanes.get("1.8.0"); lanes.list(board="self")    # a lane with its journal, its type and where it can go; the lanes not archived, newest first
                                                     # (of a board: with its lane types; `include_archived=True`: the archived ones too)
     lanes.set_state("1.8.0", "building", caller)    # its board judges (`Boards.rules(board).lanes`) and says why it refuses; the journal signs it
+    lanes.join("1.8.0", [12, 13], DIRECTOR)         # cards of its board join it, all or none; their orchestrators are told their branch
+    lanes.join("1.9.0", [12], DIRECTOR, move=True)  # a card of another lane joins only moved: it leaves the other by the same act
+    lanes.leave("1.8.0", [13], DIRECTOR)            # the Director's acts too; LaneRoster: the cards it holds now, who was told
+    lanes.cards("1.8.0")                            # its cards in the columns of its board (`Cards.on_board(board, only=…)`)
     lanes.archive("1.8.0", DIRECTOR, "livrée")      # the Director's act: out of the default lists, its state no longer changes
 
-    wire(ledger, sessions, boards)      the brick on the ledger, above the Board brick (its board says which states a lane may be born in,
-                                        which it may go to, and which types it has) and the Session brick (it shows the names of the sessions it names)
-    SCHEMA_V1, SCHEMA_V2                its tables, then the day a lane is archived: entries of the one ledger's migrations (`debussy.schema`)"""
+    wire(ledger, sessions, boards, cards)  the brick on the ledger, above the Card brick (it reads and tells its cards), the Board brick (its board
+                                        says which states a lane may be born in, which it may go to, and which types it has) and the Session brick
+                                        (it shows the names of the sessions it names)
+    SCHEMA_V1, SCHEMA_V2, SCHEMA_V3     its tables, the day a lane is archived, which cards it holds: entries of the one ledger's migrations (`debussy.schema`)"""
 
 from __future__ import annotations
 
 from debussy.board import Boards
+from debussy.card import Cards
 from debussy.kernel.sqlite import Ledger
 from debussy.lane.service import Lanes
-from debussy.lane.store import SCHEMA_V1, SCHEMA_V2
-from debussy.lane.views import LaneDetail, LaneListing, LaneView, NewLane
+from debussy.lane.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.lane.views import LaneDetail, LaneListing, LaneRoster, LaneView, NewLane
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, sessions: Sessions, boards: Boards) -> Lanes:
+def wire(ledger: Ledger, sessions: Sessions, boards: Boards, cards: Cards) -> Lanes:
     """The brick on the ledger, its boards' rules read through the Board brick, the names of the sessions it shows through the Session
-    brick. It reads no variable of its own yet."""
-    return Lanes(ledger, sessions, boards)
+    brick, its cards read and told through the Card brick. It reads no variable of its own yet."""
+    return Lanes(ledger, sessions, boards, cards)
 
 
-__all__ = ["SCHEMA_V1", "SCHEMA_V2", "LaneDetail", "LaneListing", "LaneView", "Lanes", "NewLane", "wire"]
+__all__ = [
+    "SCHEMA_V1",
+    "SCHEMA_V2",
+    "SCHEMA_V3",
+    "LaneDetail",
+    "LaneListing",
+    "LaneRoster",
+    "LaneView",
+    "Lanes",
+    "NewLane",
+    "wire",
+]

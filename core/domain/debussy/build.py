@@ -80,14 +80,15 @@ def build(settings: Settings | None = None) -> Debussy:
         ledger, s, sessions, assignments, cards=card.commands_on_board
     )  # a board's master is told of its cards in Card's words
     accounts = account.wire(ledger, s, sessions)
+    cards = card.wire(
+        ledger, s, sessions, assignments, boards, quota=lambda worst: accounts.within(worst)
+    )  # a board's routines ask the quota's level
     return Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
-        cards=card.wire(
-            ledger, s, sessions, assignments, boards, quota=lambda worst: accounts.within(worst)
-        ),  # a board's routines ask the quota's level
-        lanes=lane.wire(ledger, sessions, boards),
+        cards=cards,
+        lanes=lane.wire(ledger, sessions, boards, cards),
         host=host.wire(ledger, s),
         instance=instance.wire(ledger, s, sessions, assignments),
         account=accounts,

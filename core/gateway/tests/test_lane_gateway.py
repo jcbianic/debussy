@@ -1,5 +1,7 @@
 """The Lane brick over HTTP: each route calls `Lanes` as the Director and serves its view; refusals become 404, 422, 409."""
 
+from debussy.card import NewCard
+
 
 def test_a_lane_is_opened_and_read_as_the_director(client, world):
     world.add_lane_board("flux")
@@ -76,3 +78,25 @@ def test_an_archived_lane_leaves_the_default_list_keeps_its_page_and_no_longer_m
     assert client.post("/lanes/7.7.7/archive").status_code == 404
     again = client.post("/lanes", json={"id": "tableau", "board": "flux", "title": "T", "destination": "1.8.0"})
     assert again.status_code == 409 and again.json()["code"] == "DESTINATION"
+
+
+def test_cards_join_move_and_leave_a_lane_and_the_lane_serves_them_in_its_boards_columns(client, world):
+    world.add_lane_board("flux")
+    for id in ("1.8.0", "1.9.0"):
+        client.post("/lanes", json={"id": id, "board": "flux", "title": id})
+    a, b = (world.cards.create(NewCard(title=t, board="flux")).id for t in ("A", "B"))
+    r = client.post("/lanes/1.8.0/join", json={"cards": [a, b]})
+    assert r.status_code == 200 and r.json()["cards"] == [a, b] and [t["card"] for t in r.json()["told"]] == [a, b]
+    assert client.get("/lanes/1.8.0").json()["cards"] == [a, b]
+    on = client.get("/lanes/1.8.0/cards").json()
+    assert on["board"] == "flux" and on["total"] == 2
+    assert sorted(p["card"]["title"] for col in on["columns"] for s in col["states"] for p in s["cards"]) == ["A", "B"]
+    refused = client.post("/lanes/1.9.0/join", json={"cards": [a]})
+    assert refused.status_code == 409 and refused.json()["code"] == "IN_LANE"
+    assert client.post("/lanes/1.9.0/join", json={"cards": [a], "move": True}).json()["cards"] == [a]
+    assert client.get("/lanes/1.8.0").json()["cards"] == [b]
+    assert client.post("/lanes/1.8.0/leave", json={"cards": [b]}).json()["cards"] == []
+    assert client.post("/lanes/1.8.0/leave", json={"cards": [b]}).status_code == 404  # it is not there any more
+    assert client.post("/lanes/1.8.0/join", json={"cards": []}).status_code == 422
+    assert client.post("/lanes/1.8.0/join", json={}).status_code == 422
+    assert client.get("/lanes/7.7.7/cards").status_code == 404
