@@ -849,6 +849,8 @@ test("the sessions a card owns are in its rail", async () => {
   await page.waitForURL(/\/sessions\//);
   // A session of a card is drawn under it, under its board: Board › Carte › Session, and the card's crumb leads back to it.
   await crumbs().locator("[aria-current=page]", { hasText: "orch-1" }).waitFor();
+  // the page's own crumbs (Sessions › orch-1) stand until the card's trail is read, in the browser: wait for it, not for its name
+  await crumbs().locator("a", { hasText: "Le tableau des cartes" }).waitFor();
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+orch-1/);
   await crumbs().locator("a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/boards/self/cards/1");
