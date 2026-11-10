@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // A session's tree as a whole, drawn from what the gateway read (`tree`): the sequence of its messages and, beside it, the chosen link
-// word for word (a bottom sheet on a narrow screen, closed by × or Escape). It holds what is chosen and measures its own width; it reads
+// word for word (a bottom sheet on a narrow screen, closed by × or Escape; `inline`: under the sequence instead, for a tree drawn inside another page's panel). It holds what is chosen and measures its own width; it reads
 // and acts on nothing. The session's page draws it, and so does any page that has a tree to show.
 import type { Tree } from "../../utils/sessionTree";
 
-const props = defineProps<{ tree: Tree; now: number }>();
+const props = defineProps<{ tree: Tree; now: number; inline?: boolean }>();
 const el = ref<HTMLElement | null>(null);
 const width = ref(0);
 let sizer: ResizeObserver | undefined;
@@ -34,7 +34,7 @@ defineExpose({ pairs, step });
 </script>
 
 <template>
-  <div ref="el" class="tree" :data-narrow="narrow || undefined" :data-open="sheet || undefined" data-test="tree">
+  <div ref="el" class="tree" :data-narrow="narrow || undefined" :data-inline="inline || undefined" :data-open="sheet || undefined" data-test="tree">
     <SessionSequence :layout="layout" :pair="pair" :item="item" @select="select" />
     <SessionLinkPanel v-if="panel" :view="panel" :item="item" @step="step" @close="sheet = false" />
   </div>

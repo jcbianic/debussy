@@ -32,3 +32,10 @@ test("a family is drawn, a click on a message opens its link word for word, and 
   await nextTick();
   assert.equal(find("[data-test=tree]")!.getAttribute("data-open"), null);
 });
+
+test("drawn inline, the tree says so: its link stays under the sequence, no sheet over the page", async () => {
+  const { find } = await mount(TreeView, { tree: FAMILY, now: Date.parse(T(30)), inline: true });
+  assert.equal(find("[data-test=tree]")!.getAttribute("data-inline"), "true");
+  const page = await mount(TreeView, { tree: FAMILY, now: Date.parse(T(30)) });
+  assert.equal(page.find("[data-test=tree]")!.getAttribute("data-inline"), null);
+});

@@ -58,7 +58,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             <UButton v-if="detail.orchestrator" :to="sessionPath(detail.orchestrator)" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" label="Sa page" data-test="card-talk-page" />
           </header>
           <template v-if="talkView === 'tree' && detail.orchestrator">
-            <SessionTreeView v-if="tree" :tree="tree" :now="now" />
+            <SessionTreeView v-if="tree" :tree="tree" :now="now" inline />
             <BaseEmpty v-else>L'arbre se lit…</BaseEmpty>
           </template>
           <SessionChat v-else-if="detail.orchestrator && chat" :chat="chat" :now="now">

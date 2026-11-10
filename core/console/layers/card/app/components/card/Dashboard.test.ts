@@ -132,6 +132,7 @@ test("the talk tab switches between the conversation and the tree of the orchest
   (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
   await nextTick();
   assert.ok(find("[data-test=tree]"));
+  assert.equal(find("[data-test=tree]")!.getAttribute("data-inline"), "true", "no sheet over the card's page");
   assert.equal(find("[data-test=thread]"), null);
   assert.ok(find("[data-test=tree-empty]"), "alone in its tree, it says so");
 });
