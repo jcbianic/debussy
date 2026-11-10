@@ -1,7 +1,7 @@
 // The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { CardAnswer, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardJournalPage, CardListing, CardTimelineView, CardView, CardWrite } from "../utils/cards";
+import type { CardAnswer, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardJournalPage, CardListing, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
@@ -13,6 +13,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   detail: (id: string) => gateway<CardDetail>(at(id)),
   /** What its sessions changed: dearer than the detail (their streams are read), asked apart. */
   diff: (id: string) => gateway<CardDiff>(`${at(id)}/diff`),
+  /** The card and the board a session belongs to (up through its owners; ledger and agents only). */
+  home: (session: string) => gateway<SessionHome>("/api/cards/home", { query: { session } }),
   /** Its journal told as time: a phase per state it went through, its time as work, the Director's wait and the system (dearer than
    * `detail`: it reads its sessions' runs; the page reads it when its tab is open). */
   timeline: (id: string) => gateway<CardTimelineView>(`${at(id)}/timeline`),
