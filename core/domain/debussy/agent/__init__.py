@@ -11,42 +11,44 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
     assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
     assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
-    assignments.roles()                                   # every role declared (the core's, the instance's), each completed, with its assignments
+    assignments.agents()                                   # every role declared (the core's, the instance's), each completed, with its assignments
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
 
-    Birth(role="lead", default=Role("lead", instructions="Tu mènes."), over=Role("lead", model="opus"))   # its declared role (ADR 0032)
-    parse_role(id, table, where)   a role a table declares (a brick above's file), `Role` and its `Persona`
+    Birth(role="lead", default=Agent("lead", instructions="Tu mènes."), over=Agent("lead", model="opus"))   # its declared role (ADR 0032)
+    parse_agent(id, table, where)   a role a table declares (a brick above's file), `Agent` and its `Persona`
 
-    wire(ledger, settings, sessions, core=)   the brick on the ledger, starting its sessions through Session, the instance's roles in its `roles/`
+    wire(ledger, settings, sessions, core=)   the brick on the ledger, starting its sessions through Session, the instance's agents in its `agents/`
     SCHEMA_V1, SCHEMA_V2      its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
-(what crosses the interface), roles.py (a declared role: its grammar, its completion, its words for Claude Code). Refusals are `kernel.errors.DomainError`s."""
+(what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from debussy.agent.roles import ROLES, Persona, Role
-from debussy.agent.roles import parse as parse_role
+from debussy.agent.identity import AGENTS, Agent, Persona
+from debussy.agent.identity import parse as parse_agent
 from debussy.agent.service import Assignments
 from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
-from debussy.agent.views import AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth, RoleListing
+from debussy.agent.views import AgentListing, AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions, core: Sequence[Role] = ()) -> Assignments:
-    """The brick on the ledger, its sessions run by Session, the roles the instance declares read from its `roles/`; `core`: the roles
-    the bricks above declare in their code, which `roles` lists (the brick names none of them: `build.py` hands them down)."""
-    return Assignments(ledger, sessions, roles=settings.instance.folder / ROLES if settings.instance else None, core=core)
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, core: Sequence[Agent] = ()) -> Assignments:
+    """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `core`: the agents
+    the bricks above declare in their code, which `agents` lists (the brick names none of them: `build.py` hands them down)."""
+    return Assignments(ledger, sessions, agents=settings.instance.folder / AGENTS if settings.instance else None, core=core)
 
 
 __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "Agent",
+    "AgentListing",
     "AssignmentDetail",
     "AssignmentListing",
     "AssignmentTell",
@@ -54,8 +56,6 @@ __all__ = [
     "Assignments",
     "Birth",
     "Persona",
-    "Role",
-    "RoleListing",
-    "parse_role",
+    "parse_agent",
     "wire",
 ]

@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from debussy.agent import model as d
-from debussy.agent.roles import Role
+from debussy.agent.identity import Agent
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
 from debussy.kernel.views import View
@@ -18,15 +18,15 @@ from debussy.session import Attachment, SessionView
 class Birth(BaseModel):
     """What an agent is born with: its role, its owner, where its sessions work, and its brief, what its first session is told before
     the first message (what it works on). Its role is the core's declaration (`default`, from the brick that bears it), completed by
-    the instance's (`roles/<id>.toml`), then by `over` (the brick above's own files), field by field (ADR 0032)."""
+    the instance's (`agents/<id>.toml`), then by `over` (the brick above's own files), field by field (ADR 0032)."""
 
     role: str
     owner: str = "director"  # director | assignment:<id> | <kind>:<ref> of a brick above
     title: str = ""
     cwd: str = ""
     brief: str = ""
-    default: Role | None = None  # the core's declaration of the role; None: the core declares none
-    over: Role | None = None  # what the brick above declares over the instance's; None: nothing
+    default: Agent | None = None  # the core's declaration of the role; None: the core declares none
+    over: Agent | None = None  # what the brick above declares over the instance's; None: nothing
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -130,7 +130,7 @@ class AssignmentListing(View):
     total: int
 
 
-class RoleView(View):
+class AgentView(View):
     """A role as the instance reads it: the core's declaration completed by the instance's, field by field (ADR 0032), and what the
     registry says of it. A field nobody writes is empty."""
 
@@ -150,9 +150,9 @@ class RoleView(View):
     cost_usd: float = 0.0  # what all their sessions cost
 
     @classmethod
-    def of(cls, id: str, core: Role | None, instance: Role | None, error: str, assignments: int, cost_usd: float) -> RoleView:
+    def of(cls, id: str, core: Agent | None, instance: Agent | None, error: str, assignments: int, cost_usd: float) -> AgentView:
         """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's."""
-        r = (core or Role(id)).over(instance)
+        r = (core or Agent(id)).over(instance)
         return cls(
             id=id,
             declared_by=[w for w, x in (("core", core), ("instance", instance)) if x is not None],
@@ -171,5 +171,5 @@ class RoleView(View):
         )
 
 
-class RoleListing(View):
-    roles: list[RoleView]
+class AgentListing(View):
+    agents: list[AgentView]

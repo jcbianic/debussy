@@ -57,7 +57,7 @@ class AssignmentEntry:
     effort: str = ""
     cwd: str = ""
     brief: str = ""  # what its first session is told before the first message: what it works on (its role says what it is)
-    args: str = ""  # its role in Claude Code's words (`Role.args`), a JSON list, given to each session it starts
+    args: str = ""  # its role in Claude Code's words (`Agent.args`), a JSON list, given to each session it starts
     id: int | None = None  # the ledger's, None before it is added
 
 

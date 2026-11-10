@@ -25,7 +25,7 @@ master = "promoter"
 id = "prod"
 end = "success"
 
-[roles.promoter]
+[agents.promoter]
 instructions = "Prépare la PR de promotion vers main."
 """
 

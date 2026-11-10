@@ -3,7 +3,7 @@
 
 from dataclasses import replace
 
-from debussy.agent import Assignments, AssignmentTell, Birth, Role
+from debussy.agent import Agent, Assignments, AssignmentTell, Birth
 
 
 def test_the_agents_listed_narrowed_and_one_read_with_its_sessions(world, client):
@@ -29,10 +29,10 @@ def test_errors_map_to_http(world, client):
 
 
 def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_not_read_with_why(world, gateway):
-    assignments = Assignments(world.ledger, world.sessions, roles=world.folder.parent / "roles", core=(Role("lead", model="haiku"),))
-    (world.folder.parent / "roles").mkdir(exist_ok=True)
-    (world.folder.parent / "roles" / "scribe.toml").write_text("modele = 1\n")
+    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", model="haiku"),))
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "scribe.toml").write_text("modele = 1\n")
     c = gateway(replace(world.debussy, assignments=assignments))
-    lead, scribe = c.get("/roles").json()["roles"]
+    lead, scribe = c.get("/agents").json()["agents"]
     assert (lead["id"], lead["declared_by"], lead["model"], lead["error"]) == ("lead", ["core"], "haiku", "")
     assert scribe["id"] == "scribe" and "clé inconnue" in scribe["error"]

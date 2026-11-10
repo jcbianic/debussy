@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import AssignmentView, Role
+from debussy.agent import Agent, AssignmentView
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -375,8 +375,8 @@ class Orchestration(View):
     the board's `workdir`."""
 
     role: str
-    default: Role | None = None
-    over: Role | None = None
+    default: Agent | None = None
+    over: Agent | None = None
     brief: str
 
 

@@ -69,7 +69,7 @@ label = "Livrée"
 from = ["validation"]
 when = { decision = "validation" }
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 """
 

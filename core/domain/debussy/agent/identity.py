@@ -1,8 +1,8 @@
-"""roles: a declared role (ADR 0032), its grammar, how one completes another, and what it is in Claude Code's words (pure: the
+"""identity: a declared agent (ADR 0032, 0042), its grammar, how one completes another, and what it is in Claude Code's words (pure: the
 service reads the instance's files).
 
-A role is declared by the core (the brick that bears its agents, in its code), by the instance (`roles/<id>.toml`, in its
-repository) and by the brick above that bears its agents, in its own files, in that order: each completes the one below it, field by
+An agent is declared by the core (the brick that bears its assignments, in its code), by the instance (`agents/<id>.toml`, in its
+repository) and by the brick above that bears its assignments, in its own files, in that order: each completes the one below it, field by
 field, a field written replacing the one below whole. Every key is known; another is a mistake, refused:
 
     instructions = \"\"\"…\"\"\"                  # what the agent is: added to Claude Code's system prompt
@@ -12,14 +12,14 @@ field, a field written replacing the one below whole. Every key is known; anothe
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
 
-    [persona]                                # optional: who its agents present themselves as
+    [persona]                                # optional: who the agent presents itself as
     name = "Ravel"
     face = "imagery/ravel.png"               # an image of the instance's repository, by a relative path
     personality = "…"
 
-    parse(id, table, where)    the role a table declares; INVALID with where it is wrong
-    role.over(other)           this role completed by `other`
-    role.args()                its launch arguments for Claude Code"""
+    parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
+    agent.over(other)          this agent completed by `other`
+    agent.args()               its launch arguments for Claude Code"""
 
 from __future__ import annotations
 
@@ -31,7 +31,8 @@ from typing import Any
 from debussy.agent.model import checked_role
 from debussy.kernel.errors import DomainError, invalid
 
-ROLES = "roles"  # the instance's folder of roles, in its repository: one file each, `<id>.toml`
+AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
+FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 NAME_MAX = 60
@@ -39,7 +40,7 @@ NAME_MAX = 60
 
 @dataclass(frozen=True)
 class Persona:
-    """Who a role's agents present themselves as. None: not written, the role below says it."""
+    """Who an agent presents itself as. None: not written, the agent below says it."""
 
     name: str | None = None
     face: str | None = None  # a relative path in the instance's repository
@@ -47,8 +48,8 @@ class Persona:
 
 
 @dataclass(frozen=True)
-class Role:
-    """A role as one declaration says it. None: not written, the declaration below says it."""
+class Agent:
+    """An agent as one declaration says it. None: not written, the declaration below says it."""
 
     id: str
     instructions: str | None = None
@@ -59,11 +60,11 @@ class Role:
     effort: str | None = None
     persona: Persona = Persona()
 
-    def over(self, other: Role | None) -> Role:
-        """This role completed by `other`: each field `other` writes replaces this one's whole, the persona's too."""
+    def over(self, other: Agent | None) -> Agent:
+        """This agent completed by `other`: each field `other` writes replaces this one's whole, the persona's too."""
         if other is None:
             return self
-        written = {f.name: v for f in fields(Role) if f.name not in ("id", "persona") and (v := getattr(other, f.name)) is not None}
+        written = {f.name: v for f in fields(Agent) if f.name not in ("id", "persona") and (v := getattr(other, f.name)) is not None}
         mine = {f.name: v for f in fields(Persona) if (v := getattr(other.persona, f.name)) is not None}
         return replace(self, **written, persona=replace(self.persona, **mine))
 
@@ -74,7 +75,7 @@ class Role:
         return "\n\n".join(x for x in ("\n".join(lines), (self.instructions or "").strip()) if x)
 
     def args(self) -> list[str]:
-        """The role in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
+        """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
         its prompt in `--append-system-prompt` (a definition's prompt would replace Claude Code's whole system prompt). Its tools are
         the definition's `tools`, which hold under `bypassPermissions`, where `--allowed-tools` holds nothing."""
         defined: dict[str, Any] = {
@@ -90,28 +91,28 @@ class Role:
         }
         args = []
         if defined:
-            agent = {"description": f"Le rôle {self.id} de Debussy", "prompt": "", **defined}
+            agent = {"description": f"L'agent {self.id} de Debussy", "prompt": "", **defined}
             args += ["--agents", json.dumps({self.id: agent}, ensure_ascii=False), "--agent", self.id]
         if prompt := self.prompt():
             args += ["--append-system-prompt", prompt]
         return args
 
 
-def parse(id: str, table: Any, where: str) -> Role:
-    """The role `table` declares under the id `id`; INVALID (`BAD_ROLE`) saying `where` it is wrong."""
+def parse(id: str, table: Any, where: str) -> Agent:
+    """The agent `table` declares under the id `id`; INVALID (`BAD_AGENT`) saying `where` it is wrong."""
 
     def bad(at: str, why: str) -> DomainError:
-        return invalid("BAD_ROLE", f"{where}{at} : {why}")
+        return invalid("BAD_AGENT", f"{where}{at} : {why}")
 
     try:
         checked_role(id)
     except DomainError:
-        raise bad("", f"l'id d'un rôle est un mot en minuscules (lead), pas {id!r}") from None
+        raise bad("", f"l'id d'un agent est un mot en minuscules (lead), pas {id!r}") from None
     if not isinstance(table, dict):
         raise bad("", "une table est attendue")
     known = {"instructions", "model", "effort", "persona", *LISTS}
     if unknown := sorted(set(table) - known):
-        raise bad(f".{unknown[0]}", f"clé inconnue ; un rôle connaît {', '.join(sorted(known))}")
+        raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
 
     def text(key: str, value: Any, *, line: bool) -> str:
         if not isinstance(value, str) or not value.strip() or (line and "\n" in value.strip()):
@@ -126,7 +127,7 @@ def parse(id: str, table: Any, where: str) -> Role:
     effort = table.get("effort")
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
-    return Role(
+    return Agent(
         id=id,
         instructions=text("instructions", table["instructions"], line=False) if "instructions" in table else None,
         skills=strings("skills", table["skills"]) if "skills" in table else None,

@@ -71,7 +71,7 @@ id = "answer"
 label = "Réponse"
 by = "director"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
 
@@ -113,8 +113,8 @@ def decide(w, c, decision, option, note="", caller=DIRECTOR):
 
 
 def test_a_cards_orchestrator_is_of_the_role_its_type_names_and_keeps_it_when_the_board_names_another(world):
-    (world.folder.parent / "roles").mkdir()
-    (world.folder.parent / "roles" / "dev-lead.toml").write_text('model = "opus"\ninstructions = "Tu mènes le dev."\n')
+    (world.folder.parent / "agents").mkdir()
+    (world.folder.parent / "agents" / "dev-lead.toml").write_text('model = "opus"\ninstructions = "Tu mènes le dev."\n')
     world.define("dev", AUTO.replace('orchestrator = "card-orchestrator"', 'orchestrator = "dev-lead"'))
     c = new(world, board="dev")
     o = world.cards.get(c).orchestrator

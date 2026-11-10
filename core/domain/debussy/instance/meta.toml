@@ -2,7 +2,7 @@
 # Same cycle as the Debussy example `docs/examples/self.toml`; the Director edits it freely (board check verifies it).
 [board]
 name = "Meta"
-description = "Faire évoluer l'instance elle-même : ses boards, ses rôles, ses raccourcis. Cadrage, verdict, construction, démo, validation, livraison."
+description = "Faire évoluer l'instance elle-même : ses boards, ses agents, ses raccourcis. Cadrage, verdict, construction, démo, validation, livraison."
 icon = "sparkles"
 color = "violet"
 
@@ -119,7 +119,7 @@ label = "Réponse du Directeur"
 by = "director"
 answers = "question"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
@@ -148,7 +148,7 @@ la question à son journal : `debussy card write --id <carte> --kind question "�
 Directeur » : un `progress` qui dit « j'attends » ne le prévient pas. Sa réponse (genre `answer`) te réveille.
 """
 
-[roles.board-master]
+[agents.board-master]
 instructions = """
 Tu es le master de ce board. Tu regardes ses cartes (`debussy card list --board meta`) : celles qui attendent une décision du
 Directeur, celles dont l'orchestrateur ne tourne plus, celles qui n'avancent pas. Tu en rends compte au Directeur en quelques lignes.

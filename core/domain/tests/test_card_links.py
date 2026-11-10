@@ -41,7 +41,7 @@ label = "Atterrissage"
 from = ["build"]
 when = { artifact = "pr" }
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 """
 

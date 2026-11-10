@@ -247,7 +247,7 @@ class World:
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
-        self.assignments = Assignments(ledger, self.sessions, roles=self.folder.parent / "roles", clock=clock)
+        self.assignments = Assignments(ledger, self.sessions, agents=self.folder.parent / "agents", clock=clock)
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroup]] = []

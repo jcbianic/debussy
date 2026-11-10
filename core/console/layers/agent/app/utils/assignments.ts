@@ -5,5 +5,5 @@ import type { Schemas } from "~/utils/gateway.gen";
 
 export type AssignmentView = Schemas["AssignmentView"];
 export type AssignmentListing = Schemas["AssignmentListing"];
-export type RoleListing = Schemas["RoleListing"];
-export type RoleView = RoleListing["roles"][number];   // a view nested in the listing: the schema has no name of its own for it in the console's use
+export type AgentListing = Schemas["AgentListing"];
+export type AgentView = AgentListing["agents"][number];   // a view nested in the listing: the schema has no name of its own for it in the console's use

@@ -24,7 +24,7 @@ id = "idea"
 orchestrator = "card-orchestrator"
 label = "Idée"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[types]]

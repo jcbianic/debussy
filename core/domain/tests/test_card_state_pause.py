@@ -17,7 +17,7 @@ id = "work"
 label = "Travail"
 orchestrator = "card-orchestrator"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[states]]

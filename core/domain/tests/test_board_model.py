@@ -55,7 +55,7 @@ id = "work"
 label = "Travail"
 states = ["doing", "review", "done"]
 
-[roles.board-master]
+[agents.board-master]
 model = "opus"
 instructions = \"\"\"
 Veille sur la livraison.
@@ -126,7 +126,7 @@ by = "director"
 [[types.journal]]
 id = "phase"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
 
@@ -165,14 +165,14 @@ def test_a_full_board_is_read_whole():
     [change] = d.cards.types
     assert (change.id, change.label) == ("change", "Changement") and d.cards.type("") is change and d.cards.type("change") is change
     assert [(a.id, a.label) for a in change.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
-    assert d.master == m.MASTER_ROLE and d.role(m.MASTER_ROLE) == {"model": "opus", "instructions": "Veille sur la livraison.\n"}
+    assert d.master == m.MASTER_ROLE and d.agent(m.MASTER_ROLE) == {"model": "opus", "instructions": "Veille sur la livraison.\n"}
     assert d.cards.state("nowhere") is None
 
 
 def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = m.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
     assert d.cards.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
-    assert (d.master, d.roles) == (m.MASTER_ROLE, ()) and d.repository == "" and d.cards.states[0].when == ()
+    assert (d.master, d.agents) == (m.MASTER_ROLE, ()) and d.repository == "" and d.cards.states[0].when == ()
     assert d.cards.types == () and d.cards.type("") is None  # no type declared: the board takes no card (ADR 0030)
 
 
@@ -193,7 +193,7 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
     )
     assert [s.when for s in d.cards.states] == [(), (m.Decided("framing"),), (m.Deposited("demo"),), (m.Decided("validation"),)]
     assert idea.orchestrator == m.ORCHESTRATOR_ROLE
-    assert d.role(m.ORCHESTRATOR_ROLE) == {"model": "sonnet", "instructions": "Fais avancer la carte."}
+    assert d.agent(m.ORCHESTRATOR_ROLE) == {"model": "sonnet", "instructions": "Fais avancer la carte."}
     assert idea.decision("framing") is framing and idea.decision("x") is None and idea.artifact("demo") == m.ArtifactType("demo", "La démo")
     assert idea.journal == (
         m.JournalKind("question", "Question au Directeur", "session"),
@@ -268,22 +268,28 @@ def test_issue_groups_are_no_part_of_a_boards_file():
 
 def test_a_board_names_the_roles_of_its_agents_declared_by_it_the_instance_or_the_core():
     text = minimal(
-        TYPE + 'orchestrator = "dev-lead"\n' + '[roles.chef]\nmodel = "opus"\n[roles.chef.persona]\nname = "Ravel"\n',
+        TYPE + 'orchestrator = "dev-lead"\n' + '[agents.chef]\nmodel = "opus"\n[agents.chef.persona]\nname = "Ravel"\n',
     ).replace('name = "B"\n', 'name = "B"\nmaster = "chef"\n', 1)
-    d = m.parse(text, roles=["dev-lead"])  # dev-lead: the instance's (roles/dev-lead.toml)
-    assert (d.master, d.cards.types[0].orchestrator) == ("chef", "dev-lead") and d.role("dev-lead") is None
-    assert d.role("chef") == {"model": "opus", "persona": {"name": "Ravel"}}  # read as a role by the Agent brick's grammar
+    d = m.parse(text, agents=["dev-lead"])  # dev-lead: the instance's (agents/dev-lead.toml)
+    assert (d.master, d.cards.types[0].orchestrator) == ("chef", "dev-lead") and d.agent("dev-lead") is None
+    assert d.agent("chef") == {"model": "opus", "persona": {"name": "Ravel"}}  # read as an agent by the Agent brick's grammar
     with pytest.raises(DomainError) as e:
-        m.parse(text, roles=[])
-    assert e.value.why.startswith("types[0].orchestrator : le rôle 'dev-lead' n'est déclaré ni par le board ([roles.dev-lead])")
-    assert m.parse(text).master == "chef"  # an adopted definition: its roles are not checked again
+        m.parse(text, agents=[])
+    assert e.value.why.startswith("types[0].orchestrator : l'agent 'dev-lead' n'est déclaré ni par le board ([agents.dev-lead])")
+    assert m.parse(text).master == "chef"  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'orchestrator = "card-orchestrator"\n')
-    assert m.parse(core, roles=[]).cards.types[0].orchestrator == m.ORCHESTRATOR_ROLE  # the core's
+    assert m.parse(core, agents=[]).cards.types[0].orchestrator == m.ORCHESTRATOR_ROLE  # the core's
+
+
+def test_the_former_roles_table_is_refused_saying_where_an_agent_is_written():
+    with pytest.raises(DomainError) as e:
+        m.parse(minimal('[roles.chef]\nmodel = "opus"\n'))
+    assert e.value.why == "roles : se déclare [agents.<id>] ; « roles » ne se lit plus"
 
 
 def test_the_starter_is_a_valid_board_with_its_name():
     d = m.parse(m.starter('Mon "board"'))
-    assert d.name == 'Mon "board"' and [s.id for s in d.cards.states] == ["todo", "doing", "done"] and d.role(m.MASTER_ROLE)
+    assert d.name == 'Mon "board"' and [s.id for s in d.cards.states] == ["todo", "doing", "done"] and d.agent(m.MASTER_ROLE)
     assert (d.icon, d.color) == ("kanban", "blue")
 
 
@@ -317,7 +323,7 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal('[[decisions]]\nid = "d"\n'), "decisions : se déclare dans un type de carte : [[types]] puis [[types.decisions]]"),
         (
             minimal('[orchestrator]\nmodel = "x"\n'),
-            'orchestrator : se déclare dans un type de carte : [[types]] puis orchestrator = "<rôle>"',
+            'orchestrator : se déclare dans un type de carte : [[types]] puis orchestrator = "<agent>"',
         ),
         (minimal(TYPE * 2), "types : t est déclaré deux fois"),
         (minimal(TYPE + 'kind = "x"\n'), "types[0].kind : clé inconnue"),
@@ -337,17 +343,17 @@ def test_the_starter_is_a_valid_board_with_its_name():
             "types[0].journal[0].answers : a ne peut pas se répondre à lui-même",
         ),
         (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "a"\nanswers = 3\n'), "types[0].journal[1].answers : un mot"),
-        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un rôle : master = "<id>", déclaré dans [roles.<id>]'),
-        ('master = "x"\n' + minimal(), 'master : nommez un rôle : master = "<id>"'),
-        ('[board]\nname = "B"\nmaster = "Deux mots"\n[[states]]\nid = "a"\n', "board.master : le nom d'un rôle, un mot en minuscules"),
-        ('[board]\nname = "B"\nmaster = 3\n[[states]]\nid = "a"\n', "board.master : le nom d'un rôle"),
-        (minimal('[roles."Deux mots"]\nmodel = "opus"\n'), "roles.Deux mots : le nom d'un rôle"),
-        (minimal("[roles]\nchef = 3\n"), "roles.chef : une table est attendue"),
-        ("roles = 3\n" + minimal(), "roles : une table est attendue"),
+        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un agent : master = "<id>", déclaré dans [agents.<id>]'),
+        ('master = "x"\n' + minimal(), 'master : nommez un agent : master = "<id>"'),
+        ('[board]\nname = "B"\nmaster = "Deux mots"\n[[states]]\nid = "a"\n', "board.master : le nom d'un agent, un mot en minuscules"),
+        ('[board]\nname = "B"\nmaster = 3\n[[states]]\nid = "a"\n', "board.master : le nom d'un agent"),
+        (minimal('[agents."Deux mots"]\nmodel = "opus"\n'), "agents.Deux mots : le nom d'un agent"),
+        (minimal("[agents]\nchef = 3\n"), "agents.chef : une table est attendue"),
+        ("agents = 3\n" + minimal(), "agents : une table est attendue"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('stages = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "stages : clé inconnue"),
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
-        (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), 'types[0].orchestrator : nommez un rôle : orchestrator = "<id>"'),
+        (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), 'types[0].orchestrator : nommez un agent : orchestrator = "<id>"'),
         (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
         (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "types[0].decisions[0].options[0].green : true ou false"),
         (minimal(DECISION.format(options='{ id = "go", green = true }, { id = "go" }')), "options : go est déclaré deux fois"),

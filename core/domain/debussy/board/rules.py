@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from debussy.agent import Role, parse_role
+from debussy.agent import Agent, parse_agent
 from debussy.board import model as d
 from debussy.board.views import (
     Allowed,
@@ -30,7 +30,7 @@ from debussy.board.views import (
 from debussy.kernel.errors import DomainError, invalid, refused
 
 
-def core_role(id: str) -> Role | None:
+def core_agent(id: str) -> Agent | None:
     """The core's declaration of a role of a board's assignments, None for a role it does not declare (ADR 0032)."""
     said = {
         d.MASTER_ROLE: d.INSTRUCTIONS,
@@ -38,24 +38,24 @@ def core_role(id: str) -> Role | None:
         d.ORCHESTRATOR_ROLE: d.ORCHESTRATION,
         d.LANE_ORCHESTRATOR_ROLE: d.LANE_ORCHESTRATION,
     }.get(id)
-    return Role(id, instructions=said) if said else None
+    return Agent(id, instructions=said) if said else None
 
 
-def core_roles() -> tuple[Role, ...]:
+def core_agents() -> tuple[Agent, ...]:
     """Every role the core declares for a board's assignments (what the Agent brick lists, handed down by `build.py`)."""
     ids = (d.MASTER_ROLE, d.AUTHOR_ROLE, d.ORCHESTRATOR_ROLE, d.LANE_ORCHESTRATOR_ROLE)
-    return tuple(r for id in ids if (r := core_role(id)) is not None)
+    return tuple(r for id in ids if (r := core_agent(id)) is not None)
 
 
-def declared(x: d.Definition, id: str) -> Role | None:
+def declared(x: d.Definition, id: str) -> Agent | None:
     """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
-    table = x.role(id)
-    return parse_role(id, table, f"roles.{id}") if table is not None else None
+    table = x.agent(id)
+    return parse_agent(id, table, f"agents.{id}") if table is not None else None
 
 
-def roles_read(x: d.Definition) -> d.Definition:
+def agents_read(x: d.Definition) -> d.Definition:
     """`x`, once each role it declares reads by the Agent brick's grammar; else the first mistake, with its place."""
-    for id, _ in x.roles:
+    for id, _ in x.agents:
         try:
             declared(x, id)
         except DomainError as e:
@@ -220,7 +220,7 @@ class CycleRules:
         if (role := t.orchestrator) is None:
             return None
         brief = self._briefed(self._board, self._x, t)
-        return Orchestration(role=role, default=core_role(role), over=declared(self._x, role), brief=brief)
+        return Orchestration(role=role, default=core_agent(role), over=declared(self._x, role), brief=brief)
 
     def stage(self, state: str) -> Orchestration | None:
         """What the stage master of `state` is given (its role, its brief), or None when the state names none or is not the board's
@@ -229,7 +229,7 @@ class CycleRules:
         if s is None or not s.master:
             return None
         brief = d.stage(self._board, self._x, state)
-        return Orchestration(role=s.master, default=core_role(s.master), over=declared(self._x, s.master), brief=brief)
+        return Orchestration(role=s.master, default=core_agent(s.master), over=declared(self._x, s.master), brief=brief)
 
 
 @dataclass(frozen=True)

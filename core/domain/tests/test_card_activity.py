@@ -37,7 +37,7 @@ id = "check"
 label = "Vérification"
 options = [{ id = "ok", label = "Vu", green = true }]
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[states]]

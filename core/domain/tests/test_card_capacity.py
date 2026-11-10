@@ -28,7 +28,7 @@ on = ["framing"]
 by = "director"
 options = [{ id = "go", label = "Go", green = true }]
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 
 [[states]]

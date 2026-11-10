@@ -36,22 +36,22 @@ defineEmits<{ save: []; reset: [] }>();
       <summary>La grammaire d'un board</summary>
       <pre>[board]                       name (requis), description, repository = "owner/name"   (sans : le Product)
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
-                              master = "…"   (le rôle de son master ; sans : board-master, celui du core)
+                              master = "…"   (l'agent de son master ; sans : board-master, celui du core)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
                               end = "success" ou "failure"   (un état de fin : une carte y a fini, et comment)
                               fold = true   (ses cartes s'affichent repliées sur une ligne par défaut)
-                              master = "…"   (le rôle de son stage master, prévenu de chaque carte qui y entre)
+                              master = "…"   (l'agent de son stage master, prévenu de chaque carte qui y entre)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label, states = ["…"]   (les types de carte et leur chemin ; sans type : aucune carte)
                               from = { état = ["…"] }   (remplace celui du board, pour ses cartes)
-                              orchestrator = "…"   (le rôle de l'agent donné à chacune de ses cartes ; card-orchestrator : celui du core)
+                              orchestrator = "…"   (l'agent donné à chacune de ses cartes ; card-orchestrator : celui du core)
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
 [[types.decisions]]           id, label, on = ["…"], by = "director", options = [{ id, label, green, note }]
 [[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
-[roles.chef]                  instructions, skills, allowed_tools, disallowed_tools, model, effort   (chef : l'id d'un rôle de ses agents ;
-                              il complète, champ à champ, celui de l'instance, roles/chef.toml, et celui du core)
-[roles.chef.persona]          name, face, personality   (qui ses agents disent être ; face : une image du dépôt de l'instance)
+[agents.chef]                 instructions, skills, allowed_tools, disallowed_tools, model, effort   (chef : l'id d'un agent ;
+                              il complète, champ à champ, celui de l'instance, agents/chef.toml, et celui du core)
+[agents.chef.persona]         name, face, personality   (qui l'agent dit être ; face : une image du dépôt de l'instance)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
 [[routines]]                  id, label, every = "30m" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)
 [routines.when]               quota = "ok" ou "warn" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)
