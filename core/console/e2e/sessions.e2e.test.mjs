@@ -1709,7 +1709,7 @@ test("the floating button puts a card on a board from a page that is none, and s
   await page.fill("[data-test=board-new-card-title]", "Une carte du bouton flottant");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-1-dialog.png") });   // for a demo, not a check
   await page.click("button:has-text('Poser')");
-  await page.getByText(/Carte n° \d+ posée sur Auto-amélioration/).waitFor();
+  await page.locator("[data-slot=title]", { hasText: /Carte n° \d+ posée sur Auto-amélioration/ }).waitFor();
   if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-2-toast.png") }); }
   await page.getByText("Voir", { exact: true }).click();
   await page.waitForURL(/\/boards\/self\/cards\/\d+$/);
