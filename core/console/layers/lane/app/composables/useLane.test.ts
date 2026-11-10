@@ -8,7 +8,7 @@ startEach(import.meta.url);
 
 const detail = (state: string, archived_at: string | null = null) => ({
   lane: { id: "1.8.0", board: "flux", type: "release", title: "La 1.8.0", brief: "", state, state_label: state, destination: "", branch: "release/1.8.0", created_at: "2026-11-10T09:30:00Z", archived_at },
-  type: null, journal: [], cards: [], moves: [],
+  activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, progress: "", progress_at: "" }, sessions: [], orchestrator: null, type: null, journal: [], cards: [], moves: [],
 });
 
 test("a lane moved to a state is read again, so that the page shows where it can go from there", async () => {
