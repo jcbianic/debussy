@@ -7,12 +7,13 @@ import type { CardsShown } from "../../utils/cards";
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes" }], observability: { label: "Cartes", order: 20 } });
 useHead({ title: "Cartes · Observabilité" });
 const tabs = useObservabilityTabs();
+const counts = useObservabilityCounts();
 
 const route = useRoute();
 const router = useRouter();
 const shown = computed(() => cardsShown(route.query));
 const show = (s: CardsShown) => router.replace({ query: cardsShownQuery(s) });
-const { ready, data, cards, total, error } = useCardList(shown);
+const { ready, data, cards, error } = useCardList(shown);
 await ready;
 const archived = computed(() => shown.value === "archived");
 </script>
@@ -22,7 +23,7 @@ const archived = computed(() => shown.value === "archived");
     <template #title>Observabilité</template>
     <template #meta><BaseMeta class="meta--fixed"><span>Toutes les cartes, quel que soit leur board.</span></BaseMeta></template>
 
-    <BaseTabs :tabs="tabs" label="Observabilité" :counts="data ? { Cartes: total } : undefined" />
+    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="data">
       <CardFilters :shown="shown" @update:shown="show" />

@@ -1,11 +1,10 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { watch } from "vue";
-import { mountComposable, start, stop, tick } from "../../test/composable.ts";
+import { mountComposable, tick, startEach } from "../../test/composable.ts";
 import { useNow } from "./useNow.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 /** The page goes to the background (`true`) or comes back, as the browser tells it. */
 function hide(hidden: boolean) {

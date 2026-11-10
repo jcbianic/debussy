@@ -1,10 +1,9 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, settle, start, stop, tick } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, tick, startEach } from "../../../../test/composable.ts";
 import { useInstanceUpkeep } from "./useInstanceUpkeep.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 const upkeep = (state: string, kind: string | null = null) => ({ phase: { state, kind }, sessions: [] });
 const open = () => mountComposable(() => useInstanceUpkeep());

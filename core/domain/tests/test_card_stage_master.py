@@ -41,7 +41,7 @@ def new(w):
 
 
 def promoter(w):
-    return [a for a in w.agents.list(owner="board:tempo").agents if a.role == "promoter"]
+    return [a for a in w.assignments.list(owner="board:tempo").assignments if a.role == "promoter"]
 
 
 def said(w):

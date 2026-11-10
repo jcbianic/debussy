@@ -38,8 +38,8 @@ export type BoardLine = Schemas["BoardLineView"];
 /** A board's master: its current session (`BoardDetail.master`; none until a first message makes it born). */
 export type BoardMaster = Schemas["SessionView"];
 
-/** One of the conversations with a board's master (`BoardDetail.conversations`, newest first, archived ones too): an agent. */
-export type BoardConversation = Schemas["AgentView"];
+/** One of the conversations with a board's master (`BoardDetail.conversations`, newest first, archived ones too): an assignment. */
+export type BoardConversation = Schemas["AssignmentView"];
 /** Who a message to the master is for (POST /boards/{id}/master): a conversation by its name, or a new one; none: the gateway's default. */
 export interface BoardTalk { conversation?: string; new?: boolean }
 
