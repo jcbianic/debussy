@@ -9,7 +9,8 @@ another brick, an extension):
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
     cards.arm(Arm(board="self", group="backlog", issue=12), caller)    # a card armed from an issue: its title and text, the issue kept
-    cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all)
+    cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all); ids=[3, 5]: only those numbers
+    cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, with no cap of 500)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.works("satie")                           # the work of each orchestrator post it holds: each card of the type, its outcome, the Director's interventions
     cards.awaiting()                               # the cards that await the Director, every board, the longest wait first

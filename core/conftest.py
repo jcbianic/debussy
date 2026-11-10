@@ -299,7 +299,7 @@ class World:
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
         )
-        self.lanes = Lanes(ledger, self.sessions, self.boards, clock=clock)
+        self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes

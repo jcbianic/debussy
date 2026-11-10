@@ -101,6 +101,13 @@ test("a card's page opens on what waits for the Director, else on what was depos
   assert.equal(cardTab("timeline", groups(shelf("demo", [7]))), "timeline");   // the journal told as time, a tab every card has
 });
 
+test("an optional type the page does not carry has no tab: asking for it lands on the default tab, and it is never the default", () => {
+  const hidden = groups(shelf("demo", [7]));   // « screens » is optional and has no deposit: the page does not send it
+  assert.equal(cardTab("screens", hidden), "demo");
+  assert.equal(cardDefaultTab(hidden), "demo");
+  assert.equal(cardTab("screens", groups(shelf("demo", [7]), shelf("screens", [9]))), "screens");   // once deposited, it is there
+});
+
 test("an artifact is drawn as text by its name", () => {
   assert.deepEqual(["cadrage.md", "q.toml", "x.patch", "demo.png", "rapport.pdf"].map((name) => cardArtifactIsText({ name })), [true, true, true, false, false]);
   assert.deepEqual(["cadrage.md", "NOTES.MARKDOWN", "q.toml", "x.patch"].map((name) => cardArtifactIsMarkdown({ name })), [true, true, false, false]);

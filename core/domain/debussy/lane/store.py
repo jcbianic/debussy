@@ -1,10 +1,12 @@
 """store: the Lane brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own tables: `lanes` and `lane_journal` (the append-only journal of each lane, a line signed by
-its actor). The file's machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`."""
+brick's dataclasses. It writes only its own tables: `lanes`, `lane_journal` (the append-only journal of each lane, a line signed by
+its actor) and `lane_cards` (which cards a lane holds, an index of its journal). The file's machinery (WAL, migrations, transactions, `:memory:` for a test) is the kernel's `Ledger`."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
+from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from dataclasses import replace
 
@@ -26,6 +28,14 @@ SCHEMA_V1 = """
 """
 # A lane is archived, never destroyed: when, or NULL while it is not (its journal says who and why).
 SCHEMA_V2 = "ALTER TABLE lanes ADD COLUMN archived_at TEXT;"
+# Which cards a lane holds: the index of its `joined` and `left` lines, written in their transaction. `seen`: the last state of the card
+# the lane has settled (told to its orchestrator, or one it is not woken for); empty until the lane's pass first reads it.
+SCHEMA_V3 = """
+    CREATE TABLE lane_cards (
+      lane_id TEXT NOT NULL REFERENCES lanes(id) ON DELETE CASCADE, card INTEGER NOT NULL, seen TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (lane_id, card));
+    CREATE INDEX lane_cards_card ON lane_cards(card);
+"""
 
 
 class LaneStore:
@@ -58,6 +68,25 @@ class LaneStore:
         """The state of each lane not archived that lands in lane `id`: what the board reads of it for a condition `{ lanes }`."""
         rows = self._db.execute("SELECT state FROM lanes WHERE destination=? AND archived_at IS NULL ORDER BY rowid", (id,))
         return [r["state"] for r in rows]
+
+    def holds(self, id: str) -> list[int]:
+        """The numbers of the cards lane `id` holds, in the order they joined."""
+        return [r["card"] for r in self._db.execute("SELECT card FROM lane_cards WHERE lane_id=? ORDER BY rowid", (id,))]
+
+    def lanes_of(self, cards: Iterable[int]) -> dict[int, str]:
+        """The lane not archived each of these cards is in (those in none are left out; a card is in one at most)."""
+        rows = self._db.execute(
+            "SELECT c.card, c.lane_id FROM lane_cards c JOIN lanes l ON l.id=c.lane_id"
+            " WHERE l.archived_at IS NULL AND c.card IN (SELECT value FROM json_each(?))",
+            (json.dumps(sorted(set(cards))),),
+        )
+        return {r["card"]: r["lane_id"] for r in rows}
+
+    def add_card(self, id: str, card: int) -> None:
+        self._db.execute("INSERT OR IGNORE INTO lane_cards (lane_id, card) VALUES (?, ?)", (id, card))
+
+    def remove_card(self, id: str, card: int) -> None:
+        self._db.execute("DELETE FROM lane_cards WHERE lane_id=? AND card=?", (id, card))
 
     def listed(self, *, board: str = "", include_archived: bool = False) -> list[LaneEntry]:
         """The lanes not archived, newest first (`include_archived`: the archived ones too); those of `board` only when it is given."""
