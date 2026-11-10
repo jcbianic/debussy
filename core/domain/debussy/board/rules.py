@@ -41,6 +41,12 @@ def core_role(id: str) -> Role | None:
     return Role(id, instructions=said) if said else None
 
 
+def core_roles() -> tuple[Role, ...]:
+    """Every role the core declares for a board's agents (what the Agent brick lists, handed down by `build.py`)."""
+    ids = (d.MASTER_ROLE, d.AUTHOR_ROLE, d.ORCHESTRATOR_ROLE, d.LANE_ORCHESTRATOR_ROLE)
+    return tuple(r for id in ids if (r := core_role(id)) is not None)
+
+
 def declared(x: d.Definition, id: str) -> Role | None:
     """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
     table = x.role(id)

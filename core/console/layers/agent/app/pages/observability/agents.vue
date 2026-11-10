@@ -4,8 +4,9 @@
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Agents" }], observability: { label: "Agents", order: 30 } });
 useHead({ title: "Agents · Observabilité" });
 const tabs = useObservabilityTabs();
+const counts = useObservabilityCounts();
 
-const { ready, data, agents, total, error } = useAgentList();
+const { ready, data, agents, error } = useAgentList();
 await ready;
 </script>
 
@@ -14,7 +15,7 @@ await ready;
     <template #title>Observabilité</template>
     <template #meta><BaseMeta class="meta--fixed"><span>Les rôles tenus pour un propriétaire, joués par des sessions.</span></BaseMeta></template>
 
-    <BaseTabs :tabs="tabs" label="Observabilité" :counts="data ? { Agents: total } : undefined" />
+    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="data">
       <BaseEmpty v-if="!agents.length">Aucun agent.</BaseEmpty>

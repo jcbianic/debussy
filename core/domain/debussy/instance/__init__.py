@@ -59,6 +59,7 @@ from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.store import SCHEMA_V1, read_runs_from
 from debussy.instance.update import UPSTREAM, By, UpdateCheck, Updates, commits, releases, remote_tags, run_git
 from debussy.instance.upkeep import (
+    CORE_ROLES,
     Restart,
     Upkeep,
     UpkeepState,
@@ -124,6 +125,7 @@ def entries(folder: Path) -> int:
 
 
 __all__ = [
+    "CORE_ROLES",
     "SCHEMA_V1",
     "UPSTREAM",
     "About",

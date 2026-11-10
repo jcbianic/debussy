@@ -1,7 +1,9 @@
 """The Agent brick over HTTP: the agents listed and narrowed, one read with its sessions; an unknown one is 404. The owners are made up
 (`ticket:7`): Agent names no brick above it."""
 
-from debussy.agent import AgentTell, Birth
+from dataclasses import replace
+
+from debussy.agent import Agents, AgentTell, Birth, Role
 
 
 def test_the_agents_listed_narrowed_and_one_read_with_its_sessions(world, client):
@@ -20,3 +22,13 @@ def test_errors_map_to_http(world, client):
     assert client.get("/agents/personne").status_code == 404
     assert client.get("/agents", params={"owner": "engine:x"}).status_code == 422
     assert client.get("/agents", params={"limit": 500}).status_code == 422
+
+
+def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_not_read_with_why(world, gateway):
+    agents = Agents(world.ledger, world.sessions, roles=world.folder.parent / "roles", core=(Role("lead", model="haiku"),))
+    (world.folder.parent / "roles").mkdir(exist_ok=True)
+    (world.folder.parent / "roles" / "scribe.toml").write_text("modele = 1\n")
+    c = gateway(replace(world.debussy, agents=agents))
+    lead, scribe = c.get("/roles").json()["roles"]
+    assert (lead["id"], lead["declared_by"], lead["model"], lead["error"]) == ("lead", ["core"], "haiku", "")
+    assert scribe["id"] == "scribe" and "clé inconnue" in scribe["error"]

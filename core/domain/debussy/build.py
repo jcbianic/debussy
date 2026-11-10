@@ -75,7 +75,7 @@ def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
     sessions = session.wire(ledger, s)
-    agents = agent.wire(ledger, s, sessions)
+    agents = agent.wire(ledger, s, sessions, core=(*board.core_roles(), *instance.CORE_ROLES))  # the roles the bricks above declare
     boards = board.wire(ledger, s, sessions, agents, cards=card.commands_on_board)  # a board's master is told of its cards in Card's words
     accounts = account.wire(ledger, s, sessions)
     return Debussy(
