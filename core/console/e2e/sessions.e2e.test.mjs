@@ -204,12 +204,14 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
 });
 
-test("a session's page has two tabs in its header: the conversation, and the tree, which says so while there is no sub-session", async () => {
+test("a session's page has two tabs in its header: the conversation, and the tree, flat and saying so while there is no sub-session", async () => {
   assert.equal(await tab("Conversation").getAttribute("aria-pressed"), "true");
   assert.equal(await tab("Arbre").innerText(), "Arbre");   // no count: the session is alone in its tree
   await tab("Arbre").click();
   await page.waitForURL(/\/sessions\/[^/?]+\?view=tree$/);   // by its id
   await page.locator("[data-test=tree-empty]").waitFor();
+  await page.locator("[data-test=sequence]").waitFor();
+  assert.equal(await page.locator("[data-test=column]").count(), 2, "flat: the Director's column and the session's own");
   assert.equal(await page.locator("[data-test=chat]").count(), 0);
   await page.reload();   // the tab lives in the URL
   await page.locator("[data-test=tree-empty]").waitFor();
@@ -587,7 +589,7 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   await page.click("button[type=submit]:has-text('Démarrer')");
   await atSession("mere");
   await tab("Arbre").click();   // the tree is a tab of the page, from its header
-  await page.locator("[data-test=tree]").waitFor({ timeout: 30000 });
+  await page.locator("[data-test=session-tab] button", { hasText: "Arbre · 2" }).waitFor({ timeout: 30000 });   // flat first, until the sub-session is launched
   assert.equal(await tab("Arbre").innerText(), "Arbre · 2");
   assert.equal(await page.locator("[data-test=column]").count(), 3);   // the Director's, the mother's, the sub-session's
   const names = await page.locator("[data-test=column] .seq__name").evaluateAll((els) => els.map((e) => e.textContent));
