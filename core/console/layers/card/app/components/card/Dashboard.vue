@@ -77,7 +77,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             <h2>Chronologie</h2>
             <small>Le journal de la carte raconté dans le temps, état par état.</small>
           </header>
-          <CardTimeline v-if="timeline" :timeline="timeline" />
+          <CardTimeline v-if="timeline" :timeline="timeline" :outcome="detail.outcome" />
           <BaseEmpty v-else>La chronologie se lit…</BaseEmpty>
         </template>
         <template v-else>

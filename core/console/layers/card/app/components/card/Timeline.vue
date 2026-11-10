@@ -6,8 +6,9 @@
 // Presenter: the brick computed every number.
 import type { CardPhase, CardSplit, CardTimelineView } from "../../utils/cards";
 
-const props = defineProps<{ timeline: CardTimelineView }>();
-const summary = computed(() => cardTimelineSummary(props.timeline));
+const props = withDefaults(defineProps<{ timeline: CardTimelineView; outcome?: string }>(), { outcome: "" });
+const summary = computed(() => cardTimelineSummary(props.timeline, props.outcome));
+const waitHint = computed(() => cardWaitHint(props.timeline));
 const chips = computed(() => cardFrictionChips(props.timeline));
 const longest = computed(() => Math.max(0, ...props.timeline.phases.map((p) => p.total_s)));
 const toggled = ref<Record<number, boolean>>({});
@@ -29,7 +30,7 @@ const said = (x: CardSplit) => parts(x).map((p) => `${p.label} ${cardDuration(x[
         <div v-for="p in CARD_PARTS" :key="p.key" :data-test="`card-timeline-${p.key}`">
           <span><i class="timeline__swatch" :data-part="p.key" />{{ p.label }}</span>
           <b class="num">{{ cardDuration(timeline.split[p.key]) }}</b>
-          <small>{{ cardSplitPct(timeline.split)[p.key] }} % · {{ p.hint }}</small>
+          <small>{{ cardSplitPct(timeline.split)[p.key] }} % · {{ p.key === "wait_s" && waitHint ? waitHint : p.hint }}</small>
         </div>
       </div>
       <ul v-if="chips.length" class="timeline__chips" aria-label="Frictions" data-test="card-friction">
@@ -49,6 +50,7 @@ const said = (x: CardSplit) => parts(x).map((p) => `${p.label} ${cardDuration(x[
           <div class="timeline__bar" :style="{ width: `${cardPhaseWidth(p.total_s, longest)}%` }" role="img" :aria-label="said(p.split)">
             <i v-for="x in parts(p.split)" :key="x.key" :data-part="x.key" :style="{ flex: `${p.split[x.key]} 0 0` }" :title="`${x.label} · ${cardDuration(p.split[x.key])}`" />
           </div>
+          <p class="timeline__mini" data-test="card-phase-split"><span v-for="x in parts(p.split)" :key="x.key"><i class="timeline__swatch" :data-part="x.key" />{{ x.label }} {{ cardDuration(p.split[x.key]) }}</span></p>
           <ol v-if="unfolded(p, i) && p.rows.length" class="timeline__rows">
             <li v-for="(r, j) in p.rows" :key="j" :data-kind="r.kind" :data-friction="r.friction || undefined" data-test="card-row">
               <time class="num" :datetime="r.at">{{ shortTime(r.at).slice(6) }}</time>
