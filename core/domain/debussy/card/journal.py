@@ -33,7 +33,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from debussy.board import ArtifactTypeView, DecisionView, Facts, Line, WaitingView, fold
+from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.card.model import CardEntry, Choice, Deposit, Entry, EntryKind, Plan, Proof, Question, Reply, Shot
 from debussy.card.views import (
     AnswerView,
@@ -42,6 +42,7 @@ from debussy.card.views import (
     ArtifactView,
     AwaitedView,
     CommentView,
+    CourseStage,
     CourseStep,
     DecisionTaken,
     JournalLine,
@@ -60,11 +61,12 @@ WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision")
 
 @dataclass(frozen=True)
 class Words:
-    """What a card's board and its type declare now, as the journal reads it: the board's states (in order, with their labels), the
-    type's types of artifact (in order, with their label, group and form), what each of its decisions is taken on, and the kinds of line
+    """What a card's board and its type declare now, as the journal reads it: the board's states (in order, with their labels) and the
+    columns that group them (its course's big steps), the type's types of artifact (in order, with their label, group and form), what each of its decisions is taken on, and the kinds of line
     its journal takes (ADR 0022), by their labels. A word they do not declare (any more) is shown as it is."""
 
     states: Mapping[str, str] = field(default_factory=dict)
+    columns: Sequence[ColumnView] = ()
     types: Sequence[ArtifactTypeView] = ()
     decisions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     kinds: Mapping[str, str] = field(default_factory=dict)
@@ -349,21 +351,32 @@ def since(lines: Iterable[Entry]) -> str:
     return next((e.at for e in reversed(list(lines)) if e.kind == "state"), "")
 
 
-def course(lines: Iterable[Entry], words: Words, state: str, now: str) -> list[CourseStep]:
-    """The card's course on its board: each state it declares, in order (and those the card went to that it no longer declares, after),
-    with the card's visits (from its `state` lines), the time it spent there (to `now` for the current one), and whether it is there,
-    was there, or never went."""
+def course(lines: Iterable[Entry], words: Words, state: str, now: str) -> list[CourseStage]:
+    """The card's course on its board: a stage per column, in order, each with its states as steps (and the states the card went to
+    that its board no longer declares, in a last stage), the card's visits (from its `state` lines), the time it spent there (to `now`
+    for the current one), and whether it is there, was there, or never went. A stage is current, visited or never as its steps say."""
     moves = [e for e in lines if e.kind == "state"]
     visits: dict[str, list[Visit]] = {}
     for i, e in enumerate(moves):
         visits.setdefault(e.text, []).append(Visit(entered=e.at, left=moves[i + 1].at if i + 1 < len(moves) else None))
-    order = [*words.states, *(s for s in visits if s not in words.states)]
-    out: list[CourseStep] = []
-    for s in order:
+
+    def step(s: str) -> CourseStep:
         v = visits.get(s, [])
         status: Literal["current", "visited", "never"] = "current" if s == state else "visited" if v else "never"
-        seconds = sum(_seconds(x.entered, x.left or now) for x in v)
-        out.append(CourseStep(state=s, label=words.states.get(s, s), status=status, visits=v, seconds=seconds))
+        return CourseStep(
+            state=s, label=words.states.get(s, s), status=status, visits=v, seconds=sum(_seconds(x.entered, x.left or now) for x in v)
+        )
+
+    def stage(id: str, label: str, states: Iterable[str]) -> CourseStage:
+        steps = [step(s) for s in states]
+        status: Literal["current", "visited", "never"] = (
+            "current" if any(s.status == "current" for s in steps) else "visited" if any(s.visits for s in steps) else "never"
+        )
+        return CourseStage(stage=id, label=label, status=status, seconds=sum(s.seconds for s in steps), steps=steps)
+
+    out = [stage(c.id, c.label, c.states) for c in words.columns]
+    if strays := [s for s in visits if s not in words.states]:
+        out.append(stage("", "Hors du board", strays))
     return out
 
 

@@ -127,32 +127,77 @@ def shelves(w):
 
 # ---- the course
 
+COLUMNS = """
+[[columns]]
+id = "frame"
+label = "Préparation"
+states = ["framing", "build"]
 
-def test_the_course_is_each_state_of_the_board_with_the_cards_visits(auto, tmp_path):
-    deposit(auto, "framing", tmp_path, "cadrage.md")
-    decide(auto, "framing", "go")
-    auto.cards.set_state("1", "build", ORCHESTRATOR)
-    deposit(auto, "demo", tmp_path, "a.png")
-    auto.cards.set_state("1", "validation", ORCHESTRATOR)
-    decide(auto, "validation", "fix", "La colonne déborde.")
-    auto.cards.set_state("1", "build", ORCHESTRATOR)
+[[columns]]
+id = "ship"
+label = "Livraison"
+states = ["validation", "delivered"]
+"""
+
+
+@pytest.fixture
+def grouped(world):
+    world.define("self", SELF + COLUMNS)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    return world
+
+
+def walk(w, tmp_path):
+    deposit(w, "framing", tmp_path, "cadrage.md")
+    decide(w, "framing", "go")
+    w.cards.set_state("1", "build", ORCHESTRATOR)
+    deposit(w, "demo", tmp_path, "a.png")
+    w.cards.set_state("1", "validation", ORCHESTRATOR)
+    decide(w, "validation", "fix", "La colonne déborde.")
+    w.cards.set_state("1", "build", ORCHESTRATOR)
+
+
+def test_a_board_without_columns_has_a_stage_per_state_with_the_cards_visits(auto, tmp_path):
+    walk(auto, tmp_path)
     c = auto.cards.get("1")
     assert c.board_name == "Auto"  # its board's name, for the header's crumbs
-    assert [(s.state, s.label, s.status, len(s.visits)) for s in c.course] == [
-        ("framing", "Cadrage", "visited", 1),
-        ("build", "Construction", "current", 2),
-        ("validation", "À valider", "visited", 1),
-        ("delivered", "Livrée", "never", 0),
+    assert [(g.stage, g.label, g.status, [(s.state, s.label, s.status, len(s.visits)) for s in g.steps]) for g in c.course] == [
+        ("framing", "Cadrage", "visited", [("framing", "Cadrage", "visited", 1)]),
+        ("build", "Construction", "current", [("build", "Construction", "current", 2)]),
+        ("validation", "À valider", "visited", [("validation", "À valider", "visited", 1)]),
+        ("delivered", "Livrée", "never", [("delivered", "Livrée", "never", 0)]),
     ]
-    build = c.course[1]
-    assert build.visits[-1].left is None and build.visits[0].left == c.course[2].visits[0].entered
-    assert all(s.seconds >= 0 for s in c.course) and c.course[-1].seconds == 0
+    build = c.course[1].steps[0]
+    assert build.visits[-1].left is None and build.visits[0].left == c.course[2].steps[0].visits[0].entered
+    assert all(g.seconds == g.steps[0].seconds >= 0 for g in c.course) and c.course[-1].seconds == 0
     assert c.since == build.visits[-1].entered
 
 
-def test_a_state_the_board_no_longer_declares_comes_after_its_states(world):
+def test_a_stage_is_a_column_of_its_board_with_its_states_as_steps(grouped, tmp_path):
+    walk(grouped, tmp_path)
+    c = grouped.cards.get("1")
+    assert [(g.stage, g.label, g.status, [s.state for s in g.steps]) for g in c.course] == [
+        ("frame", "Préparation", "current", ["framing", "build"]),
+        ("ship", "Livraison", "visited", ["validation", "delivered"]),
+    ]
+    assert [g.seconds for g in c.course] == [sum(s.seconds for s in g.steps) for g in c.course]
+    assert [len(s.visits) for g in c.course for s in g.steps] == [1, 2, 1, 0]  # the visits stay on each step
+
+
+def test_a_stage_the_card_never_went_to_is_never_and_the_one_it_is_at_current(grouped, tmp_path):
+    assert [g.status for g in grouped.cards.get("1").course] == ["current", "never"]
+    deposit(grouped, "framing", tmp_path, "cadrage.md")
+    decide(grouped, "framing", "go")
+    grouped.cards.set_state("1", "build", ORCHESTRATOR)
+    assert [g.status for g in grouped.cards.get("1").course] == ["current", "never"]
+
+
+def test_a_state_the_board_no_longer_declares_comes_in_a_last_stage(world):
     c = world.cards.create(NewCard(title="Sans board", state="draft"))
-    assert [(s.state, s.status) for s in world.cards.get(str(c.id)).course] == [("draft", "current")]
+    stages = world.cards.get(str(c.id)).course
+    assert [(g.stage, g.label, g.status, [(s.state, s.status) for s in g.steps]) for g in stages] == [
+        ("", "Hors du board", "current", [("draft", "current")])
+    ]
 
 
 # ---- the artifacts, by category and type, with their versions

@@ -360,8 +360,10 @@ both; an answer is a line of the journal, told to the orchestrator, and moves no
 _Avoid_: Form, survey, poll
 
 **Course**:
-A card's way through its board's states, read from its journal: each state in the board's order, the card's visits to it, the time
-spent there, and whether the card is there, was there, or never went. French: *parcours*.
+A card's way through its board, read from its journal: by **column** (a big step), in the board's order, each with its states (small steps), and for each state the
+card's visits to it, the time spent there, and whether the card is there, was there, or never went; a column is as much as its states
+say (there, visited, never), and its time is the sum of theirs. A state the card went to that the board no longer declares comes in a
+last stage of its own. French: *parcours*.
 _Avoid_: Steps, timeline, history
 
 **Timeline**:
@@ -523,9 +525,10 @@ board no longer declares is **off its type**: it moves by the board alone and ma
 and puts them back.
 
 **Column**:
-How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means
-nothing to a card.
-_Avoid_: Stage, lane, swimlane
+How a board groups its states: a column holds one or more states, each state is in exactly one. It is the **big step** (*grande étape*)
+of a card's **course** and of the board's workflow, where its states are the small steps; a board that declares no column has one per
+state, and stays flat. The console also draws the columns side by side.
+_Avoid_: Lane, swimlane
 
 **Master**:
 The post a board gives to watch over it as a whole, its **Board Master**, held by the agents its file names (the core's:
