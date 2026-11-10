@@ -84,14 +84,14 @@ def fake_stack_class() -> type[FakeStack]:
 @pytest.fixture
 def verb(monkeypatch, tmp_path) -> Callable[..., Result]:
     """A verb of no brick, on a checkout in `tmp_path` and an instance in `tmp_path/demo` (its state in `tmp_path/runtime`), a FakeStack,
-    and `up` the pid of a running `debussy start` (None: nothing up): `verb(fake, "stop")`."""
+    and `up` the pid of a running `debussy start` (None: nothing up), `env` what the environment adds: `verb(fake, "stop")`."""
 
-    def invoke(fake: FakeStack, *args: str, up: int | None = None) -> Result:
+    def invoke(fake: FakeStack, *args: str, up: int | None = None, env: dict[str, str] | None = None) -> Result:
         demo = tmp_path / "demo"
         demo.mkdir(exist_ok=True)
         (demo / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
-        env = {"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_INSTANCE": str(demo), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
-        monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+        given = {"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_INSTANCE": str(demo), "DEBUSSY_RUNTIME": str(tmp_path / "runtime"), **(env or {})}
+        monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(given))
         monkeypatch.setattr(wiring, "stack", lambda s: fake)
         monkeypatch.setattr(stack, "running", lambda s: up)
         return run.invoke(debussy.app, list(args))

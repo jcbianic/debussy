@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from debussy.kernel.errors import invalid
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 
@@ -48,6 +49,16 @@ PIDFILE = "debussy.pid"
 RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
 
 
+def _port(env: Mapping[str, str], name: str, default: int) -> int:
+    """The port the environment gives in `name` (`default` when it gives none): a number from 1 to 65535, or the request is invalid."""
+    given = env.get(name, "")
+    if not given:
+        return default
+    if not given.isdecimal() or not 0 < int(given) < 65536:
+        raise invalid("PORT", f"port invalide : {name} vaut « {given} », il faut un nombre de 1 à 65535")
+    return int(given)
+
+
 @dataclass(frozen=True)
 class Site:
     home: Path | None
@@ -58,7 +69,7 @@ class Site:
 
     @classmethod
     def of(cls, s: Settings) -> Site:
-        ports = (int(s.env.get("DEBUSSY_GATEWAY_PORT", "3151")), int(s.env.get("DEBUSSY_CONSOLE_PORT", "3150")))
+        ports = (_port(s.env, "DEBUSSY_GATEWAY_PORT", 3151), _port(s.env, "DEBUSSY_CONSOLE_PORT", 3150))
         return cls(s.home, s.runtime, *ports, instance=s.instance.folder if s.instance else None)
 
     @property
