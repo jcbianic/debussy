@@ -8,7 +8,7 @@
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
   owned(owner)               what an owner has through its assignments: its assignments, archived ones too, and all their sessions
   owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
-  roles()                    every role declared, by the core and the instance, each completed, with its assignments and what they cost
+  agents()                   every agent declared, by the core and the instance, each completed, with its assignments and what they cost
                              (a read of files: not for a page that polls)
 
 An agent's sessions are owned by `assignment:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
@@ -24,12 +24,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import cast
 
+from debussy.agent import identity
 from debussy.agent import model as d
-from debussy.agent import roles
+from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.model import AssignmentEntry, Listed
-from debussy.agent.roles import Role
 from debussy.agent.store import AssignmentStore
-from debussy.agent.views import AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth, Owned, RoleListing, RoleView
+from debussy.agent.views import AgentListing, AgentView, AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth, Owned
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found
@@ -39,11 +39,11 @@ from debussy.session import Attachment, Effort, Sessions, SessionView, Start, Te
 
 class Assignments:
     def __init__(
-        self, ledger: Ledger, sessions: Sessions, *, roles: Path | None = None, core: Sequence[Role] = (), clock: Callable[[], str] = now
+        self, ledger: Ledger, sessions: Sessions, *, agents: Path | None = None, core: Sequence[Agent] = (), clock: Callable[[], str] = now
     ):
-        """`roles`: the instance's `roles/` folder, where it declares its roles (None: Debussy runs bare, no instance declares any);
-        `core`: the roles the bricks above declare in their code, the ones `roles()` lists first."""
-        self._store, self._sessions, self._roles, self._clock = AssignmentStore(ledger), sessions, roles, clock
+        """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
+        `core`: the agents the bricks above declare in their code, the ones `agents()` lists first."""
+        self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._core = {r.id: r for r in core}
         self._lock = ledger.lock
 
@@ -64,15 +64,15 @@ class Assignments:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def declared(self) -> list[str]:
-        """The roles the instance declares, a file each in its `roles/` (a read of files: not for a page that polls)."""
-        return sorted(p.stem for p in self._roles.glob("*.toml")) if self._roles is not None else []
+        """The agents the instance declares, a file each in its `agents/` (a read of files: not for a page that polls)."""
+        return sorted(p.stem for p in self._agents.glob("*.toml")) if self._agents is not None else []
 
-    def roles(self) -> RoleListing:
-        """Every role the core or the instance declares, by id: the core's declaration completed by the instance's file (a file that
+    def agents(self) -> AgentListing:
+        """Every agent the core or the instance declares, by id: the core's declaration completed by the instance's file (a file that
         does not read leaves the core's and says why), with how many assignments have it and what they cost. Files are read, the lock is not
         held for it."""
-        found: dict[str, tuple[Role | None, Role | None, str]] = {r.id: (r, None, "") for r in self._core.values()}
-        folder = self._roles
+        found: dict[str, tuple[Agent | None, Agent | None, str]] = {r.id: (r, None, "") for r in self._core.values()}
+        folder = self._agents
         for path in sorted(folder.glob("*.toml")) if folder else []:
             mine, error = None, ""
             try:
@@ -83,9 +83,9 @@ class Assignments:
         with self._lock:
             held = self._store.listed(archived=None)
         count = {role: [x for x in held if x.entry.role == role] for role in found}
-        return RoleListing(
-            roles=[
-                RoleView.of(id, core, mine, error, len(count[id]), sum(x.cost_usd for x in count[id]))
+        return AgentListing(
+            agents=[
+                AgentView.of(id, core, mine, error, len(count[id]), sum(x.cost_usd for x in count[id]))
                 for id, (core, mine, error) in sorted(found.items())
             ]
         )
@@ -133,15 +133,15 @@ class Assignments:
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
-    def _declared(self, birth: Birth | None) -> Role | None:
+    def _declared(self, birth: Birth | None) -> Agent | None:
         """The role a birth gives, read before the lock (a file): the core's declaration completed by the instance's, then by the brick
         above's. A role declared nowhere is a bare one: Claude Code's defaults."""
         if birth is None:
             return None
-        instance = _declared_by(self._roles, birth.role) if self._roles is not None else None
-        return (birth.default or Role(birth.role)).over(instance).over(birth.over)
+        instance = _declared_by(self._agents, birth.role) if self._agents is not None else None
+        return (birth.default or Agent(birth.role)).over(instance).over(birth.over)
 
-    def _resolve(self, name: str, birth: Birth | None, role: Role | None, caller: Caller) -> Listed:
+    def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller) -> Listed:
         """Inside a transaction: the agent a request names, or the one it makes born (`model.target`) with its declared `role`."""
         found = self._store.assignment(name) if name else None
         owner = self._owner(birth.owner) if birth is not None else None
@@ -206,15 +206,17 @@ def _own(a: Listed) -> str:
     return f"assignment:{a.entry.id}"
 
 
-def _declared_by(folder: Path, id: str) -> Role | None:
-    """The role `<folder>/<id>.toml` declares (the instance's `roles/`), None when there is no such file; INVALID when it does not
-    read."""
+def _declared_by(folder: Path, id: str) -> Agent | None:
+    """The agent `<folder>/<id>.toml` declares (the instance's `agents/`), None when there is no such file; INVALID when it does not
+    read, or when the former `roles/<id>.toml` is still there (ADR 0042)."""
     d.checked_role(id)
+    if (folder.parent / FORMER / f"{id}.toml").is_file():
+        raise invalid("BAD_AGENT", f"{FORMER}/{id}.toml ne se lit plus : l'agent s'écrit {AGENTS}/{id}.toml")
     path = folder / f"{id}.toml"
     if not path.is_file():
         return None
     try:
         data = tomllib.loads(path.read_text())
     except tomllib.TOMLDecodeError as e:
-        raise invalid("BAD_ROLE", f"{path} : {e}") from None
-    return roles.parse(id, data, str(path))
+        raise invalid("BAD_AGENT", f"{path} : {e}") from None
+    return identity.parse(id, data, str(path))

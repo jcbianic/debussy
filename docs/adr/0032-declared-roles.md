@@ -1,6 +1,6 @@
 # ADR 0032 — Les rôles déclarés : par l'instance, complétés par un board, traduits pour Claude Code
 
-**Statut** : accepté (2026-11-09). Tranché avec le Directeur, question par question (ses réponses : « roles/<id>.toml » ; un rôle
+**Statut** : accepté (2026-11-09) ; amendé par l'ADR 0042 : le rôle et le persona deviennent l'agent (`agents/<id>.toml`, `[agents.<id>]`). Tranché avec le Directeur, question par question (ses réponses : « roles/<id>.toml » ; un rôle
 de board du même id « le complète champ à champ » ; l'ancienne forme « refusée, en disant où écrire » ; le visage, « une image du
 dépôt » ; le rôle de l'agent, « l'id du rôle déclaré » ; un rôle changé vaut « à leur prochaine session » ; « chaque champ
 remplace » ; le premier message garde « le contexte seul »). Tient la tranche 1 de « Ce qui suit » de l'ADR 0028 et en précise D5.

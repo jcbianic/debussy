@@ -6,20 +6,20 @@ from dataclasses import replace
 
 from typer.testing import CliRunner
 
-from debussy.agent import Assignments, AssignmentTell, Birth, Role
+from debussy.agent import Agent, Assignments, AssignmentTell, Birth
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
 run = CliRunner()
 
 
-def agent(world, monkeypatch, *args):
+def agent(world, monkeypatch, *args, noun="assignment"):
     monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
-    return run.invoke(debussy.app, ["assignment", *args])
+    return run.invoke(debussy.app, [noun, *args])
 
 
 def born(world):
-    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", default=Role("lead", model="opus"))
+    lead = Birth(role="lead", owner="ticket:7", title="Mène le ticket 7", default=Agent("lead", model="opus"))
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=lead))
     world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:8"))
 
@@ -54,14 +54,14 @@ def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
     assert agent(world, monkeypatch, "show", "--name", "personne").exit_code == 1
 
 
-def test_roles_prints_each_declared_role_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
-    assert agent(world, monkeypatch, "roles").output.strip() == "no role declared"
-    assignments = Assignments(world.ledger, world.sessions, roles=world.folder.parent / "roles", core=(Role("lead", model="opus"),))
-    (world.folder.parent / "roles").mkdir(exist_ok=True)
-    (world.folder.parent / "roles" / "scribe.toml").write_text('modele = "x"\n')
-    (world.folder.parent / "roles" / "lead.toml").write_text('[persona]\nname = "Ravel"\n')
+def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
+    assert agent(world, monkeypatch, "list", noun="agent").output.strip() == "no agent declared"
+    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", model="opus"),))
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "scribe.toml").write_text('modele = "x"\n')
+    (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nname = "Ravel"\n')
     world.debussy = replace(world.debussy, assignments=assignments)
-    lines = agent(world, monkeypatch, "roles").output.splitlines()
+    lines = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
     assert lines[0].split() == ["lead", "core+instance", "model", "opus", "effort", "-", "0", "assignment(s)", "$0.00", "as", "Ravel"]
     assert lines[1].split()[:2] == ["scribe", "-"] and lines[2].startswith("  ! ") and "clé inconnue" in lines[2]
-    assert json.loads(agent(world, monkeypatch, "roles", "--json").output)["roles"][0]["id"] == "lead"
+    assert json.loads(agent(world, monkeypatch, "list", "--json", noun="agent").output)["agents"][0]["id"] == "lead"

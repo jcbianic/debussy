@@ -283,8 +283,8 @@ def test_the_option_guard_bites():
 
 
 def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
+    import debussy.agent.identity as agent_roles
     import debussy.agent.model as agent_model
-    import debussy.agent.roles as agent_roles
     import debussy.session.model as session_model
     from debussy.board import CORE_KINDS
     from debussy.card import ENTRY_KINDS

@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import agent as agent_brick
-from debussy.agent import Assignments, AssignmentTell, Birth, Role
+from debussy.agent import Agent, Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
@@ -22,7 +22,7 @@ LEAD = Birth(
     title="Mène le ticket 7",
     cwd="/w",
     brief="Tu mènes le ticket 7.",
-    default=Role("lead", model="opus", effort="high"),
+    default=Agent("lead", model="opus", effort="high"),
 )
 
 
@@ -68,7 +68,7 @@ def test_an_agent_is_born_then_its_first_session_started_owned_by_it_bearing_its
 
 
 def declare(world, id, text):
-    folder = world.folder.parent / "roles"
+    folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / f"{id}.toml").write_text(text)
 
@@ -81,13 +81,13 @@ def launched(world):
 
 def test_the_cores_role_is_completed_by_the_instances_then_by_the_brick_above_field_by_field(world):
     declare(world, "lead", 'model = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
-    core = Role("lead", instructions="Tu mènes le ticket.", model="haiku", effort="low", disallowed_tools=("WebFetch",))
-    tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7", default=core, over=Role("lead", effort="max")))
+    core = Agent("lead", instructions="Tu mènes le ticket.", model="haiku", effort="low", disallowed_tools=("WebFetch",))
+    tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7", default=core, over=Agent("lead", effort="max")))
     s = world.sessions.get("lead-7").session
     assert (s.model, s.effort) == ("sonnet", "max")  # the instance's model, the brick above's effort
     args = launched(world)
     assert json.loads(args["--agents"])["lead"] == {
-        "description": "Le rôle lead de Debussy",
+        "description": "L'agent lead de Debussy",
         "prompt": "",
         "disallowedTools": ["WebFetch"],
         "skills": ["tdd"],
@@ -102,13 +102,13 @@ def test_every_declared_role_is_listed_the_cores_completed_by_the_instances_with
     world.assignments = agent_brick.Assignments(
         world.ledger,
         world.sessions,
-        roles=world.folder.parent / "roles",
-        core=(Role("lead", instructions="Tu mènes.", model="haiku", skills=("tdd",)), Role("keeper")),
+        agents=world.folder.parent / "agents",
+        core=(Agent("lead", instructions="Tu mènes.", model="haiku", skills=("tdd",)), Agent("keeper")),
     )
     declare(world, "lead", 'model = "sonnet"\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
     declare(world, "scribe", 'effort = "low"\n')
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
-    keeper, lead, scribe = world.assignments.roles().roles  # by id
+    keeper, lead, scribe = world.assignments.agents().agents  # by id
     assert (lead.id, lead.declared_by, lead.model, lead.instructions, lead.skills) == (
         "lead",
         ["core", "instance"],
@@ -123,18 +123,18 @@ def test_every_declared_role_is_listed_the_cores_completed_by_the_instances_with
 
 def test_a_role_file_that_does_not_read_is_listed_with_its_error_and_the_cores_declaration(world):
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, roles=world.folder.parent / "roles", core=(Role("lead", model="haiku"),)
+        world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", model="haiku"),)
     )
     declare(world, "lead", 'modele = "opus"\n')
     declare(world, "scribe", "effort = 3\n")
-    lead, scribe = world.assignments.roles().roles
+    lead, scribe = world.assignments.agents().agents
     assert (lead.id, lead.model, lead.declared_by) == ("lead", "haiku", ["core"]) and "clé inconnue" in lead.error
     assert (scribe.id, scribe.declared_by) == ("scribe", []) and "effort" in scribe.error  # declared by nobody that reads
 
 
 def test_a_bare_instance_declares_only_the_cores_roles(world):
-    bare = agent_brick.Assignments(world.ledger, world.sessions, core=(Role("lead"),))
-    assert [r.id for r in bare.roles().roles] == ["lead"]
+    bare = agent_brick.Assignments(world.ledger, world.sessions, core=(Agent("lead"),))
+    assert [r.id for r in bare.agents().agents] == ["lead"]
 
 
 def test_a_role_declared_nowhere_is_claude_codes_own(world):
@@ -155,9 +155,9 @@ def test_the_role_an_agent_was_born_with_starts_its_session_when_the_pause_held_
 def test_a_role_file_that_does_not_read_refuses_the_birth_saying_why(world):
     declare(world, "lead", 'modele = "opus"\n')
     e = kind_of(lambda: tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7")))
-    assert e == (Kind.INVALID, "BAD_ROLE") and world.assignments.list().total == 0
+    assert e == (Kind.INVALID, "BAD_AGENT") and world.assignments.list().total == 0
     declare(world, "lead", "model = \n")
-    assert kind_of(lambda: tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))) == (Kind.INVALID, "BAD_ROLE")
+    assert kind_of(lambda: tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))) == (Kind.INVALID, "BAD_AGENT")
 
 
 def test_a_birth_carries_no_model_of_its_own():
@@ -382,3 +382,13 @@ def test_the_migration_renames_agents_to_assignments_and_the_kind_of_their_owner
     ]
     assert ledger.db.execute("SELECT owner_kind, owner_ref FROM sessions").fetchone()[:] == ("assignment", "1")
     assert ledger.db.execute("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'assignments_%'").fetchall() != []
+
+
+def test_the_former_roles_folder_is_refused_saying_where_an_agent_is_written(world):
+    (world.folder.parent / "roles").mkdir()
+    (world.folder.parent / "roles" / "lead.toml").write_text('model = "opus"\n')
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    with pytest.raises(DomainError) as e:
+        tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT")
+    assert e.value.why == "roles/lead.toml ne se lit plus : l'agent s'écrit agents/lead.toml"

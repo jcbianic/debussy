@@ -1,24 +1,24 @@
 <script setup lang="ts">
-// The roles as a table: each with the first line of what it is, who declares it (the core, the instance's file, or both), its model and
+// The agents as a table: each with the first line of what it is, who declares it (the core, the instance's file, or both), its model and
 // effort, the persona it presents itself as, how many assignments have it and what they cost. A role file that does not read says why.
-import type { RoleView } from "../../utils/assignments";
+import type { AgentView } from "../../utils/assignments";
 
-defineProps<{ roles: RoleView[] }>();
+defineProps<{ agents: AgentView[] }>();
 const COLUMNS: TableColumn[] = [
-  { id: "role", label: "Rôle" }, { id: "declared", label: "Déclaré par" }, { id: "model", label: "Modèle" },
+  { id: "role", label: "Agent" }, { id: "declared", label: "Déclaré par" }, { id: "model", label: "Modèle" },
   { id: "persona", label: "Persona" }, { id: "assignments", label: "Affectations", class: "num" }, { id: "cost", label: "Coût", class: "num" },
 ];
 const BY: Record<string, string> = { core: "le core", instance: "l'instance" };
 const firstLine = (text: string) => text.split("\n").find((l) => l.trim()) ?? "";
-const rowAttrs = () => ({ "data-test": "role-row" });
+const rowAttrs = () => ({ "data-test": "agent-row" });
 </script>
 
 <template>
-  <BaseTable :rows="roles" :columns="COLUMNS" :row-key="(r) => r.id" :row-attrs="rowAttrs" data-test="roles">
+  <BaseTable :rows="agents" :columns="COLUMNS" :row-key="(r) => r.id" :row-attrs="rowAttrs" data-test="agents">
     <template #cell-role="{ row }">
       <span class="agent-name">{{ row.id }}</span>
       <span v-if="firstLine(row.instructions)" class="agent-title">{{ firstLine(row.instructions) }}</span>
-      <span v-if="row.error" class="agent-error" data-test="role-error">{{ row.error }}</span>
+      <span v-if="row.error" class="agent-error" data-test="agent-error">{{ row.error }}</span>
     </template>
     <template #cell-declared="{ row }">{{ row.declared_by.map((w) => BY[w] ?? w).join(" + ") || "personne" }}</template>
     <template #cell-model="{ row }">{{ row.model || "—" }}<span v-if="row.effort" class="agent-title">effort {{ row.effort }}</span></template>

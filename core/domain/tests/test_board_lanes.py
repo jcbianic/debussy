@@ -90,7 +90,7 @@ answers = "question"
 id = "feature"
 states = ["scope", "building", "ready", "landed"]
 
-[roles.chef-release]
+[agents.chef-release]
 instructions = "Tu fais avancer une release."
 """
 
@@ -196,8 +196,8 @@ def test_cards_and_lanes_conditions_belong_to_a_lane_and_are_refused_on_a_card_s
 
 
 def test_the_lanes_follow_the_cards_in_the_roles_they_name():
-    assert "lanes.types[0].orchestrator" in refusal(BOARD.replace("[roles.chef-release]", "[roles.autre]"), roles=[])
-    m.parse(BOARD.replace("[roles.chef-release]", "[roles.autre]"), roles=["chef-release"])  # the instance declares it
+    assert "lanes.types[0].orchestrator" in refusal(BOARD.replace("[agents.chef-release]", "[agents.autre]"), agents=[])
+    m.parse(BOARD.replace("[agents.chef-release]", "[agents.autre]"), agents=["chef-release"])  # the instance declares it
 
 
 def test_the_example_release_board_reads_whole(world):
@@ -311,7 +311,9 @@ def test_the_orchestrator_of_a_lane_is_its_types_role_briefed_with_the_lane_cycl
 
 
 def test_a_lane_orchestrator_without_a_declared_role_is_the_cores(world):
-    text = BOARD.replace('orchestrator = "chef-release"', 'orchestrator = "lane-orchestrator"').replace("[roles.chef-release]", "[roles.x]")
+    text = BOARD.replace('orchestrator = "chef-release"', 'orchestrator = "lane-orchestrator"').replace(
+        "[agents.chef-release]", "[agents.x]"
+    )
     world.define("livraison", text)
     o = world.boards.rules("livraison").lanes.orchestration("release")
     assert o is not None and o.role == "lane-orchestrator" and o.default is not None and o.over is None

@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import board as board_brick
-from debussy.agent import Role
+from debussy.agent import Agent
 from debussy.board import (
     AUTHOR_ROLE,
     CAPACITY_MAX,
@@ -32,7 +32,7 @@ from debussy.board import (
 )
 from debussy.board.github import Gh
 from debussy.board.model import INSTRUCTIONS, ORCHESTRATION, IssueProject, starter
-from debussy.board.rules import core_role
+from debussy.board.rules import core_agent
 from debussy.board.store import BoardStore
 from debussy.card import commands_on_board
 from debussy.kernel.caller import Caller
@@ -281,7 +281,7 @@ id = "framing"
 [[states]]
 id = "build"
 when = { decision = "framing" }
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 model = "sonnet"
 instructions = "Fais avancer la carte."
 """
@@ -354,8 +354,8 @@ def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     o = world.boards.rules("auto").cards.orchestration()
     assert o is not None and (o.role, o.default, o.over) == (
         ORCHESTRATOR_ROLE,
-        Role(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION),
-        Role(ORCHESTRATOR_ROLE, instructions="Fais avancer la carte.", model="sonnet"),
+        Agent(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION),
+        Agent(ORCHESTRATOR_ROLE, instructions="Fais avancer la carte.", model="sonnet"),
     )
     assert o.brief.startswith("## Le board « Auto » (`auto`)")
     assert world.boards.workdir("auto") == str(world.folder.parent)  # the instance's repository, until its clone is there
@@ -379,7 +379,7 @@ def test_a_board_still_being_created_says_so_to_a_card(world):
 
 
 def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its_session_briefed(world):
-    world.define("b", TWO + '[roles.board-master]\nmodel = "opus"\ninstructions = "Veille."\n')
+    world.define("b", TWO + '[agents.board-master]\nmodel = "opus"\ninstructions = "Veille."\n')
     told = world.boards.tell("b", "Où en est-on ?")
     assert (told.outcome, told.name) == ("started", "master-b")
     s = world.sessions.get("master-b")
@@ -396,10 +396,10 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
 
 
 def test_the_master_is_of_the_role_the_board_names_completed_by_the_instance_then_the_board(world):
-    roles = world.folder.parent / "roles"
+    roles = world.folder.parent / "agents"
     roles.mkdir()
     (roles / "chef.toml").write_text('model = "haiku"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n')
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "chef"\n') + '[roles.chef]\ninstructions = "Tu veilles."\n')
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "chef"\n') + '[agents.chef]\ninstructions = "Tu veilles."\n')
     world.boards.tell("b", "Où en est-on ?")
     s = world.sessions.get("master-b").session
     args = world.agent.launches[-1][0].args
@@ -411,18 +411,18 @@ def test_the_master_is_of_the_role_the_board_names_completed_by_the_instance_the
 
 def test_a_role_the_board_declares_reads_by_the_agent_bricks_grammar_or_the_board_does_not_check(world):
     with pytest.raises(DomainError) as e:
-        world.boards.check(TWO + '[roles.chef]\nmodele = "opus"\n')
-    assert e.value.code == "DEFINITION" and e.value.why.startswith("roles.chef.modele : clé inconnue")
-    assert core_role("chef") is None and core_role(MASTER_ROLE) == Role(MASTER_ROLE, instructions=INSTRUCTIONS)
+        world.boards.check(TWO + '[agents.chef]\nmodele = "opus"\n')
+    assert e.value.code == "DEFINITION" and e.value.why.startswith("agents.chef.modele : clé inconnue")
+    assert core_agent("chef") is None and core_agent(MASTER_ROLE) == Agent(MASTER_ROLE, instructions=INSTRUCTIONS)
 
 
 def test_a_board_naming_a_role_declared_nowhere_does_not_check_until_the_instance_declares_it(world):
     text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "chef"\n')
     with pytest.raises(DomainError) as e:
         world.boards.check(text)
-    assert e.value.why.startswith("board.master : le rôle 'chef' n'est déclaré ni par le board")
-    (world.folder.parent / "roles").mkdir()
-    (world.folder.parent / "roles" / "chef.toml").write_text('model = "opus"\n')
+    assert e.value.why.startswith("board.master : l'agent 'chef' n'est déclaré ni par le board")
+    (world.folder.parent / "agents").mkdir()
+    (world.folder.parent / "agents" / "chef.toml").write_text('model = "opus"\n')
     assert world.boards.check(text).name == "Deux"
 
 
@@ -543,8 +543,8 @@ def test_a_card_is_refused_on_a_board_that_no_longer_reads_until_its_file_is_rep
 
 
 def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_told_why_until_it_reads(world):
-    world.define("b", TWO + '[roles.board-master]\nmodel = "opus"\n')
-    world.outdate("b", OLD + '[roles.board-master]\nmodel = "opus"\n')
+    world.define("b", TWO + '[agents.board-master]\nmodel = "opus"\n')
+    world.outdate("b", OLD + '[agents.board-master]\nmodel = "opus"\n')
     problem = world.boards.get("b").board.problem
     told = world.boards.tell("b", "Aide-moi à le réparer.")
     assert (told.outcome, told.name) == ("started", "master-b")

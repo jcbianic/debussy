@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from debussy.agent import Persona, Role, parse_role
+from debussy.agent import Agent, Persona, parse_agent
 from debussy.kernel.errors import DomainError, Kind
 
 FULL = {
@@ -20,14 +20,14 @@ FULL = {
 
 def why(table, id="lead"):
     with pytest.raises(DomainError) as e:
-        parse_role(id, table, "roles/lead.toml")
-    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_ROLE")
+        parse_agent(id, table, "agents/lead.toml")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT")
     return e.value.why
 
 
 def test_a_role_declares_its_instructions_skills_tools_model_effort_and_persona():
-    r = parse_role("lead", FULL, "roles/lead.toml")
-    assert r == Role(
+    r = parse_agent("lead", FULL, "agents/lead.toml")
+    assert r == Agent(
         "lead",
         instructions="Tu mènes.\n",
         skills=("tdd", "pr"),
@@ -37,29 +37,29 @@ def test_a_role_declares_its_instructions_skills_tools_model_effort_and_persona(
         effort="high",
         persona=Persona("Ravel", "imagery/ravel.png", "Précis, bref."),
     )
-    assert parse_role("lead", {}, "x") == Role("lead")  # nothing written: the role below says it all
+    assert parse_agent("lead", {}, "x") == Agent("lead")  # nothing written: the role below says it all
 
 
 def test_what_a_role_cannot_be_is_refused_saying_where():
-    assert why({"modele": "opus"}).startswith("roles/lead.toml.modele : clé inconnue")
-    assert "roles/lead.toml : l'id d'un rôle" in why({}, id="Deux mots")
-    assert why([]) == "roles/lead.toml : une table est attendue"
-    assert why({"model": "deux\nlignes"}).startswith("roles/lead.toml.model")
-    assert why({"instructions": "  "}).startswith("roles/lead.toml.instructions")
-    assert why({"skills": "tdd"}).startswith("roles/lead.toml.skills : une liste")
-    assert why({"allowed_tools": ["Read", ""]}).startswith("roles/lead.toml.allowed_tools")
-    assert why({"effort": "enormous"}).startswith("roles/lead.toml.effort : parmi low")
-    assert why({"persona": "Ravel"}).startswith("roles/lead.toml.persona : une table")
-    assert why({"persona": {"age": 3}}).startswith("roles/lead.toml.persona.age : clé inconnue")
-    assert why({"persona": {"name": "R" * 61}}).startswith("roles/lead.toml.persona.name")
+    assert why({"modele": "opus"}).startswith("agents/lead.toml.modele : clé inconnue")
+    assert "agents/lead.toml : l'id d'un agent" in why({}, id="Deux mots")
+    assert why([]) == "agents/lead.toml : une table est attendue"
+    assert why({"model": "deux\nlignes"}).startswith("agents/lead.toml.model")
+    assert why({"instructions": "  "}).startswith("agents/lead.toml.instructions")
+    assert why({"skills": "tdd"}).startswith("agents/lead.toml.skills : une liste")
+    assert why({"allowed_tools": ["Read", ""]}).startswith("agents/lead.toml.allowed_tools")
+    assert why({"effort": "enormous"}).startswith("agents/lead.toml.effort : parmi low")
+    assert why({"persona": "Ravel"}).startswith("agents/lead.toml.persona : une table")
+    assert why({"persona": {"age": 3}}).startswith("agents/lead.toml.persona.age : clé inconnue")
+    assert why({"persona": {"name": "R" * 61}}).startswith("agents/lead.toml.persona.name")
     for face in ("/etc/ravel.png", "../ravel.png", 3):
-        assert why({"persona": {"face": face}}).startswith("roles/lead.toml.persona.face : le chemin relatif")
-    assert why({"persona": {"personality": ""}}).startswith("roles/lead.toml.persona.personality")
+        assert why({"persona": {"face": face}}).startswith("agents/lead.toml.persona.face : le chemin relatif")
+    assert why({"persona": {"personality": ""}}).startswith("agents/lead.toml.persona.personality")
 
 
 def test_a_role_completes_another_field_by_field_each_field_written_replacing_the_one_below_whole():
-    below = parse_role("lead", FULL, "x")
-    above = Role("lead", skills=(), model="sonnet", persona=Persona(name="Satie"))
+    below = parse_agent("lead", FULL, "x")
+    above = Agent("lead", skills=(), model="sonnet", persona=Persona(name="Satie"))
     r = below.over(above)
     assert (r.instructions, r.skills, r.allowed_tools, r.model, r.effort) == (
         "Tu mènes.\n",
@@ -73,11 +73,11 @@ def test_a_role_completes_another_field_by_field_each_field_written_replacing_th
 
 
 def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_to_the_system_prompt():
-    args = parse_role("lead", FULL, "x").args()
+    args = parse_agent("lead", FULL, "x").args()
     assert args[0] == "--agents" and args[2:4] == ["--agent", "lead"] and args[4] == "--append-system-prompt"
     assert json.loads(args[1]) == {
         "lead": {
-            "description": "Le rôle lead de Debussy",
+            "description": "L'agent lead de Debussy",
             "prompt": "",  # a prompt would replace Claude Code's whole system prompt
             "tools": ["Bash(debussy *)", "Read"],
             "disallowedTools": ["WebFetch"],
@@ -87,5 +87,5 @@ def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_
         }
     }
     assert args[5] == "Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes."
-    assert Role("lead").args() == []
-    assert Role("lead", instructions="Tu mènes.").args() == ["--append-system-prompt", "Tu mènes."]
+    assert Agent("lead").args() == []
+    assert Agent("lead", instructions="Tu mènes.").args() == ["--append-system-prompt", "Tu mènes."]

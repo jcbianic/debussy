@@ -146,7 +146,7 @@ when = { decision = "framing" }
 id = "question"
 label = "Question au Directeur"
 
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 """
 

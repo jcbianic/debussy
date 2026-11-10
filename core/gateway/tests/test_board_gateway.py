@@ -124,7 +124,7 @@ def test_a_boards_issue_groups_are_set_and_removed(client, world):
 
 
 def test_a_boards_capacity_is_set_read_with_who_waits(client, world):
-    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n')
+    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n')
     assert client.put("/boards/b/capacity", json={"value": 1}).json() == {"board": "b", "capacity": 1, "state": ""}
     assert client.get("/boards/b").json()["board"]["capacity"] == 1
     for title in ("un", "deux", "trois"):
@@ -149,7 +149,7 @@ def test_a_card_type_is_asked_of_the_boards_master(client, world):
 
 
 def test_a_states_capacity_is_set_read_and_held_against_the_cards_at_it(client, world):
-    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n')
+    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n')
     assert client.put("/boards/b/capacity", json={"value": 1, "state": "doing"}).json() == {"board": "b", "capacity": 1, "state": "doing"}
     assert client.get("/boards/b").json()["board"]["state_capacity"] == {"doing": 1}
     for title in ("un", "deux"):
@@ -163,7 +163,7 @@ def test_a_states_capacity_is_set_read_and_held_against_the_cards_at_it(client, 
 
 
 def test_a_state_is_paused_read_with_who_waits_and_resumed(client, world):
-    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n')
+    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n')
     assert client.put("/boards/b/pause", json={"state": "doing", "paused": True}).json() == {"board": "b", "state": "doing", "paused": True}
     assert list(client.get("/boards/b").json()["board"]["state_pause"]) == ["doing"]
     client.post("/cards", json={"title": "un", "board": "b"})
@@ -182,7 +182,7 @@ def test_a_boards_routines_are_read_run_and_switched(client, world):
     world.define(
         "b",
         FLOW
-        + 'orchestrator = "card-orchestrator"\n[roles.card-orchestrator]\ninstructions = "go"\n'
+        + 'orchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n'
         + '[[routines]]\nid = "hygiene"\nevery = "30m"\ntitle = "Hygiène"\n[routines.when]\nplaces = 1\n',
     )
     world.at = "2026-11-10T10:00:00Z"

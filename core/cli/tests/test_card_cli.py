@@ -123,7 +123,7 @@ id = "review"
 [[states]]
 id = "delivered"
 when = { decision = "validation" }
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]
 id = "question"
@@ -267,7 +267,7 @@ id = "answer"
 label = "Réponse du Directeur"
 by = "director"
 answers = "question"
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Pose tes questions."
 """
 
@@ -347,7 +347,7 @@ orchestrator = "card-orchestrator"
 [[types.artifacts]]
 id = "questions"
 form = "questionnaire"
-[roles.card-orchestrator]
+[agents.card-orchestrator]
 instructions = "Pose tes questions."
 """
 
