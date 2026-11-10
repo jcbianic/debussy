@@ -1,0 +1,26 @@
+<script setup lang="ts">
+// The posts (ADR 0042, D10, « Postes »): a box per post, where it is and its function, its agents' faces each with its weight and its
+// share of the post's assignments, in the order the bricks above give them. Who is on duty waits for the reliefs (ADR 0042, D5).
+import type { AgentView } from "../../utils/assignments";
+import type { AgentPostBox } from "../../utils/organisation";
+
+const props = defineProps<{ posts: AgentPostBox[]; agents: AgentView[] }>();
+const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
+</script>
+
+<template>
+  <div v-if="posts.length" class="org-posts" data-test="org-posts">
+    <section v-for="p in posts" :key="`${p.scope} ${p.post}`" class="org-post" data-test="org-post">
+      <header class="org-post-head"><b>{{ p.post }}</b><span>{{ p.scope_name }}</span></header>
+      <span class="agent-title mono">{{ p.function }}</span>
+      <ul class="org-post-agents">
+        <li v-for="h in p.agents" :key="h.id" data-test="org-post-agent">
+          <AgentBadge v-if="byId.get(h.id)" :agent="byId.get(h.id)!" />
+          <NuxtLink v-else :to="agentPath(h.id)" class="agent-link">{{ h.name }}</NuxtLink>
+          <span class="num">poids {{ h.weight }} · {{ h.share }} %</span>
+        </li>
+      </ul>
+    </section>
+  </div>
+  <BaseEmpty v-else>Aucun poste ne prend encore d'agent.</BaseEmpty>
+</template>

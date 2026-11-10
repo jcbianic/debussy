@@ -27,7 +27,7 @@ test("an agent without a persona or a face says so, and its tools when it restri
 });
 
 test("its function and the posts it holds, each where it is, with its weight and its share; without a function, none", async () => {
-  const post: AgentPost = { scope: "ticket:7", scope_name: "Le ticket 7", post: "Orchestrateur des tickets", function: "orchestrator", weight: 3, share: 75 };
+  const post: AgentPost = { agent: "lead", scope: "ticket:7", scope_name: "Le ticket 7", post: "Orchestrateur des tickets", function: "orchestrator", weight: 3, share: 75 };
   const { find } = await mount(Rail, { agent: agent({}), face: null, posts: [post] });
   assert.match(find("[data-test=agent-posts]")!.textContent!, /orchestrator[\s\S]*Orchestrateur des tickets[\s\S]*Le ticket 7 · poids 3 · 75 %/);
   const alone = await mount(Rail, { agent: agent({ function: "" }), face: null, posts: [] });

@@ -348,9 +348,10 @@ class Boards:
                 continue
         return boards
 
-    def posts(self, agent: str) -> builtins.list[AgentPost]:
-        """The posts `agent` holds on the boards, by board, from their active definitions in the ledger alone (one that no longer reads
-        is left out): each with its weight and its share of the post's assignments. What the Agent brick shows of an agent."""
+    def posts(self) -> builtins.list[AgentPost]:
+        """Every post the boards give and each agent that holds it, by board, then in the order its definition says them, from their
+        active definitions in the ledger alone (one that no longer reads is left out): each holding with its weight and its share of the
+        post's assignments. What the Agent brick shows of the organisation, and of each agent."""
         with self._lock:
             found = self._store.listed()
         held = []
@@ -360,14 +361,19 @@ class Boards:
             except DomainError:
                 continue
             for label, post in x.posts():
-                for id, weight in post.agents:
-                    if id == agent:
-                        share = post.shares()[id]
-                        held.append(
-                            AgentPost(
-                                scope=f"board:{b.id}", scope_name=x.name, post=label, function=post.function, weight=weight, share=share
-                            )
-                        )
+                shares = post.shares()
+                held += [
+                    AgentPost(
+                        agent=id,
+                        scope=f"board:{b.id}",
+                        scope_name=x.name,
+                        post=label,
+                        function=post.function,
+                        weight=weight,
+                        share=shares[id],
+                    )
+                    for id, weight in post.agents
+                ]
         return held
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
