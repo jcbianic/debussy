@@ -6,16 +6,16 @@
     code(code, caller)      the code that page gave, handed to the login under way: the account once Claude Code has taken it
     logout(caller)          log Claude Code out; refused while a session runs, since its next turn would fail
     quota()                 the quota as Debussy last read it (`model.Quota`), and the expected account against the one last seen:
-                            cheap, the console may read it again and again (Claude Code is asked who is logged in at most once
-                            per STALE_S, and only when an account is expected)
+                            the ledger alone, the console may read it again and again
     probe(force=False)      a person looks: a stale quota is read again by the probe, at most once per STALE_S (`force`: now)
     history(period)         the quota over the period (24h, 7d, 30d), as the pass kept it (`model.QuotaHistory`)
-    sample()                the engine's pass: the newest reading kept, one per slot of 5 minutes
+    sample()                the engine's pass: Claude Code asked who is logged in, at most once per STALE_S and only when an account
+                            is expected; the newest reading kept, one per slot of 5 minutes
 
 The login under way lives in this object, in the process that started it (the gateway for the console, the command for a terminal):
 it is the `claude auth login` that waits for its code. Logging in and out, and choosing the expected account, are the Director's acts:
 refused to a session (ADR 0018: a guard against a mistake, not a boundary). Who Claude Code was seen logged in to is kept each time it
-is asked (`show`, or `quota` when it is due), in the brick's table."""
+is asked (`show`, `probe`, or the pass when it is due), in the brick's table."""
 
 from __future__ import annotations
 
@@ -92,7 +92,11 @@ class Accounts:
         return self.show()
 
     def quota(self) -> Quota:
-        return self._quotas.read().model_copy(update={"expected": self._looked()})
+        """The quota and the expected account against the one last seen, from the ledger alone: the console reads it again and again."""
+        q = self._quotas.read()
+        with self._lock:
+            expected = self._store.expected()
+        return q.model_copy(update={"expected": expected})
 
     def probe(self, force: bool = False) -> Quota:
         return self._quotas.probe(force).model_copy(update={"expected": self._looked()})
@@ -101,6 +105,8 @@ class Accounts:
         return self._quotas.history(period)
 
     def sample(self) -> QuotaSampled:
+        """The engine's pass: Claude Code asked who is logged in when it is due (`model.look_due`), and the newest reading kept."""
+        self._looked()
         return self._quotas.sample()
 
     # ------------------------------------------------------------------------------------------------------------------ internals
