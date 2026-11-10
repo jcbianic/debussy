@@ -7,6 +7,7 @@ import pytest
 
 from debussy.instance import Cycle, UpdateCheck
 from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import debussy_version, read
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell
@@ -887,6 +888,37 @@ def test_an_update_pulls_syncs_and_builds_the_console_aside_while_up_then_switch
     assert "the console built aside while Debussy runs" in r.output
     going = Cycle(tmp_path / "runtime").phase()  # taken, so the new code does not take it again; it settles it once up
     assert (going.state, going.kind, going.asked_at, going.done_at) == ("going", "update", "now", None)
+
+
+def test_once_up_after_an_update_the_master_is_asked_to_check_the_boards(world, monkeypatch, tmp_path, start_cmd, FakeStack):
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
+    cycle = Cycle(tmp_path / "runtime", clock=lambda: "now")
+    cycle.ask("update")
+    cycle.take()  # what the former code did before it ran this one
+    r = start_cmd(FakeStack())
+    assert r.exit_code == 0 and "the update is checked by session " in r.output, r.output
+    assert [s.role for s in world.sessions.find(role="instance")] == ["instance"]
+    assert "Debussy vient d'être mis à jour" in world.agent.launches[-1][0].prompt
+
+
+def test_a_plain_start_or_a_restart_checks_nothing(world, monkeypatch, tmp_path, start_cmd, FakeStack):
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: pytest.fail("nothing to check"))
+    assert "checked" not in start_cmd(FakeStack()).output
+
+
+def test_a_check_that_cannot_start_never_stops_debussy(world, monkeypatch, tmp_path, start_cmd, FakeStack):
+    class Bare:
+        class instance:
+            @staticmethod
+            def verify():
+                raise DomainError(Kind.NOT_FOUND, "NO_INSTANCE", "aucune instance")
+
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: Bare if s is None else world.debussy_for(s))
+    cycle = Cycle(tmp_path / "runtime", clock=lambda: "now")
+    cycle.ask("update")
+    cycle.take()
+    r = start_cmd(FakeStack())
+    assert r.exit_code == 0 and "VERIFY: " in r.output and "debussy is up" in r.output
 
 
 def test_an_update_that_fails_stops_nothing_and_debussy_keeps_running(monkeypatch, tmp_path, start_cmd, FakeStack):

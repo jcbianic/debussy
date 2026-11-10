@@ -5,7 +5,7 @@ import pytest
 
 from debussy import instance
 from debussy.instance import Cycle
-from debussy.instance.upkeep import MASTER, ROLE, Upkeep, brief
+from debussy.instance.upkeep import MASTER, ROLE, VERIFY, VERIFY_TOPIC, Upkeep, brief
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
@@ -185,3 +185,11 @@ def test_the_state_says_when_debussy_is_paused(world, tmp_path):
     (tmp_path / "st").mkdir()
     (tmp_path / "st" / "PAUSE").write_text("")
     assert k.state().paused is True and "paused" in [a.kind for a in k.state().attention]
+
+
+def test_verify_is_a_subject_of_the_master_told_to_check_the_boards(world, kept):
+    told = kept.verify()
+    assert told.outcome == "started" and world.sessions.get(told.session).session.title == VERIFY_TOPIC[:TITLE_MAX]
+    (prompt,) = prompts(world)
+    assert prompt.startswith(brief(kept._instance, kept._runtime)) and VERIFY in prompt
+    assert "debussy board list" in VERIFY and "debussy card awaiting" in VERIFY
