@@ -15,6 +15,7 @@ export interface ProtoAgent {
   face: string;
   department: string;
   reportsTo: string | null;   // null: the Director
+  kind: string | null;   // its function: the kind of post it may hold (Board Master, Orchestrateur…); none: it takes delegations only
   functions: string[];   // its posts (« Board Master · dev ») and its delegations
   boards: string[];
   model: string;
@@ -150,14 +151,14 @@ const GENERIC = (what: string) => `${what}
 - Ne touche à rien hors de ton périmètre.`;
 
 interface Seed {
-  id: string; name: string; face: string; department: string; reportsTo: string | null; functions: string[]; boards: string[]; model: string; effort: string;
+  id: string; name: string; face: string; department: string; reportsTo: string | null; kind: string | null; functions: string[]; boards: string[]; model: string; effort: string;
   tagline: string; personality: string; instructions: string; skills: string[]; allowedTools: string[] | null; disallowedTools: string[]; completedBy?: string;
   versions: ProtoVersion[]; active: number; total: number; cost30: number; success: number | null; medianHours: number | null; interventions: number | null; relay?: boolean;
 }
 
 const SEEDS: Seed[] = [
   {
-    id: "boulanger", name: "Nadia Boulanger", department: "direction", reportsTo: null, functions: ["Instance Master"], boards: [], model: "opus", effort: "high",
+    id: "boulanger", name: "Nadia Boulanger", department: "direction", reportsTo: null, kind: "Instance Master", functions: ["Instance Master"], boards: [], model: "opus", effort: "high",
     face: person({ bg: "#ddd3f2", skin: "#f1c9ab", hair: "#5b4a42", style: "bun", glasses: true, suit: "#3b3550" }),
     tagline: "Tient l'instance, ouvre un sujet par question du Directeur.",
     personality: "Exigeante et calme. Elle pose une question avant d'en régler dix ; elle rend compte en peu de lignes et ne laisse rien en plan.",
@@ -167,7 +168,7 @@ const SEEDS: Seed[] = [
     active: 1, total: 5, cost30: 18.4, success: null, medianHours: 30, interventions: null, relay: true,
   },
   {
-    id: "faure", name: "Gabriel Fauré", department: "produit", reportsTo: "boulanger", functions: ["Board Master · produit"], boards: ["produit"], model: "opus", effort: "medium",
+    id: "faure", name: "Gabriel Fauré", department: "produit", reportsTo: "boulanger", kind: "Board Master", functions: ["Board Master · produit"], boards: ["produit"], model: "opus", effort: "medium",
     face: person({ bg: "#f3dfc1", skin: "#efc3a0", hair: "#d9d4cc", style: "wavy", beard: "mustache", suit: "#5a4632" }),
     tagline: "Veille sur le board produit : ce qu'on construit, et pourquoi.",
     personality: "Doux, précis, attaché au pourquoi. Il refuse une carte dont on ne peut pas dire qui elle sert.",
@@ -177,7 +178,7 @@ const SEEDS: Seed[] = [
     active: 1, total: 8, cost30: 16.3, success: null, medianHours: 40, interventions: null, relay: true,
   },
   {
-    id: "chaminade", name: "Cécile Chaminade", department: "produit", reportsTo: "faure", functions: ["Orchestrateur · produit"], boards: ["produit"], model: "sonnet", effort: "medium",
+    id: "chaminade", name: "Cécile Chaminade", department: "produit", reportsTo: "faure", kind: "Orchestrateur", functions: ["Orchestrateur · produit"], boards: ["produit"], model: "sonnet", effort: "medium",
     face: person({ bg: "#f6e3d3", skin: "#f3cfb3", hair: "#7b3f1d", style: "bob", suit: "#8a5a3c" }),
     tagline: "Cadre une idée jusqu'à une carte prête pour le board dev.",
     personality: "Vive, concrète. Elle écrit des critères d'acceptation qu'on peut tester, et coupe ce qui n'en a pas.",
@@ -187,7 +188,7 @@ const SEEDS: Seed[] = [
     active: 2, total: 12, cost30: 14.8, success: 0.83, medianHours: 6, interventions: 1.2,
   },
   {
-    id: "ravel", name: "Maurice Ravel", department: "tech", reportsTo: "boulanger", functions: ["Board Master · dev"], boards: ["dev"], model: "opus", effort: "high",
+    id: "ravel", name: "Maurice Ravel", department: "tech", reportsTo: "boulanger", kind: "Board Master", functions: ["Board Master · dev"], boards: ["dev"], model: "opus", effort: "high",
     face: person({ bg: "#cfe5e8", skin: "#f0c6a6", hair: "#2b2220", style: "side", beard: "mustache", suit: "#1f3a3d", shirt: "#e9f1f0" }),
     tagline: "Veille sur le board dev ; délègue aux orchestrateurs.",
     personality: "Méticuleux jusqu'à l'horlogerie. Il aime qu'une carte soit petite et nette ; il relève chaque dérive, poliment, mais sans laisser passer.",
@@ -202,7 +203,7 @@ const SEEDS: Seed[] = [
     active: 1, total: 19, cost30: 47.7, success: null, medianHours: 18, interventions: null, relay: true,
   },
   {
-    id: "satie", name: "Erik Satie", department: "tech", reportsTo: "ravel", functions: ["Orchestrateur · dev"], boards: ["dev"], model: "sonnet", effort: "medium",
+    id: "satie", name: "Erik Satie", department: "tech", reportsTo: "ravel", kind: "Orchestrateur", functions: ["Orchestrateur · dev"], boards: ["dev"], model: "sonnet", effort: "medium",
     face: person({ bg: "#d9e8d6", skin: "#f2cdb0", hair: "#3a332d", style: "short", beard: "goatee", glasses: true, suit: "#33402f" }),
     tagline: "Orchestre une carte du board dev, en peu de mots et peu de dollars.",
     personality: "Laconique, économe, un peu ironique. Il fait la chose la plus simple qui marche et ne s'en excuse pas.",
@@ -212,7 +213,7 @@ const SEEDS: Seed[] = [
     active: 3, total: 18, cost30: 34.5, success: 0.72, medianHours: 3.1, interventions: 1.4,
   },
   {
-    id: "poulenc", name: "Francis Poulenc", department: "tech", reportsTo: "ravel", functions: ["Orchestrateur · dev"], boards: ["dev"], model: "opus", effort: "high",
+    id: "poulenc", name: "Francis Poulenc", department: "tech", reportsTo: "ravel", kind: "Orchestrateur", functions: ["Orchestrateur · dev"], boards: ["dev"], model: "opus", effort: "high",
     face: person({ bg: "#e8dcef", skin: "#e6b893", hair: "#4a3a30", style: "bald", suit: "#2f2a45" }),
     tagline: "Orchestre une carte du board dev, les tests d'abord.",
     personality: "Enjoué et rigoureux à la fois. Il prouve avant d'affirmer, et raconte où il en est sans qu'on le lui demande.",
@@ -222,7 +223,7 @@ const SEEDS: Seed[] = [
     active: 2, total: 15, cost30: 70.5, success: 0.87, medianHours: 2.4, interventions: 0.6,
   },
   {
-    id: "lili", name: "Lili Boulanger", department: "tech", reportsTo: "ravel", functions: ["Délégation : relecture"], boards: ["dev"], model: "opus", effort: "max",
+    id: "lili", name: "Lili Boulanger", department: "tech", reportsTo: "ravel", kind: null, functions: ["Délégation : relecture"], boards: ["dev"], model: "opus", effort: "max",
     face: person({ bg: "#f1d3df", skin: "#f5d6bd", hair: "#6b4a35", style: "long", suit: "#5d3346" }),
     tagline: "Relit une PR avant le Directeur, quand un orchestrateur le lui demande.",
     personality: "Attentive, sans complaisance. Elle cite la ligne, dit le risque, propose le correctif ; jamais plus de cinq remarques.",
@@ -232,7 +233,7 @@ const SEEDS: Seed[] = [
     active: 1, total: 21, cost30: 12.6, success: null, medianHours: 0.4, interventions: 0.1,
   },
   {
-    id: "messiaen", name: "Olivier Messiaen", department: "qualite", reportsTo: "boulanger", functions: ["Board Master · qualité", "Board Master · dev"], boards: ["qualite", "dev"], model: "sonnet", effort: "high",
+    id: "messiaen", name: "Olivier Messiaen", department: "qualite", reportsTo: "boulanger", kind: "Board Master", functions: ["Board Master · qualité", "Board Master · dev"], boards: ["qualite", "dev"], model: "sonnet", effort: "high",
     face: person({ bg: "#f4dbe4", skin: "#eec2a2", hair: "#9a948d", style: "short", glasses: true, suit: "#5b2c3f" }),
     tagline: "Veille sur le board qualité : les audits, la définition de « fini ».",
     personality: "Méthodique et curieux, il note tout, classe tout. Il voit les motifs : trois bugs du même genre font une règle.",
@@ -242,7 +243,7 @@ const SEEDS: Seed[] = [
     active: 1, total: 14, cost30: 8.0, success: null, medianHours: 26, interventions: null, relay: true,
   },
   {
-    id: "metronome", name: "Métronome", department: "qualite", reportsTo: "messiaen", functions: ["Orchestrateur · qualité"], boards: ["qualite"], model: "haiku", effort: "low",
+    id: "metronome", name: "Métronome", department: "qualite", reportsTo: "messiaen", kind: "Orchestrateur", functions: ["Orchestrateur · qualité"], boards: ["qualite"], model: "haiku", effort: "low",
     face: METRONOME,
     tagline: "Lance les audits réguliers : tests, couverture, dépendances.",
     personality: "Un outil, pas un personnage : il ne parle que pour dire ce qu'il a mesuré.",
@@ -252,7 +253,7 @@ const SEEDS: Seed[] = [
     active: 0, total: 24, cost30: 3.1, success: 0.96, medianHours: 0.3, interventions: 0.05,
   },
   {
-    id: "honegger", name: "Arthur Honegger", department: "plateforme", reportsTo: "boulanger", functions: ["Lane Master · dev"], boards: ["dev"], model: "opus", effort: "high",
+    id: "honegger", name: "Arthur Honegger", department: "plateforme", reportsTo: "boulanger", kind: "Lane Master", functions: ["Lane Master · dev"], boards: ["dev"], model: "opus", effort: "high",
     face: person({ bg: "#d4e2f7", skin: "#e9bd98", hair: "#2f2b29", style: "short", suit: "#22314a" }),
     tagline: "Mène une release, de sa branche à son merge.",
     personality: "Un train qui part à l'heure. Il tient le calendrier, il dit tôt ce qui ne montera pas.",
@@ -262,7 +263,7 @@ const SEEDS: Seed[] = [
     active: 1, total: 3, cost30: 22.4, success: 0.67, medianHours: 96, interventions: 3.0,
   },
   {
-    id: "signal", name: "Signal", department: "plateforme", reportsTo: "honegger", functions: ["Délégation : sujets de l'instance"], boards: [], model: "sonnet", effort: "medium",
+    id: "signal", name: "Signal", department: "plateforme", reportsTo: "honegger", kind: null, functions: ["Délégation : sujets de l'instance"], boards: [], model: "sonnet", effort: "medium",
     face: SIGNAL,
     tagline: "Surveille la machine et le quota ; ouvre un sujet quand ça déraille.",
     personality: "Bref et factuel. Une alerte, une mesure, une proposition.",
@@ -298,22 +299,27 @@ export interface ProtoPost {
   parent: string | null;   // the post it is under: the hierarchy of posts
   holders: { agent: string; weight: number }[];
   rule: string;   // what one assignment is
+  threshold?: number;   // its own threshold (% of the context window), over the model's and the instance's
   current?: string;   // a master post: the agent on duty now
   active: number;
 }
 
 export const PROTO_BOARDS = [{ id: "produit", label: "produit" }, { id: "dev", label: "dev" }, { id: "qualite", label: "qualité" }];
 
-const RELIEF = "une relève : le poste passe la main à 70 % du contexte";
+/** The threshold at which a master's relief hands over, and an orchestrator starts a new session: the instance's, a model's over it, a
+ *  post's over both (% of the session's context window). */
+export const PROTO_THRESHOLD = { instance: 70, models: { opus: 60 } as Record<string, number> };
+const RELIEF = "une relève, qui passe la main au seuil";
+const CARD = "une carte ; au seuil, une nouvelle session";
 export const PROTO_POSTS: ProtoPost[] = [
   { id: "instance/master", label: "Instance Master", scope: "l'instance", board: null, parent: null, holders: [{ agent: "boulanger", weight: 1 }], rule: RELIEF, current: "boulanger", active: 1 },
   { id: "produit/master", label: "Board Master", scope: "board produit", board: "produit", parent: "instance/master", holders: [{ agent: "faure", weight: 1 }], rule: RELIEF, current: "faure", active: 1 },
-  { id: "produit/orchestrator", label: "Orchestrateur", scope: "board produit", board: "produit", parent: "produit/master", holders: [{ agent: "chaminade", weight: 1 }], rule: "une carte", active: 2 },
-  { id: "dev/master", label: "Board Master", scope: "board dev", board: "dev", parent: "instance/master", holders: [{ agent: "ravel", weight: 2 }, { agent: "messiaen", weight: 1 }], rule: RELIEF, current: "ravel", active: 1 },
-  { id: "dev/lane", label: "Lane Master", scope: "board dev", board: "dev", parent: "dev/master", holders: [{ agent: "honegger", weight: 1 }], rule: "une lane", active: 1 },
-  { id: "dev/orchestrator", label: "Orchestrateur", scope: "board dev", board: "dev", parent: "dev/master", holders: [{ agent: "satie", weight: 1 }, { agent: "poulenc", weight: 1 }], rule: "une carte", active: 5 },
+  { id: "produit/orchestrator", label: "Orchestrateur", scope: "board produit", board: "produit", parent: "produit/master", holders: [{ agent: "chaminade", weight: 1 }], rule: CARD, active: 2 },
+  { id: "dev/master", label: "Board Master", scope: "board dev", board: "dev", parent: "instance/master", holders: [{ agent: "ravel", weight: 2 }, { agent: "messiaen", weight: 1 }], rule: RELIEF, threshold: 50, current: "ravel", active: 1 },
+  { id: "dev/lane", label: "Lane Master", scope: "board dev", board: "dev", parent: "dev/master", holders: [{ agent: "honegger", weight: 1 }], rule: "une relève sur une lane, qui passe la main au seuil", active: 1 },
+  { id: "dev/orchestrator", label: "Orchestrateur", scope: "board dev", board: "dev", parent: "dev/master", holders: [{ agent: "satie", weight: 1 }, { agent: "poulenc", weight: 1 }], rule: CARD, active: 5 },
   { id: "qualite/master", label: "Board Master", scope: "board qualité", board: "qualite", parent: "instance/master", holders: [{ agent: "messiaen", weight: 1 }], rule: RELIEF, current: "messiaen", active: 1 },
-  { id: "qualite/orchestrator", label: "Orchestrateur", scope: "board qualité", board: "qualite", parent: "qualite/master", holders: [{ agent: "metronome", weight: 1 }], rule: "une carte", active: 0 },
+  { id: "qualite/orchestrator", label: "Orchestrateur", scope: "board qualité", board: "qualite", parent: "qualite/master", holders: [{ agent: "metronome", weight: 1 }], rule: CARD, active: 0 },
 ];
 
 /** The agents that hold no post: a delegation, an assignment owned by another (whose agents may delegate to them, by the agents' line). */
@@ -328,6 +334,9 @@ export const agentProtoPostsOf = (agent: string) => PROTO_POSTS.filter((p) => p.
   const total = p.holders.reduce((n, h) => n + h.weight, 0);
   return { post: p, share: p.holders.find((h) => h.agent === agent)!.weight / total };
 });
+/** Where a post hands over, as a person reads it: its own threshold, else each model's. */
+export const agentProtoThreshold = (p: ProtoPost) => p.threshold !== undefined ? `seuil : ${p.threshold} % (le poste)`
+  : `seuil : ${PROTO_THRESHOLD.instance} %${Object.entries(PROTO_THRESHOLD.models).map(([m, t]) => `, ${m} ${t} %`).join("")}`;
 /** A holder's share of its post, as a person reads it. */
 export const agentProtoShare = (p: ProtoPost, agent: string) => {
   const total = p.holders.reduce((n, h) => n + h.weight, 0), w = p.holders.find((h) => h.agent === agent)?.weight ?? 0;

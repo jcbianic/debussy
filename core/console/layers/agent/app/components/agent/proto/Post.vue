@@ -32,6 +32,7 @@ const delegations = computed(() => PROTO_DELEGATIONS.filter((d) => d.under === p
     <footer class="proto-post__rule">
       <span><UIcon :name="post.current ? 'i-lucide-refresh-cw' : 'i-lucide-shuffle'" class="icon-s" />{{ post.rule }}</span>
       <span class="num">{{ post.active }} en cours</span>
+      <span class="proto-post__threshold" :data-own="post.threshold !== undefined || undefined"><UIcon name="i-lucide-gauge" class="icon-s" />{{ agentProtoThreshold(post) }}</span>
     </footer>
     <p v-for="d in delegations" :key="d.agent.id" class="proto-post__delegation">
       <UIcon name="i-lucide-corner-down-right" class="icon-s" />délègue

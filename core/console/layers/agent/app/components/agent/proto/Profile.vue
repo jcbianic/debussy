@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // PROTOTYPE: who an agent is, as its file (and a board that completes it) declares it: its persona (its face, its name, its personality),
-// its instructions, its permissions (skills, the tools it has, those it never has), its model and effort.
+// its instructions, its permissions (skills, the tools it has, those it never has), its model and effort, its function (the kind of post
+// it may hold) and the posts it holds.
 import type { ProtoAgent } from "../../../utils/prototypeOrg";
 
-defineProps<{ agent: ProtoAgent }>();
+const props = defineProps<{ agent: ProtoAgent }>();
+const posts = computed(() => agentProtoPostsOf(props.agent.id));
 </script>
 
 <template>
@@ -37,8 +39,13 @@ defineProps<{ agent: ProtoAgent }>();
       <dd><span v-for="t in agent.allowedTools ?? []" :key="t" class="proto-chip proto-chip--mono">{{ t }}</span><span v-if="!agent.allowedTools" class="proto-none">tous les outils</span></dd>
       <dt>Jamais</dt>
       <dd><span v-for="t in agent.disallowedTools" :key="t" class="proto-chip proto-chip--mono proto-chip--no">{{ t }}</span><span v-if="!agent.disallowedTools.length" class="proto-none">rien d'interdit</span></dd>
-      <dt>Fonctions</dt>
-      <dd><span v-for="f in agent.functions" :key="f" class="proto-chip">{{ f }}</span><span v-for="b in agent.boards" :key="b" class="proto-chip proto-chip--mono">board:{{ b }}</span></dd>
+      <dt>Fonction</dt>
+      <dd><span v-if="agent.kind" class="proto-chip proto-chip--kind">{{ agent.kind }}</span><span v-else class="proto-none">aucune : ne tient pas de poste, reçoit des délégations</span></dd>
+      <dt>{{ posts.length ? "Postes" : "Délégations" }}</dt>
+      <dd>
+        <span v-for="{ post } in posts" :key="post.id" class="proto-chip">{{ post.label }} · {{ post.scope }} · {{ agentProtoShare(post, agent.id) }}</span>
+        <template v-if="!posts.length"><span v-for="f in agent.functions" :key="f" class="proto-chip">{{ f.replace("Délégation : ", "") }}</span></template>
+      </dd>
     </dl>
   </section>
 </template>

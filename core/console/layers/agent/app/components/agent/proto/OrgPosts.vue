@@ -13,6 +13,10 @@ const board = (id: string | null) => PROTO_BOARDS.find((b) => b.id === id)?.labe
 
 <template>
   <div class="org-a org-p">
+    <p class="org-p__legend">
+      <UIcon name="i-lucide-gauge" class="icon-s" />Seuil : {{ PROTO_THRESHOLD.instance }} % de la fenêtre de contexte<template v-for="(t, m) in PROTO_THRESHOLD.models" :key="m">, {{ m }} {{ t }} %</template>,
+      un poste peut écrire le sien. Un master s'y relaie ; un orchestrateur y démarre une nouvelle session.
+    </p>
     <div class="org-a__director"><UIcon name="i-lucide-user-round" class="icon-s" />Le Directeur</div>
     <div class="org-a__stem" />
     <AgentProtoPost :post="top" :agents="props.agents" class="org-p__top" />
