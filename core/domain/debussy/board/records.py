@@ -8,7 +8,7 @@ from typing import Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
 
-type LineKind = Literal["created", "defined", "told", "note"]  # what the core writes in a board's journal
+type LineKind = Literal["created", "defined", "told", "note", "handover"]  # what the core writes in a board's journal
 
 LINE_KINDS: tuple[LineKind, ...] = get_args(LineKind.__value__)
 

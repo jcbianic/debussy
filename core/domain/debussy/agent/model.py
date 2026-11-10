@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -72,6 +72,8 @@ class AssignmentEntry:
     brief: str = ""  # what its first session is told before the first message: what it works on (its role says what it is)
     args: str = ""  # its role in Claude Code's words (`Agent.args`), a JSON list, given to each session it starts
     agent: str = ""  # the agent it was born of, whole (`Agent.kept`), a JSON object; '' when born before it was kept
+    threshold: int = 0  # its post's threshold, in percent of its sessions' window, as its birth gave it; 0: none (ADR 0042, D6)
+    relief: bool = False  # its post relieves it at its threshold (ADR 0042, D5): what waits on its full session is held for that
     id: int | None = None  # the ledger's, None before it is added
 
 
@@ -189,3 +191,70 @@ def versions(assignments: Sequence[Listed]) -> list[Version]:
         born.setdefault(fingerprint(a.entry.agent, a.entry.args), []).append(a)
     found = [Version(n, f, tuple(reversed(mine))) for n, (f, mine) in enumerate(born.items(), 1)]
     return found[::-1]
+
+
+@dataclass(frozen=True)
+class Place:
+    """An agent in the line of the agents (ADR 0042, D7): the chief it reports to, those who report to it, and why the chief its file
+    writes is not followed (`broken`: `unknown`, no such agent; `cycle`, its chain comes back to it). A broken link is read and flagged,
+    never refused: it is a matter between files, and one file's change must not make another unreadable; the agent then heads a line."""
+
+    reports_to: str = ""  # its chief, followed; empty when it heads a line
+    reports: tuple[str, ...] = ()  # who reports to it, by id
+    written: str = ""  # the chief its file writes
+    broken: str = ""
+
+
+def line(chiefs: Mapping[str, str]) -> dict[str, Place]:
+    """The line of the agents `chiefs` names (each agent's id, the chief it writes or empty), each agent's place in it."""
+
+    def looped(id: str) -> bool:
+        seen, at = {id}, chiefs[id]
+        while at in chiefs and at not in seen:
+            seen.add(at)
+            at = chiefs[at]
+        return at == id
+
+    broken = {id: "unknown" if c not in chiefs else "cycle" if looped(id) else "" for id, c in chiefs.items() if c}
+    followed = {id: c for id, c in chiefs.items() if c and not broken[id]}
+    return {
+        id: Place(
+            reports_to=followed.get(id, ""),
+            reports=tuple(sorted(x for x, c in followed.items() if c == id)),
+            written=chiefs[id],
+            broken=broken.get(id, ""),
+        )
+        for id in chiefs
+    }
+
+
+def _forest(ids: Sequence[str], chief: Mapping[str, str]) -> list[tuple[str, int]]:
+    """`ids` as a forest, each under its `chief` when it is one of them: depth first, heads and siblings by id, each with its depth."""
+    under: dict[str, list[str]] = {}
+    for id in sorted(ids):
+        under.setdefault(chief.get(id, "") if chief.get(id, "") in ids else "", []).append(id)
+    found: list[tuple[str, int]] = []
+
+    def walk(id: str, depth: int) -> None:
+        found.append((id, depth))
+        for x in under.get(id, []):
+            walk(x, depth + 1)
+
+    for head in under.get("", []):
+        walk(head, 0)
+    return found
+
+
+def tree(places: Mapping[str, Place]) -> list[tuple[str, int]]:
+    """The line of the agents as a tree (`line`'s places): each agent under its chief, heads and siblings by id, with its depth."""
+    return _forest(list(places), {id: p.reports_to for id, p in places.items()})
+
+
+def departments(places: Mapping[str, Place], department: Mapping[str, str]) -> list[tuple[str, list[tuple[str, int]]]]:
+    """The agents by department (the label each bears, `department`), by name, those without one last; each department a tree of its
+    own line: an agent whose chief is in another department heads it."""
+    groups: dict[str, list[str]] = {}
+    for id in places:
+        groups.setdefault(department.get(id, ""), []).append(id)
+    chiefs = {id: p.reports_to for id, p in places.items()}
+    return [(name, _forest(groups[name], chiefs)) for name in sorted(groups, key=lambda n: (n == "", n))]

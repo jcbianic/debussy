@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from debussy.board import fold, grammar, prompts
+from debussy.board import fold, grammar, prompts, rules
 from debussy.board import model as m
 from debussy.board.model import Facts
 from debussy.kernel.errors import DomainError, Kind
@@ -304,6 +304,28 @@ def test_a_post_is_an_agent_a_list_of_agents_of_equal_weights_or_agents_and_thei
         assert refused(text.format(orchestrator=post)).startswith(why), post
 
 
+def test_a_post_may_say_its_threshold_in_its_long_form_its_agents_written_in_any_of_the_three():
+    text = minimal(TYPE + "orchestrator = {orchestrator}\n")
+    for agents, want in (
+        ('"satie"', (("satie", 1),)),
+        ('["satie", "ravel"]', (("satie", 1), ("ravel", 1))),
+        ("{ satie = 2 }", (("satie", 2),)),
+    ):
+        long = grammar.parse(text.format(orchestrator=f"{{ agents = {agents}, threshold = 60 }}")).cards.types[0].orchestrator
+        assert long == m.Post("orchestrator", want, threshold=60)
+    bare = grammar.parse(text.format(orchestrator='{ agents = "satie" }')).cards.types[0].orchestrator
+    assert bare is not None and bare.threshold == 0  # none: the model's or the instance's
+    for post, why in (
+        ('{ agents = "satie", threshold = 0 }', "types[0].orchestrator.threshold : une part de la fenêtre de contexte"),
+        ('{ agents = "satie", threshold = 101 }', "types[0].orchestrator.threshold : une part"),
+        ('{ agents = "satie", threshold = "60" }', "types[0].orchestrator.threshold : une part"),
+        ('{ agents = "satie", seuil = 60 }', "types[0].orchestrator.seuil : clé inconnue"),
+        ("{ threshold = 60 }", "types[0].orchestrator : la forme longue d'un poste nomme ses agents"),
+        ("{ satie = 1, threshold = 60 }", "types[0].orchestrator : la forme longue d'un poste nomme ses agents"),
+    ):
+        assert refused(text.format(orchestrator=post)).startswith(why), post
+
+
 def test_a_post_takes_only_agents_of_its_function_and_says_why_otherwise():
     text = minimal(TYPE + 'orchestrator = ["satie", "ravel"]\n')
     agents = {"satie": "orchestrator", "ravel": "board-master", "faure": ""}
@@ -335,6 +357,12 @@ def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_
     drawn = [post.draw(m.weighted) for _ in range(300)]
     assert set(drawn) == {"ravel", "messiaen"} and 150 < drawn.count("ravel") < 250  # two in three, at random
     assert post.shares() == {"ravel": 67, "messiaen": 33}
+
+
+def test_a_board_writes_neither_the_department_nor_the_chief_of_an_agent():
+    with pytest.raises(DomainError) as e:
+        rules.agents_read(grammar.parse(minimal('[agents.chef]\nreports_to = "ravel"\n')))
+    assert e.value.why.startswith("agents.chef.reports_to : le département et la ligne d'un agent s'écrivent dans son fichier")
 
 
 def test_the_former_roles_table_is_refused_saying_where_an_agent_is_written():

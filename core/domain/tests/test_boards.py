@@ -1312,3 +1312,59 @@ def test_a_board_without_types_has_edges_and_no_paths(world):
 def test_the_lines_of_states_are_not_claimed_when_the_text_has_a_header_that_is_not_one(world):
     text = '[board]\nname = "I"\ndescription = """\n[[states]]\n"""\n[[states]]\nid = "a"\n'
     assert [s.line for s in world.boards.check(text).workflow.states] == [0]
+
+
+# ---- the master's relief (ADR 0042, D5): at its threshold, its post passes the hand
+
+
+def _full(world, key, result):
+    """The last run of the session `key` ends, its context at 80 % of 200 000 tokens, saying `result`."""
+    run = world.sessions.get(key).runs[-1].id
+    world.agent.usage(run, used=160_000, window=200_000)
+    world.agent.finish(run, result=result)
+    world.sessions.sweep()
+
+
+def test_a_master_past_its_threshold_is_relieved_its_handover_in_the_board_s_journal_its_agent_drawn_again(world):
+    agents = '[agents.ravel]\nfunction = "board-master"\n[agents.messiaen]\nfunction = "board-master"\n'
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 1, messiaen = 1 }\n') + agents)
+    world.chance = lambda ids, weights: "ravel"
+    first = world.boards.tell("b", "Bonjour.")
+    _full(world, first.session, "Deux cartes attendent le Directeur.")
+    world.chance = lambda ids, weights: "messiaen"
+    second = world.boards.tell("b", "Et ensuite ?")
+
+    talks = world.boards.get("b").conversations
+    assert [(a.name, a.role, a.archived) for a in talks] == [("master-b", "messiaen", False), ("master-b", "ravel", True)]
+    assert world.boards.get("b").master.id == second.session != first.session
+    handover = [x for x in world.boards.get("b").journal if x.kind == "handover"]
+    assert [(x.actor, x.text) for x in handover] == [(first.session, "master-b : Deux cartes attendent le Directeur.")]
+    prompt = world.agent.launches[-1][0].prompt
+    assert "Deux cartes attendent le Directeur." in prompt and prompt.endswith("Et ensuite ?")
+    assert "relevée" in world.sessions.get(first.session).session.archived_reason
+
+
+def test_below_its_threshold_the_master_is_told_as_before(world):
+    world.define("b", TWO)
+    first = world.boards.tell("b", "Bonjour.")
+    run = world.sessions.get(first.session).runs[-1].id
+    world.agent.usage(run, used=100_000, window=200_000)
+    world.agent.finish(run)
+    world.sessions.sweep()
+    assert world.boards.tell("b", "Et ensuite ?").session == first.session
+    assert not [x for x in world.boards.get("b").journal if x.kind == "handover"]
+
+
+def test_what_waited_on_a_full_master_is_handed_to_its_relief_by_the_pass(world):
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { agents = "board-master", threshold = 50 }\n'))
+    first = world.boards.tell("b", "Bonjour.")
+    world.boards.tell("b", "Et la carte 3 ?")  # queued while it runs
+    run = world.sessions.get(first.session).runs[-1].id
+    world.agent.usage(run, used=110_000, window=200_000)  # 55 %: under the instance's 70, past its post's 50
+    world.agent.finish(run, result="Fait.")
+    world.debussy.sweep()
+
+    d = world.boards.get("b")
+    assert d.master.id != first.session and [a.archived for a in d.conversations] == [False, True]
+    assert world.agent.launches[-1][0].prompt.endswith("Et la carte 3 ?")
+    assert [x.text for x in d.journal if x.kind == "handover"] == ["master-b : Fait."]

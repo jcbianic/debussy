@@ -19,7 +19,9 @@ whose grammar is this module's:
     icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
     master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the core's); a post is an agent
-                                        # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99)
+                                        # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
+                                        # its long form says its threshold too: { agents = <any of the three>, threshold = 60 }, in
+                                        # percent of its sessions' context window, over its model's and the instance's ([relief])
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -560,7 +562,18 @@ class _Reader:
         return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
 
     def post(self, value: Any, at: str, function: str) -> Post:
-        """A post of this function (ADR 0042, D3): an agent, a list of agents (equal weights), or a table of agents and their weights."""
+        """A post of this function (ADR 0042, D3): an agent, a list of agents (equal weights), or a table of agents and their weights;
+        or, to say its threshold (D6), its long form, a table of its `agents` (any of the three) and its `threshold`."""
+        if isinstance(value, dict) and ("agents" in value or "threshold" in value):
+            if not isinstance(value.get("agents"), (str, list, dict)):
+                raise self.bad(at, "la forme longue d'un poste nomme ses agents : { agents = <un poste>, threshold = <en %> }")
+            self.keys(value, at, {"agents", "threshold"})
+            threshold = value.get("threshold", 0)
+            if "threshold" in value and (not isinstance(threshold, int) or isinstance(threshold, bool) or not 1 <= threshold <= 100):
+                raise self.bad(
+                    f"{at}.threshold", f"une part de la fenêtre de contexte, en pour cent, un entier de 1 à 100, pas {threshold!r}"
+                )
+            return replace(self.post(value["agents"], f"{at}.agents", function), threshold=threshold)
         if isinstance(value, str):
             return Post(function, ((self.agent_named(value, at), 1),))
         if isinstance(value, list) and value:

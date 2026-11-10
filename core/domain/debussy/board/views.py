@@ -393,6 +393,7 @@ class Orchestration(View):
     over: Agent | None = None
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
+    threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
 
 
 class BoardView(View):
@@ -637,10 +638,12 @@ class Checked(View):
 
 
 class Synced(View):
-    """What the pass did with the boards' files: the boards it registered (a new valid file) and those whose definition it adopted."""
+    """What the pass did with the boards' files: the boards it registered (a new valid file) and those whose definition it adopted;
+    and the reliefs of their posts it relieved, by name (ADR 0042, D5)."""
 
     registered: list[str] = []
     adopted: list[str] = []
+    relieved: list[str] = []
 
 
 class BoardLimits(View):
