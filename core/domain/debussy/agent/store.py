@@ -8,6 +8,7 @@ cost, whether all are archived) is read from Session's table in a join, never ke
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Sequence
 from contextlib import AbstractContextManager
@@ -81,6 +82,7 @@ _LISTED = f"""
       COALESCE(o.name, '') AS owner_name
     FROM assignments a
     LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND CAST(o.id AS TEXT) = a.owner_ref"""
+_PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 
 
@@ -209,8 +211,8 @@ class AssignmentStore:
             terms.append("x.owner_kind = ? AND x.owner_ref = ?")
             args += [owner.kind, owner.ref]
         if owners:
-            terms.append("(" + " OR ".join("(x.owner_kind = ? AND x.owner_ref = ?)" for _ in owners) + ")")
-            args += [v for o in owners for v in (o.kind, o.ref)]
+            terms.append(f"(x.owner_kind, x.owner_ref) IN {_PAIRS}")  # one parameter: a chain of ORs stops at 1000
+            args.append(json.dumps([[o.kind, o.ref] for o in owners]))
         if role:
             terms.append("x.role = ?")
             args.append(role)
