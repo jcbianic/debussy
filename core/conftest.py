@@ -259,6 +259,7 @@ class World:
             agents=self.folder.parent / "agents",
             functions=functions,
             posts=lambda: self.boards.posts(),
+            works=lambda id: self.cards.works(id),
             clock=clock,
         )
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another

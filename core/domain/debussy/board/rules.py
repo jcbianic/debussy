@@ -200,6 +200,10 @@ class CycleRules:
         """How a card at `state` has finished: "success", "failure", or "" (in progress) (`definition.Cycle.outcome`)."""
         return self._cycle.outcome(state)
 
+    def post(self, type: str = "") -> str:
+        """What a person reads of the post of the orchestrator of a type of the board ("" its first) (`definition.Cycle.post`)."""
+        return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))
+
     def on_path(self, facts: d.Facts) -> bool:
         """Whether the card stands on its type's path: its type declared, its state on the path (a stray or a card off its type, not)."""
         t = self._cycle.type_of(facts)

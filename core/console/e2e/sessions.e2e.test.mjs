@@ -1770,6 +1770,7 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   // its posts first: each board's Board Master, its agent and its share
   await page.locator("[data-test=org-post]", { hasText: "Board Master" }).first().waitFor();
   assert.match(await page.locator("[data-test=org-post]", { hasText: "Board Master" }).first().innerText(), /board-master[\s\S]*100 %/);
+  assert.match(await page.locator("[data-test=org-post]").first().innerText(), /^Instance Master[\s\S]*instance-master/);   // the instance's first
   await page.keyboard.press("d");   // its departments: the core's agents bear none, one column
   await page.waitForURL(/view=departments/);
   assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
@@ -1797,6 +1798,9 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
   assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
+  await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no orchestrator post
+  await page.waitForURL(/view=comparison/);
+  await page.getByText("Rien à comparer").waitFor();
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Orchestrator: an agent's page (ADR 0042, D10). In its rail, who it presents itself as (its face, served by the gateway, its name, its
-// personality), its permissions, its function and the posts it holds; three views, chosen in its header and kept in the URL, a
-// command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its versions, its instructions. Read once:
+// personality), its permissions, its function and the posts it holds; four views, chosen in its header and kept in the URL, a
+// command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
+// versions, the comparison with those who share its posts (D9), its instructions. Read once:
 // the gateway reads its file for it. It alone reads; the agent/ components only show.
 import { AGENT_COMMANDS, type AgentTab } from "../../utils/assignments";
 
@@ -14,7 +15,7 @@ const showTab = (t: AgentTab) => router.replace({ query: agentTabQuery(t) });
 const { ready, data, error } = useAgent(id);
 await ready;
 useCommands(() => agentActs(showTab));
-const tabs = computed(() => agentTabs(data.value?.assignments.length ?? 0, data.value?.versions.length ?? 0));
+const tabs = computed(() => agentTabs(data.value?.assignments.length ?? 0, data.value?.versions.length ?? 0, data.value?.comparisons.length ?? 0));
 const face = computed(() => (data.value?.agent.face ? agentFaceUrl(id.value) : null));
 useHead({ title: computed(() => data.value?.agent.name || id.value) });
 </script>
@@ -37,6 +38,10 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template v-else-if="tab === 'versions'">
       <AgentVersions v-if="data.versions.length" :versions="data.versions" />
       <BaseEmpty v-else>Pas encore de version : une version naît avec une affectation.</BaseEmpty>
+    </template>
+    <template v-else-if="tab === 'comparison'">
+      <AgentComparison v-if="data.comparisons.length" :comparisons="data.comparisons" :agent="data.agent.id" />
+      <BaseEmpty v-else>Rien à comparer : il ne tient aucun poste d'orchestrateur.</BaseEmpty>
     </template>
     <template v-else>
       <BaseMarkdown v-if="data.agent.instructions" :text="data.agent.instructions" class="agent-instructions" data-test="agent-instructions" />
