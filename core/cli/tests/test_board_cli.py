@@ -141,6 +141,18 @@ def test_tell_starts_then_resumes_the_master(world, tmp_path, cli):
     assert cli("board", "tell", "--id", "b", "   ").exit_code == 2  # a blank one too
 
 
+def test_sync_says_the_master_it_relieved_and_show_prints_its_handover(world, cli):
+    world.define("b", FLOW)
+    first = world.boards.tell("b", "Bonjour.")
+    world.boards.tell("b", "Et ensuite ?")  # queued while it runs
+    world.agent.usage(first.run, used=160_000, window=200_000)
+    world.agent.finish(first.run, result="Deux cartes attendent.")
+    world.sessions.sweep(renew=world.debussy.renewal)
+    assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved master-b"
+    out = cli("board", "show", "--id", "b").output
+    assert "handover master-b : Deux cartes attendent." in out
+
+
 def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world, tmp_path, cli):
     world.define("b", FLOW)
     cli("board", "tell", "--id", "b", "où en est-on ?")
@@ -222,7 +234,7 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
     assert "done             done  if une décision verte « Validation »" in shown
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo (the Director only): ok (green), fix (note)" in shown
-    assert "  orchestrator: each card is given one, role card-orchestrator" in shown
+    assert "  orchestrator: each card is given one, its agent drawn among card-orchestrator (100 %)" in shown
 
 
 def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, cli):

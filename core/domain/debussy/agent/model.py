@@ -4,14 +4,19 @@ An **agent** is a role held for an owner, played by sessions (ADR 0028). Its **o
 changed: the Director, another agent (it is then a **sub-agent**), or something of a brick above, which Agent keeps as an opaque
 `<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `assignment:<id>`; the one it holds in its role
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
-when all its sessions are."""
+when all its sessions are.
+
+A **version of an agent** is what it was when an assignment was born: its instructions and its permissions (`fingerprint`, ADR 0042
+D2); its versions are its assignments grouped by it (`versions`)."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found, refused
@@ -19,6 +24,7 @@ from debussy.kernel.errors import invalid, not_found, refused
 KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # a session's: the agent's current session bears its name
 NOT_OWNERS = ("engine", "session", "external")  # a caller; one of an agent's own sessions; a session outside Debussy's model
+FINGERPRINT = 12  # the hexadecimal digits a version's fingerprint keeps
 
 
 @dataclass(frozen=True)
@@ -43,6 +49,13 @@ def checked_role(role: str) -> str:
     return role
 
 
+def checked_agent(id: str) -> str:
+    """The id of a declared agent, as a read names it: the word its file is named after."""
+    if KIND.fullmatch(id) is None:
+        raise invalid("AGENT", f"agent invalide {id!r} : un mot en minuscules (lead)")
+    return id
+
+
 @dataclass(frozen=True)
 class AssignmentEntry:
     """An agent as the ledger holds it: what it was born with. Its sessions say the rest (`Listed`)."""
@@ -58,6 +71,9 @@ class AssignmentEntry:
     cwd: str = ""
     brief: str = ""  # what its first session is told before the first message: what it works on (its role says what it is)
     args: str = ""  # its role in Claude Code's words (`Agent.args`), a JSON list, given to each session it starts
+    agent: str = ""  # the agent it was born of, whole (`Agent.kept`), a JSON object; '' when born before it was kept
+    threshold: int = 0  # its post's threshold, in percent of its sessions' window, as its birth gave it; 0: none (ADR 0042, D6)
+    relief: bool = False  # its post relieves it at its threshold (ADR 0042, D5): what waits on its full session is held for that
     id: int | None = None  # the ledger's, None before it is added
 
 
@@ -76,10 +92,11 @@ class Listed:
         return self.sessions > 0 and self.live == 0
 
 
-def target(name: str, found: Listed | None, role: str, owner: Owner | None) -> Listed | None:
+def target(name: str, found: Listed | None, owner: Owner | None) -> Listed | None:
     """The agent a `tell` speaks to: `found` (by name or key), or None for an agent to be born. Without a birth (`owner` None) the agent
-    must exist, archived or not (a message wakes it). With one, the agent of that name not archived is told if it holds that role for
-    that owner, and refused if it holds another; an archived one frees its name, as a session does."""
+    must exist, archived or not (a message wakes it). With one, the agent of that name not archived is told if it is that owner's, in
+    the role it was born with whatever role the birth names now (a post draws one at each birth: ADR 0032 D3, 0042 D3), and refused if
+    it is another owner's; an archived one frees its name, as a session does."""
     if owner is None:
         if not name:
             raise invalid("NAME", "donnez le nom d'un agent, ou de quoi le faire naître")
@@ -87,8 +104,8 @@ def target(name: str, found: Listed | None, role: str, owner: Owner | None) -> L
             raise not_found("UNKNOWN", f"pas d'agent {name!r}")
         return found
     if found is not None and not found.archived and found.entry.name == name:
-        if (found.entry.role, found.entry.owner) != (role, owner):
-            raise refused("EXISTS", f"l'agent {name!r} existe déjà, pour un autre rôle ou un autre owner")
+        if found.entry.owner != owner:
+            raise refused("EXISTS", f"l'agent {name!r} existe déjà, pour un autre owner")
         return found
     if name and NAME.fullmatch(name) is None:
         raise invalid("NAME", f"nom invalide {name!r} : minuscules, chiffres, . _ - (64 au plus)")
@@ -109,3 +126,135 @@ def held[S: Played](sessions: Sequence[S], role: str) -> S | None:
     archived, else the newest archived), for a page that has already read them."""
     mine = [s for s in sessions if s.role == role]
     return next((s for s in mine if not s.archived), mine[0] if mine else None)
+
+
+VERSIONED = (
+    "instructions",
+    "skills",
+    "allowed_tools",
+    "disallowed_tools",
+)  # what makes a version of an agent: its instructions, its permissions
+
+
+def fingerprint(agent: str, args: str = "") -> str:
+    """The version of the agent an assignment was born of (ADR 0042, D2): a fingerprint of its instructions and its permissions (its
+    skills, the tools it has, those it never has), read from the agent it kept (`AssignmentEntry.agent`, `Agent.kept`). Its persona, its
+    face, its model, its effort and the way its file is written make none: the instructions are read without their margins, a list in
+    any order, unwritten (all the tools) apart from empty. An assignment born before it kept its agent is read from its words for Claude
+    Code (`args`): its permissions exactly, from its definition (`--agents`), its instructions as they were added to its system prompt
+    (`--append-system-prompt`), its persona's name and personality first when it had any; one adopted before any declaration (`''`) is
+    of the version of one born of an agent declared nowhere."""
+    words: dict[str, Any] = json.loads(agent) if agent else _from_claude_code(json.loads(args) if args else [])
+    kept = {k: (words.get(k) or "").strip() if k == "instructions" else _set(words.get(k)) for k in VERSIONED}
+    return hashlib.sha256(json.dumps(kept, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()[:FINGERPRINT]
+
+
+def _set(names: list[str] | None) -> list[str] | None:
+    return None if names is None else sorted(set(names))
+
+
+def _from_claude_code(args: list[str]) -> dict[str, Any]:
+    """What an agent's words for Claude Code (`Agent.args`) say of what makes its version."""
+    after = {a: args[n + 1] for n, a in enumerate(args[:-1]) if a in ("--agents", "--append-system-prompt")}
+    defined: dict[str, Any] = next(iter(json.loads(after["--agents"]).values()), {}) if "--agents" in after else {}
+    return {
+        "instructions": after.get("--append-system-prompt", ""),
+        "skills": defined.get("skills"),
+        "allowed_tools": defined.get("tools"),
+        "disallowed_tools": defined.get("disallowedTools"),
+    }
+
+
+@dataclass(frozen=True)
+class Version:
+    """A version of an agent and the assignments born of it, newest first."""
+
+    number: int  # 1: the first it was born of
+    fingerprint: str
+    assignments: tuple[Listed, ...]
+
+    @property
+    def since(self) -> str:
+        """When the first assignment of it was born."""
+        return self.assignments[-1].entry.born_at
+
+    @property
+    def cost_usd(self) -> float:
+        return sum(a.cost_usd for a in self.assignments)
+
+
+def versions(assignments: Sequence[Listed]) -> list[Version]:
+    """An agent's versions, from its assignments read newest first: grouped by the fingerprint of the agent each was born of, numbered in the
+    order the first of each was born (an agent changed back to what it was is that version again), the newest first."""
+    born: dict[str, list[Listed]] = {}
+    for a in reversed(assignments):
+        born.setdefault(fingerprint(a.entry.agent, a.entry.args), []).append(a)
+    found = [Version(n, f, tuple(reversed(mine))) for n, (f, mine) in enumerate(born.items(), 1)]
+    return found[::-1]
+
+
+@dataclass(frozen=True)
+class Place:
+    """An agent in the line of the agents (ADR 0042, D7): the chief it reports to, those who report to it, and why the chief its file
+    writes is not followed (`broken`: `unknown`, no such agent; `cycle`, its chain comes back to it). A broken link is read and flagged,
+    never refused: it is a matter between files, and one file's change must not make another unreadable; the agent then heads a line."""
+
+    reports_to: str = ""  # its chief, followed; empty when it heads a line
+    reports: tuple[str, ...] = ()  # who reports to it, by id
+    written: str = ""  # the chief its file writes
+    broken: str = ""
+
+
+def line(chiefs: Mapping[str, str]) -> dict[str, Place]:
+    """The line of the agents `chiefs` names (each agent's id, the chief it writes or empty), each agent's place in it."""
+
+    def looped(id: str) -> bool:
+        seen, at = {id}, chiefs[id]
+        while at in chiefs and at not in seen:
+            seen.add(at)
+            at = chiefs[at]
+        return at == id
+
+    broken = {id: "unknown" if c not in chiefs else "cycle" if looped(id) else "" for id, c in chiefs.items() if c}
+    followed = {id: c for id, c in chiefs.items() if c and not broken[id]}
+    return {
+        id: Place(
+            reports_to=followed.get(id, ""),
+            reports=tuple(sorted(x for x, c in followed.items() if c == id)),
+            written=chiefs[id],
+            broken=broken.get(id, ""),
+        )
+        for id in chiefs
+    }
+
+
+def _forest(ids: Sequence[str], chief: Mapping[str, str]) -> list[tuple[str, int]]:
+    """`ids` as a forest, each under its `chief` when it is one of them: depth first, heads and siblings by id, each with its depth."""
+    under: dict[str, list[str]] = {}
+    for id in sorted(ids):
+        under.setdefault(chief.get(id, "") if chief.get(id, "") in ids else "", []).append(id)
+    found: list[tuple[str, int]] = []
+
+    def walk(id: str, depth: int) -> None:
+        found.append((id, depth))
+        for x in under.get(id, []):
+            walk(x, depth + 1)
+
+    for head in under.get("", []):
+        walk(head, 0)
+    return found
+
+
+def tree(places: Mapping[str, Place]) -> list[tuple[str, int]]:
+    """The line of the agents as a tree (`line`'s places): each agent under its chief, heads and siblings by id, with its depth."""
+    return _forest(list(places), {id: p.reports_to for id, p in places.items()})
+
+
+def departments(places: Mapping[str, Place], department: Mapping[str, str]) -> list[tuple[str, list[tuple[str, int]]]]:
+    """The agents by department (the label each bears, `department`), by name, those without one last; each department a tree of its
+    own line: an agent whose chief is in another department heads it."""
+    groups: dict[str, list[str]] = {}
+    for id in places:
+        groups.setdefault(department.get(id, ""), []).append(id)
+    chiefs = {id: p.reports_to for id, p in places.items()}
+    return [(name, _forest(groups[name], chiefs)) for name in sorted(groups, key=lambda n: (n == "", n))]

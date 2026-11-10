@@ -2,6 +2,7 @@ import contextlib
 import dataclasses
 import itertools
 import json
+import random
 import sqlite3
 import subprocess
 import sys
@@ -16,7 +17,7 @@ import pytest
 
 from debussy import account, instance
 from debussy.agent import Assignments
-from debussy.board import BoardFiles, Boards, Issue, IssueGroup, Pull
+from debussy.board import FUNCTIONS, BoardFiles, Boards, Issue, IssueGroup, Pull
 from debussy.build import Debussy
 from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
@@ -251,7 +252,16 @@ class World:
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
-        self.assignments = Assignments(ledger, self.sessions, agents=self.folder.parent / "agents", clock=clock)
+        functions = (*FUNCTIONS, *instance.FUNCTIONS)
+        self.assignments = Assignments(
+            ledger,
+            self.sessions,
+            agents=self.folder.parent / "agents",
+            functions=functions,
+            posts=lambda id: self.boards.posts(id),
+            clock=clock,
+        )
+        self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroup]] = []
@@ -273,6 +283,7 @@ class World:
             cards=commands_on_board,
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
+            chance=lambda ids, weights: self.chance(ids, weights),
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
@@ -287,7 +298,7 @@ class World:
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
         )
-        self.lanes = Lanes(ledger, self.sessions, self.boards, clock=clock)
+        self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes

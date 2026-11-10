@@ -267,6 +267,7 @@ export function boardLineText(x: BoardLine): string {
   if (x.kind === "created") return `a enregistré le board « ${x.text} »`;
   if (x.kind === "defined") return x.text ? `a adopté une définition : états ${x.text}` : "a adopté une définition";
   if (x.kind === "told") return `a dit au master : ${x.text}`;
+  if (x.kind === "handover") return `a passé la main à sa relève : ${x.text}`;   // a relief of a post that leaves (ADR 0042, D5)
   return `a noté : ${x.text}`;
 }
 
