@@ -2,7 +2,7 @@
 // page opens, after a save, when the active definition changes and when the Director asks: never on every tick), the draft of its
 // definition, the form of an issue group, and its acts (save the definition, speak to its master, designate the path of its clone, make
 // it, set or remove an issue group), and the draft's workflow: the graph the Board brick reads in it (asked again a moment after the draft
-// stops changing; a draft that does not read keeps the last graph and says why), with what is selected in it. The board's
+// stops changing; a draft that does not read keeps the last graph and says why), with what is selected in it and which of its zones are drawn as one box. The board's
 // configuration page speaks to the gateway only through here.
 export function useBoardConfig(id: Ref<string>) {
   const api = useBoardsApi();
@@ -28,6 +28,8 @@ export function useBoardConfig(id: Ref<string>) {
   const flow = ref<BoardFlow | null>(null);
   const selected = ref("");
   const flowType = ref("");
+  const zonesFolded = ref<string[]>([]);   // the workflow's zones drawn as one box (column ids): none by default
+  const foldZone = (stage: string) => { zonesFolded.value = zonesFolded.value.includes(stage) ? zonesFolded.value.filter((x) => x !== stage) : [...zonesFolded.value, stage]; };
   const cursor = ref<{ line: number; at: number } | null>(null);
   let turn = 0;
   const readFlow = (text: string) => {
@@ -67,5 +69,5 @@ export function useBoardConfig(id: Ref<string>) {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, filed]).then(() => undefined);
-  return { flow, flowProblem: checking.failure, selected, flowType, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, path, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
+  return { flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, path, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
 }

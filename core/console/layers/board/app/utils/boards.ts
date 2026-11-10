@@ -307,6 +307,7 @@ export type BoardChecked = Schemas["Checked"];
 export type BoardFlow = Schemas["Workflow"];
 export type WorkflowState = Schemas["WorkflowState"];
 export type WorkflowEdge = Schemas["WorkflowEdge"];
+export type WorkflowStage = Schemas["WorkflowStage"];
 
 /** The line `line` (from 1) of a text, as the span of its characters, for an editor to select; null when the text has no such line. */
 export function boardLineSpan(text: string, line: number): [number, number] | null {

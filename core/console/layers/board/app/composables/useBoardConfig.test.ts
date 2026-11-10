@@ -128,3 +128,16 @@ test("the editor is sent to a line, or nowhere when the state has none", async (
   assert.equal(result.cursor.value!.line, 7);
   await unmount();
 });
+
+test("the workflow's zones are all unfolded; one folds, and unfolds, by its column", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  assert.deepEqual(result.zonesFolded.value, []);
+  result.foldZone("build");
+  result.foldZone("ship");
+  assert.deepEqual(result.zonesFolded.value, ["build", "ship"]);
+  result.foldZone("build");
+  assert.deepEqual(result.zonesFolded.value, ["ship"]);
+  await unmount();
+});
