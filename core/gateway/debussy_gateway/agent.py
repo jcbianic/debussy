@@ -3,6 +3,8 @@
 GET  /assignments?owner=&role=&archived=&all=&limit=&offset=    the assignments not archived (by default), newest first, a page of them and
                                                             how many match
 GET  /assignments/{key}                                          an assignment (its name or `assignment:<id>`): its current session, all its sessions
+GET  /roles                                                 every role declared (the core's, the instance's), each with its assignments
+                                                            and what they cost: a read of files, which the console reads once
 
 An assignment is spoken to through the brick of its owner, which makes it born when it has to."""
 
@@ -12,14 +14,14 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Query
 
-from debussy.agent import AssignmentDetail, AssignmentListing
+from debussy.agent import AssignmentDetail, AssignmentListing, RoleListing
 from debussy.build import Debussy
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/assignments", tags=["assignments"])
+    r = APIRouter(tags=["assignments"])
 
-    @r.get("", response_model=AssignmentListing)
+    @r.get("/assignments", response_model=AssignmentListing)
     def list_assignments(
         owner: str = "",
         role: str = "",
@@ -30,8 +32,12 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     ) -> AssignmentListing:
         return bricks().assignments.list(owner=owner, role=role, archived=None if all else archived, limit=limit, offset=offset)
 
-    @r.get("/{key}", response_model=AssignmentDetail)
+    @r.get("/assignments/{key}", response_model=AssignmentDetail)
     def get_assignment(key: str) -> AssignmentDetail:
         return bricks().assignments.get(key)
+
+    @r.get("/roles", response_model=RoleListing)
+    def list_roles() -> RoleListing:
+        return bricks().assignments.roles()
 
     return r

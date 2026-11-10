@@ -50,7 +50,7 @@ verb). A card on a board is born in the board's first state and enters another o
 state it declares, from where the card is, what it takes to enter holding on what the card gathered from its journal, its deposits and
 its decisions); the moves a card is shown are its board's judgement of each state (`rules.cards.moves`), the same rule; its activity
 is weighed by its board's rules (`rules.cards.doing`: its end states, how the board weighs it). A board's capacity is how many of its
-cards work at once: a card whose orchestrator works holds a place until its end state or its archiving; a card born when the board is
+cards work at once: a card whose orchestrator works (a run, a gate, a sub-session, a message to read) holds a place; one whose orchestrator rests holds none; a card born when the board is
 full is written whole but its orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`). Its
 orchestrator works where its board says (`Boards.workdir`). The core moves no card of itself: its orchestrator does (ADR 0021). Every
 line of a journal is written and read through `journal`, which folds it into what the card shows. A card on no board takes any well-formed word. Each write reads what it
@@ -904,7 +904,10 @@ class Cards:
         for c in sorted(cards, key=lambda c: c.id):
             if c.state in ends or not gives.setdefault(c.type, rules.cards.orchestration(c.type) is not None):
                 continue
-            (active if assignments[f"card:{c.id}"].current() is not None else waiting).append(c.id)
+            if (current := assignments[f"card:{c.id}"].current()) is None:
+                waiting.append(c.id)
+            elif current.status in ("held", "starting", "running") or current.tree_active or current.pending:
+                active.append(c.id)  # a run, a gate, a sub-session at work, a message to be read; otherwise it rests, consumes nothing
         return d.Turns(capacity, tuple(active), tuple(waiting))
 
     @staticmethod

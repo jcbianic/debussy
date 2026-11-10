@@ -1,5 +1,5 @@
 """agent: the Agent brick. An agent is a role held for an owner, played by sessions (ADR 0028): the bricks above give it its role
-and its owner (an orchestrator, a master, the instance's master and its delegations). Its sessions are owned by `assignment:<id>`, the one kind of owner it gives Session; its
+and its owner (an orchestrator, a master, the instance's master and its sub-assignments). Its sessions are owned by `assignment:<id>`, the one kind of owner it gives Session; its
 current session, the newest not archived, hears what is said to it and bears its name. It stands on Session and names no brick above it:
 its owner is an opaque `<kind>:<ref>` it keeps and never reads, as Session does (ADR 0016).
 
@@ -11,12 +11,13 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
     assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
     assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
+    assignments.roles()                                   # every role declared (the core's, the instance's), each completed, with its assignments
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
 
     Birth(role="lead", default=Role("lead", instructions="Tu mènes."), over=Role("lead", model="opus"))   # its declared role (ADR 0032)
     parse_role(id, table, where)   a role a table declares (a brick above's file), `Role` and its `Persona`
 
-    wire(ledger, settings, sessions)   the brick on the ledger, starting its sessions through Session, the instance's roles in its `roles/`
+    wire(ledger, settings, sessions, core=)   the brick on the ledger, starting its sessions through Session, the instance's roles in its `roles/`
     SCHEMA_V1, SCHEMA_V2      its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
@@ -24,19 +25,22 @@ Behind it, the brick's own files: model.py (the words and the rules, pure), stor
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from debussy.agent.roles import ROLES, Persona, Role
 from debussy.agent.roles import parse as parse_role
 from debussy.agent.service import Assignments
 from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
-from debussy.agent.views import AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth
+from debussy.agent.views import AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth, RoleListing
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Assignments:
-    """The brick on the ledger, its sessions run by Session, the roles the instance declares read from its `roles/`."""
-    return Assignments(ledger, sessions, roles=settings.instance.folder / ROLES if settings.instance else None)
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, core: Sequence[Role] = ()) -> Assignments:
+    """The brick on the ledger, its sessions run by Session, the roles the instance declares read from its `roles/`; `core`: the roles
+    the bricks above declare in their code, which `roles` lists (the brick names none of them: `build.py` hands them down)."""
+    return Assignments(ledger, sessions, roles=settings.instance.folder / ROLES if settings.instance else None, core=core)
 
 
 __all__ = [
@@ -51,6 +55,7 @@ __all__ = [
     "Birth",
     "Persona",
     "Role",
+    "RoleListing",
     "parse_role",
     "wire",
 ]

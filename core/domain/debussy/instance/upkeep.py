@@ -86,6 +86,10 @@ Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeu
 
 Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
 
+CORE_ROLES = (
+    Role(MASTER, instructions=MASTERING),
+    Role(ROLE, instructions=SUBJECT),
+)  # what the Agent brick lists, handed down by `build.py`
 
 VERIFY_TOPIC = "Vérification après la mise à jour"
 VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau code. Certains déploiements cassent les boards : vérifie que tout est reparti, avant que le Directeur ne s'en aperçoive.
@@ -153,7 +157,7 @@ class Upkeep:
             owner=f"instance:{i.id}",
             title=clipped_title(f"Master de l'instance {i.name}"),
             cwd=str(i.folder),
-            default=Role(MASTER, instructions=MASTERING),
+            default=CORE_ROLES[0],
         )
         owner = self._agents.birth(MASTER, master, caller).key
         told = "\n\n---\n\n".join(part for part in (brief(i, self._runtime), subject) if part)
@@ -163,7 +167,7 @@ class Upkeep:
             title=title(i, text, topic),
             cwd=str(i.folder),
             brief=told,
-            default=Role(ROLE, instructions=SUBJECT),
+            default=CORE_ROLES[1],
         )
         return self._agents.tell(AssignmentTell(text=text, birth=born), caller)
 

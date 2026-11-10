@@ -97,7 +97,7 @@ from debussy.board.model import (
     checked_state,
     fold,
 )
-from debussy.board.rules import Rules
+from debussy.board.rules import Rules, core_roles
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
 from debussy.board.views import (
@@ -223,6 +223,7 @@ __all__ = [
     "Works",
     "checked_id",
     "checked_state",
+    "core_roles",
     "fold",
     "wire",
 ]

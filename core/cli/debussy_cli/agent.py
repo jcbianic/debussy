@@ -4,6 +4,8 @@
         the assignments not archived, newest first (-a: the archived ones too): a role held for an owner, played by sessions
     debussy assignment show --name N [--json]
         an assignment: its role, its owner, who asked for it, its current session and all its sessions, what they cost
+    debussy assignment roles [--json]
+        every role declared, by the core and by the instance's `roles/`: what each is, who declares it, its assignments and their cost
 
 An assignment is its name or its key (`--name assignment:3`). It is spoken to through the brick of its owner, which makes it born when it has
 to."""
@@ -14,7 +16,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.agent import AssignmentDetail, AssignmentListing, AssignmentView
+from debussy.agent import AssignmentDetail, AssignmentListing, AssignmentView, RoleListing
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, guarded, output
@@ -71,3 +73,23 @@ def show(name: Name = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().assignments.get(name), as_json, text)
+
+
+@app.command()
+@guarded
+def roles(as_json: Json = False) -> None:
+    """Every role declared, by the core and by the instance's `roles/`: who declares it, its model and effort, its persona, how many
+    assignments have it and what they cost. A role file that does not read is listed with why."""
+
+    def text(listing: RoleListing) -> str:
+        lines = []
+        for r in listing.roles:
+            lines.append(
+                f"{r.id:<20} {'+'.join(r.declared_by) or '-':<14} model {r.model or '-':<8} effort {r.effort or '-':<7}"
+                f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}" + (f"  as {r.name}" if r.name else "")
+            )
+            if r.error:
+                lines.append(f"  ! {r.error}")
+        return "\n".join(lines) if lines else "no role declared"
+
+    output(wiring.debussy().assignments.roles(), as_json, text)

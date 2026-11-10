@@ -1,10 +1,13 @@
 /* What belongs to the Agent brick alone (layers/agent/app/components/agent/). The rest of its look comes from the base components
    (base.css). The colours come from the skin's tokens, never from a component. */
 
-/* AssignmentTable: an assignment, what it is for, and a link to its current session. */
-.assignment-name { color: var(--sk-ink); font-weight: 600; }
-.assignment-title { display: block; color: var(--sk-ink2); font-size: 12px; }
-.assignment-session { display: inline-flex; align-items: center; gap: 8px; }
-.assignment-link { color: var(--sk-ink); text-decoration: none; }
-.assignment-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.assignment-none { color: var(--sk-ink2); }
+/* AgentTable: an agent, what it is for, and a link to its current session. */
+.agent-name { color: var(--sk-ink); font-weight: 600; }
+.agent-title { display: block; color: var(--sk-ink2); font-size: 12px; }
+.agent-session { display: inline-flex; align-items: center; gap: 8px; }
+.agent-link { color: var(--sk-ink); text-decoration: none; }
+.agent-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.agent-none { color: var(--sk-ink2); }
+
+/* AgentRoster: a role file that does not read says why, under the role. */
+.agent-error { display: block; color: var(--sk-bad); font-size: 12px; }
