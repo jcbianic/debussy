@@ -784,12 +784,23 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.click("[data-test=board-new-card]");
   assert.equal(await page.locator("button:has-text('Poser')").isDisabled(), true);   // the title is the only required field
   await page.fill("[data-test=board-new-card-title]", "Le tableau des cartes");
-  await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.");
+  await page.fill("[data-test=board-new-card-brief]", "Une page qui liste les cartes.\nEt une autre pour en voir une.\n\n## Détails\n\n" + Array.from({ length: 10 }, (_, i) => `- le point **${i + 1}** de la demande`).join("\n"));
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-state-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/boards/self/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les cartes\.\nEt une autre/);
+  const clamp = page.locator("[data-test=card-brief]");   // markdown, held to a fixed height, unfolded by its button
+  assert.equal(await clamp.locator("h4", { hasText: "Détails" }).count(), 1);
+  assert.equal(await clamp.locator("li strong").count(), 10);
+  const folded = (await clamp.locator(".clamp__box").boundingBox()).height;
+  assert.ok(folded < 200);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-1-folded.png") });   // for a demo, not a check
+  await clamp.locator("[data-test=clamp-toggle]", { hasText: "Tout afficher" }).click();
+  assert.ok((await clamp.locator(".clamp__box").boundingBox()).height > folded + 100);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-2-unfolded.png") });
+  await clamp.locator("[data-test=clamp-toggle]", { hasText: "Réduire" }).click();
+  assert.equal((await clamp.locator(".clamp__box").boundingBox()).height, folded);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+Carte\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);

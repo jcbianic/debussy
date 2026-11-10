@@ -294,3 +294,11 @@
 .viewer[data-zoom="200"] img { width: 200%; }
 .viewer[data-zoom="300"] img { width: 300%; }
 .viewer[data-zoom="400"] img { width: 400%; }
+
+/* BaseClamp: a content held to a fixed height (about 6 lines), a fade where it is cut, a button that unfolds it. */
+.clamp { position: relative; }
+.clamp__box { max-height: 9.5em; overflow: hidden; }
+.clamp[data-open] .clamp__box { max-height: none; }
+.clamp[data-cut] .clamp__box { mask-image: linear-gradient(to bottom, var(--sk-ink) calc(100% - 2.5em), transparent); }
+.clamp__toggle { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.clamp__toggle:hover { color: var(--sk-ink); }
