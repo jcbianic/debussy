@@ -144,7 +144,8 @@ def type_lines(t: CardTypeView) -> list[str]:
     for k in t.journal:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
     if t.orchestrator:
-        lines.append(f"  orchestrator: each card is given one, role {t.orchestrator.role}")
+        held = ", ".join(f"{a.agent} ({a.share} %)" for a in t.orchestrator.agents)
+        lines.append(f"  orchestrator: each card is given one, its agent drawn among {held}")
     return lines
 
 

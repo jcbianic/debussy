@@ -4,9 +4,9 @@ below is the one `prompts` gives the session that writes a board.
 
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
-carries: its types of artifact, its **decisions**, the kinds of line of its journal, the role of the **orchestrator** it is given, the
-agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
-(an icon and a colour, to tell it apart at a glance), the role of its **master**, the agent it owns that watches over it as a whole, the
+carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **post** of the **orchestrator** it is given,
+the agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
+(an icon and a colour, to tell it apart at a glance), the post of its **master**, the agent it owns that watches over it as a whole, the
 **agents** it declares or completes for its assignments (ADR 0032), which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
 the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into, and its **routines** (ADR 0041), the cards it opens
 by itself at a regular interval, under conditions. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
@@ -18,7 +18,8 @@ whose grammar is this module's:
     repository = "acme/livraison"       # optional: the repository its cards move forward, owner/name (default: the instance's Product)
     icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
-    master = "chef"                     # optional: the role of its master (default: board-master, the core's)
+    master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the core's); a post is an agent
+                                        # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -33,7 +34,7 @@ whose grammar is this module's:
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
-    master = "promoter"                 # optional: the role of its stage master, an agent the board owns, told each card that enters (ADR 0040)
+    master = "promoter"                 # optional: its Stage Master's post, an agent the board owns, told each card that enters (ADR 0040)
     master_after = "7d"                 # optional, with master: told a card only once it has stayed that long (1m to 7d), not on entry
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
@@ -44,8 +45,8 @@ whose grammar is this module's:
     [[types]]                           # the board's card types (none: the board takes no card); a card has one, the first by default,
     id = "idea"                         # which framing may change while the card's state is on the new type's path
     label = "Idée"                      # optional (default: the id)
-    orchestrator = "card-orchestrator"  # optional: the role of the agent each card of this type is given, born with the card (default:
-                                        # none; card-orchestrator is the core's)
+    orchestrator = "card-orchestrator"  # optional: the Orchestrator's post of this type, the agent each card is given, born with the
+                                        # card (default: none; card-orchestrator is the core's)
     states = ["todo", "review", "done"] # optional: its path, the states its cards go through, in the board's order (default: all)
     from = { done = ["review"] }        # optional: replaces the board's `from` for these states, for its cards
 
@@ -83,8 +84,9 @@ whose grammar is this module's:
                                         # in the journal (its author says which line it answers). Never itself, nor a core kind.
 
     [agents.chef]                       # optional: an agent for its assignments, declared, or completing the instance's (agents/<id>.toml) or the
-    model = "sonnet"                    # core's of the same id, field by field: the grammar of a role is the Agent brick's (ADR 0032)
+    model = "sonnet"                    # core's of the same id, field by field: the grammar of an agent is the Agent brick's (ADR 0032)
     instructions = "…"
+    function = "board-master"           # the post it may hold: board-master, stage-master, orchestrator or lane-master (ADR 0042)
     [agents.chef.persona]
     name = "Ravel"
 
@@ -117,7 +119,8 @@ whose grammar is this module's:
     id = "release"                      # like a card type's (label, artifacts, decisions, journal, orchestrator, states, from), and
     branch = "release"                  # optional: the prefix of its lanes' branch, `release/<id>` (default: lane, so `lane/<id>`)
     wake = ["integrated"]               # optional: the states of cards that wake its lanes' orchestrator (default: all)
-    orchestrator = "chef"               # optional: the role of its lanes' orchestrator (default: none; lane-orchestrator is the core's)
+    orchestrator = "chef"               # optional: its Lane Master's post, its lanes' orchestrator (default: none; lane-orchestrator is
+                                        # the core's)
 
 Every key is known: an unknown one is a mistake, refused. A card goes only through its type's path: it is born at the board's first
 state if that is on its path, at its path's first otherwise, and enters a state from where its type, or else the board (kept to the
@@ -126,8 +129,10 @@ board does not declare (a **stray**, after the board was edited or its type chan
 `from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
 alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
 
-A role the board names (its `master`, a type's `orchestrator`) is declared by the board, the instance or the core: checked when the
-file is checked, edited or adopted, given what the instance declares (`parse(text, agents=...)`).
+An agent a post takes (its `master`, a state's `master`, a type's `orchestrator`) is declared by the board, the instance or the core,
+and its function is the post's: a Board Master, a Stage Master, an Orchestrator, a Lane Master; checked when the file is checked, edited
+or adopted, given what the core and the instance declare (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
+weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
 A condition (`when`) is one of two forms, naming what at least one card type (a lane type, for a lane) declares, and concerning only
 the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
@@ -142,13 +147,14 @@ from __future__ import annotations
 
 import json
 import tomllib
-from collections.abc import Collection
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
 from debussy.board.definition import Cycle, Definition, Routine
 from debussy.board.model import (
     AWAITS,
+    BOARD_MASTER,
     CAPACITY_MAX,
     COLORS,
     CORE_AGENTS,
@@ -163,14 +169,18 @@ from debussy.board.model import (
     ICONS,
     LABEL_MAX,
     LANE_BRANCH,
+    LANE_MASTER,
     LATE_MAX,
     MASTER_ROLE,
     NAME_AN_AGENT,
+    ORCHESTRATOR,
     OUTCOMES,
     REPOSITORY,
     ROLE,
     ROUTINE_QUOTAS,
     SESSION_ONLY,
+    STAGE_MASTER,
+    WEIGHT_MAX,
     WORD,
     Activity,
     AllCards,
@@ -184,30 +194,39 @@ from debussy.board.model import (
     Deposited,
     JournalKind,
     Option,
+    Post,
     State,
 )
 from debussy.kernel.errors import invalid
 
 
-def parse(text: str, agents: Collection[str] | None = None) -> Definition:
-    """A board from the text of its file, checked whole, or the first mistake refused with where it is. `agents`: the agents the instance
-    declares, the agents it names checked declared by the board, the instance or the core; None: not checked (an adopted definition)."""
+def parse(text: str, agents: Mapping[str, str] | None = None) -> Definition:
+    """A board from the text of its file, checked whole, or the first mistake refused with where it is. `agents`: the agents the core and
+    the instance declare, each with its function; the agents its posts take checked declared by the board, the instance or the core, and
+    of the post's function (ADR 0042, D4); None: not checked (an adopted definition)."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise invalid("DEFINITION", f"TOML illisible : {e}") from None
     x = _Reader().board(data)
     if agents is not None:
-        known = {*CORE_AGENTS, *agents, *(id for id, _ in x.agents)}
-        named = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
-        named += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
-        named += [(f"states[{i}].master", s.master or None) for i, s in enumerate(x.cards.states)]
-        for at, role in named:
-            if role is not None and role not in known:
-                raise invalid(
-                    "DEFINITION",
-                    f"{at} : l'agent {role!r} n'est déclaré ni par le board ([agents.{role}]), ni par l'instance (agents/{role}.toml), ni par le core",
-                )
+        known = {**CORE_AGENTS, **agents, **{id: t.get("function", agents.get(id, CORE_AGENTS.get(id, ""))) for id, t in x.agents}}
+        posts = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
+        posts += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
+        posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
+        for at, post in [(at, p) for at, p in posts if p is not None]:
+            for id, _ in post.agents:
+                if id not in known:
+                    raise invalid(
+                        "DEFINITION",
+                        f"{at} : l'agent {id!r} n'est déclaré ni par le board ([agents.{id}]), ni par l'instance (agents/{id}.toml), ni par le core",
+                    )
+                if known[id] != post.function:
+                    raise invalid(
+                        "DEFINITION",
+                        f"{at} : l'agent {id!r} n'est pas de la fonction {post.function} (la sienne : {known[id] or 'aucune'}) ; un poste ne"
+                        f' prend que des agents de sa fonction : function = "{post.function}", dans sa déclaration',
+                    )
     return x
 
 
@@ -296,7 +315,7 @@ class _Reader:
         color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
         cards = self.cycle(name, data, "")
         columns = self.columns(data.get("columns"), cards.states)
-        master = self.agent_named(head.get("master", MASTER_ROLE), "board.master")
+        master = self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
         activity = self.activity(data.get("activity", {}))
         agents = self.agents(data.get("agents", {}))
         lanes = (
@@ -365,7 +384,8 @@ class _Reader:
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
         self.unique([k.id for k in journal], f"{at}.journal")
         self.answering(journal, f"{at}.journal")
-        orchestrator = self.agent_named(x["orchestrator"], f"{at}.orchestrator") if "orchestrator" in x else None
+        function = LANE_MASTER if self.lane else ORCHESTRATOR
+        orchestrator = self.post(x["orchestrator"], f"{at}.orchestrator", function) if "orchestrator" in x else None
         wake = (
             tuple(
                 self.ref(w, f"{at}.wake", self.card_states, "un état des cartes du board ([[states]])")
@@ -452,7 +472,7 @@ class _Reader:
         end = s.get("end", "")
         if "end" in s and end not in OUTCOMES:
             raise self.bad(f"{at}.end", f'comment une {self.noun} y finit : "success" ou "failure", pas {end!r}')
-        master = self.agent_named(s["master"], f"{at}.master") if "master" in s else ""
+        master = self.post(s["master"], f"{at}.master", STAGE_MASTER) if "master" in s else None
         after = self.minutes(s["master_after"], f"{at}.master_after") if "master_after" in s else 0
         if after and not master:
             raise self.bad(f"{at}.master_after", "un délai n'a de sens qu'avec un stage master : ajoutez master = \"<agent>\"")
@@ -527,10 +547,24 @@ class _Reader:
         id = self.word(o.get("id"), f"{at}.id")
         return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
 
+    def post(self, value: Any, at: str, function: str) -> Post:
+        """A post of this function (ADR 0042, D3): an agent, a list of agents (equal weights), or a table of agents and their weights."""
+        if isinstance(value, str):
+            return Post(function, ((self.agent_named(value, at), 1),))
+        if isinstance(value, list) and value:
+            ids = [self.agent_named(a, f"{at}[{i}]") for i, a in enumerate(value)]
+            self.unique(ids, at)
+            return Post(function, tuple((a, 1) for a in ids))
+        if isinstance(value, dict) and value:
+            for id, w in value.items():
+                self.agent_named(id, f"{at}.{id}")
+                if not isinstance(w, int) or isinstance(w, bool) or not 1 <= w <= WEIGHT_MAX:
+                    raise self.bad(f"{at}.{id}", f"le poids d'un agent, un entier de 1 à {WEIGHT_MAX}, pas {w!r}")
+            return Post(function, tuple(value.items()))
+        raise self.bad(at, 'un poste prend un agent ("<id>"), une liste d\'agents, ou des agents et leurs poids ({ <id> = 2, <id> = 1 })')
+
     def agent_named(self, value: Any, at: str) -> str:
-        """A role named: its id. A table is the inline form before ADR 0032, refused saying what to write."""
-        if isinstance(value, dict):
-            raise self.bad(at, NAME_AN_AGENT.format(key=at.rsplit(".", 1)[-1]))
+        """An agent named: its id."""
         if not isinstance(value, str) or not ROLE.fullmatch(value):
             raise self.bad(at, f"le nom d'un agent, un mot en minuscules, pas {value!r}")
         return value

@@ -8,8 +8,12 @@
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
   owned(owner)               what an owner has through its assignments: its assignments, archived ones too, and all their sessions
   owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
-  agents()                   every agent declared, by the core and the instance, each completed, with its assignments and what they cost
-                             (a read of files: not for a page that polls)
+  functions()                each agent the core or the instance declares, by id, with its function ("": none): what a brick above
+                             checks the agents it puts at a post against (a read of files: not for a page that polls)
+  agents()                   every agent declared, by the core and the instance, or played, each completed, with its assignments and
+                             what they cost (a read of files: not for a page that polls)
+  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions (a read of its file: the same)
+  face(id)                   the image its persona names, in the instance's repository (a file)
 
 An agent's sessions are owned by `assignment:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
 ledger's lock guards its connection, nothing else: `Sessions.tell` is called with it released (it launches a process once its own
@@ -29,7 +33,20 @@ from debussy.agent import model as d
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.model import AssignmentEntry, Listed
 from debussy.agent.store import AssignmentStore
-from debussy.agent.views import AgentListing, AgentView, AssignmentDetail, AssignmentListing, AssignmentTell, AssignmentView, Birth, Owned
+from debussy.agent.views import (
+    AgentAssignment,
+    AgentDetail,
+    AgentListing,
+    AgentPost,
+    AgentVersion,
+    AgentView,
+    AssignmentDetail,
+    AssignmentListing,
+    AssignmentTell,
+    AssignmentView,
+    Birth,
+    Owned,
+)
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found
@@ -39,12 +56,22 @@ from debussy.session import Attachment, Effort, Sessions, SessionView, Start, Te
 
 class Assignments:
     def __init__(
-        self, ledger: Ledger, sessions: Sessions, *, agents: Path | None = None, core: Sequence[Agent] = (), clock: Callable[[], str] = now
+        self,
+        ledger: Ledger,
+        sessions: Sessions,
+        *,
+        agents: Path | None = None,
+        core: Sequence[Agent] = (),
+        functions: Sequence[str] = (),
+        posts: Callable[[str], Sequence[AgentPost]] = lambda id: (),
+        clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
-        `core`: the agents the bricks above declare in their code, the ones `agents()` lists first."""
+        `core`: the agents the bricks above declare in their code, the ones `agents()` lists first; `functions`: the words of the posts
+        the bricks above give, one of which an agent's function is (ADR 0042, D4); `posts`: the posts an agent holds, read by the bricks
+        above that give them (a read of their ledger: this brick names none of them)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
-        self._core = {r.id: r for r in core}
+        self._core, self._functions, self._posts = {r.id: r for r in core}, tuple(functions), posts
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -63,32 +90,75 @@ class Assignments:
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
-    def declared(self) -> list[str]:
-        """The agents the instance declares, a file each in its `agents/` (a read of files: not for a page that polls)."""
+    def functions(self) -> dict[str, str]:
+        """Each agent the core or the instance declares, by id, with its function, the core's completed by the instance's ("": none; a
+        file that does not read leaves the core's). Files are read, the lock is not held for it."""
+        found = {}
+        for id in sorted({*self._core, *self._files()}):
+            core, mine, _ = self._declarations(id)
+            found[id] = (core or Agent(id)).over(mine).function or ""
+        return found
+
+    def _files(self) -> list[str]:
+        """The agents the instance declares, a file each in its `agents/`."""
         return sorted(p.stem for p in self._agents.glob("*.toml")) if self._agents is not None else []
 
     def agents(self) -> AgentListing:
-        """Every agent the core or the instance declares, by id: the core's declaration completed by the instance's file (a file that
-        does not read leaves the core's and says why), with how many assignments have it and what they cost. Files are read, the lock is not
-        held for it."""
-        found: dict[str, tuple[Agent | None, Agent | None, str]] = {r.id: (r, None, "") for r in self._core.values()}
-        folder = self._agents
-        for path in sorted(folder.glob("*.toml")) if folder else []:
-            mine, error = None, ""
-            try:
-                mine = _declared_by(path.parent, path.stem)
-            except DomainError as e:
-                error = e.why
-            found[path.stem] = (found.get(path.stem, (None, None, ""))[0], mine, error)
+        """Every agent the core or the instance declares, or an assignment plays, by id: the core's declaration completed by the
+        instance's file (a file that does not read leaves the core's and says why), with how many assignments have it and what they cost.
+        Files are read, the lock is not held for it."""
         with self._lock:
             held = self._store.listed(archived=None)
-        count = {role: [x for x in held if x.entry.role == role] for role in found}
-        return AgentListing(
-            agents=[
-                AgentView.of(id, core, mine, error, len(count[id]), sum(x.cost_usd for x in count[id]))
-                for id, (core, mine, error) in sorted(found.items())
-            ]
+        ids = sorted({*self._core, *self._files(), *(x.entry.role for x in held)})
+        return AgentListing(agents=[self._identity(id, [x for x in held if x.entry.role == id]) for id in ids])
+
+    def agent(self, id: str) -> AgentDetail:
+        """One agent, as `agents` lists it, with its assignments (archived ones too), each with the version of the agent it was born of
+        and its current session, the posts it holds (as the bricks above say them), and its versions (`model.versions`), newest first.
+        An agent nobody declares is read by its assignments and its posts; NOT_FOUND without any. Its file is read with the lock released."""
+        d.checked_agent(id)
+        with self._lock:
+            held = self._store.listed(role=id, archived=None)
+            sessions = self._sessions.find(role=id, archived=None) if held else []  # by its role: its owners may be thousands
+            asked = [a.entry.requester.ref for a in held if a.entry.requester.kind == "session"]
+            names = self._sessions.names(asked) if asked else {}
+        core, mine, error = self._declarations(id)
+        posts = list(self._posts(id))
+        if core is None and mine is None and not error and not held and not posts:
+            raise not_found(
+                "UNKNOWN",
+                f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue, il ne tient aucun poste",
+            )
+        of: dict[str, list[SessionView]] = {}
+        for s in sessions:
+            of.setdefault(s.owner, []).append(s)
+        versions = d.versions(held)
+        number = {a.entry.id: v.number for v in versions for a in v.assignments}
+        now = d.fingerprint((core or Agent(id)).over(mine).kept()) if (core or mine) and not error else ""
+        return AgentDetail(
+            agent=self._identity(id, held, (core, mine, error)),
+            posts=posts,
+            assignments=[
+                AgentAssignment(**dict(AssignmentView.of(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id])
+                for a in held
+            ],
+            versions=[AgentVersion.of(v, now) for v in versions],
         )
+
+    def face(self, id: str) -> Path:
+        """The image the agent's persona names (`face`), in the instance's repository: NOT_FOUND when it names none or there is no such
+        file, INVALID when it names no image, or a file outside the repository (through a link). Its file and that image alone are read."""
+        core, mine, error = self._declarations(d.checked_agent(id))
+        face = (core or Agent(id)).over(mine).persona.face
+        if not face or self._agents is None:
+            raise not_found("NO_FACE", error or f"l'agent {id!r} n'a pas de visage : face, dans son [persona]")
+        repository = self._agents.parent.resolve()
+        path = (repository / face).resolve()
+        if not identity.an_image(face) or not path.is_relative_to(repository):
+            raise invalid("FACE", f"{face} : le visage est une image du dépôt de l'instance ({', '.join(identity.FACES)})")
+        if not path.is_file():
+            raise not_found("NO_FACE", f"{face} : aucun fichier de ce nom dans le dépôt de l'instance")
+        return path
 
     def get(self, key: str) -> AssignmentDetail:
         with self._lock:
@@ -133,19 +203,31 @@ class Assignments:
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
+    def _declarations(self, id: str) -> tuple[Agent | None, Agent | None, str]:
+        """The agent `id` as the core and the instance declare it (None: not there), and why the instance's file does not read."""
+        try:
+            return self._core.get(id), _declared_by(self._agents, id, self._functions) if self._agents is not None else None, ""
+        except DomainError as e:
+            return self._core.get(id), None, e.why
+
+    def _identity(self, id: str, held: Sequence[Listed], declared: tuple[Agent | None, Agent | None, str] | None = None) -> AgentView:
+        """The agent `id` as the core and the instance declare it, with the assignments that play it (`held`) and what they cost."""
+        core, mine, error = declared or self._declarations(id)
+        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held))
+
     def _declared(self, birth: Birth | None) -> Agent | None:
         """The role a birth gives, read before the lock (a file): the core's declaration completed by the instance's, then by the brick
         above's. A role declared nowhere is a bare one: Claude Code's defaults."""
         if birth is None:
             return None
-        instance = _declared_by(self._agents, birth.role) if self._agents is not None else None
+        instance = _declared_by(self._agents, birth.role, self._functions) if self._agents is not None else None
         return (birth.default or Agent(birth.role)).over(instance).over(birth.over)
 
     def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller) -> Listed:
         """Inside a transaction: the agent a request names, or the one it makes born (`model.target`) with its declared `role`."""
         found = self._store.assignment(name) if name else None
         owner = self._owner(birth.owner) if birth is not None else None
-        a = d.target(name, found, birth.role if birth else "", owner)
+        a = d.target(name, found, owner)
         if a is not None:
             return a
         assert birth is not None and owner is not None and role is not None
@@ -161,6 +243,7 @@ class Assignments:
             cwd=birth.cwd,
             brief=birth.brief.strip(),
             args=json.dumps(role.args(), ensure_ascii=False),
+            agent=role.kept(),
         )
         return Listed(self._store.add(entry))
 
@@ -206,7 +289,7 @@ def _own(a: Listed) -> str:
     return f"assignment:{a.entry.id}"
 
 
-def _declared_by(folder: Path, id: str) -> Agent | None:
+def _declared_by(folder: Path, id: str, functions: Sequence[str]) -> Agent | None:
     """The agent `<folder>/<id>.toml` declares (the instance's `agents/`), None when there is no such file; INVALID when it does not
     read, or when the former `roles/<id>.toml` is still there (ADR 0042)."""
     d.checked_role(id)
@@ -219,4 +302,4 @@ def _declared_by(folder: Path, id: str) -> Agent | None:
         data = tomllib.loads(path.read_text())
     except tomllib.TOMLDecodeError as e:
         raise invalid("BAD_AGENT", f"{path} : {e}") from None
-    return identity.parse(id, data, str(path))
+    return identity.parse(id, data, str(path), functions)

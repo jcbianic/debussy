@@ -92,6 +92,43 @@ class Run:
         return self.status in LIVE
 
 
+CONTEXT_WARN, CONTEXT_BAD = 0.7, 0.85  # the share of the window from which the context is to watch, then bad: it will have to compact
+DEFAULT_WINDOW = 200_000  # the context window when the stream does not say (a run still going has no `result` yet)
+
+
+@dataclass(frozen=True)
+class Context:
+    """How full a session's context is: what it held at a run's last turn (`used`, in tokens), the window of its model (0: not said),
+    the model Claude Code served ("": not said). Its `share` of the window (the default one when none was said, bounded to 1) and its
+    `level` judge it."""
+
+    used: int = 0
+    window: int = 0
+    model: str = ""
+
+    @property
+    def shown_window(self) -> int:
+        return self.window or DEFAULT_WINDOW
+
+    @property
+    def share(self) -> float:
+        return min(1.0, self.used / self.shown_window)
+
+    @property
+    def level(self) -> Literal["ok", "warn", "bad"]:
+        return "bad" if self.share >= CONTEXT_BAD else "warn" if self.share >= CONTEXT_WARN else "ok"
+
+
+def filled(before: Context, used: int, window: int, served: str) -> Context:
+    """How full the context is once a run reported `used` tokens at its last turn, in a `window` (0: not said) of the model `served`
+    ("": not said). A run that reported nothing leaves it as it was; one without its window (still going, or lost before its `result`)
+    keeps the window it had, if its model is the same. The one rule of the trace (`trace.digest`) and of a run's end (`Sessions`)."""
+    if not used:
+        return before
+    model = served or before.model
+    return Context(used, window or (before.window if model == before.model else 0), model)
+
+
 @dataclass(frozen=True)
 class RateWindow:
     """A window of the account's rate limit, as Claude Code reports it in a run's stream (`rate_limit_event`): a fact a run saw,
@@ -130,10 +167,17 @@ class SessionEntry:
     archived_at: str | None = None
     archived_reason: str = ""
     args: str = ""  # its runs' launch arguments as its starter gave them, a JSON list ("" for none): kept and given, never read
+    context_used: int = 0  # how full its context was at the end of its last run that said so (`filled`), kept for a cheap read
+    context_window: int = 0
+    context_model: str = ""
 
     @property
     def archived(self) -> bool:
         return self.archived_at is not None
+
+    @property
+    def context(self) -> Context:
+        return Context(self.context_used, self.context_window, self.context_model)
 
     @property
     def launch_args(self) -> tuple[str, ...]:
