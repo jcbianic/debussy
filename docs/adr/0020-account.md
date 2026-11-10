@@ -63,7 +63,7 @@ le compte montre la plus récente, avec son âge, et une fenêtre dont la réini
 (un terminal, claude.ai) entame le même quota. Une lecture de plus de 30 min est périmée ; quand une personne la regarde (la console,
 `debussy account quota`), la **sonde** la relit : le plus petit `claude -p` qui fasse parler Claude Code (haiku, sans outil, sans
 réglage, sans serveur MCP, dans un dossier vide, rien de gardé ; quelques secondes, de l'ordre du millième de dollar), au plus une
-fois par 30 min, ou tout de suite sur demande. Sa lecture et son dernier essai sont dans `<runtime>/quota.json`, que le CLI et la
+fois par 30 min, ou tout de suite sur demande. Sa lecture et son dernier essai sont dans le ledger (D10), que le CLI et la
 passerelle lisent tous deux. Lire le quota ne lance rien : la console peut le montrer en permanence.
 
 **D8. Le quota a une mémoire, et le compte devient une brique** (amendement, 2026-11-09). Le quota montré maintenant ne dit pas
@@ -84,8 +84,16 @@ compte vu, l'email que Claude Code donnait et quand, noté à chaque lecture du 
 la page Compte demande toujours à Claude Code qui est connecté, le dernier compte vu ne sert qu'à comparer entre deux lectures. Quand
 ils diffèrent (l'email lu sans sa casse ; déconnecté n'est pas un autre compte), la page Compte et la carte du quota dans l'en-tête
 l'avertissent : les sessions consomment le quota d'un autre compte. Rien n'est refusé, les sessions tournent. Pour que l'en-tête le
-voie sans lire le compte à chaque tic (D5), la lecture du quota redemande à Claude Code qui est connecté au plus une fois par 30 min,
+voie sans lire le compte à chaque tic (D5), la passe du moteur redemande (D10) à Claude Code qui est connecté au plus une fois par 30 min,
 et seulement quand un compte est attendu : un changement de compte fait dans un terminal se voit au plus 30 min plus tard.
+
+**D10. Lire le quota ne touche que le ledger** (amendement, 2026-11-10). La lecture de la sonde et son dernier essai étaient dans
+`<runtime>/quota.json`, lu puis réécrit en place par deux processus, la passerelle et le CLI, que seul un verrou propre à chacun
+protégeait : un lecteur pouvait trouver le fichier à moitié écrit. Ils passent dans le ledger (`quota_probe`, une ligne, écrite dans
+une transaction ; une sonde qui ne dit rien garde la lecture d'avant). Et c'est la passe du moteur, non plus la lecture du quota, qui
+redemande à Claude Code qui est connecté quand c'est dû (D9) ; une personne qui regarde (`probe`) le redemande aussi. Lire le quota,
+que la console relit en boucle, ne lit plus de fichier et ne lance plus de processus. Un `quota.json` d'avant n'est plus lu : la
+sonde suivante remplit le ledger.
 
 ## Ce qui reste hors de cet ADR
 
