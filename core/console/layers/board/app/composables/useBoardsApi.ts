@@ -34,6 +34,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** How many of the board's cards may work at once (0: no limit); this machine's, kept by the ledger. */
   capacity: (id: string, value: number, state = "") =>
     gateway<Schemas["CapacityView"]>(`${at(id)}/capacity`, { method: "PUT", body: state ? { value, state } : { value } }),
+  /** A state paused, or resumed: no card is placed at it that was not there when it was paused (ADR 0037); this machine's, kept by the ledger. */
+  pause: (id: string, state: string, paused: boolean) => gateway<Schemas["PauseView"]>(`${at(id)}/pause`, { method: "PUT", body: { state, paused } }),
   /** The board's cards in its columns, each with the states it may go to. */
   cards: (id: string) => gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`),
   /** A card put on the board: it is born in its first state. */

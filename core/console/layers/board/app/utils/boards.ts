@@ -22,9 +22,15 @@ export type BoardStateLine = Schemas["StateLineView"];
 
 /** A state's capacity as its page says it: the places taken over the places it has, and what is in line; without a limit, only who is at it. */
 export function boardStateLineText(l: BoardStateLine | undefined): string {
-  if (!l?.capacity) return "aucune limite";
-  const waiting = l.queue.length ? ` · ${l.queue.length} en file` : "";
-  return `${l.placed.length} / ${l.capacity} places${waiting}`;
+  if (!l || (!l.capacity && !l.paused)) return "aucune limite";
+  const places = l.capacity ? `${l.placed.length} / ${l.capacity} places` : "aucune limite";
+  return [places, l.paused ? "en pause" : "", l.queue.length ? `${l.queue.length} en file` : ""].filter(Boolean).join(" · ");
+}
+
+/** A state's limit as the chip in its column's head says it, short: the cards placed over its places, and what is in line; empty when it has none. */
+export function boardStateChip(l: BoardStateLine | undefined): string {
+  if (!l) return "";
+  return `${l.capacity ? `${l.placed.length}/${l.capacity}` : l.placed.length}${l.queue.length ? ` +${l.queue.length}` : ""}`;
 }
 
 /** A line of a board's journal: when, who signed it, what kind, its text (the brick says which states a definition gained and lost). */
@@ -111,6 +117,13 @@ export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief
 /** An id is enough; its shape is a rule of the board, which the gateway judges. */
 export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
 export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
+/** The boards a card may be put on from anywhere (the floating button): those whose definition reads; the others have no state to be born in. */
+export const boardsOpenToCards = <B extends Pick<BoardView, "problem">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem);
+
+/** The board the floating button opens on: the one whose page is shown when it can take a card, else the first. Empty: none can. */
+export const cardFabBoard = (targets: readonly Pick<BoardView, "id">[], shown: string | undefined): string =>
+  targets.find((b) => b.id === shown)?.id ?? targets[0]?.id ?? "";
+
 /** A card type of the board, as a new card's form offers it. */
 export type BoardCardType = Schemas["CardTypeView"];
 

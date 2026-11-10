@@ -14,6 +14,7 @@
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   note(key, text, caller)   a line of its journal in the words of who writes it (its master, the Director)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
+  set_pause(key, req, caller)   a state paused or resumed, kept by the ledger (ADR 0037); state_pause(key) reads them
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
                             limit); capacity(key) and state_capacity(key) read them
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
@@ -28,7 +29,7 @@ and, for the Card brick, which asks its card's board before it writes a state, a
   workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
   issues(board, group)      the issues of one of its issue groups ("" the first), read on GitHub now: what a card is armed from
 
-Its **journal** is what happened to the board, each line signed by who declared it (`store.Line`): registered (`created`), a
+Its **journal** is what happened to the board, each line signed by who declared it (`records.BoardLine`): registered (`created`), a
 definition adopted, by an edit or by the pass (`defined`, with the states it gained and lost), a message told to its master (`told`),
 a note (`note`).
 
@@ -57,8 +58,9 @@ from debussy.board import clones
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
+from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.board.rules import Rules, core_role, declared, roles_read
-from debussy.board.store import BoardEntry, BoardStore, Line, LineKind
+from debussy.board.store import BoardStore
 from debussy.board.views import (
     BoardDetail,
     BoardLineView,
@@ -75,8 +77,10 @@ from debussy.board.views import (
     IssueView,
     NewBoard,
     NewType,
+    PauseView,
     Pending,
     SetCapacity,
+    SetPause,
     Synced,
     Unloaded,
 )
@@ -193,7 +197,14 @@ class Boards:
                 self._adopt(b, x, text, caller)
             b = self._need(key)
             return BoardView.of(
-                b, x, self._names(b), self._product, self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
+                b,
+                x,
+                self._names(b),
+                self._product,
+                self._store.groups(b.id),
+                self._store.capacity(b.id),
+                self._store.state_capacity(b.id),
+                self._store.state_pause(b.id),
             )
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR) -> Told:
@@ -286,6 +297,25 @@ class Boards:
         with self._lock:
             return self._store.state_capacity(self._need(key).id)
 
+    def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
+        """A state paused or resumed (ADR 0037): while it is paused, no card is placed at it that was not there when it was paused.
+        Kept by the ledger, the machine's, like the capacities; pausing a paused state keeps its first time."""
+        del caller  # a setting of this machine, not of the instance's history
+        with self._lock, self._store.transaction():
+            b = self._need(key)
+            known = [] if _problem(b.definition) else [s.id for s in _parsed(b.definition).cards.states if not s.end]
+            if req.state not in known:
+                raise invalid(
+                    "STATE", f"le board « {b.id} » n'a pas d'état où l'on travaille nommé {req.state!r} : {', '.join(known) or 'aucun'}"
+                )
+            self._store.set_state_pause(b.id, req.state, self._clock() if req.paused else "")
+        return PauseView(board=b.id, state=req.state, paused=req.paused)
+
+    def state_pause(self, key: str) -> dict[str, str]:
+        """The board's states that are paused, with since when. What the Card brick holds its cards to."""
+        with self._lock:
+            return self._store.state_pause(self._need(key).id)
+
     def group(self, key: str, req: GroupIssues, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
         and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
@@ -347,7 +377,7 @@ class Boards:
                 if b is None:
                     at = self._clock()
                     self._store.add(BoardEntry(id, x.name, text, at, at, caller))
-                    self._store.write(Line(id, at, caller, "created", x.name))
+                    self._store.write(BoardLine(id, at, caller, "created", x.name))
                     registered.append(id)
                 else:
                     self._adopt(b, x, text, caller)
@@ -363,11 +393,12 @@ class Boards:
             where, designated = self._clone_path(b.id), bool(self._store.clone(b.id))
             direct = self._sessions.find(owner=f"board:{b.id}", archived=None)  # given to it by hand, outside an agent
             groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
+            paused = self._store.state_pause(b.id)
             journal = self._store.journal(b.id)
         owned = self._agents.owned(f"board:{b.id}")
         names = self._actors(journal)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups, capacity, by_state),
+            board=self._view(b, self._names(b), groups, capacity, by_state, paused),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=owned.current(name=f"master-{b.id}"),
@@ -418,9 +449,10 @@ class Boards:
             groups = {b.id: self._store.groups(b.id) for b in found}
             capacities = {b.id: self._store.capacity(b.id) for b in found}
             by_state = {b.id: self._store.state_capacity(b.id) for b in found}
+            paused = {b.id: self._store.state_pause(b.id) for b in found}
         names = self._names(*found)
         return BoardListing(
-            boards=[self._view(b, names, groups[b.id], capacities[b.id], by_state[b.id]) for b in found],
+            boards=[self._view(b, names, groups[b.id], capacities[b.id], by_state[b.id], paused[b.id]) for b in found],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
@@ -493,26 +525,27 @@ class Boards:
         groups: Sequence[d.IssueGroup] = (),
         capacity: int = 0,
         by_state: Mapping[str, int] | None = None,
+        paused: Mapping[str, str] | None = None,
     ) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
-        `groups` and `capacity`: what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
+        `groups`, `capacity`, `by_state` and `paused`: what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
         reads no ledger)."""
         problem = _problem(b.definition)
         if problem:
-            return BoardView.unreadable(b, problem, names, capacity, by_state)
-        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state)
+            return BoardView.unreadable(b, problem, names, capacity, by_state, paused)
+        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused)
 
     def _adopt(self, b: BoardEntry, x: d.Definition, text: str, caller: Caller) -> None:
         """The board's new active definition, in the caller's transaction, and its line in the journal."""
         at = self._clock()
         self._store.adopt(b.id, x.name, text, at)
         before = None if _problem(b.definition) else _parsed(b.definition)
-        self._store.write(Line(b.id, at, caller, "defined", d.changed(before, x)))
+        self._store.write(BoardLine(b.id, at, caller, "defined", d.changed(before, x)))
 
-    def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> Line:
-        return self._store.write(Line(board, self._clock(), caller, kind, text))
+    def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> BoardLine:
+        return self._store.write(BoardLine(board, self._clock(), caller, kind, text))
 
-    def _actors(self, lines: builtins.list[Line]) -> dict[str, str]:
+    def _actors(self, lines: builtins.list[BoardLine]) -> dict[str, str]:
         """The names of the sessions that signed these lines of the journal, which it shows by their names."""
         return self._sessions.names(x.actor.ref for x in lines if x.actor.kind == "session")
 

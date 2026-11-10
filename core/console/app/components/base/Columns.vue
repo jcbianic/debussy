@@ -2,7 +2,7 @@
 // The board in columns, as the brick gives them, for every page that draws a board's cards: each column carries its states, each state
 // its cards, each card its moves, judged by its board, and what it is doing (its activity, ADR 0023), drawn by BaseCardTile. A card is
 // moved by dragging it onto another state; a state the board refuses it does not take it, and says why. The state a card is born in
-// offers the `start` slot, where the page puts its way to create one. The cards whose state is not the board's are apart. A card is
+// offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. A card is
 // folded to a line when the page says so (`dense`, or one by one), or by default when its state says so (`fold`, the board's). The routes are the page's: `cardTo` names a card's page,
 // `sessionTo` a session's, by its id.
 import type { CardColumn, PlacedCard } from "../../utils/tile";
@@ -31,11 +31,15 @@ function drop(to: string) {
 <template>
   <div class="columns" data-test="board-columns">
     <section v-for="col in columns" :key="col.id" class="columns__column" :data-test="`board-column-${col.id}`">
-      <header class="columns__head"><b>{{ col.label }}</b><span class="num">{{ col.count }}</span></header>
+      <header class="columns__head">
+        <b>{{ col.label }}</b>
+        <span class="columns__head-end"><slot v-if="col.states.length === 1" name="limit" :state="col.states[0]!.state" /><span class="num">{{ col.count }}</span></span>
+      </header>
       <div v-for="s in col.states" :key="s.state" class="columns__state" :data-over="over === s.state || undefined" :data-refused="refusal(s.state) ? true : undefined"
            :data-test="`board-state-${s.state}`" @dragover="allow($event, s.state)" @dragleave="over = ''" @drop.prevent="drop(s.state)">
         <div v-if="col.states.length > 1 || s.label !== col.label" class="columns__state-head">
           <span>{{ s.label }}</span><small v-if="s.start">naissance</small>
+          <slot v-if="col.states.length > 1" name="limit" :state="s.state" />
         </div>
         <slot v-if="s.start" name="start" />
         <p v-if="refusal(s.state)" class="columns__state-refused" data-test="board-state-refused">{{ refusal(s.state) }}</p>

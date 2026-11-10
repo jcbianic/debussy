@@ -34,6 +34,7 @@ const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.v
 useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon }] });
 
 const palette = usePalette();
+const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observability = useObservabilityTabs().map((t) => ({ to: t.to, label: `Observabilité · ${t.label}`, icon: OBSERVABILITY_NAV.icon }));
 const parent = computed(() => parentPath(crumbs.value));
@@ -41,6 +42,7 @@ const bound = useKeymap({
   destinations: () => [...nav.value, ...observability, instanceLink.value, BOARDS_PAGE, SHORTCUTS_PAGE, ACCOUNT_PAGE],
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
+    newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
     search: () => document.querySelector<HTMLElement>("#main [data-search]")?.focus(),
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
@@ -75,6 +77,8 @@ const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
       </AppHeader>
       <main id="main" class="shell__main"><slot /></main>
     </div>
+    <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :busy="fab.adding.busy.value"
+                     :error="fab.adding.failure.value" @submit="fab.add" />
     <AppPalette v-model:open="palette" :commands="bound" @run="run" />
   </div>
 </template>

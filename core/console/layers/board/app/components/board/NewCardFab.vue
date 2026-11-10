@@ -1,0 +1,23 @@
+<script setup lang="ts">
+// The floating button that puts a card on any board, from any page: a tab per board that can take one (the context), then the form of a new card
+// (BoardNewCard) with the types and the birth state of the board chosen. Presenter: the layout holds what it shows (useBoardFab) and sends it.
+import type { BoardView, NewBoardCard } from "../../utils/boards";
+
+const props = defineProps<{ boards: BoardView[]; busy: boolean; error: string }>();
+const open = defineModel<boolean>("open", { required: true });
+const board = defineModel<string>("board", { required: true });
+const form = defineModel<NewBoardCard>("form", { required: true });
+const chosen = computed(() => props.boards.find((b) => b.id === board.value));
+defineEmits<{ submit: [] }>();
+</script>
+
+<template>
+  <div v-if="boards.length">
+    <button type="button" class="card-fab" aria-label="Nouvelle carte" title="Nouvelle carte" data-test="card-fab" @click="open = true"><UIcon name="i-lucide-plus" /></button>
+    <BoardNewCard v-model:open="open" v-model:form="form" :types="chosen?.types ?? []" :born="chosen?.states.find((s) => s.start)?.label" :busy="busy" :error="error" trigger="" @submit="$emit('submit')">
+      <template #top>
+        <BaseSegmented v-model="board" :options="boards.map((b) => ({ id: b.id, label: b.name }))" label="Board de la carte" class="card-fab__boards" data-test="card-fab-boards" />
+      </template>
+    </BoardNewCard>
+  </div>
+</template>
