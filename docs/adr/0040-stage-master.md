@@ -27,6 +27,15 @@ réveillé par les cartes qui en font partie. Le stage master n'a pas d'apparten
 cartes qui y passent. Ce n'est pas non plus le `delivery master` écarté à l'ADR 0036 : le core n'en fournit pas, c'est l'instance qui
 choisit d'en déclarer un.
 
+## Amendement (carte 50) : l'état peut retarder l'avis
+
+**D3 bis. `master_after = "<durée>"` retarde l'avis.** Un état qui nomme un `master` peut dire `master_after` (de `1m` à `7d`, la
+grammaire de `every` des routines, ADR 0041) : le stage master n'est alors prévenu d'une carte qu'une fois qu'elle est restée dans
+l'état ce temps, depuis son entrée (`state_at`), par la passe (`Cards.sweep`). Toujours une fois par entrée : une carte qui sort et
+revient repart de zéro. Sans `master`, un `master_after` est refusé (`states[i].master_after`). Le cas qui l'a fait naître : un
+archiviste, agent de l'instance, qui fait le post-mortem d'une carte restée sept jours à un état de fin puis l'archive ; le core ne
+fournit aucun archiviste.
+
 ## Ce qui n'est pas décidé
 
 Réagir à la sortie d'un état, au dépôt d'un artefact ou à une décision ; plusieurs stage masters pour un état ; la pastille du stage

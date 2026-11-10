@@ -133,7 +133,7 @@ from debussy.card.views import (
     Written,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, engine
-from debussy.kernel.clock import now
+from debussy.kernel.clock import now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -954,7 +954,7 @@ class Cards:
 
     def _stage(self, board: str, caller: Caller) -> None:
         """Each card that entered a state naming a stage master is told to it once per entry, in the order they entered: the master is an
-        agent the board owns, born on the first, in the board's workdir. A message, never a barrier; one that could not be told (the
+        agent the board owns, born on the first, in the board's workdir (when its state says `master_after`, once the card has stayed that long). A message, never a barrier; one that could not be told (the
         pause) is told by a later pass."""
         try:
             rules = self._boards.rules(board)
@@ -965,13 +965,14 @@ class Cards:
             told = self._store.stage_told(c.id for c in live)
         for c in sorted(live, key=lambda c: (c.state_at, c.id)):
             o = rules.cards.stage(c.state)
-            if o is None or told.get(c.id) == (c.state, c.state_at):
+            if o is None or told.get(c.id) == (c.state, c.state_at) or (o.after and shifted(c.state_at, o.after * 60) > self._clock()):
                 continue
             with self._lock:
                 came = [e.text for e in self._store.journal(c.id) if e.kind == "state"]
                 there = [x.id for x in live if x.state == c.state and x.id != c.id]
             where = f"venue de `{came[-2]}`" if len(came) > 1 else "née là"
-            text = f"La carte {c.id} « {c.title} » est entrée dans l'état `{c.state}` ({where}). " + (
+            sojourn = f"est dans l'état `{c.state}` depuis {c.state_at}" if o.after else f"est entrée dans l'état `{c.state}`"
+            text = f"La carte {c.id} « {c.title} » {sojourn} ({where}). " + (
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
             birth = Birth(

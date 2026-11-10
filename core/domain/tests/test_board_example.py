@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.board import model
+from debussy.board import grammar
 from debussy.card import Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
@@ -63,7 +63,7 @@ def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by
     """The release board reads whole, its `lanes` too (ADR 0024, D3); its cards' questions wait for their answer (`answers`, D13)."""
     cards = (EXAMPLES / "release.toml").read_text()
     assert "[[lanes.states]]" in cards and "answers" in cards
-    assert [k.answers for t in model.parse(cards).cards.types for k in t.journal] == ["", "question", "", "question"]
+    assert [k.answers for t in grammar.parse(cards).cards.types for k in t.journal] == ["", "question", "", "question"]
     world.define("release", cards)
     c = str(world.cards.create(NewCard(title="Une idée", board="release")).id)
     asked = world.cards.write(c, Write(kind="question", text="Une page ou deux ?"), ORCHESTRATOR).entry

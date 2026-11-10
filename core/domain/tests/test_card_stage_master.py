@@ -99,3 +99,52 @@ def test_a_board_whose_state_names_an_undeclared_role_does_not_read(world):
     with pytest.raises(DomainError) as e:
         world.boards.check(TEMPO.replace('master = "promoter"', 'master = "inconnu"'))
     assert "states[1].master" in e.value.why
+
+
+ARCHIVIST = TEMPO.replace('master = "promoter"', 'master = "promoter"\nmaster_after = "7d"')
+DAY = "2026-11-{:02d}T10:00:00Z"
+
+
+@pytest.fixture
+def slow(world):
+    world.define("tempo", ARCHIVIST)
+    return world
+
+
+def test_a_master_with_a_delay_is_told_a_card_only_once_it_has_stayed_that_long(slow):
+    c = new(slow)
+    slow.at = DAY.format(1)
+    slow.cards.set_state(str(c), "staging")
+    assert promoter(slow) == []  # entering tells nothing
+    slow.at = DAY.format(7)
+    slow.cards.sweep()
+    assert promoter(slow) == []  # six days: not yet
+    slow.at = DAY.format(8)
+    slow.cards.sweep()
+    assert f"carte {c}" in said(slow)[-1] and "depuis" in said(slow)[-1]
+    n = len(said(slow))
+    slow.cards.sweep()
+    assert len(said(slow)) == n  # once per entry
+
+
+def test_a_card_that_leaves_and_comes_back_starts_its_delay_again(slow):
+    c = new(slow)
+    slow.at = DAY.format(1)
+    slow.cards.set_state(str(c), "staging")
+    slow.at = DAY.format(6)
+    slow.cards.set_state(str(c), "build")
+    slow.cards.set_state(str(c), "staging")
+    slow.at = DAY.format(9)  # eight days after the first entry, three after the second
+    slow.cards.sweep()
+    assert promoter(slow) == []
+
+
+def test_a_delay_without_a_master_or_out_of_range_does_not_read(world):
+    for text, why in (
+        (TEMPO.replace('master = "promoter"', 'master_after = "7d"'), "states[1].master_after"),
+        (ARCHIVIST.replace('"7d"', '"8d"'), "states[1].master_after"),
+        (ARCHIVIST.replace('"7d"', "7"), "states[1].master_after"),
+    ):
+        with pytest.raises(DomainError) as e:
+            world.boards.check(text)
+        assert why in e.value.why

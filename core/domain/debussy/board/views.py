@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.agent import Agent, AssignmentView
+from debussy.board import definition
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -99,7 +100,7 @@ class StateView(View):
     master: str = ""  # the role of its stage master (ADR 0040); empty: none
 
     @classmethod
-    def of(cls, s: d.State, x: d.Cycle) -> StateView:
+    def of(cls, s: d.State, x: definition.Cycle) -> StateView:
         return cls(
             id=s.id,
             label=s.label,
@@ -123,7 +124,7 @@ class MoveView(View):
 
 class RetypeView(View):
     """A type a card may be given on its board, and why its board refuses it now (`refused`, in words; empty: admitted), judged once
-    (`model.Cycle.retype`); the console offers a refused one disabled, with its reason."""
+    (`definition.Cycle.retype`); the console offers a refused one disabled, with its reason."""
 
     type: str
     label: str
@@ -206,7 +207,7 @@ class RoutineView(View):
     places: int = 0
 
     @classmethod
-    def of(cls, r: d.Routine) -> RoutineView:
+    def of(cls, r: definition.Routine) -> RoutineView:
         return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
 
 
@@ -266,7 +267,7 @@ class CardTypeView(View):
     wake: list[str] = []  # a lane type's: the states of cards that wake its orchestrator; empty: every state
 
     @classmethod
-    def of(cls, t: d.CardType, x: d.Cycle) -> CardTypeView:
+    def of(cls, t: d.CardType, x: definition.Cycle) -> CardTypeView:
         o = t.orchestrator
         return cls(
             id=t.id,
@@ -378,6 +379,7 @@ class Orchestration(View):
     default: Agent | None = None
     over: Agent | None = None
     brief: str
+    after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
 
 
 class BoardView(View):
@@ -439,7 +441,7 @@ class BoardView(View):
     def of(
         cls,
         b: BoardEntry,
-        x: d.Definition,
+        x: definition.Definition,
         names: Mapping[str, str],
         product: str = "",
         groups: Sequence[d.IssueGroup] = (),
@@ -588,9 +590,9 @@ class Workflow(View):
     types: list[WorkflowType]
 
     @classmethod
-    def of(cls, x: d.Cycle, text: str) -> Workflow:
+    def of(cls, x: definition.Cycle, text: str) -> Workflow:
         ranks, edges = x.workflow()
-        lines = d.state_lines(text)
+        lines = definition.state_lines(text)
         found = lines if len(lines) == len(x.states) else [0] * len(x.states)
         return cls(
             states=[
