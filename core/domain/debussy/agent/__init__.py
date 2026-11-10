@@ -11,12 +11,13 @@ Its interface is this package, and nothing else may be imported from outside the
     agents.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
     agents.get("lead-7"); agents.get("agent:3")      # the agent, its current session, all its sessions
     agents.list(owner="ticket:7", role="lead")       # the agents not archived, newest first
+    agents.roles()                                   # every role declared (the core's, the instance's), each completed, with its agents
     agents.owned("ticket:7").current("lead")        # what an owner has through its agents; the current session of the one in a role
 
     Birth(role="lead", default=Role("lead", instructions="Tu mènes."), over=Role("lead", model="opus"))   # its declared role (ADR 0032)
     parse_role(id, table, where)   a role a table declares (a brick above's file), `Role` and its `Persona`
 
-    wire(ledger, settings, sessions)   the brick on the ledger, starting its sessions through Session, the instance's roles in its `roles/`
+    wire(ledger, settings, sessions, core=)   the brick on the ledger, starting its sessions through Session, the instance's roles in its `roles/`
     SCHEMA_V1, SCHEMA_V2      its table, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Agents`), views.py
@@ -24,19 +25,22 @@ Behind it, the brick's own files: model.py (the words and the rules, pure), stor
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from debussy.agent.roles import ROLES, Persona, Role
 from debussy.agent.roles import parse as parse_role
 from debussy.agent.service import Agents
 from debussy.agent.store import SCHEMA_V1, SCHEMA_V2
-from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth
+from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth, RoleListing
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
 
-def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Agents:
-    """The brick on the ledger, its sessions run by Session, the roles the instance declares read from its `roles/`."""
-    return Agents(ledger, sessions, roles=settings.instance.folder / ROLES if settings.instance else None)
+def wire(ledger: Ledger, settings: Settings, sessions: Sessions, core: Sequence[Role] = ()) -> Agents:
+    """The brick on the ledger, its sessions run by Session, the roles the instance declares read from its `roles/`; `core`: the roles
+    the bricks above declare in their code, which `roles` lists (the brick names none of them: `build.py` hands them down)."""
+    return Agents(ledger, sessions, roles=settings.instance.folder / ROLES if settings.instance else None, core=core)
 
 
 __all__ = [
@@ -50,6 +54,7 @@ __all__ = [
     "Birth",
     "Persona",
     "Role",
+    "RoleListing",
     "parse_role",
     "wire",
 ]

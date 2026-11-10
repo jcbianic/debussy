@@ -171,8 +171,8 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
   await page.locator("#rail").waitFor();
-  // the sessions and Observabilité; a board defined has its own entry too, once the engine's pass has registered it
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Observabilité"]);
+  // the sessions, Organisation and Observabilité; a board defined has its own entry too, once the engine's pass has registered it
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Sessions", "Organisation", "Observabilité"]);
   // the instance is no entry of the navigation: a link at the sidebar's foot, « Démo », before the account's
   await page.locator("#rail .rail__foot [data-test=nav-instance] b", { hasText: /^Démo$/ }).waitFor();
   assert.deepEqual(await page.locator("#rail .rail__foot a").evaluateAll((links) => links.map((a) => a.dataset.test)), ["nav-instance", "account-link"]);
@@ -1651,6 +1651,16 @@ test("an icon sent from the page and a definition changed are announced, and the
   assert.ok(!existsSync(join(tmp, "runtime", "RESTART")));
   // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
+});
+
+test("the Organisation page, reached from the sidebar, lists the roles the core declares", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.click("[data-test=nav-organisation]");
+  await page.waitForURL(/\/organisation$/);
+  await page.locator("[data-test=role-row]").first().waitFor();
+  const ids = await page.locator("[data-test=role-row] .agent-name").allInnerTexts();
+  assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master", "lane-orchestrator"]);
+  assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {

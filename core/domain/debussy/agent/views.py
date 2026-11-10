@@ -127,3 +127,48 @@ class Owned(View):
 class AgentListing(View):
     agents: list[AgentView]
     total: int
+
+
+class RoleView(View):
+    """A role as the instance reads it: the core's declaration completed by the instance's, field by field (ADR 0032), and what the
+    registry says of it. A field nobody writes is empty."""
+
+    id: str
+    declared_by: list[str]  # `core` and/or `instance`, in the order that completes it
+    name: str = ""  # its persona's
+    face: str = ""  # a relative path in the instance's repository: the image is not served yet
+    personality: str = ""
+    instructions: str = ""
+    model: str = ""
+    effort: str = ""
+    skills: list[str] = []
+    allowed_tools: list[str] = []
+    disallowed_tools: list[str] = []
+    error: str = ""  # why the instance's file does not read: the role is then shown as the core declares it
+    agents: int = 0  # the agents that have this role, archived ones too
+    cost_usd: float = 0.0  # what all their sessions cost
+
+    @classmethod
+    def of(cls, id: str, core: Role | None, instance: Role | None, error: str, agents: int, cost_usd: float) -> RoleView:
+        """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's."""
+        r = (core or Role(id)).over(instance)
+        return cls(
+            id=id,
+            declared_by=[w for w, x in (("core", core), ("instance", instance)) if x is not None],
+            name=r.persona.name or "",
+            face=r.persona.face or "",
+            personality=r.persona.personality or "",
+            instructions=(r.instructions or "").strip(),
+            model=r.model or "",
+            effort=r.effort or "",
+            skills=list(r.skills or ()),
+            allowed_tools=list(r.allowed_tools or ()),
+            disallowed_tools=list(r.disallowed_tools or ()),
+            error=error,
+            agents=agents,
+            cost_usd=cost_usd,
+        )
+
+
+class RoleListing(View):
+    roles: list[RoleView]
