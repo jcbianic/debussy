@@ -14,8 +14,6 @@ export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
 /** A card that awaits the Director, since when; the brick lists them, the longest wait first. */
 export type CardAwaiting = Schemas["AwaitingCard"];
-/** A state the card may go to on its board, and why the board refuses it now (`refused`; empty: admitted). */
-export type CardMove = Schemas["MoveView"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
 /** What GitHub says now of a link deposited on the card, by the line of its journal (`state`: open, merged, closed; none: it cannot say). */
@@ -158,9 +156,6 @@ export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${en
 
 /** A card's page: in its board, or among the cards when it has none. */
 export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
-
-/** A move in the card's menu: its label, and the board's reason when it refuses it. */
-export const cardMoveText = (m: CardMove): string => (m.refused ? `${m.label} — ${m.refused}` : m.label);
 
 /** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
 export type CardJournalPage = Schemas["JournalPage"];

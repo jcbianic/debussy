@@ -2,18 +2,19 @@
 through its current session, read, listed; and the migration that adopts the sessions a brick above owned. The owners are made up
 (`ticket:7`): Agent names no brick above it."""
 
+import itertools
 import json
 
 import pytest
 from pydantic import ValidationError
 
 from debussy import agent as agent_brick
-from debussy.agent import Agent, AssignmentTell, Birth
+from debussy.agent import Agent, Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session import Start, Tell, Told
+from debussy.session import FakeAgent, Sessions, Start, Tell, Told
 
 LEAD = Birth(
     role="lead",
@@ -272,6 +273,19 @@ def test_its_current_session_is_the_newest_not_archived_and_its_cost_all_of_thei
     assert [s.name for s in a.sessions] == ["lead-7b", "lead-7"]
     world.sessions.archive("lead-7b")
     assert world.assignments.get("lead-7").assignment.current.name == "lead-7"
+
+
+def test_its_current_session_is_one_pick_read_alone_or_with_its_owners_whatever_the_ids(tmp_path):
+    # Two sessions of its role started in the same second, both archived: the newest is its current one, the same read by `get` (one
+    # assignment) and by `owned` (every assignment of an owner, at once), even when the ids sort the other way.
+    countdown = itertools.count(9999, -1)
+    ledger, second = open_ledger(":memory:"), lambda: "2026-11-08T10:00:00Z"
+    sessions = Sessions(ledger, FakeAgent(), media=tmp_path, clock=second, new_id=lambda: f"id-{next(countdown):04d}")
+    assignments = Assignments(ledger, sessions, clock=second)
+    sessions.archive(assignments.tell(AssignmentTell(name="lead-7", text="x", birth=LEAD), DIRECTOR).session)
+    sessions.archive(sessions.tell(Tell(name="lead-7b", text="y", start=Start(owner="assignment:1", role="lead"))).session)
+    alone, owned = assignments.get("lead-7").assignment.current, assignments.owned("ticket:7").current("lead")
+    assert alone is not None and owned is not None and (alone.name, owned.name) == ("lead-7b", "lead-7b")
 
 
 # ---- a race between two first messages

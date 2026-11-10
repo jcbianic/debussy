@@ -60,6 +60,19 @@
 .search { width: min(340px, 100%); }
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); cursor: pointer; }
 
+/* A native select, which fills the width it is given (a form's field, or what a button leaves it on a line: `inline-form`). */
+.select { flex: 1; width: 100%; min-width: 0; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
+
+/* A form of one field and its button, on one line (BaseMoves; a rail's other small forms). */
+.inline-form { display: flex; gap: 8px; }
+
+/* BaseArchive: the archiving's button, then its confirmation (and the reason, a field that takes a whole line). */
+.archive { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
+.archive__reason { flex: 1 1 100%; }
+
+/* What a rail says when it has nothing to show: a small muted note. */
+.rail-note { margin: 0; color: var(--sk-ink2); font-size: 12px; }
+
 /* BaseTable: a table; `data-align="end"` aligns a column right, `data-dim` dims a row. */
 .table-wrap { overflow-x: auto; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }

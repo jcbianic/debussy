@@ -9,9 +9,9 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from debussy.kernel import clock
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.views import View
 
@@ -200,11 +200,7 @@ def probe_due(q: Quota, now: str) -> bool:
 
 def seconds(since: str, now: str) -> float:
     """The seconds between two of the ledger's time stamps (UTC, to the second)."""
-    return (_at(now) - _at(since)).total_seconds()
-
-
-def _at(stamp: str) -> datetime:
-    return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    return clock.seconds(since, now)
 
 
 # ----------------------------------------------------------------------------------------------------------------------- history
@@ -271,12 +267,12 @@ def checked_period(period: str) -> Period:
 def slot(at: str, width: int = STEP) -> int:
     """The slot of `width` seconds `at` falls in: the pass keeps one reading per slot of STEP seconds; a point of the history is
     a bucket of BUCKET_S[period]."""
-    return int(_at(at).timestamp()) // width
+    return int(clock.instant(at).timestamp()) // width
 
 
 def before(now: str, s: int) -> str:
     """The time stamp `s` seconds before `now`."""
-    return (_at(now) - timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return clock.shifted(now, -s)
 
 
 def history(samples: Sequence[Sample], period: Period, now: str) -> QuotaHistory:

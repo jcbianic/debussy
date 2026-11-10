@@ -15,6 +15,3 @@
 .lane-journal time { color: var(--sk-ink2); font-size: 12px; }
 .lane-journal p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lane-journal li[data-kind="opened"] p { color: var(--sk-ink2); }
-
-/* LaneNew: the choice of a lane's type and of where it lands, a select that fills the form's width. */
-.lane-select { width: 100%; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }

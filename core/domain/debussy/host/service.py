@@ -16,7 +16,7 @@ from collections.abc import Callable
 from debussy.host import model as d
 from debussy.host.store import HostStore
 from debussy.host.views import HostHistory, HostView, PointView, Sampled
-from debussy.kernel.clock import now
+from debussy.kernel.clock import instant, now, stamp
 from debussy.kernel.sqlite import Ledger
 
 type Probe = Callable[[str], d.Reading]  # the machine read at an instant
@@ -31,8 +31,8 @@ class Host:
 
     def history(self, period: str) -> HostHistory:
         p = d.checked_period(period)
-        at = d.instant(self._clock())
-        start, end = d.stamp(at - d.SPAN[p]), d.stamp(at)
+        at = instant(self._clock())
+        start, end = stamp(at - d.SPAN[p]), stamp(at)
         with self._lock:
             readings = self._store.since(start)
         points = [PointView.model_validate(x) for x in d.history(readings, p, at)]
@@ -48,7 +48,7 @@ class Host:
             if self._recorded(at):
                 return Sampled()
             self._store.add(reading)
-            pruned = self._store.prune(d.stamp(d.instant(at) - d.KEEP))
+            pruned = self._store.prune(stamp(instant(at) - d.KEEP))
         return Sampled(at=at, pruned=pruned)
 
     def _recorded(self, at: str) -> bool:
