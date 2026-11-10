@@ -207,11 +207,24 @@ class AgentVersion(View):
         )
 
 
+class AgentPost(View):
+    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: where (`scope`, an opaque `<kind>:<ref>`, and
+    `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's assignments (%)."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    weight: int
+    share: int
+
+
 class AgentDetail(View):
     """One agent: its identity as the core and the instance declare it, its assignments (archived ones too) and its versions, newest
     first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
     assignments."""
 
     agent: AgentView
+    posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []

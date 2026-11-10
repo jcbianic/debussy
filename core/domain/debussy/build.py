@@ -76,8 +76,13 @@ def build(settings: Settings | None = None) -> Debussy:
     ledger = open_ledger(s.ledger)
     sessions = session.wire(ledger, s)
     assignments = agent.wire(
-        ledger, s, sessions, core=(*board.core_agents(), *instance.CORE_AGENTS), functions=(*board.FUNCTIONS, *instance.FUNCTIONS)
-    )  # the agents the bricks above declare, and the posts they give
+        ledger,
+        s,
+        sessions,
+        core=(*board.core_agents(), *instance.CORE_AGENTS),
+        functions=(*board.FUNCTIONS, *instance.FUNCTIONS),
+        posts=lambda id: boards.posts(id),
+    )  # the agents the bricks above declare, the posts they give, those an agent holds
     boards = board.wire(
         ledger, s, sessions, assignments, cards=card.commands_on_board
     )  # a board's master is told of its cards in Card's words

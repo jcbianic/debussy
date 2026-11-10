@@ -104,7 +104,8 @@ def list_agents(as_json: Json = False) -> None:
 @agents.command("show")
 @guarded
 def show_agent(name: AgentId = "", as_json: Json = False) -> None:
-    """An agent: who it presents itself as, its model and effort, its permissions, its personality and instructions, then its assignments
+    """An agent: who it presents itself as, its model and effort, its permissions, its function and the posts it holds (where, its weight
+    and its share of their assignments), its personality and instructions, then its assignments
     (archived ones too), each with the version of the agent it was born of, and its versions, each with its assignments and their cost.
     An agent nobody declares is read by its assignments, and said so."""
     if not name.strip():
@@ -118,7 +119,9 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             f"model {a.model or '-'}  effort {a.effort or '-'}  face {a.face or '-'}",
             f"skills {', '.join(a.skills) or '-'}  tools {', '.join(a.allowed_tools) or 'all'}  never {', '.join(a.disallowed_tools) or '-'}",
             f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
+            f"function {a.function or '-: it holds no post, it takes only delegations'}",
             *([f"  ! {a.error}"] if a.error else []),
+            *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
         lines += [line(x, f"v{x.version}") for x in d.assignments]

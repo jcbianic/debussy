@@ -971,3 +971,17 @@ def test_a_board_reads_a_journal_as_the_last_deposit_of_each_type_and_the_last_d
 def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_to_nothing():
     assert fold([Said(None, "artifact", {"type": "diff"}), Said(None, "decision", {"decision": "framing", "option": "go"})]) == ({}, {})
     assert fold([]) == ({}, {})
+
+
+def test_a_board_lists_its_posts_its_master_its_stage_masters_its_orchestrators_and_its_lane_masters():
+    text = minimal(
+        TYPE + 'label = "Idée"\norchestrator = ["satie", "poulenc"]\n'
+        '[lanes]\n[[lanes.states]]\nid = "open"\n[[lanes.types]]\nid = "release"\nlabel = "Release"\norchestrator = "chef"\n',
+        states='[[states]]\nid = "todo"\nlabel = "À faire"\nmaster = "veilleur"\n',
+    )
+    assert [(label, p.function, [a for a, _ in p.agents]) for label, p in grammar.parse(text).posts()] == [
+        ("Board Master", "board-master", [m.MASTER_ROLE]),
+        ("Stage Master de l'état « À faire »", "stage-master", ["veilleur"]),
+        ("Orchestrateur des cartes « Idée »", "orchestrator", ["satie", "poulenc"]),
+        ("Lane Master des lanes « Release »", "lane-master", ["chef"]),
+    ]

@@ -25,6 +25,7 @@
 
 and, for the Card brick, which asks its card's board before it writes a state, a deposit or a decision:
 
+  posts(agent)              the posts an agent holds on the boards, its weight and its share at each (ADR 0042): what its page shows
   rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
                             card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
   workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
@@ -54,7 +55,7 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
+from debussy.agent import AgentPost, Assignments, AssignmentTell, AssignmentView, Birth
 from debussy.board import clones, definition, grammar, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
@@ -346,6 +347,28 @@ class Boards:
             except DomainError:
                 continue
         return boards
+
+    def posts(self, agent: str) -> builtins.list[AgentPost]:
+        """The posts `agent` holds on the boards, by board, from their active definitions in the ledger alone (one that no longer reads
+        is left out): each with its weight and its share of the post's assignments. What the Agent brick shows of an agent."""
+        with self._lock:
+            found = self._store.listed()
+        held = []
+        for b in found:
+            try:
+                x = _read(b)
+            except DomainError:
+                continue
+            for label, post in x.posts():
+                for id, weight in post.agents:
+                    if id == agent:
+                        share = post.shares()[id]
+                        held.append(
+                            AgentPost(
+                                scope=f"board:{b.id}", scope_name=x.name, post=label, function=post.function, weight=weight, share=share
+                            )
+                        )
+        return held
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
         """A state paused or resumed (ADR 0037): while it is paused, no card is placed at it that was not there when it was paused.
