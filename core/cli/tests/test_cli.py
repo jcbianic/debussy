@@ -753,7 +753,7 @@ def test_instance_init_writes_the_definition_the_pin_and_a_repository(tmp_path, 
     r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
     folder = tmp_path / "work" / "acme"
     assert r.exit_code == 0, r.output
-    assert f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .git; product acme/shop" in r.output
+    assert f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .git; product acme/shop" in r.output
     assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
 
 
