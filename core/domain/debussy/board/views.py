@@ -113,8 +113,8 @@ class StateView(View):
 
 
 class MoveView(View):
-    """A state a card may be moved to on its board, and why its board refuses it now (`refused`, in words; empty: admitted). The
-    board judges it once (`model.admit`); the card carries it, the console draws a refused move disabled with its reason."""
+    """A state a card, or a lane, may be moved to on its board, and why its board refuses it now (`refused`, in words; empty: admitted).
+    The board judges it once (`model.admit`); the card or the lane carries it, the console draws a refused move disabled with its reason."""
 
     state: str
     label: str

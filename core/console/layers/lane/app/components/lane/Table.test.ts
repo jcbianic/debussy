@@ -5,7 +5,7 @@ import type { LaneView } from "../../utils/lanes.ts";
 import Table from "./Table.vue";
 
 const lane = (id: string, more: Partial<LaneView> = {}): LaneView => ({
-  id, board: "flux", type: "release", title: `La ${id}`, brief: "", state: "scope", destination: "", branch: `release/${id}`, created_at: "2026-11-10T09:30:00Z", ...more,
+  id, board: "flux", type: "release", title: `La ${id}`, brief: "", state: "scope", state_label: "Scope", destination: "", branch: `release/${id}`, created_at: "2026-11-10T09:30:00Z", archived_at: null, ...more,
 });
 
 test("a lane's row shows its title, type and state, where it lands and when it was opened; its id leads to its page", async () => {

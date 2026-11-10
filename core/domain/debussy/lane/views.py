@@ -5,10 +5,11 @@ gateway serves them as JSON, the console reads them through the types generated 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import asdict
 
 from pydantic import BaseModel, ConfigDict
 
-from debussy.board import CardTypeView
+from debussy.board import CardTypeView, MoveView
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.lane.model import Entry, LaneEntry
@@ -37,13 +38,16 @@ class LaneView(View):
     title: str
     brief: str = ""
     state: str
+    state_label: str  # what its board calls the state now; the id as it is while its board's definition no longer reads
     destination: str = ""
     branch: str  # `<prefix>/<id>` in its board's repository, named when it was opened
     created_at: str
+    archived_at: str | None = None  # set: archived, out of the default lists, its state no longer changing; its journal: by whom, why
 
     @classmethod
-    def of(cls, lane: LaneEntry) -> LaneView:
-        return cls.model_validate(lane)
+    def of(cls, lane: LaneEntry, labels: Mapping[str, str]) -> LaneView:
+        """`labels`: what its board calls the states of its lanes (empty while its definition no longer reads: the id is shown)."""
+        return cls(**asdict(lane), state_label=labels.get(lane.state, lane.state))
 
 
 class LaneLine(View):
@@ -63,11 +67,14 @@ class LaneLine(View):
 
 
 class LaneDetail(View):
-    """A lane, its journal (oldest first), and its type as its board declares it now (none while its definition no longer reads)."""
+    """A lane, its journal (oldest first), its type as its board declares it now (none while its definition no longer reads) and where
+    it can go: each other state of its board's lane cycle, with why the board refuses it now (`MoveView.refused`; empty: it admits it).
+    An archived lane, or one whose board no longer reads, goes nowhere."""
 
     lane: LaneView
     type: CardTypeView | None = None
     journal: list[LaneLine]
+    moves: list[MoveView] = []
 
 
 class LaneListing(View):
