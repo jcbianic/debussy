@@ -55,26 +55,39 @@ def test_the_expected_account_is_the_ledger_s_every_process_reads_it(world, acco
     assert world._accounts(tmp_path / "other").quota().expected.email == JEAN
 
 
-def test_the_quota_asks_claude_code_again_only_when_an_account_is_expected_and_it_is_due(world, accounts, clock):
+def test_the_pass_asks_claude_code_again_only_when_an_account_is_expected_and_it_is_due(world, accounts, clock):
     world.claude(account=MARIE)
     clock.at = "2026-11-09T12:00:00Z"
+    accounts.sample()
     assert accounts.quota().expected == Expected()  # none expected: Claude Code is not asked
     clock.at = "2026-11-09T09:00:00Z"
     world.claude(account={**MARIE, "email": JEAN})
     accounts.expect(JEAN)
     world.claude(account=MARIE)  # logged in to another, in a terminal
     clock.at = "2026-11-09T09:20:00Z"
+    accounts.sample()
     e = accounts.quota().expected
     assert (e.seen, e.seen_at, e.differs) == (JEAN, "2026-11-09T09:00:00Z", False)  # seen 20 min ago: not asked again
     clock.at = "2026-11-09T09:30:00Z"
-    e = accounts.probe().expected
+    assert accounts.quota().expected.seen == JEAN  # reading the quota asks no one
+    accounts.sample()
+    e = accounts.quota().expected
     assert (e.seen, e.seen_at, e.differs) == ("marie@example.org", "2026-11-09T09:30:00Z", True)
+
+
+def test_a_person_who_looks_asks_claude_code_when_it_is_due(world, accounts, clock):
+    accounts.expect(JEAN)
+    world.claude(account=MARIE)
+    clock.at = "2026-11-09T09:30:00Z"
+    e = accounts.probe().expected
+    assert (e.seen, e.differs) == ("marie@example.org", True)
 
 
 def test_a_claude_code_that_does_not_answer_keeps_the_last_one_seen(world, accounts, clock):
     accounts.expect(JEAN)
     world.claude(broken=True)
     clock.at = "2026-11-09T10:00:00Z"
+    accounts.sample()
     assert accounts.quota().expected == Expected(email=JEAN, seen=JEAN, seen_at="2026-11-09T10:00:00Z")  # asked again in 30 min
 
 

@@ -1,10 +1,13 @@
 """store: the account's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`): the quota's samples, a row per
-window of a reading kept, in and out as `model.Sample` (`QuotaStore`); and one row, the account the instance expects and the one
-Claude Code was last seen logged in to (`AccountStore`). It writes only its own tables, `quota_samples` and `account`.
+window of a reading kept, in and out as `model.Sample`, and one row, the probe's last reading and how it went (`QuotaStore`); and one
+row, the account the instance expects and the one Claude Code was last seen logged in to (`AccountStore`). It writes only its own
+tables, `quota_samples`, `quota_probe` and `account`.
 
     store.last()               the newest reading kept: its instant, or None
     store.since(at)            the samples from `at` on, oldest first
     store.add(samples); store.drop(at); store.prune(before)
+    store.probed()             the probe's last reading (its JSON, or None), when it last tried, and why it failed ("" it did not)
+    store.keep_probe(reading, at, problem)   how the probe went at `at`; one that read nothing keeps the former reading
 
     store.expected()           model.Expected, whether they differ computed
     store.expect(email)        the account to expect ("" none)
@@ -27,6 +30,11 @@ SCHEMA_V1 = """
 SCHEMA_V2 = """
     CREATE TABLE account (
       id INTEGER PRIMARY KEY CHECK (id = 1), expected TEXT NOT NULL DEFAULT '', seen TEXT NOT NULL DEFAULT '', seen_at TEXT);
+"""
+# The probe's last reading and how it went, which the CLI and the gateway both read: in the ledger, not a file of the runtime.
+SCHEMA_V3 = """
+    CREATE TABLE quota_probe (
+      id INTEGER PRIMARY KEY CHECK (id = 1), reading TEXT, probed_at TEXT NOT NULL, problem TEXT NOT NULL DEFAULT '');
 """
 
 
@@ -56,6 +64,17 @@ class QuotaStore:
 
     def prune(self, before: str) -> int:
         return self._db.execute("DELETE FROM quota_samples WHERE at < ?", (before,)).rowcount
+
+    def probed(self) -> tuple[str | None, str | None, str]:
+        r = self._db.execute("SELECT reading, probed_at, problem FROM quota_probe WHERE id = 1").fetchone()
+        return (r["reading"], r["probed_at"], r["problem"]) if r else (None, None, "")
+
+    def keep_probe(self, reading: str | None, at: str, problem: str) -> None:
+        self._db.execute(
+            "INSERT INTO quota_probe (id, reading, probed_at, problem) VALUES (1, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET "
+            "reading = COALESCE(excluded.reading, quota_probe.reading), probed_at = excluded.probed_at, problem = excluded.problem",
+            (reading, at, problem),
+        )
 
 
 class AccountStore:
