@@ -18,8 +18,10 @@ limite, le défaut : aucun board existant ne change) à 99. Comme le chemin du c
 réglage de cette machine que le Directeur retouche souvent, pas la grammaire versionnée de `boards/<id>.toml`. La brique Board le
 garde (`Boards.set_capacity`, `Boards.capacity`) et le dit dans sa vue ; elle ne sait pas ce qu'est une carte active.
 
-**D2. Une carte est active quand son orchestrateur a une session, qu'elle n'est ni à un état de fin ni archivée.** Elle garde sa place
-tant qu'elle attend le Directeur : la place se libère à la fin ou à l'archivage. Une carte dont le type ne donne pas d'orchestrateur
+**D2. Une carte est active quand son orchestrateur travaille, qu'elle n'est ni à un état de fin ni archivée.** Travailler : un run, une
+gate qui le retient, une sous-session en cours ou un message à lire. *Amendé (carte 49)* : un orchestrateur au repos (son run est fini)
+ne consomme rien, la carte ne tient plus de place, même quand elle attend le Directeur ; réveillée par un message ou une décision, elle
+travaille de nouveau sans attendre de place (la limite est molle, comme pour les autres messages : rien n'est refusé ni arrêté). Une carte dont le type ne donne pas d'orchestrateur
 ne compte pas : ce n'est pas du travail confié à un agent. La brique **Card** le calcule, une fois, dans sa vue (`CardsOnBoard.turns` :
 la capacité, les cartes actives, la file).
 

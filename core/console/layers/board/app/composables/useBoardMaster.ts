@@ -1,4 +1,4 @@
-// The board's master as its panel draws it: its conversations (each an agent: the one shown, a new one begun, the archived ones when
+// The board's master as its panel draws it: its conversations (each an assignment: the one shown, a new one begun, the archived ones when
 // asked), whether the panel is open, the read and the trace of the one shown, through the Session brick's routes, and the chat built from
 // both by the Session layer's own rule (`buildChat`). Read while the panel is open only: its read again and again, its trace while a run
 // goes and when a run starts or ends. Which conversation a message reaches by default is the gateway's rule: nothing is picked until the
