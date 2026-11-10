@@ -1,5 +1,5 @@
 """grammar: a board's file (`boards/<id>.toml`) read into its definition, pure. `parse(text, agents=)` reads it whole into a
-`model.Definition`, or refuses its first mistake with where it is; `starter(name)` is the file a new board starts from. The grammar
+`definition.Definition`, or refuses its first mistake with where it is; `starter(name)` is the file a new board starts from. The grammar
 below is the one `prompts` gives the session that writes a board.
 
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
@@ -144,6 +144,7 @@ from collections.abc import Collection
 from dataclasses import replace
 from typing import Any
 
+from debussy.board.definition import Cycle, Definition, Routine
 from debussy.board.model import (
     AWAITS,
     CAPACITY_MAX,
@@ -176,14 +177,11 @@ from debussy.board.model import (
     CardType,
     Column,
     Condition,
-    Cycle,
     Decided,
     Decision,
-    Definition,
     Deposited,
     JournalKind,
     Option,
-    Routine,
     State,
 )
 from debussy.kernel.errors import invalid
