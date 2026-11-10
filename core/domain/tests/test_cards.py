@@ -294,8 +294,8 @@ def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
     cards = Cards(
         world.store._ledger,
         world.sessions,
-        world.agents,
-        Boards(world.store._ledger, world.sessions, world.agents, Unread(world.folder)),
+        world.assignments,
+        Boards(world.store._ledger, world.sessions, world.assignments, Unread(world.folder)),
         media=world.media,
         clock=world.clock,
     )
@@ -309,7 +309,7 @@ class Asked(Boards):
     """The Board brick, counting the times a card asks for a board's rules: each reads the board's active definition."""
 
     def __init__(self, world):
-        super().__init__(world.store._ledger, world.sessions, world.agents, None)
+        super().__init__(world.store._ledger, world.sessions, world.assignments, None)
         self.asked = 0
 
     def rules(self, board):
@@ -322,7 +322,7 @@ def test_a_boards_cards_are_placed_on_its_definition_read_once_whatever_their_nu
     for title in ("A", "B", "C"):
         card(world, title, board="self")
     boards = Asked(world)
-    cards = Cards(world.store._ledger, world.sessions, world.agents, boards, media=world.media, clock=world.clock)
+    cards = Cards(world.store._ledger, world.sessions, world.assignments, boards, media=world.media, clock=world.clock)
     on = cards.on_board("self")
     assert (on.total, on.columns[0].count, boards.asked) == (3, 3, 1)  # each card placed and given its moves: one read
 

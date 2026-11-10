@@ -3,7 +3,7 @@ the Agent and Session bricks' interfaces and the instance's state, and owns no t
 
 Three acts, one read:
 
-    upkeep = Upkeep(sessions, agents, definition, runtime, paused=settings.paused)
+    upkeep = Upkeep(sessions, assignments, definition, runtime, paused=settings.paused)
     upkeep.state()              UpkeepState: the instance's sessions (newest first), the definition as its `debussy.toml` says it now
                                 (`defined`, or `problem` when it does not read), whether it differs from the one Debussy runs with
                                 (`changed`) and in which fields (`changes`), where the restart and update cycle is (`phase`, cycle.py),
@@ -37,7 +37,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from debussy.agent import Agents, AgentTell, Birth, Role
+from debussy.agent import Assignments, AssignmentTell, Birth, Role
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck
@@ -79,9 +79,7 @@ def title(i: Instance, text: str, topic: str = "") -> str:
 
 
 # The core's roles of the instance's master and of its subjects (ADR 0032): what they are; the instance completes them in its `roles/`.
-MASTERING = (
-    "Tu es le master de l'instance : tu veilles sur elle tout entière avec le Directeur, et chacun de ses sujets est un de tes sous-agents."
-)
+MASTERING = "Tu es le master de l'instance : tu veilles sur elle tout entière avec le Directeur, et chacun de ses sujets est un de tes sous-assignments."
 SUBJECT = """Tu es une session de l'instance de Debussy (rôle `instance`). Le Directeur t'a ouverte depuis la page Instance de la console, pour un sujet : celui de son message.
 
 Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeur. Tu peux modifier son dépôt, jamais son état, qui ne change que par la commande `debussy`. Committe chaque changement dans le dépôt de l'instance, un message d'une ligne par changement.
@@ -126,14 +124,14 @@ class Upkeep:
     def __init__(
         self,
         sessions: Sessions,
-        agents: Agents,
+        assignments: Assignments,
         instance: Instance | None,
         runtime: Path,
         *,
         clock: Callable[[], str] = now,
         paused: Callable[[], bool] = lambda: False,
     ):
-        self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, agents, instance, runtime, paused
+        self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
         self._cycle = Cycle(runtime, clock=clock)
 
     def state(self) -> UpkeepState:
@@ -171,7 +169,7 @@ class Upkeep:
             brief=told,
             default=CORE_ROLES[1],
         )
-        return self._agents.tell(AgentTell(text=text, birth=born), caller)
+        return self._agents.tell(AssignmentTell(text=text, birth=born), caller)
 
     def verify(self) -> Told:
         """The check after an update: a subject of the master, started by the Director's own act (the update they asked)."""

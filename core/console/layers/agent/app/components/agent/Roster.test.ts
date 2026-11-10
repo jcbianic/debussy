@@ -1,18 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { RoleView } from "../../utils/agents.ts";
+import type { RoleView } from "../../utils/assignments.ts";
 import Roster from "./Roster.vue";
 
 const role = (o: Partial<RoleView>): RoleView =>
   ({
     id: "lead", declared_by: ["core"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [],
-    allowed_tools: [], disallowed_tools: [], error: "", agents: 0, cost_usd: 0, ...o,
+    allowed_tools: [], disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, ...o,
   }) as RoleView;
 
-test("each role shows what it is, who declares it, its model and effort, its persona, its agents and what they cost", async () => {
+test("each role shows what it is, who declares it, its model and effort, its persona, its assignments and what they cost", async () => {
   const roles = [
-    role({ id: "lead", declared_by: ["core", "instance"], instructions: "\nTu mènes le ticket.\nLa suite.", model: "opus", effort: "high", name: "Ravel", agents: 3, cost_usd: 1.5 }),
+    role({ id: "lead", declared_by: ["core", "instance"], instructions: "\nTu mènes le ticket.\nLa suite.", model: "opus", effort: "high", name: "Ravel", assignments: 3, cost_usd: 1.5 }),
     role({ id: "scribe", declared_by: ["instance"] }),
   ];
   const { findAll } = await mount(Roster, { roles });

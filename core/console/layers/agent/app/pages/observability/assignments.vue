@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// Orchestrator: the Observabilité page's tab Agents: every agent not archived, newest first, a role held for an owner and played by
+// Orchestrator: the Observabilité page's tab Affectations: every assignment not archived, newest first, a role held for an owner and played by
 // sessions (ADR 0028), each leading to its current session. It alone speaks to the brick's composables; the agent/ components only show.
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Agents" }], observability: { label: "Agents", order: 30 } });
-useHead({ title: "Agents · Observabilité" });
+definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Affectations" }], observability: { label: "Affectations", order: 30 } });
+useHead({ title: "Affectations · Observabilité" });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 
-const { ready, data, agents, error } = useAgentList();
+const { ready, data, assignments, error } = useAssignmentList();
 await ready;
 </script>
 
@@ -18,8 +18,8 @@ await ready;
     <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="data">
-      <BaseEmpty v-if="!agents.length">Aucun agent.</BaseEmpty>
-      <AgentTable v-else :agents="agents" />
+      <BaseEmpty v-if="!assignments.length">Aucune affectation.</BaseEmpty>
+      <AgentTable v-else :assignments="assignments" />
     </template>
   </AppPage>
 </template>

@@ -15,7 +15,7 @@ from typing import Any, cast
 import pytest
 
 from debussy import account, instance
-from debussy.agent import Agents
+from debussy.agent import Assignments
 from debussy.board import BoardFiles, Boards, Issue, IssueGroup, Pull
 from debussy.build import Debussy
 from debussy.card import Cards, commands_on_board
@@ -214,7 +214,7 @@ label = "Feature"
 
 
 class World:
-    """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.agents`, `world.boards` (their
+    """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.lanes`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository, `product_down` the instance's Product; the instance's Product is acme/produit, and a board's clone is made from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
     `world.claude(...)` sets; GitHub is played too: `world.on_github[repo]` the issues it gives for any group of `repo`, `world.github_asked`
@@ -247,7 +247,7 @@ class World:
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
-        self.agents = Agents(ledger, self.sessions, roles=self.folder.parent / "roles", clock=clock)
+        self.assignments = Assignments(ledger, self.sessions, roles=self.folder.parent / "roles", clock=clock)
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroup]] = []
@@ -259,7 +259,7 @@ class World:
         self.boards = Boards(
             ledger,
             self.sessions,
-            self.agents,
+            self.assignments,
             files,
             cwd=str(self.folder.parent),
             instance="Test",
@@ -276,7 +276,7 @@ class World:
         self.cards = Cards(
             ledger,
             self.sessions,
-            self.agents,
+            self.assignments,
             self.boards,
             media=self.media,
             clock=clock,
@@ -295,7 +295,7 @@ class World:
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
             sessions=self.sessions,
-            agents=self.agents,
+            assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
             lanes=self.lanes,
@@ -342,7 +342,7 @@ class World:
             self.ledger,
             s,
             self.sessions,
-            self.agents,
+            self.assignments,
             tags=outside(self.ledger, "Debussy's repository", self._tags),
             ls=outside(self.ledger, "the Product's repository", lambda url: self.product_down),
             clock=self.clock,
@@ -358,7 +358,7 @@ class World:
         """`Debussy` on the world's bricks, for the instance `settings` define."""
         return Debussy(
             sessions=self.sessions,
-            agents=self.agents,
+            assignments=self.assignments,
             boards=self.boards,
             cards=self.cards,
             lanes=self.lanes,
