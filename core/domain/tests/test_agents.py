@@ -435,7 +435,7 @@ def test_a_version_is_not_made_by_its_persona_its_face_its_model_its_effort_nor_
         '[persona]\nface = "imagery/ravel-2.png"\nname = "Maurice"\npersonality = "Précis."\n',
     )
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
-    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9", over=Agent("lead", effort="low", model="haiku")))  # by a board
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9", over=Agent("lead", effort="low", model="haiku")))  # by the brick above
     d = world.assignments.agent("lead")
     assert [a.version for a in d.assignments] == [1, 1, 1]
     assert [(v.number, v.assignments, v.declared) for v in d.versions] == [(1, 3, True)]
@@ -459,8 +459,8 @@ def test_a_change_of_its_instructions_or_its_permissions_makes_a_version(world, 
     assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1]
 
 
-@pytest.mark.parametrize("over", [Agent("lead", instructions="Tu mènes ce board."), Agent("lead", skills=("pr",))])
-def test_a_board_that_completes_its_instructions_or_its_permissions_makes_a_version(world, over):
+@pytest.mark.parametrize("over", [Agent("lead", instructions="Tu mènes ce ticket."), Agent("lead", skills=("pr",))])
+def test_the_brick_above_completing_its_instructions_or_its_permissions_makes_a_version(world, over):
     declare(world, "lead", 'instructions = "Tu mènes."\n')
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8", over=over))
