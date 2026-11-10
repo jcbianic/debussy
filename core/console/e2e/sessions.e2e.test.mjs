@@ -1793,6 +1793,9 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
   assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
+  await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no orchestrator post
+  await page.waitForURL(/view=comparison/);
+  await page.getByText("Rien à comparer").waitFor();
   // « Apprendre » (a command too): the Director chooses which assignments the agent RH reads; a learning is born, shown in its view
   await page.keyboard.press("l");
   await page.click("[data-test=agent-learn-among] button:has-text('Toutes')");

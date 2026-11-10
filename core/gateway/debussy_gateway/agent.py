@@ -6,8 +6,8 @@ GET  /assignments/{key}                                          an assignment (
 GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its
                                                             assignments and what they cost: a read of files, which the console reads once
 GET  /agents/{id}                                           one agent: its identity, its assignments each with its version, its versions,
-                                                            its learnings and what they proposed: a read of its file, which the console
-                                                            reads once
+                                                            the comparison of each post it holds, its learnings and what they proposed:
+                                                            a read of its file, which the console reads once
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): a learning born; 409 when there is nothing to read
 GET  /agents/{id}/face                                      the image its persona names, in the instance's repository; 404 when it names

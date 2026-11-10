@@ -307,6 +307,81 @@ class AgentProposal(View):
     decided_at: str = ""
 
 
+class PostHolder(BaseModel):
+    """An agent at a post, as the brick above that gives it says it: its weight, and its share of the post's assignments (%)."""
+
+    agent: str
+    weight: int
+    share: int
+
+
+class OwnerWork(BaseModel):
+    """What a brick above says of an owner's work, the work of its assignments: how it ended (`outcome`, a word of that brick, ""
+    until it ended) and how many times the Director stepped in."""
+
+    owner: str  # <kind>:<ref> of the brick above
+    outcome: str = ""
+    interventions: int = 0
+
+
+class PostWork(BaseModel):
+    """A post's work, as the brick above that gives it says it (ADR 0042, D9): where and which post (as `AgentPost` says it), its
+    holders, and the owners whose assignments are the post's, the same work for each of them."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    holders: list[PostHolder] = []
+    owners: list[OwnerWork] = []
+
+
+class Tallied(View):
+    """Assignments of a post tallied (`model.tally`): how many, how many ended and how (by outcome), and over those that ended, the mean
+    of their cost (their trees', delegations included), of their duration (the time a run of their tree went, in seconds) and of the
+    Director's interventions. A mean is always shown with the number it is taken on (`finished`)."""
+
+    assignments: int
+    finished: int
+    outcomes: dict[str, int]
+    cost_usd: float
+    work_s: int
+    interventions: float
+
+
+class ComparedVersion(Tallied):
+    """A version of an agent at a post, and its assignments there tallied."""
+
+    number: int  # its `AgentVersion.number`
+
+
+class ComparedAgent(Tallied):
+    """An agent at a post, its assignments there tallied, and by version, newest first. One that no longer holds the post, but whose
+    assignments are among its own, has a weight and a share of 0."""
+
+    agent: str
+    name: str  # its persona's; empty: none
+    weight: int
+    share: int
+    versions: list[ComparedVersion] = []
+
+
+class PostComparison(View):
+    """The agents of a post compared on its assignments (ADR 0042, D9): its holders in the post's order, then those it no longer holds."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    agents: list[ComparedAgent] = []
+
+
+class AgentComparisons(View):
+    """The agents of each post an agent holds compared, as `Assignments.compared` answers them."""
+
+    posts: list[PostComparison] = []
+
+
 class AgentDetail(View):
     """One agent: its identity as the core and the instance declare it, its assignments (archived ones too) and its versions, newest
     first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
@@ -316,5 +391,6 @@ class AgentDetail(View):
     posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []
+    comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
     learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
     proposals: list[AgentProposal] = []  # what they proposed, newest first

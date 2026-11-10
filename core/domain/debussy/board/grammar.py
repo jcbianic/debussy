@@ -217,19 +217,31 @@ def parse(text: str, agents: Mapping[str, str] | None = None) -> Definition:
         posts += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
         posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
         for at, post in [(at, p) for at, p in posts if p is not None]:
-            for id, _ in post.agents:
-                if id not in known:
-                    raise invalid(
-                        "DEFINITION",
-                        f"{at} : l'agent {id!r} n'est déclaré ni par le board ([agents.{id}]), ni par l'instance (agents/{id}.toml), ni par le core",
-                    )
-                if known[id] != post.function:
-                    raise invalid(
-                        "DEFINITION",
-                        f"{at} : l'agent {id!r} n'est pas de la fonction {post.function} (la sienne : {known[id] or 'aucune'}) ; un poste ne"
-                        f' prend que des agents de sa fonction : function = "{post.function}", dans sa déclaration',
-                    )
+            _held(at, post, known, "ni par le board ([agents.{id}]), ni par l'instance (agents/{id}.toml), ni par le core")
     return x
+
+
+def post(value: Any, at: str, function: str, agents: Mapping[str, str] | None = None) -> Post:
+    """A post declared outside a board's file (the instance's Instance Master, ADR 0042), in the grammar of a board's: an agent, a list
+    of agents or their weights, refused with its place `at`; `agents`: the agents the core and the instance declare, each with its
+    function, those it takes checked declared and of `function`; None: not checked."""
+    p = _Reader().post(value, at, function)
+    if agents is not None:
+        _held(at, p, {**CORE_AGENTS, **agents}, "ni par l'instance (agents/{id}.toml), ni par le core")
+    return p
+
+
+def _held(at: str, post: Post, known: Mapping[str, str], nowhere: str) -> None:
+    """Each agent `post` takes is declared (`known`, with its function) and of the post's function; else refused, saying why."""
+    for id, _ in post.agents:
+        if id not in known:
+            raise invalid("DEFINITION", f"{at} : l'agent {id!r} n'est déclaré " + nowhere.format(id=id))
+        if known[id] != post.function:
+            raise invalid(
+                "DEFINITION",
+                f"{at} : l'agent {id!r} n'est pas de la fonction {post.function} (la sienne : {known[id] or 'aucune'}) ; un poste ne"
+                f' prend que des agents de sa fonction : function = "{post.function}", dans sa déclaration',
+            )
 
 
 def starter(name: str) -> str:

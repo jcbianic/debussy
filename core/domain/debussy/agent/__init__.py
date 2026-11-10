@@ -15,6 +15,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.agents()                                   # every agent declared (the core's, the instance's) or played, each completed, with its assignments
     assignments.agent("lead")         # one agent: its identity, its posts, its assignments each with the version it was born of, its versions
     assignments.face("lead")          # the image its persona names, in the instance's repository
+    assignments.compared("lead")      # the agents of each post it holds compared on the post's assignments, by agent and by version (ADR 0042, D9)
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
     assignments.renewal("assignment:3", "lead")   # when its sessions give way to a new one: its threshold (ADR 0042, D6), the pass's word
     assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
@@ -25,15 +26,18 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.functions()           each agent the core or the instance declares, with its function: what a post is checked against
 
+    PostWork(scope=, post=, holders=[PostHolder(…)], owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
+                              a post's work as a brick above says it: what the agents of the post compare on
+
     assignments.learn("lead", Learning(among="last", last=5))   # the Director asks an agent to learn from its assignments (ADR 0042,
                                   # D8): a learning born, an assignment of `hr` owned by `agent:lead`, told what lead is and what it did
     assignments.propose(file, why, caller)   # the learning's session proposes lead's file whole, and why: kept for the Director, and
                                   # shown on lead's page (`agent(id).proposals`) against its file now
 
-    wire(ledger, settings, sessions, core=, functions=, posts=)   the brick on the ledger, starting its sessions through Session,
+    wire(ledger, settings, sessions, core=, functions=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
                               the instance's agents in its `agents/`, the core's (its own, `hr`, and those of the bricks above),
-                              their functions among the words the bricks above give, the posts they hold as the bricks above say
-                              them, the thresholds of its `[relief]`
+                              their functions among the words the bricks above give, the posts they hold and their work as the
+                              bricks above say them, the thresholds of its `[relief]`
     SCHEMA_V1…SCHEMA_V7       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
@@ -50,6 +54,7 @@ from debussy.agent.learning import HR_AGENT
 from debussy.agent.service import Assignments
 from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
 from debussy.agent.views import (
+    AgentComparisons,
     AgentDetail,
     AgentListing,
     AgentPost,
@@ -60,6 +65,10 @@ from debussy.agent.views import (
     AssignmentView,
     Birth,
     Learning,
+    OwnerWork,
+    PostHolder,
+    PostWork,
+    Tallied,
 )
 from debussy.kernel.instance import Relief
 from debussy.kernel.settings import Settings
@@ -74,13 +83,16 @@ def wire(
     core: Sequence[Agent] = (),
     functions: Sequence[str] = (),
     posts: Callable[[str], Sequence[AgentPost]] = lambda id: (),
+    works: Callable[[str], Sequence[PostWork]] = lambda id: (),
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `core`: the agents
     the bricks above declare in their code, which `agents` lists; `functions`: the words of the posts they give (ADR 0042, D4);
-    `posts`: the posts an agent holds, as they say them. The brick names none of them: `build.py` hands them down."""
+    `posts`: the posts an agent holds, as they say them; `works`: the work of those posts, as they say it (ADR 0042, D9). The brick names none of them: `build.py` hands them down."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    return Assignments(ledger, sessions, agents=folder, core=(HR_AGENT, *core), functions=functions, posts=posts, relief=relief)
+    return Assignments(
+        ledger, sessions, agents=folder, core=(HR_AGENT, *core), functions=functions, posts=posts, works=works, relief=relief
+    )
 
 
 __all__ = [
@@ -92,6 +104,7 @@ __all__ = [
     "SCHEMA_V6",
     "SCHEMA_V7",
     "Agent",
+    "AgentComparisons",
     "AgentDetail",
     "AgentListing",
     "AgentPost",
@@ -103,7 +116,11 @@ __all__ = [
     "Assignments",
     "Birth",
     "Learning",
+    "OwnerWork",
     "Persona",
+    "PostHolder",
+    "PostWork",
+    "Tallied",
     "parse_agent",
     "wire",
 ]

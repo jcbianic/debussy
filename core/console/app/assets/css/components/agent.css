@@ -54,6 +54,13 @@
 .org-star text { fill: var(--sk-ink); font-size: 11px; text-anchor: middle; }
 .org-star:hover text { text-decoration: underline; }
 
+/* AgentComparison: a post, its name then where; an agent's versions under it, lighter; the number a mean is taken on, beside it. */
+.agent-post { display: flex; flex-direction: column; gap: 8px; }
+.agent-post + .agent-post { margin-top: 24px; }
+.agent-post h2 { margin: 0; font-size: 15px; }
+.agent-version { padding-left: 16px; color: var(--sk-ink2); }
+.agent-count { color: var(--sk-ink2); font-size: 12px; }
+
 /* An agent learns from its assignments (ADR 0042, D8): the dialog that launches it, what its learnings proposed. */
 .agent-learn-help { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
 .agent-proposals { margin: 0 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
