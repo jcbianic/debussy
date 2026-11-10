@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A card's tabs, by category: its types of artifact as its board files them (a count each, a dot when a decision awaits on it or a
-// question is open), then what every card has: its talk with its orchestrator, its diff (the files its sessions changed), its journal and its timeline (the journal told
+// question is open), then, as Observabilité, what every card has: its talk with its orchestrator, its diff (the files its sessions changed), its journal and its timeline (the journal told
 // as time). The page says which is open; a click asks for another.
 import type { CardGroup } from "../../utils/cards";
 
@@ -28,7 +28,7 @@ const emit = defineEmits<{ select: [id: string] }>();
       </ul>
     </div>
     <div class="card-tabs__group">
-      <p class="card-tabs__label">La carte</p>
+      <p class="card-tabs__label">Observabilité</p>
       <ul role="tablist">
         <li>
           <button type="button" role="tab" class="card-tab" :aria-selected="active === CARD_TALK_TAB" data-test="card-tab-talk" @click="emit('select', CARD_TALK_TAB)">
