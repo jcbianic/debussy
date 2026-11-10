@@ -272,6 +272,7 @@ def test_a_feature_goes_only_through_its_own_path(rules):
     feature = rules.lanes.type("feature")
     assert feature.states == ["scope", "building", "ready", "landed"] and feature.birth == "scope"
     assert (feature.branch, feature.wake) == ("lane", []) and rules.lanes.type("release").wake == ["integrated", "closed"]
+    assert [t.id for t in rules.lanes.types] == ["release", "feature"]  # in order: the first is the default
 
 
 def test_the_journal_of_a_lane_takes_the_kinds_of_its_type_and_its_questions_wait(rules):

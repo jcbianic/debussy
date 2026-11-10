@@ -121,3 +121,14 @@
 .card-fab__boards button { flex: 1 1 auto; }
 .board-talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .board-talk__archived { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); }
+
+/* BoardRoutines: a board's routines in its rail, one block each: its name and interval, what holds it back, its last card, its buttons. */
+.board-routines { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.board-routine { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--sk-line); }
+.board-routine:last-child { padding-bottom: 0; border-bottom: 0; }
+.board-routine__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0; }
+.board-routine small { color: var(--sk-ink2); font-size: 12px; }
+.board-routine[data-held="off"] .board-routine__head b { color: var(--sk-ink2); text-decoration: line-through; }
+.board-routine__actions { display: inline-flex; gap: 12px; margin-top: 4px; }
+.board-routine__actions button { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.board-routine__actions button:disabled { opacity: .5; cursor: default; }

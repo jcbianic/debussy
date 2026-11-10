@@ -34,7 +34,12 @@ its verbs:
                                 and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
   counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
-                                place (its capacity, `Boards.capacity`; none: no limit)
+                                place (its capacity, `Boards.capacity`; none: no limit); then the card of each routine of the boards
+                                that is due opened (ADR 0041)
+  routines(board)               the routines a board declares, each where it is: when it last opened a card and when it is due, and
+                                what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
+  run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
+  switch(board, id, on, caller) a routine switched off or on again on this machine (the ledger's, never the board's file)
   timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
                                 (work, the Director's wait, the system), what happened in each; from the ledger alone
   journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
@@ -59,7 +64,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -72,6 +77,7 @@ from debussy.board import (
     DecisionView,
     Facts,
     Orchestration,
+    RoutineView,
     Rules,
     WaitingView,
     Works,
@@ -117,6 +123,8 @@ from debussy.card.views import (
     NewCard,
     PlacedCard,
     Released,
+    Routines,
+    RoutineState,
     StateLineView,
     Timeline,
     TurnsView,
@@ -135,9 +143,23 @@ TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 
 
 class Cards:
-    def __init__(self, ledger: Ledger, sessions: Sessions, agents: Agents, boards: Boards, *, media: Path, clock: Callable[[], str] = now):
-        """`media`: where the cards' artifacts are kept (`<runtime>/media/cards`)."""
+    def __init__(
+        self,
+        ledger: Ledger,
+        sessions: Sessions,
+        agents: Agents,
+        boards: Boards,
+        *,
+        media: Path,
+        clock: Callable[[], str] = now,
+        paused: Callable[[], bool] = lambda: False,
+        quota: Callable[[str], bool] = lambda worst: True,
+    ):
+        """`media`: where the cards' artifacts are kept (`<runtime>/media/cards`); `paused`: whether Debussy is paused (what a routine
+        waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
+        composition root: Card names no Account)."""
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, agents, boards, clock
+        self._paused, self._quota = paused, quota
         self._media = Media(media)
         self._lock = ledger.lock
 
@@ -627,12 +649,14 @@ class Cards:
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
 
     def sweep(self) -> Released:
-        """The engine's pass over the cards in line: on each board with a place left, the oldest cards that wait are started, each as the
-        orchestrator its board's rules give it. A refusal (the pause) leaves the card in line for the next pass. Idempotent."""
+        """The engine's pass: on each board with a place left, the oldest cards that wait are started, each as the orchestrator its
+        board's rules give it (a refusal, the pause, leaves the card in line for the next pass); then each of its routines that is due
+        opens its card (ADR 0041). A board that has cards or declares routines is passed over. Idempotent."""
         started: list[int] = []
+        opened: list[int] = []
         with self._lock:
             boards = self._store.boards()
-        for board in boards:
+        for board in sorted({*boards, *self._boards.routined()}):
             try:
                 rules = self._boards.rules(board)
             except DomainError:  # a board gone or unreadable: its cards wait for it
@@ -641,9 +665,35 @@ class Cards:
             for id in turns.starts:
                 if self._start(cards[id], rules, engine("sweep")):
                     started.append(id)
+            opened += self._open_due(board, rules)
             self._announce(board, engine("sweep"))
             self._stage(board, engine("sweep"))
-        return Released(started=started)
+        return Released(started=started, opened=opened)
+
+    def routines(self, board: str) -> Routines:
+        """The routines a board declares, each where it is (`RoutineState`), in the board's order: the quota is read, so this is a read
+        of its own, not the console's poll of the cards."""
+        board = checked_id(board)
+        rules = self._boards.rules(board)
+        return Routines(board=board, routines=[self._routine(board, r, rules) for r in rules.routines])
+
+    def run_routine(self, board: str, id: str, caller: Caller = DIRECTOR) -> CardView:
+        """The routine's card opened now, written as the caller's (the Director's by default): nothing holds it back, neither its
+        interval, its card in flight, the quota, the places, the switch nor the pause (a card born in the pause waits for it to end).
+        The interval counts from it."""
+        board = checked_id(board)
+        rules = self._boards.rules(board)
+        return self._open(board, self._declared(rules, id), caller)
+
+    def switch(self, board: str, id: str, on: bool, caller: Caller = DIRECTOR) -> RoutineState:
+        """The routine switched on or off on this machine: off, the pass opens none of its cards (the Director may still run it). The
+        board's file is not touched: a change of interval is a decision of design, this is for stopping one for a while."""
+        board = checked_id(board)
+        rules = self._boards.rules(board)
+        r = self._declared(rules, id)
+        with self._lock:
+            self._store.set_routine_off(board, r.id, None if on else self._clock())
+        return self._routine(board, r, rules)
 
     def counts(self) -> CardCounts:
         """How many cards not archived each board has, by state: cheap, from the ledger alone (the console's sidebar polls it)."""
@@ -731,12 +781,65 @@ class Cards:
                 c = replace(c, state=t.birth, type=t.id)
             at = self._clock()
             c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
-            self._store.write(Entry(c.id, at, caller, "created", c.title))
+            self._store.write(Entry(c.id, at, caller, "created", f"née de la routine {c.routine}" if c.routine else c.title))
             if c.state:
                 self._store.write(Entry(c.id, at, caller, "state", c.state, state=c.state))
         if rules is not None:
             self._orchestrate(c, rules, caller)
         return CardView.of(c, self._names([caller]))
+
+    @staticmethod
+    def _declared(rules: Rules, id: str) -> RoutineView:
+        """The routine the board declares under `id`, or refused."""
+        if (r := next((x for x in rules.routines if x.id == id), None)) is None:
+            known = ", ".join(x.id for x in rules.routines) or "aucune"
+            raise not_found("ROUTINE", f"le board n'a pas de routine {id!r} : {known}")
+        return r
+
+    def _open(self, board: str, r: RoutineView, caller: Caller) -> CardView:
+        """A routine's card, born as any card of its board, of the routine's type, title and brief."""
+        return self._add(CardEntry(r.title, "", brief=r.brief, board=board, requester=caller, routine=r.id), r.type, caller)
+
+    def _open_due(self, board: str, rules: Rules) -> builtins.list[int]:
+        """The cards the routines of the board that are due open, one at a time, each judged on the board as the one before left it
+        (two routines that ask the last place do not both open). Nothing while Debussy is paused. A routine that fails to open its
+        card (its board edited meanwhile) is left for the next pass, the others go on."""
+        opened: list[int] = []
+        for r in rules.routines:
+            if self._paused() or self._routine(board, r, rules).held:
+                continue
+            try:
+                opened.append(self._open(board, r, engine("routine")).id)
+            except DomainError:
+                continue
+        return opened
+
+    def _routine(self, board: str, r: RoutineView, rules: Rules) -> RoutineState:
+        """Where a routine is now: its last card, when it is due, and the first thing that holds it back, in the order the Director
+        would ask: the switch, the pause, its card in flight, its interval, the quota, the places. The quota, which is read outside the
+        ledger, is asked last, and only if nothing else holds the routine."""
+        with self._lock:
+            off = r.id in self._store.routines_off(board)
+            last = self._store.last_routines(board).get(r.id)
+        turns, live = self._line(board, rules)
+        due = d.due_at(last.created_at, r.every) if last else ""
+        held: Literal["", "off", "paused", "running", "waiting", "quota", "places"] = ""
+        why = ""
+        if off:
+            held, why = "off", "coupée sur cette machine"
+        elif self._paused():
+            held, why = "paused", "Debussy est en pause"
+        elif last is not None and last.id in live:
+            held, why = "running", f"la carte {last.id} de cette routine travaille encore"
+        elif due > self._clock():
+            held, why = "waiting", f"prochaine à {due}"
+        elif r.quota and not self._quota(r.quota):
+            held, why = "quota", f"le quota dépasse « {r.quota} »"
+        elif r.places and (spare := turns.spare) is not None and spare < r.places:
+            held, why = "places", f"il faut {r.places} {'place libre' if r.places == 1 else 'places libres'}, il en reste {spare}"
+        return RoutineState(
+            routine=r, on=not off, card=last.id if last else 0, last_at=last.created_at if last else "", next_at=due, held=held, why=why
+        )
 
     def _orchestrate(self, c: CardEntry, rules: Rules, caller: Caller) -> None:
         """The orchestrator of a new card born, an agent the card owns, if its board's rules give one, and its first session started on

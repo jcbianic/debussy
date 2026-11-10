@@ -15,6 +15,8 @@ Three acts, one read:
                                 the subject is about when the caller says it (its shortcuts: shortcuts.py), followed by the text, which may
                                 be empty. One agent per subject: the Director then speaks to it on its session page. The master,
                                 `instance:<id>` its owner, is born with the first subject, with no session of its own yet
+    upkeep.verify()             after an update that went through: a subject of the master, topic `VERIFY_TOPIC`, told to check that the
+                                boards and their cards came up whole (`VERIFY`), for the Director to read what it found
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
                                 definition again: asked through the cycle (cycle.py), which `debussy start` watches. Refused to a
                                 session other than the instance's; invalid while the definition does not read (the restart would
@@ -87,6 +89,17 @@ Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeu
 Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
 
 
+VERIFY_TOPIC = "Vérification après la mise à jour"
+VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau code. Certains déploiements cassent les boards : vérifie que tout est reparti, avant que le Directeur ne s'en aperçoive.
+
+1. `debussy instance show` : la version de Debussy qui tourne, et la définition de l'instance.
+2. `debussy board list`, puis pour chaque board `debussy board show --id <id>` : sa définition se lit-elle, son master répond-il, son clone est-il là (`debussy board clone --id <id>`) ? `debussy board sync` relit les boards et le dit s'il en trouve un qui casse.
+3. `debussy card list` et `debussy card awaiting` : les cartes sont-elles là, dans des états que leur board connaît, aucune bloquée par la mise à jour ?
+4. `debussy session list` : aucune session en erreur depuis le redémarrage.
+
+Ne corrige rien dans l'état de Debussy. Si la définition de l'instance ou un board en est la cause, corrige son fichier et dis-le. Conclus en une ligne par board : « ok », ou ce qui casse et ce que le Directeur doit décider. Aucun board : dis-le simplement."""
+
+
 def brief(i: Instance, runtime: Path) -> str:
     """What the instance's session is told before anything else, its role saying what it is: what it works on, what to set up, what not
     to touch, how to restart."""
@@ -155,6 +168,10 @@ class Upkeep:
             default=Role(ROLE, instructions=SUBJECT),
         )
         return self._agents.tell(AgentTell(text=text, birth=born), caller)
+
+    def verify(self) -> Told:
+        """The check after an update: a subject of the master, started by the Director's own act (the update they asked)."""
+        return self.start("", DIRECTOR, subject=VERIFY, topic=VERIFY_TOPIC)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         i = self._need()

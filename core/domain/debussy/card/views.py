@@ -18,6 +18,7 @@ from debussy.board import (
     JournalKindView,
     MoveView,
     RetypeView,
+    RoutineView,
     WaitingView,
 )
 from debussy.card import timeline as tl
@@ -63,6 +64,7 @@ class CardView(View):
     type: str = ""  # its card type on its board; empty on no board
     issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
     issue_url: str = ""  # where that issue is read on GitHub
+    routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
@@ -82,6 +84,7 @@ class CardView(View):
             type=c.type,
             issue=c.issue,
             issue_url=issue_url(c.issue),
+            routine=c.routine,
         )
 
 
@@ -527,9 +530,33 @@ class TurnsView(View):
 
 
 class Released(View):
-    """What the engine's pass did for the cards in line: those it started, by number."""
+    """What the engine's pass did for the cards in line and the routines: the cards it started, and those a routine opened, by number."""
 
     started: list[int] = []
+    opened: list[int] = []
+
+
+class RoutineState(View):
+    """A routine of a board and where it is (ADR 0041): what it declares (`routine`), whether it is on (the switch of this machine), the
+    card it last opened (`card`, 0: none) and when (`last_at`), when it is due next (`next_at`, empty: now), and what holds it back now
+    (`held`: empty nothing, else `off`, `paused`, `running` its card is not done, `waiting` its interval, `quota`, `places`; `why`
+    says it in words)."""
+
+    routine: RoutineView
+    on: bool = True
+    card: int = 0
+    last_at: str = ""
+    next_at: str = ""
+    held: Literal["", "off", "paused", "running", "waiting", "quota", "places"] = ""
+    why: str = ""
+
+
+class Routines(View):
+    """The routines a board declares, each where it is: what the board's page shows of them. Read with the account's quota, so apart
+    from the cards the console polls (`CardsOnBoard`)."""
+
+    board: str
+    routines: list[RoutineState] = []
 
 
 class CardsOnBoard(View):

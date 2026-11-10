@@ -8,7 +8,7 @@ stays outside the pure rules' import contract."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 
 from debussy.agent import Role, parse_role
@@ -23,6 +23,7 @@ from debussy.board.views import (
     MoveView,
     Orchestration,
     RetypeView,
+    RoutineView,
     StateView,
     WaitingView,
 )
@@ -166,6 +167,11 @@ class CycleRules:
             raise invalid("TYPE", f"le board « {self._cycle.name} » n'a pas de type de {noun} {type!r} : {known}")
         return self._types[t.id]
 
+    @property
+    def types(self) -> list[CardTypeView]:
+        """The types the board declares for this cycle, in order: the first is the default (none declared: none)."""
+        return [self._types[t.id] for t in self._cycle.types]
+
     def type_of(self, facts: d.Facts) -> CardTypeView:
         """The card's type: its own, or `OFF` ("" its id) once the board no longer declares it (`model.Cycle.type_of`)."""
         return self._types[self._cycle.type_of(facts).id]
@@ -219,11 +225,12 @@ class CycleRules:
 class Rules:
     """A board's rules, its active definition read once (`Boards.rules`): `cards` judges a card on its facts, and weighs its activity
     by the board's `[activity]` (`cards.doing`); `lanes` judges a lane on its facts by the cycle of its lanes (no state when the board
-    declares none); `columns` groups its cards' states for the console."""
+    declares none); `columns` groups its cards' states for the console, `routines` are the cards it opens by itself (ADR 0041)."""
 
     columns: list[ColumnView]
     cards: CycleRules
     lanes: CycleRules
+    routines: list[RoutineView] = field(default_factory=list)
 
     @classmethod
     def of(cls, board: str, x: d.Definition) -> Rules:
@@ -231,6 +238,7 @@ class Rules:
             columns=[ColumnView.of(c) for c in x.columns],
             cards=CycleRules(board, x, x.cards),
             lanes=CycleRules(board, x, x.lanes, d.lane_orchestration),
+            routines=[RoutineView.of(y) for y in x.routines],
         )
 
     @classmethod

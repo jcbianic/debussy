@@ -6,6 +6,7 @@
     host/      the Host brick, beside Session: the machine's measures now and their history; `Host`
     board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`
     card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Boards`
+    lane/      the Lane brick, above Card: a body of work on a board that lands as one, its type, its destination, its branch (ADR 0024); `Lanes`
     instance/  what Debussy does for the instance (ADR 0015; a module, not a brick: no table): its files, versions, sessions; `Keeper`
     account/   the Account brick, beside Board: the Claude Code account the sessions run under, its quota (ADR 0020); `Accounts`
     schema.py  the one ledger: every brick's tables, its migrations in order across bricks

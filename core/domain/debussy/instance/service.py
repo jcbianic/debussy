@@ -27,6 +27,7 @@ it, the instance's versions (`update`), its upkeep (`upkeep`: its session, its r
                         the Director's shortcuts, written in `debussy.toml` (its `[shortcuts]` tables), as the file now says them
     start_shortcuts(text, commands, caller)
                         a new session of the instance on its shortcuts: told their grammar, the console's commands and their keys
+    verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
     restart(caller)     ask the `debussy start` that runs to restart
     update(caller)      ask the `debussy start` that runs to update Debussy's checkout (pull, sync) and restart on the new code; the
                         Director's alone; refused to an installed Debussy, which an update moves to another published version"""
@@ -183,6 +184,9 @@ class Keeper:
 
     def start(self, text: str = "", caller: Caller = DIRECTOR) -> Told:
         return self._upkeep.start(text, caller)
+
+    def verify(self) -> Told:
+        return self._upkeep.verify()
 
     def shortcuts(self) -> Shortcuts:
         return chosen_shortcuts(self.definition)

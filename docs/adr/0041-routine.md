@@ -1,0 +1,60 @@
+# ADR 0041 — La routine : un board ouvre de lui-même, à intervalle régulier, une carte, sous conditions
+
+**Statut** : proposé (2026-11-10), en attente de la confirmation du Directeur. Vient de la carte 29 : un travail de fond récurrent
+(par exemple l'hygiène d'architecture, toutes les demi-heures, si le quota le permet et que le board a de la place) n'est lancé que si
+le Directeur y pense. Rien dans Debussy ne fait travailler un board « tout seul » ; une carte naît d'une main (le Directeur, une
+issue armée). (Le cadrage la nommait ADR 0037 ; ce numéro est pris par la pause d'un état.)
+
+## Les décisions
+
+**D1. Une routine est déclarée par le board, dans son fichier.** `[[routines]]` de `boards/<id>.toml` : `id` (un mot, unique),
+`label`, `every` (`"30m"`, `"2h"`, `"1d"` : de une minute à sept jours), `type` (celui de la carte ouverte ; le premier du board par
+défaut, et un type qu'il déclare), `title` (une ligne), `brief` (le texte de la carte), et `[routines.when]` : `quota` (`ok` ou
+`warn`, le niveau du quota au pire) et `places` (au moins ce nombre de places libres, de 1 à 99). Toutes les conditions sont
+requises ; aucune : toujours. Le fichier est versionné : changer un intervalle est une décision de conception. La brique Board la
+valide à la lecture, avec la place de la faute (`routines[0].every`), l'expose dans sa vue (`BoardView.routines`, `Rules.routines`),
+et ne sait pas ce qu'est une carte. Un board qui déclare des routines déclare au moins un type de carte. Pas de cron ni d'horaires
+ouvrés : au deuxième besoin.
+
+**D2. L'action est une seule : ouvrir une carte.** Elle naît comme toute autre (son orchestrateur démarre, ou attend sa place si le
+board est plein), à l'état de naissance de son type ; ce n'est pas la routine qui la fait avancer. Dire quelque chose au master
+n'arrive qu'avec son deuxième usage.
+
+**D3. La passe ouvre la carte d'une routine échue (`Cards.sweep`).** Une routine est échue quand l'intervalle est écoulé depuis la
+dernière carte qu'elle a ouverte (aucune : elle l'est) **et** que rien ne la retient, dans cet ordre : elle est coupée (D5) ; Debussy
+est en pause (`PAUSE`) ; sa dernière carte n'est pas finie (ni à un état de fin, ni archivée) ; l'intervalle ; le quota ; les places.
+La passe est idempotente : répétée, elle n'ouvre qu'une carte. Jamais deux cartes d'une même routine en vol : pas d'empilement si le
+travail est lent. **Rien n'est rattrapé** : l'intervalle se compte depuis la carte ouverte, quand la passe l'a ouverte ; une machine
+éteinte une nuit ouvre une carte à son réveil, pas seize. Deux routines d'un board qui demandent la dernière place ne s'ouvrent pas
+toutes les deux : chacune est jugée sur le board tel que la précédente l'a laissé.
+
+**D4. La routine attend les places, elle ne fait pas la file.** `places` compte la capacité du board (ADR 0034) moins les cartes qui
+travaillent et celles qui attendent leur tour ; un board sans limite a toujours une place. Une routine dont les conditions ne
+tiennent pas n'ouvre pas de carte qui irait gonfler la file.
+
+**D5. La carte née garde sa routine, et le journal le dit.** `cards.routine` (migration 27) la fixe à la création ; la première ligne
+du journal est « née de la routine <id> », signée `engine:routine` (celle de la passe) ou du Directeur (D7). Le dernier
+déclenchement n'est pas gardé à part : c'est la carte la plus récente de la routine, archivée ou non, lue dans `cards` (rien à
+tenir en pas avec elle). L'interrupteur est, lui, un réglage de la machine, comme la capacité : `card_routine_off` (board, routine,
+depuis quand) ; sans ligne, la routine est allumée. Il coupe une routine sans éditer le fichier ; il ne dit rien du fichier.
+
+**D6. Card ne nomme pas Account : le quota est une question que la racine lui passe.** `build.py` donne à `card.wire` une fonction
+`quota(worst) -> bool` (`Accounts.within`) : le niveau du quota est au pire `worst`, un quota inconnu (`neutral`) l'étant de
+tout niveau. Les mots `ok` et `warn` de la grammaire sont ceux des niveaux de l'Account ; Board ne les importe pas (une brique ne
+nomme que celles en dessous). La pause de Debussy est celle des réglages (`settings.paused`).
+
+**D7. Les bords.** `debussy board routines --id B` (déclarées, dernière carte, prochaine échéance, ce qui retient),
+`debussy board routine run|on|off --id B --routine R` ; `GET /boards/{id}/routines`, `POST /boards/{id}/routines/{r}/run`,
+`PUT /boards/{id}/routines/{r}` `{on}` ; une section « Routines » dans le rail de la page du board. Lancer à la main ignore tout
+ce qui retient (conditions, carte en vol, interrupteur, pause : une carte née dans la pause attend sa fin) et s'écrit au nom de qui
+la lance, le Directeur hors d'une session ; l'intervalle se compte alors depuis cette carte. Ce que retient une routine est une règle
+du domaine, dite une fois par la brique (`RoutineState.held`, `why`, `next_at`) : la CLI et la console l'affichent. La lecture
+(`Cards.routines`) lit le quota, donc la console la fait à part des cartes qu'elle relit sans cesse, et seulement pour un board qui
+déclare des routines.
+
+## Ce qui n'est pas décidé
+
+Plusieurs actions (parler au master, déplacer une carte), des conditions d'horaire, un déclenchement par événement ; un historique des
+déclenchements ratés ; que la routine ouvre sa carte dans un état autre que celui de naissance de son type. Deux passes qui tourneraient
+en même temps (deux processus) pourraient ouvrir chacune une carte : la passe est unique dans la passerelle (ADR 0018 : l'identité et
+l'exclusivité sont déclarées, non prouvées).

@@ -23,7 +23,7 @@ import threading
 from collections.abc import Callable
 
 from debussy.account.claude import Claude, Prompt
-from debussy.account.model import Account, Expected, Login, Quota, QuotaHistory, QuotaSampled, email_of, look_due, parse
+from debussy.account.model import LEVELS, Account, Expected, Login, Quota, QuotaHistory, QuotaSampled, email_of, look_due, parse
 from debussy.account.quota import Quotas
 from debussy.account.store import AccountStore
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -97,6 +97,12 @@ class Accounts:
         with self._lock:
             expected = self._store.expected()
         return q.model_copy(update={"expected": expected})
+
+    def within(self, worst: str) -> bool:
+        """Whether the quota's level is at worst `worst` (`ok`, `warn`…): a quota not known (`neutral`) is within any. What the boards'
+        routines ask before they open a card (ADR 0041), handed by the composition root to the brick above."""
+        levels: tuple[str, ...] = LEVELS
+        return levels.index(self.quota().level) <= levels.index(worst)
 
     def probe(self, force: bool = False) -> Quota:
         return self._quotas.probe(force).model_copy(update={"expected": self._looked()})
