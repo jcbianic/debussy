@@ -51,7 +51,7 @@ def core_agents() -> tuple[Agent, ...]:
 def declared(x: definition.Definition, id: str) -> Agent | None:
     """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
     table = x.agent(id)
-    return parse_agent(id, table, f"agents.{id}") if table is not None else None
+    return parse_agent(id, table, f"agents.{id}", line=False) if table is not None else None
 
 
 def agents_read(x: definition.Definition) -> definition.Definition:

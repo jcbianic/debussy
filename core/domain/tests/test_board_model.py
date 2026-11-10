@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from debussy.board import fold, grammar, prompts
+from debussy.board import fold, grammar, prompts, rules
 from debussy.board import model as m
 from debussy.board.model import Facts
 from debussy.kernel.errors import DomainError, Kind
@@ -279,6 +279,12 @@ def test_a_board_names_the_roles_of_its_agents_declared_by_it_the_instance_or_th
     assert grammar.parse(text).master == "chef"  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'orchestrator = "card-orchestrator"\n')
     assert grammar.parse(core, agents=[]).cards.types[0].orchestrator == m.ORCHESTRATOR_ROLE  # the core's
+
+
+def test_a_board_writes_neither_the_department_nor_the_chief_of_an_agent():
+    with pytest.raises(DomainError) as e:
+        rules.agents_read(grammar.parse(minimal('[agents.chef]\nreports_to = "ravel"\n')))
+    assert e.value.why.startswith("agents.chef.reports_to : le département et la ligne d'un agent s'écrivent dans son fichier")
 
 
 def test_the_former_roles_table_is_refused_saying_where_an_agent_is_written():
