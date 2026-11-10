@@ -28,7 +28,7 @@ from debussy.agent.roles import ROLES, Persona, Role
 from debussy.agent.roles import parse as parse_role
 from debussy.agent.service import Agents
 from debussy.agent.store import SCHEMA_V1, SCHEMA_V2
-from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth, Owned
+from debussy.agent.views import AgentDetail, AgentListing, AgentTell, AgentView, Birth
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
@@ -40,7 +40,6 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions) -> Agents:
 
 
 __all__ = [
-    "ROLES",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "AgentDetail",
@@ -49,7 +48,6 @@ __all__ = [
     "AgentView",
     "Agents",
     "Birth",
-    "Owned",
     "Persona",
     "Role",
     "parse_role",

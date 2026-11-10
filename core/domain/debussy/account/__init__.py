@@ -38,8 +38,6 @@ from debussy.account.model import (
     Quota,
     QuotaHistory,
     QuotaSampled,
-    QuotaWindow,
-    Reading,
 )
 from debussy.account.quota import Quotas
 from debussy.account.service import Accounts
@@ -69,7 +67,5 @@ __all__ = [
     "Quota",
     "QuotaHistory",
     "QuotaSampled",
-    "QuotaWindow",
-    "Reading",
     "wire",
 ]

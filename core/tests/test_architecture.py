@@ -290,6 +290,101 @@ def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
     assert {"", *agent_roles.EFFORTS} == set(typing.get_args(Effort.__value__))
 
 
+# A brick's interface is what its callers use, no more (a deep module): every name a brick or a module exports (`__all__`), and every
+# public verb of its service, has a user in production code outside it (another brick, the composition root, an edge). What only the
+# tests use is listed below, with why: the lists only shrink.
+FOR_TESTS = {
+    "session": {"FakeAgent", "RateWindowView"},  # the runner the World runs sessions with; a rate window a test builds
+    "agent": {"Persona"},  # a role's persona a test declares
+    # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes) and the GitHub values it plays
+    "board": {
+        "BoardFiles",
+        "AUTHOR_ROLE",
+        "MASTER_ROLE",
+        "ORCHESTRATOR_ROLE",
+        "ICONS",
+        "COLORS",
+        "CAPACITY_MAX",
+        "CORE_KINDS",
+        "Doing",
+        "Issue",
+        "IssueGroup",
+        "Pull",
+    },
+    "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
+    "host": {"Reading"},  # what the World's machine says
+    "account": set(),
+    "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
+}
+VERBS_FOR_TESTS = {"card": {"deposit"}}  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
+
+
+def exported(module: str) -> list[str]:
+    tree = ast.parse((DOMAIN / module / "__init__.py").read_text(encoding="utf-8"))
+    [names] = [n.value for n in tree.body if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "__all__" for t in n.targets)]
+    return [e.value for e in ast.walk(names) if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+
+
+def names_used(module: str, source: str) -> set[str]:
+    """The names of `debussy.<module>` that `source` uses: imported from its package, or read on it (`account.wire`)."""
+    tree, used, bound = ast.parse(source), set(), {f"debussy.{module}"}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module == f"debussy.{module}":
+            used |= {a.name for a in n.names}
+        if isinstance(n, ast.ImportFrom) and n.module == "debussy":
+            bound |= {a.asname or a.name for a in n.names if a.name == module}
+    return used | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and ast.unparse(n.value) in bound}
+
+
+def production_outside(module: str) -> list[str]:
+    files = [*DOMAIN.rglob("*.py"), *CLI.rglob("*.py"), *GATEWAY.rglob("*.py")]
+    return [p.read_text(encoding="utf-8") for p in files if (DOMAIN / module) not in p.parents and "__pycache__" not in p.parts]
+
+
+def interface_unused(exports: list[str], used: set[str], verbs: list[str], called: str, kept: set[str], kept_verbs: set[str]) -> list[str]:
+    """What an interface offers that nothing outside uses (`exports` against `used`, `verbs` against the `.verb(` of `called`), but what
+    is `kept` for the tests; and what is kept but used, or no longer offered."""
+    names = [x for x in exports if not x.startswith("SCHEMA_") and x != "wire"]
+    found = [f"{x}: exported, used by nothing outside" for x in names if x not in used and x not in kept]
+    found += [f"{x}: kept for the tests, but used outside or not exported" for x in sorted(kept) if x in used or x not in names]
+    idle = {v for v in verbs if not re.search(rf"\.{v}\(", called)}
+    found += [f"{v}(): a verb nothing outside calls" for v in sorted(idle - kept_verbs)]
+    return found + [f"{v}(): kept for the tests, but called outside or gone" for v in sorted(kept_verbs - idle)]
+
+
+def service_verbs(module: str) -> list[str]:
+    tree = ast.parse((DOMAIN / module / "service.py").read_text(encoding="utf-8"))
+    service = max((c for c in tree.body if isinstance(c, ast.ClassDef)), key=lambda c: len(c.body))
+    return [m.name for m in service.body if isinstance(m, ast.FunctionDef) and not m.name.startswith("_")]
+
+
+def test_every_name_and_verb_of_an_interface_has_a_user_outside():
+    found = []
+    for module in [*bricks(), *MODULES]:
+        sources = production_outside(module)
+        used = set().union(*(names_used(module, s) for s in sources))
+        unused = interface_unused(
+            exported(module), used, service_verbs(module), "\n".join(sources), FOR_TESTS[module], VERBS_FOR_TESTS.get(module, set())
+        )
+        found += [f"debussy.{module}: {x}" for x in unused]
+    assert not found, "\n".join(found)
+
+
+def test_the_interface_guard_bites():
+    assert names_used("host", "from debussy.host import Host, wire\nfrom debussy import account\naccount.wire(x)") == {"Host", "wire"}
+    assert names_used("account", "from debussy import account as a\na.wire(x)\nb.quota") == {"wire"}
+    assert interface_unused(["Host", "Probe", "SCHEMA_V1", "wire"], {"Host"}, ["now"], "h.now()", set(), set()) == [
+        "Probe: exported, used by nothing outside"
+    ]
+    assert interface_unused(["Host", "Reading"], {"Host"}, ["now", "sample"], "h.now()", {"Reading"}, set()) == [
+        "sample(): a verb nothing outside calls"
+    ]
+    assert interface_unused(["Host"], {"Host"}, ["now"], "h.now()", {"Gone"}, {"now"}) == [
+        "Gone: kept for the tests, but used outside or not exported",
+        "now(): kept for the tests, but called outside or gone",
+    ]
+
+
 # Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
 # it, in its code, its SQL, its help, its routes, its screens or its tests. An owner from another brick is an opaque `<kind>:<ref>`;
 # the tests use made-up kinds (`ticket:12`).
