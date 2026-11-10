@@ -12,7 +12,9 @@ const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives o
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
 const route = useRoute();
 const crumbNames = useCrumbNames();   // what a page calls a value of its route (useCrumbName)
-const crumbs = computed(() => resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value));
+const trail = useCrumbTrail();   // the trail a page draws itself (useCrumbs), for its own path only
+const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "sessions-key" ? String(route.params.key) : ""));   // a session of a card: Board › Carte › Session
+const crumbs = computed(() => (trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value)));
 
 const { skin, skins } = useSkin();
 const { mode, modes } = useMode();

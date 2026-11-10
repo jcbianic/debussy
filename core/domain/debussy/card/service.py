@@ -125,6 +125,7 @@ from debussy.card.views import (
     Released,
     Routines,
     RoutineState,
+    SessionHome,
     StateLineView,
     Timeline,
     TurnsView,
@@ -486,6 +487,7 @@ class Cards:
         )
         return CardDetail(
             card=CardView.of(c, names),
+            board_name=rules.cards.board_name if rules else "",
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=sessions,
@@ -741,6 +743,26 @@ class Cards:
             cards = self._store.cards(e.card for e in found)
         lines = j.read(found, cards, self._names(e.actor for e in found), self._words(cards.values(), known))
         return JournalPage(lines=lines, more=more)
+
+    def home(self, session: str) -> SessionHome:
+        """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
+        played it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when it is no one's but the Director's."""
+        owner, seen = self._sessions.get(session).session.owner, {session}
+        while owner not in seen and owner.partition(":")[0] not in ("agent", "card", "board", "director", "external"):
+            seen.add(owner)
+            owner = self._sessions.get(owner).session.owner
+        if owner.startswith("agent:"):
+            owner = self._agents.get(owner).agent.owner
+        kind, _, ref = owner.partition(":")
+        with self._lock:
+            c = self._store.card(int(ref)) if kind == "card" and ref.isdigit() else None
+        board, name = c.board if c else ref if kind == "board" else "", ""
+        if board:
+            try:
+                name = self._boards.get(board).board.name
+            except DomainError:  # a board not registered (yet): its author's session belongs to nothing shown
+                board = ""
+        return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
 
     def timeline(self, key: str) -> Timeline:
         """The card's journal told as time: its lines; the runs of the sessions it owns (its agents' and those given it by hand) and of

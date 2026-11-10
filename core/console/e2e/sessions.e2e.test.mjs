@@ -804,8 +804,12 @@ test("a card is created in its board and seen there: what is asked, its state as
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
   assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+Carte\s+créée par director/);
   assert.equal(await page.locator("[data-test=card-journal] li").count(), 2);
-  await crumbs().locator("[aria-current=page]", { hasText: "1" }).waitFor();
-  assert.match(await crumbs().innerText(), /self\s+1/);
+  await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
+  assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Journal/);
+  await page.click("[data-test=card-tab-diff]");
+  await crumbs().locator("[aria-current=page]", { hasText: "Diff" }).waitFor();
+  await page.click("[data-test=card-tab-journal]");   // back to the journal, where the next tests read the card
+  await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();
   await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();   // seen in its board
 });
 
@@ -824,7 +828,13 @@ test("the sessions a card owns are in its rail", async () => {
     body: JSON.stringify({ name: "orch-1", text: "au travail", start: { owner: "card:1", cwd: tmp } }),
   });
   assert.equal(r.status, 201);
-  await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).waitFor();
+  await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).click();
+  await page.waitForURL(/\/sessions\//);
+  // A session of a card is drawn under it, under its board: Board › Carte › Session, and the card's crumb leads back to it.
+  await crumbs().locator("[aria-current=page]", { hasText: "orch-1" }).waitFor();
+  assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+orch-1/);
+  await crumbs().locator("a", { hasText: "Le tableau des cartes" }).click();
+  await page.waitForURL("**/boards/self/cards/1");
 });
 
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
