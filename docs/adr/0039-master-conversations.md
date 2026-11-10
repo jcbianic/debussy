@@ -1,4 +1,4 @@
-# ADR 0038 — Les conversations du master : un agent chacune, archivées comme une session
+# ADR 0039 — Les conversations du master : un agent chacune, archivées comme une session
 
 **Statut** : proposé (2026-11-10), en attente de la confirmation du Directeur. Vient de sa demande (carte 27) : le master d'un board
 n'est qu'une seule conversation ; il en faudrait plusieurs, et pouvoir les archiver. S'appuie sur l'ADR 0028 (un agent est un rôle tenu
