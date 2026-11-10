@@ -9,6 +9,11 @@ owns it, and its definition is a versioned file of its repository, not a table o
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
 
+    [priority]                  # optional: who is served first when sessions wait for a place (ADR 0038); each list, the most urgent first
+    roles  = ["instance-master", "board-master", "card-orchestrator"]
+    boards = ["self", "libon"]
+    states = ["landing", "build"]
+
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
     debussy_version()    the version of Debussy that runs (its package's)
@@ -21,6 +26,7 @@ from __future__ import annotations
 
 import re
 import tomllib
+from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
@@ -33,6 +39,22 @@ VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 
+class Priority(View):
+    """Who is served first when sessions wait for a place: the roles, then the boards, then the states a session works at, each list
+    the most urgent first. What a list does not name comes after what it names; an empty list orders nothing (ADR 0038)."""
+
+    roles: tuple[str, ...] = ()
+    boards: tuple[str, ...] = ()
+    states: tuple[str, ...] = ()
+
+    def rank(self, role: str, board: str, state: str) -> tuple[int, int, int]:
+        """Where a session stands: its role, its board, its state, each as its place in its list (the lowest first)."""
+        return tuple(  # type: ignore[return-value]
+            (order.index(word) if word in order else len(order)) if order else 0
+            for order, word in ((self.roles, role), (self.boards, board), (self.states, state))
+        )
+
+
 class Instance(View):
     folder: Path
     id: str
@@ -40,6 +62,7 @@ class Instance(View):
     version: str
     icon: str | None = None
     product: str | None = None
+    priority: Priority = Priority()
 
 
 def find(start: Path) -> Path | None:
@@ -77,7 +100,26 @@ def read(folder: Path) -> Instance:
     product = fields["product"]
     if product is not None and (not isinstance(product, str) or not PRODUCT.fullmatch(product)):
         raise bad("product : un dépôt, owner/name")
-    return Instance(folder=folder, id=fields["id"], name=fields["name"], version=fields["version"], icon=icon, product=product)
+    return Instance(
+        folder=folder,
+        id=fields["id"],
+        name=fields["name"],
+        version=fields["version"],
+        icon=icon,
+        product=product,
+        priority=_priority(data.get("priority", {}), bad),
+    )
+
+
+def _priority(table: object, bad: Callable[[str], DomainError]) -> Priority:
+    if not isinstance(table, dict):
+        raise bad("priority : une table est attendue, [priority]")
+    if unknown := sorted(set(table) - set(Priority.model_fields)):
+        raise bad(f"priority : clé inconnue {unknown[0]!r}, roles, boards ou states sont attendues")
+    for name, words in table.items():
+        if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words) or len(set(words)) != len(words):
+            raise bad(f"priority.{name} : une liste de mots, sans doublon, du plus urgent au moins urgent")
+    return Priority(**{name: tuple(words) for name, words in table.items()})
 
 
 def debussy_version() -> str:

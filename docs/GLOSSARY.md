@@ -213,6 +213,11 @@ _Avoid_: Freeze, maintenance mode
 The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
 _Avoid_: Pool, saturation, slots
 
+**Priority**:
+The order in which sessions that wait for a place are served, as the instance declares it (`[priority]` of its `debussy.toml`): by
+role, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
+_Avoid_: Rank (what a brick above computes from it), preemption
+
 ### Agents
 
 **Agent**:

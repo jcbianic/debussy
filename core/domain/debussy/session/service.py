@@ -16,7 +16,8 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
   names(ids)                 the names of these sessions, for a brick above that shows them as parties
   rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
-  sweep()                    the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits
+  sweep(rank=)               the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits,
+                             in the order `rank` gives (a brick above's word on what a session works for), else the oldest first
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
 message is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a
@@ -44,6 +45,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
@@ -94,6 +96,10 @@ class _Refusal(Exception):
     def __init__(self, error: DomainError, line: Event):
         super().__init__(error)
         self.error, self.line = error, line
+
+
+type Rank = Callable[[str, str], tuple[int, ...]]
+"""What a brick above says of a waiting session, from its owner (`<kind>:<ref>`) and its role: where it stands in the line, the lowest first."""
 
 
 class Sessions:
@@ -162,15 +168,19 @@ class Sessions:
             [x] = self._store.listed(id=s.id)
             return SessionView.of(x)
 
-    def sweep(self) -> Swept:
+    def sweep(self, rank: Rank | None = None) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages), each in its own
-        transaction, its run launched once that one is committed."""
+        transaction, its run launched once that one is committed. `rank` (given by the brick above that knows what a session works
+        for) orders those that wait: the lowest first, the oldest first among equals; none: the oldest first."""
         with self._lock:
             live = self._store.live_runs()
         settled = sum(self._settle(r) for r in live)
         delivered, paused = 0, self._paused()
         with self._lock:
             waiting = self._store.waiting()
+        if rank is not None and len(waiting) > 1:
+            ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
+            waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         for s in waiting:
             with self._acting():
                 launching = self._prepare(s, engine("sweep")) if isinstance(gates.admit(self._facts(paused)), gates.Go) else None
