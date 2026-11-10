@@ -229,7 +229,9 @@ class CycleRules:
         if s is None or not s.master:
             return None
         brief = d.stage(self._board, self._x, state)
-        return Orchestration(role=s.master, default=core_agent(s.master), over=declared(self._x, s.master), brief=brief)
+        return Orchestration(
+            role=s.master, default=core_agent(s.master), over=declared(self._x, s.master), brief=brief, after=s.master_after
+        )
 
 
 @dataclass(frozen=True)

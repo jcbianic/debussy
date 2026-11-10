@@ -32,6 +32,7 @@ whose grammar is this module's:
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
     master = "promoter"                 # optional: the role of its stage master, an agent the board owns, told each card that enters (ADR 0040)
+    master_after = "7d"                 # optional, with master: told a card only once it has stayed that long (1m to 7d), not on entry
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -310,6 +311,9 @@ class State:
     end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
     fold: bool = False  # the console shows its cards folded to a line by default
     master: str = ""  # the role of its stage master, the agent told each card that enters it (ADR 0040); "": none
+    master_after: int = (
+        0  # minutes a card must have stayed in the state before its stage master is told (ADR 0040, D3 amended); 0: on entry
+    )
 
 
 @dataclass(frozen=True)
@@ -1276,7 +1280,7 @@ class _Reader:
 
     def state(self, s: dict[str, Any], at: str) -> State:
         known = {"id", "label", "from", "when", "start", "end"}
-        self.keys(s, at, known if self.lane else {*known, "fold", "master"})
+        self.keys(s, at, known if self.lane else {*known, "fold", "master", "master_after"})
         id = s["id"]
         sources = None
         if "from" in s:
@@ -1286,7 +1290,18 @@ class _Reader:
         if "end" in s and end not in OUTCOMES:
             raise self.bad(f"{at}.end", f'comment une {self.noun} y finit : "success" ou "failure", pas {end!r}')
         master = self.agent_named(s["master"], f"{at}.master") if "master" in s else ""
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master)
+        after = self.minutes(s["master_after"], f"{at}.master_after") if "master_after" in s else 0
+        if after and not master:
+            raise self.bad(f"{at}.master_after", "un délai n'a de sens qu'avec un stage master : ajoutez master = \"<agent>\"")
+        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master, after)
+
+    def minutes(self, value: Any, at: str) -> int:
+        """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week."""
+        found = EVERY.fullmatch(value) if isinstance(value, str) else None
+        minutes = int(found[1]) * EVERY_UNIT[found[2]] if found else 0
+        if not 1 <= minutes <= EVERY_MAX:
+            raise self.bad(at, f'une durée de 1m à 7d ("30m", "2h", "1d"), pas {value!r}')
+        return minutes
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
         """A condition, or a list of them (all of them)."""
@@ -1383,11 +1398,7 @@ class _Reader:
     def routine(self, x: dict[str, Any], at: str, types: set[str]) -> Routine:
         self.keys(x, at, {"id", "label", "every", "type", "title", "brief", "when"})
         id = self.word(x.get("id"), f"{at}.id")
-        every = x.get("every")
-        found = EVERY.fullmatch(every) if isinstance(every, str) else None
-        minutes = int(found[1]) * EVERY_UNIT[found[2]] if found else 0
-        if not 1 <= minutes <= EVERY_MAX:
-            raise self.bad(f"{at}.every", f'un intervalle de 1m à 7d ("30m", "2h", "1d"), pas {every!r}')
+        minutes = self.minutes(x.get("every"), f"{at}.every")
         type = self.ref(x["type"], f"{at}.type", types, "un type de carte du board ([[types]])") if "type" in x else ""
         when = self.table(x.get("when", {}), f"{at}.when")
         self.keys(when, f"{at}.when", {"quota", "places"})
@@ -1619,7 +1630,9 @@ def _described(id: str, d: Definition) -> list[str]:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
         line += {"success": " (une carte y a fini, réussie)", "failure": " (une carte y a fini, échouée)"}.get(s.end, "")
         line += " (ses cartes s'affichent repliées)" if s.fold else ""
-        line += f" (son stage master, de rôle {s.master}, est prévenu de chaque carte qui y entre)" if s.master else ""
+        if s.master:
+            line += f" (son stage master, de rôle {s.master}, est prévenu de chaque carte qui y entre"
+            line += f", une fois qu'elle y est restée {s.master_after} min)" if s.master_after else ")"
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:
