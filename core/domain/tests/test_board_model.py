@@ -237,6 +237,8 @@ def test_an_issue_group_is_checked_and_trimmed_with_its_defaults():
         "ouvertes · assignées à vous (@me) · milestone « v5 »",
         "ouvertes ou fermées · assignées à octo-cat",
     ]
+    assert m.checked_group("b", status=" Todo ").status == "Todo"
+    assert m.criteria(m.IssueGroup("x", "x", "open", "", "", "Todo")) == "ouvertes · statut « Todo »"
     assert m.criteria(m.IssueGroup("x", "x", "closed")) == "fermées" and m.issue_ref("acme/app", 12) == "acme/app#12"
 
 
@@ -251,6 +253,7 @@ def test_an_issue_group_is_checked_and_trimmed_with_its_defaults():
         (("b", "", "open", "pas un login"), "ASSIGNEE"),
         (("b", "", "open", "-x"), "ASSIGNEE"),
         (("b", "", "open", "", "x" * 121), "MILESTONE"),
+        (("b", "", "open", "", "", "x" * 61), "STATUS"),
     ],
 )
 def test_an_issue_group_out_of_its_rules_is_refused(args, code):

@@ -99,6 +99,7 @@ class ArmableIssues(View):
     board: str
     group: IssueGroupView
     repository: str
+    statuses: list[str]  # the statuses the issues have on their projects, each once: what the dialog may filter on
     issues: list[ArmableIssue]
 
 
