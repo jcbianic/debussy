@@ -276,6 +276,14 @@ def test_a_cards_diff_is_what_its_sessions_changed(client, world):
     assert client.get("/cards/9/diff").status_code == 404
 
 
+def test_a_sessions_home_is_its_card_and_board(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    h = client.get("/cards/home", params={"session": "card-1"}).json()
+    assert (h["card"], h["card_title"], h["board"]) == (1, "T", "auto")
+    assert client.get("/cards/home", params={"session": "nope"}).status_code == 404
+
+
 def test_a_cards_timeline_is_read_apart(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Le tableau", "board": "self"})

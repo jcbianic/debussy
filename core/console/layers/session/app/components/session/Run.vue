@@ -4,7 +4,7 @@
 // folded beside its name (SessionWork), and its answer in a bubble, its markdown drawn. Its marker (`data-run`) serves the navigation.
 import type { ChatRun } from "../../utils/chat";
 
-defineProps<{ run: ChatRun; now: number }>();
+defineProps<{ run: ChatRun; session: string; now: number }>();
 </script>
 
 <template>
@@ -19,7 +19,7 @@ defineProps<{ run: ChatRun; now: number }>();
       <BasePill v-else-if="run.failed" tone="bad">échec</BasePill>
     </div>
     <div v-for="m in run.asked" :key="m.id ?? m.at" class="chat__said">
-      <BaseBubble side="out" data-test="bubble">{{ m.body }}</BaseBubble>
+      <BaseBubble side="out" data-test="bubble">{{ m.body }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       <small class="chat__seen"><UIcon name="i-lucide-check-check" class="icon-s chat__tick" />{{ m.sender_name }} · {{ shortTime(m.at) }} · lu par ce run</small>
     </div>
     <div class="chat__agent">

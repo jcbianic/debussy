@@ -48,9 +48,15 @@ test("a message sent is told, the draft cleared and the session read again; a re
   result.draft.value = "bonjour";
   const before = gateway.to("GET /api/sessions/s1").length;
   assert.equal(await result.send(), true);
-  assert.deepEqual(gateway.to("POST /api/sessions/s1/messages")[0]!.body, { text: "bonjour" });
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/messages")[0]!.body, { text: "bonjour", files: [] });
   assert.equal(result.draft.value, "");
+
   assert.equal(gateway.to("GET /api/sessions/s1").length, before + 1);
+
+  result.files.value = [new File(["bonjour"], "n.txt")];  // a file goes along in base64, and is forgotten once sent
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/messages")[1]!.body, { text: "", files: [{ name: "n.txt", data: "Ym9uam91cg==" }] });
+  assert.deepEqual(result.files.value, []);
 
   gateway.on("POST /api/sessions/s1/messages", () => { throw gateway.failure(409, "session archivée"); });
   result.draft.value = "encore";

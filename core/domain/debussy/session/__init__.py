@@ -26,8 +26,8 @@ another brick, an extension):
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
     wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
-    FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent())
-    SCHEMA_V1…SCHEMA_V5       its tables, entries of the one ledger's migrations (`debussy.schema`)
+    FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
+    SCHEMA_V1…SCHEMA_V6       its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), stream.py (what a stream-json
@@ -52,10 +52,11 @@ from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort
 from debussy.session.runner import ClaudeLocal
 from debussy.session.service import Rank, Sessions
-from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
+from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
 from debussy.session.stream import parse_stream
 from debussy.session.views import (
     Archived,
+    Attachment,
     Detail,
     Listing,
     RateWindowView,
@@ -88,7 +89,14 @@ def wire(ledger: Ledger, settings: Settings) -> Sessions:
         claude_dir=Path(env.get("CLAUDE_DIR") or Path.home() / ".claude"),
         permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"),
     )
-    return Sessions(ledger, runner, model=env.get("DEBUSSY_MODEL", "sonnet"), cap=int(env.get("DEBUSSY_CAP", "4")), paused=settings.paused)
+    return Sessions(
+        ledger,
+        runner,
+        media=settings.runtime / "media" / "sessions",
+        model=env.get("DEBUSSY_MODEL", "sonnet"),
+        cap=int(env.get("DEBUSSY_CAP", "4")),
+        paused=settings.paused,
+    )
 
 
 __all__ = [
@@ -97,8 +105,10 @@ __all__ = [
     "SCHEMA_V3",
     "SCHEMA_V4",
     "SCHEMA_V5",
+    "SCHEMA_V6",
     "STATUSES",
     "Archived",
+    "Attachment",
     "Detail",
     "Effort",
     "FakeAgent",

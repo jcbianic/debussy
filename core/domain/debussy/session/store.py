@@ -112,6 +112,11 @@ SCHEMA_V5 = """
     ALTER TABLE sessions ADD COLUMN args TEXT NOT NULL DEFAULT '';
 """
 
+# 22. a message's attached files: the names the media keeps them under, one per line.
+SCHEMA_V6 = """
+    ALTER TABLE messages ADD COLUMN files TEXT NOT NULL DEFAULT '';
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}

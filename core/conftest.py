@@ -237,15 +237,16 @@ class World:
             t = next(ticks)
             return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
 
+        self.folder = folder or Path(tempfile.mkdtemp()) / "boards"
         self.sessions = Sessions(
             ledger,
             self.agent,
+            media=self.folder.parent / "runtime" / "media" / "sessions",
             cap=cap,
             paused=lambda: self.paused,
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )
-        self.folder = folder or Path(tempfile.mkdtemp()) / "boards"
         self.agents = Agents(ledger, self.sessions, roles=self.folder.parent / "roles", clock=clock)
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks

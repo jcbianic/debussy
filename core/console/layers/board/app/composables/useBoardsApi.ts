@@ -2,7 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, NewBoardCard } from "../utils/boards";
+import type { BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -15,10 +15,12 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   file: (id: string) => gateway<BoardFile>(`${at(id)}/file`),
   /** A board asked for: its author session starts in the instance's repository and writes its file. */
   create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
+  /** A draft read as a board, without saving it: its workflow to draw, or its first mistake (422). */
+  check: (text: string) => gateway<BoardChecked>("/api/boards/check", { method: "POST", body: { text } }),
   /** The whole definition replaced: checked, written to its file and adopted; a mistake changes nothing. */
   edit: (id: string, text: string) => gateway<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
   /** A message to the board's master, in the conversation `talk` names, a new one, or by default the newest not archived. */
-  tell: (id: string, text: string, talk: BoardTalk = {}) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text, ...talk } }),
+  tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text, files, ...talk } }),
   /** A conversation with the master archived, by its session's id (the Session brick's route): its name is free. */
   archiveMaster: (session: string) => gateway<Schemas["Archived"]>(`/api/sessions/${encodeURIComponent(session)}/archive`, { method: "POST", body: {} }),
   /** A card type asked of the board: its master is told to write it in the board's file. */

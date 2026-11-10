@@ -47,6 +47,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V8,  # 29. board_issue_groups.status: the status on a GitHub Project an arming dialog first shows
     card.SCHEMA_V10,  # 30. cards.routine: the routine a card was opened by; card_routine_off: the routines switched off, this machine's
     lane.SCHEMA_V1,  # 31. lanes, lane_journal
+    session.SCHEMA_V6,  # 32. messages.files: the files attached to a message, kept in the media
 )
 
 
