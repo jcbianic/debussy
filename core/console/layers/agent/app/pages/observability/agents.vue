@@ -12,9 +12,9 @@ await ready;
 <template>
   <AppPage>
     <template #title>Observabilité</template>
-    <template v-if="data" #meta><BaseMeta><span data-test="agent-count">{{ total }} agent(s)</span></BaseMeta></template>
+    <template #meta><BaseMeta class="meta--fixed"><span>Les rôles tenus pour un propriétaire, joués par des sessions.</span></BaseMeta></template>
 
-    <BaseTabs :tabs="tabs" label="Observabilité" />
+    <BaseTabs :tabs="tabs" label="Observabilité" :counts="data ? { Agents: total } : undefined" />
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else-if="data">
       <BaseEmpty v-if="!agents.length">Aucun agent.</BaseEmpty>
