@@ -1,5 +1,7 @@
 // The skins the console can wear: each one's set of tokens is in assets/css/theme/skins/<id>.css: its colours, its fonts, and its
 // shape, depth and texture (borders, shadows, glass, backdrop). Adding a skin = its CSS file, its @import in main.css, its entry here.
+// A skin defines `--sk-docked` in both modes, and it is opaque (no alpha, even where its panels are glass): what is docked at a page's foot
+// (a card's decisions) hides what scrolls under it. skins.test.ts holds it.
 export const SKINS = [
   { id: "strip", label: "Strip", hint: "bandes de progression, dense" },
   { id: "partition", label: "Partition", hint: "éditorial, calme" },

@@ -12,7 +12,7 @@ from debussy.agent.roles import Role
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
 from debussy.kernel.views import View
-from debussy.session import SessionView
+from debussy.session import Attachment, SessionView
 
 
 class Birth(BaseModel):
@@ -54,6 +54,7 @@ class AgentTell(BaseModel):
     name: str = ""
     text: str = ""
     birth: Birth | None = None
+    files: list[Attachment] = []  # attached to the message, as `Tell.files`
 
 
 class AgentView(View):

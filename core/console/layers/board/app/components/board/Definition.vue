@@ -5,13 +5,23 @@
 // and saves it. Its hint sums up the grammar of core/domain/debussy/board/model.py in French; Definition.test.ts holds it to it.
 import type { BoardFile } from "../../utils/boards";
 
-defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean }>();
+const props = defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean; cursor?: { line: number; at: number } | null }>();
 const draft = defineModel<string>({ required: true });
+// A line asked for (`cursor`: the workflow's way to a state's place in the text) is selected in the editor and brought into view.
+const root = useTemplateRef<HTMLElement>("root");
+watch(() => props.cursor, (c) => {
+  const box = root.value?.querySelector("textarea");
+  const span = c && boardLineSpan(draft.value, c.line);
+  if (!box || !span) return;
+  box.focus();
+  box.setSelectionRange(span[0], span[1]);
+  box.scrollTop = Math.max(0, c.line - 3) * (parseFloat(getComputedStyle(box).lineHeight) || 20);
+});
 defineEmits<{ save: []; reset: [] }>();
 </script>
 
 <template>
-  <section class="board-definition" data-test="board-definition">
+  <section ref="root" class="board-definition" data-test="board-definition">
     <p class="board-definition__file"><code>{{ file.path }}</code> — {{ boardFileText(file) }}</p>
     <BaseNotice v-if="file.problem && file.status !== 'same'" tone="bad" icon="i-lucide-file-warning" data-test="board-file-problem">{{ file.problem }}</BaseNotice>
     <form class="form-stack form-stack--start" @submit.prevent="$emit('save')">

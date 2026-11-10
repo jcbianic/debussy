@@ -350,6 +350,37 @@ def test_a_cards_diff_gathers_the_files_its_orchestrator_and_what_it_delegated_c
     assert d.files[0].diff[-3:] == ["-x", "+y", "+z"] and d.files[1].session == helper.session
 
 
+# ---- the home: where a session belongs
+
+
+def test_a_session_belongs_to_the_card_of_its_orchestrator_whatever_its_depth(act):
+    c = new(act)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    deeper = act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner=f"session:{helper.session}", cwd="/w")), ORCHESTRATOR)
+    direct = act.sessions.tell(Tell(name="direct", text="x", start=Start(owner=f"card:{c}", cwd="/w")))
+    for s in ("card-1", helper.session, deeper.session, direct.session):
+        h = act.cards.home(s)
+        assert (h.card, h.card_title, h.board, h.board_name) == (int(c), "Un tableau", "act", "Act")
+
+
+def test_a_session_of_no_card_has_no_home_and_an_unknown_one_is_not_found(act):
+    free = act.sessions.tell(Tell(name="libre", text="x", start=Start(cwd="/w")))
+    assert act.cards.home(free.session).model_dump() == {"card": 0, "card_title": "", "board": "", "board_name": ""}
+    with pytest.raises(DomainError):
+        act.cards.home("nope")
+
+
+def test_a_boards_session_belongs_to_the_board_alone(act):
+    s = act.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:act", cwd="/w")))
+    h = act.cards.home(s.session)
+    assert (h.card, h.board, h.board_name) == (0, "act", "Act")
+
+
+def test_a_session_of_a_board_not_registered_belongs_to_nothing(act):
+    s = act.sessions.tell(Tell(name="auteur", text="x", start=Start(owner="board:fantome", cwd="/w")))
+    assert act.cards.home(s.session).model_dump() == {"card": 0, "card_title": "", "board": "", "board_name": ""}
+
+
 def test_a_card_that_changed_nothing_has_an_empty_diff_and_an_unknown_card_has_none(act):
     assert act.cards.diff(new(act)).files == []
     with pytest.raises(DomainError) as e:
