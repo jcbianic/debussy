@@ -176,6 +176,11 @@ class CardStore:
         sql = "SELECT DISTINCT board FROM cards WHERE board<>'' AND archived_at IS NULL ORDER BY board"
         return [str(r[0]) for r in self._db.execute(sql)]
 
+    def counts(self) -> list[tuple[str, str, int]]:
+        """How many cards not archived each board has at each state, as (board, state, count)."""
+        sql = "SELECT board, state, COUNT(*) FROM cards WHERE board<>'' AND archived_at IS NULL GROUP BY board, state ORDER BY board, state"
+        return [(str(r[0]), str(r[1]), int(r[2])) for r in self._db.execute(sql)]
+
     def counted(self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False) -> int:
         where, args = _where(board, state, query, archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])

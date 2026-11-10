@@ -32,6 +32,7 @@ its verbs:
   progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
                                 and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
+  counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
                                 place (its capacity, `Boards.capacity`; none: no limit)
   timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
@@ -96,6 +97,7 @@ from debussy.card.views import (
     CardActivity,
     CardChange,
     CardColumn,
+    CardCounts,
     CardDetail,
     CardDiff,
     CardLinks,
@@ -633,6 +635,15 @@ class Cards:
             self._announce(board, engine("sweep"))
             self._stage(board, engine("sweep"))
         return Released(started=started)
+
+    def counts(self) -> CardCounts:
+        """How many cards not archived each board has, by state: cheap, from the ledger alone (the console's sidebar polls it)."""
+        with self._lock:
+            rows = self._store.counts()
+        boards: dict[str, dict[str, int]] = {}
+        for board, state, n in rows:
+            boards.setdefault(board, {})[state] = n
+        return CardCounts(boards=boards)
 
     def awaiting(self) -> AwaitingCards:
         """The cards not archived that await the Director, on every board that has some, the longest wait first: each board's own
