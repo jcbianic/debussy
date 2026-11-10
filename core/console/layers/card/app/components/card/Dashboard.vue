@@ -16,6 +16,7 @@ const props = defineProps<{
 }>();
 const who = defineModel<CardJournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
+const files = defineModel<File[]>("files", { default: () => [] });
 const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: [] }>();
 const talkView = ref<"chat" | "tree">("chat");
 const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
@@ -27,7 +28,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
 
 <template>
   <div class="card-dash" data-test="card-dashboard">
-    <p v-if="detail.card.brief" class="card-brief" data-test="card-brief">{{ detail.card.brief }}</p>
+    <BaseClamp v-if="detail.card.brief" class="card-brief" data-test="card-brief"><BaseMarkdown :text="detail.card.brief" /></BaseClamp>
     <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
     <p class="card-totals num" data-test="card-totals">
       <span>Temps <b>{{ cardDuration(age) }}</b></span>
@@ -61,15 +62,15 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             <SessionTreeView v-if="tree" :tree="tree" :now="now" inline />
             <BaseEmpty v-else>L'arbre se lit…</BaseEmpty>
           </template>
-          <SessionChat v-else-if="detail.orchestrator && chat" :chat="chat" :now="now">
+          <SessionChat v-else-if="detail.orchestrator && chat" :chat="chat" :session="detail.orchestrator.name" :now="now">
             <template #footer>
-              <BaseComposer v-model="message" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+              <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
             </template>
           </SessionChat>
           <div v-else class="card-talk__start" data-test="card-talk-start">
             <BaseEmpty v-if="detail.orchestrator">La conversation se lit…</BaseEmpty>
             <BaseEmpty v-else>Pas d'orchestrateur : si son board en donne un, le premier message le démarre.</BaseEmpty>
-            <BaseComposer v-model="message" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+            <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" :rows="3" label="Dire à l'orchestrateur" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
           </div>
         </template>
         <template v-else-if="tab === CARD_DIFF_TAB">

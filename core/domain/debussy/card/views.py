@@ -422,6 +422,7 @@ class CardDetail(View):
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
+    board_name: str = ""  # its board's name, what a person reads (empty on no board)
     activity: CardActivity
     journal: list[JournalLine]
     sessions: list[SessionView]
@@ -462,6 +463,16 @@ class CardDiff(View):
 
     card: int
     files: list[CardChange] = []
+
+
+class SessionHome(View):
+    """Where a session belongs (`Cards.home`): the card whose work it is part of, and that card's board (`card` 0 and an empty
+    title: none, the board's master is the board's own, so only the board), or nothing at all: a session of no card or board."""
+
+    card: int = 0
+    card_title: str = ""
+    board: str = ""
+    board_name: str = ""
 
 
 class CardListing(View):

@@ -41,6 +41,7 @@ from debussy.board import (
     BoardListing,
     BoardView,
     CapacityView,
+    Checked,
     CloneView,
     Designate,
     FileView,
@@ -56,6 +57,7 @@ from debussy.build import Debussy
 from debussy.card import CardView, Routines, RoutineState
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
+from debussy_gateway.session import Upload
 
 
 class Text(BaseModel):
@@ -63,8 +65,10 @@ class Text(BaseModel):
 
 
 class Say(Text):
+    text: str = ""  # may be empty when files go with it
     conversation: str = ""
     new: bool = False
+    files: list[Upload] = []
 
 
 class Switch(BaseModel):
@@ -82,6 +86,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def create_board(body: NewBoard) -> Told:
         return bricks().boards.create(body, DIRECTOR)
 
+    @r.post("/check", response_model=Checked)
+    def check_board(body: Text) -> Checked:
+        return bricks().boards.check(body.text)
+
     @r.get("/{id}", response_model=BoardDetail)
     def get_board(id: str) -> BoardDetail:
         return bricks().boards.get(id)
@@ -96,7 +104,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Say) -> Told:
-        return bricks().boards.tell(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
+        return bricks().boards.tell(
+            id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
+        )
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:

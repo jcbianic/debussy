@@ -1,7 +1,8 @@
 // A board's configuration: its read (light, read again and again, with the sessions it owns and its clone), its file (read when the
 // page opens, after a save, when the active definition changes and when the Director asks: never on every tick), the draft of its
 // definition, the form of an issue group, and its acts (save the definition, speak to its master, designate the path of its clone, make
-// it, set or remove an issue group). The board's
+// it, set or remove an issue group), and the draft's workflow: the graph the Board brick reads in it (asked again a moment after the draft
+// stops changing; a draft that does not read keeps the last graph and says why), with what is selected in it. The board's
 // configuration page speaks to the gateway only through here.
 export function useBoardConfig(id: Ref<string>) {
   const api = useBoardsApi();
@@ -22,15 +23,42 @@ export function useBoardConfig(id: Ref<string>) {
   watch(source, (now, before) => { if (now !== null) draft.value = boardNextDraft(draft.value, before ?? null, now); }, { immediate: true });
   const reset = () => { if (source.value !== null) draft.value = source.value; };
 
+  // The draft's workflow, asked of the brick once the typing pauses; an answer that comes after a newer ask is dropped.
+  const checking = useAct();
+  const flow = ref<BoardFlow | null>(null);
+  const selected = ref("");
+  const flowType = ref("");
+  const cursor = ref<{ line: number; at: number } | null>(null);
+  let turn = 0;
+  const readFlow = (text: string) => {
+    const mine = ++turn;
+    return checking.run(async () => { const c = await api.check(text); if (mine === turn) flow.value = c.workflow; });
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  watch(draft, (text, before) => {
+    clearTimeout(timer);
+    if (!text || import.meta.server) return;   // asked from the browser: the server draws no graph
+    if (!before) void readFlow(text);   // the draft just read from the file: at once
+    else timer = setTimeout(() => void readFlow(text), 400);
+  }, { immediate: true });   // the draft may already be there: the first read takes it from the file at once
+  onScopeDispose(() => clearTimeout(timer));
+  /** The editor's cursor goes to a line of the draft (`at` tells two asks for one line apart). */
+  const reveal = (line: number) => { if (line) cursor.value = { line, at: Date.now() }; };
+
   const editing = useAct();
   const telling = useAct();
   const message = ref("");
+  const files = ref<File[]>([]);
   const cloning = useAct();
   const path = ref("");
   const designate = () => cloning.run(async () => { await api.designate(id.value, path.value.trim()); path.value = ""; await refresh(); });
   const clone = () => cloning.run(async () => { await api.clone(id.value); await refresh(); });
   const save = () => editing.run(async () => { await api.edit(id.value, draft.value); await Promise.all([refresh(), reread()]); reset(); });
-  const tell = (talk?: BoardTalk) => telling.run(async () => { await api.tell(id.value, message.value, talk); message.value = ""; await refresh(); });
+  const tell = (talk?: BoardTalk) => telling.run(async () => {
+    await api.tell(id.value, message.value, talk, await Promise.all(files.value.map(toUpload)));
+    message.value = ""; files.value = [];
+    await refresh();
+  });
   const grouping = useAct();
   const groupForm = ref(emptyBoardGroup());
   /** The form's group set (a new one, or the one its id names changed); the form empties. */
@@ -39,5 +67,5 @@ export function useBoardConfig(id: Ref<string>) {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, filed]).then(() => undefined);
-  return { ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, editing, telling, save, tell, path, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
+  return { flow, flowProblem: checking.failure, selected, flowType, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, path, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
 }

@@ -1,11 +1,11 @@
 """session: the noun of the Session brick. Each verb parses its options, calls `Sessions`, prints the view.
 
     debussy session tell [--name N] [--create] [--cwd D] [--model M] [--effort E] [--role R] [--title T] [--thread T]
-                         [--owner O]
+                         [--owner O] [--file F]…
                          (--prompt-file F | TEXT…)
         say TEXT to a session: it starts (a new name, with a start option or --create; no name: one is generated), resumes (at
         rest, archived or not), is queued behind a running run, or is held by a soft gate. Prints `<outcome> <name> <run n>`; held
-        is exit 0, the pass delivers it. The owner defaults to the calling session, or the Director.
+        is exit 0, the pass delivers it. --file attaches a file (repeat it): the session reads it at its path. The owner defaults to the calling session, or the Director.
     debussy session show [--name N] [--steps N] [--wait S] [--runs] [--json]
         a session: its owner, requester, role, thread, runs, messages, latest steps; without --name, the declared one (like whoami)
     debussy session trace [--name N] [--json]
@@ -38,8 +38,8 @@ from typing import Annotated
 
 import typer
 
-from debussy.kernel.errors import invalid
-from debussy.session import STATUSES, Detail, Listing, Start, Tell, Trace, TrailLine, Tree, TreeNode
+from debussy.kernel.errors import invalid, not_found
+from debussy.session import STATUSES, Attachment, Detail, Listing, Start, Tell, Trace, TrailLine, Tree, TreeNode
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text
 
@@ -48,6 +48,12 @@ app = typer.Typer(help="Sessions: tell one (it starts, resumes or queues as need
 Name = Annotated[str, typer.Option("--name", "--id", help="A session: its name, its uuid, or a unique prefix of 4+ characters.")]
 Reason = Annotated[str, typer.Option("--reason", help="Why; kept in the ledger.")]
 OWNER = "director, external, session:<name>, or <kind>:<ref> of another brick"
+
+
+def _bytes_of(path: Path) -> bytes:
+    if not path.is_file():
+        raise not_found("FILE", f"pas de fichier {path}")
+    return path.read_bytes()
 
 
 @app.command()
@@ -64,6 +70,9 @@ def tell(
     title: Annotated[str, typer.Option(help="START: what the session is for, in a few words.")] = "",
     thread: Annotated[str, typer.Option(help="START: the thread (fil) the session belongs to.")] = "",
     owner: Annotated[str, typer.Option(help=f"START: who it works for: {OWNER} (default: the calling session).")] = "",
+    file: Annotated[
+        list[Path] | None, typer.Option("--file", help="Attach a file (repeat for several); the session reads it at its path.")
+    ] = None,
     as_json: Json = False,
 ) -> None:
     """Say something to a session: it starts, resumes, is queued (a run goes) or is held (a gate)."""
@@ -71,7 +80,8 @@ def tell(
     fields = {"cwd": cwd, "model": model, "effort": effort, "role": role, "title": title, "thread": thread, "owner": owner}
     start = Start.model_validate(fields) if create or any(fields.values()) else None
     debussy = wiring.debussy()
-    told = debussy.sessions.tell(Tell(name=name, text=body, start=start), caller_of(debussy))
+    files = [Attachment(name=f.name, data=_bytes_of(f)) for f in file or []]
+    told = debussy.sessions.tell(Tell(name=name, text=body, start=start, files=files), caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 

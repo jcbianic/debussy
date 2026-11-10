@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint } from "./cards.ts";
+import { cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardMoveText, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint } from "./cards.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -218,4 +218,37 @@ test("a row says a line after who signed it, a run of a session, or a Director's
     [row({ kind: "run" }), row({ kind: "run", friction: true }), row({ kind: "wait" }), row({ kind: "decision" }), row({ kind: "question" })].map(cardRowIcon),
     ["i-lucide-terminal", "i-lucide-circle-x", "i-lucide-hourglass", "i-lucide-gavel", "i-lucide-dot"],   // a kind its type declares has the journal's dot
   );
+});
+
+test("the main option is the green one, or the first that asks for a note once a note is written", () => {
+  const ok = { id: "ok", label: "Go", green: true, note: false }, fix = { id: "fix", label: "Corriger", green: false, note: true }, drop = { ...fix, id: "drop" };
+  assert.equal(cardPrimary([ok, fix, drop], ""), "ok");
+  assert.equal(cardPrimary([ok, fix, drop], "  "), "ok");
+  assert.equal(cardPrimary([ok, fix, drop], "non"), "fix");
+  assert.equal(cardPrimary([ok], "non"), "ok");
+});
+
+test("a card's trail is its board by its name, itself by its title, and the tab open", () => {
+  const card = { id: 3, title: "Le flux", board: "le flux" };
+  const groups = [{ label: "Revue", types: [{ type: "demo", label: "La démo" }] }] as unknown as CardGroup[];
+  assert.deepEqual(cardCrumbs(card, "Le Flux", "diff", groups), [
+    { label: "Le Flux", to: "/boards/le%20flux" },
+    { label: "Le flux", to: "/boards/le%20flux/cards/3" },
+    { label: "Diff" },
+  ]);
+  assert.equal(cardCrumbs(card, "", "demo", groups)[0]?.label, "le flux");
+  assert.equal(cardCrumbs(card, "x", "demo", groups)[2]?.label, "La démo");
+  assert.deepEqual(["journal", "timeline", "echange", "inconnu"].map((t) => cardCrumbs(card, "x", t, [])[2]?.label), ["Journal", "Chronologie", "Échange", "inconnu"]);
+});
+
+test("a session of a card is drawn under its card, under its board; a board's master under its board; a free one by its page's crumbs", () => {
+  const home = { card: 39, card_title: "Fil d'Ariane", board: "self", board_name: "Self Amélioration" };
+  assert.deepEqual(sessionHomeCrumbs(home, "card-39"), [
+    { label: "Self Amélioration", to: "/boards/self" },
+    { label: "Fil d'Ariane", to: "/boards/self/cards/39" },
+    { label: "card-39" },
+  ]);
+  assert.deepEqual(sessionHomeCrumbs({ card: 0, card_title: "", board: "self", board_name: "" }, "maitre"), [{ label: "self", to: "/boards/self" }, { label: "maitre" }]);
+  assert.equal(sessionHomeCrumbs({ card: 0, card_title: "", board: "", board_name: "" }, "libre"), undefined);
+  assert.equal(sessionHomeCrumbs(null, "libre"), undefined);
 });

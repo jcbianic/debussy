@@ -753,7 +753,7 @@ def test_instance_init_writes_the_definition_the_pin_and_a_repository(tmp_path, 
     r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
     folder = tmp_path / "work" / "acme"
     assert r.exit_code == 0, r.output
-    assert f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .git; product acme/shop" in r.output
+    assert f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .git; product acme/shop" in r.output
     assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and (folder / ".git").is_dir()
 
 
@@ -975,3 +975,13 @@ def test_reexec_runs_the_same_command_again_in_this_process(monkeypatch):
     monkeypatch.setattr(os, "execv", lambda path, argv: seen.append((path, argv)))
     wiring.reexec()
     assert seen == [(sys.executable, sys.orig_argv)]
+
+
+def test_tell_attaches_files_and_a_missing_one_is_not_found(world, tmp_path, cli):
+    f = tmp_path / "photo.png"
+    f.write_bytes(b"\x89PNG")
+    r = cli("session", "tell", "--name", "a", "--create", "--cwd", "/w", "regarde", "--file", str(f))
+    assert r.exit_code == 0
+    [m] = world.sessions.get("a").messages
+    assert [x.label for x in m.files] == ["photo.png"] and "photo.png" in world.agent.launches[0][0].prompt
+    assert cli("session", "tell", "--name", "a", "--file", str(tmp_path / "none.png")).exit_code == 1

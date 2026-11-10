@@ -84,13 +84,14 @@ from debussy.board.views import (
     SetPause,
     Synced,
     Unloaded,
+    Workflow,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title
-from debussy.session import Sessions, Told
+from debussy.session import Attachment, Sessions, Told
 
 
 @lru_cache(maxsize=64)
@@ -184,7 +185,7 @@ class Boards:
     def check(self, text: str) -> Checked:
         """A definition read as a board, the roles it names declared by it, the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.declared())
-        return Checked(name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states])
+        return Checked(name=x.name, start=x.cards.start, states=[s.id for s in x.cards.states], workflow=Workflow.of(x.cards, text))
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it."""
@@ -208,15 +209,24 @@ class Boards:
                 self._store.state_pause(b.id),
             )
 
-    def tell(self, key: str, text: str, caller: Caller = DIRECTOR, *, conversation: str = "", new: bool = False) -> Told:
+    def tell(
+        self,
+        key: str,
+        text: str,
+        caller: Caller = DIRECTOR,
+        *,
+        conversation: str = "",
+        new: bool = False,
+        files: list[Attachment] | None = None,
+    ) -> Told:
         """A message to the board's master, in one of its conversations (an agent the board owns in the role `board-master`): the one
         named, woken even archived; a new one if `new`; by default the newest not archived. A conversation is born when there is none
         to speak to, its first session told the board's instructions and a brief of the board before the message. While the board's definition
         does not read, the master is told why before each message, and the first starts it to repair the file with the Director. The
-        journal keeps who told it what."""
-        told = self._tell(key, text, caller, conversation, new)
+        journal keeps who told it what. Files may go with the message, and then the text may be empty."""
+        told = self._tell(key, text, caller, conversation, new, files)
         with self._lock, self._store.transaction():
-            self._write(self._need(key).id, caller, "told", text)
+            self._write(self._need(key).id, caller, "told", text.strip() or f"{len(files or [])} fichier(s) joint(s)")
         return told
 
     def note(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardLineView:
@@ -226,10 +236,13 @@ class Boards:
             line = self._write(self._need(key).id, caller, "note", text.strip())
         return BoardLineView.of(line, self._actors([line]))
 
-    def _tell(self, key: str, text: str, caller: Caller, conversation: str = "", new: bool = False) -> Told:
+    def _tell(
+        self, key: str, text: str, caller: Caller, conversation: str = "", new: bool = False, files: list[Attachment] | None = None
+    ) -> Told:
         """The message to the master, in the conversation it names, its agent born when there is none to speak to (to repair the
         board's file, if it no longer reads)."""
-        checked_text(text)
+        if not files:
+            checked_text(text)
         with self._lock:
             b = self._need(key)
             groups = tuple(self._store.groups(b.id))
@@ -240,7 +253,9 @@ class Boards:
         why = f"{d.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").agents, b.id)
         if (held := self._conversation(talks, conversation, new)) is not None:
-            return self._agents.tell(AgentTell(name=held.key, text=why + text), caller)  # its role, whatever the board names now
+            return self._agents.tell(
+                AgentTell(name=held.key, text=why + text, files=files or []), caller
+            )  # its role, whatever the board names now
         free = (f"master-{b.id}", *(f"master-{b.id}.{n}" for n in range(2, len(talks) + 3)))
         born = next(n for n in free if all(a.name != n or a.archived for a in talks))
         birth = Birth(
@@ -252,7 +267,7 @@ class Boards:
             default=core_role(role),
             over=declared(x, role) if x else None,
         )
-        return self._agents.tell(AgentTell(name=born, text=why + text, birth=birth), caller)
+        return self._agents.tell(AgentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
 
     @staticmethod
     def _conversation(talks: list[AgentView], name: str, new: bool) -> AgentView | None:
