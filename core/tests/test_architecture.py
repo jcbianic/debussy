@@ -547,6 +547,36 @@ def test_the_map_guard_bites():
     assert unmapped(["instance.py"], "its definition stays in kernel/instance.py") == ["instance.py"]
 
 
+# A stamp is read and written by the kernel's clock alone (`kernel/clock.py`: `instant`, `stamp`, `seconds`, `shifted`): its format
+# parsed or written anywhere else is a second rule of time, free to drift from the first.
+STAMPING = re.compile(r"\b(strptime|strftime|fromisoformat|fromtimestamp)\b|%Y-%m-%d")
+
+
+def stamped_outside_the_clock(sources: dict[str, str]) -> list[str]:
+    """The lines of `sources` (by file) that read or write a stamp themselves."""
+    return [
+        f"{name}:{n}: a stamp read or written outside kernel/clock.py"
+        for name, text in sorted(sources.items())
+        for n, line in enumerate(text.splitlines(), 1)
+        if STAMPING.search(line)
+    ]
+
+
+def test_a_stamp_is_read_and_written_by_the_clock_alone():
+    clock = DOMAIN / "kernel" / "clock.py"
+    sources = {str(p.relative_to(CORE)): p.read_text() for root in (DOMAIN, CLI, GATEWAY) for p in root.rglob("*.py") if p != clock}
+    found = stamped_outside_the_clock(sources)
+    assert not found, "\n".join(found)
+
+
+def test_the_clock_guard_bites():
+    sources = {"a.py": "x = 1\nt = datetime.strptime(at, STAMP)", "b.py": 'f"{t:%Y-%m-%dT%H}"', "c.py": "t = instant(at)"}
+    assert stamped_outside_the_clock(sources) == [
+        "a.py:2: a stamp read or written outside kernel/clock.py",
+        "b.py:1: a stamp read or written outside kernel/clock.py",
+    ]
+
+
 def adr_numbers(names: list[str]) -> list[str]:
     """The numbers carried by more than one ADR file."""
     numbers = [n[:4] for n in names]

@@ -140,10 +140,9 @@ import re
 import tomllib
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime
 from typing import Any, Literal, Protocol
 
-from debussy.kernel.clock import STAMP
+from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
 ID_MAX = 40
@@ -901,7 +900,7 @@ def awaiting_since(
 
 def minutes(since: str, now: str) -> float:
     """The minutes from one of the ledger's stamps to another."""
-    return (datetime.strptime(now, STAMP) - datetime.strptime(since, STAMP)).total_seconds() / 60
+    return seconds(since, now) / 60
 
 
 def key(text: str) -> str:
