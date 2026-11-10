@@ -15,6 +15,7 @@ test("an option that asks for a note is chosen once it is written, and the choic
   const { find, emitted, set } = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "" });
   const fix = find("[data-test=card-option-validation-fix]") as HTMLButtonElement;
   assert.ok(fix.disabled);
+  assert.equal(find("[data-test=card-note-validation]")!.getAttribute("rows"), "3");
   const note = find("[data-test=card-note-validation]") as HTMLTextAreaElement;
   note.value = "Trop lent.";
   note.dispatchEvent(new Event("input"));

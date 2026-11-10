@@ -1295,6 +1295,15 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
   await page.click("[data-test=card-tab-demo]");
+  // Its decisions are docked at the foot of the screen, whatever the height of the page, on a ground that is opaque under every skin.
+  for (const skin of ["strip", "orbite"]) {
+    await page.evaluate((s) => { document.documentElement.dataset.skin = s; }, skin);
+    const gap = await page.evaluate(() => innerHeight - document.querySelector(".card-foot").getBoundingClientRect().bottom);
+    assert.ok(gap >= 0 && gap <= 24, `${skin}: the foot is docked at the bottom of the screen (${gap}px)`);   // held
+    assert.match(await page.evaluate(() => getComputedStyle(document.querySelector("[data-test=card-decisions]")).backgroundColor), /^rgb\(/, `${skin}: opaque`);   // held
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `bandeau-${skin}.png`) });   // for a demo, not a check
+  }
+  await page.evaluate(() => { document.documentElement.dataset.skin = "strip"; });
   assert.ok(await page.locator("[data-test=card-option-validation-fix]").isDisabled());   // « Corriger » asks for a note
   await page.fill("[data-test=card-note-validation]", "Trop petit.");
   await page.click("[data-test=card-option-validation-fix]");
