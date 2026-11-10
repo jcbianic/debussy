@@ -1794,6 +1794,9 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
   assert.match(await crumbs().innerText(), /Organisation\s+board-master/);
+  await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no orchestrator post
+  await page.waitForURL(/view=comparison/);
+  await page.getByText("Rien à comparer").waitFor();
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {

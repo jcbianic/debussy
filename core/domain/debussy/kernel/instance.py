@@ -8,6 +8,8 @@ owns it, and its definition is a versioned file of its repository, not a table o
     version = "0.1.0"           # the instance's own version, X.Y.Z, tagged vX.Y.Z in its repository
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
+    master = { ravel = 2, satie = 1 }   # optional: its Instance Master's post, in the grammar of a board's (an agent, a list, weights;
+                                # ADR 0042): agents of the function instance-master; without it, the core's agent, instance-master
 
     [priority]                  # optional: who is served first when sessions wait for a place (ADR 0038); each list, the most urgent first
     functions = ["instance-master", "board-master", "orchestrator"]   # the function of the agent a session plays (ADR 0042, D4)
@@ -23,7 +25,8 @@ owns it, and its definition is a versioned file of its repository, not a table o
     debussy_version()    the version of Debussy that runs (its package's)
 
 Only what every brick needs to know the instance it runs for (`Settings` reads it); what Debussy does for the instance (create it,
-say what runs, its versions, its session, its restart) is the module `debussy.instance`. Whether it runs as a dev instance is not
+say what runs, its versions, its session, its restart) is the module `debussy.instance`, which reads `master` too: the kernel keeps it
+as written, a post being read by the grammar of the brick that gives posts (Board's) and checked against the agents' functions. Whether it runs as a dev instance is not
 here: that is each machine's choice, kept in its ledger (`Keeper.set_dev`), while this file is the same for everyone who runs it."""
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ import tomllib
 from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from pydantic import Field
 
@@ -90,6 +94,7 @@ class Instance(View):
     product: str | None = None
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
     relief: Relief = Field(default=Relief(), exclude=True)  # the same
+    master: Any = Field(default=None, exclude=True)  # its Instance Master's post as written, read by the instance's module; None: unwritten
 
 
 def find(start: Path) -> Path | None:
@@ -136,6 +141,7 @@ def read(folder: Path) -> Instance:
         product=product,
         priority=_priority(data.get("priority", {}), bad),
         relief=_relief(data.get("relief", {}), bad),
+        master=section.get("master"),
     )
 
 

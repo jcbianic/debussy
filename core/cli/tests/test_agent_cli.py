@@ -7,6 +7,7 @@ from dataclasses import replace
 from typer.testing import CliRunner
 
 from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.card import NewCard
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
@@ -123,6 +124,35 @@ def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monk
     assert agent(world, monkeypatch, "show", noun="agent").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "Pas un id", noun="agent").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "personne", noun="agent").exit_code == 1
+
+
+def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_version_with_their_number(world, monkeypatch):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "satie.toml").write_text('function = "orchestrator"\n[persona]\nname = "Satie"\n')
+    (agents / "poulenc.toml").write_text('function = "orchestrator"\n')
+    world.define(
+        "dev",
+        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
+        '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
+    )
+    world.chance = lambda ids, weights: "satie"
+    first = world.cards.create(NewCard(title="Une carte", board="dev")).id
+    world.cards.create(NewCard(title="Une autre", board="dev"))
+    world.cards.set_state(str(first), "done")  # by the Director: an intervention
+    out = agent(world, monkeypatch, "compare", "--name", "satie", noun="agent").output.splitlines()
+    assert out[0] == "Orchestrateur des cartes « Travail »  on Dév (board:dev)"
+    assert out[1].startswith("  satie as Satie  weight 3  75 %  2 assignment(s), 1 finished (success 1)  mean $0.00  ")
+    assert out[1].endswith("  1 intervention(s)")
+    assert out[2].startswith("    v1  2 assignment(s), 1 finished (success 1)")
+    assert out[3] == "  poulenc  weight 1  25 %  0 assignment(s), 0 finished"
+    as_json = json.loads(agent(world, monkeypatch, "compare", "--name", "satie", "--json", noun="agent").output)
+    assert [a["agent"] for a in as_json["posts"][0]["agents"]] == ["satie", "poulenc"]
+    assert (
+        agent(world, monkeypatch, "compare", "--name", "ravel", noun="agent").output
+        == "no post to compare: it holds none whose work is compared\n"
+    )
+    assert agent(world, monkeypatch, "compare", noun="agent").exit_code == 2
 
 
 def test_agent_show_prints_its_department_and_its_line_and_list_its_department(world, monkeypatch):
