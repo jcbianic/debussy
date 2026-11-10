@@ -29,7 +29,12 @@ export function useCard(id: Ref<string>) {
   const reply = (r: CardReply) => replying.run(async () => { await api.write(id.value, r); await refresh(); });
   const telling = useAct();
   const message = ref("");
-  const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
+  const files = ref<File[]>([]);
+  const tell = () => telling.run(async () => {
+    await api.tell(id.value, message.value, await Promise.all(files.value.map(toUpload)));
+    message.value = ""; files.value = [];
+    await refresh();
+  });
 
   const writing = useAct();
   const line = ref(emptyCardWrite());
@@ -40,5 +45,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, tell, writing, line, write };
+  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
 }

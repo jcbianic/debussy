@@ -68,6 +68,7 @@ from debussy.card import (
 )
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
+from debussy_gateway.session import Upload
 
 
 class To(BaseModel):
@@ -80,6 +81,11 @@ class CardWhy(BaseModel):
 
 class CardText(BaseModel):
     text: str
+
+
+class CardSay(BaseModel):
+    text: str = ""  # may be empty when files go with it
+    files: list[Upload] = []
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -183,8 +189,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.write(id, body, DIRECTOR)
 
     @r.post("/{id}/orchestrator", response_model=Told)
-    def tell_card_orchestrator(id: str, body: CardText) -> Told:
-        return bricks().cards.tell(id, body.text, DIRECTOR)
+    def tell_card_orchestrator(id: str, body: CardSay) -> Told:
+        return bricks().cards.tell(id, body.text, DIRECTOR, [f.attachment() for f in body.files])
 
     @r.post("/{id}/relaunch", response_model=Told)
     def relaunch_card(id: str) -> Told:
