@@ -1,11 +1,14 @@
 """The extension's tests: on the core's public verbs, with its fake agent and an in-memory ledger, no process, no network."""
+import tempfile
+from pathlib import Path
+
 import debussy_template
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
 
 
 def sessions():
-    return Sessions(open_ledger(":memory:"), FakeAgent())
+    return Sessions(open_ledger(":memory:"), FakeAgent(), media=Path(tempfile.mkdtemp()))
 
 
 def test_the_extension_speaks_as_itself():

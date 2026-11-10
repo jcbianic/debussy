@@ -12,7 +12,7 @@ const router = useRouter();
 const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix
 const tab = computed(() => sessionTab(route.query));
 const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
-const { ready, data, trace, error, now, draft, live, chat, sending, stopping, archiving, annotating, send, stop, archive, annotate } = useSession(key);
+const { ready, data, trace, error, now, draft, files, live, chat, sending, stopping, archiving, annotating, send, stop, archive, annotate } = useSession(key);
 // The rail's acts are two (stop, archive): it shows whichever is going, or the one that failed.
 const railBusy = computed(() => stopping.busy.value || archiving.busy.value);
 const railFailure = computed(() => stopping.failure.value || archiving.failure.value);
@@ -47,7 +47,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 // Its commands' acts (ADR 0031; its meta declares them): a tab each, and in the tree the next and the previous link.
 useCommands(() => sessionActs(showTab, tab.value === "tree" && pairs.value.length > 1 ? step : undefined));
 const name = computed(() => data.value?.session.name ?? key.value);
-useCrumbName(key, name);   // reached by its id, it is shown by its name
+useCrumbName(key, () => data.value?.session.name);   // reached by its id, it is shown by its name
 useHead({ title: computed(() => name.value) });
 </script>
 
@@ -62,9 +62,9 @@ useHead({ title: computed(() => name.value) });
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de la session" data-test="session-tab" @update:model-value="showTab" />
       <SessionStatus :status="data.session.status" />
     </template>
-    <SessionChat v-if="tab === 'chat'" :chat="chat" :now="now">
+    <SessionChat v-if="tab === 'chat'" :chat="chat" :session="data.session.id" :now="now">
       <template #footer>
-        <SessionComposer v-model="draft" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="send" />
+        <SessionComposer v-model="draft" v-model:files="files" :live="live" :busy="sending.busy.value" :failure="sending.failure.value" @submit="send" />
       </template>
     </SessionChat>
     <template v-else-if="layout">

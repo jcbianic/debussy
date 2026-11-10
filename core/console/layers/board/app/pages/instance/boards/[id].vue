@@ -9,7 +9,7 @@ const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
 const now = useNow();
-const { data, error, file, flow, flowProblem, selected, flowType, cursor, draft, dirty, message, editing, telling, path, cloning, grouping, groupForm } = c;
+const { data, error, file, flow, flowProblem, selected, flowType, cursor, draft, dirty, message, files, editing, telling, path, cloning, grouping, groupForm } = c;
 // Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
 const talk = useBoardMaster(data, c.refresh);
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
@@ -50,7 +50,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tellRail" />
       <BoardRepository v-model:path="path" :board="data.board" :clone="data.clone" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" @clone="c.clone" />
     </template>
-    <BoardMaster v-model:open="talk.open.value" v-model:message="message" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+    <BoardMaster v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
   </AppPage>

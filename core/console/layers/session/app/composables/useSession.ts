@@ -8,6 +8,7 @@ export function useSession(key: Ref<string>) {
 
   const now = useNow();
   const draft = ref("");
+  const files = ref<File[]>([]);
   const sending = useAct();
   const stopping = useAct();
   const archiving = useAct();
@@ -24,7 +25,11 @@ export function useSession(key: Ref<string>) {
   const chat = computed(() => (data.value ? buildChat(data.value, trace.value) : null));
 
   // One act, one state: each has its own busy and failure, shown by the presenter of that act.
-  const send = () => sending.run(async () => { await api.tell(key.value, draft.value); draft.value = ""; await refresh(); });
+  const send = () => sending.run(async () => {
+    await api.tell(key.value, draft.value, await Promise.all(files.value.map(toUpload)));
+    draft.value = ""; files.value = [];
+    await refresh();
+  });
   const stop = () => stopping.run(async () => { await api.stop(key.value, "arrêtée depuis la console"); await refresh(); });
   const archive = () => archiving.run(async () => { await api.archive(key.value, "archivée depuis la console"); await navigateTo("/sessions"); });
 
@@ -34,5 +39,5 @@ export function useSession(key: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, traced.ready]).then(() => undefined);
 
-  return { ready, data, trace, error, refresh, now, draft, live, chat, sending, stopping, archiving, annotating, send, stop, archive, annotate };
+  return { ready, data, trace, error, refresh, now, draft, files, live, chat, sending, stopping, archiving, annotating, send, stop, archive, annotate };
 }

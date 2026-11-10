@@ -124,6 +124,35 @@ export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
   const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
 }
+/** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
+export function cardTabLabel(tab: string, groups: readonly CardGroup[]): string {
+  const fixed: Record<string, string> = { [CARD_JOURNAL_TAB]: "Journal", [CARD_DIFF_TAB]: "Diff", [CARD_TIMELINE_TAB]: "Chronologie", [CARD_TALK_TAB]: "Échange" };
+  return fixed[tab] ?? groups.flatMap((g) => g.types).find((t) => t.type === tab)?.label ?? tab;
+}
+
+/** A card's trail: its board (by its name), the card (by its title, a link to it), and the tab open. */
+export function cardCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, tab: string, groups: readonly CardGroup[]) {
+  return [
+    { label: boardName || card.board, to: cardHome(card) },
+    { label: card.title, to: cardPath(card) },
+    { label: cardTabLabel(tab, groups) },
+  ];
+}
+
+/** Where a session belongs, as the gateway says it (a card and its board, a board alone, or nothing). */
+export type SessionHome = Schemas["SessionHome"];
+
+/** The trail of a session of a card or of a board: its board, its card, then itself; undefined when it belongs to neither (its page's
+ * own crumbs then stand). */
+export function sessionHomeCrumbs(home: SessionHome | null | undefined, name: string) {
+  if (!home?.board) return undefined;
+  return [
+    { label: home.board_name || home.board, to: cardHome(home) },
+    ...(home.card ? [{ label: home.card_title, to: cardPath({ id: home.card, board: home.board }) }] : []),
+    { label: name },
+  ];
+}
+
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
 export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : CARDS_LIST);
 
@@ -248,6 +277,10 @@ export const cardArtifactIsImage = (a: Pick<CardArtifact, "name">) => /\.(png|jp
 
 /** An option may be chosen once the note it asks for is written. */
 export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
+
+/** The option drawn as the main button: the green one while no note is written, the first one that asks for a note once it is (a note is feedback, a way back). */
+export const cardPrimary = (options: readonly CardOption[], note: string): string | undefined =>
+  (note.trim() ? options.find((o) => o.note) : undefined)?.id ?? options.find((o) => o.green)?.id;
 
 /** The states of a card's links, by the line of the journal each is deposited at. */
 export const cardLinkStates = (links: readonly CardLinkState[]): Record<number, CardLinkState> => Object.fromEntries(links.map((l) => [l.id, l]));

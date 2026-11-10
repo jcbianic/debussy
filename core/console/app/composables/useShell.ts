@@ -87,6 +87,21 @@ export function useMode() {
 /** The names pages give the values of their route's parameters, which the layout shows in the crumbs (utils/nav.ts). */
 export const useCrumbNames = () => useState<Record<string, string>>("crumb-names", () => ({}));
 
+/** The whole trail a page draws when its route's crumbs are not enough (a session's depends on the card it belongs to), with the path
+ * it was drawn for: another page's trail is never shown on this one. */
+export const useCrumbTrail = () => useState<{ path: string; crumbs: Crumb[] } | null>("crumb-trail", () => null);
+
+/** A page draws its own trail, in place of the crumbs its meta declares, while it gives one (undefined: the declared ones). In the
+ * browser only, like `useCrumbName`. */
+export function useCrumbs(trail: MaybeRefOrGetter<Crumb[] | undefined>) {
+  if (import.meta.server) return;
+  const state = useCrumbTrail(), route = useRoute();
+  watchEffect(() => {
+    const crumbs = toValue(trail);
+    state.value = crumbs ? { path: route.path, crumbs } : null;
+  });
+}
+
 /** A page names a value of its route for its crumbs: a session's page is reached by its id, and its crumb says its name. In the browser
  * only: the server has drawn the header before the page names it, so the crumb says the value first, then the name, without a mismatch. */
 export function useCrumbName(value: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string | undefined>) {

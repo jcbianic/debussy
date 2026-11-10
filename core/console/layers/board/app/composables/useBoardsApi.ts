@@ -20,7 +20,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The whole definition replaced: checked, written to its file and adopted; a mistake changes nothing. */
   edit: (id: string, text: string) => gateway<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
   /** A message to the board's master, in the conversation `talk` names, a new one, or by default the newest not archived. */
-  tell: (id: string, text: string, talk: BoardTalk = {}) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text, ...talk } }),
+  tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text, files, ...talk } }),
   /** A conversation with the master archived, by its session's id (the Session brick's route): its name is free. */
   archiveMaster: (session: string) => gateway<Schemas["Archived"]>(`/api/sessions/${encodeURIComponent(session)}/archive`, { method: "POST", body: {} }),
   /** A card type asked of the board: its master is told to write it in the board's file. */

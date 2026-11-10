@@ -57,6 +57,7 @@ from debussy.build import Debussy
 from debussy.card import CardView, Routines, RoutineState
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
+from debussy_gateway.session import Upload
 
 
 class Text(BaseModel):
@@ -64,8 +65,10 @@ class Text(BaseModel):
 
 
 class Say(Text):
+    text: str = ""  # may be empty when files go with it
     conversation: str = ""
     new: bool = False
+    files: list[Upload] = []
 
 
 class Switch(BaseModel):
@@ -101,7 +104,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Say) -> Told:
-        return bricks().boards.tell(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
+        return bricks().boards.tell(
+            id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
+        )
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:

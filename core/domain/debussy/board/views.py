@@ -274,7 +274,7 @@ class CardTypeView(View):
             states=list(t.states) or [s.id for s in x.states],
             birth=x.birth(t),
             sources={s: list(w) for s, w in t.sources},
-            artifacts=[ArtifactTypeView.of(a) for a in t.artifacts],
+            artifacts=[ArtifactTypeView.of(a) for a in x.staged(t)],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
             orchestrator=OrchestratorView(role=o) if o else None,

@@ -1210,6 +1210,15 @@ def test_a_boards_rules_judge_a_cards_path_type_and_outcome(world):
     )
 
 
+def test_files_go_to_the_master_and_a_message_may_be_only_files(world):
+    from debussy.session import Attachment
+
+    world.define("b", TWO)
+    told = world.boards.tell("b", "", files=[Attachment(name="n.txt", data=b"notes")])
+    [view] = world.sessions.get(told.session).messages[-1].files
+    assert view.kind == "text" and world.sessions.attachment(told.session, view.name).read_bytes() == b"notes"
+
+
 # ---- the workflow of a definition
 
 FLOW = (
