@@ -1,30 +1,49 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { CardStep } from "../../utils/cards.ts";
+import type { CardStage } from "../../utils/cards.ts";
 import Course from "./Course.vue";
 
-const COURSE: CardStep[] = [
-  { state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 14_940 },
-  { state: "build", label: "Construction", status: "current", visits: [{ entered: "b", left: "c" }, { entered: "d", left: null }], seconds: 136_800 },
-  { state: "delivered", label: "Livrée", status: "never", visits: [], seconds: 0 },
+const COURSE: CardStage[] = [
+  {
+    stage: "frame", label: "Cadrage", status: "visited", seconds: 14_940,
+    steps: [
+      { state: "idea", label: "Idée déposée", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 3_600 },
+      { state: "framing", label: "Cadrage rédigé", status: "visited", visits: [{ entered: "b", left: "c" }], seconds: 11_340 },
+    ],
+  },
+  {
+    stage: "build", label: "Construction", status: "current", seconds: 136_800,
+    steps: [
+      { state: "planning", label: "Plan", status: "visited", visits: [{ entered: "c", left: "d" }], seconds: 60 },
+      { state: "implementation", label: "Implémentation", status: "current", visits: [{ entered: "d", left: null }], seconds: 136_740 },
+      { state: "review", label: "Revue", status: "never", visits: [], seconds: 0 },
+    ],
+  },
+  { stage: "ship", label: "Atterrissage", status: "never", seconds: 0, steps: [{ state: "landing", label: "Atterrissage", status: "never", visits: [], seconds: 0 }] },
 ];
 
-test("the course draws each state of the board, the card's visits and time there, the current one marked", async () => {
-  const { findAll } = await mount(Course, { course: COURSE, focus: null });
-  const steps = findAll("[data-test^=card-step-]");
-  assert.deepEqual(steps.map((s) => [s.getAttribute("data-status"), s.textContent]), [
-    ["visited", "Cadrage1 passage · 4 h 09"], ["current", "Construction2 passages · 1 j 14 h"], ["never", "Livrée—"],
+test("the course draws a segment per stage with its time, and a dot per state, the current one named", async () => {
+  const { find, findAll } = await mount(Course, { course: COURSE, focus: null });
+  const stages = findAll("[data-test^=card-stage-]");
+  assert.deepEqual(stages.map((s) => [s.getAttribute("data-status"), s.querySelector("header")!.textContent]), [
+    ["visited", "Cadrage4 h 09"], ["current", "Construction1 j 14 h"], ["never", "Atterrissage—"],
   ]);
-  assert.equal(steps[1]!.getAttribute("aria-current"), "step");
+  assert.deepEqual(stages.map((s) => s.querySelectorAll("[data-test^=card-step-]").length), [2, 3, 1]);
+  assert.equal(find("[data-test=card-stage-build]")!.getAttribute("style")?.includes("flex-grow: 3"), true, "a segment is as wide as it has states");
+  const steps = findAll("[data-test^=card-step-]");
+  assert.deepEqual(steps.map((s) => s.textContent), ["", "", "", "Implémentation", "", ""]);
+  assert.equal(find("[data-test=card-step-implementation]")!.getAttribute("aria-current"), "step");
+  assert.equal(find("[data-test=card-step-idea]")!.getAttribute("title"), "Idée déposée · 1 passage · 1 h 00");
+  assert.equal(find("[data-test=card-step-review]")!.getAttribute("aria-label"), "Revue");
 });
 
-test("a state is put forward with a click, and taken back with a second one", async () => {
+test("a state is put forward with a click on its dot, and taken back with a second one", async () => {
   const { find, emitted, set } = await mount(Course, { course: COURSE, focus: null });
-  (find("[data-test=card-step-build]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.focus?.at(-1), ["build"]);
-  await set({ focus: "build" });
-  assert.equal(find("[data-test=card-step-build]")!.getAttribute("aria-pressed"), "true");
-  (find("[data-test=card-step-build]") as HTMLButtonElement).click();
+  (find("[data-test=card-step-planning]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.focus?.at(-1), ["planning"]);
+  await set({ focus: "planning" });
+  assert.equal(find("[data-test=card-step-planning]")!.getAttribute("aria-pressed"), "true");
+  (find("[data-test=card-step-planning]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.focus?.at(-1), [null]);
 });

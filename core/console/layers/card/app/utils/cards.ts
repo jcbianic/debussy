@@ -42,6 +42,8 @@ export type CardWaitingLine = Schemas["WaitingLine"];
 export type CardReply = { kind: string; to: number; text: string };
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
 export type CardStep = Schemas["CourseStep"];
+/** A big step of the course, a column of its board: its states as steps, the time spent in all of them. */
+export type CardStage = Schemas["CourseStage"];
 /** A category of artifacts (its board's `group`) and its types. */
 export type CardGroup = Schemas["ArtifactGroup"];
 /** A type of artifact on the card: its versions, whether a decision awaits on it, its open questions. */
@@ -107,6 +109,9 @@ export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
   if (!s.visits.length) return "—";
   return `${s.visits.length} passage${s.visits.length > 1 ? "s" : ""} · ${cardDuration(s.seconds)}`;
 }
+
+/** A stage of the course, under its label: the time spent in its states; « — » when the card never went. */
+export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string => (g.status === "never" ? "—" : cardDuration(g.seconds));
 
 /** The tab a card's page opens on: the type a decision awaits, else a questionnaire with open questions, else the type deposited
  *  last, else its journal. */
