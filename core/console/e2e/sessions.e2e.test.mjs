@@ -1720,6 +1720,7 @@ test("a state is paused from its popover: a card that arrives waits in line, and
   await tile.locator("[data-test=board-card-band]", { hasText: /en file/i }).waitFor({ state: "hidden" });
   for (let i = 0; i < 100 && !/À toi/.test(await told(late.id)); i++) await new Promise((r) => setTimeout(r, 200));
   assert.match(await told(late.id), /À toi/);
+});
 
 test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", async () => {
   const tops = [];
