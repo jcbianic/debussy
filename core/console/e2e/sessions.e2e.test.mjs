@@ -1692,6 +1692,33 @@ test("a state's capacity is set from the rail: the second card moved to a full s
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-3-its-turn.png") });
 });
 
+test("the floating button puts a card on a board from a page that is none, and says where it went", async () => {
+  await page.goto(`${BASE}/observability/host`);
+  if (process.env.E2E_SHOTS) {   // for a demo, not a check: the page as it was, without the button, then as it is
+    await page.addStyleTag({ content: ".card-fab { display: none }" });
+    await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-0-before.png") });
+    await page.reload();
+    await page.locator("[data-test=card-fab]").waitFor();
+    await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-0-after-button.png") });
+  }
+  await page.click("[data-test=card-fab]");
+  const tab = page.locator("[data-test=card-fab-boards] button", { hasText: "Auto-amélioration" });   // the context: a tab per board that can take a card ("sans états" cannot)
+  assert.equal(await page.locator("[data-test=card-fab-boards] button", { hasText: "sans états" }).count(), 0);
+  await tab.click();
+  assert.equal(await tab.getAttribute("aria-pressed"), "true");
+  await page.fill("[data-test=board-new-card-title]", "Une carte du bouton flottant");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-1-dialog.png") });   // for a demo, not a check
+  await page.click("button:has-text('Poser')");
+  await page.locator("[data-slot=title]", { hasText: /Carte n° \d+ posée sur Auto-amélioration/ }).waitFor();
+  if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-2-toast.png") }); }
+  await page.getByText("Voir", { exact: true }).click();
+  await page.waitForURL(/\/boards\/self\/cards\/\d+$/);
+  await page.locator("[data-test=card-meta]", { hasText: "board self" }).waitFor();
+  await page.keyboard.press("c");   // the command opens the form from the keyboard
+  await page.locator("[data-test=board-new-card-title]").waitFor();
+  await page.keyboard.press("Escape");
+});
+
 test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", async () => {
   const tops = [];
   for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["agents", "Agents"]]) {
