@@ -61,6 +61,14 @@ agents à ses postes là où il nommait un rôle (ADR 0032 D4), une liste ou des
     id = "bug"
     orchestrator = ["satie"]
 
+L'instance déclare de même son poste d'Instance Master, dans la table `[instance]` de son `debussy.toml` (tranché avec le Directeur
+après la tranche 3 : « l'instance master doit avoir un rôle/agent ») ; sans la clé, le poste est l'agent du core, `instance-master`.
+Le kernel garde la valeur telle qu'écrite, le module de l'instance la lit dans la grammaire d'un poste de board et la vérifie : une
+définition dont le poste prend un agent d'une autre fonction ne se lit pas, et dit pourquoi.
+
+    [instance]
+    master = { ravel = 2, satie = 1 }         # le poste Instance Master de l'instance
+
 | Poste | Son périmètre | Ce qu'une affectation y est |
 |---|---|---|
 | Instance Master | l'instance | une relève (D5) |
