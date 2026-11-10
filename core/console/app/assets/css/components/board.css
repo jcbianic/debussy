@@ -132,3 +132,24 @@
 .board-routine__actions { display: inline-flex; gap: 12px; margin-top: 4px; }
 .board-routine__actions button { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .board-routine__actions button:disabled { opacity: .5; cursor: default; }
+
+/* A board's workflow, drawn beside its definition */
+.board-configure { display: flex; flex-direction: column; gap: 20px; }
+.board-flow { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; min-width: 0; }
+.board-flow__svg { max-width: 100%; height: auto; overflow: visible; }
+.board-flow__box { fill: var(--sk-raised); stroke: var(--sk-line2); stroke-width: 1.5; }
+.board-flow__label { fill: var(--sk-ink); font: 600 13px var(--sk-font-ui); }
+.board-flow__id { fill: var(--sk-ink2); font: 11px var(--sk-font-mono); }
+.board-flow__node { cursor: pointer; }
+.board-flow__node[data-start] .board-flow__box { stroke: var(--sk-accent); }
+.board-flow__node[data-end="success"] .board-flow__box { stroke: var(--sk-ok); }
+.board-flow__node[data-end="failure"] .board-flow__box { stroke: var(--sk-bad); }
+.board-flow__node[data-selected] .board-flow__box { stroke-width: 3; stroke: var(--sk-accent); }
+.board-flow__node:not([data-lit]), .board-flow__link:not([data-lit]) { opacity: .3; }
+.board-flow__line { fill: none; stroke: var(--sk-ink2); stroke-width: 1.5; }
+.board-flow__head { fill: var(--sk-ink2); }
+.board-flow__link[data-back] .board-flow__line { stroke-dasharray: 5 4; }
+.board-flow__link[data-selected] .board-flow__line { stroke: var(--sk-accent); stroke-width: 3; }
+.board-flow__hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.board-flow-facts h3 { margin: 0 0 6px; font-size: 14px; }
+.board-flow-facts ul { margin: 0 0 10px; padding-left: 18px; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }

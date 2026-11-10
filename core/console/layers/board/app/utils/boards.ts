@@ -301,3 +301,17 @@ export const boardSearchQuery = (text: string): Record<string, string> => (text.
 export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>
   master ? `Parler au master du board ${b.name} (${master.name})` : `Démarrer le master du board ${b.name}`;
 
+
+/** A draft read as a board (POST /boards/check): its workflow, the graph the configuration page draws. */
+export type BoardChecked = Schemas["Checked"];
+export type BoardFlow = Schemas["Workflow"];
+export type WorkflowState = Schemas["WorkflowState"];
+export type WorkflowEdge = Schemas["WorkflowEdge"];
+
+/** The line `line` (from 1) of a text, as the span of its characters, for an editor to select; null when the text has no such line. */
+export function boardLineSpan(text: string, line: number): [number, number] | null {
+  const lines = text.split("\n");
+  if (line < 1 || line > lines.length) return null;
+  const start = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
+  return [start, start + lines[line - 1]!.length];
+}

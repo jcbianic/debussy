@@ -534,6 +534,22 @@ class Activity:
 
 
 @dataclass(frozen=True)
+class Edge:
+    """A `from` of the board's graph (`Cycle.workflow`): a card may go `source` → `target`; `types`: the card types that may; `back`:
+    it goes back in the declaration order."""
+
+    source: str
+    target: str
+    types: tuple[str, ...]
+    back: bool
+
+
+def state_lines(text: str) -> list[int]:
+    """The line (from 1) of each `[[states]]` header of a definition's text, in order: where an editor puts its cursor for a state."""
+    return [text.count("\n", 0, m.start()) + 1 for m in re.finditer(r"^[ \t]*\[\[states\]\]", text, re.M)]
+
+
+@dataclass(frozen=True)
 class Cycle:
     """The life cycle of a board's cards (`Definition.cards`), or of its lanes (`Definition.lanes`, one step higher: the same rules,
     `noun` saying which): its states, in order, the one a card is born in, those where it is done
@@ -614,6 +630,28 @@ class Cycle:
                 return f"toutes ses cartes à l'un de ces états : {', '.join(ss)}"
             case AllLanes(states=ss):
                 return f"toutes les lanes qui y atterrissent à l'un de ces états : {', '.join(ss)}"
+
+    def workflow(self) -> tuple[dict[str, int], tuple[Edge, ...]]:
+        """The states as a graph, for a person to read: each state's rank (its column, the longest way to it along the `from` that
+        look forward in the declaration order; a state nothing leads to stands one past the one declared before it) and the edges,
+        each with the card types that may take it (the board's `from` and those a type gives its own). A `from` that looks back
+        (a source declared at or after its target) is a `back` edge, which does not rank."""
+        order = {s.id: i for i, s in enumerate(self.states)}
+        found: dict[tuple[str, str], list[str]] = {}
+        for s in self.states:
+            for src in s.sources or ():
+                found.setdefault((src, s.id), [])
+            for t in self.types:
+                if self.on_path(t, s.id):
+                    for src in self.sources(t, s) or ():
+                        types = found.setdefault((src, s.id), [])
+                        if t.id not in types:
+                            types.append(t.id)
+        ranks: dict[str, int] = {}
+        for i, s in enumerate(self.states):
+            ahead = [ranks[a] + 1 for (a, b) in found if b == s.id and order[a] < i]
+            ranks[s.id] = max(ahead) if ahead else ranks[self.states[i - 1].id] + 1 if i else 0
+        return ranks, tuple(Edge(a, b, tuple(types), order[a] >= order[b]) for (a, b), types in found.items())
 
     def admit(self, f: Facts, to: str) -> None:
         """A card with these facts may enter `to`, or the refusal says why: `to` is not a state of the board, the card may not come

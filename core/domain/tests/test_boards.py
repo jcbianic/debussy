@@ -1217,3 +1217,62 @@ def test_files_go_to_the_master_and_a_message_may_be_only_files(world):
     told = world.boards.tell("b", "", files=[Attachment(name="n.txt", data=b"notes")])
     [view] = world.sessions.get(told.session).messages[-1].files
     assert view.kind == "text" and world.sessions.attachment(told.session, view.name).read_bytes() == b"notes"
+
+
+# ---- the workflow of a definition
+
+FLOW = (
+    '[board]\nname = "Flux"\n'
+    '[[states]]\nid = "todo"\nlabel = "À faire"\n'
+    '[[states]]\nid = "doing"\nfrom = ["todo", "review"]\n'
+    '[[states]]\nid = "review"\nfrom = ["doing"]\nwhen = { artifact = "diff" }\n'
+    '[[states]]\nid = "done"\nfrom = ["review"]\nend = "success"\n'
+    '[[states]]\nid = "dropped"\nend = "failure"\n'
+    '[[types]]\nid = "idea"\nstates = ["todo", "doing", "done"]\nfrom = { done = ["doing"] }\n'
+    '[[types.artifacts]]\nid = "diff"\nlabel = "Le diff"\n'
+    '[[types]]\nid = "fix"\n'
+)
+
+
+def test_a_checked_definition_is_a_graph_to_draw(world):
+    w = world.boards.check(FLOW).workflow
+    assert [(s.id, s.rank, s.line) for s in w.states] == [
+        ("todo", 0, 3),
+        ("doing", 1, 6),
+        ("review", 2, 9),
+        ("done", 3, 13),
+        ("dropped", 4, 17),
+    ]
+    assert [(s.start, s.end, s.anywhere) for s in w.states] == [
+        (True, "", True),
+        (False, "", False),
+        (False, "", False),
+        (False, "success", False),
+        (False, "failure", True),
+    ]
+    assert w.states[2].needs == ["un artefact « Le diff »"] and w.states[0].label == "À faire"
+    assert w.states[3].types == ["idea", "fix"] and w.states[2].types == ["fix"]  # `idea` does not go through review
+
+
+def test_the_edges_of_a_graph_name_the_types_that_take_them_and_the_ones_that_go_back(world):
+    w = world.boards.check(FLOW).workflow
+    edges = {(e.source, e.target): (e.types, e.back) for e in w.edges}
+    assert edges[("todo", "doing")] == (["idea", "fix"], False)
+    assert edges[("review", "doing")] == (["fix"], True)  # back: review is declared after doing
+    assert edges[("doing", "done")] == (["idea"], False)  # the type's own `from` replaces the board's
+    assert edges[("review", "done")] == (["fix"], False)
+    assert [(t.id, t.states) for t in w.types] == [
+        ("idea", ["todo", "doing", "done"]),
+        ("fix", ["todo", "doing", "review", "done", "dropped"]),
+    ]
+
+
+def test_a_board_without_types_has_edges_and_no_paths(world):
+    w = world.boards.check(TWO).workflow
+    assert [(e.source, e.target, e.types, e.back) for e in w.edges] == [("todo", "done", [], False)]
+    assert w.types == [] and [s.rank for s in w.states] == [0, 1]
+
+
+def test_the_lines_of_states_are_not_claimed_when_the_text_has_a_header_that_is_not_one(world):
+    text = '[board]\nname = "I"\ndescription = """\n[[states]]\n"""\n[[states]]\nid = "a"\n'
+    assert [s.line for s in world.boards.check(text).workflow.states] == [0]
