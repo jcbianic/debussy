@@ -20,8 +20,6 @@ CONSOLE = Path(__file__).resolve().parents[1] / "console"
 TOUCHING = {
     "/boards": "the files of the folder that are no board yet (`unloaded`): to become a read of its own, done when its page shows",
     "/sessions/{}/trace": "what its runs did, read from their streams: the console reads it only while a run goes",
-    "/account/quota": "the probe's reading, kept in <runtime>/quota.json (and Claude Code asked who is logged in, every 30 min when an"
-    " account is expected): to move into the ledger and the pass",
     "/host": "the machine read now (ADR 0019): /proc, every 10 s",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
 }
