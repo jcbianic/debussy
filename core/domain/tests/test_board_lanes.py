@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.board import Facts, Rules
+from debussy.board import Facts, Rules, prompts
 from debussy.board import model as m
 from debussy.kernel.errors import DomainError, Kind
 
@@ -209,7 +209,7 @@ def test_the_example_release_board_reads_whole(world):
 
 
 def test_the_session_that_writes_a_board_is_shown_the_lanes():
-    prompt = m.author_prompt("livraison", "Livraison", "", "inst")
+    prompt = prompts.author_prompt("livraison", "Livraison", "", "inst")
     assert "[[lanes.states]]" in prompt and "{ cards =" in prompt
 
 

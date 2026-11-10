@@ -31,7 +31,8 @@ from debussy.board import (
     wire,
 )
 from debussy.board.github import Gh
-from debussy.board.model import INSTRUCTIONS, ORCHESTRATION, IssueProject, starter
+from debussy.board.model import IssueProject, starter
+from debussy.board.prompts import INSTRUCTIONS, ORCHESTRATION
 from debussy.board.rules import core_agent
 from debussy.board.store import BoardStore
 from debussy.card import commands_on_board

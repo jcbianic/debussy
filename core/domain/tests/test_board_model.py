@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from debussy.board import fold
+from debussy.board import fold, prompts
 from debussy.board import model as m
 from debussy.board.model import Facts
 from debussy.kernel.errors import DomainError, Kind
@@ -544,18 +544,18 @@ def test_an_id_is_a_word_for_a_file_and_an_owner():
 
 
 def test_the_master_is_briefed_on_its_board_its_role_saying_what_it_is():
-    text = m.brief("livraison", m.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
+    text = prompts.brief("livraison", m.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
     assert text.startswith("## Le board « Livraison » (`livraison`)") and "Veille sur la livraison." not in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
     assert "debussy card list --board livraison" in text and "Du brouillon à la livraison." in text
-    assert m.INSTRUCTIONS not in m.brief("b", m.parse(minimal())) and "groupes d'issues" not in text
-    armed = m.brief("b", m.parse(minimal()), groups=GROUPS)
+    assert prompts.INSTRUCTIONS not in prompts.brief("b", m.parse(minimal())) and "groupes d'issues" not in text
+    armed = prompts.brief("b", m.parse(minimal()), groups=GROUPS)
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in armed
 
 
 def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_decisions():
     d = m.parse(GATED)
-    text = m.orchestration("auto", d, d.cards.types[0])
+    text = prompts.orchestration("auto", d, d.cards.types[0])
     assert text.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in text  # its role says what it is
     assert "- `build` build ; depuis framing, review ; il faut une décision verte « Verdict de cadrage »" in text
     assert "- `demo` La démo" in text
@@ -571,8 +571,8 @@ def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_d
     )
     assert "- `phase` phase, écrit par le Directeur ou une session" in text
     plain = m.parse(minimal(TYPE))
-    assert m.ORCHESTRATION not in m.orchestration("b", plain, plain.cards.types[0])
-    assert "Pas encore de type de carte : aucune carte ne s'y pose" in m.brief("b", m.parse(minimal()))
+    assert prompts.ORCHESTRATION not in prompts.orchestration("b", plain, plain.cards.types[0])
+    assert "Pas encore de type de carte : aucune carte ne s'y pose" in prompts.brief("b", m.parse(minimal()))
 
 
 def test_a_card_types_journal_takes_the_kinds_it_declares_from_the_authors_it_allows():
@@ -684,10 +684,10 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     d = m.parse(minimal(typed + '[[types.artifacts]]\nid = "diff"\n'))
     t = d.cards.types[0]
     assert [(a.id, a.group, a.form) for a in t.artifacts] == [("questions", "Cadrage", "questionnaire"), ("diff", "", "file")]
-    text = m.orchestration("b", d, t)
+    text = prompts.orchestration("b", d, t)
     assert "`questions` Questions (un questionnaire)" in text and "[[questions]]" in text
     plain = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
-    assert "un questionnaire" not in m.orchestration("b", plain, plain.cards.types[0])
+    assert "un questionnaire" not in prompts.orchestration("b", plain, plain.cards.types[0])
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
 
 
@@ -695,7 +695,7 @@ def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_addre
     d = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'))
     t = d.cards.types[0]
     assert [(a.id, a.form) for a in t.artifacts] == [("pr", "link")]
-    assert "`pr` La PR (un lien : `--url`, pas `--file`)" in m.orchestration("b", d, t)
+    assert "`pr` La PR (un lien : `--url`, pas `--file`)" in prompts.orchestration("b", d, t)
     assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
 
 
@@ -740,7 +740,7 @@ def test_the_orchestrator_is_told_which_states_are_end_states():
     d = m.parse(
         minimal(TYPE, states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = "success"\n[[states]]\nid = "x"\nend = "failure"\n')
     )
-    text = m.orchestration("b", d, d.cards.types[0])
+    text = prompts.orchestration("b", d, d.cards.types[0])
     assert (
         "- `done` done (une carte y a fini, réussie)" in text
         and "- `x` x (une carte y a fini, échouée)" in text
@@ -868,17 +868,17 @@ def test_a_path_out_of_the_grammar_is_refused_with_its_place(types, where):
 
 
 def test_a_board_without_a_type_tells_its_sessions_and_the_master_is_asked_for_one():
-    text = m.type_prompt("livraison", "analyse", "Analyse", "Une question, une réponse.")
+    text = prompts.type_prompt("livraison", "analyse", "Analyse", "Une question, une réponse.")
     assert text.startswith("Le Directeur demande un type de carte pour ce board : `analyse` (« Analyse »)")
     assert "Une question, une réponse." in text and "à la fin de `boards/livraison.toml`" in text
     assert 'git commit -m "board livraison : le type analyse"' in text
-    assert "propose-lui son chemin" in m.type_prompt("b", "analyse", "Analyse", "")
+    assert "propose-lui son chemin" in prompts.type_prompt("b", "analyse", "Analyse", "")
     assert [t.id for t in m.parse(m.starter("B")).cards.types] == ["carte"]
 
 
 def test_captures_are_a_form_whose_grammar_the_session_is_told_and_comment_is_a_core_kind():
     d = m.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\nlabel = "Écrans"\nform = "captures"\n'))
-    text = m.orchestration("b", d, d.cards.types[0])
+    text = prompts.orchestration("b", d, d.cards.types[0])
     assert "`screens` Écrans (des captures)" in text and "plan de preuves" in text and "[[shots]]" in text
     assert "comment" in m.CORE_KINDS
 

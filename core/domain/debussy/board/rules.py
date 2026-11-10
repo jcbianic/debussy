@@ -13,6 +13,7 @@ from functools import cached_property
 
 from debussy.agent import Agent, parse_agent
 from debussy.board import model as d
+from debussy.board import prompts
 from debussy.board.views import (
     Allowed,
     ArtifactTypeView,
@@ -33,10 +34,10 @@ from debussy.kernel.errors import DomainError, invalid, refused
 def core_agent(id: str) -> Agent | None:
     """The core's declaration of a role of a board's assignments, None for a role it does not declare (ADR 0032)."""
     said = {
-        d.MASTER_ROLE: d.INSTRUCTIONS,
-        d.AUTHOR_ROLE: d.AUTHORING,
-        d.ORCHESTRATOR_ROLE: d.ORCHESTRATION,
-        d.LANE_ORCHESTRATOR_ROLE: d.LANE_ORCHESTRATION,
+        d.MASTER_ROLE: prompts.INSTRUCTIONS,
+        d.AUTHOR_ROLE: prompts.AUTHORING,
+        d.ORCHESTRATOR_ROLE: prompts.ORCHESTRATION,
+        d.LANE_ORCHESTRATOR_ROLE: prompts.LANE_ORCHESTRATION,
     }.get(id)
     return Agent(id, instructions=said) if said else None
 
@@ -72,7 +73,7 @@ class CycleRules:
         board: str,
         x: d.Definition,
         cycle: d.Cycle,
-        briefed: Callable[[str, d.Definition, d.CardType], str] = d.orchestration,
+        briefed: Callable[[str, d.Definition, d.CardType], str] = prompts.orchestration,
     ):
         """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle judged; `briefed`:
         what the orchestrator of a type of this cycle is told first."""
@@ -228,7 +229,7 @@ class CycleRules:
         s = next((s for s in self._cycle.states if s.id == state), None)
         if s is None or not s.master:
             return None
-        brief = d.stage(self._board, self._x, state)
+        brief = prompts.stage(self._board, self._x, state)
         return Orchestration(
             role=s.master, default=core_agent(s.master), over=declared(self._x, s.master), brief=brief, after=s.master_after
         )
@@ -250,7 +251,7 @@ class Rules:
         return cls(
             columns=[ColumnView.of(c) for c in x.columns],
             cards=CycleRules(board, x, x.cards),
-            lanes=CycleRules(board, x, x.lanes, d.lane_orchestration),
+            lanes=CycleRules(board, x, x.lanes, prompts.lane_orchestration),
             routines=[RoutineView.of(y) for y in x.routines],
         )
 
