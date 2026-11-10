@@ -93,10 +93,10 @@
 .bubble[data-wait] { background: none; color: var(--sk-ink); border: 1.5px dashed var(--sk-accent); }
 .bubble[data-tone="bad"] { border-color: color-mix(in oklab, var(--sk-bad) 60%, var(--sk-line)); background: color-mix(in oklab, var(--sk-bad) 5%, var(--sk-raised)); }
 .bubble__typing { display: inline-flex; gap: 4px; }
-.bubble__typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); animation: bubble-blink 1.2s infinite; }
-.bubble__typing i:nth-child(2) { animation-delay: .2s; }
-.bubble__typing i:nth-child(3) { animation-delay: .4s; }
-@keyframes bubble-blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+/* Still: a run can go on for an hour, and a loop would draw every frame of it (no animation loops forever, stylelint holds it). */
+.bubble__typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); opacity: .35; }
+.bubble__typing i:nth-child(2) { opacity: .65; }
+.bubble__typing i:nth-child(3) { opacity: 1; }
 
 /* BaseMarkdown: a markdown text drawn, at a reading size; its code on the sunk ground, a wide table scrolls on its own. */
 .md { color: var(--sk-ink); font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
@@ -240,13 +240,11 @@
 .cardtile[data-activity="failed"] .cardtile__band { border-bottom-color: transparent; background: var(--sk-bad-solid); color: var(--sk-bad-on); }
 .cardtile[data-activity="running"] { box-shadow: 0 0 0 1px var(--sk-ok); }
 .cardtile[data-activity="running"] .cardtile__band { border-bottom-color: color-mix(in oklab, var(--sk-ok) 35%, transparent); background: color-mix(in oklab, var(--sk-ok) 15%, transparent); color: var(--sk-ok); }
-.cardtile[data-activity="running"]::after { content: ""; position: absolute; top: 0; left: 0; width: 40%; height: 2px; background: linear-gradient(90deg, transparent, var(--sk-ok) 50%, transparent); animation: cardtile-sweep 1.8s linear infinite; pointer-events: none; }
 .cardtile[data-activity="queued"] .cardtile__band, .cardtile[data-activity="unstarted"] .cardtile__band { border-bottom: 1px dashed var(--sk-line2); }
 .cardtile[data-activity="idle"] { opacity: .86; }
 .cardtile[data-activity="idle"] .cardtile__band { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 7%, transparent) 6px 12px); }
-.cardtile__led { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); animation: cardtile-breathe 2s ease-in-out infinite; }
-@keyframes cardtile-sweep { from { transform: translateX(-60%); } to { transform: translateX(260%); } }
-@keyframes cardtile-breathe { 50% { opacity: .35; } }
+/* The LED of a card at work is lit, still: a card can run for hours, and a loop would draw (and blur, under a skin of glass) every frame. */
+.cardtile__led { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-ok) 28%, transparent); }
 .cardtile__fold { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--sk-radius); background: none; color: inherit; cursor: pointer; opacity: .7; }
 .cardtile__fold:hover, .cardtile__fold:focus-visible { background: color-mix(in oklab, var(--sk-ink) 10%, transparent); opacity: 1; }
 .cardtile__title, .cardtile__link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
@@ -279,5 +277,4 @@
 .cardtile__signals { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
 .cardtile__pip { width: 9px; height: 9px; border-radius: 50%; background: var(--sk-human); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-human) 28%, transparent); }
 .cardtile__live { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: var(--sk-round); background: var(--sk-ok); color: var(--sk-raised); font-weight: 700; }
-.cardtile__live .cardtile__led { background: var(--sk-raised); }
-@media (prefers-reduced-motion: reduce) { .cardtile::after, .cardtile__led { animation: none; } }
+.cardtile__live .cardtile__led { background: var(--sk-raised); box-shadow: none; }

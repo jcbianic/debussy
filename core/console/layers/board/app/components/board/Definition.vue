@@ -31,6 +31,7 @@ defineEmits<{ save: []; reset: [] }>();
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
                               end = "success" ou "failure"   (un état de fin : une carte y a fini, et comment)
                               fold = true   (ses cartes s'affichent repliées sur une ligne par défaut)
+                              master = "…"   (le rôle de son stage master, prévenu de chaque carte qui y entre)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label, states = ["…"]   (les types de carte et leur chemin ; sans type : aucune carte)
                               from = { état = ["…"] }   (remplace celui du board, pour ses cartes)
@@ -44,8 +45,12 @@ defineEmits<{ save: []; reset: [] }>();
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
 [[routines]]                  id, label, every = "30m" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)
 [routines.when]               quota = "ok" ou "warn" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)
-[[lanes.states]]              id, label, start, from, end, when = { cards = ["…"] } ou { lanes = "…" }   (le cycle de ses lanes, lu comme celui des cartes)
-[[lanes.types]]               id, label, branch, wake = ["…"], orchestrator = "…"   (un type de lane, au moins un si le board en ouvre)
+[[lanes.states]]              id, label, start, from, end   (le cycle de ses lanes, lu comme celui des cartes, sans fold ; sans : aucune lane)
+                              when = { cards = ["…"] } ou { lanes = "…" }   (ceux d'une lane seule : toutes ses cartes à l'un de ces états ;
+                              toutes les lanes qui y atterrissent à l'un de ces états)
+[[lanes.types]]               id, label, states, from, orchestrator   (au moins un : comme un type de carte, avec ses artefacts, décisions, journal)
+                              branch = "release"   (le préfixe de la branche de ses lanes, release/&lt;id&gt; ; sans : lane/&lt;id&gt;)
+                              wake = ["…"]   (les états de cartes qui réveillent l'orchestrateur de ses lanes ; sans : tous)
 
 Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte ne
 passe que par le chemin de son type ; hors de son chemin, elle peut aller n'importe où sur lui.</pre>

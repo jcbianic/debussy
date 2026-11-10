@@ -1,4 +1,4 @@
-"""A board's routines at work (ADR 0039): the pass opens a card when the interval has elapsed and the conditions hold, never two of one
+"""A board's routines at work (ADR 0041): the pass opens a card when the interval has elapsed and the conditions hold, never two of one
 routine at once, never catching up, nothing while Debussy is paused or the routine switched off; the Director runs one by hand. Through
 the interface, on an in-memory ledger and a clock a test sets (`world.at`)."""
 

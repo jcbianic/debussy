@@ -832,6 +832,21 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
   await page.click("button:has-text('Poser')");
+  // Searching among the board's cards: its title or its number; the text is in the URL; nothing found is said; emptied, all are back.
+  const search = page.locator("[data-test=board-search]");
+  await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
+  await search.fill("tableau");
+  await page.waitForURL(/\/boards\/self\?q=tableau$/);
+  await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-test=board-card]").count(), 1);
+  await search.fill("#2");
+  await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 1);
+  await search.fill("zzz");
+  await page.locator("[data-test=board-no-match]").waitFor();
+  await search.fill("");
+  await page.waitForURL(/\/boards\/self$/);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 2);
   await page.locator("[data-test=board-card] a", { hasText: "Une carte de trop" }).click();
   await page.waitForURL("**/boards/self/cards/2");
   await page.locator("[data-test=card-meta]", { hasText: "n° 2" }).waitFor();
@@ -1078,6 +1093,27 @@ test("a board's master has its pill in its page's header, not the app's: its pan
   await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
   await page.goto(`${BASE}/boards/self`);   // another board's: its first message not yet told
   await page.locator("[data-test=board-master-pill]", { hasText: "à démarrer" }).waitFor();
+});
+
+test("a board's master has several conversations: a new one is begun, each is read apart, one is archived and found again", async () => {
+  await page.goto(`${BASE}/boards/flux`);
+  await page.locator("[data-test=board-master-pill]").click();
+  const panel = page.locator("[role=dialog]");
+  const pick = panel.locator("[data-test=board-talk-pick]");
+  await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
+  await panel.locator("[data-test=board-talk]").fill("Un autre sujet.");
+  await panel.locator("button:has-text('Dire au master')").click();
+  await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
+  await pick.getByRole("button", { name: "master-flux.2", exact: true }).waitFor();
+  await pick.getByRole("button", { name: "master-flux", exact: true }).click();   // the first one keeps its own talk
+  await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
+  assert.equal(await panel.locator("[data-test=chat]").getByText("Un autre sujet.").count(), 0);
+  await pick.getByRole("button", { name: "master-flux.2", exact: true }).click();
+  await panel.locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
+  await pick.getByRole("button", { name: "master-flux.2" }).waitFor({ state: "detached" });
+  await panel.locator("[data-test=board-talk-archived]").check();
+  await pick.getByRole("button", { name: "master-flux.2 (archivée)" }).waitFor();
+  await page.keyboard.press("Escape");
 });
 
 test("a board's journal, a view of its page, keeps what happened to it, and the Director notes in it", async () => {

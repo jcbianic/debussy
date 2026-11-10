@@ -15,7 +15,7 @@ export function useInstanceUpkeep() {
     const next = nextInstanceTransition(transition.value, u);
     const back = next?.phase === "back" && transition.value?.phase !== "back";
     transition.value = next;
-    if (u) upkeep.value = u;
+    if (u) upkeep.value = keepSame(upkeep.value, u);   // the same answer draws nothing again
     if (back) await refreshNuxtData(["instance", "instance-update"]);
   }
   usePolling(poll);

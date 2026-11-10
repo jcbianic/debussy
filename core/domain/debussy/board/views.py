@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import Role
+from debussy.agent import AgentView, Role
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -94,6 +94,7 @@ class StateView(View):
     when: str = ""  # what it takes to enter, in words; empty: nothing
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
+    master: str = ""  # the role of its stage master (ADR 0040); empty: none
 
     @classmethod
     def of(cls, s: d.State, x: d.Cycle) -> StateView:
@@ -105,6 +106,7 @@ class StateView(View):
             when=" et ".join(x.describe(c) for c in s.when),
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
+            master=s.master,
         )
 
 
@@ -188,7 +190,7 @@ class ActivityView(View):
 
 
 class RoutineView(View):
-    """A routine the board declares (ADR 0039): a card it opens by itself, `every` minutes apart, of `type` (empty: the board's first),
+    """A routine the board declares (ADR 0041): a card it opens by itself, `every` minutes apart, of `type` (empty: the board's first),
     with its `title` and `brief`, when the account's `quota` is at worst that level and at least `places` places are left (empty, 0:
     no condition)."""
 
@@ -382,7 +384,7 @@ class BoardView(View):
     issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
     master: MasterView = MasterView(role=d.MASTER_ROLE)
     activity: ActivityView = ActivityView()
-    routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0039)
+    routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
@@ -501,7 +503,8 @@ class BoardDetail(View):
     board: BoardView
     definition: str
     clone: CloneView
-    master: SessionView | None = None
+    master: SessionView | None = None  # the current session of its newest conversation not archived
+    conversations: list[AgentView] = []  # its master's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
     journal: list[BoardLineView] = []
 

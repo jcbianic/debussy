@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Orchestrator: a board, its cards; the page its entry in the sidebar opens. Two views, chosen in its header and kept in the URL: its
-// cards in columns that share the whole width, a way to put one on it, in the column of the state a card is born in (a card is
+// cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL), a way to put one on it, in the column of the state a card is born in (a card is
 // created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
 // to a line; or the board's own journal, what happened to it and what its master notes in it, with a note to write. Its master has its
@@ -16,8 +16,11 @@ const route = useRoute();
 const router = useRouter();
 const id = computed(() => String(route.params.id));
 const tab = computed(() => boardTab(route.query));
-const showTab = (t: BoardTab) => router.replace({ query: boardTabQuery(t) });
-const b = useBoard(id);
+// What is searched among its cards lives in the URL (`?q=`), like the view.
+const search = ref(boardSearch(route.query));
+const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value) } });
+watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
+const b = useBoard(id, search);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, telling, newType, typing, asking, note, noting } = b;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
@@ -29,8 +32,9 @@ const now = useNow();
 const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
 const sessionTo = (key: string) => sessionPath({ id: key });
 // Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
-const talk = useBoardMaster(computed(() => data.value?.master?.id ?? ""));
-const tell = async () => { if (await b.tell()) await talk.refresh(); };
+const talk = useBoardMaster(data, b.refresh);
+const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(); };
+const tellRail = async () => { if (await b.tell()) await talk.refresh(); };
 await Promise.all([b.ready, journal.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
@@ -47,6 +51,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <template #actions>
       <BoardMasterPill :board="data.board" :master="data.master ?? null" @open="talk.open.value = true" />
+      <BaseSearch v-if="!data.board.problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
       <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
       <UButton v-if="!data.board.problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
       <BoardArm
@@ -59,6 +64,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <BoardJournal v-if="tab === 'journal'" v-model:note="note" :journal="data.journal" :busy="noting.busy.value" :failure="noting.failure.value" @note="b.addNote" />
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <template v-else>
+      <BaseNotice v-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">Aucune carte ne correspond à « {{ search.trim() }} ».</BaseNotice>
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son master.</BaseNotice>
       <BaseNotice v-if="moving.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-move-error">{{ moving.failure.value }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
@@ -81,15 +87,16 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseFold v-if="!data.board.problem && routines.length" title="Routines" icon="i-lucide-repeat" :count="routines.length">
         <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
       </BaseFold>
-      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
+      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tellRail" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />
         <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
                      empty="Rien n'est écrit sur ses cartes." @older="older" />
       </BaseFold>
     </template>
-    <BoardMaster v-model:open="talk.open.value" v-model:message="message" :board="data.board" :master="data.master ?? null" :chat="talk.chat.value" :now="now"
-                 :busy="telling.busy.value" :failure="telling.failure.value" @tell="tell" />
+    <BoardMaster v-model:open="talk.open.value" v-model:message="message" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+                 :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
+                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Board introuvable : {{ id }}</BaseNotice>

@@ -6,7 +6,7 @@ carries: its types of artifact, its **decisions**, the kinds of line of its jour
 agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
 (an icon and a colour, to tell it apart at a glance), the role of its **master**, the agent it owns that watches over it as a whole, the
 **roles** it declares or completes for its agents (ADR 0032), which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
-the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into, and its **routines** (ADR 0039), the cards it opens
+the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into, and its **routines** (ADR 0041), the cards it opens
 by itself at a regular interval, under conditions. The core keeps no meaning of its own: a board is declared by the instance, in a file of its repository (`boards/<id>.toml`),
 whose grammar is this module's:
 
@@ -31,6 +31,7 @@ whose grammar is this module's:
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
+    master = "promoter"                 # optional: the role of its stage master, an agent the board owns, told each card that enters (ADR 0040)
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -87,7 +88,7 @@ whose grammar is this module's:
                                         # and its orchestrator failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
-    [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0039)
+    [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0041)
     id = "architecture"                 # a word, unique among the routines
     label = "Hygiène d'architecture"    # optional (default: the id)
     every = "30m"                       # required: the interval, 1m to 7d (m minutes, h hours, d days)
@@ -303,6 +304,7 @@ class State:
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
     end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
     fold: bool = False  # the console shows its cards folded to a line by default
+    master: str = ""  # the role of its stage master, the agent told each card that enters it (ADR 0040); "": none
 
 
 @dataclass(frozen=True)
@@ -744,7 +746,7 @@ class Cycle:
 
 @dataclass(frozen=True)
 class Routine:
-    """A card the board opens by itself (ADR 0039): `every` minutes apart, of `type` (empty: the board's first), with this `title` and
+    """A card the board opens by itself (ADR 0041): `every` minutes apart, of `type` (empty: the board's first), with this `title` and
     `brief`, when the conditions hold: the account's `quota` at worst this level, at least `places` places left (empty, 0: no condition)."""
 
     id: str
@@ -938,6 +940,7 @@ def parse(text: str, roles: Collection[str] | None = None) -> Definition:
         known = {*CORE_ROLES, *roles, *(id for id, _ in x.roles)}
         named = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
         named += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
+        named += [(f"states[{i}].master", s.master or None) for i, s in enumerate(x.cards.states)]
         for at, role in named:
             if role is not None and role not in known:
                 raise invalid(
@@ -1174,7 +1177,7 @@ class _Reader:
 
     def state(self, s: dict[str, Any], at: str) -> State:
         known = {"id", "label", "from", "when", "start", "end"}
-        self.keys(s, at, known if self.lane else {*known, "fold"})
+        self.keys(s, at, known if self.lane else {*known, "fold", "master"})
         id = s["id"]
         sources = None
         if "from" in s:
@@ -1183,7 +1186,8 @@ class _Reader:
         end = s.get("end", "")
         if "end" in s and end not in OUTCOMES:
             raise self.bad(f"{at}.end", f'comment une {self.noun} y finit : "success" ou "failure", pas {end!r}')
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at))
+        master = self.role_named(s["master"], f"{at}.master") if "master" in s else ""
+        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master)
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
         """A condition, or a list of them (all of them)."""
@@ -1458,6 +1462,18 @@ def orchestration(id: str, d: Definition, t: CardType) -> str:
     return "\n".join([*_described(id, d), "", *_typed(t)])
 
 
+def stage(id: str, d: Definition, state: str) -> str:
+    """What the stage master of a state is told first, before its first card, its role saying what it is (ADR 0040): the board in a few
+    lines and the state it watches, which it hears of each card that enters."""
+    return "\n".join(
+        [
+            *_described(id, d),
+            "",
+            f"Tu es le stage master de l'état `{state}` : tu es prévenu de chaque carte qui y entre, et des cartes qui y sont déjà.",
+        ]
+    )
+
+
 def lane_orchestration(id: str, d: Definition, t: CardType) -> str:
     """What the orchestrator of a lane of type `t` is told first, before its lane, its role saying what it is: the board in a few
     lines (its cards' states, which its lane's cards go through), the cycle of its lanes, and its type: where its branch is named, what
@@ -1504,6 +1520,7 @@ def _described(id: str, d: Definition) -> list[str]:
         line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
         line += {"success": " (une carte y a fini, réussie)", "failure": " (une carte y a fini, échouée)"}.get(s.end, "")
         line += " (ses cartes s'affichent repliées)" if s.fold else ""
+        line += f" (son stage master, de rôle {s.master}, est prévenu de chaque carte qui y entre)" if s.master else ""
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:

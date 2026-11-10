@@ -32,7 +32,7 @@
         work and those that wait their turn; with --state S, how many may be at that state, and --pause holds it (no card is placed
         at it that was not there) until --resume; this machine's, kept by the ledger, never in the board's file
     debussy board routines --id ID [--json]
-        the routines the board declares (ADR 0039), each where it is: its interval, the card it last opened and when, when it is due
+        the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
     debussy board routine run --id ID --routine R [--json]
         the routine's card opened now, whatever holds it back, written as who runs it (the Director outside a session)
@@ -203,6 +203,8 @@ def show(
             return d.definition.rstrip()
         lines = [board_text(d.board), clone_text(d.clone)]
         lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+        if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
+            lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
         return "\n".join(lines)
 
@@ -276,12 +278,15 @@ def tell(
     text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined); or --prompt-file.")] = None,
     id: Id = "",
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
+    conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the master.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Say something to the board's master, an agent the board owns; the first message makes it born."""
+    """Say something to the board's master, an agent the board owns, in one of its conversations (by default the newest not archived;
+    the first message makes it born)."""
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
-    told = debussy.boards.tell(_needed(id), body, caller_of(debussy))
+    told = debussy.boards.tell(_needed(id), body, caller_of(debussy), conversation=conversation, new=new)
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 

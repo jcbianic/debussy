@@ -30,7 +30,7 @@ export function useBoardConfig(id: Ref<string>) {
   const designate = () => cloning.run(async () => { await api.designate(id.value, path.value.trim()); path.value = ""; await refresh(); });
   const clone = () => cloning.run(async () => { await api.clone(id.value); await refresh(); });
   const save = () => editing.run(async () => { await api.edit(id.value, draft.value); await Promise.all([refresh(), reread()]); reset(); });
-  const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
+  const tell = (talk?: BoardTalk) => telling.run(async () => { await api.tell(id.value, message.value, talk); message.value = ""; await refresh(); });
   const grouping = useAct();
   const groupForm = ref(emptyBoardGroup());
   /** The form's group set (a new one, or the one its id names changed); the form empties. */
@@ -39,5 +39,5 @@ export function useBoardConfig(id: Ref<string>) {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, filed]).then(() => undefined);
-  return { ready, data, error, file, reread, draft, dirty, reset, message, editing, telling, save, tell, path, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
+  return { ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, editing, telling, save, tell, path, cloning, designate, clone, grouping, groupForm, setGroup, removeGroup };
 }

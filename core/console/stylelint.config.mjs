@@ -25,6 +25,11 @@ export default {
     "font-family-name-quotes": null,
     "media-feature-range-notation": null,
     "no-descending-specificity": null,
+    // No animation that loops forever: the console stays open all day, and a loop draws every frame of it (under a skin of glass, it
+    // blurs again what lies behind on every frame: a whole core for a board whose cards run). A state that lasts is shown still.
+    "declaration-property-value-disallowed-list": [{ "/^animation(-iteration-count)?$/": ["/\\binfinite\\b/"] }, {
+      message: "no animation that loops forever: a state that lasts (a run, a card at work) is shown still, it would draw every frame",
+    }],
   },
   overrides: [
     {

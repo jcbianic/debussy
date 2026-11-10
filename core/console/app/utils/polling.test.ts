@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sharedTimers, type Clock } from "./polling.ts";
+import { keepSame, sharedTimers, whileShown, type Clock, type Page } from "./polling.ts";
 
 function fake() {
   const started: number[] = [];
@@ -85,4 +85,55 @@ test("a key moving onto one that another holds shares its timer", () => {
   b.to("y");
   b.to("x");
   assert.deepEqual([f.started.length, f.stopped, t.count()], [2, [2], 1]);
+});
+
+/** A page whose visibility the test sets, as the browser does when a tab goes to the background and comes back. */
+function page() {
+  const p = Object.assign(new EventTarget(), { hidden: false });
+  const set = (hidden: boolean) => { p.hidden = hidden; p.dispatchEvent(new Event("visibilitychange")); };
+  return { page: p as Page & EventTarget, set };
+}
+
+test("a hidden page does not tick; shown again, it ticks at once for what it missed, and only then", () => {
+  const ticks: Array<() => void> = [];
+  const clock: Clock = { start: (tick) => { ticks.push(tick); return ticks.length; }, stop: () => {} };
+  const { page: p, set } = page();
+  let rang = 0;
+  whileShown(clock, () => p).start(() => { rang++; }, 2000);
+  ticks[0]!();
+  assert.equal(rang, 1);
+  set(true);
+  ticks[0]!();
+  ticks[0]!();
+  assert.equal(rang, 1, "nothing while hidden");
+  set(false);
+  assert.equal(rang, 2, "once, as soon as it is shown");
+  set(true);
+  set(false);
+  assert.equal(rang, 2, "hidden and shown again before a tick was due: nothing missed, nothing read");
+});
+
+test("a clock stopped stops its timer and no longer hears the page", () => {
+  const ticks: Array<() => void> = [];
+  const stopped: unknown[] = [];
+  const clock: Clock = { start: (tick) => { ticks.push(tick); return ticks.length; }, stop: (h) => { stopped.push(h); } };
+  const { page: p, set } = page();
+  let rang = 0;
+  const shown = whileShown(clock, () => p);
+  const handle = shown.start(() => { rang++; }, 1000);
+  set(true);
+  ticks[0]!();   // missed while hidden
+  shown.stop(handle);
+  set(false);
+  assert.deepEqual([rang, stopped], [0, [1]]);
+});
+
+test("an answer that says the same as the data already there gives that data back; another answer, or no data yet, is the answer", () => {
+  const before = { cards: [{ id: 1, state: "todo" }] };
+  assert.equal(keepSame(before, { cards: [{ id: 1, state: "todo" }] }), before);
+  const moved = { cards: [{ id: 1, state: "done" }] };
+  assert.equal(keepSame(before, moved), moved);
+  const first = { cards: [] };
+  assert.equal(keepSame(undefined, first), first);
+  assert.equal(keepSame(null, null), null);
 });

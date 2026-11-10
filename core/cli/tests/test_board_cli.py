@@ -118,6 +118,17 @@ def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_one
     assert cli("board", "sync").output.strip() == "registered -; adopted flux"
 
 
+def test_tell_speaks_in_a_new_or_a_named_conversation_and_show_lists_them(world, cli):
+    world.define("b", FLOW)
+    cli("board", "tell", "--id", "b", "un")
+    assert "conversations:" not in cli("board", "show", "--id", "b").output
+    assert cli("board", "tell", "--id", "b", "--new", "deux").output.strip() == "started master-b.2 run 1"
+    assert cli("board", "tell", "--id", "b", "--conversation", "master-b", "trois").output.startswith("queued master-b")
+    assert cli("board", "tell", "--id", "b", "--conversation", "zz", "x").exit_code == 1
+    world.sessions.archive("master-b")
+    assert "  master-b (archived)" in cli("board", "show", "--id", "b").output
+
+
 def test_tell_starts_then_resumes_the_master(world, tmp_path, cli):
     world.define("b", FLOW)
     r = cli("board", "tell", "--id", "b", "où", "en", "est-on")

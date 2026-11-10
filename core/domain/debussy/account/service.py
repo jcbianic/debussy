@@ -100,7 +100,7 @@ class Accounts:
 
     def within(self, worst: str) -> bool:
         """Whether the quota's level is at worst `worst` (`ok`, `warn`…): a quota not known (`neutral`) is within any. What the boards'
-        routines ask before they open a card (ADR 0039), handed by the composition root to the brick above."""
+        routines ask before they open a card (ADR 0041), handed by the composition root to the brick above."""
         levels: tuple[str, ...] = LEVELS
         return levels.index(self.quota().level) <= levels.index(worst)
 

@@ -35,7 +35,7 @@ its verbs:
   counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
                                 place (its capacity, `Boards.capacity`; none: no limit); then the card of each routine of the boards
-                                that is due opened (ADR 0039)
+                                that is due opened (ADR 0041)
   routines(board)               the routines a board declares, each where it is: when it last opened a card and when it is due, and
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
   run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
@@ -203,6 +203,7 @@ class Cards:
             moved = self._need(key)
         if c.board and c.state != state:
             self._announce(c.board, caller)
+            self._stage(c.board, caller)
         return self._view(moved)
 
     def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
@@ -563,17 +564,17 @@ class Cards:
             issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in listing.issues],
         )
 
-    def on_board(self, board: str) -> CardsOnBoard:
+    def on_board(self, board: str, query: str = "") -> CardsOnBoard:
         """A board's cards not archived (the 500 newest), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's master puts back. Its board's rules are asked once (`Boards.rules`), from
-        the ledger alone: the console polls it."""
+        the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them)."""
         rules = self._boards.rules(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity = self._boards.capacity(board)
         with self._lock:
-            found = self._store.listed(board=board, limit=500)
-            total = self._store.counted(board=board)
+            found = self._store.listed(board=board, query=query, limit=500)
+            total = self._store.counted(board=board, query=query)
             weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
             said = self._store.progress(c.id for c in found)
             names = self._names(c.requester for c in found)
@@ -641,7 +642,7 @@ class Cards:
     def sweep(self) -> Released:
         """The engine's pass: on each board with a place left, the oldest cards that wait are started, each as the orchestrator its
         board's rules give it (a refusal, the pause, leaves the card in line for the next pass); then each of its routines that is due
-        opens its card (ADR 0039). A board that has cards or declares routines is passed over. Idempotent."""
+        opens its card (ADR 0041). A board that has cards or declares routines is passed over. Idempotent."""
         started: list[int] = []
         opened: list[int] = []
         with self._lock:
@@ -657,6 +658,7 @@ class Cards:
                     started.append(id)
             opened += self._open_due(board, rules)
             self._announce(board, engine("sweep"))
+            self._stage(board, engine("sweep"))
         return Released(started=started, opened=opened)
 
     def routines(self, board: str) -> Routines:
@@ -914,6 +916,47 @@ class Cards:
                     if self._tell_orchestrator(c, text, caller)[0]:
                         with self._lock:
                             self._store.set_in_line(id, None)
+
+    def _stage(self, board: str, caller: Caller) -> None:
+        """Each card that entered a state naming a stage master is told to it once per entry, in the order they entered: the master is an
+        agent the board owns, born on the first, in the board's workdir. A message, never a barrier; one that could not be told (the
+        pause) is told by a later pass."""
+        try:
+            rules = self._boards.rules(board)
+        except DomainError:
+            return
+        with self._lock:
+            live = self._store.listed(board=board)
+            told = self._store.stage_told(c.id for c in live)
+        for c in sorted(live, key=lambda c: (c.state_at, c.id)):
+            o = rules.cards.stage(c.state)
+            if o is None or told.get(c.id) == (c.state, c.state_at):
+                continue
+            with self._lock:
+                came = [e.text for e in self._store.journal(c.id) if e.kind == "state"]
+                there = [x.id for x in live if x.state == c.state and x.id != c.id]
+            where = f"venue de `{came[-2]}`" if len(came) > 1 else "née là"
+            text = f"La carte {c.id} « {c.title} » est entrée dans l'état `{c.state}` ({where}). " + (
+                f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
+            )
+            birth = Birth(
+                role=o.role,
+                owner=f"board:{board}",
+                title=clipped_title(f"Stage master de l'état {c.state} du board {board}"),
+                cwd=self._boards.workdir(board),
+                brief=o.brief,
+                default=o.default,
+                over=o.over,
+            )
+            try:
+                self._agents.tell(
+                    AgentTell(name=f"stage-{board}-{c.state}", text=f"{text}\nRelis-la : `debussy card show --id {c.id}`.", birth=birth),
+                    caller,
+                )
+            except DomainError:
+                continue
+            with self._lock:
+                self._store.set_stage_told(c.id, (c.state, c.state_at))
 
     @staticmethod
     def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> AgentTell:

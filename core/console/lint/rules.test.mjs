@@ -81,6 +81,17 @@ test("a component's CSS takes its colours from the skin's tokens, never written 
   assert.deepEqual(await styleRules("app/assets/css/theme/skins/any.css", 'html[data-skin="any"] { --sk-ink: #1b2236; }\n'), []);   // a skin is where colours are written
 });
 
+test("an animation that loops forever is refused, anywhere in the CSS; one that plays and stops is not", async () => {
+  for (const [path, css] of [
+    ["app/assets/css/components/bad.css", ".x { animation: spin 1s linear infinite; }\n"],
+    ["app/assets/css/components/bad.css", ".x { animation-iteration-count: infinite; }\n"],
+    ["app/assets/css/theme/skins/any.css", 'html[data-skin="any"] body { animation: glow 4s ease-in-out infinite alternate; }\n'],
+  ]) {
+    assert.ok((await styleRules(path, css)).includes("declaration-property-value-disallowed-list"), css);
+  }
+  assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { animation: pop .2s ease-out 2; }\n"), []);
+});
+
 test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused", async () => {
   for (const [script, template] of [
     ["", '<NuxtLink :to="`/sessions/${encodeURIComponent(s.name)}`">x</NuxtLink>'],

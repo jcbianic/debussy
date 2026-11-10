@@ -81,9 +81,15 @@ SCHEMA_V8 = """
       card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
 """
 
-# The routine of its board a card was opened by (ADR 0039), fixed at creation; and the routines switched off on this machine, since when:
-# a routine with no row is on. What a routine last did is read from its cards, not kept beside them.
+# A card told to the stage master of the state it entered, for the entry it was told at (`state_at`): one row per card, each entry told once.
 SCHEMA_V9 = """
+    CREATE TABLE card_stage_told (
+      card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
+"""
+
+# The routine of its board a card was opened by (ADR 0041), fixed at creation; and the routines switched off on this machine, since when:
+# a routine with no row is on. What a routine last did is read from its cards, not kept beside them.
+SCHEMA_V10 = """
     ALTER TABLE cards ADD COLUMN routine TEXT NOT NULL DEFAULT '';
     CREATE INDEX cards_routine ON cards(board, routine) WHERE routine != '';
     CREATE TABLE card_routine_off (board TEXT NOT NULL, routine TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, routine));
@@ -106,8 +112,13 @@ def _where(board: str, state: str, query: str, archived: bool | None, outside: S
         terms.append(f"state NOT IN ({', '.join('?' * len(outside))})")
         args += outside
     if query:
-        terms.append("(" + " OR ".join(f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED) + ")")
+        matches = [f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED]
         args += [query] * len(_SEARCHED)
+        number = query.removeprefix("#")
+        if number.isascii() and number.isdigit():  # a card is also found by its number, `31` or `#31`
+            matches.append("id=?")
+            args.append(int(number))
+        terms.append("(" + " OR ".join(matches) + ")")
     return (" WHERE " + " AND ".join(terms)) if terms else "", args
 
 
@@ -246,6 +257,21 @@ class CardStore:
                 " ON CONFLICT(card_id) DO UPDATE SET state=excluded.state, state_at=excluded.state_at",
                 (card, *line),
             )
+
+    def stage_told(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
+        """Of `cards`, those told to the stage master of their state: the state and the entry (`state_at`) they were told at."""
+        ids = list(cards)
+        marks = ",".join("?" * len(ids))
+        sql = f"SELECT card_id, state, state_at FROM card_stage_told WHERE card_id IN ({marks})"
+        return {int(r[0]): (r[1], r[2]) for r in self._db.execute(sql, ids)}
+
+    def set_stage_told(self, card: int, told: tuple[str, str]) -> None:
+        """The card marked told to its state's stage master, at `(state, state_at)`."""
+        self._db.execute(
+            "INSERT INTO card_stage_told (card_id, state, state_at) VALUES (?, ?, ?)"
+            " ON CONFLICT(card_id) DO UPDATE SET state=excluded.state, state_at=excluded.state_at",
+            (card, *told),
+        )
 
     def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
         """The last progress line of each of these cards' journals (a card that has none is left out)."""

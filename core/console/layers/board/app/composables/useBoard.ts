@@ -4,10 +4,11 @@
 // and its acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail or its panel, note its
 // journal), its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
 // conversation, through useBoardMaster.
-export function useBoard(id: Ref<string>) {
+export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value), { watch: [id] });
+  // `search` narrows the cards to those that match it (the brick finds them); a new text reads them again.
+  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value), { watch: [id, search] });
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh()]);
 
@@ -75,7 +76,7 @@ export function useBoard(id: Ref<string>) {
   /** The issue chosen armed into a card of the board: the dialog closes and the form empties. */
   const arm = () => armed.run(async () => { await api.arm(id.value, arming.value); armOpen.value = false; arming.value = emptyBoardArming(); await refresh(); });
   /** The message to the board's master, which the first one starts. */
-  const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await detail.refresh(); });
+  const tell = (talk?: BoardTalk) => telling.run(async () => { await api.tell(id.value, message.value, talk); message.value = ""; await detail.refresh(); });
   /** The note written in the board's journal. */
   const addNote = () => noting.run(async () => { await api.note(id.value, note.value); note.value = ""; await detail.refresh(); });
 
@@ -90,7 +91,7 @@ export function useBoard(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready, routined.ready]).then(() => undefined);
   return {
-    ready, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, telling, tell, newType, typing, asking, askType, note, noting, addNote,
   };
 }

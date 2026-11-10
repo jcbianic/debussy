@@ -38,6 +38,11 @@ export type BoardLine = Schemas["BoardLineView"];
 /** A board's master: its current session (`BoardDetail.master`; none until a first message makes it born). */
 export type BoardMaster = Schemas["SessionView"];
 
+/** One of the conversations with a board's master (`BoardDetail.conversations`, newest first, archived ones too): an agent. */
+export type BoardConversation = Schemas["AgentView"];
+/** Who a message to the master is for (POST /boards/{id}/master): a conversation by its name, or a new one; none: the gateway's default. */
+export interface BoardTalk { conversation?: string; new?: boolean }
+
 /** What the gateway answers when a board is asked for (its author session) or its master is spoken to. */
 export type BoardTold = Schemas["Told"];
 /** The board's clone on this machine: its path (designated, or Debussy's in the instance's runtime), and whether it is there. */
@@ -267,6 +272,15 @@ export function boardTab(query: RouteQuery): BoardTab {
 
 /** What goes into the URL: nothing for its cards, so that a board has a plain address. */
 export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "journal" ? { view: "journal" } : {});
+
+/** The text searched among the board's cards, as the URL asks for it (`?q=`); none when it is absent. */
+export function boardSearch(query: RouteQuery): string {
+  const v = Array.isArray(query.q) ? query.q[0] : query.q;
+  return v ?? "";
+}
+
+/** What goes into the URL for a search: nothing when it is empty. */
+export const boardSearchQuery = (text: string): Record<string, string> => (text.trim() ? { q: text } : {});
 
 /** What a click on the master's pill does, in words, for its tooltip. */
 export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>

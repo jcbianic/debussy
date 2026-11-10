@@ -10,9 +10,10 @@ GET    /boards/{id}                  one board: its active definition, its clone
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
                                      folder: the console reads it when it shows it, not on every tick
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
-POST   /boards/{id}/master           {text}  a message to its master, started on the first one; the journal keeps it
+POST   /boards/{id}/master           {text, conversation?, new?}  a message to its master, in the conversation named (archived or
+                                     not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
 PUT    /boards/{id}/pause           {state, paused}  a state paused or resumed (ADR 0037; an unknown or end state 422), the ledger's
-GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0039); the
+GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
                                      quota is read, so the console reads it apart from the board's cards
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
 PUT    /boards/{id}/routines/{routine}       {on}  the routine switched on or off on this machine (the ledger's); 404 ROUTINE
@@ -61,6 +62,11 @@ class Text(BaseModel):
     text: str
 
 
+class Say(Text):
+    conversation: str = ""
+    new: bool = False
+
+
 class Switch(BaseModel):
     on: bool
 
@@ -89,8 +95,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().boards.edit(id, body.text, DIRECTOR)
 
     @r.post("/{id}/master", response_model=Told)
-    def tell_master(id: str, body: Text) -> Told:
-        return bricks().boards.tell(id, body.text, DIRECTOR)
+    def tell_master(id: str, body: Say) -> Told:
+        return bricks().boards.tell(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:
