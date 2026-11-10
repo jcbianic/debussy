@@ -82,6 +82,16 @@ def test_the_director_makes_several_cards_join_at_once_and_each_orchestrator_is_
     ]  # one message each, its first run asked
 
 
+def test_the_messages_say_only_the_facts_and_set_no_policy_of_the_instance(flux):
+    """Who merges, when and on what validation is the instance's to say, in its agents' instructions: the core says where the card is."""
+    lane(flux)
+    a = card(flux)
+    flux.lanes.join("1.8.0", [a], DIRECTOR)
+    flux.lanes.leave("1.8.0", [a], DIRECTOR)
+    told = said(flux, a)[-2:]
+    assert all("fusion" not in t.lower() and "valid" not in t.lower() and "Lane Master" not in t for t in told)
+
+
 def test_joining_again_changes_nothing_and_tells_nobody(flux):
     lane(flux)
     a = card(flux)
@@ -164,7 +174,7 @@ def test_a_card_leaves_and_its_orchestrator_is_told_to_aim_at_the_trunk_again(fl
     done = flux.lanes.leave("1.8.0", [a], DIRECTOR)
     assert done.cards == [b] and held(flux, "1.8.0") == [b]
     assert journal(flux, "1.8.0")[-1] == ("left", str(a))
-    assert "branche par défaut" in said(flux, a)[-1] and "1.8.0" in said(flux, a)[-1]
+    assert "de nouveau la branche par défaut" in said(flux, a)[-1] and "1.8.0" in said(flux, a)[-1]
     assert kind_of(lambda: flux.lanes.leave("1.8.0", [a], DIRECTOR)) == (Kind.NOT_FOUND, "NOT_IN_LANE")
 
 

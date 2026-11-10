@@ -151,18 +151,19 @@ def entering(lane: LaneEntry, card: int, board: str, archived: bool, elsewhere: 
 
 
 def joined_text(lane: LaneEntry, card: int, title: str, from_lane: str) -> str:
-    """What the card's orchestrator is told when its card joins `lane` (ADR 0024, D8); `from_lane`: the lane it leaves by the same act."""
+    """What the card's orchestrator is told when its card joins `lane` (ADR 0024, D8): only the facts the core guarantees (where the card
+    is, its branch's start and its PR's target now, how to read the lane). Who merges, when and on what validation is the instance's: its
+    instructions to its agents say it; `from_lane` is the lane the card leaves by the same act."""
     moved = f" Elle quitte la lane {from_lane}." if from_lane else ""
     return (
-        f"Ta carte {card} « {title} » entre dans la lane {lane.id} « {lane.title} ».{moved} Ta branche part de `{lane.branch}`, pas de la branche par"
-        " défaut du dépôt ; ta PR vise cette branche, et tu ne demandes pas au Directeur de la fusionner : le Lane Master de la lane la fusionne"
-        f" une fois la carte validée et te le dit. Relis la lane : `debussy lane show --id {lane.id}`."
+        f"Ta carte {card} « {title} » entre dans la lane {lane.id} « {lane.title} ».{moved} Sa branche de départ et la cible de sa PR sont"
+        f" désormais `{lane.branch}`, et non plus la branche par défaut du dépôt. Relis la lane : `debussy lane show --id {lane.id}`."
     )
 
 
 def left_text(lane: LaneEntry, card: int, title: str) -> str:
-    """What the card's orchestrator is told when its card leaves `lane` (ADR 0024, D8)."""
+    """What the card's orchestrator is told when its card leaves `lane` (ADR 0024, D8): the facts only, as for `joined_text`."""
     return (
-        f"Ta carte {card} « {title} » sort de la lane {lane.id}. Ta branche part de nouveau de la branche par défaut du dépôt, ta PR la vise,"
-        " et c'est le Directeur qui la fusionne."
+        f"Ta carte {card} « {title} » sort de la lane {lane.id}. Sa branche de départ et la cible de sa PR sont de nouveau la branche par"
+        f" défaut du dépôt. Relis la lane : `debussy lane show --id {lane.id}`."
     )
