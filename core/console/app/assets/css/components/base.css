@@ -278,3 +278,19 @@
 .cardtile__pip { width: 9px; height: 9px; border-radius: 50%; background: var(--sk-human); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-human) 28%, transparent); }
 .cardtile__live { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: var(--sk-round); background: var(--sk-ok); color: var(--sk-raised); font-weight: 700; }
 .cardtile__live .cardtile__led { background: var(--sk-raised); box-shadow: none; }
+
+/* BaseViewer: a frame to look at images, a bar over a stage. The frame's `data-zoom` (per cent) sizes the images in it; full screen
+   gives it the screen. */
+.viewer { display: flex; flex-direction: column; gap: 12px; outline: none; }
+.viewer:focus-visible { outline: 2px solid var(--sk-human); outline-offset: 4px; border-radius: var(--sk-radius); }
+.viewer[data-full] { padding: 16px; overflow: auto; background: var(--sk-surface); }
+.viewer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.viewer__zoom { display: inline-flex; align-items: center; margin-left: auto; }
+.viewer__level { min-width: 52px; padding: 2px 6px; border: 0; background: none; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
+.viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; }
+.viewer[data-full] .viewer__stage { max-height: calc(100vh - 120px); }
+.viewer img { display: block; width: 100%; max-width: none; height: auto; }
+.viewer[data-zoom="150"] img { width: 150%; }
+.viewer[data-zoom="200"] img { width: 200%; }
+.viewer[data-zoom="300"] img { width: 300%; }
+.viewer[data-zoom="400"] img { width: 400%; }

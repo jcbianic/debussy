@@ -3,6 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import zlib from "node:zlib";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -1395,6 +1396,22 @@ label = "En revue"
 [roles.card-orchestrator]
 instructions = "Fais avancer la carte."
 `;
+/** A plain PNG of the size and colour given (a stripe across it, so that a zoom is seen). */
+function solid(w, h, [r, g, b]) {
+  const rows = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const stripe = y > h / 2 - 8 && y < h / 2 + 8, o = y * (w * 3 + 1) + 1 + x * 3;
+    rows.set(stripe ? [255, 255, 255] : [r, g, b], o);
+  }
+  const chunk = (type, data) => {
+    const head = Buffer.alloc(8), t = Buffer.from(type);
+    head.writeUInt32BE(data.length); t.copy(head, 4);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(Buffer.concat([t, data])));
+    return Buffer.concat([head, data, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w); ihdr.writeUInt32BE(h, 4); ihdr.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
 const MANIFEST = `[axes]
 device = ["mobile", "desktop"]
 [[keys]]
@@ -1458,14 +1475,14 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   assert.equal(await page.locator("[data-test=card-overlay] img").count(), 2);
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /v5/);   // both refs stay in the stacked view
   assert.match(await page.locator("[data-test=card-band-after]").innerText(), /card-8/);
-  await page.click("[data-test=card-zoom-in]");
-  assert.equal(await page.locator("[data-test=card-zoom-level]").innerText(), "150 %");
-  await page.click("[data-test=card-full]");   // the whole screen, to navigate and compare there
+  await page.click("[data-test=viewer-zoom-in]");
+  assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");
+  await page.click("[data-test=viewer-full]");   // the whole screen, to navigate and compare there
   await page.locator("[data-test=card-captures][data-full]").waitFor();
   assert.ok(await page.evaluate(() => document.fullscreenElement?.getAttribute("data-test") === "card-captures"));
   await page.click("[data-test=card-key-next]");   // still navigable
   await page.click("[data-test=card-key-prev]");
-  await page.click("[data-test=card-full]");   // and back
+  await page.click("[data-test=viewer-full]");   // and back
   await page.locator("[data-test=card-captures]:not([data-full])").waitFor();
   await page.fill("[data-test=card-comment-after]", "Le bandeau déborde.");
   await page.click("[data-test=card-comment-send-after]");
@@ -1798,6 +1815,36 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
   assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
   await page.goto(`${BASE}/observability/agents`);
   assert.match(await page.locator("[data-test=tab-count-Agents]").innerText(), /^\d+$/);
+});
+
+test("the images of a demo open in a viewer: a step to the next, zoomed, full screen, closed back to the files", async () => {
+  writeFileSync(join(instance, "boards", "demos.toml"), ECRANS.replace('name = "Écrans"', 'name = "Démos"').replace('id = "screens"\nlabel = "Les écrans"\nform = "captures"', 'id = "demo"\nlabel = "La démo"\nform = "file"'));
+  for (let i = 0; i < 100 && (await gateway(`/boards/demos`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo à voir", board: "demos" }) });
+  const { id } = await r.json();
+  const files = [["avant.png", [200, 80, 60]], ["apres.png", [60, 160, 90]]].map(([n, rgb]) => { const f = join(tmp, n); writeFileSync(f, solid(900, 450, rgb)); return f; });
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", ...files.flatMap((f) => ["--file", f]));
+  assert.equal(deposit.status, 0, deposit.stderr);
+  await page.goto(`${BASE}/boards/demos/cards/${id}?vue=demo`);
+  await page.locator("[data-test=card-image-open]").first().waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-1-the-files.png") });   // for a demo, not a check
+  await page.locator("[data-test=card-image-open]").first().click();
+  assert.equal(await page.locator("[data-test=viewer-count]").innerText(), "1 / 2");
+  assert.match((await page.locator("[data-test=card-viewer] img").getAttribute("src")) ?? "", /\/artifacts\//);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-2-opened.png") });
+  await page.click("[data-test=viewer-next]");
+  assert.equal(await page.locator("[data-test=viewer-count]").innerText(), "2 / 2");
+  await page.click("[data-test=viewer-zoom-in]");
+  assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-3-next-zoomed.png") });
+  await page.click("[data-test=viewer-full]");
+  await page.locator("[data-test=card-viewer][data-full]").waitFor();
+  await page.keyboard.press("ArrowLeft");   // still navigable, by the keyboard
+  assert.equal(await page.locator("[data-test=viewer-count]").innerText(), "1 / 2");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-4-full-screen.png") });
+  await page.click("[data-test=viewer-full]");
+  await page.click("[data-test=card-viewer-close]");
+  await page.locator("[data-test=card-image-open]").first().waitFor();
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

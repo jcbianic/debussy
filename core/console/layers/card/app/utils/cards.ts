@@ -77,10 +77,6 @@ export const cardConfigText = (config: string) => config ? config.split(",").map
 /** How many of a version's proofs have both sides. */
 export const cardProofsPaired = (proofs: readonly CardProof[]) => proofs.filter((p) => p.before && p.after).length;
 
-/** The zoom steps of a capture, in per cent of its stage, and the next one up or down (the ends hold; 0: back to the first). */
-export const CARD_ZOOMS = [100, 150, 200, 300, 400] as const;
-export const cardZoomed = (zoom: number, by: 1 | -1 | 0) => by === 0 ? CARD_ZOOMS[0] : CARD_ZOOMS[Math.min(CARD_ZOOMS.length - 1, Math.max(0, CARD_ZOOMS.indexOf(zoom as 100) + by))]!;
-
 /** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
 export const CARD_JOURNAL_TAB = "journal";
 /** The tab of what the card's sessions changed. */
