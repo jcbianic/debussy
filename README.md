@@ -123,7 +123,8 @@ running `debussy start` (as the console's « Mettre à jour Debussy » does): wh
 console beside the one that serves; then it stops the gateway and the console a second or so, switches to the new console and runs
 again on the new code. A failed step stops nothing. The next `start` applies the
 ledger's new migrations. `debussy test` runs the checks in order and stops at the first one that fails. Its last check, `pnpm e2e`,
-runs `debussy start --build` with a fake `claude` and drives the console in a real browser (Chromium, through Playwright).
+runs `debussy start` (which builds the console when its sources changed) with a fake `claude` and drives the console in a real browser
+(Chromium, through Playwright).
 
 ## Sessions
 

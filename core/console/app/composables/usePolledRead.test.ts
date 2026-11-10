@@ -1,11 +1,10 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref, watch } from "vue";
-import { gateway, mountComposable, start, stop, tick } from "../../test/composable.ts";
+import { gateway, mountComposable, start, stop, tick, startEach } from "../../test/composable.ts";
 import { usePolledRead } from "./usePolledRead.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 test("it reads at once, then again every period", async () => {
   gateway.on("GET /api/a", { n: 1 });
@@ -111,5 +110,17 @@ test("an answer that says the same keeps the data as it is: what draws it is not
   await tick(1000);
   assert.deepEqual([result.data.value, drawn], [{ cards: [{ id: 1 }, { id: 2 }] }, 1]);
   stop();
+  await unmount();
+});
+
+test("a composable left mounted fails its test and is unmounted: the timer it held is given back to whoever takes its key next", async () => {
+  gateway.on("GET /api/a", { n: 1 });
+  await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
+  assert.throws(stop, /1 composable\(s\) left mounted/);
+  start();
+  gateway.on("GET /api/a", { n: 1 });
+  const { unmount } = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
+  await tick(1000);
+  assert.equal(gateway.to("GET /api/a").length, 2);   // its first read, then its own timer's tick
   await unmount();
 });

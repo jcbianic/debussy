@@ -1,4 +1,4 @@
-// End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start --build` (ledger, a fresh build of the console, gateway, console), with a fake
+// End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start` (ledger, the console built unless a build of its sources for this gateway is there, gateway, console), with a fake
 // `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e`.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -70,7 +70,7 @@ before(async () => {
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
-  procs.push(spawn("uv", ["run", "debussy", "start", "--build", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
+  procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
   await until(BASE, "the console");
   key = readFileSync(join(tmp, "runtime", "director.key"), "utf8").trim();   // made by `debussy start`, before the gateway
@@ -956,8 +956,13 @@ test("a pull request deposited on a card is seen on it with its state read from 
 // ---- the Board brick
 
 const boardCard = (title) => page.locator("[data-test=board-card]", { hasText: title });
-// A refusal the test asks for reaches the browser as a failed request: it is taken off the errors, once.
-const expected = (status) => { const i = errors.findIndex((e) => e.includes(`status of ${status}`)); if (i >= 0) errors.splice(i, 1); };
+// A refusal the test asks for reaches the browser as a failed request to `route`: it is taken off the errors, once. The browser may
+// say it a moment after the page shows the refusal: it is waited for (a second at most).
+async function expected(status, route) {
+  const at = () => errors.findIndex((e) => e.includes(`status of ${status}`) && e.endsWith(`${route})`));
+  for (let i = 0; i < 50 && at() < 0; i++) await new Promise((r) => setTimeout(r, 20));
+  if (at() >= 0) errors.splice(at(), 1);
+}
 
 test("the boards are a page of the instance: it lists them, says which files are none, and searches", async () => {
   await page.goto(`${BASE}/instance`);
@@ -1015,6 +1020,7 @@ test("a board's configuration draws its workflow above its definition: a state s
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), "TEXTAREA");
   await page.fill("[data-test=board-editor]", text + "[[states]]\n");
   await page.locator("[data-test=board-flow-problem]").waitFor();   // a draft that does not read: why, over the last drawing
+  await expected(422, "/api/boards/check");
   await page.locator("[data-test=board-flow-state-done]").waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-2-draft-that-does-not-read.png") });
   await page.goto(`${BASE}/instance/boards`);
@@ -1105,14 +1111,19 @@ test("the definition is edited on its configuration: a mistake is refused with i
   await page.waitForURL("**/instance/boards/flux");
   const editor = page.locator("[data-test=board-editor]");
   assert.match(await editor.inputValue(), /name = "Le flux"/);
+  // A draft that does not read is refused twice: by the check that draws it (once the typing pauses), then by the save.
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["nowhere"]\n');
+  await page.locator("[data-test=board-flow-problem]", { hasText: "states[1].from" }).waitFor();
+  await expected(422, "/api/boards/check");
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].from" }).waitFor();
-  expected(422);
+  await expected(422, "/api/boards/flux/definition");
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nwhen = { artifact = "proof" }\n');
+  await page.locator("[data-test=board-flow-problem]", { hasText: "'proof'" }).waitFor();
+  await expected(422, "/api/boards/check");
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].when.artifact : 'proof' n'est pas un type d'artefact" }).waitFor();
-  expected(422);
+  await expected(422, "/api/boards/flux/definition");
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
     + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
     + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
@@ -1211,7 +1222,7 @@ test("a board's repository is the instance's Product by default, and a path is d
   await page.fill("[data-test=board-clone-path]", "relatif");
   await page.click("[data-test=board-clone-designate]");
   await page.locator("[data-test=board-clone-error]", { hasText: "absolu" }).waitFor();
-  expected(422);
+  await expected(422, "/api/boards/flux/clone");
 });
 
 test("a board's file is read when its configuration is shown, and again when the Director asks, not on every tick", async () => {
@@ -1223,6 +1234,8 @@ test("a board's file is read when its configuration is shown, and again when the
   await page.locator("[data-test=board-file-status]", { hasText: "fichier invalide" }).waitFor();
   await page.locator("[data-test=board-file-problem]", { hasText: "au moins un état" }).waitFor();
   assert.match(await page.locator("[data-test=board-editor]").inputValue(), /cassé/);   // a draft left as it was follows the file
+  await page.locator("[data-test=board-flow-problem]", { hasText: "au moins un état" }).waitFor();   // and is checked, as one typed
+  await expected(422, "/api/boards/check");
   writeFileSync(flux, saved);
   await page.click("[data-test=board-file-reread]");
   await page.locator("[data-test=board-file-status]").waitFor({ state: "detached" });
@@ -1587,7 +1600,7 @@ const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = 
 
 test("a board's issue group is set on its configuration, not in its file", async () => {
   writeFileSync(join(instance, "boards", "produit.toml"), PRODUIT);
-  for (let i = 0; i < 100 && (await fetch(`http://127.0.0.1:${GATEWAY}/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  for (let i = 0; i < 100 && (await gateway(`/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/instance/boards/produit`);
   await page.locator("[data-test=board-groups-none]").waitFor();
   await page.fill("[data-test=board-group-label]", "À cadrer");
@@ -1676,7 +1689,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await field("go.account").fill("cmd+m");
   await page.click("[data-test=shortcuts-save]");
   await page.locator("[data-test=shortcuts-error]", { hasText: "ne se lit pas" }).waitFor();
-  expected(422);
+  await expected(422, "/api/instance/shortcuts");
   // a session of the instance on its shortcuts: told the console's commands and their keys, then what the Director writes
   await page.locator("[data-test=shortcuts-ask]").fill("g p pour le board produit");
   await page.getByRole("button", { name: "Ouvrir la session" }).click();
@@ -1813,7 +1826,9 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   await text("Capacité : aucune").waitFor();
   await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
   await text("0 / 1 actives").waitFor();
-  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "capacite" }) }).then((r) => r.json());
+  // A card holds a place only while its orchestrator works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long
+  // enough to see the place held, then given.
+  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, brief: "[lent]", board: "capacite" }) }).then((r) => r.json());
   const first = await put("Première");
   await put("Seconde");
   await text("1 / 1 actives · 1 en file").waitFor();
@@ -1864,6 +1879,9 @@ test("a state is paused from its popover: a card that arrives waits in line, and
   const move = (id, to) => gateway(`/cards/${id}/state`, { method: "POST", headers: json, body: JSON.stringify({ to }) });
   const there = await put("Déjà là");
   await move(there.id, "build");
+  // The ledger's time is to the second, and a card that entered in the second the state was paused waits as one that came after: the
+  // pause comes in the next second, so that this one was there before it.
+  await new Promise((r) => setTimeout(r, 1050 - (Date.now() % 1000)));
   await page.goto(`${BASE}/boards/pause`);
   await page.locator("[data-test=column-limit-build]").click();
   await page.locator("[data-test=column-limit-pause]").click();   // from now on no card is placed at the state that was not there
@@ -2002,7 +2020,7 @@ test("a lane is opened from a board's lanes: it is born in the first state of it
   await page.fill("[data-test=lane-new-title]", "La 1.8.0");
   await page.click("button:has-text('Ouvrir')");
   await page.getByText("il nomme une branche").waitFor();   // an id that could not name a branch: the brick says why, in the form
-  expected(422);
+  await expected(422, "/api/lanes");
   await page.fill("[data-test=lane-new-id]", "1.8.0");
   await page.fill("[data-test=lane-new-brief]", "Les cartes de la release 1.8.0.");
   await page.click("button:has-text('Ouvrir')");
@@ -2040,7 +2058,7 @@ test("a board that declares no lane type opens no lane, and the form says why", 
   await page.fill("[data-test=lane-new-title]", "La 2.0.0");
   await page.click("button:has-text('Ouvrir')");
   await page.getByText("n'a pas de type de lane").waitFor();   // the board's refusal, in the form
-  expected(409);
+  await expected(409, "/api/lanes");
   const before = errors.length;
   await page.goto(`${BASE}/boards/self/lanes/2.0.0`);   // nothing was opened
   await page.getByText("Lane introuvable : 2.0.0").waitFor();

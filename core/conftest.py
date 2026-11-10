@@ -176,6 +176,20 @@ LOGGED_IN = {
 }
 
 
+MIGRATED: list[bytes] = []  # a `:memory:` ledger at the last version, as bytes, migrated once for the suite
+
+
+def migrated_ledger() -> Ledger:
+    """A private ledger at the last version, a copy of one migrated once for the suite: migrating anew took a World 8 ms of its 9
+    (every migration, each statement), a test's setup over and over. What the migrations do is pinned by the tests that run them."""
+    if not MIGRATED:
+        migrated = open_ledger(":memory:")  # held while it is read: a ledger let go closes its connection
+        MIGRATED.append(migrated.db.serialize())
+    ledger = Ledger(":memory:", ())  # opened empty: nothing to migrate, then filled with the copy, its `user_version` with it
+    ledger.db.deserialize(MIGRATED[0])
+    return ledger
+
+
 LANE_BOARD = """
 [board]
 name = "{name}"
@@ -208,7 +222,7 @@ class World:
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
-        self.ledger = ledger = open_ledger(":memory:")
+        self.ledger = ledger = migrated_ledger()
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
