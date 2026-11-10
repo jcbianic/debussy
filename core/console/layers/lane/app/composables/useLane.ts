@@ -10,5 +10,5 @@ export function useLane(id: Ref<string>) {
   /** Archived, the lane stays on its page, which says so: its state no longer changes. */
   const archive = (reason: string) => run(async () => { await api.archive(id.value, reason); await refresh(); });
 
-  return { ready, data, error, busy, failure, setState, archive };
+  return { ready, data, error, busy, failure, refresh, setState, archive };
 }

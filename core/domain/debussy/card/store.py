@@ -99,9 +99,14 @@ SCHEMA_V10 = """
 _SEARCHED = ("title", "brief")
 
 
-def _where(board: str, state: str, query: str, archived: bool | None, outside: Sequence[str] = ()) -> tuple[str, list[Any]]:
+def _where(
+    board: str, state: str, query: str, archived: bool | None, outside: Sequence[str] = (), ids: Iterable[int] | None = None
+) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
+    if ids is not None:  # none named is none, not all
+        terms.append("id IN (SELECT value FROM json_each(?))")
+        args.append(json.dumps(sorted(set(ids))))
     if archived is not None:
         terms.append("archived_at IS NOT NULL" if archived else "archived_at IS NULL")
     for column, value in (("board", board), ("state", state)):
@@ -175,12 +180,13 @@ class CardStore:
         query: str = "",
         archived: bool | None = False,
         outside: Sequence[str] = (),
+        ids: Iterable[int] | None = None,
         limit: int = 0,
         offset: int = 0,
     ) -> list[CardEntry]:
         """The cards, newest first; `archived` False (the default) or True keeps only the cards not archived or the archived ones, None
-        all of them; `outside`, the states to leave out."""
-        where, args = _where(board, state, query, archived, outside)
+        all of them; `outside`, the states to leave out; `ids`, only these numbers (None: any)."""
+        where, args = _where(board, state, query, archived, outside, ids)
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
         args += [limit or -1, offset] if page else []
         return [_card(r) for r in self._db.execute(f"SELECT * FROM cards{where} ORDER BY id DESC{page}", args)]
@@ -195,8 +201,10 @@ class CardStore:
         sql = "SELECT board, state, COUNT(*) FROM cards WHERE board<>'' AND archived_at IS NULL GROUP BY board, state ORDER BY board, state"
         return [(str(r[0]), str(r[1]), int(r[2])) for r in self._db.execute(sql)]
 
-    def counted(self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False) -> int:
-        where, args = _where(board, state, query, archived)
+    def counted(
+        self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False, ids: Iterable[int] | None = None
+    ) -> int:
+        where, args = _where(board, state, query, archived, ids=ids)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])
 
     def armed(self, issues: Iterable[str]) -> dict[str, int]:
@@ -235,6 +243,15 @@ class CardStore:
 
     def journal(self, card: int) -> list[Entry]:
         return [_entry(r) for r in self._db.execute("SELECT * FROM card_journal WHERE card_id=? ORDER BY id", (card,))]
+
+    def journals(self, cards: Iterable[int]) -> dict[int, list[Entry]]:
+        """The journals of these cards, by number, each in its order (a card without a line is left out). One query."""
+        found: dict[int, list[Entry]] = {}
+        sql = "SELECT * FROM card_journal WHERE card_id IN (SELECT value FROM json_each(?)) ORDER BY id"
+        for r in self._db.execute(sql, (json.dumps(sorted(set(cards))),)):
+            e = _entry(r)
+            found.setdefault(e.card, []).append(e)
+        return found
 
     def entry(self, card: int, id: int) -> Entry | None:
         r = self._db.execute("SELECT * FROM card_journal WHERE card_id=? AND id=?", (card, id)).fetchone()

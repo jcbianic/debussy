@@ -91,6 +91,7 @@ id = "feature"
 states = ["scope", "building", "ready", "landed"]
 
 [agents.chef-release]
+function = "lane-master"
 instructions = "Tu fais avancer une release."
 """
 
@@ -120,7 +121,8 @@ def test_a_board_declares_the_cycle_of_its_lanes(world):
     assert [s.id for s in x.lanes.states] == ["scope", "building", "ready", "landed"] and x.lanes.start == "scope"
     assert x.lanes.outcome("landed") == "success"
     release, feature = x.lanes.types
-    assert (release.branch, release.wake, release.orchestrator) == ("release", ("integrated", "closed"), "chef-release")
+    assert (release.branch, release.wake) == ("release", ("integrated", "closed")) and release.orchestrator is not None
+    assert (release.orchestrator.function, release.orchestrator.agents) == ("lane-master", (("chef-release", 1),))  # its Lane Master
     assert [a.id for a in release.artifacts] == ["scope"] and [k.answers for k in release.journal] == ["", "question"]
     assert (feature.branch, feature.wake, feature.orchestrator) == (
         "lane",
@@ -174,6 +176,15 @@ def test_a_mistake_in_the_lanes_is_refused_with_its_place(old, new, at):
     assert at in refusal(BOARD.replace(old, new))
 
 
+def test_an_optional_artifact_of_a_lane_type_cannot_be_asked_for_by_a_lane_state_or_a_decision():
+    optional = BOARD.replace('id = "scope"\nlabel = "Le scope"', 'id = "scope"\nlabel = "Le scope"\noptional = true')
+    assert "un artefact optionnel ne peut pas être exigé" in refusal(optional)  # the decision `scope` is taken on it
+    entry = optional.replace('on = ["scope"]', "on = []").replace('when = { decision = "scope" }', 'when = { artifact = "scope" }')
+    why = refusal(entry)
+    assert "un artefact optionnel ne peut pas être exigé" in why and "lanes.states" in why
+    assert grammar.parse(entry.replace("optional = true", "optional = false"))  # asked for, not optional: read
+
+
 def test_the_lanes_section_is_closed_and_asks_for_states_and_a_type():
     assert "lanes.extra" in refusal(BOARD.replace("[[lanes.states]]", "[lanes]\nextra = 1\n\n[[lanes.states]]", 1))
     assert "lanes.types" in refusal(BOARD.split("[[lanes.types]]", 1)[0])  # states without a type: no implicit one, no lane could open
@@ -195,9 +206,11 @@ def test_cards_and_lanes_conditions_belong_to_a_lane_and_are_refused_on_a_card_s
     assert "states[1].when" in why and "[[lanes.states]]" in why
 
 
-def test_the_lanes_follow_the_cards_in_the_roles_they_name():
-    assert "lanes.types[0].orchestrator" in refusal(BOARD.replace("[agents.chef-release]", "[agents.autre]"), agents=[])
-    grammar.parse(BOARD.replace("[agents.chef-release]", "[agents.autre]"), agents=["chef-release"])  # the instance declares it
+def test_the_lanes_follow_the_cards_in_the_agents_they_put_at_their_posts():
+    assert "lanes.types[0].orchestrator" in refusal(BOARD.replace("[agents.chef-release]", "[agents.autre]"), agents={})
+    other = BOARD.replace("[agents.chef-release]", "[agents.autre]")
+    grammar.parse(other, agents={"chef-release": "lane-master"})  # the instance declares it, a Lane Master
+    assert "n'est pas de la fonction lane-master" in refusal(other, agents={"chef-release": "orchestrator"})
 
 
 def test_the_example_release_board_reads_whole(world):

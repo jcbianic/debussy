@@ -324,7 +324,7 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
         "director",
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
-    assert t.orchestrator is not None and t.orchestrator.role == ORCHESTRATOR_ROLE
+    assert t.orchestrator is not None and [(a.agent, a.weight, a.share) for a in t.orchestrator.agents] == [(ORCHESTRATOR_ROLE, 1, 100)]
     plain = world.define("b", TWO).types
     assert plain == []  # no type declared: none, the board takes no card (ADR 0030)
 
@@ -356,7 +356,7 @@ def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
     o = world.boards.rules("auto").cards.orchestration()
     assert o is not None and (o.role, o.default, o.over) == (
         ORCHESTRATOR_ROLE,
-        Agent(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION),
+        Agent(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION, function="orchestrator"),
         Agent(ORCHESTRATOR_ROLE, instructions="Fais avancer la carte.", model="sonnet"),
     )
     assert o.brief.startswith("## Le board « Auto » (`auto`)")
@@ -400,7 +400,9 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
 def test_the_master_is_of_the_role_the_board_names_completed_by_the_instance_then_the_board(world):
     roles = world.folder.parent / "agents"
     roles.mkdir()
-    (roles / "chef.toml").write_text('model = "haiku"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n')
+    (roles / "chef.toml").write_text(
+        'model = "haiku"\nfunction = "board-master"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n'
+    )
     world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "chef"\n') + '[agents.chef]\ninstructions = "Tu veilles."\n')
     world.boards.tell("b", "Où en est-on ?")
     s = world.sessions.get("master-b").session
@@ -411,11 +413,51 @@ def test_the_master_is_of_the_role_the_board_names_completed_by_the_instance_the
     assert world.boards.get("b").master.id == s.id and world.boards.tell("b", "Et ensuite ?").session == s.id
 
 
+def test_each_conversation_of_the_master_draws_its_agent_from_the_boards_post(world):
+    agents = '[agents.ravel]\nfunction = "board-master"\n[agents.messiaen]\nfunction = "board-master"\n'
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.chance = lambda ids, weights: "messiaen"
+    world.boards.tell("b", "Bonjour.")
+    world.chance = lambda ids, weights: "ravel"
+    world.boards.tell("b", "Et ensuite ?")  # the same conversation: its agent stays
+    world.boards.tell("b", "Un autre sujet.", new=True)
+    assert [(a.name, a.role) for a in world.assignments.list(owner="board:b").assignments] == [
+        ("master-b.2", "ravel"),
+        ("master-b", "messiaen"),
+    ]
+    assert [(a.agent, a.weight, a.share) for a in world.boards.get("b").board.master.agents] == [("ravel", 2, 67), ("messiaen", 1, 33)]
+
+
+def test_an_agent_holds_its_posts_on_every_board_that_reads_with_its_weight_and_share(world):
+    agents = '[agents.ravel]\nfunction = "board-master"\n[agents.messiaen]\nfunction = "board-master"\n'
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nmaster = "ravel"\n') + agents)
+    held = [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share) for p in world.boards.posts()]
+    assert held == [
+        ("ravel", "board:b", "Deux", "Board Master", "board-master", 2, 67),
+        ("messiaen", "board:b", "Deux", "Board Master", "board-master", 1, 33),
+        ("ravel", "board:c", "Trois", "Board Master", "board-master", 1, 100),
+    ]
+    assert world.assignments.agent("ravel").posts == [p for p in world.boards.posts() if p.agent == "ravel"]  # what its page shows
+    assert [p.on_duty for p in world.boards.posts()] == [False, False, False]  # no relief yet
+
+
+def test_the_agent_of_a_masters_relief_not_archived_is_on_duty_at_its_post(world):
+    agents = '[agents.ravel]\nfunction = "board-master"\n[agents.messiaen]\nfunction = "board-master"\n'
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.chance = lambda ids, weights: "messiaen"
+    world.boards.tell("b", "Bonjour.")
+    assert [(p.agent, p.on_duty) for p in world.boards.posts()] == [("ravel", False), ("messiaen", True)]
+    held = world.assignments.agents().posts[0].agents
+    assert [(h.id, h.on_duty) for h in held] == [("ravel", False), ("messiaen", True)]  # what the Organisation shows
+    assert [p.scope for p in world.assignments.agent("messiaen").posts] == ["board:b"]
+
+
 def test_a_role_the_board_declares_reads_by_the_agent_bricks_grammar_or_the_board_does_not_check(world):
     with pytest.raises(DomainError) as e:
         world.boards.check(TWO + '[agents.chef]\nmodele = "opus"\n')
     assert e.value.code == "DEFINITION" and e.value.why.startswith("agents.chef.modele : clé inconnue")
-    assert core_agent("chef") is None and core_agent(MASTER_ROLE) == Agent(MASTER_ROLE, instructions=INSTRUCTIONS)
+    assert core_agent("chef") is None and core_agent(MASTER_ROLE) == Agent(MASTER_ROLE, instructions=INSTRUCTIONS, function="board-master")
 
 
 def test_a_board_naming_a_role_declared_nowhere_does_not_check_until_the_instance_declares_it(world):
@@ -425,6 +467,10 @@ def test_a_board_naming_a_role_declared_nowhere_does_not_check_until_the_instanc
     assert e.value.why.startswith("board.master : l'agent 'chef' n'est déclaré ni par le board")
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "chef.toml").write_text('model = "opus"\n')
+    with pytest.raises(DomainError) as e:
+        world.boards.check(text)  # declared, but of no function: it holds no post
+    assert e.value.why.startswith("board.master : l'agent 'chef' n'est pas de la fonction board-master (la sienne : aucune)")
+    (world.folder.parent / "agents" / "chef.toml").write_text('model = "opus"\nfunction = "board-master"\n')
     assert world.boards.check(text).name == "Deux"
 
 
@@ -1278,3 +1324,59 @@ def test_a_board_without_types_has_edges_and_no_paths(world):
 def test_the_lines_of_states_are_not_claimed_when_the_text_has_a_header_that_is_not_one(world):
     text = '[board]\nname = "I"\ndescription = """\n[[states]]\n"""\n[[states]]\nid = "a"\n'
     assert [s.line for s in world.boards.check(text).workflow.states] == [0]
+
+
+# ---- the master's relief (ADR 0042, D5): at its threshold, its post passes the hand
+
+
+def _full(world, key, result):
+    """The last run of the session `key` ends, its context at 80 % of 200 000 tokens, saying `result`."""
+    run = world.sessions.get(key).runs[-1].id
+    world.agent.usage(run, used=160_000, window=200_000)
+    world.agent.finish(run, result=result)
+    world.sessions.sweep()
+
+
+def test_a_master_past_its_threshold_is_relieved_its_handover_in_the_board_s_journal_its_agent_drawn_again(world):
+    agents = '[agents.ravel]\nfunction = "board-master"\n[agents.messiaen]\nfunction = "board-master"\n'
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 1, messiaen = 1 }\n') + agents)
+    world.chance = lambda ids, weights: "ravel"
+    first = world.boards.tell("b", "Bonjour.")
+    _full(world, first.session, "Deux cartes attendent le Directeur.")
+    world.chance = lambda ids, weights: "messiaen"
+    second = world.boards.tell("b", "Et ensuite ?")
+
+    talks = world.boards.get("b").conversations
+    assert [(a.name, a.role, a.archived) for a in talks] == [("master-b", "messiaen", False), ("master-b", "ravel", True)]
+    assert world.boards.get("b").master.id == second.session != first.session
+    handover = [x for x in world.boards.get("b").journal if x.kind == "handover"]
+    assert [(x.actor, x.text) for x in handover] == [(first.session, "master-b : Deux cartes attendent le Directeur.")]
+    prompt = world.agent.launches[-1][0].prompt
+    assert "Deux cartes attendent le Directeur." in prompt and prompt.endswith("Et ensuite ?")
+    assert "relevée" in world.sessions.get(first.session).session.archived_reason
+
+
+def test_below_its_threshold_the_master_is_told_as_before(world):
+    world.define("b", TWO)
+    first = world.boards.tell("b", "Bonjour.")
+    run = world.sessions.get(first.session).runs[-1].id
+    world.agent.usage(run, used=100_000, window=200_000)
+    world.agent.finish(run)
+    world.sessions.sweep()
+    assert world.boards.tell("b", "Et ensuite ?").session == first.session
+    assert not [x for x in world.boards.get("b").journal if x.kind == "handover"]
+
+
+def test_what_waited_on_a_full_master_is_handed_to_its_relief_by_the_pass(world):
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { agents = "board-master", threshold = 50 }\n'))
+    first = world.boards.tell("b", "Bonjour.")
+    world.boards.tell("b", "Et la carte 3 ?")  # queued while it runs
+    run = world.sessions.get(first.session).runs[-1].id
+    world.agent.usage(run, used=110_000, window=200_000)  # 55 %: under the instance's 70, past its post's 50
+    world.agent.finish(run, result="Fait.")
+    world.debussy.sweep()
+
+    d = world.boards.get("b")
+    assert d.master.id != first.session and [a.archived for a in d.conversations] == [False, True]
+    assert world.agent.launches[-1][0].prompt.endswith("Et la carte 3 ?")
+    assert [x.text for x in d.journal if x.kind == "handover"] == ["master-b : Fait."]

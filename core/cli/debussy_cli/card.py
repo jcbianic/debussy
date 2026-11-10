@@ -85,7 +85,7 @@ from debussy.card import (
 )
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
 
 app = typer.Typer(
     help=(
@@ -280,16 +280,6 @@ def timeline(id: Id = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().cards.timeline(_needed(id)), as_json, text)
-
-
-def duration(s: int) -> str:
-    """Seconds in words: `45s`, `12m`, `1h05`, `2d03h`."""
-    if s < 60:
-        return f"{s}s"
-    m = s // 60
-    if m < 60:
-        return f"{m}m"
-    return f"{m // 60}h{m % 60:02d}" if m < 1440 else f"{m // 1440}d{m % 1440 // 60:02d}h"
 
 
 def split_text(x: TimeSplit) -> str:

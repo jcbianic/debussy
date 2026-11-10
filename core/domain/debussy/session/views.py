@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
@@ -47,6 +47,18 @@ class Attachment(BaseModel):
     data: bytes
 
 
+class Renewal(BaseModel):
+    """When a session gives way to a new one, as a brick above says it at each launch (ADR 0042, D5): a run about to start on a session
+    whose context reached `at` (a share of its window, read at the end of its last run) starts instead on a new session of the same
+    owner, role, name and options, told `instructions` first, then where its predecessor stopped, then what waited for it; the old one
+    is archived. Never during a run: a run going ends as it is, and the next one is the new session's. With `hold`, past `at` what
+    waits is held instead, no run and no new session: the brick above relieves it (`Sessions.hand_over`)."""
+
+    at: float = Field(gt=0, le=1)
+    instructions: str = ""
+    hold: bool = False
+
+
 class Tell(BaseModel):
     """One message to a session, addressed by `name` (a name, a uuid or a prefix; empty with `start`: the brick names the session) or
     by `owner` and `role` together: the session that owner holds in that role (`Sessions.held`), started by this tell when there is
@@ -59,6 +71,7 @@ class Tell(BaseModel):
     owner: str = ""  # the address by owner and role: both or neither, same words as `Start.owner`
     role: str = ""
     files: list[Attachment] = []  # kept with the message, which then needs no text; `FILES_MAX` at most, none over `FILE_MAX`
+    renew: Renewal | None = None  # the session this tell would launch a run of gives way to a new one past its threshold; None: never
 
     @field_validator("owner")
     @classmethod
@@ -201,6 +214,12 @@ class SessionView(View):
     tree_cost_usd: float = 0.0  # what its whole tree cost, itself included
     archived: bool = False
     archived_reason: str = ""
+    context: ContextView | None = None  # how full its context was at the end of its last run that said so; None before
+
+    @property
+    def live(self) -> bool:
+        """A run of it is going."""
+        return self.status in d.LIVE
 
     @classmethod
     def of(cls, x: Listed) -> SessionView:
@@ -229,6 +248,7 @@ class SessionView(View):
             tree_cost_usd=x.tree_cost,
             archived=s.archived,
             archived_reason=s.archived_reason,
+            context=ContextView.of(s.context) if s.context.used else None,
         )
 
 
@@ -278,14 +298,18 @@ class AccessView(View):
 
 
 class ContextView(View):
-    """How full the context is. `share`: used over the window, from 0 to 1 (beyond the window: 1; no window: 0); `level` judges it
-    (`trace.context_of`)."""
+    """How full the context is (`model.Context`): what it holds, the window (the default one when the stream said none), `share` the
+    first over the second, from 0 to 1, and `level`, which judges it."""
 
     used: int
     window: int
     model: str = ""  # the model Claude Code served (its `init`), whose window it is: the full id, not the alias asked
     share: float = 0.0
     level: Literal["ok", "warn", "bad"] = "ok"
+
+    @classmethod
+    def of(cls, c: d.Context) -> ContextView:
+        return cls(used=c.used, window=c.shown_window, model=c.model, share=c.share, level=c.level)
 
 
 class TraceStep(View):

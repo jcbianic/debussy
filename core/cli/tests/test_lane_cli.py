@@ -2,6 +2,7 @@
 
 import json
 
+from debussy.card import NewCard
 from debussy.session import Start, Tell
 
 
@@ -117,3 +118,34 @@ def test_an_archived_lane_is_no_destination(world, cli):
     cli("lane", "archive", "--id", "1.8.0")
     r = open_lane(cli, "tableau", "--type", "feature", "--destination", "1.8.0")
     assert r.exit_code == 3 and "DESTINATION" in r.output and "archivée" in r.output
+
+
+def test_join_and_leave_move_cards_of_the_board_and_say_who_was_not_told(world, cli):
+    world.add_lane_board("flux")
+    cli("lane", "open", "--board", "flux", "--id", "1.8.0", "--title", "T")
+    cli("lane", "open", "--board", "flux", "--id", "1.9.0", "--title", "U")
+    a, b = (world.cards.create(NewCard(title=t, board="flux")).id for t in ("A", "B"))
+    r = cli("lane", "join", "--id", "1.8.0", "--card", str(a), "--card", str(b))
+    assert r.exit_code == 0 and r.output.splitlines()[0] == f"joined 1.8.0: {a} {b}"
+    assert "not told" in r.output and "orchestrateur" in r.output  # the board gives its cards none: the Director reads why
+    assert f"cards {a} {b}" in cli("lane", "show", "--id", "1.8.0").output
+    elsewhere = cli("lane", "join", "--id", "1.9.0", "--card", str(a))
+    assert elsewhere.exit_code == 3 and "IN_LANE" in elsewhere.output  # in another lane: moved or refused
+    assert cli("lane", "join", "--id", "1.9.0", "--card", str(a), "--move").output.splitlines()[0] == f"joined 1.9.0: {a}"
+    left = cli("lane", "leave", "--id", "1.8.0", "--card", str(b))
+    assert left.exit_code == 0 and left.output.splitlines()[0] == "left 1.8.0: " + str(b)
+    assert cli("lane", "leave", "--id", "1.8.0", "--card", str(b)).exit_code == 1  # it is not there any more
+    assert cli("lane", "join", "--id", "1.8.0").exit_code == 2  # no card named
+    shown = json.loads(cli("lane", "join", "--id", "1.8.0", "--card", str(b), "--json").output)
+    assert shown["cards"] == [b] and shown["told"][0]["card"] == b
+
+
+def test_inside_a_session_cards_neither_join_nor_leave(world, cli):
+    world.add_lane_board("flux")
+    cli("lane", "open", "--board", "flux", "--id", "1.8.0", "--title", "T")
+    a = world.cards.create(NewCard(title="A", board="flux")).id
+    t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
+    env = {"DEBUSSY_SESSION_ID": t.session}
+    assert cli("lane", "join", "--id", "1.8.0", "--card", str(a), env=env).exit_code == 3
+    cli("lane", "join", "--id", "1.8.0", "--card", str(a))
+    assert cli("lane", "leave", "--id", "1.8.0", "--card", str(a), env=env).exit_code == 3

@@ -30,7 +30,7 @@ function choose(decision: string, option: string) {
           <button v-for="d in x.deposits" :key="d.id" type="button" class="card-link card-decision__on" @click="emit('open', d.type)">{{ d.name }}</button>
         </small>
         <small v-else-if="x.on.length">sur {{ x.on.join(", ") }}</small>
-        <small v-if="x.since" class="num" data-test="card-decision-since">· attendue depuis {{ cardDuration(x.waiting) }}</small>
+        <small v-if="x.since" class="num" data-test="card-decision-since">· attendue depuis {{ lasting(x.waiting) }}</small>
         <small v-if="x.by">· du Directeur</small>
       </p>
       <div class="card-decision__act">

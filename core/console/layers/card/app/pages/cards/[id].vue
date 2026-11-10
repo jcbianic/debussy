@@ -28,7 +28,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     <template #actions>
       <CardAwaiting :others="others" />
       <CardState :state="data.card.state" />
-      <BasePill v-if="data.since" outline data-test="card-since">depuis {{ cardDuration(cardAge(data.since, now)) }}</BasePill>
+      <BasePill v-if="data.since" outline data-test="card-since">depuis {{ lasting(cardAge(data.since, now)) }}</BasePill>
     </template>
     <CardDashboard
       v-model:who="who" v-model:message="message" v-model:files="files" :detail="data" :timeline="timeline" :tab="tab" :focus="focus" :now="now" :texts="texts" :lines="lines" :more="more"

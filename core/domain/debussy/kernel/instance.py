@@ -8,18 +8,25 @@ owns it, and its definition is a versioned file of its repository, not a table o
     version = "0.1.0"           # the instance's own version, X.Y.Z, tagged vX.Y.Z in its repository
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
+    master = { ravel = 2, satie = 1 }   # optional: its Instance Master's post, in the grammar of a board's (an agent, a list, weights;
+                                # ADR 0042): agents of the function instance-master; without it, the core's agent, instance-master
 
     [priority]                  # optional: who is served first when sessions wait for a place (ADR 0038); each list, the most urgent first
-    roles  = ["instance-master", "board-master", "card-orchestrator"]
-    boards = ["self", "libon"]
-    states = ["landing", "build"]
+    functions = ["instance-master", "board-master", "orchestrator"]   # the function of the agent a session plays (ADR 0042, D4)
+    boards    = ["self", "libon"]
+    states    = ["landing", "build"]
+
+    [relief]                    # optional: how full a session's context may get before its assignment is relieved or starts a new
+    threshold = 70              # session (ADR 0042, D6): a share of its model's window, in percent (default: 70)
+    models = { opus = 60 }      # a model's own, over the instance's; a post's, in a board's file, over both
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
     debussy_version()    the version of Debussy that runs (its package's)
 
 Only what every brick needs to know the instance it runs for (`Settings` reads it); what Debussy does for the instance (create it,
-say what runs, its versions, its session, its restart) is the module `debussy.instance`. Whether it runs as a dev instance is not
+say what runs, its versions, its session, its restart) is the module `debussy.instance`, which reads `master` too: the kernel keeps it
+as written, a post being read by the grammar of the brick that gives posts (Board's) and checked against the agents' functions. Whether it runs as a dev instance is not
 here: that is each machine's choice, kept in its ledger (`Keeper.set_dev`), while this file is the same for everyone who runs it."""
 
 from __future__ import annotations
@@ -29,6 +36,7 @@ import tomllib
 from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from pydantic import Field
 
@@ -42,19 +50,39 @@ PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 
 class Priority(View):
-    """Who is served first when sessions wait for a place: the roles, then the boards, then the states a session works at, each list
-    the most urgent first. What a list does not name comes after what it names; an empty list orders nothing (ADR 0038)."""
+    """Who is served first when sessions wait for a place: the function of the agent a session plays, then the board, then the state
+    it works at, each list the most urgent first. What a list does not name comes after what it names (an agent without a function
+    too); an empty list orders nothing (ADR 0038). The words of a function are the bricks', which the kernel does not know."""
 
-    roles: tuple[str, ...] = ()
+    functions: tuple[str, ...] = ()
     boards: tuple[str, ...] = ()
     states: tuple[str, ...] = ()
 
-    def rank(self, role: str, board: str, state: str) -> tuple[int, int, int]:
-        """Where a session stands: its role, its board, its state, each as its place in its list (the lowest first)."""
+    def rank(self, function: str, board: str, state: str) -> tuple[int, int, int]:
+        """Where a session stands: its function, its board, its state, each as its place in its list (the lowest first)."""
         return tuple(  # type: ignore[return-value]
             (order.index(word) if word in order else len(order)) if order else 0
-            for order, word in ((self.roles, role), (self.boards, board), (self.states, state))
+            for order, word in ((self.functions, function), (self.boards, board), (self.states, state))
         )
+
+
+THRESHOLD = 70  # the instance's threshold when its file says none (ADR 0042, D6: the default left open, proposed at 70 %)
+
+
+class Relief(View):
+    """How full a session's context may get before its assignment is relieved or starts a new session, in percent of its model's
+    window: the instance's `threshold`, a model's in `models` over it (ADR 0042, D6)."""
+
+    threshold: int = THRESHOLD
+    models: dict[str, int] = Field(default_factory=dict)
+
+    def of(self, model: str, post: int = 0) -> int:
+        """The threshold of a session of `model`: the post's when it says one (`post`, 0: none), else its model's, else the instance's.
+        A model is found by its name, or by the word of its name a served model holds (`opus` in `claude-opus-5-5`)."""
+        if post:
+            return post
+        words = model.split("-")
+        return next((t for m, t in self.models.items() if m == model or m in words), self.threshold)
 
 
 class Instance(View):
@@ -65,6 +93,8 @@ class Instance(View):
     icon: str | None = None
     product: str | None = None
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
+    relief: Relief = Field(default=Relief(), exclude=True)  # the same
+    master: Any = Field(default=None, exclude=True)  # its Instance Master's post as written, read by the instance's module; None: unwritten
 
 
 def find(start: Path) -> Path | None:
@@ -110,18 +140,39 @@ def read(folder: Path) -> Instance:
         icon=icon,
         product=product,
         priority=_priority(data.get("priority", {}), bad),
+        relief=_relief(data.get("relief", {}), bad),
+        master=section.get("master"),
     )
 
 
 def _priority(table: object, bad: Callable[[str], DomainError]) -> Priority:
     if not isinstance(table, dict):
         raise bad("priority : une table est attendue, [priority]")
+    if "roles" in table:  # ADR 0038 as first written: by role, an agent's id since ADR 0042
+        raise bad('[priority] roles ne se lit plus : la priorité se dit par fonction, [priority] functions = ["board-master", …]')
     if unknown := sorted(set(table) - set(Priority.model_fields)):
-        raise bad(f"priority : clé inconnue {unknown[0]!r}, roles, boards ou states sont attendues")
+        raise bad(f"priority : clé inconnue {unknown[0]!r}, functions, boards ou states sont attendues")
     for name, words in table.items():
         if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words) or len(set(words)) != len(words):
             raise bad(f"priority.{name} : une liste de mots, sans doublon, du plus urgent au moins urgent")
     return Priority(**{name: tuple(words) for name, words in table.items()})
+
+
+def _relief(table: object, bad: Callable[[str], DomainError]) -> Relief:
+    def share(v: object) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 100
+
+    if not isinstance(table, dict):
+        raise bad("relief : une table est attendue, [relief]")
+    if unknown := sorted(set(table) - set(Relief.model_fields)):
+        raise bad(f"relief : clé inconnue {unknown[0]!r}, threshold ou models sont attendues")
+    threshold = table.get("threshold", THRESHOLD)
+    if not share(threshold):
+        raise bad("relief.threshold : une part de la fenêtre de contexte, en pour cent, un entier de 1 à 100")
+    models = table.get("models", {})
+    if not isinstance(models, dict) or not all(isinstance(m, str) and m and share(t) for m, t in models.items()):
+        raise bad("relief.models : une table de modèles et de leurs seuils, { opus = 60 }, chacun un entier de 1 à 100")
+    return Relief(threshold=threshold, models=models)
 
 
 def debussy_version() -> str:

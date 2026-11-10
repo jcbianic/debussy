@@ -3,7 +3,7 @@
 // shows as it is, without giving it a meaning: its board admits or refuses a state (in the domain); the card carries the judgement
 // (its moves), and the console greys out a refused state.
 import type { Schemas } from "~/utils/gateway.gen";
-import { shortTime, usd } from "../../../../app/utils/format.ts";
+import { lasting, shortTime, usd } from "../../../../app/utils/format.ts";
 
 export type CardView = Schemas["CardView"];
 /** A line of a card's journal, as a person reads it: its card, the state it was at, who wrote it, its data. */
@@ -102,23 +102,13 @@ export const CARD_TALK_TAB = "echange";
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
 export const CARD_TIMELINE_TAB = "timeline";
 
-/** A time spent, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
-export function cardDuration(seconds: number): string {
-  if (!(seconds > 0)) return "—";
-  const m = Math.max(1, Math.round(seconds / 60));
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} h ${String(m % 60).padStart(2, "0")}`;
-  return `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ""}`;
-}
-
 /** The seconds since a stamp of the ledger, at `now` (ms); none for a stamp that cannot be read. */
 export const cardAge = (iso: string, now: number) => Math.max(0, (now - Date.parse(iso)) / 1000) || 0;
 
 /** A step of the course, under its label: « 2 passages · 1 j 14 h »; « — » when the card never went. */
 export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
   if (!s.visits.length) return "—";
-  return `${s.visits.length} passage${s.visits.length > 1 ? "s" : ""} · ${cardDuration(s.seconds)}`;
+  return `${s.visits.length} passage${s.visits.length > 1 ? "s" : ""} · ${lasting(s.seconds)}`;
 }
 
 /** The tab a card's page opens on: the type a decision awaits, else a questionnaire with open questions, else the type deposited
@@ -338,16 +328,16 @@ export type CardSaid = { text: string; bold?: boolean }[];
  * awaited, and, once it is over, how its time was shared (the parts at zero are left out). */
 export function cardTimelineSummary(t: CardTimelineView, outcome = ""): CardSaid {
   const head = outcome === "success" ? "Livrée en " : outcome === "failure" ? "Fermée après " : t.live ? "En cours depuis " : "Archivée après ";
-  const out: CardSaid = [{ text: head }, { text: cardDuration(t.total_s), bold: true }];
+  const out: CardSaid = [{ text: head }, { text: lasting(t.total_s), bold: true }];
   if (t.cost_usd > 0) out.push({ text: ", " }, { text: usd(t.cost_usd), bold: true });
   out.push({ text: "." });
-  if (t.waiting_s > 0) out.push({ text: " Elle t'attend depuis " }, { text: cardDuration(t.waiting_s), bold: true }, { text: "." });
+  if (t.waiting_s > 0) out.push({ text: " Elle t'attend depuis " }, { text: lasting(t.waiting_s), bold: true }, { text: "." });
   if (!outcome && t.live) return out;
   const pct = cardSplitPct(t.split);
   const bits = ([["attendu ta réponse ", "wait_s"], ["travaillé ", "work_s"], ["attendu le système ", "system_s"]] as const).filter(([, k]) => t.split[k] > 0);
   if (!bits.length) return out;
   out.push({ text: " Elle a " });
-  bits.forEach(([text, k], i) => out.push({ text: i === 0 ? text : i === bits.length - 1 ? ` et ${text}` : `, ${text}` }, { text: cardDuration(t.split[k]), bold: true }, { text: ` (${pct[k]} %)` }));
+  bits.forEach(([text, k], i) => out.push({ text: i === 0 ? text : i === bits.length - 1 ? ` et ${text}` : `, ${text}` }, { text: lasting(t.split[k]), bold: true }, { text: ` (${pct[k]} %)` }));
   out.push({ text: "." });
   return out;
 }
@@ -356,7 +346,7 @@ export function cardTimelineSummary(t: CardTimelineView, outcome = ""): CardSaid
 export function cardWaitHint(t: CardTimelineView): string {
   const waits = t.phases.flatMap((p) => p.rows).filter((r) => r.kind === "wait");
   if (!waits.length) return "";
-  return `${plural(waits.length, "attente", "attentes")}, la plus longue ${cardDuration(Math.max(...waits.map((r) => r.seconds)))}`;
+  return `${plural(waits.length, "attente", "attentes")}, la plus longue ${lasting(Math.max(...waits.map((r) => r.seconds)))}`;
 }
 
 /** A kind of friction, as a chip: its words, its tone, its icon. */

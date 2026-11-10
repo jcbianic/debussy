@@ -12,6 +12,7 @@ const emit = defineEmits<{ select: [id: string] }>();
 <template>
   <nav class="card-tabs" aria-label="Vues de la carte" data-test="card-tabs">
     <div class="card-tabs__group card-tabs__group--talk">
+      <p class="card-tabs__label">Orchestrateur</p>
       <ul role="tablist">
         <li>
           <button type="button" role="tab" class="card-tab card-tab--talk" :aria-selected="active === CARD_TALK_TAB" data-test="card-tab-talk" @click="emit('select', CARD_TALK_TAB)">
