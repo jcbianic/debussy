@@ -1,11 +1,10 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, settle, start, stop } from "../../../../test/composable.ts";
+import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
 import { useBoard } from "./useBoard.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 const cards = (capacity: number) => ({ board: "b1", columns: [], strays: [], total: 0, turns: { capacity, active: [1], queue: [2] } });
 const open = async (capacity = 1) => {
@@ -89,7 +88,7 @@ test("a routine run now opens its card and the board and its routines are read a
 });
 
 test("a routine is switched off with its answer, and a refusal is said", async () => {
-  const { result } = await routined();
+  const { result, unmount } = await routined();
   gateway.on("PUT /api/boards/b1/routines/hygiene", { ...routine, on: false, held: "off" });
   gateway.on("GET /api/boards/b1/routines", { board: "b1", routines: [{ ...routine, on: false, held: "off" }] });
   await result.switchRoutine("hygiene", false);
@@ -98,6 +97,7 @@ test("a routine is switched off with its answer, and a refusal is said", async (
   gateway.on("PUT /api/boards/b1/routines/hygiene", () => { throw gateway.failure(404, "pas de routine" ); });
   await result.switchRoutine("hygiene", true);
   assert.match(result.routining.failure.value, /pas de routine/);
+  await unmount();
 });
 
 test("a text searched reads the board's cards again with it, and an empty one asks for no filter", async () => {

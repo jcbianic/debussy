@@ -1,11 +1,10 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, start, stop, tick } from "../../../../test/composable.ts";
+import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
 import { useBoardMaster } from "./useBoardMaster.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 const session = (status: string, id = "s1") => ({ session: { id, name: "master-flux", status }, runs: [], messages: [], steps: [] });
 const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });

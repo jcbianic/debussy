@@ -1,11 +1,10 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, start, stop, tick } from "../../../../test/composable.ts";
+import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
 import { useBoardConfig } from "./useBoardConfig.ts";
 
-beforeEach(start);
-afterEach(stop);
+startEach(import.meta.url);
 
 const file = (text: string) => ({ status: "ok", text });
 const board = (definition: string) => ({ board: { id: "b1" }, definition });
