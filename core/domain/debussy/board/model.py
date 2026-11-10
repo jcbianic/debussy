@@ -30,7 +30,7 @@ whose grammar is this module's:
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
-    master = "promoter"                 # optional: the role of its stage master, an agent the board owns, told each card that enters (ADR 0038)
+    master = "promoter"                 # optional: the role of its stage master, an agent the board owns, told each card that enters (ADR 0040)
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -287,7 +287,7 @@ class State:
     when: tuple[Condition, ...] = ()  # what must hold to enter, all of it
     end: str = ""  # an end state, a card there is done: "success" or "failure" (OUTCOMES); "": none
     fold: bool = False  # the console shows its cards folded to a line by default
-    master: str = ""  # the role of its stage master, the agent told each card that enters it (ADR 0038); "": none
+    master: str = ""  # the role of its stage master, the agent told each card that enters it (ADR 0040); "": none
 
 
 @dataclass(frozen=True)
@@ -1393,7 +1393,7 @@ def orchestration(id: str, d: Definition, t: CardType) -> str:
 
 
 def stage(id: str, d: Definition, state: str) -> str:
-    """What the stage master of a state is told first, before its first card, its role saying what it is (ADR 0038): the board in a few
+    """What the stage master of a state is told first, before its first card, its role saying what it is (ADR 0040): the board in a few
     lines and the state it watches, which it hears of each card that enters."""
     return "\n".join(
         [

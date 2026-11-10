@@ -1,4 +1,4 @@
-# ADR 0038 — Le stage master : l'agent qu'un état nomme, prévenu de chaque carte qui y entre
+# ADR 0040 — Le stage master : l'agent qu'un état nomme, prévenu de chaque carte qui y entre
 
 **Statut** : proposé (2026-11-10), en attente de la confirmation du Directeur. Vient de sa demande (carte 28) : un agent qui réagit à
 l'arrivée d'une carte, par exemple, au board tempo, préparer ou mettre à jour la PR de promotion vers `main` quand une carte est livrée

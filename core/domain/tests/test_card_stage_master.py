@@ -1,4 +1,4 @@
-"""A state's stage master (ADR 0038): the agent a board's state names by its role, owned by the board, told each card that enters the
+"""A state's stage master (ADR 0040): the agent a board's state names by its role, owned by the board, told each card that enters the
 state. A message, never a barrier; one the pause refused is told by the engine's pass, once. Through the interface, on an in-memory ledger."""
 
 import pytest

@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import Role
+from debussy.agent import AgentView, Role
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -94,7 +94,7 @@ class StateView(View):
     when: str = ""  # what it takes to enter, in words; empty: nothing
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
-    master: str = ""  # the role of its stage master (ADR 0038); empty: none
+    master: str = ""  # the role of its stage master (ADR 0040); empty: none
 
     @classmethod
     def of(cls, s: d.State, x: d.Cycle) -> StateView:
@@ -482,7 +482,8 @@ class BoardDetail(View):
     board: BoardView
     definition: str
     clone: CloneView
-    master: SessionView | None = None
+    master: SessionView | None = None  # the current session of its newest conversation not archived
+    conversations: list[AgentView] = []  # its master's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
     journal: list[BoardLineView] = []
 

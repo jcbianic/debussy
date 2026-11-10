@@ -213,6 +213,11 @@ _Avoid_: Freeze, maintenance mode
 The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
 _Avoid_: Pool, saturation, slots
 
+**Priority**:
+The order in which sessions that wait for a place are served, as the instance declares it (`[priority]` of its `debussy.toml`): by
+role, then by board, then by state, then by age (ADR 0039). It chooses who takes the next free place; it interrupts no run.
+_Avoid_: Rank (what a brick above computes from it), preemption
+
 ### Agents
 
 **Agent**:
@@ -492,13 +497,15 @@ _Avoid_: Stage, lane, swimlane
 **Master**:
 The agent a board owns (`board:<id>`) to watch over it as a whole, of the role the board's file names (the core's:
 `board-master`), started by the first message told to it; what it sees or decides, it notes in the board's journal. French: *master du board*.
+It may hold several **conversations**, each an agent of the board (`master-<id>`, `master-<id>.2`…): a message goes to the one it names,
+to a new one, or by default to the newest not archived; archiving a conversation is archiving its session (ADR 0039). French: *conversation du master*.
 _Avoid_: Supervisor, taskmaster (a taskmaster watches a few cards), boardmaster (one word)
 
 **Stage master**:
 The agent a board owns (`board:<id>`) for one of its states, of the role that state names (`master = "<role>"`; the core declares none,
 the instance or the board does): born by the first card that enters the state, it is told each card that enters it, with the cards
 already there, once per entry (the engine's pass tells a card the pause refused). A message, never a barrier: it moves no card of itself
-and never holds one back (ADR 0038). What it does is its role's. French: *stage master*, *maître d'étape*.
+and never holds one back (ADR 0040). What it does is its role's. French: *stage master*, *maître d'étape*.
 _Avoid_: Station agent, hook, watcher (nothing runs on its own: the card's entry tells it)
 
 ### Lanes
