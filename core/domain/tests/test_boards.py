@@ -60,7 +60,7 @@ def test_a_board_asked_for_makes_its_author_born_an_agent_of_the_board_working_i
     told = world.boards.create(NewBoard(id="livraison", name="Livraison", brief="Trois états, la revue exige un diff."))
     assert (told.outcome, told.name) == ("started", "author-livraison")
     s = world.sessions.get("author-livraison").session
-    author = world.agents.get(s.owner).agent
+    author = world.assignments.get(s.owner).assignment
     assert (author.name, author.owner, author.role) == ("author-livraison", "board:livraison", AUTHOR_ROLE)
     assert (s.role, s.cwd, s.title) == (AUTHOR_ROLE, str(world.folder.parent), "Création du board Livraison")
     prompt = world.sessions.get("author-livraison").messages[0].body
@@ -108,11 +108,11 @@ def test_the_id_limit_served_is_the_one_a_new_board_is_held_to(world):
 
 
 def test_without_an_instance_no_board_is_created_or_edited(world):
-    bare = Boards(open_ledger(":memory:"), world.sessions, world.agents, None)
+    bare = Boards(open_ledger(":memory:"), world.sessions, world.assignments, None)
     assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
     assert bare.sync() == Synced() and bare.list().unloaded == []
     world.define("b", TWO)  # a board the ledger holds, read by Debussy running for no instance: no file beside it
-    bare_on_the_ledger = Boards(world.store._ledger, world.sessions, world.agents, None)
+    bare_on_the_ledger = Boards(world.store._ledger, world.sessions, world.assignments, None)
     assert bare_on_the_ledger.file("b").status == "missing" and bare_on_the_ledger.rules("b").cards.start == "todo"
     assert kind_of(lambda: bare_on_the_ledger.edit("b", TWO)) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
@@ -383,7 +383,7 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
     told = world.boards.tell("b", "Où en est-on ?")
     assert (told.outcome, told.name) == ("started", "master-b")
     s = world.sessions.get("master-b")
-    master = world.agents.get(s.session.owner).agent
+    master = world.assignments.get(s.session.owner).assignment
     assert (master.name, master.owner, master.role, master.current.id) == ("master-b", "board:b", MASTER_ROLE, s.session.id)
     assert (s.session.role, s.session.model, s.session.title) == (MASTER_ROLE, "opus", "Master du board Deux")
     prompt = s.messages[0].body
@@ -440,7 +440,7 @@ def test_a_message_naming_an_archived_conversation_wakes_it(world):
     told = world.boards.tell("b", "deux", conversation="master-b")
     assert told.name == "master-b" and told.outcome in ("queued", "resumed")
     assert [m.body for m in world.sessions.get("master-b").messages][-1] == "deux"
-    assert len(world.agents.owned("board:b").sessions) == 1 and world.agents.list(owner="board:b", archived=None).total == 1
+    assert len(world.assignments.owned("board:b").sessions) == 1 and world.assignments.list(owner="board:b", archived=None).total == 1
 
 
 def test_a_new_conversation_is_another_agent_and_a_message_goes_to_the_newest_not_archived(world):
@@ -452,7 +452,7 @@ def test_a_new_conversation_is_another_agent_and_a_message_goes_to_the_newest_no
     assert [c.name for c in d.conversations] == ["master-b.2", "master-b"] and d.master is not None and d.master.name == "master-b.2"
     assert world.boards.tell("b", "trois").name == "master-b.2"
     assert world.boards.tell("b", "quatre", conversation="master-b").name == "master-b"
-    assert world.agents.get("master-b.2").agent.role == world.agents.get("master-b").agent.role
+    assert world.assignments.get("master-b.2").assignment.role == world.assignments.get("master-b").assignment.role
 
 
 def test_an_archived_conversation_leaves_the_default_and_with_none_left_a_message_makes_one_born(world):
@@ -482,7 +482,7 @@ def test_a_conversation_the_board_does_not_have_is_not_found(world):
 def test_a_blank_message_to_the_master_is_refused_even_when_the_board_adds_its_own_words(world):
     assert kind_of(lambda: world.boards.tell("b", "")) == (Kind.INVALID, "TEXT")
     assert kind_of(lambda: world.boards.tell("b", "  \n ")) == (Kind.INVALID, "TEXT")
-    assert world.agents.owned("board:b").agents == []
+    assert world.assignments.owned("board:b").assignments == []
 
 
 def test_a_master_is_told_only_for_a_board(world):
@@ -493,7 +493,7 @@ def test_two_messages_in_a_row_start_one_master_and_the_second_is_queued(world):
     world.define("b", starter("b"))
     first, second = world.boards.tell("b", "un"), world.boards.tell("b", "deux")
     assert (first.outcome, second.outcome, second.name) == ("started", "queued", "master-b")
-    assert len(world.agents.owned("board:b").sessions) == 1 and world.agents.list(owner="board:b", archived=None).total == 1
+    assert len(world.assignments.owned("board:b").sessions) == 1 and world.assignments.list(owner="board:b", archived=None).total == 1
     assert world.sessions.get("master-b").messages[-1].body == "deux"
 
 
@@ -503,7 +503,7 @@ def test_a_session_named_like_the_master_but_not_the_boards_does_not_block_it(wo
     told = world.boards.tell("b", "Bonjour")
     assert told.outcome == "started" and told.name != "master-b"  # the brick named it: the name was taken
     d = world.boards.get("b")
-    assert d.master is not None and d.master.name == told.name and world.agents.get(d.master.owner).agent.owner == "board:b"
+    assert d.master is not None and d.master.name == told.name and world.assignments.get(d.master.owner).assignment.owner == "board:b"
     assert [m.body for m in world.sessions.get("master-b").messages] == ["x"]  # the squatter was not told
     assert world.sessions.get(squatter.session).session.owner == "director"
 
@@ -549,7 +549,7 @@ def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_
     told = world.boards.tell("b", "Aide-moi à le réparer.")
     assert (told.outcome, told.name) == ("started", "master-b")
     s = world.sessions.get("master-b")
-    assert (world.agents.get(s.session.owner).agent.owner, s.session.role, s.session.title) == (
+    assert (world.assignments.get(s.session.owner).assignment.owner, s.session.role, s.session.title) == (
         "board:b",
         MASTER_ROLE,
         "Master du board Deux",
@@ -681,7 +681,7 @@ class _Watched(BoardFiles):
 def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(world):
     files = _Watched(world)
     boards = Boards(
-        world.store._ledger, world.sessions, world.agents, files, cwd=str(world.folder.parent), instance="Test", clock=world.clock
+        world.store._ledger, world.sessions, world.assignments, files, cwd=str(world.folder.parent), instance="Test", clock=world.clock
     )
     launch, launched = world.agent.launch, []
 
@@ -789,7 +789,7 @@ class Counted(BoardFiles):
 
 def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world):
     files = Counted(world.folder)
-    boards = Boards(world.store._ledger, world.sessions, world.agents, files, product="acme/p", clock=world.clock)
+    boards = Boards(world.store._ledger, world.sessions, world.assignments, files, product="acme/p", clock=world.clock)
     world.define("b", TWO)
     files.reads = 0
     assert boards.get("b").board.repository == "acme/p"
@@ -809,7 +809,7 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
         open_ledger(":memory:"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.sessions,
-        world.agents,
+        world.assignments,
         cards=commands_on_board,
     )
     (tmp_path / "boards").mkdir()
@@ -827,7 +827,7 @@ def test_wire_without_an_instance_has_no_folder(world, tmp_path):
         open_ledger(":memory:"),
         Settings(home=tmp_path, runtime=tmp_path / "runtime"),
         world.sessions,
-        world.agents,
+        world.assignments,
         cards=commands_on_board,
     )
     assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
@@ -849,7 +849,7 @@ def test_a_boards_repository_is_the_instances_product_unless_its_file_names_one(
     assert (b.repository, b.product) == ("acme/produit", True)
     b = world.define("c", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
     assert (b.repository, b.product) == ("acme/site", False)
-    bare = Boards(world.store._ledger, world.sessions, world.agents, None)  # no instance, no Product
+    bare = Boards(world.store._ledger, world.sessions, world.assignments, None)  # no instance, no Product
     assert (bare.get("b").board.repository, bare.get("b").board.product) == ("", False)
 
 
@@ -897,9 +897,9 @@ def test_a_clone_is_refused_when_git_fails_and_not_found_without_a_repository_or
     world.define("b", TWO)
     assert kind_of(lambda: world.boards.clone("b")) == (Kind.REFUSED, "CLONE")  # acme/produit is nowhere
     assert not world.boards.get("b").clone.present
-    bare = Boards(world.store._ledger, world.sessions, world.agents, None)
+    bare = Boards(world.store._ledger, world.sessions, world.assignments, None)
     assert kind_of(lambda: bare.clone("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")  # no instance, no Product
-    product_only = Boards(world.store._ledger, world.sessions, world.agents, None, product="acme/produit")
+    product_only = Boards(world.store._ledger, world.sessions, world.assignments, None, product="acme/produit")
     assert kind_of(lambda: product_only.clone("b")) == (Kind.NOT_FOUND, "NO_INSTANCE")  # nowhere to make it
     assert product_only.get("b").clone.path == ""
     bare.designate("b", str(tmp_path / "b"))
@@ -908,7 +908,7 @@ def test_a_clone_is_refused_when_git_fails_and_not_found_without_a_repository_or
 
 def test_a_boards_clone_is_made_from_github_by_default_and_a_git_that_cannot_run_is_refused(world, monkeypatch, tmp_path):
     world.define("b", TWO)
-    boards = Boards(world.store._ledger, world.sessions, world.agents, None, product="acme/produit", clones_at=tmp_path / "clones")
+    boards = Boards(world.store._ledger, world.sessions, world.assignments, None, product="acme/produit", clones_at=tmp_path / "clones")
     monkeypatch.setenv("PATH", "")  # no git to run
     with pytest.raises(DomainError) as e:
         boards.clone("b")
@@ -1007,7 +1007,7 @@ def test_issues_are_refused_for_a_group_the_board_lacks_without_a_repository_or_
         world.boards.issues("none")
     assert e.value.code == "GROUP" and "il n'en a aucun : réglez-les dans sa configuration" in e.value.why
     assert kind_of(lambda: world.boards.issues("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
-    bare = Boards(world.store._ledger, world.sessions, world.agents, None, github=world._github)
+    bare = Boards(world.store._ledger, world.sessions, world.assignments, None, github=world._github)
     assert kind_of(lambda: bare.issues("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")  # no instance, no Product
     world.github_down = "gh auth login"
     assert kind_of(lambda: world.boards.issues("b")) == (Kind.REFUSED, "GITHUB")
@@ -1118,7 +1118,7 @@ def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):
         open_ledger(":memory:"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst, env={"DEBUSSY_GH": gh}),
         world.sessions,
-        world.agents,
+        world.assignments,
         cards=commands_on_board,
     )
     (tmp_path / "boards").mkdir()
@@ -1130,7 +1130,7 @@ def test_wire_reads_issues_with_the_gh_debussy_gh_names(world, tmp_path):
         open_ledger(":memory:"),
         Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": gh}),
         world.sessions,
-        world.agents,
+        world.assignments,
         cards=commands_on_board,
     )
     assert kind_of(lambda: bare.issues("b")) == (Kind.NOT_FOUND, "UNKNOWN")

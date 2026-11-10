@@ -1,4 +1,4 @@
-"""views: what crosses the Agent brick's interface. The requests (`Birth`, `AgentTell`) are validated once here; the answers are
+"""views: what crosses the Agent brick's interface. The requests (`Birth`, `AssignmentTell`) are validated once here; the answers are
 `View`s, read from the brick's dataclasses by attribute. An agent's sessions are Session's own views, as Session answers them."""
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ class Birth(BaseModel):
     the instance's (`roles/<id>.toml`), then by `over` (the brick above's own files), field by field (ADR 0032)."""
 
     role: str
-    owner: str = "director"  # director | agent:<id> | <kind>:<ref> of a brick above
+    owner: str = "director"  # director | assignment:<id> | <kind>:<ref> of a brick above
     title: str = ""
     cwd: str = ""
     brief: str = ""
@@ -47,8 +47,8 @@ class Birth(BaseModel):
         return checked_title(v)
 
 
-class AgentTell(BaseModel):
-    """A message to an agent: by its name (or `agent:<id>`), and with `birth`, born first if there is none of that name. Without a
+class AssignmentTell(BaseModel):
+    """A message to an agent: by its name (or `assignment:<id>`), and with `birth`, born first if there is none of that name. Without a
     name, a birth makes a new agent, named by the brick. The text may be empty when the agent's brief says it all."""
 
     name: str = ""
@@ -57,9 +57,9 @@ class AgentTell(BaseModel):
     files: list[Attachment] = []  # attached to the message, as `Tell.files`
 
 
-class AgentView(View):
+class AssignmentView(View):
     id: int
-    key: str  # `agent:<id>`: what a link follows and an owner names
+    key: str  # `assignment:<id>`: what a link follows and an owner names
     name: str
     role: str
     owner: str
@@ -77,13 +77,13 @@ class AgentView(View):
     archived: bool = False  # all its sessions are
 
     @classmethod
-    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None) -> AgentView:
+    def of(cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None) -> AssignmentView:
         """`names`: the sessions' names, by id, for its requester; `current`: its current session, as Session picks it."""
         a = x.entry
         assert a.id is not None
         return cls(
             id=a.id,
-            key=f"agent:{a.id}",
+            key=f"assignment:{a.id}",
             name=a.name,
             role=a.role,
             owner=key(a.owner),
@@ -102,29 +102,74 @@ class AgentView(View):
         )
 
 
-class AgentDetail(View):
-    agent: AgentView
+class AssignmentDetail(View):
+    assignment: AssignmentView
     sessions: list[SessionView] = []  # all its sessions, newest first
 
 
 class Owned(View):
-    """What an owner has through its agents: its agents, archived ones too, and all their sessions, newest first."""
+    """What an owner has through its assignments: its assignments, archived ones too, and all their sessions, newest first."""
 
-    agents: list[AgentView] = []
+    assignments: list[AssignmentView] = []
     sessions: list[SessionView] = []
 
-    def agent(self, role: str = "", *, name: str = "") -> AgentView | None:
-        """Its agent in `role`, of `name`, each when given: the one not archived first, then the newest."""
-        mine = (a for a in self.agents if role in ("", a.role) and name in ("", a.name))
+    def assignment(self, role: str = "", *, name: str = "") -> AssignmentView | None:
+        """Its assignment in `role`, of `name`, each when given: the one not archived first, then the newest."""
+        mine = (a for a in self.assignments if role in ("", a.role) and name in ("", a.name))
         found = sorted(mine, key=lambda a: a.archived)
         return found[0] if found else None
 
     def current(self, role: str = "", *, name: str = "") -> SessionView | None:
-        """The current session of its agent in `role`, of `name`, each when given."""
-        a = self.agent(role, name=name)
+        """The current session of its assignment in `role`, of `name`, each when given."""
+        a = self.assignment(role, name=name)
         return a.current if a is not None else None
 
 
-class AgentListing(View):
-    agents: list[AgentView]
+class AssignmentListing(View):
+    assignments: list[AssignmentView]
     total: int
+
+
+class RoleView(View):
+    """A role as the instance reads it: the core's declaration completed by the instance's, field by field (ADR 0032), and what the
+    registry says of it. A field nobody writes is empty."""
+
+    id: str
+    declared_by: list[str]  # `core` and/or `instance`, in the order that completes it
+    name: str = ""  # its persona's
+    face: str = ""  # a relative path in the instance's repository: the image is not served yet
+    personality: str = ""
+    instructions: str = ""
+    model: str = ""
+    effort: str = ""
+    skills: list[str] = []
+    allowed_tools: list[str] = []
+    disallowed_tools: list[str] = []
+    error: str = ""  # why the instance's file does not read: the role is then shown as the core declares it
+    assignments: int = 0  # the assignments that have this role, archived ones too
+    cost_usd: float = 0.0  # what all their sessions cost
+
+    @classmethod
+    def of(cls, id: str, core: Role | None, instance: Role | None, error: str, assignments: int, cost_usd: float) -> RoleView:
+        """The role `id` as the core and the instance declare it (None: not declared there), the core's completed by the instance's."""
+        r = (core or Role(id)).over(instance)
+        return cls(
+            id=id,
+            declared_by=[w for w, x in (("core", core), ("instance", instance)) if x is not None],
+            name=r.persona.name or "",
+            face=r.persona.face or "",
+            personality=r.persona.personality or "",
+            instructions=(r.instructions or "").strip(),
+            model=r.model or "",
+            effort=r.effort or "",
+            skills=list(r.skills or ()),
+            allowed_tools=list(r.allowed_tools or ()),
+            disallowed_tools=list(r.disallowed_tools or ()),
+            error=error,
+            assignments=assignments,
+            cost_usd=cost_usd,
+        )
+
+
+class RoleListing(View):
+    roles: list[RoleView]

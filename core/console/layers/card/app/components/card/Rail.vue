@@ -74,7 +74,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
         <BasePill>{{ s.status }}</BasePill>
       </li>
     </ul>
-    <p v-else class="card-none">Aucune session : ses agents n'en ont pas encore (owner <code>card:{{ card.id }}</code>).</p>
+    <p v-else class="card-none">Aucune session : ses affectations n'en ont pas encore (owner <code>card:{{ card.id }}</code>).</p>
   </BaseFold>
   <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   <div v-if="card.archived_at" class="card-archive">

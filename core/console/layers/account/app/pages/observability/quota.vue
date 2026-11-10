@@ -7,6 +7,7 @@ import type { AccountQuotaPeriod } from "../../utils/account";
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Quota" }], observability: { label: "Quota", order: 20 } });
 useHead({ title: "Quota · Observabilité" });
 const tabs = useObservabilityTabs();
+const counts = useObservabilityCounts();
 
 const period = ref<AccountQuotaPeriod>("24h");
 const { quota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
@@ -19,7 +20,7 @@ const { history } = past;
   <AppPage>
     <template #title>Observabilité</template>
     <template #meta><BaseMeta class="meta--fixed"><span>Le quota du compte Claude Code : sa part restante et sa consommation.</span></BaseMeta></template>
-    <BaseTabs :tabs="tabs" label="Observabilité" />
+    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
     <AccountQuota :quota="quota" :busy="measuring" :failure="measureFailure" @measure="measure" />
     <AccountQuotaChart v-if="history" v-model="period" :history="history" />
   </AppPage>

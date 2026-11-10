@@ -14,3 +14,8 @@ test("a badge on the tabs that have a count, none on the others", async () => {
   assert.equal(find("[data-test=tab-count-Cartes]")!.textContent, "0");
   assert.equal(find("[data-test=tab-count-Machine]"), null);
 });
+
+test("a count not read yet is a badge all the same, so the tabs do not jump", async () => {
+  const { find } = await mount(Tabs, { tabs: [{ to: "/a", label: "Cartes" }], label: "Observabilité", counts: { Cartes: null } });
+  assert.equal(find("[data-test=tab-count-Cartes]")!.textContent, "–");
+});

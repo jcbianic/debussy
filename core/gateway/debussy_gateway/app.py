@@ -4,7 +4,7 @@
     /director       the Director's door: does a request present a session; opened by their login or key (director.py, ADR 0027)
     /instance…      which Debussy runs, for which instance, the newer versions published, its session and its restart (instance.py, ADR 0015)
     /sessions/…     the Session brick (session.py)
-    /agents/…       the Agent brick: a role held for an owner, played by sessions (agent.py)
+    /assignments/…       the Agent brick: a role held for an owner, played by sessions (agent.py)
     /boards/…       the Board brick (board.py)
     /cards/…        the Card brick (card.py)
     /lanes/…        the Lane brick (lane.py)

@@ -2,7 +2,7 @@
 
 An **agent** is a role held for an owner, played by sessions (ADR 0028). Its **owner** is who it works for, given at its birth and never
 changed: the Director, another agent (it is then a **sub-agent**), or something of a brick above, which Agent keeps as an opaque
-`<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `agent:<id>`; the one it holds in its role
+`<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `assignment:<id>`; the one it holds in its role
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
 when all its sessions are."""
 
@@ -30,10 +30,10 @@ class Owner:
 
 
 def parse_owner(text: str) -> Owner:
-    """`director`, `agent:<id>`, or `<kind>:<ref>` of a brick above (`ticket:12`)."""
+    """`director`, `assignment:<id>`, or `<kind>:<ref>` of a brick above (`ticket:12`)."""
     kind, _, ref = text.strip().partition(":")
     if KIND.fullmatch(kind) is None or kind in NOT_OWNERS or (kind == "director") != (ref == ""):
-        raise invalid("OWNER", f"owner invalide {text!r} : director, agent:<id> ou <kind>:<ref> d'une autre brique")
+        raise invalid("OWNER", f"owner invalide {text!r} : director, assignment:<id> ou <kind>:<ref> d'une autre brique")
     return Owner(kind, ref)
 
 
@@ -44,7 +44,7 @@ def checked_role(role: str) -> str:
 
 
 @dataclass(frozen=True)
-class AgentEntry:
+class AssignmentEntry:
     """An agent as the ledger holds it: what it was born with. Its sessions say the rest (`Listed`)."""
 
     name: str
@@ -65,7 +65,7 @@ class AgentEntry:
 class Listed:
     """An agent as a read shows it: what it was born with, and what its sessions say of it."""
 
-    entry: AgentEntry
+    entry: AssignmentEntry
     sessions: int = 0
     live: int = 0  # its sessions not archived
     cost_usd: float = 0.0

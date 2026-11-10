@@ -7,6 +7,7 @@ tables, which `schema.py` lists), `cli/…/<brick>.py`, `gateway/…/<brick>.py`
 from __future__ import annotations
 
 import ast
+import functools
 import importlib
 import re
 import tomllib
@@ -330,15 +331,25 @@ def exported(module: str) -> list[str]:
     return [e.value for e in ast.walk(names) if isinstance(e, ast.Constant) and isinstance(e.value, str)]
 
 
+@functools.cache
+def imports_and_reads(source: str) -> tuple[list[ast.ImportFrom], list[tuple[str, str]]]:
+    """What `source` imports from a module, and the names it reads on something (`account.wire`: `("account", "wire")`), walked once:
+    every module's guard reads every file of production."""
+    nodes = list(ast.walk(ast.parse(source)))
+    reads = [(ast.unparse(n.value), n.attr) for n in nodes if isinstance(n, ast.Attribute)]
+    return [n for n in nodes if isinstance(n, ast.ImportFrom)], reads
+
+
 def names_used(module: str, source: str) -> set[str]:
     """The names of `debussy.<module>` that `source` uses: imported from its package, or read on it (`account.wire`)."""
-    tree, used, bound = ast.parse(source), set(), {f"debussy.{module}"}
-    for n in ast.walk(tree):
-        if isinstance(n, ast.ImportFrom) and n.module == f"debussy.{module}":
+    imports, reads = imports_and_reads(source)
+    used, bound = set(), {f"debussy.{module}"}
+    for n in imports:
+        if n.module == f"debussy.{module}":
             used |= {a.name for a in n.names}
-        if isinstance(n, ast.ImportFrom) and n.module == "debussy":
+        if n.module == "debussy":
             bound |= {a.asname or a.name for a in n.names if a.name == module}
-    return used | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and ast.unparse(n.value) in bound}
+    return used | {name for on, name in reads if on in bound}
 
 
 def production_outside(module: str) -> list[str]:
@@ -524,14 +535,21 @@ def names_of_instances_in(text: str, names: list[str]) -> list[str]:
     return [n for n in names if re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE)]
 
 
+def files_of_the_core() -> list[Path]:
+    """Every file of the core but SKIPPED_FILES, those of SKIPPED_FOLDERS never entered (node_modules and .venv hold tens of thousands)."""
+    found = []
+    for folder, folders, files in CORE.walk():
+        folders[:] = [f for f in folders if f not in SKIPPED_FOLDERS]
+        found += [folder / f for f in files if f not in SKIPPED_FILES and (folder / f).is_file()]
+    return found
+
+
 def test_the_core_names_no_instance():
     # ADR 0015: an instance is a repository of its own; Debussy knows it only through its `debussy.toml`.
     instances = sorted(p.name for p in (ROOT / "instance").iterdir() if p.is_dir())
     assert instances, "instance/ holds no instance: the guard would hold nothing"
     found = []
-    for path in CORE.rglob("*"):
-        if not path.is_file() or path.name in SKIPPED_FILES or SKIPPED_FOLDERS & set(path.relative_to(CORE).parts):
-            continue
+    for path in files_of_the_core():
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
