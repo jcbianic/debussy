@@ -1,5 +1,5 @@
 """The kernel: who asks, the errors and their kinds, the ledger's machinery that every brick's store uses, the media where files
-deposited on what a brick owns are kept."""
+deposited on what a brick holds are kept."""
 
 import sqlite3
 
@@ -138,7 +138,7 @@ def test_the_checkout_is_found_from_a_file_inside_it_and_is_none_once_installed(
     assert checkout(tmp_path / "site-packages" / "debussy" / "settings.py") is None
 
 
-def test_a_file_is_kept_among_its_owners_under_a_name_no_other_deposit_has(tmp_path):
+def test_a_file_is_kept_under_its_key_with_a_name_no_other_deposit_has(tmp_path):
     media = Media(tmp_path / "media" / "cards")
     source = tmp_path / "capture écran (1).png"
     source.write_text("png")
@@ -147,7 +147,7 @@ def test_a_file_is_kept_among_its_owners_under_a_name_no_other_deposit_has(tmp_p
     assert media.path(12, first) == tmp_path / "media" / "cards" / "12" / first and media.path(12, first).read_text() == "png"
     source.unlink()  # a copy: the folder it came from may go
     assert media.path(12, first).read_text() == "png"
-    assert not media.path(13, first).exists()  # one folder per owner
+    assert not media.path(13, first).exists()  # one folder per key
 
 
 def test_a_file_dropped_is_gone_and_dropping_it_again_is_no_mistake(tmp_path):

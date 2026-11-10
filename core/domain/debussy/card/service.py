@@ -783,9 +783,10 @@ class Cards:
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at
         waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
+        status = "held" if waiting else orchestrator.status if orchestrator is not None else ""  # a message waits for a place
         works = Works(
             orchestrated=type is not None and type.orchestrator is not None,
-            orchestrator="held" if waiting else orchestrator.status if orchestrator is not None else "",  # a message waits for a place
+            orchestrator_status=status,
             started_at=orchestrator.started_at if orchestrator is not None else "",
             ended_at=(orchestrator.ended_at or "") if orchestrator is not None else "",
             active=active,

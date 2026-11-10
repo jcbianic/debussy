@@ -5,7 +5,7 @@ inputs are made by hand."""
 
 import pytest
 
-from debussy.board import Doing, Facts, Line, Rules, Works
+from debussy.board import DecisionView, Doing, Facts, Line, Rules, Works
 from debussy.board import model as m
 
 DOING = """
@@ -71,7 +71,7 @@ def rules(world) -> Rules:
     return rules
 
 
-RESTING = Works(orchestrated=True, orchestrator="idle", started_at=RAN[0])  # an orchestrator at rest, the card's own to say
+RESTING = Works(orchestrated=True, orchestrator_status="idle", started_at=RAN[0])  # an orchestrator at rest, the card's own to say
 
 
 def doing(rules: Rules, facts: Facts = CALM, works: Works = RESTING, now: str = NOW) -> Doing:
@@ -83,7 +83,7 @@ def doing(rules: Rules, facts: Facts = CALM, works: Works = RESTING, now: str = 
 
 
 def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
-    busy = Works(orchestrated=True, orchestrator="running", active=2, turn=1)
+    busy = Works(orchestrated=True, orchestrator_status="running", active=2, turn=1)
     assert doing(rules, Facts(state="shipped", type="idea", deposits={"framing": 5}), busy).word == "done"
     assert doing(rules, AWAITING, busy).word == "awaits"  # the same card, not at the end of its board
 
@@ -91,14 +91,14 @@ def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
 @pytest.mark.parametrize(
     ("works", "word"),
     [
-        (Works(orchestrated=True, orchestrator="running", active=1), "running"),
-        (Works(orchestrated=True, orchestrator="idle", active=1), "running"),  # what its orchestrator delegated works
-        (Works(orchestrated=True, orchestrator="held"), "queued"),  # a soft gate holds it
+        (Works(orchestrated=True, orchestrator_status="running", active=1), "running"),
+        (Works(orchestrated=True, orchestrator_status="idle", active=1), "running"),  # what its orchestrator delegated works
+        (Works(orchestrated=True, orchestrator_status="held"), "queued"),  # a soft gate holds it
         (Works(orchestrated=True, turn=2), "queued"),  # its board is full and it waits its turn
         (Works(orchestrated=True), "unstarted"),  # its type gives it an orchestrator it does not have
-        (Works(orchestrated=True, orchestrator="idle"), "idle"),
-        (Works(orchestrated=True, orchestrator="failed"), "failed"),
-        (Works(orchestrated=True, orchestrator="lost"), "failed"),
+        (Works(orchestrated=True, orchestrator_status="idle"), "idle"),
+        (Works(orchestrated=True, orchestrator_status="failed"), "failed"),
+        (Works(orchestrated=True, orchestrator_status="lost"), "failed"),
         (Works(), "manual"),  # its type gives it none
         (Works(active=1), "running"),  # a session it was given by hand
     ],
@@ -117,7 +117,7 @@ def test_a_card_awaits_the_director_only_for_what_he_alone_takes_or_may_answer(r
 
 
 def test_the_board_says_whether_a_failed_orchestrator_comes_before_the_directors_wait(world, rules):
-    failed = Works(orchestrated=True, orchestrator="failed", started_at=RAN[0], ended_at=RAN[1])
+    failed = Works(orchestrated=True, orchestrator_status="failed", started_at=RAN[0], ended_at=RAN[1])
     assert doing(rules, AWAITING, failed).word == "awaits"  # `first = "awaits"`, the default
     world.define("failing", DOING + '\n[activity]\nfirst = "failed"\n')
     assert doing(world.boards.rules("failing"), AWAITING, failed).word == "failed"
@@ -141,15 +141,18 @@ def test_a_card_that_awaits_has_awaited_since_the_earliest_of_its_decisions_and_
 def test_the_other_words_say_since_when_by_the_run_of_the_orchestrator_or_the_card_s_entry(rules):
     started, ended = RAN
     since = lambda **works: doing(rules, CALM, Works(**works)).since  # noqa: E731
-    assert since(orchestrated=True, orchestrator="failed", started_at=started, ended_at=ended) == ended  # since its run ended
-    assert since(orchestrated=True, orchestrator="idle", started_at=started, ended_at=ended) == ended
-    assert since(orchestrated=True, orchestrator="idle", started_at=started) == started  # a run not ended: since it started
-    assert since(orchestrated=True, orchestrator="held", started_at=started) == started  # held since it was asked
+    assert since(orchestrated=True, orchestrator_status="failed", started_at=started, ended_at=ended) == ended  # since its run ended
+    assert since(orchestrated=True, orchestrator_status="idle", started_at=started, ended_at=ended) == ended
+    assert since(orchestrated=True, orchestrator_status="idle", started_at=started) == started  # a run not ended: since it started
+    assert since(orchestrated=True, orchestrator_status="held", started_at=started) == started  # held since it was asked
     assert (
-        since(orchestrated=True, orchestrator="running", started_at=started, active=1) == ENTERED
+        since(orchestrated=True, orchestrator_status="running", started_at=started, active=1) == ENTERED
     )  # the others: since it entered its state
     assert since(orchestrated=True) == ENTERED and since() == ENTERED
-    assert doing(rules, Facts(state="shipped", type="idea"), Works(orchestrated=True, orchestrator="idle", ended_at=ended)).since == ENTERED
+    assert (
+        doing(rules, Facts(state="shipped", type="idea"), Works(orchestrated=True, orchestrator_status="idle", ended_at=ended)).since
+        == ENTERED
+    )
 
 
 # ---- late
@@ -173,12 +176,16 @@ def test_a_card_is_never_late_when_its_board_sets_no_threshold(rules):
 
 def test_a_card_on_no_board_has_no_end_state_awaits_first_and_is_never_late():
     none = Rules.none()
-    assert none.cards.states == [] and (none.activity.first, none.activity.late) == ("awaits", 0)
+    assert none.cards.states == []
     cards = none.cards
     assert cards.doing(CALM, [], [], Works(), at={}, entered=ENTERED, now=NOW) == Doing("manual", ENTERED, False)
     assert (
         cards.doing(Facts(state="shipped"), [], [], Works(active=1), at={}, entered=ENTERED, now=NOW).word == "running"
     )  # no word ends it
+    framing = DecisionView(id="framing", label="Cadrage", on=["framing"], by="director", options=[])
+    failed = Works(orchestrated=True, orchestrator_status="failed")
+    long_after = "2027-01-01T00:00:00Z"
+    assert cards.doing(AWAITING, [framing], [], failed, at=AT, entered=ENTERED, now=long_after) == Doing("awaits", AT[5], False)
 
 
 # ---- the rule that says since when it awaits, pure
