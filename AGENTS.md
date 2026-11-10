@@ -89,7 +89,9 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   it keeps and never reads (its tests use a made-up kind, `ticket:12`). A brick above learns what happened below by reading the lower
   brick's interface in its own pass; the lower brick calls no one up. `test_session_and_agent_name_no_brick_above_them` holds it, and the layers contract of `lint-imports` holds the order of the bricks. What a brick tells
   a session names no command of a brick above it: the brick above writes those words and `build.py` hands them down
-  (`card.commands_on_board`, ADR 0017 A9); `test_a_brick_names_no_command_of_a_brick_above_it` holds it.
+  (`card.commands_on_board`, ADR 0017 A9); `test_a_brick_names_no_command_of_a_brick_above_it` holds it, and `test_a_brick_names_no_option_that_only_a_brick_above_it_takes` its options (read from the CLI's apps; `NAMED_ABOVE` lists what
+  still does, a list that only shrinks). What a brick below knows in advance of a brick above (Board the kinds of a card's journal,
+  Agent Session's names and efforts) stays theirs: `test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves` pins it.
 - **A domain rule is computed once, in its brick; the edges show it.** When a word of the glossary needs computing (a link, the
   order of what was said, a count), the brick returns it in its view, and the CLI and the console print and draw that view. An edge
   that filters, groups or orders by a rule of the domain is a rule in the wrong place: move it into the brick, test it there. (No guard: the review holds it.)

@@ -10,10 +10,12 @@ import ast
 import importlib
 import re
 import tomllib
+import typing
 from pathlib import Path
 from typing import Any
 
 import pytest
+import typer.main
 from pydantic import BaseModel
 
 from debussy.kernel.views import View
@@ -230,6 +232,62 @@ def test_the_command_guard_bites():
     assert above("board") == ["card", "instance"] and "board" in above("session") and above("card") == []
     assert commands_named("board", "`debussy card list --board x` ; `debussy board show`") == ["debussy card"]
     assert commands_named("card", "`debussy card show` ; `debussy board show`") == []
+
+
+# Nor does a brick name an option that only the commands of a brick above it take (`--to` of `debussy card write`, in Board's prompts
+# and refusals): the console shows those refusals too, where no option means anything. The options are read from the CLI's own apps.
+# What a brick names today is listed below, with why: the list only shrinks.
+NAMED_ABOVE = {
+    # The card type's part of a board's prompts and the refusals of a journal line are Card's words, still written by Board: they move
+    # into Card with the Board/Card rework (handed down by the composition root, as `card.commands_on_board` is).
+    ("domain/debussy/board/model.py", "--to"),
+    ("domain/debussy/board/model.py", "--url"),
+}
+
+
+def cli_options(module: str) -> set[str]:
+    """The long options the commands of `debussy <module>` take, read from its typer app."""
+    command = typer.main.get_command(importlib.import_module(f"debussy_cli.{module}").app)
+    return {o for c in getattr(command, "commands", {}).values() for p in c.params for o in p.opts if o.startswith("--")}
+
+
+def options_named(source: str, options: set[str]) -> list[str]:
+    return sorted({o for o in options if re.search(rf"(?<![\w-]){re.escape(o)}(?![\w-])", source)})
+
+
+def test_a_brick_names_no_option_that_only_a_brick_above_it_takes():
+    every = [*bricks(), *MODULES]
+    taken = {b: cli_options(b) for b in every}
+    found = set()
+    for b in every:
+        theirs = set().union(*(taken[a] for a in above(b))) - set().union(*(taken[x] for x in every if x not in above(b)))
+        for p in sorted((DOMAIN / b).rglob("*.py")):
+            found |= {(str(p.relative_to(CORE)), o) for o in options_named(p.read_text(encoding="utf-8"), theirs)}
+    assert found - NAMED_ABOVE == set(), "a brick names an option of a brick above it (let the brick above write it)"
+    assert NAMED_ABOVE - found == set(), "no longer named: remove it from NAMED_ABOVE"
+
+
+def test_the_option_guard_bites():
+    assert {"--to", "--url"} <= cli_options("card") and "--to" not in cli_options("board")
+    assert options_named("répond à `x` (`--to` : la place) ; un lien : `--url`, pas `--file`", {"--to", "--url"}) == ["--to", "--url"]
+    assert options_named("--top, x--to, --to-do", {"--to"}) == []
+
+
+# The words one brick says for another, below it, stay the same: Board knows in advance the kinds of line a card's journal is written
+# with (`CORE_KINDS`, which a card type may not declare again), and Agent names its agents and their efforts as Session names sessions.
+
+
+def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
+    import debussy.agent.model as agent_model
+    import debussy.agent.roles as agent_roles
+    import debussy.session.model as session_model
+    from debussy.board import CORE_KINDS
+    from debussy.card import ENTRY_KINDS
+    from debussy.session import Effort
+
+    assert set(CORE_KINDS) == set(ENTRY_KINDS)
+    assert (agent_model.NAME.pattern, agent_model.KIND.pattern) == (session_model.NAME.pattern, session_model.KIND.pattern)
+    assert {"", *agent_roles.EFFORTS} == set(typing.get_args(Effort.__value__))
 
 
 # Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
