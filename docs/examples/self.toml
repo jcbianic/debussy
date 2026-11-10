@@ -129,6 +129,13 @@ label = "Réponse du Directeur"
 by = "director"
 answers = "question"
 
+# Le retour d'un prototype (artefact de forme `prototype`) : une note libre, hors de toute question, que le Directeur écrit depuis le cadre.
+# Un choix, lui, répond à un questionnaire déposé avant : il n'a pas besoin de genre.
+[[types.journal]]
+id = "prototype-answer"
+label = "Retour sur un prototype"
+by = "director"
+
 [agents.card-orchestrator]
 instructions = """
 Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.

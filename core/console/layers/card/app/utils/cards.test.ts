@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint } from "./cards.ts";
+import { cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage } from "./cards.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -246,4 +246,17 @@ test("a session of a card is drawn under its card, under its board; a board's ma
   assert.deepEqual(sessionHomeCrumbs({ card: 0, card_title: "", board: "self", board_name: "" }, "maitre"), [{ label: "self", to: "/boards/self" }, { label: "maitre" }]);
   assert.equal(sessionHomeCrumbs({ card: 0, card_title: "", board: "", board_name: "" }, "libre"), undefined);
   assert.equal(sessionHomeCrumbs(null, "libre"), undefined);
+});
+
+test("a prototype says a choice (with a note, or not) or a note, and nothing else: what is not one is none", () => {
+  const choice = { type: "choice", artifact: 12, question: "tri", option: "a" };
+  assert.deepEqual(cardPrototypeMessage(choice), choice);
+  assert.deepEqual(cardPrototypeMessage({ ...choice, note: "Plutôt celle-ci" }), { ...choice, note: "Plutôt celle-ci" });
+  assert.deepEqual(cardPrototypeMessage({ type: "note", text: "Trop dense" }), { type: "note", text: "Trop dense" });
+  const none = [
+    null, "choice", 3, [], {}, { type: "other" }, { type: "note" }, { type: "note", text: "  " }, { type: "note", text: 3 }, { type: "note", text: "x", extra: 1 },
+    { ...choice, extra: 1 }, { ...choice, artifact: "12" }, { ...choice, artifact: 0 }, { ...choice, artifact: 1.5 }, { ...choice, question: "" }, { ...choice, option: 7 },
+    { ...choice, note: 4 }, { ...choice, option: "x".repeat(201) }, { ...choice, note: "x".repeat(4001) }, { type: "note", text: "x".repeat(4001) },
+  ];
+  for (const m of none) assert.equal(cardPrototypeMessage(m), null, JSON.stringify(m)?.slice(0, 60));
 });

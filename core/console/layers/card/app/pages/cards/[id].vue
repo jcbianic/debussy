@@ -6,7 +6,7 @@ definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { l
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline } = page;
+const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline, frame } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -35,7 +35,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
       :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value"
       :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value" :replying="replying.busy.value" :reply-failure="replying.failure.value" :chat="chat" :tree="tree" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       :changes="diff.files.value" :changes-busy="diff.busy.value" :changes-failure="diff.failure.value"
-      @tab="setTab" @tell="tell" @focus="setFocus" @decide="decide" @answer="answer" @reply="reply" @comment="comment" @older="older" @links="links.read"
+      @tab="setTab" @tell="tell" @focus="setFocus" @decide="decide" @answer="answer" @reply="reply" @comment="comment" @older="older" @links="links.read" @frame="frame"
     />
     <template #rail>
       <CardRail

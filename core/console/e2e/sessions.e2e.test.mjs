@@ -1988,7 +1988,8 @@ const blocked = (before) => errors.splice(before).forEach((e) => assert.match(e,
 async function prototypeCard(title) {
   writeFileSync(join(instance, "boards", "proto.toml"),
     '[board]\nname = "Proto"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "idee"\nlabel = "Idée"\n'
-    + '[[types.artifacts]]\nid = "maquette"\nlabel = "La maquette"\nform = "prototype"\n[[types.artifacts]]\nid = "notes"\nlabel = "Les notes"\n');
+    + '[[types.artifacts]]\nid = "maquette"\nlabel = "La maquette"\nform = "prototype"\n[[types.artifacts]]\nid = "notes"\nlabel = "Les notes"\n'
+    + '[[types.artifacts]]\nid = "questions"\nlabel = "Questions"\nform = "questionnaire"\n[[types.journal]]\nid = "prototype-answer"\nlabel = "Retour"\nby = "director"\n');
   for (let i = 0; i < 100 && (await gateway(`/boards/proto`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title, board: "proto" }) })).json();
   const snoop = join(tmp, `snoop-${id}.html`);
@@ -2026,6 +2027,51 @@ test("opened alone, the address of an artifact runs no script in the console's o
   await page.goto(at("notes"));
   assert.equal(await page.title(), "vide");   // its script never ran
   blocked(before);
+});
+
+test("a choice taken in a prototype is the answer to its questionnaire, a note is a line of the journal; what the page did not ask for is ignored", async () => {
+  const id = await prototypeCard("Un prototype à trois variantes");
+  const questions = join(tmp, "variantes.toml");
+  writeFileSync(questions, '[[questions]]\nid = "variante"\ntext = "Quelle variante ?"\noptions = [{ id = "a", label = "A" }, { id = "b", label = "B" }, { id = "c", label = "C" }]\n');
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
+  const detail = async () => (await gateway(`/cards/${id}`)).json();
+  const line = (await detail()).artifacts.find((a) => a.type === "questions").id;
+  const say = (m) => `parent.postMessage(${JSON.stringify(m)}, "*")`;
+  const choice = (option, more = {}) => ({ type: "choice", artifact: line, question: "variante", option, ...more });
+  const variants = join(tmp, `variantes-${id}.html`);
+  writeFileSync(variants, `<!doctype html><meta charset="utf-8"><body>
+    ${["a", "b", "c"].map((o) => `<button id="${o}" onclick='${say(choice(o, o === "b" ? { note: "Plus claire" } : {}))}'>${o}</button>`).join("")}
+    <button id="note" onclick='${say({ type: "note", text: "Trop dense en haut" })}'>note</button>
+    <button id="bad" onclick='${say({ ...choice("a"), extra: "?" })}'>bad</button>
+    <button id="unknown" onclick='${say(choice("zzz"))}'>unknown</button>`);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "maquette", "--file", variants).status, 0);
+  const answered = async () => (await detail()).artifacts.find((a) => a.type === "questions").questions[0].answer;
+  const lines = async () => (await detail()).journal.length;
+  const until = async (ok) => { for (let i = 0; i < 100 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 100)); assert.ok(await ok()); };
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=maquette`);
+  const frame = page.frameLocator("[data-test=card-prototype]").first();   // the newest version is drawn first (the helper deposited a first page)
+  await frame.locator("#b").click();
+  await until(async () => (await answered())?.option === "b");
+  assert.equal((await answered()).note, "Plus claire");
+  await frame.locator("#c").click();   // the last one counts
+  await until(async () => (await answered())?.option === "c");
+  await frame.locator("#note").click();
+  await until(async () => (await detail()).journal.some((l) => l.kind === "prototype-answer" && l.text === "Trop dense en haut"));
+  // What is not asked for is dropped: a field too many, the page's own message (it is no frame), and an option the questionnaire does not have, which the core refuses and says.
+  const before = await lines();
+  await frame.locator("#bad").click();
+  await page.evaluate((m) => window.postMessage(m, "*"), choice("a"));
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(await lines(), before);
+  assert.equal(await page.locator("[data-test=card-prototype-failure]").count(), 0);
+  await frame.locator("#unknown").click();
+  await page.locator("[data-test=card-prototype-failure]").waitFor();
+  assert.equal(await lines(), before);
+  assert.equal((await answered()).option, "c");
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=questions`);   // the questionnaire shows what the prototype answered
+  await page.locator("[data-test=card-questionnaire]").waitFor();
+  assert.match(await page.locator("[data-test=card-questionnaire]").innerText(), /C/);
+  errors.length = 0;
 });
 
 // With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.

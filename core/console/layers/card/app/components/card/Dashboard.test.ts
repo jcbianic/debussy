@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { ADVICE, CAPTURES, CHANGES, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, CAPTURES, CHANGES, DEMO, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import Dashboard from "./Dashboard.vue";
 
@@ -144,4 +144,14 @@ test("with no tree read yet, the tree view says so; another tab keeps its column
   assert.match(find("[data-test=card-panel]")!.textContent!, /L'arbre se lit/);
   const other = await mount(Dashboard, props({ tab: "journal" }));
   assert.equal(other.find(".card-split")!.getAttribute("data-wide"), null);
+});
+
+test("a prototype's tab draws its frame and says why the core refused what it answered", async () => {
+  const page = { ...DEMO.versions[0]!.deposits[0]!, name: "variantes.html" };
+  const proto: typeof DEMO = { ...DEMO, form: "prototype", count: 1, versions: [{ ...DEMO.versions[0]!, deposits: [page] }] };
+  const d = detail();
+  const { find } = await mount(Dashboard, props({ detail: { ...d, groups: [{ label: "Revue", types: [proto] }] }, answerFailure: "Réponse refusée : pas de question « tri »" }));
+  assert.ok(find("[data-test=card-prototype]"));
+  assert.match(find("[data-test=card-prototype-failure]")!.textContent!, /pas de question « tri »/);
+  assert.equal((await mount(Dashboard, props())).find("[data-test=card-prototype-failure]"), null);
 });

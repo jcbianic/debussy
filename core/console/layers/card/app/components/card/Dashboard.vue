@@ -17,7 +17,7 @@ const props = defineProps<{
 const who = defineModel<CardJournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: [] }>();
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean] }>();
 const talkView = ref<"chat" | "tree">("chat");
 const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
@@ -49,7 +49,10 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </header>
           <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
           <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(c) => emit('comment', c)" />
-          <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" />
+          <template v-else>
+            <BaseNotice v-if="shelf.form === 'prototype' && answerFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-prototype-failure">{{ answerFailure }}</BaseNotice>
+            <CardVersions :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" @frame="(el, mounted) => emit('frame', el, mounted)" />
+          </template>
         </template>
         <template v-else-if="tab === CARD_TALK_TAB">
           <header class="card-panel__head">

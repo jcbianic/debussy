@@ -1,8 +1,8 @@
 // An open card: its read (read again and again) and its acts (change its state or its type, archive it, unarchive it, decide,
 // answer a question of a questionnaire, answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
 // The detail page speaks to the gateway only through here.
-import type { CardAnswer, CardChoice, CardComment, CardReply } from "../utils/cards";
-import { emptyCardWrite } from "../utils/cards";
+import type { CardAnswer, CardChoice, CardComment, CardPrototypeMessage, CardReply } from "../utils/cards";
+import { CARD_PROTOTYPE_NOTE, emptyCardWrite } from "../utils/cards";
 
 export function useCard(id: Ref<string>) {
   const api = useCardsApi();
@@ -22,6 +22,13 @@ export function useCard(id: Ref<string>) {
   const decide = (choice: CardChoice) => deciding.run(async () => { await api.decide(id.value, choice); await refresh(); });
   const answering = useAct();
   const answer = (a: CardAnswer) => answering.run(async () => { await api.answer(id.value, a); await refresh(); });
+  /** What a prototype said: a choice is an answer to the questionnaire it names, a note a line of the journal; the core refuses what the
+   *  card's questionnaire or board does not know, and its why is in `answering.failure`, as for a question answered. */
+  const prototyped = (m: CardPrototypeMessage) => answering.run(async () => {
+    if (m.type === "choice") await api.answer(id.value, { artifact: m.artifact, question: m.question, option: m.option, note: m.note ?? "" });
+    else await api.write(id.value, { kind: CARD_PROTOTYPE_NOTE, text: m.text });
+    await refresh();
+  });
   const commenting = useAct();
   const comment = (c: CardComment) => commenting.run(async () => { await api.comment(id.value, c); await refresh(); });
   const replying = useAct();
@@ -45,5 +52,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
+  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
 }

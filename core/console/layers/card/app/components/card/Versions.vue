@@ -6,6 +6,7 @@
 import type { CardArtifact, CardLinkState, CardShelf } from "../../utils/cards";
 
 defineProps<{ shelf: CardShelf; card: number; texts: Readonly<Record<number, string>>; links?: Readonly<Record<number, CardLinkState>> }>();
+const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean] }>();
 
 const VIEWS = [{ id: "formatted", label: "Formaté" }, { id: "source", label: "Source" }] as const;
 const source = ref<Record<number, boolean>>({});
@@ -49,7 +50,7 @@ function closeViewer(version: number) {
           <button v-if="cardArtifactIsImage(d)" type="button" class="card-file__open" aria-label="Agrandir l'image" data-test="card-image-open" @click="viewing = { ...viewing, [v.n]: images(v.deposits).indexOf(d) }">
             <img :src="cardArtifactUrl(card, d.id)" :alt="d.name" loading="lazy">
           </button>
-          <CardPrototype v-else-if="shelf.form === 'prototype'" :src="cardArtifactUrl(card, d.id)" :title="d.name" />
+          <CardPrototype v-else-if="shelf.form === 'prototype'" :src="cardArtifactUrl(card, d.id)" :title="d.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
           <template v-else-if="cardArtifactIsText(d)">
             <BaseSegmented v-if="cardArtifactIsMarkdown(d)" :model-value="source[d.id] ? 'source' : 'formatted'" :options="VIEWS" label="Affichage du fichier" @update:model-value="source[d.id] = $event === 'source'" />
             <BaseMarkdown v-if="cardArtifactIsMarkdown(d) && !source[d.id]" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />

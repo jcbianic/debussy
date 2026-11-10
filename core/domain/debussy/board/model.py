@@ -1544,8 +1544,13 @@ QUESTIONNAIRE = (
 
 PROTOTYPE = (
     "Un prototype se dépose comme un seul fichier `.html`, en UTF-8, de 200 Ko au plus : une page autonome (son script et son style"
-    " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans requête réseau (ni fetch, ni ressource, ni script externes), sans accès à la"
-    " console. Le Directeur la voit et l'essaie ; elle ne te renvoie rien pour l'instant."
+    " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans requête réseau (ni fetch, ni ressource, ni script"
+    ' externes), sans accès à la console. Le Directeur l\'essaie, et la page lui répond par `parent.postMessage(message, "*")` (la cible'
+    " est `*` : un cadre isolé n'a pas d'origine, et n'envoie que des données) : un choix, `{type: \"choice\", artifact: <la ligne du"
+    ' questionnaire que tu as déposé avant>, question: "<id>", option: "<id>", note: "…"}` (la note est facultative), qui répond à'
+    ' la question de ce questionnaire ; ou une note libre, `{type: "note", text: "…"}`, une ligne `prototype-answer` du journal (si'
+    " le type de ta carte la déclare). Un autre message est ignoré. Chaque retour t'est dit par un message ; le dernier compte ; il ne"
+    " déplace pas la carte."
 )
 
 CAPTURES = (
