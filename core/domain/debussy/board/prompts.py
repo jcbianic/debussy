@@ -2,11 +2,12 @@
 `unreadable` and `repair`), the author of a board (`author_prompt`) and of a card type (`type_prompt`), the orchestrator of a card
 (`orchestration`) and of a lane (`lane_orchestration`), and the stage master of a state (`stage`); each after the instructions of its role
 (`INSTRUCTIONS`, `AUTHORING`, `ORCHESTRATION`, `LANE_ORCHESTRATION`). In French, as the Director reads them. The board is described
-in a few lines from its definition (`model.Definition`); the grammar given to an author is `grammar`'s docstring."""
+in a few lines from its definition (`definition.Definition`); the grammar given to an author is `grammar`'s docstring."""
 
 from __future__ import annotations
 
 from debussy.board import grammar
+from debussy.board.definition import Cycle, Definition
 from debussy.board.grammar import starter
 from debussy.board.model import (
     COLORS,
@@ -14,8 +15,6 @@ from debussy.board.model import (
     ICONS,
     SESSION_ONLY,
     CardType,
-    Cycle,
-    Definition,
     IssueGroup,
     criteria,
 )

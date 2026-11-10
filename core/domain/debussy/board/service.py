@@ -55,7 +55,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import clones, grammar, prompts
+from debussy.board import clones, definition, grammar, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
@@ -95,12 +95,12 @@ from debussy.session import Attachment, Sessions, Told
 
 
 @lru_cache(maxsize=64)
-def _parsed(text: str) -> d.Definition:
+def _parsed(text: str) -> definition.Definition:
     """A definition, read once: an active one was checked when it was adopted, though a grammar changed since may refuse it."""
     return agents_read(grammar.parse(text))
 
 
-def _checked(text: str, agents: Sequence[str]) -> d.Definition:
+def _checked(text: str, agents: Sequence[str]) -> definition.Definition:
     """A definition checked whole, the agents it names declared by it, the instance (`agents`) or the core: before it is adopted."""
     return agents_read(grammar.parse(text, agents))
 
@@ -114,7 +114,7 @@ def _problem(text: str) -> str:
     return ""
 
 
-def _read(b: BoardEntry) -> d.Definition:
+def _read(b: BoardEntry) -> definition.Definition:
     """The board's active definition, or refused when it no longer reads: what its cards ask waits for its file to be repaired."""
     try:
         return _parsed(b.definition)
@@ -587,12 +587,12 @@ class Boards:
             return BoardView.unreadable(b, problem, names, capacity, by_state, paused)
         return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused)
 
-    def _adopt(self, b: BoardEntry, x: d.Definition, text: str, caller: Caller) -> None:
+    def _adopt(self, b: BoardEntry, x: definition.Definition, text: str, caller: Caller) -> None:
         """The board's new active definition, in the caller's transaction, and its line in the journal."""
         at = self._clock()
         self._store.adopt(b.id, x.name, text, at)
         before = None if _problem(b.definition) else _parsed(b.definition)
-        self._store.write(BoardLine(b.id, at, caller, "defined", d.changed(before, x)))
+        self._store.write(BoardLine(b.id, at, caller, "defined", definition.changed(before, x)))
 
     def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> BoardLine:
         return self._store.write(BoardLine(board, self._clock(), caller, kind, text))
