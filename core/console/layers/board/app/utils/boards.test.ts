@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PlacedCard } from "../../../../app/utils/tile.ts";
 import type { BoardCards, BoardLine, BoardState, BoardView } from "./boards.ts";
-import { boardAwaiting, boardCapacityText, boardStateLineText, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
+import { boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardArmingGroup, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false });
 const BOARD: BoardView = {
@@ -179,4 +179,13 @@ test("a state's chip is the cards placed over its places and what is in line, sh
   assert.equal(boardStateChip({ capacity: 2, placed: [1], queue: [3, 4], paused: false }), "1/2 +2");
   assert.equal(boardStateChip({ capacity: 0, placed: [1, 2], queue: [], paused: true }), "2");
   assert.equal(boardStateChip(undefined), "");
+});
+
+test("a card may be put on any board whose definition reads; the button opens on the board shown, else on the first", () => {
+  const boards = [{ id: "a", problem: "" }, { id: "b", problem: "grammaire" }, { id: "c", problem: "" }];
+  assert.deepEqual(boardsOpenToCards(boards).map((b) => b.id), ["a", "c"]);
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), "c"), "c");
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), "b"), "a");   // the board shown cannot take it
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), undefined), "a");
+  assert.equal(cardFabBoard([], "a"), "");
 });

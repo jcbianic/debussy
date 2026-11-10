@@ -117,6 +117,13 @@ export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief
 /** An id is enough; its shape is a rule of the board, which the gateway judges. */
 export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
 export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
+/** The boards a card may be put on from anywhere (the floating button): those whose definition reads; the others have no state to be born in. */
+export const boardsOpenToCards = <B extends Pick<BoardView, "problem">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem);
+
+/** The board the floating button opens on: the one whose page is shown when it can take a card, else the first. Empty: none can. */
+export const cardFabBoard = (targets: readonly Pick<BoardView, "id">[], shown: string | undefined): string =>
+  targets.find((b) => b.id === shown)?.id ?? targets[0]?.id ?? "";
+
 /** A card type of the board, as a new card's form offers it. */
 export type BoardCardType = Schemas["CardTypeView"];
 

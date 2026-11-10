@@ -633,15 +633,21 @@ class Cards:
         return Released(started=started)
 
     def awaiting(self) -> AwaitingCards:
-        """The cards not archived that await the Director, on every board, the longest wait first: each board's own reading of its
-        cards (`on_board`), so what is listed is what the boards show as `awaits`. Cheap, from the ledger alone: the console polls it."""
-        waits = [
-            AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late)
-            for b in self._boards.list().boards
-            for on in [self.on_board(b.id)]
-            for p in [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
-            if p.activity.word == "awaits"
-        ]
+        """The cards not archived that await the Director, on every board that has some, the longest wait first: each board's own
+        reading of its cards (`on_board`), so what is listed is what the boards show as `awaits`. Cheap, from the ledger alone: the
+        console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
+        with self._lock:
+            boards = self._store.boards()
+        waits: builtins.list[AwaitingCard] = []
+        for board in boards:
+            try:
+                on = self.on_board(board)
+            except DomainError:
+                continue
+            placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
+            waits += [
+                AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late) for p in placed if p.activity.word == "awaits"
+            ]
         return AwaitingCards(cards=sorted(waits, key=lambda a: (a.since, a.card.id)))
 
     def journal(

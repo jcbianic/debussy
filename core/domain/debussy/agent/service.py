@@ -17,6 +17,7 @@ role, which picks its current session or starts it (two first messages at once e
 from __future__ import annotations
 
 import json
+import tomllib
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import cast
@@ -108,7 +109,7 @@ class Agents:
         above's. A role declared nowhere is a bare one: Claude Code's defaults."""
         if birth is None:
             return None
-        instance = roles.read(self._roles, birth.role) if self._roles is not None else None
+        instance = _declared_by(self._roles, birth.role) if self._roles is not None else None
         return (birth.default or Role(birth.role)).over(instance).over(birth.over)
 
     def _resolve(self, name: str, birth: Birth | None, role: Role | None, caller: Caller) -> Listed:
@@ -174,3 +175,17 @@ class Agents:
 def _own(a: Listed) -> str:
     """The owner its sessions are given: the agent itself."""
     return f"agent:{a.entry.id}"
+
+
+def _declared_by(folder: Path, id: str) -> Role | None:
+    """The role `<folder>/<id>.toml` declares (the instance's `roles/`), None when there is no such file; INVALID when it does not
+    read."""
+    d.checked_role(id)
+    path = folder / f"{id}.toml"
+    if not path.is_file():
+        return None
+    try:
+        data = tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as e:
+        raise invalid("BAD_ROLE", f"{path} : {e}") from None
+    return roles.parse(id, data, str(path))

@@ -36,6 +36,7 @@ export const goCommand = (d: Destination, go: (to: string) => void): Command =>
 export const CONSOLE_COMMANDS = {
   palette: { label: "Palette des commandes et des raccourcis", icon: "i-lucide-command", keys: ["meta+k", "?"] },
   search: { label: "Chercher dans la page", icon: "i-lucide-search", keys: ["/"] },
+  newCard: { label: "Nouvelle carte, sur n'importe quel board", icon: "i-lucide-plus", keys: ["c"] },
   up: { label: "Remonter d'un niveau", icon: "i-lucide-corner-left-up", keys: ["u"] },
   sidebar: { label: "Barre latérale : replier, déplier", icon: "i-lucide-panel-left", keys: ["meta+b"] },
   rail: { label: "Panneau de la page : replier, déplier", icon: "i-lucide-panel-right", keys: ["meta+shift+b"] },

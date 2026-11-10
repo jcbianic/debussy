@@ -49,38 +49,27 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
-from debussy.session.model import Effort, SessionStatus
+from debussy.session.model import Effort
 from debussy.session.runner import ClaudeLocal
 from debussy.session.service import Sessions
 from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
 from debussy.session.stream import parse_stream
 from debussy.session.views import (
     Archived,
-    Capacity,
     Detail,
     Listing,
-    MessageView,
-    RateLimits,
     RateWindowView,
-    RunView,
     SessionLimits,
     SessionView,
     Start,
-    StepView,
     Stopped,
-    Summary,
     Swept,
     Tell,
     Told,
     Trace,
-    TracedRun,
     TrailLine,
     Tree,
-    TreeLink,
-    TreeLinkStep,
-    TreeMessage,
     TreeNode,
-    TreeRun,
 )
 
 
@@ -110,35 +99,23 @@ __all__ = [
     "SCHEMA_V5",
     "STATUSES",
     "Archived",
-    "Capacity",
     "Detail",
     "Effort",
     "FakeAgent",
     "Listing",
-    "MessageView",
-    "RateLimits",
     "RateWindowView",
-    "RunView",
     "SessionLimits",
-    "SessionStatus",
     "SessionView",
     "Sessions",
     "Start",
-    "StepView",
     "Stopped",
-    "Summary",
     "Swept",
     "Tell",
     "Told",
     "Trace",
-    "TracedRun",
     "TrailLine",
     "Tree",
-    "TreeLink",
-    "TreeLinkStep",
-    "TreeMessage",
     "TreeNode",
-    "TreeRun",
     "rate_windows_of",
     "wire",
 ]
