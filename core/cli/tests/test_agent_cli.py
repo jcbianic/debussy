@@ -140,3 +140,20 @@ def test_agent_show_prints_its_department_and_its_line_and_list_its_department(w
     assert '  ! reports_to = "poulenc" : aucun agent de ce nom ; il est lu en tête de sa ligne' in faure
     listed = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
     assert listed[0].startswith("faure") and listed[1].startswith("  ! reports_to") and listed[2].split()[-2:] == ["in", "Tech"]
+
+
+def test_agent_delegate_asks_an_agent_below_the_callers_own_in_the_line_and_out_of_it_is_refused(world, cli):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "ravel.toml").write_text("")
+    (folder / "satie.toml").write_text('reports_to = "ravel"\n')
+    told = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
+    inside = {"DEBUSSY_SESSION_ID": told.session}
+    r = cli("agent", "delegate", "--to", "satie", "--name", "relecture", "--brief", "Relis la PR 12.", "Dis-moi", "tout.", env=inside)
+    assert (r.exit_code, r.output) == (0, "started relecture run 1\n")
+    d = world.assignments.get("relecture").assignment
+    assert (d.role, d.owner_name, d.requester) == ("satie", "ravel-7", told.session)
+    assert world.sessions.get("relecture").messages[0].body == "Relis la PR 12.\n\n---\n\nDis-moi tout."
+    refused = cli("agent", "delegate", "--to", "ravel", "x", env={"DEBUSSY_SESSION_ID": world.sessions.get("relecture").session.id})
+    assert refused.exit_code == 3 and "satie n'a personne sous lui" in refused.output
+    assert cli("agent", "delegate", "--to", "satie", "x").exit_code == 3  # outside any session: the Director delegates to nobody

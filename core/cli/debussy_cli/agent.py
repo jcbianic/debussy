@@ -8,6 +8,9 @@
         every agent declared, by the core and by the instance's `agents/`, or played: who declares it, its assignments and their cost
     debussy agent show --name ID [--json]
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions
+    debussy agent delegate --to ID [--brief B] [--name N] [--title T] [--json] TEXT…
+        from a session of an assignment: ask an agent below its own in the line (reports_to) for a piece of work, a delegation its
+        assignment owns; refused (3) out of the line. Prints `<outcome> <name> run <n>`
 
 An assignment is its name or its key (`--name assignment:3`). It is spoken to through the brick of its owner, which makes it born when it has
 to."""
@@ -18,10 +21,10 @@ from typing import Annotated
 
 import typer
 
-from debussy.agent import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, AssignmentView
+from debussy.agent import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, AssignmentView, Delegation
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, guarded, output
+from debussy_cli.common import Json, caller_of, guarded, output
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 app = typer.Typer(help="Assignments: a role held for an owner, played by sessions. List them, read one.", no_args_is_help=True)
@@ -154,3 +157,23 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().assignments.agent(name.strip()), as_json, text)
+
+
+@agents.command()
+@guarded
+def delegate(
+    text: Annotated[list[str] | None, typer.Argument(help="What to ask (words joined), told after the brief.")] = None,
+    to: Annotated[str, typer.Option("--to", help="The agent asked: its id, below yours in the line (reports_to).")] = "",
+    brief: Annotated[str, typer.Option(help="What the delegation works on, told first to its first session.")] = "",
+    name: Annotated[str, typer.Option(help="The delegation's name, to speak to it again (default: one is given).")] = "",
+    title: Annotated[str, typer.Option(help="What its sessions are for, in a few words.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Delegate a piece of work, from the session of an assignment (DEBUSSY_SESSION_ID): an agent below yours in the line of the agents
+    (reports_to in its file, directly or further down) is given it, as an assignment your own owns; its first session is told the
+    brief, then the text, and works in your folder. Again with the same --name, the same delegation is told. Refused (3) to an agent
+    out of your line, to an agent with nobody under it, and outside the session of an assignment."""
+    debussy = wiring.debussy()
+    req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title)
+    told = debussy.assignments.delegate(req, caller_of(debussy))
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))

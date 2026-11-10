@@ -4,6 +4,10 @@
   tell(req, caller)          a message to an agent, by its name; with a birth, the agent of that name, role and owner, born first if
                              there is none (then its first session started with its brief and the message); told through its current
                              session, which `Sessions.tell` starts, resumes, queues or holds
+  delegate(req, caller)      a delegation (ADR 0042, D2, D7): the caller, a session of an assignment, asks an agent below its own in
+                             the line (`model.under`) for a piece of work: an assignment of that agent born, owned by the caller's,
+                             working where it works, told the brief then the text; refused out of the line, and to whoever is not
+                             the session of an assignment
   birth(name, birth, caller) the agent of that name, role and owner, or one born: an agent that owns before it speaks, with no session
   get(key)                   an agent, archived or not, with its current session (`Sessions.held`), and all its sessions
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
@@ -53,6 +57,7 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    Delegation,
     DepartmentView,
     Owned,
     Placed,
@@ -110,6 +115,42 @@ class Assignments:
         current = self._sessions.held(_own(old), old.entry.role)
         tell = self._address(new, req.text.strip(), req.files)
         return self._sessions.hand_over(current.id, tell, why, caller) if current else self._sessions.tell(tell, caller)
+
+    def delegate(self, req: Delegation, caller: Caller) -> Told:
+        """A delegation: an assignment of `req.to` owned by the caller's, born if none of `req.name` is (then told its brief, then
+        the text), working in the folder the caller's works in. The line bounds it (ADR 0042, D7): only an agent below the caller's,
+        directly or further down, as the agents' files say it now; a declared right, never a security boundary (ADR 0018). What
+        a brick above gives an assignment (the Instance Master's subjects) is no delegation through the line and goes through `tell`."""
+        if caller.kind != "session":
+            raise refused("NOT_A_SESSION", "seule la session d'une affectation délègue (DEBUSSY_SESSION_ID), à un agent sous le sien")
+        session = self._sessions.get(caller.ref).session
+        kind, _, ref = session.owner.partition(":")
+        with self._lock:
+            mine = self._store.listed(id=int(ref)) if kind == "assignment" and ref.isdigit() else []
+        if not mine:
+            raise refused(
+                "NO_ASSIGNMENT", f"la session {session.name} n'est celle d'aucune affectation : elle n'a pas de ligne d'où déléguer"
+            )
+        chief = mine[0].entry.role
+        below = d.under(self._organisation({chief}).places, chief)
+        if not below:
+            raise refused(
+                "NO_LINE", f"l'agent {chief} n'a personne sous lui dans la ligne des agents (reports_to) : il ne délègue à personne"
+            )
+        if req.to not in below:
+            raise refused(
+                "OUT_OF_LINE",
+                f"{req.to} n'est pas sous {chief} dans la ligne des agents (reports_to) : {chief} délègue à {', '.join(below)}",
+            )
+        birth = Birth(
+            role=req.to,
+            owner=_own(mine[0]),
+            title=req.title,
+            cwd=mine[0].entry.cwd,
+            brief=req.brief,
+            default=self._core.get(req.to),
+        )
+        return self.tell(AssignmentTell(name=req.name, text=req.text, birth=birth), caller)
 
     def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AssignmentView:
         role = self._declared(birth)

@@ -59,6 +59,30 @@ class AssignmentTell(BaseModel):
     files: list[Attachment] = []  # attached to the message, as `Tell.files`
 
 
+class Delegation(BaseModel):
+    """What a session of an assignment asks an agent below its own in the line (ADR 0042, D7): `to`, that agent's id; `brief`, what the
+    delegation's first session is told before the text (what it works on); `name`, the delegation's, to speak to it again (none: the
+    brick names it); `title`, what its sessions are for."""
+
+    to: str
+    text: str = ""
+    brief: str = ""
+    name: str = ""
+    title: str = ""
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("to")
+    @classmethod
+    def _to(cls, v: str) -> str:
+        return d.checked_agent(v.strip())
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        return checked_title(v)
+
+
 class AssignmentView(View):
     id: int
     key: str  # `assignment:<id>`: what a link follows and an owner names
