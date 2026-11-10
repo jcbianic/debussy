@@ -14,7 +14,7 @@ const detail = (lane: Partial<LaneDetail["lane"]> = {}, label: string | null = "
 test("a lane's facts: its type as its board names it, its state, the trunk it lands in, its branch", async () => {
   const { find } = await mount(Meta, { detail: detail() });
   assert.equal(find("[data-test=lane-type]")!.textContent, "Release");
-  assert.equal(find("[data-test=lane-state]")!.textContent, "scope");
+  assert.equal(find("[data-test=lane-state]")!.textContent, "Scope");   // as its board calls it
   assert.match(find("[data-test=lane-lands]")!.textContent!, /atterrit dans\s*le tronc/);
   assert.equal(find("[data-test=lane-lands] a"), null);
   assert.equal(find("[data-test=lane-branch] code")!.textContent, "release/1.8.0");
@@ -30,4 +30,18 @@ test("a lane that lands in another leads to it", async () => {
 test("a lane whose board no longer reads is shown by the id of its type", async () => {
   const { find } = await mount(Meta, { detail: detail({}, null) });
   assert.equal(find("[data-test=lane-type]")!.textContent, "release");
+});
+
+test("the state is the label its board gives it, or its id as the brick gave it while the board no longer reads", async () => {
+  const { find, set } = await mount(Meta, { detail: detail({ state: "building", state_label: "En construction" }) });
+  assert.equal(find("[data-test=lane-state]")!.textContent, "En construction");
+  await set({ detail: detail({ state: "building", state_label: "building" }, null) });
+  assert.equal(find("[data-test=lane-state]")!.textContent, "building");
+});
+
+test("an archived lane says when it was archived; a lane that is not says nothing", async () => {
+  const { find, set } = await mount(Meta, { detail: detail() });
+  assert.equal(find("[data-test=lane-archived]"), null);
+  await set({ detail: detail({ archived_at: "2026-11-10T10:00:00Z" }) });
+  assert.equal(find("[data-test=lane-archived]")!.textContent, "archivée 10/11 10:00");
 });
