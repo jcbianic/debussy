@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // PROTOTYPE, throwaway: an agent's page. Who it is (its persona, its instructions, its permissions), what it did (its assignments), and in
-// the rail its figures, its place in the organisation, its versions, its alternatives, its file. « Apprendre de ses affectations » opens
+// the rail its figures, its place in the organisation, its versions, its posts and who shares them, its file. « Apprendre de ses affectations » opens
 // the ask (a stub). Made-up data (utils/prototypeOrg.ts).
 definePageMeta({ crumbs: [{ label: "Organisation", to: "/prototype/organisation" }, { param: "id" }] });
 const route = useRoute();
@@ -9,7 +9,6 @@ const agent = computed(() => agentProto(id.value));
 const assignments = computed(() => agentProtoAssignments(id.value));
 const boss = computed(() => (agent.value?.reportsTo ? agentProto(agent.value.reportsTo) ?? null : null));
 const team = computed(() => agentProtoReports(id.value));
-const alternatives = computed(() => (agent.value?.alternatives ?? []).map((x) => agentProto(x)!).filter(Boolean));
 const learning = ref(false);
 watch(id, () => (learning.value = false));
 useCrumbName(id, computed(() => agent.value?.name));
@@ -36,7 +35,7 @@ useHead({ title: computed(() => `${agent.value?.name ?? id.value} · Organisatio
     <AgentProtoProfile :agent="agent" />
     <AgentProtoAssignments :assignments="assignments" :current="agent.version" />
     <template #rail>
-      <AgentProtoRail :agent="agent" :boss="boss" :team="team" :alternatives="alternatives" />
+      <AgentProtoRail :agent="agent" :boss="boss" :team="team" :agents="PROTO_AGENTS" />
     </template>
   </AppPage>
   <AppPage v-else>

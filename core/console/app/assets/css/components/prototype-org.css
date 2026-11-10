@@ -135,3 +135,29 @@ a.proto-person:hover { background: var(--sk-sunk); }
 .proto-hint--after { margin: 10px 0 0; }
 .proto-section .table td { white-space: nowrap; }
 .proto-section .table td:first-child { min-width: 240px; white-space: normal; }
+
+/* The view « Postes »: a post is a box, its agents the faces in it, with their share. */
+.org-p .org-a__row { --sk-proto-col: 290px; }
+.org-p__top { width: 290px; }
+.org-p__board { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ink2); }
+.proto-post { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: var(--sk-stroke) solid var(--sk-line); border-top: 3px solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); text-align: left; }
+.proto-post[data-shared] { border-top-color: var(--sk-accent); }
+.proto-post__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.proto-post__label { font: 700 11px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
+.proto-post__scope { color: var(--sk-ink3); font-size: 12px; }
+.proto-post__holders { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.proto-post__holder { display: flex; align-items: center; gap: 10px; padding: 4px; border-radius: var(--sk-radius); color: var(--sk-ink); text-decoration: none; }
+.proto-post__holder:hover { background: var(--sk-sunk); }
+.proto-post__who { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.proto-post__name { font-weight: 650; font-size: 13.5px; }
+.proto-post__share { color: var(--sk-ink2); font-size: 11.5px; }
+.proto-post__bar { display: block; height: 3px; margin: 2px 4px 0; border-radius: 2px; background: var(--sk-sunk); }
+.proto-post__bar::before { content: ""; display: block; width: var(--sk-proto-share); height: 100%; border-radius: 2px; background: var(--sk-accent); }
+.proto-post__rule { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--sk-line); color: var(--sk-ink2); font-size: 11.5px; }
+.proto-post__rule > span { display: inline-flex; align-items: center; gap: 5px; }
+.proto-post__delegation { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink3); font-size: 11.5px; }
+.proto-post__delegation .proto-person { padding: 2px 4px; font-size: 12px; }
+.proto-held { padding: 6px 0 10px; border-top: 1px solid var(--sk-line); }
+.proto-held:first-child { border-top: 0; }
+.proto-held__head { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; font-size: 13px; }
+.proto-held__head .num { margin-left: auto; color: var(--sk-ink2); font-size: 12px; }

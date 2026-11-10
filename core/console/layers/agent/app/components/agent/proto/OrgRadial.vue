@@ -35,6 +35,14 @@ const layout = computed(() => {
   const pairs = nodes.flatMap((n) => n.a.alternatives.filter((o) => o > n.a.id).map((o) => [n, nodes.find((m) => m.a.id === o)!] as const)).filter(([, m]) => m);
   return { nodes, sectors, pairs };
 });
+// A dashed arc between two agents of a shared post: along their ring when they share one, else a curve through the space between.
+const alt = (p: { x: number; y: number }, q: { x: number; y: number }) => {
+  const rp = Math.hypot(p.x - C, p.y - C), rq = Math.hypot(q.x - C, q.y - C);
+  const ap = Math.atan2(p.y - C, p.x - C), aq = Math.atan2(q.y - C, q.x - C);
+  const sweep = ((aq - ap + 2 * Math.PI) % (2 * Math.PI)) < Math.PI ? 1 : 0;
+  if (Math.abs(rp - rq) < 1) return `M${p.x} ${p.y} A${rp} ${rp} 0 0 ${sweep} ${q.x} ${q.y}`;
+  return `M${p.x} ${p.y} Q${C + (p.x + q.x - 2 * C) * 0.9} ${C + (p.y + q.y - 2 * C) * 0.9} ${q.x} ${q.y}`;
+};
 const arc = (n: { a: ProtoAgent; r: number }) => {
   const share = Math.min(1, n.a.stats.active / 3), len = 2 * Math.PI * (n.r + 5);
   return { dash: `${share * len} ${len}`, len };
@@ -54,7 +62,7 @@ const arc = (n: { a: ProtoAgent; r: number }) => {
       <circle :cx="C" :cy="C" :r="R1" class="org-c__orbit" /><circle :cx="C" :cy="C" :r="R2" class="org-c__orbit" />
       <path v-for="n in layout.nodes.slice(1)" :key="`l-${n.a.id}`" :d="`M${n.parent.x} ${n.parent.y} L${n.x} ${n.y}`" class="org-c__link" />
       <g v-for="[p, q] in layout.pairs" :key="`alt-${p.a.id}`">
-        <path :d="`M${p.x} ${p.y} A${R2} ${R2} 0 0 1 ${q.x} ${q.y}`" class="org-c__alt" />
+        <path :d="alt(p, q)" class="org-c__alt" />
       </g>
       <g v-for="n in layout.nodes" :key="n.a.id" class="org-c__node" :data-tint="agentProtoDepartment(n.a.department).tint" role="link" tabindex="0"
          @click="emit('select', n.a.id)" @keydown.enter="emit('select', n.a.id)">

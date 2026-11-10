@@ -30,7 +30,7 @@ const date = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR
     <BaseTable :rows="rows" :columns="COLUMNS" :row-key="(a) => a.id">
       <template #cell-owner="{ row }">
         <span class="proto-owner">{{ row.ownerLabel }}</span>
-        <span class="proto-owner__key">affectation:{{ row.id }} · {{ row.owner }} · {{ row.sessions }} session(s)</span>
+        <span class="proto-owner__key">affectation:{{ row.id }} · {{ row.owner }} · <template v-if="row.relief">passée à {{ row.relief }} % du contexte</template><template v-else>{{ row.sessions }} session(s)</template></span>
         <span v-if="row.lesson" class="proto-lesson"><UIcon name="i-lucide-lightbulb" class="icon-s" />{{ row.lesson }}</span>
       </template>
       <template #cell-version="{ row }"><span class="proto-version" :data-current="row.version === current || undefined">{{ row.version }}</span></template>

@@ -171,35 +171,34 @@ chaque agent) :
 
 Chacune une PR, dans l'ordre, chacune utile seule :
 
-1. **L'ADR et le glossaire** : le renommage, l'agent comme identité, l'affectation, la fonction. Après les réponses de la section 7.
+1. **L'ADR et le glossaire** : le renommage, l'agent comme identité, l'affectation, la délégation, le poste et sa relève. Après les
+   réponses de la section 9.
 2. **Le renommage dans le code**, sans changement de comportement : la table, la clé d'owner, `agents/<id>.toml`, `[agents.<id>]`, la
    CLI, la passerelle, la console.
 3. **Les agents comme lecture** : la liste des agents déclarés (core et instance) avec ce que disent leurs affectations (combien,
    actives, coût de l'arbre, la dernière) ; `debussy agent list`, `GET /agents`, la page Agents en grille de visages ; le visage servi.
 4. **La page d'un agent** : son identité résolue, ses affectations, ses versions.
 5. **L'organisation** : `department`, `reports_to`, `functions` ; l'organigramme.
-6. **Les alternatives** : un type de carte qui nomme plusieurs agents, la règle de choix ; la comparaison calculée par Card.
+6. **Le poste** : des agents et leurs poids là où un board nomme aujourd'hui un rôle, le tirage au hasard pondéré ; la comparaison des
+   agents d'un poste, calculée par Card. Puis la relève des masters, quand le remplissage du contexte se lit.
 7. **La hiérarchie qui agit** : la délégation bornée par l'organigramme (ADR 0028, « Ce qui suit », 2).
 8. **Apprendre de ses affectations** : un acte du Directeur seul, depuis la page de l'agent ; une affectation de l'agent relit celles
    qu'il choisit et propose une version de ses instructions, une décision du Directeur.
 
-## 7. Les questions à trancher
+## 7. Ce que le Directeur a tranché (2026-11-10)
 
-1. **Le renommage.** L'agent devient l'identité, l'agent d'aujourd'hui devient l'affectation ; le rôle et le persona se fondent dans
-   l'agent ; la fonction reste le mot du core pour le type d'affectation. Et le nom de l'affectation dont l'owner est une affectation
-   (délégation ? sous-affectation ?).
-2. **La mémoire.** *Réponse du Directeur (2026-11-10) : l'agent a la liste de ses affectations, et on peut lui demander d'apprendre
-   sur la base de cet historique.* Ce que le prototype en fait : « Apprendre de ses affectations », sur la page de l'agent, fait relire
-   à une affectation de cet agent celles qu'on choisit (depuis sa version, les dix dernières, toutes), et elle propose une nouvelle
-   version de ses instructions, une décision du Directeur ; l'ADR 0028 D1 tient (aucune mémoire d'une affectation à l'autre), ce qui
-   s'apprend devient une version. *Qui le déclenche (2026-11-10) : « le Directeur seul, depuis la fiche de l'agent ».* Ni l'agent
-   au-dessus, ni un rythme : l'apprentissage est un acte du Directeur, un bouton de la page de l'agent, et rien d'autre ne le lance.
-3. **La hiérarchie.** Un dessin, qui peut déléguer à qui, à qui monte une question, qui relit qui ?
-4. **Les départements.** Une étiquette, une couche de réglages partagés ?
-5. **Les alternatives.** Choisies par qui (le Directeur, l'alternance, des poids), et jugées sur quoi (issue, coût, durée,
-   interventions ; un verdict du Directeur en plus ?).
-6. **Où vit l'agent.** Dans les fichiers du dépôt de l'instance, versionnés et relus comme aujourd'hui ; la console qui l'édite écrit
-   son fichier (comme les raccourcis, ADR 0031) ? Ou dans le registre, éditable sans commit ?
+1. **Le renommage : oui.** L'agent est l'identité ; l'agent d'aujourd'hui devient l'**affectation** ; le rôle et le persona se fondent
+   dans l'agent ; une affectation dont l'owner est une affectation est une **délégation**.
+2. **La mémoire : aucune d'une affectation à l'autre (ADR 0028 D1 tient).** L'agent a la liste de ses affectations, et le Directeur
+   seul, depuis la fiche de l'agent, lui demande d'en apprendre (« le Directeur seul, depuis la fiche de l'agent ») : une affectation
+   de l'agent relit celles qu'il choisit et propose une nouvelle version de ses instructions, une décision du Directeur. Ce qui
+   s'apprend devient une version. Ni l'agent au-dessus, ni un rythme ne le lancent.
+3. **La hiérarchie : « les deux ».** Entre les postes et entre les agents (section 9, où je dis comment je le lis).
+4. **Les départements : une étiquette** sur l'agent, pour grouper la page ; une couche de réglages partagés attendra son second usage.
+5. **Les alternatives deviennent le poste** (section 9) : un poste tenu par un ou plusieurs agents, les affectations tirées entre eux
+   **au hasard pondéré** (des poids égaux par défaut : le hasard simple). Ni l'alternance, ni « le moins occupé » pour l'instant.
+6. **L'agent vit dans les fichiers de l'instance** : `agents/<id>.toml` dans son dépôt (et `[agents.<id>]` d'un board qui le complète).
+   Une nouvelle version, apprise ou écrite, est un changement de ce fichier.
 
 ## 8. Le prototype
 
@@ -213,11 +212,74 @@ latérale). Des données fictives, rien n'est lu de la passerelle. `pnpm dev` da
   - **Organigramme** (`o`) : de haut en bas, une colonne par département, les agents en alternance encadrés ensemble ;
   - **Arbre** (`a`) : la hiérarchie avec les chiffres de chacun sur sa ligne, et l'aperçu de l'agent choisi ;
   - **Constellation** (`c`) : les anneaux, un secteur par département ;
+- la vue **Postes** (`p`), ajoutée avec le poste (section 9) et désormais la première : les boîtes sont les postes, les visages leurs
+  agents avec leurs poids, celui de garde pour un poste de master, et les délégations sous le poste dont les agents délèguent ; la vue
+  Organigramme s'appelle désormais **Départements** (`d`), la ligne des agents ;
 - `/prototype/organisation/<id>` (`satie`, `ravel`…) : la page d'un agent, son persona, ses instructions, ses permissions, ses
-  affectations, et dans le rail son bilan, sa hiérarchie, ses versions, ses alternatives, son fichier ; « Apprendre de ses
+  affectations (les relèves d'un master), et dans le rail son bilan, sa hiérarchie, ses versions, ses postes et ceux qui les partagent
+  avec lui, comparés, son fichier ; « Apprendre de ses
   affectations ».
 
-Ce que le prototype a appris en chemin : **un master ne tient qu'une affectation**, longue (son board, l'instance), que jouent ses
-sessions l'une après l'autre ; un orchestrateur en tient une par carte. Les chiffres ne se lisent donc pas pareil : le taux de réussite
-et le coût par affectation valent pour les orchestrateurs (de carte, de lane) et les délégations ; un master se juge au flux de son
-board, et ses versions se comptent en sessions.
+Ce que le prototype avait cru apprendre : **un master ne tient qu'une affectation**, longue, que jouent ses sessions l'une après
+l'autre. Le poste et sa rotation (section 9) le corrigent : un master tient des **relèves**, qui se comparent comme les cartes d'un
+orchestrateur.
+
+## 9. Le poste
+
+La notion manquante, apportée par le Directeur : « le poste de Board Master du board X. Si un agent est sur un poste seul, il prend
+toutes ses affectations. S'il partage le poste, les affectations tournent. Par exemple le poste orchestrateur de carte du board Y, on
+peut mettre les agents A, B et C, les affectations (les cartes) iront piocher un des trois agents, au hasard, ou selon une logique. »
+
+**Un poste** est une fonction tenue pour un périmètre (l'instance, un board) par un ou plusieurs agents, avec leurs poids. Chaque
+affectation qu'il donne tire son agent parmi eux, au hasard pondéré. C'est lui qui remplace « le rôle nommé » par un board ou un type
+de carte (ADR 0032 D4) : on n'y nomme plus un rôle, on y met des agents.
+
+Les postes d'aujourd'hui, dans les mots du Directeur :
+
+| Poste | Périmètre | Ce qu'une affectation y est |
+|---|---|---|
+| Instance Master | l'instance | une **relève** : l'agent tient le poste jusqu'à ce que son contexte se remplisse |
+| Board Master | un board | une relève |
+| Lane Master (plus tard) | un board, pour ses lanes | à trancher : une lane entière, ou des relèves |
+| Task Master (plus tard) | quelques cartes | à définir (le moteur précédent en avait un : « un taskmaster veille sur quelques cartes ») |
+| Orchestrateur | un board | une carte, de sa naissance à son état de fin |
+
+**La rotation des masters.** « L'idée serait qu'on ait une rotation : Board Master du board X est un poste, un ou plusieurs agents
+peuvent être à ce poste, et ils vont faire des rotations pour éviter d'avoir un contexte trop rempli. » Une affectation de master
+n'est donc plus une seule affectation longue (ce que la section 8 avait cru voir) : c'est une **relève**. Quand le contexte de sa
+session se remplit (la lecture que l'ADR 0028, « Ce qui suit », 4, prévoit à la fin de chaque run), le poste passe la main : la relève
+se termine, une autre naît, son agent tiré parmi ceux du poste (le même, s'il est seul). La mémoire qui passe d'une relève à l'autre est
+le **journal du board** (ADR 0028 D1 : la mémoire partagée d'un board vit dans son journal) ; la relève qui part y écrit sa
+**passation** avant de finir. Un master se compare alors comme un orchestrateur : par relève, ce qu'elle a coûté, combien de temps elle
+a tenu, ce qui s'est passé sur le board pendant ce temps.
+
+**La hiérarchie, « les deux ».** Comme je la lis : une organisation en matrice.
+- **Celle des postes** est la structure du travail, et se déduit presque entière d'où les postes sont déclarés : l'Instance Master en
+  haut, le Board Master de chaque board sous lui, les autres postes d'un board (Lane Master, Orchestrateur) sous son Board Master. Elle
+  dit qui veille sur qui, et à qui une chose remonte.
+- **Celle des agents** est la ligne des départements : Satie rend compte à Ravel, head de Tech, quels que soient les postes qu'ils
+  tiennent. Elle dit à qui un agent peut **déléguer** (l'option (b) de la section 3, que le Directeur a retenue).
+
+Un agent peut tenir des postes sur plusieurs boards (Messiaen, Board Master du board qualité, relaie Ravel sur le board dev) : la
+hiérarchie des postes lui donne un chef par poste, celle des agents un seul.
+
+**Où il se déclare.** Dans le fichier du board pour ses postes, dans celui de l'instance pour le sien, par les agents et leurs poids :
+
+    [board]
+    master = { ravel = 2, messiaen = 1 }      # le poste Board Master : deux agents, Ravel deux relèves sur trois
+    orchestrator = ["satie", "poulenc"]       # le poste Orchestrateur : des poids égaux
+
+### Ce qui reste à trancher sur le poste
+
+1. **Le type de carte.** Aujourd'hui, c'est le type qui nomme l'orchestrateur de ses cartes (`orchestrator = "<rôle>"`), et un type
+   sans orchestrateur donne des cartes à la main. Si le poste est celui du board, le type ne dirait plus que si ses cartes en ont un
+   (`orchestrated = true`) ; s'il en faut d'autres pour un type (le cadrage, pas le code), un poste par type viendrait à son second
+   usage.
+2. **Lane Master.** Le glossaire et l'ADR 0024 appellent l'agent d'une lane son **orchestrateur**, et évitent « lane master » (le mot
+   du moteur précédent). Le Directeur dit Lane Master : renommer, puisque l'agent d'une lane veille sur un ensemble qui dure, comme un
+   master, et se relaierait comme lui ?
+3. **Une relève d'orchestrateur ?** Une carte dont l'orchestrateur remplit son contexte : le même agent continue dans une nouvelle
+   session de la même affectation (la carte reste celle d'un agent, ce qui garde la comparaison nette), ou le poste la passe à un
+   autre agent comme pour un master ?
+4. **Le seuil de la relève** : un réglage du core, ou du poste ?
+5. **Ce qu'on fait de la hiérarchie des agents** au-delà de la délégation : rien pour l'instant, à mon avis ; la page la montre.
