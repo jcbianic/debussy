@@ -1,6 +1,6 @@
 // The board's master as its panel draws it: its conversations (each an assignment: the one shown, a new one begun, the archived ones when
 // asked), whether the panel is open, the read and the trace of the one shown, through the Session brick's routes, and the chat built from
-// both by the Session layer's own rule (`buildChat`). Read while the panel is open only: its read again and again, its trace while a run
+// both by the Session layer's own rule (`buildChat`). Read while the panel is open only (but the default master's persona, read once): its read again and again, its trace while a run
 // goes and when a run starts or ends. Which conversation a message reaches by default is the gateway's rule: nothing is picked until the
 // Director picks one.
 /** `detail`: the board as read; `reload`: reads it again (after an archiving). */
@@ -36,6 +36,8 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
   watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
 
   const { persona } = usePersona(() => read.data.value?.session.owner ?? "");
+  // The default master's, for the pill and the rail: read once, whether the panel is open or not.
+  const { persona: masterPersona } = usePersona(() => detail.value?.master?.owner ?? "");
   const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, persona.value) : null));
   /** Show a conversation of the board's. */
   const pick = (name: string) => { picked.value = name; fresh.value = false; };
@@ -63,5 +65,5 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
     if (picked.value === name) picked.value = "";
     await reload();
   });
-  return { open, fresh, conversations, walkable, waiting, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
+  return { open, fresh, masterPersona, conversations, walkable, waiting, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
 }

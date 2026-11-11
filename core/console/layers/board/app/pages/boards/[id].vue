@@ -52,7 +52,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BoardCapacity v-if="!data.board.problem" :turns="turns" :awaiting="awaiting" :busy="capacitating.busy.value" @set="setCapacity" @pause="setBoardPause" />
     </template>
     <template #actions>
-      <BoardMasterPill :board="data.board" :master="data.master ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
+      <BoardMasterPill :board="data.board" :master="data.master ?? null" :persona="talk.masterPersona.value" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <BaseSearch v-if="!data.board.problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
       <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
       <UButton v-if="!data.board.problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
@@ -89,7 +89,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseFold v-if="!data.board.problem && routines.length" title="Routines" icon="i-lucide-repeat" :count="routines.length">
         <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
       </BaseFold>
-      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tellRail" />
+      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" :persona="talk.masterPersona.value" @tell="tellRail" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />
         <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide

@@ -142,3 +142,20 @@ test("it counts the conversations that wait: messages told to a live one, or a s
   assert.equal(result.waiting.value, 2);
   await unmount();
 });
+
+test("the default master's persona is read without opening the panel, and is null with no master or when the read fails", async () => {
+  const owned = ref({ board: { id: "flux" }, master: { id: "s1", name: "master-flux", status: "done", owner: "assignment:7" }, conversations: [] } as never) as Detail;
+  gateway.on("GET /api/assignments/assignment%3A7/persona", { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" });
+  const one = await mountComposable(() => useBoardMaster(owned, noop));
+  await tick(0);
+  assert.equal(one.result.open.value, false);
+  assert.equal(one.result.masterPersona.value?.name, "Ravel");
+  await one.unmount();
+
+  gateway.calls.length = 0;
+  const none = await mountComposable(() => useBoardMaster(board([]), noop));
+  await tick(0);
+  assert.equal(none.result.masterPersona.value, null);
+  assert.equal(gateway.calls.length, 0);
+  await none.unmount();
+});

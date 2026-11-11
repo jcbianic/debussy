@@ -35,3 +35,24 @@ test("the pill says how many conversations wait for the master, and nothing when
   const two = await mount(MasterPill, { board, master, waiting: 2 });
   assert.equal(two.find("[data-test=board-master-waiting]")!.textContent, "2 attendent");
 });
+
+const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+
+test("a persona's face and name replace the word « Master »; the crown, the status and the click stay; its function is not shown", async () => {
+  const { find, emitted } = await mount(MasterPill, { board, master, persona: ravel });
+  const pill = find("[data-test=board-master-pill]") as HTMLButtonElement;
+  assert.equal(pill.querySelector("[data-test=board-master-name]")!.textContent, "Ravel");
+  assert.equal(pill.querySelector("img.persona__face--s")!.getAttribute("src"), "/api/agents/lead/face");
+  assert.doesNotMatch(pill.textContent!, /Master|orchestrator/);
+  assert.equal(pill.querySelector("[data-icon=i-lucide-crown]") !== null, true);
+  assert.equal(pill.querySelector("[data-test=status]")!.textContent, "running");
+  pill.click();
+  assert.deepEqual(emitted.open, [[]]);
+});
+
+test("a persona with no face shows its initial, and a board with no master yet still says it starts", async () => {
+  const { find } = await mount(MasterPill, { board, master: null, persona: { ...ravel, has_face: false } });
+  const pill = find("[data-test=board-master-pill]")!;
+  assert.equal(pill.querySelector(".persona__initial")!.textContent!.trim(), "R");
+  assert.match(pill.textContent!, /Ravel\s*à démarrer/);
+});
