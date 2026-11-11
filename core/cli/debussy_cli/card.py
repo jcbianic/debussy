@@ -255,13 +255,13 @@ def show(id: Id = "", as_json: Json = False) -> None:
                 answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
                 lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
-        for x in d.demands:
+        for want in d.demands:
             lines.append(
-                f"demand {x.state}: {x.type_label} {'required' if x.required else 'optional'}, {'deposited' if x.deposited else 'missing'}"
-                + ("  (the board asks it anyway)" if x.always else "")
+                f"demand {want.state}: {want.type_label} {'required' if want.required else 'optional'}, {'deposited' if want.deposited else 'missing'}"
+                + ("  (the board asks it anyway)" if want.always else "")
             )
-            if x.description:
-                lines.append(f"  {x.description}")
+            if want.description:
+                lines.append(f"  {want.description}")
         lines += [
             f"{e.at}  {e.actor_name:<20} {e.kind:<8} "
             + (f"{e.label}: " if e.label else "")
