@@ -2,14 +2,15 @@
 (ADR 0051).
 
   submit(argv, cwd, caller, timeout_s)   a job, queued (refused during the pause) and the pass at once; its view
-  get(id) / list()                       a job / every job: its state, its place in line and why it waits; ledger only, the console may poll
+  get(id) / list()                       a job / every job: its state, its place in line and why it waits. `list` reads the ledger alone (the console
+                                         polls it) and says only the capacity; `get` also reads the machine, to say that it is what holds a job
   wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
   output(id, offset)                     what the job wrote from `offset` on, read from its file (a verb of its own, not polled)
   cancel(id)                             a waiting job never starts; a running one has its process group stopped
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
                                          code's; the Director sets them, anyone reads, the next decision reads them (ADR 0051)
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
-                                         then as many starts as the cap allows
+                                         then as many starts as the cap and the machine's pressure allow (read once, with the lock released)
 
 A job is claimed (`running`, no pid) in one transaction, started with the ledger's lock released, then given its pid: two passes never
 start the same job. A claimed job whose start never ended (the sweeper died there) is lost after `START_GRACE`. A job is marked ended
@@ -43,12 +44,13 @@ class Queue:
         *,
         env: Mapping[str, str] | None = None,
         paused: Callable[[], bool] = lambda: False,
+        pressure: Callable[[], d.Pressure] = d.Pressure,
         clock: Callable[[], str] = now,
         sleep: Callable[[float], None] = time.sleep,
         poll: float = 0.5,
     ):
         self._store, self._lock, self._executor, self._base = QueueStore(ledger), ledger.lock, executor, d.baseline(env or {})
-        self._paused, self._clock, self._sleep, self._poll = paused, clock, sleep, poll
+        self._paused, self._pressure, self._clock, self._sleep, self._poll = paused, pressure, clock, sleep, poll
 
     def submit(self, argv: Sequence[str], cwd: str, caller: Caller, timeout_s: int | None = None) -> JobView:
         if not argv or not argv[0]:
@@ -66,8 +68,9 @@ class Queue:
         return self.get(id)
 
     def get(self, id: int) -> JobView:
+        machine = self._pressure()  # the machine is read outside the ledger's lock
         with self._lock:
-            job = next((j for j in self._views() if j.id == id), None)
+            job = next((j for j in self._views(machine) if j.id == id), None)
         if job is None:
             raise not_found("JOB", f"aucun job {id}")
         return job
@@ -134,10 +137,10 @@ class Queue:
             return self._ceilings()
 
     def sweep(self) -> Swept:
-        paused = self._paused()
+        paused, machine = self._paused(), self._pressure()
         ended, lost = self._reap()
         expired = self._expire()
-        return Swept(started=self._start(paused), ended=ended, lost=lost, expired=expired)
+        return Swept(started=self._start(paused, machine), ended=ended, lost=lost, expired=expired)
 
     # --------------------------------------------------------------- internal
 
@@ -166,11 +169,12 @@ class Queue:
             }
         )  # fmt: skip
 
-    def _views(self) -> builtins.list[JobView]:
-        """Every job as its view, the lock held: a waiting job knows its place and, from the cap, why it waits."""
+    def _views(self, machine: d.Pressure | None = None) -> builtins.list[JobView]:
+        """Every job as its view, the lock held: a waiting job knows its place and, from the cap and the `machine` it is given, why it waits."""
         rows = self._store.jobs()
         running = sum(r["state"] == "running" for r in rows)
-        verdict = d.admit(d.Facts(False, running, self._now().cap))
+        now_ = self._now()
+        verdict = d.admit(d.Facts(False, running, now_.cap, machine or d.Pressure(), now_.hold_at))
         why = verdict.why if isinstance(verdict, d.Held) else "en attente de la passe du moteur"
         waiting = [r["id"] for r in rows if r["state"] == "queued"]
         return [
@@ -227,11 +231,12 @@ class Queue:
                 expired += 1
         return expired
 
-    def _start(self, paused: bool) -> int:
+    def _start(self, paused: bool, machine: d.Pressure) -> int:
         started = 0
         while True:
             with self._lock, self._store.transaction():
-                if not isinstance(d.admit(d.Facts(paused, len(self._store.running()), self._now().cap)), d.Go):
+                now_ = self._now()
+                if not isinstance(d.admit(d.Facts(paused, len(self._store.running()), now_.cap, machine, now_.hold_at, started)), d.Go):
                     return started
                 row = self._store.next_queued()
                 if row is None or not self._store.claim(row["id"], self._clock()):

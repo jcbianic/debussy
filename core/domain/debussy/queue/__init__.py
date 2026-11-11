@@ -14,7 +14,8 @@ another brick, an extension):
     queue.sweep()                                # the engine's pass: ends, lost ones, expired ones, starts (Swept)
 
     duration(text)          a duration in seconds, from `90`, `90s`, `5m`, `2h`
-    wire(ledger, settings)  the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
+    Pressure                how loaded the machine is (a level, what is loaded): the composition root reads it for the queue
+    wire(ledger, settings, pressure=)   the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
     SCHEMA_V1, SCHEMA_V2    its tables (jobs; the ceilings), entries of the one ledger's migrations (`debussy.schema`)
 
 DEBUSSY_QUEUE_CAP       the most jobs running at once (default: 1, from 1 to 8)
@@ -23,23 +24,26 @@ DEBUSSY_QUEUE_HOLD_AT   the machine's level from which the line holds, `warn` or
 
 Behind it, the brick's own files: model.py (the states, the bounds, the admission: pure), views.py (pure), store.py (its table),
 service.py (`Queue`), runner.py + _supervise.py (the real executor, a supervisor per job in its own process group), fake.py (the
-executor of tests). Refusals are `kernel.errors.DomainError`s. The gate on the machine's level and the board's share are the slices after."""
+executor of tests). Refusals are `kernel.errors.DomainError`s. The board's share is the slice after."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue.fake import FakeExecutor
-from debussy.queue.model import duration
+from debussy.queue.model import Pressure, duration
 from debussy.queue.runner import Local
 from debussy.queue.service import Queue
 from debussy.queue.store import SCHEMA_V1, SCHEMA_V2
 from debussy.queue.views import Ceilings, JobView, SetCeilings, Swept
 
 
-def wire(ledger: Ledger, settings: Settings) -> Queue:
-    """The brick on the ledger and on this machine; its variables are read from `settings.env` (refused outside their bounds)."""
-    return Queue(ledger, Local(settings.runtime / "jobs"), env=settings.env, paused=settings.paused)
+def wire(ledger: Ledger, settings: Settings, *, pressure: Callable[[], Pressure] = Pressure) -> Queue:
+    """The brick on the ledger and on this machine; its variables are read from `settings.env` (refused outside their bounds). `pressure`: how
+    loaded the machine is, which the composition root reads for it (the queue names no brick); unloaded when none is given."""
+    return Queue(ledger, Local(settings.runtime / "jobs"), env=settings.env, paused=settings.paused, pressure=pressure)
 
 
-__all__ = ["SCHEMA_V1", "SCHEMA_V2", "Ceilings", "FakeExecutor", "JobView", "Queue", "SetCeilings", "Swept", "duration", "wire"]
+__all__ = ["SCHEMA_V1", "SCHEMA_V2", "Ceilings", "FakeExecutor", "JobView", "Pressure", "Queue", "SetCeilings", "Swept", "duration", "wire"]
