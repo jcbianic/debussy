@@ -1,5 +1,5 @@
 /* What belongs to the Card brick alone (layers/card/app/components/card/). The rest of its look comes from the base components
-   (base.css). The colours come from the skin's tokens, never from a component. */
+   (base.css). The colours come from the palette's tokens, never from a component. */
 
 /* CardTable, CardRail: a link to a card or a session. */
 .card-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
@@ -111,7 +111,7 @@
 
 /* CardDecisions: the decisions a card awaits, docked at the foot of its page: at the bottom of the screen whatever the content's height
    (the page is at least a screen tall, the foot goes to its bottom), and held there while a long page scrolls. Its ground is opaque
-   (--sk-docked): a skin's glass would show what scrolls under it. */
+   (--sk-docked): a style's glass would show what scrolls under it. */
 .page:has(.card-foot) { min-height: calc(100dvh - 52px); padding-bottom: 12px; }
 .page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
 .page__main > .card-dash:has(.card-foot) { flex: 1; }

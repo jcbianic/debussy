@@ -1,5 +1,5 @@
-/* Bridge to Nuxt UI: the --ui-* read the active skin's tokens, whichever it is. */
-html[data-skin] {
+/* Bridge to Nuxt UI: the --ui-* read the active palette's and style's tokens, whichever they are. */
+html[data-palette] {
   --ui-radius: var(--sk-radius);
   --ui-bg: var(--sk-float);   /* what floats (a popover, a dialog, a menu): opaque, whatever the panels are */
   --ui-bg-muted: var(--sk-sunk);

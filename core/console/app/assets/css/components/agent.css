@@ -1,5 +1,5 @@
 /* What belongs to the Agent brick alone (layers/agent/app/components/agent/). The rest of its look comes from the base components
-   (base.css). The colours come from the skin's tokens, never from a component. */
+   (base.css). The colours come from the palette's tokens, never from a component. */
 
 /* AgentTable, AgentRoster, AgentVersions: an agent or an assignment, what it is for, a link to its page or its current session. */
 .agent-name { color: var(--sk-ink); font-weight: 600; }
