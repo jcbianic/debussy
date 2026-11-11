@@ -26,7 +26,8 @@ test("a changed file: its fields shown as they are now, those a restart would ch
 
 test("the ports are shown, and marked when the file now says others", async () => {
   const shown = await mount(DefinitionPanel, props());
-  assert.equal(shown.findAll("dd")[5]!.textContent, "gateway 3151 · console 3150");
+  const label = shown.findAll("dt").find((dt) => dt.textContent === "Ports (debussy.toml)")!;
+  assert.equal(label.nextElementSibling!.textContent, "gateway 3151 · console 3150");
   const defined = { ...running, ports: { gateway: 3251, console: 3250 } };
   const changes = [{ field: "ports", running: "gateway 3151 · console 3150", defined: "gateway 3251 · console 3250" }];
   const moved = await mount(DefinitionPanel, props({ defined, changes }));
