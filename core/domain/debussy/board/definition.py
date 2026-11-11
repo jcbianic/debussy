@@ -36,6 +36,7 @@ from debussy.board.model import (
     Waiting,
     Wanted,
     Watch,
+    brief,
     holds,
     lacking,
     may_write,
@@ -154,6 +155,17 @@ class Cycle:
             return f"les artefacts demandés : {labels}"
         return self.describe(c)
 
+    def _briefs(self, t: CardType, c: Condition, f: Facts, to: str) -> list[str]:
+        """What the artifact types a failed condition asks must hold, a line each (`brief`), for those that have a description."""
+        match c:
+            case Deposited(type=a):
+                asked = [a]
+            case Demanded():
+                asked = list(lacking(t, f, to))
+            case _:
+                asked = []
+        return [b for x in asked if (y := t.artifact(x)) is not None and (b := brief(y))]
+
     def workflow(self) -> tuple[dict[str, int], tuple[Edge, ...]]:
         """The states as a graph, for a person to read: each state's rank (its column, the longest way to it along the `from` that
         look forward in the declaration order; a state nothing leads to stands one past the one declared before it) and the edges,
@@ -187,8 +199,10 @@ class Cycle:
             raise refused("PATH", f"une {self.noun} « {t.label} » ne passe pas par {to} : son chemin est {' → '.join(t.states)}")
         if why := self._whence(t, f.state, s):
             raise refused("FROM", why)
-        if missing := [self._lack(t, c, f, to) for c in s.when if not holds(t, c, f, to)]:
-            raise refused("CONDITION", f"pour entrer dans {to}, il faut {' et '.join(missing)}")
+        if failed := [c for c in s.when if not holds(t, c, f, to)]:
+            why = f"pour entrer dans {to}, il faut {' et '.join(self._lack(t, c, f, to) for c in failed)}"
+            briefs = [b for c in failed for b in self._briefs(t, c, f, to)]
+            raise refused("CONDITION", "\n".join([why, *briefs]))
 
     def _whence(self, t: CardType, state: str, s: State) -> str:
         """Why a card of type `t` at `state` may not come to `s` by its `from` (empty: it may). A stray (at a state off its type's path,

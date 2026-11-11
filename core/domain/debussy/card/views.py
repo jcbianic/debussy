@@ -310,6 +310,7 @@ class ArtifactsOfType(View):
     type: str
     label: str
     form: str = "file"
+    description: str = ""  # what its board says it must hold
     count: int = 0
     awaited: bool = False
     open: int = 0
