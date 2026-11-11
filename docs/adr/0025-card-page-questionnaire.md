@@ -22,8 +22,19 @@ montré tel qu'il est) ou `questionnaire`. La catégorie ne veut rien dire pour 
 
 **D2. Un questionnaire est un artefact.** L'orchestrateur le dépose comme tout artefact (`debussy card artifact`) : un fichier TOML
 de `[[questions]]`, chacune avec `id`, `text`, deux `options` au moins, et au choix `context`, `recommend` (l'option qu'il conseille)
-et `why`. La carte le lit et le vérifie au dépôt (une erreur est refusée avec sa place) et garde ses questions dans la ligne du
-dépôt : la page les lit dans le registre, sans relire le fichier.
+et `why`, et `after = { question = "<id>", option = "<id>" }` (D2 bis). La carte le lit et le vérifie au dépôt (une erreur est
+refusée avec sa place) et garde ses questions dans la ligne du dépôt : la page les lit dans le registre, sans relire le fichier.
+
+**D2 bis (amendement, carte 10). Une question peut suivre une option : le graphe de niveau 1.** `after` nomme une question **d'avant**
+et une de ses options : la question n'est posée que si cette option a été choisie. Le dépôt refuse, avec sa place, une question ou une
+option qui n'existe pas, une question qui dépend d'elle-même ou d'une question qui vient après (donc aucun cycle : l'ordre du fichier
+est celui du graphe). Une question est posée si sa condition est remplie **et** que la question dont elle dépend est elle-même posée ;
+une réponse libre (sans option) ne remplit aucune condition. La vue d'une question rend `after` et `asked` (sa condition est
+remplie par les réponses d'à présent) ; une question non posée n'est pas ouverte : elle ne compte pas dans les questions ouvertes
+et ne fait pas attendre le Directeur. La console cache ou montre les questions selon le brouillon (le « n / N » compte les questions
+posées) et n'envoie que celles-là. **Le domaine refuse** (`QUESTION`, invalide) une réponse à une question non posée,
+les réponses du lot comptant avec les précédentes : c'est le plus simple, et un envoi de la console ne s'y heurte jamais. Une
+réponse donnée avant que son option parente change reste au journal, sans effet : la question cachée n'est plus ouverte.
 
 **D3. Le Directeur répond question par question, et une réponse ne déplace rien.** `debussy card answer --id N --artifact L
 --question Q [--option O] [--note …]` (`POST /cards/{id}/answers` ; la console : un bouton par option, une note) écrit une ligne
