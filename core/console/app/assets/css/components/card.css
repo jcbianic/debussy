@@ -12,7 +12,7 @@
 
 /* CardCourse: a segment per stage (a column of its board), as wide as it has states (its `flex-grow`), with a dot per state: the one the card
    is at named, those it went to green, those it never went to dimmed. */
-html:has(.card-dash) { --sk-card-stick: calc(var(--sk-bar-h) + 56px); --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scroll-padding-top: calc(var(--sk-card-stick) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h) + 8px); }
+html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scroll-padding-top: calc(var(--sk-card-stick) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h) + 8px); }
 /* Where a card's page is scrolled the header is 56 px tall, no less: the course and the tabs stick under it at a known offset. */
 .page:has(.card-dash)[data-compact] .page-head { box-sizing: border-box; min-height: 56px; }
 /* The course stays under the compact header on every tab, one line tall (`--sk-card-course-h`): the stage's name and its dots, no totals; it scrolls

@@ -2689,20 +2689,20 @@ test("on a card's page the course and the tabs stay under its compact header, in
   await page.locator(".page-head").waitFor();
   await page.click("[data-test=card-tab-demo]");
   await page.locator("[data-test=card-panel]").waitFor();
-  // A wedge in the panel makes the page tall, whatever the window.
-  await page.evaluate(() => { const wedge = document.createElement("div"); wedge.style.height = "2000px"; document.querySelector(".card-panel").append(wedge); });
+  // A wedge after the panel's content makes the page tall, whatever the window (a rule, not a node: a render of the panel would drop a node).
+  await page.addStyleTag({ content: ".card-panel::after { content: ''; display: block; height: 2000px; }" });
   for (const [width, height] of [[1280, 800], [800, 800]]) {   // the tabs in a column, then in a row
     await page.setViewportSize({ width, height });
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
+    // Scrolled again until compact: the route change of a tab may bring the page back to its top once more.
+    await page.waitForFunction(() => { scrollTo(0, document.documentElement.scrollHeight); return document.querySelector(".page").hasAttribute("data-compact"); });
     const at = await page.evaluate(() => {
       const top = (q) => document.querySelector(q).getBoundingClientRect().top;
       return { head: top(".page-head"), course: top(".card-course"), courseH: document.querySelector(".card-course").offsetHeight, tabs: top(".card-tabs") };
     });
-    assert.equal(at.head, 52, `${width}: the header is not under the bar`);
-    assert.equal(at.course, 52 + 56, `${width}: the course is at ${at.course}, not under the compact header`);
+    assert.equal(at.head, 68, `${width}: the header is not docked under the bar`);
+    assert.equal(at.course, 68 + 56, `${width}: the course is at ${at.course}, not under the compact header`);
     assert.equal(at.courseH, 40, `${width}: the course is ${at.courseH} px tall`);
-    assert.equal(at.tabs, 52 + 56 + 40, `${width}: the tabs are at ${at.tabs}, not under the course`);
+    assert.equal(at.tabs, 68 + 56 + 40, `${width}: the tabs are at ${at.tabs}, not under the course`);
   }
   await page.setViewportSize({ width: 1200, height: 800 });
 });
