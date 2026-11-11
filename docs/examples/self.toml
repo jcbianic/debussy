@@ -16,18 +16,21 @@ id = "build"
 label = "Construction"
 from = ["framing", "validation"]
 when = [{ decision = "framing" }, { demanded = true }]
+demandable = ["questions", "screens"]  # ce que le Directeur peut demander en validant le cadrage ; sans cette clé, on ne demande rien à l'état
 
 [[states]]
 id = "validation"
 label = "À valider"
 from = ["build"]
 when = [{ artifact = "demo" }, { demanded = true }]
+demandable = ["screens", "postmortem"]
 
 [[states]]
 id = "landing"
 label = "Atterrissage"
 from = ["validation"]
 when = [{ decision = "validation" }, { artifact = "pr" }, { demanded = true }]
+demandable = ["screens", "postmortem"]
 
 [[states]]
 id = "delivered"

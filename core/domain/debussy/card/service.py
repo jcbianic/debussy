@@ -693,6 +693,8 @@ class Cards:
         with self._lock:
             found = self._store.listed(board=board, query=query, ids=only, limit=0 if only is not None else 500)
             total = self._store.counted(board=board, query=query, ids=only)
+            ended = [s.id for s in rules.cards.states if rules.cards.outcome(s.id)]
+            open_cards = self._store.open_count(board, ended)
             weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
             said = self._store.progress(c.id for c in found)
             names = self._names(c.requester for c in found)
@@ -758,7 +760,7 @@ class Cards:
         in_line = {
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
-        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
+        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, open=open_cards, turns=shown, state_lines=in_line)
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], rules: Rules) -> dict[int, str]:
         """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""
@@ -826,8 +828,9 @@ class Cards:
         return CardCounts(boards=boards)
 
     def awaiting(self) -> AwaitingCards:
-        """The cards not archived that await the Director, on every board that has some, the longest wait first: each board's own
-        reading of its cards (`on_board`), so what is listed is what the boards show as `awaits`. Cheap, from the ledger alone: the
+        """The cards not archived that wait for the Director, on every board that has some: those that `asks` an answer first, then
+        those that `awaits` a verdict, the longest wait first in each. Each board's own reading of its cards (`on_board`), so what is
+        listed is what the boards show as `asks` and `awaits`. Cheap, from the ledger alone: the
         console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
         with self._lock:
             boards = self._store.boards()
@@ -839,9 +842,11 @@ class Cards:
                 continue
             placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
             waits += [
-                AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late) for p in placed if p.activity.word == "awaits"
+                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late)
+                for p in placed
+                if p.activity.word in ("asks", "awaits")
             ]
-        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.since, a.card.id)))
+        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.word != "asks", a.since, a.card.id)))
 
     def journal(
         self, *, card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100

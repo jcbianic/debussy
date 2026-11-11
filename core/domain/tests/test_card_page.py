@@ -417,11 +417,11 @@ def rest(w):
 def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_answered(auto, tmp_path):
     assert auto.cards.get("1").activity.word != "asks"
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
-    assert auto.cards.get("1").activity.word == "running"  # its orchestrator works: the answers will go to its queue
+    assert auto.cards.get("1").activity.word == "asks"  # a reply is due even while its orchestrator works
     rest(auto)
     for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):  # the card's page and its board's
         assert (read().word, read().since, read().late) == ("asks", q.at, False)
-    assert auto.cards.awaiting().cards == []  # a questionnaire is no verdict: the Director's queue is the verdicts'
+    assert [a.card.id for a in auto.cards.awaiting().cards] == [1]  # the Director owes an answer: the card is in his queue (ADR 0023, D16)
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word == "asks"  # one question is still open
@@ -431,11 +431,15 @@ def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_an
     assert auto.cards.get("1").moves == placed_card(auto).moves  # it gates no move: only its activity says it waited
 
 
-def test_open_questions_do_not_hide_a_decision_the_director_alone_takes(auto, tmp_path):
-    deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+def test_open_questions_come_before_the_verdict_and_the_verdict_is_awaited_after_the_last_answer(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     deposit(auto, "framing", tmp_path, "framing.md")
     rest(auto)
-    assert placed_card(auto).activity.word == "awaits"  # the verdict comes first, the questions wait behind it
+    assert placed_card(auto).activity.word == "asks"  # the answers come first, the verdict waits for the last
+    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
+    rest(auto)
+    assert placed_card(auto).activity.word == "awaits"
 
 
 def test_only_the_current_version_of_a_questionnaire_makes_the_card_ask(auto, tmp_path):

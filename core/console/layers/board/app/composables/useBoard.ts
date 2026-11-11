@@ -3,7 +3,7 @@
 // groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and set a card at a time,
 // and its acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail or its panel, note its
 // journal), its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
-// conversation, through useBoardMaster.
+// conversation, through useBoardMaster. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
 export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const boards = useBoardList();   // the sidebar reads the same list: a pause shows there at once
@@ -30,6 +30,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
   const count = computed(() => cards.data.value?.total ?? 0);
+  /** The cards not at an end of the board, whatever is searched: the badge by its title. */
+  const openCards = computed(() => cards.data.value?.open ?? 0);
   const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [], paused: false });
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
   const awaiting = computed(() => boardAwaiting(cards.data.value));
@@ -61,6 +63,13 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const typing = ref(false);
   const asking = useAct();
   const note = ref("");
+  const looking = ref(false);
+  const look = ref<BoardLook>({ name: "", description: "", icon: "", color: "" });
+  const describing = useAct();
+  /** The form opened on the board's words as they are now. */
+  const editLook = () => { if (data.value) { look.value = boardLookOf(data.value.board); looking.value = true; } };
+  /** The form's words written in the board's file: the dialog closes; the board and the boards' list (the sidebar's) are read again; a refusal is in `describing.failure`. */
+  const describe = () => describing.run(async () => { await api.describe(id.value, toBoardLookRequest(look.value)); looking.value = false; await Promise.all([detail.refresh(), boards.refresh()]); });
 
   /** Returns true when the card changed state; otherwise the board's refusal is in `moving.failure`. */
   const move = (card: number, to: string) => moving.run(async () => { await api.move(card, to); await refresh(); });
@@ -99,7 +108,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready, routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
-    readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, note, noting, addNote,
+    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, note, noting, addNote, looking, look, describing, editLook, describe,
   };
 }
