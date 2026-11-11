@@ -389,5 +389,5 @@ export function cardRowIcon(r: CardRow): string {
 }
 
 
-/** The icon a card's board draws (a name of Lucide's, as its page and its band get it), or none. */
+/** The icon a card's board draws, from its name (Lucide's, as the view gives it: callers draw none for an empty name). */
 export const cardBoardIcon = (icon: string) => `i-lucide-${icon}`;

@@ -2,19 +2,24 @@
 .page { padding: 24px 28px 48px; }
 
 /* The title keeps at least 240 px: where the actions would squeeze it (a phone), they go under it. */
-.page-head { position: sticky; top: 52px; z-index: 10; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin: -8px 0 20px; padding-block: 8px; background: var(--sk-docked); transition: padding .18s cubic-bezier(.2, .8, .2, 1), margin .18s cubic-bezier(.2, .8, .2, 1); }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .page-head__main { flex: 1 1 240px; min-width: 0; }
 .page-head__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; flex: none; max-width: 100%; }
 .page__sentinel { height: 1px; margin-bottom: -1px; pointer-events: none; }
 /* The header keeps under the shell's bar, on an opaque ground (`--sk-docked`: a skin of glass would let what scrolls show through). Past
-   the sentinel (AppPage: `data-compact`) it is compact: the title on one line with its lead, the meta away, the actions kept. The rail
-   sits in the next column, so it does not depend on the header's height. */
+   the sentinel (AppPage: `data-compact`) it is compact: the title on one line with its lead, the meta out of sight but still read by a
+   screen reader, the actions kept on that line. A focus or a scroll to an element clears the bar and the compact header (`scroll-padding-top`,
+   56 px being its height, about). The rail sits in the next column, so it does not depend on the header's height. */
+html { scroll-padding-top: calc(var(--sk-bar-h) + 56px + 8px); }
+.page .page-head { position: sticky; top: var(--sk-bar-h); z-index: 10; margin: -8px 0 20px; padding-block: 8px; background: var(--sk-docked); transition: padding .18s cubic-bezier(.2, .8, .2, 1), margin .18s cubic-bezier(.2, .8, .2, 1); }
 .page-head__lead { display: none; }
-.page[data-compact] .page-head { align-items: center; padding-block: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--sk-line); }
-.page[data-compact] .page-head__main > :not(.page-title) { display: none; }
+.page[data-compact] .page-head { flex-wrap: nowrap; align-items: center; padding-block: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--sk-line); }
+.page[data-compact] .page-head__main { flex-basis: 0; }
+.page[data-compact] .page-head__actions { flex-wrap: nowrap; max-width: 70%; overflow-x: auto; scrollbar-width: none; }
+.page[data-compact] .page-head__main > :not(.page-title) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page[data-compact] .page-title { overflow: hidden; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .page[data-compact] .page-head__lead { display: inline-block; margin-right: 8px; vertical-align: -2px; color: var(--sk-ink2); }
-@media (prefers-reduced-motion: reduce) { .page-head { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .page .page-head { transition: none; } }
 .page-title { margin: 0; font: var(--sk-title-weight) var(--sk-title-size)/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); text-transform: var(--sk-title-case); overflow-wrap: anywhere; }
 
 /* A page that has a rail: it moves up, and its rail goes right with the title; folded, it becomes a gutter that keeps only its button
