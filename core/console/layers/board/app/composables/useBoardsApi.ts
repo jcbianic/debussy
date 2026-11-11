@@ -2,7 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardLine, BoardListing, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -44,6 +44,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   pause: (id: string, state: string, paused: boolean) => gateway<Schemas["PauseView"]>(`${at(id)}/pause`, { method: "PUT", body: { state, paused } }),
   /** What waits on the board, by reason, whatever its search: the ledger alone, read again and again. */
   waiting: (id: string) => gateway<{ board: string; cards: BoardWaiting[] }>(`/api/cards/board/${encodeURIComponent(id)}/waiting`),
+  /** What the board has cost and delivered: the ledger alone, read when its fold is shown and on a slow tick, never with the cards. */
+  stats: (id: string) => gateway<BoardStats>(`/api/cards/board/${encodeURIComponent(id)}/stats`),
   /** The board's routines, each where it is: its last card, when it is due, what holds it back. The quota is read for it: apart from the cards. */
   routines: (id: string) => gateway<Schemas["Routines"]>(`${at(id)}/routines`),
   /** A routine's card opened now, whatever holds it back. */
