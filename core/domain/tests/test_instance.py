@@ -290,6 +290,42 @@ def test_a_bad_priority_is_invalid_and_says_where(tmp_path, table):
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "priority" in e.value.why
 
 
+def test_the_ports_are_optional_and_default_to_the_gateway_3151_and_the_console_3150(tmp_path):
+    assert read(define(tmp_path)).ports.model_dump() == {"gateway": 3151, "console": 3150}
+
+
+def test_the_ports_are_read_one_by_one_the_other_keeps_its_default(tmp_path):
+    assert read(define(tmp_path, TOML + "[ports]\ngateway = 3251\nconsole = 3250\n")).ports.model_dump() == {
+        "gateway": 3251,
+        "console": 3250,
+    }
+    assert read(define(tmp_path, TOML + "[ports]\nconsole = 3250\n")).ports.model_dump() == {"gateway": 3151, "console": 3250}
+
+
+def test_the_ports_are_a_field_of_the_instance_the_console_is_given(tmp_path):
+    assert read(define(tmp_path)).model_dump()["ports"] == {"gateway": 3151, "console": 3150}
+
+
+@pytest.mark.parametrize(
+    ("table", "named"),
+    [
+        ("ports = 3", "ports"),
+        ("[ports]\nweb = 3000", "web"),
+        ("[ports]\ngateway = 0", "ports.gateway"),
+        ("[ports]\nconsole = 65536", "ports.console"),
+        ("[ports]\ngateway = -1", "ports.gateway"),
+        ("[ports]\ngateway = '3251'", "ports.gateway"),
+        ("[ports]\ngateway = true", "ports.gateway"),
+        ("[ports]\ngateway = 3000\nconsole = 3000", "ports"),
+        ("[ports]\ngateway = 3150", "ports"),  # the console's default
+    ],
+)
+def test_a_bad_ports_table_is_invalid_and_names_the_key(tmp_path, table, named):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and named in e.value.why
+
+
 def test_the_relief_threshold_is_70_percent_by_default_a_model_s_over_it_a_post_s_over_both(tmp_path):
     r = read(define(tmp_path)).relief
     assert (r.threshold, r.of("opus"), r.of("opus", post=50)) == (70, 70, 50)
