@@ -34,7 +34,8 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
   const commenting = useAct();
-  const comment = (c: CardComment) => commenting.run(async () => { await api.comment(id.value, c); await refresh(); });
+  /** Feedback on captures, one or a batch (all or none), told once to the orchestrator. */
+  const comment = (c: CardComment | CardComment[]) => commenting.run(async () => { await api.comment(id.value, c); await refresh(); });
   const replying = useAct();
   /** The line it answers is named by its place; once written, it no longer waits. */
   const reply = (r: CardReply) => replying.run(async () => { await api.write(id.value, r); await refresh(); });

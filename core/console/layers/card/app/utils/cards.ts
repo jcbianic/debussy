@@ -67,8 +67,8 @@ export type CardQuestion = Schemas["QuestionView"];
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
 
 export type CardProof = Schemas["ProofView"];
-/** A comment on a capture: the capture (its line in the journal) and the text. */
-export type CardComment = { artifact: number; text: string };
+/** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
+export type CardComment = { artifact: number; text: string; validated?: boolean };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
