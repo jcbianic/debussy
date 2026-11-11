@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The header's card: the instance's capacity at a glance (the runs going over the cap, and how many wait), tinted by how full it is, and in its
+// The header's pill: the instance's capacity at a glance (the runs going over the cap, and how many wait), tinted by how full it is, and in its
 // popover the fill as a bar, the cap with a minus and a plus (set one at a time within the view's bounds), where it comes from, the way back to the
 // environment's, and the link to the Sessions page, where the budget is set. Nothing before a first reading. Presenter: the layout reads the
 // capacity and the ceilings and sets the cap (useSessionCeilings).
@@ -21,10 +21,10 @@ const title = computed(() => (props.capacity ? `${props.capacity.running} sessio
 
 <template>
   <UPopover v-if="capacity" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="capacity-card" :data-tone="tone" :title="title" data-test="capacity-card">
-      <span class="capacity-card__dot" aria-hidden="true" />
-      <span class="capacity-card__value num" data-test="capacity-card-ratio">{{ capacity.running }}/{{ capacity.cap }}</span>
-      <span v-if="capacity.waiting > 0" class="capacity-card__wait num" data-test="capacity-card-waiting">+{{ capacity.waiting }}</span>
+    <button type="button" class="capacity-pill" :data-tone="tone" :title="title" data-test="capacity-pill">
+      <span class="capacity-pill__dot" aria-hidden="true" />
+      <span class="capacity-pill__value num" data-test="capacity-pill-ratio">{{ capacity.running }}/{{ capacity.cap }}</span>
+      <span v-if="capacity.waiting > 0" class="capacity-pill__wait num" data-test="capacity-pill-waiting">+{{ capacity.waiting }}</span>
     </button>
     <template #content>
       <div class="capacity-pop" data-test="capacity-pop">
