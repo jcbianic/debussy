@@ -9,11 +9,12 @@ import type { AttentionAct } from "../../utils/instance";
 definePageMeta({ crumbs: [{ label: "Instance" }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
+const avatar = useInstanceAvatar();   // the Director's image
 const keys = useInstanceShortcuts();   // the console's shortcuts the instance chooses: a line, and their page
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, checkingProduct, productFailure, settingIcon, iconFailure } = upkept;
 const journal = useCardJournal(() => ({}), { poll: true });
 const { who, lines, more, older } = journal;
-await Promise.all([ready, upkept.ready, journal.ready, keys.ready]);
+await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
 const now = useNow();
 const stamp = useInstanceIconStamp();
 useHead({ title: "Instance" });
@@ -61,6 +62,9 @@ async function act(a: AttentionAct) {
           <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes ?? []"
                                    :problem="upkeep?.problem ?? ''" :busy="restarting" :restarting="instanceBusy(upkeep, 'restart')" :sending="settingIcon"
                                    @restart="upkept.restart" @icon="upkept.setIcon" />
+          <InstanceDirectorAvatar v-if="avatar.persona.value" :persona="avatar.persona.value" :stamp="avatar.stamp.value" :sending="avatar.sending.value"
+                                  :removing="avatar.removing.value" :failure="avatar.sendFailure.value || avatar.removeFailure.value"
+                                  @send="avatar.send" @remove="avatar.remove" />
           <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :phase="upkeep?.phase ?? null" :now="now"
                                 :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" :apply-error="applyFailure"
                                 @check="check" @apply="apply" />

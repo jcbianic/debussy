@@ -12,3 +12,17 @@ export const personaName = (p: Persona | null | undefined) => p?.name ?? "Agent"
 
 /** The initial that stands in for a face it has none of. */
 export const personaInitial = (p: Persona | null | undefined) => personaName(p).charAt(0).toUpperCase();
+
+/** Who speaks, as a face draws it: a name, an image (a URL, null while there is none) and what it does. */
+export interface Voice { name: string; face: string | null; function: string }
+
+/** How the Director is shown in a conversation (GET /api/director/persona): their name, whether they have an image. */
+export type DirectorSpeaker = Schemas["Persona"];
+
+export const agentVoice = (p: Persona | null | undefined): Voice => ({ name: personaName(p), face: p?.has_face ? agentFaceUrl(p.id) : null, function: p?.function ?? "" });
+
+/** The Director: their login's name (« Directeur » before they have one) and their image, when they have one. */
+export const directorVoice = (d: DirectorSpeaker | null | undefined): Voice => ({ name: d?.name ?? "Directeur", face: d?.has_avatar ? "/api/director/avatar" : null, function: "" });
+
+/** The engine (Debussy itself, an extension) has no persona: a generic one. */
+export const ENGINE_VOICE: Voice = { name: "Moteur", face: null, function: "" };

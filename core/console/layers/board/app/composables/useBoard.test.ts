@@ -6,13 +6,25 @@ import { useBoard } from "./useBoard.ts";
 
 startEach(import.meta.url);
 
-const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], total: 0, turns: { capacity, active: [1], queue: [2], paused } });
+const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
+const wait = (card: number) => ({ card, title: "T", reason: "start", rank: 0, since: "" });
 const open = async (capacity = 1) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/cards/board/b1", cards(capacity));
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [] as ReturnType<typeof wait>[] });
+  gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
   return mountComposable(() => useBoard(ref("b1")));
 };
+
+test("the figures are read apart from the cards: once, and not again when the cards are", async () => {
+  const { result, unmount } = await open();
+  assert.equal(result.stats.value?.board, "b1");
+  const reads = gateway.to("GET /api/cards/board/b1/stats").length;
+  await result.refresh();
+  assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, reads);
+  await unmount();
+});
 
 test("the capacity is set to the value asked and the board read again follows it", async () => {
   const { result, unmount } = await open();
@@ -129,5 +141,51 @@ test("a text searched reads the board's cards again with it, and an empty one as
   await settle();
   assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query, { query: "tableau" });
   assert.equal(result.count.value, 1);
+  await unmount();
+});
+
+test("what waits is read apart from the cards: the search narrows the cards, never the line, and a move reads it again", async () => {
+  const { result, unmount } = await open();
+  assert.equal(result.waiting.value.length, 0);
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [wait(3), wait(4)] });
+  await result.refresh();
+  assert.deepEqual(result.waiting.value.map((w) => w.card), [3, 4]);
+  assert.equal(gateway.to("GET /api/cards/board/b1/waiting").at(-1)?.query, undefined);   // no search text goes with it
+  await unmount();
+});
+
+test("the cards open are the board's, whatever is searched: the badge does not follow the search", async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", { ...cards(0), total: 1, open: 4 });
+  const search = ref("tableau");
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1"), search));
+  assert.deepEqual([result.count.value, result.openCards.value], [1, 4]);
+  await unmount();
+});
+
+test("the look form opens on the board's words and sends them; the board and the sidebar's list are read again", async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1", name: "Flux", description: "Dit.", icon: "kanban", color: "" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", cards(0));
+  gateway.on("PATCH /api/boards/b1", { id: "b1" });
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  result.editLook();
+  assert.deepEqual([result.looking.value, result.look.value], [true, { name: "Flux", description: "Dit.", icon: "kanban", color: "" }]);
+  result.look.value = { ...result.look.value, name: " Autre ", color: "blue" };
+  const listed = gateway.to("GET /api/boards").length;
+  assert.equal(await result.describe(), true);
+  assert.deepEqual(gateway.to("PATCH /api/boards/b1")[0]!.body, { name: "Autre", description: "Dit.", icon: "kanban", color: "blue" });
+  assert.equal(result.looking.value, false);
+  assert.equal(gateway.to("GET /api/boards").length > listed, true);
+  await unmount();
+});
+
+test("a refused look stays open and says why", async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1", name: "Flux", description: "", icon: "kanban", color: "" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", cards(0));
+  gateway.on("PATCH /api/boards/b1", () => { throw gateway.failure(422, "une icône inconnue"); });
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  result.editLook();
+  assert.equal(await result.describe(), false);
+  assert.deepEqual([result.looking.value, result.describing.failure.value], [true, "une icône inconnue"]);
   await unmount();
 });
