@@ -321,12 +321,20 @@
 .composer__files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .form-stack[data-drop] { outline: 2px dashed var(--sk-accent); outline-offset: 6px; border-radius: var(--sk-radius); }   /* a file above a composer that takes files */
 
-/* BaseAsk: what the Director asks for a step of a card, a line per type of artifact with its three states (none, optional, required). */
-.ask { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 10px 12px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); }
-.ask legend { padding: 0 6px; color: var(--sk-ink2); font-size: 12.5px; font-weight: 600; }
+/* BaseAsk: what the Director asks for a step of a card, folded to a line; unfolded, a chip per type of artifact (none / optional) and its padlock (required). */
+.ask { display: flex; flex-direction: column; gap: 8px; padding: 6px 12px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); }
+.ask__head { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; cursor: pointer; text-align: left; }
+.ask__title { font-size: 12.5px; font-weight: 600; }
+.ask__summary { color: var(--sk-ink3); font-size: 12px; }
+.ask__body { display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; }
 .ask__step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
-.ask__type { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.ask__label { font-size: 13px; }
+.ask__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask__chip { display: inline-flex; align-items: stretch; border: var(--sk-stroke) solid var(--sk-line2); border-radius: 999px; overflow: hidden; font-size: 13px; }
+.ask__chip button { padding: 3px 10px; border: 0; background: none; color: var(--sk-ink2); font: inherit; cursor: pointer; }
+.ask__chip .ask__lock { display: inline-flex; align-items: center; padding: 3px 8px 3px 4px; color: var(--sk-ink3); }
+.ask__chip:not([data-how=""]) { border-color: var(--sk-accent); }
+.ask__chip:not([data-how=""]) .ask__pick { color: var(--sk-accent); font-weight: 600; }
+.ask__chip[data-how="required"] .ask__lock { color: var(--sk-accent); }
 
 /* BasePersona: who speaks, a round face (40 px) at the left, and at its right its name, function and what the `meta` slot says above the body. */
 .persona { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
