@@ -383,8 +383,13 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
+    assert "activity running since" in cli("card", "show", "--id", "1").output  # its orchestrator works: the answers go to its queue
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert "activity asks since 2026-" in cli("card", "show", "--id", "1").output  # an interactive session is awaited, no verdict
+    assert json.loads(cli("card", "awaiting", "--json").output)["cards"] == []  # the Director's queue is the verdicts'
     r = cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "a", "--note", "Comme partout.")
-    assert r.exit_code == 0 and r.output.strip() == "answered Quel tri ? : Activité  told to the orchestrator (queued)"
+    assert r.exit_code == 0 and r.output.strip() == "answered Quel tri ? : Activité  told to the orchestrator (resumed)"
     assert "  question tri  Quel tri ?  [a, c]  answered Activité: Comme partout." in cli("card", "show", "--id", "1").output
     assert cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "z").exit_code == 2
     assert cli("card", "answer", "--id", "1", "--artifact", "9", "--question", "tri", "--option", "a").exit_code == 1

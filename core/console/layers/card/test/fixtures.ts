@@ -19,9 +19,18 @@ export const QUESTIONS: CardShelf = {
   type: "questions", label: "Questions", form: "questionnaire", description: "", count: 1, awaited: false, open: 1,
   versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
     { id: "mobile", text: "Garder la colonne ?", context: "Elle prend 30 %.", recommend: "keep", why: "Elle sert à trier.",
-      options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }],
+      options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }], after: null, asked: true,
       answer: { option: "drop", label: "La retirer", note: "Trop large.", at: "", actor: "director", actor_name: "director" } },
-    { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], answer: null },
+    { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
+  ] })] }],
+};
+/** « mobile » (not answered) and « pourquoi », asked only when « mobile » is answered « drop ». */
+export const BRANCHING: CardShelf = {
+  ...QUESTIONS,
+  versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(30, "questions", "questions.toml", { questions: [
+    { id: "mobile", text: "Garder la colonne ?", context: "", recommend: "", why: "", options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }], after: null, asked: true, answer: null },
+    { id: "pourquoi", text: "Pourquoi la retirer ?", context: "", recommend: "", why: "", options: [{ id: "wide", label: "Trop large" }, { id: "ugly", label: "Peu lisible" }], after: { question: "mobile", option: "drop" }, asked: false, answer: null },
+    { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
   ] })] }],
 };
 export const PR_URL = "https://github.com/acme/produit/pull/12";

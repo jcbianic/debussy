@@ -213,8 +213,16 @@ class AnswerView(View):
     actor_name: str
 
 
+class QuestionAfter(View):
+    """The condition of a question: the question it follows and the option of it that makes it asked."""
+
+    question: str
+    option: str
+
+
 class QuestionView(View):
-    """A question of a questionnaire, as its file asks it, and its last answer (None: open)."""
+    """A question of a questionnaire, as its file asks it, and its last answer (None: open). `after`: the option it follows (None:
+    always asked); `asked`: whether that condition is met by the answers so far, a question not asked is not open."""
 
     id: str
     text: str
@@ -222,6 +230,8 @@ class QuestionView(View):
     options: list[QuestionOption]
     recommend: str = ""
     why: str = ""
+    after: QuestionAfter | None = None
+    asked: bool = True
     answer: AnswerView | None = None
 
 
