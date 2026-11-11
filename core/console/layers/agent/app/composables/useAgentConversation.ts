@@ -1,0 +1,50 @@
+// The Director's conversation with an agent as its panel draws it (ADR 0050): its conversations (each an assignment: the one shown, a
+// new one begun), whether the panel is open, what is being said, the read and the trace of the one shown, through the Session brick's
+// routes, and the chat built from both by the Session layer's own rule (`buildChat`). Read while the panel is open only: its read again
+// and again, its trace while a run goes and when a run starts or ends. Which conversation a message reaches by default is the brick's
+// (`AgentDetail.conversation`): nothing is picked until the Director picks one.
+/** `detail`: the agent as read; `reload`: reads it again (after a conversation is born). */
+export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>, reload: () => Promise<unknown>) {
+  const api = useAssignmentsApi();
+  const open = ref(false);
+  const message = ref("");
+  const picked = ref("");   // a conversation's name; "": the agent's default
+  const fresh = ref(false);   // a new conversation being begun
+  const telling = useAct();
+
+  const conversations = computed(() => detail.value?.conversations ?? []);
+  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : detail.value?.conversation?.current ?? null));
+  /** The name of the conversation shown ("": a new one, or none yet). */
+  const selected = computed(() => (fresh.value ? "" : picked.value || detail.value?.conversation?.name || ""));
+  /** Who a message from the panel is for. */
+  const target = computed<AgentTalk>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : {}));
+
+  const id = computed(() => (open.value ? session.value?.id ?? "" : ""));
+  const read = usePolledRead(() => `agent-talk-${id.value}`, () => (id.value ? api.conversation(id.value) : Promise.resolve(null)), {
+    watch: [id], when: () => !!id.value,
+  });
+  const live = computed(() => !!read.data.value && isOngoing(read.data.value.session.status));
+  const traced = usePolledRead(() => `agent-talk-trace-${id.value}`, () => (id.value ? api.conversationTrace(id.value) : Promise.resolve(null)), {
+    watch: [id], when: () => !!id.value && live.value,
+  });
+  // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more.
+  const runs = computed(() => read.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
+  watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
+
+  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null) : null));
+  /** Show a conversation of the agent's. */
+  const pick = (name: string) => { picked.value = name; fresh.value = false; };
+  /** Begin another one: its first message makes it born. */
+  const begin = () => { fresh.value = true; };
+  /** Say what is written to the conversation aimed at, then read the agent again: a conversation born by it is the one shown. */
+  const tell = async (id_: string): Promise<boolean> => {
+    if (!message.value.trim()) return false;
+    if (!(await telling.run(() => api.talk(id_, message.value, target.value)))) return false;
+    message.value = "";
+    await reload();
+    if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }
+    await read.refresh();
+    return true;
+  };
+  return { open, message, fresh, conversations, selected, session, target, telling, chat, pick, begin, tell };
+}

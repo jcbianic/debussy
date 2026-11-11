@@ -58,3 +58,40 @@ def test_the_director_s_password_is_never_passed_without_a_terminal(tmp_path, pa
 def test_a_password_too_short_is_refused(password):
     r = password(input="court\ncourt\n")
     assert r.exit_code == 2 and "LOGIN" in r.output
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+
+
+@pytest.fixture
+def avatar(monkeypatch, tmp_path):
+    """`debussy director avatar ...`, its state in `tmp_path/runtime`."""
+
+    def invoke(*args: str):
+        monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}))
+        return CliRunner().invoke(debussy.app, ["director", "avatar", *args])
+
+    return invoke
+
+
+def test_the_director_sets_then_removes_their_image(tmp_path, avatar):
+    image = tmp_path / "moi.PNG"
+    image.write_bytes(PNG)
+    r = avatar("--file", str(image))
+    assert r.exit_code == 0 and "the Director's image is set: moi.PNG" in r.output
+    assert credentials(tmp_path).avatar() == (PNG, "image/png")
+    r = avatar("--clear")
+    assert r.exit_code == 0 and credentials(tmp_path).avatar() is None
+
+
+def test_an_image_that_does_not_read_or_will_not_do_is_refused(tmp_path, avatar):
+    assert avatar("--file", str(tmp_path / "absent.png")).exit_code == 1
+    text = tmp_path / "note.txt"
+    text.write_text("pas une image")
+    r = avatar("--file", str(text))
+    assert r.exit_code == 2 and "AVATAR" in r.output and credentials(tmp_path).avatar() is None
+
+
+def test_the_image_asks_a_file_or_clear_and_not_both(tmp_path, avatar):
+    assert avatar().exit_code == 2
+    assert avatar("--file", str(tmp_path / "a.png"), "--clear").exit_code == 2
