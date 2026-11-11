@@ -9,8 +9,8 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
   held(owner, role)          the session an owner holds in a role, or None: what a tell addressed by owner and role speaks to
   capacity()                 the runs going, the cap, what waits, the pause
-  ceilings()                 the cap on the runs and where it comes from: the ledger's, else `DEBUSSY_CAP`, else 4 (ADR 0049)
-  set_ceilings(req, caller)  the Director's: set the cap, or hand it back to the environment's; the next decision reads it
+  ceilings()                 the cap on the runs and where it comes from (the ledger's, else `DEBUSSY_CAP`, else 4), the budget (ADR 0049)
+  set_ceilings(req, caller)  the Director's: set the cap or hand it back to the environment's, set the budget or lift it; the next decision reads it
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
@@ -60,7 +60,19 @@ from debussy.kernel.text import checked_text, checked_title
 from debussy.session import gates, tree, workspace
 from debussy.session import model as d
 from debussy.session import trace as tr
-from debussy.session.model import CapSource, Event, Message, Owner, Run, SessionEntry, ceilings_director_only, checked_cap
+from debussy.session.model import (
+    PERIODS,
+    CapSource,
+    Event,
+    Message,
+    Owner,
+    Period,
+    Run,
+    SessionEntry,
+    ceilings_director_only,
+    checked_budget,
+    checked_cap,
+)
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
@@ -221,13 +233,14 @@ class Sessions:
         delivered, paused = 0, self._paused()
         with self._lock:
             waiting = self._store.waiting()
+            budget = self._budget() if waiting else None  # the runs are summed once for the pass: none of its launches adds a cost
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         renewals = {s.id: renew(party_key(s.owner), s.role) for s in waiting if s.context.used} if renew is not None else {}
         for s in waiting:
             with self._acting():
-                go = isinstance(gates.admit(self._facts(paused)), gates.Go)
+                go = isinstance(gates.admit(self._facts(paused, budget)), gates.Go)
                 r = renewals.get(s.id)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
                     if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
@@ -400,24 +413,42 @@ class Sessions:
         lock: a file)."""
         paused = self._paused()
         with self._lock:
+            usd, period, spent = self._budget()
             return Capacity(
-                running=self._store.count_live_runs(), cap=self._current_cap()[0], waiting=self._store.count_pending(), paused=paused
+                running=self._store.count_live_runs(),
+                cap=self._current_cap()[0],
+                waiting=self._store.count_pending(),
+                paused=paused,
+                budget_usd=usd,
+                period=period,
+                spent=spent,
+                budget_held=gates.budget_reached(usd, spent),
             )
 
     def ceilings(self) -> Ceilings:
-        """The ceilings on this machine's runs: the cap and where it comes from. A read of the ledger: cheap, open to every caller."""
+        """The ceilings on this machine's runs: the cap and where it comes from, the budget and what is spent of it. A read of the ledger: cheap, open to every caller."""
         with self._lock:
             return self._ceilings()
 
     def set_ceilings(self, req: SetCeilings, caller: Caller = DIRECTOR) -> Ceilings:
-        """Set the cap on the runs of the machine, or hand it back to the environment's (`reset_cap`): the Director's, read by the next
-        decision with no restart. Lowering it stops no run; it holds what would start (ADR 0049)."""
+        """Set what the machine's runs may be: the cap (or hand it back to the environment's, `reset_cap`), the budget over a sliding
+        period (or lift it, `no_budget`). The Director's, read by the next decision with no restart. Lowering a ceiling stops no run: it
+        holds what would start (ADR 0049)."""
         ceilings_director_only(caller)
-        if (req.cap is None) == (not req.reset_cap):
-            raise invalid("CEILINGS", "un plafond à régler : un `cap`, ou `reset_cap`, pas les deux ni aucun")
+        if (req.cap is not None and req.reset_cap) or (req.budget_usd is not None and req.no_budget):
+            raise invalid("CEILINGS", "un plafond se règle ou se rend, pas les deux : `cap` ou `reset_cap`, `budget_usd` ou `no_budget`")
+        if req.period is not None and req.budget_usd is None:
+            raise invalid("CEILINGS", "une période se règle avec un montant : `budget_usd`")
+        sets_cap, sets_budget = req.cap is not None or req.reset_cap, req.budget_usd is not None or req.no_budget
+        if not (sets_cap or sets_budget):
+            raise invalid("CEILINGS", "un plafond à régler : un `cap` ou `reset_cap`, un `budget_usd` ou `no_budget`")
         cap = None if req.cap is None else checked_cap(req.cap)  # no cap: `reset_cap`, the other one of the two
+        budget = None if req.budget_usd is None else checked_budget(req.budget_usd, req.period)  # no budget: `no_budget`
         with self._lock, self._store.transaction():
-            self._store.set_ceiling_cap(cap)
+            if sets_cap:
+                self._store.set_ceiling_cap(cap)
+            if sets_budget:
+                self._store.set_ceiling_budget(budget)
             return self._ceilings()
 
     def rate_limits(self) -> RateLimits | None:
@@ -706,7 +737,8 @@ class Sessions:
 
     def _ceilings(self) -> Ceilings:
         cap, source = self._current_cap()
-        return Ceilings(cap=cap, cap_source=source)
+        usd, period, spent = self._budget()
+        return Ceilings(cap=cap, cap_source=source, budget_usd=usd, period=period, spent=spent)
 
     def _current_cap(self) -> tuple[int, CapSource]:
         """The cap the CAPACITY gate reads at each decision, and where it comes from: the ledger's, else the environment's, else 4."""
@@ -714,8 +746,20 @@ class Sessions:
             return set_, "ledger"
         return self._cap, "env" if self._cap_from_env else "default"
 
-    def _facts(self, paused: bool) -> gates.Facts:
-        return gates.Facts(paused=paused, running=self._store.count_live_runs(), cap=self._current_cap()[0])
+    def _budget(self) -> tuple[float | None, Period, float]:
+        """The budget, its sliding period, and what the runs started within it cost (summed only when a budget is set): a run counts
+        from its start, whole, once it has said its cost, and for nothing before. Inside the lock."""
+        if (set_ := self._store.ceiling_budget()) is None:
+            return None, "day", 0.0
+        usd, period = set_
+        return usd, period, self._store.spent(_before(self._clock(), PERIODS[period][0]))
+
+    def _facts(self, paused: bool, budget: tuple[float | None, Period, float] | None = None) -> gates.Facts:
+        """What the gates read, in the lock: `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
+        usd, period, spent = budget or self._budget()
+        return gates.Facts(
+            paused=paused, running=self._store.count_live_runs(), cap=self._current_cap()[0], budget=usd, period=period, spent=spent
+        )
 
     def _refresh(self, session: str) -> None:
         """The session's roll-up, from its runs (inside a transaction)."""

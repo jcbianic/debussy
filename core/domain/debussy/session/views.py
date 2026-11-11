@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field, StrictInt, field_validator
+from pydantic import BaseModel, Field, StrictFloat, StrictInt, field_validator
 
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
@@ -348,23 +348,37 @@ class Capacity(View):
     cap: int
     waiting: int
     paused: bool = False
+    budget_usd: float | None = None  # the budget over `period`, none when none is set
+    period: d.Period = "day"
+    spent: float = 0.0  # what the runs started within `period` cost: those that ended (a run says its cost at its end); 0 with no budget
+    budget_held: bool = False  # the BUDGET gate holds what would start
 
 
 class Ceilings(View):
     """The ceilings on this machine's runs: the cap that governs the CAPACITY gate, where it comes from (`ledger`: the Director set it;
-    `env`: `DEBUSSY_CAP`; `default`: 4), and the bounds a caller may set it within, so the console never copies them."""
+    `env`: `DEBUSSY_CAP`; `default`: 4), the budget that governs the BUDGET gate, and the bounds a caller may set them within, so the
+    console never copies them."""
 
     cap: int
     cap_source: d.CapSource
     cap_min: int = d.CAP_MIN
     cap_max: int = d.CAP_MAX
+    budget_usd: float | None = None  # dollars over `period` that the BUDGET gate lets the runs cost; none: no budget
+    period: d.Period = "day"  # the sliding window of the budget: 24 h, 7 d, 30 d
+    spent: float = 0.0  # what the runs started within `period` cost (0 with no budget)
+    budget_min: float = d.BUDGET_MIN
 
 
 class SetCeilings(BaseModel):
-    """A ceiling set: the cap, from `CAP_MIN` to `CAP_MAX`, or `reset_cap` to hand it back to the environment's. Exactly one."""
+    """A ceiling set. The cap: `cap`, from `CAP_MIN` to `CAP_MAX`, or `reset_cap` to hand it back to the environment's. The budget:
+    `budget_usd` (at least `BUDGET_MIN`) over a `period` (`day` when none is said), or `no_budget` to lift it. Each pair is one or the
+    other, and at least one thing is set."""
 
     cap: StrictInt | None = None  # strict: `true` is not a cap of 1
     reset_cap: bool = False
+    budget_usd: StrictFloat | None = None
+    period: str | None = None
+    no_budget: bool = False
 
 
 class Summary(View):

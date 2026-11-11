@@ -231,6 +231,13 @@ The most runs that may be going at once on a host, and how many are; a full capa
 the Director's to change from the console with no restart (`DEBUSSY_CAP` is only its first value, ADR 0049); lowering it stops no run.
 _Avoid_: Pool, saturation, slots
 
+**Budget**:
+The dollars the runs of the instance may cost over a sliding period (24 hours, 7 days or 30 days), set by the Director with no restart; none
+is set until the Director sets one. Once the runs started within the period have cost that much, a message that would start a run is held,
+and the pass delivers it when the budget is raised or lifted or the period empties: a soft gate, `BUDGET`, after PAUSE and the capacity.
+A run counts from its start and says its cost at its end, so what is going on is not yet spent and no run is stopped (ADR 0049).
+_Avoid_: Quota (the account's, Claude Code's), limit, spend cap
+
 **Priority**:
 The order in which sessions that wait for a place are served, as the instance declares it (`[priority]` of its `debussy.toml`): by
 the **function** of the agent a session plays, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
