@@ -362,6 +362,24 @@ def _shot(x: dict[str, Any], at: str, files: Sequence[str]) -> tuple[str, Shot]:
     return got["file"], Shot(got["key"], description, got["side"], cfg, expect, got["ref"])
 
 
+def configured(shots: Sequence[tuple[str, Shot]], axes: Mapping[str, Sequence[str]]) -> None:
+    """Every capture's config checked against the axes its board declares, or refused (`CONFIG`) with what is allowed: a capture
+    may carry none; one that does gives a value for each axis, none for an axis or a value undeclared (no axis declared, no config)."""
+    for file, s in shots:
+        if not s.config:
+            continue
+        given = dict(p.split("=", 1) for p in s.config.split(","))
+        if not axes:
+            raise invalid("CONFIG", f"{file} : le board ne déclare aucun axe pour cet artefact, une capture n'y a pas de config")
+        allowed = "; ".join(f"{a} ({', '.join(v)})" for a, v in axes.items())
+        if bad := [f"{a}={v}" for a, v in given.items() if v not in axes.get(a, ())]:
+            raise invalid("CONFIG", f"{file} : {bad[0]} n'est pas permis ; permis : {allowed}")
+        if missing := [a for a in axes if a not in given]:
+            raise invalid(
+                "CONFIG", f"{file} : la config donne une valeur pour chaque axe, il manque {', '.join(missing)} ; permis : {allowed}"
+            )
+
+
 def config(text: str) -> str:
     """A config in its canonical form (`axis=value,…`, by axis name, each a word), or refused; empty: a capture with no axis."""
     pairs = [p.strip().split("=", 1) for p in text.split(",") if p.strip()]

@@ -338,6 +338,7 @@ class Cards:
         if len(toml) != 1:
             raise invalid("MANIFEST", f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
         found = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+        d.configured(found, a.axes)
         by = {f.name: f for f in files}
         for n, _ in found:
             if not d.is_image(_head(by[n])):

@@ -1197,3 +1197,29 @@ def test_a_board_lists_its_posts_its_master_its_stage_masters_its_orchestrators_
         ("Orchestrateur des cartes « Idée »", "orchestrator", ["satie", "poulenc"]),
         ("Lane Master des lanes « Release »", "lane-master", ["chef"]),
     ]
+
+
+CAPTURES = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\nform = "captures"\n'
+
+
+def test_a_captures_artifact_declares_its_axes_a_table_of_words_and_the_view_tells_them():
+    d = grammar.parse(minimal(CAPTURES + 'axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }\n'))
+    [a, *_] = d.cards.types[0].artifacts
+    assert a.axes == (("device", ("mobile", "desktop")), ("theme", ("clair", "sombre")))
+    assert [x.axes for x in grammar.parse(minimal(CAPTURES)).cards.types[0].artifacts] == [()]
+    from debussy.board import ArtifactTypeView
+
+    assert ArtifactTypeView.of(a).axes == {"device": ["mobile", "desktop"], "theme": ["clair", "sombre"]}
+
+
+def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
+    risky = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "doc"\n'
+    assert "captures" in refused(minimal(risky + 'axes = { device = ["a"] }\n'))
+    bad = lambda axes: refused(minimal(CAPTURES + f"axes = {axes}\n"))  # noqa: E731
+    assert "axes" in bad('["device"]')  # a table is expected
+    assert "axes.Device" in bad('{ Device = ["a"] }')  # an axis is a word
+    assert "axes.device" in bad("{ device = [] }")  # at least one value
+    assert "axes.device" in bad('{ device = "mobile" }')  # a list
+    assert "axes.device" in bad('{ device = ["a", "a"] }')  # unique values
+    assert "axes.device" in bad('{ device = ["A b"] }')  # values are words
+    assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes

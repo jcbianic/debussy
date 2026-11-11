@@ -62,6 +62,10 @@ whose grammar is this module's:
                                         # or link (an https address, a PR, a ticket); see the Card brick
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` or `on` may ask for it
+    axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
+                                        # optional, and only with form = "captures": the axes a capture's config gives a value on
+                                        # (words, up to 4 axes of up to 12 unique values); a capture's config then names every axis, and
+                                        # a capture is refused when it does not (default: none, and no capture carries a config)
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -164,6 +168,8 @@ from typing import Any
 from debussy.board.definition import Cycle, Definition, Routine
 from debussy.board.model import (
     AWAITS,
+    AXES_MAX,
+    AXIS_VALUES_MAX,
     BOARD_MASTER,
     CAPACITY_MAX,
     COLORS,
@@ -704,13 +710,31 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional", "axes"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
-        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at))
+        axes = self.axes(a["axes"], f"{at}.axes") if "axes" in a else ()
+        if axes and form != "captures":
+            raise self.bad(f"{at}.axes", "des axes ne se déclarent que sur un artefact de forme captures")
+        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at), axes)
+
+    def axes(self, value: Any, at: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """The axes of captures: a table, an axis (a word) a list of its values (words, unique), a few axes, a few values."""
+        table = self.table(value, at)
+        if len(table) > AXES_MAX:
+            raise self.bad(at, f"{AXES_MAX} axes au plus")
+        axes = []
+        for name, values in table.items():
+            self.word(name, f"{at}.{name}")
+            listed = [self.word(v, f"{at}.{name}") for v in self.items(values, f"{at}.{name}")]
+            if not listed or len(listed) > AXIS_VALUES_MAX:
+                raise self.bad(f"{at}.{name}", f"de 1 à {AXIS_VALUES_MAX} valeurs")
+            self.unique(listed, f"{at}.{name}")
+            axes.append((name, tuple(listed)))
+        return tuple(axes)
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
         """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the

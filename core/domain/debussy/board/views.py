@@ -175,10 +175,11 @@ class ArtifactTypeView(View):
     group: str = ""  # the category the console files it under; empty: none
     form: str = "file"  # file, questionnaire, link or captures
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit
+    axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
-        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional)
+        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, axes={n: list(v) for n, v in a.axes})
 
 
 class OptionView(View):
