@@ -2,10 +2,11 @@
 // The decisions a card awaits, as its board names them, held at the foot of its page: each says on which deposits it is taken (a
 // click opens their tab, `open`), since when it awaits, and offers its options (a green one opens the way, the others go back to its
 // orchestrator with their note). An option that asks for a note is chosen once it is written, and then is the main button, the green one stepping back. The card computes what it awaits;
-// this draws it and says what was chosen.
-import type { CardAwaited, CardChoice } from "../../utils/cards";
+// this draws it and says what was chosen. The band stays on screen when the page has scrolled, so it says first whose decisions they are:
+// the card's number and title, with its board's icon.
+import type { CardAwaited, CardChoice, CardView } from "../../utils/cards";
 
-defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string }>();
+defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; card: Pick<CardView, "id" | "title">; boardIcon?: string }>();
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
 const notes = ref<Record<string, string>>({});
 function choose(decision: string, option: string) {
@@ -16,6 +17,10 @@ function choose(decision: string, option: string) {
 
 <template>
   <section class="card-ask" aria-label="Ce qu'elle attend" data-test="card-decisions">
+    <p class="card-ask__card" data-test="card-decisions-card">
+      <UIcon v-if="boardIcon" :name="cardBoardIcon(boardIcon)" />
+      <span class="num">n° {{ card.id }}</span> · <span class="card-ask__title">{{ card.title }}</span>
+    </p>
     <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
       <p class="card-decision-title">
         <UIcon name="i-lucide-gavel" />

@@ -375,3 +375,6 @@ export function cardRowIcon(r: CardRow): string {
   return cardLineIcon(r);
 }
 
+
+/** The icon a card's board draws (a name of Lucide's, as its page and its band get it), or none. */
+export const cardBoardIcon = (icon: string) => `i-lucide-${icon}`;
