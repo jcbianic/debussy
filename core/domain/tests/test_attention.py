@@ -51,7 +51,7 @@ def test_a_reached_budget_waits_for_the_director(world, demo, tmp_path):
     world.agent.finish(t.run, cost=1.5)
     world.sessions.sweep()
     [a] = [a for a in k.state().attention if a.kind == "budget"]
-    assert (a.tone, a.act, a.text) == ("warn", "", "Budget atteint : les messages attendent")
+    assert (a.tone, a.act, a.text) == ("warn", "", "Budget atteint : rien de nouveau ne démarre")
     world.sessions.set_ceilings(SetCeilings(no_budget=True), DIRECTOR)
     assert "budget" not in kinds(k)  # the gate opened: the line goes
 
@@ -60,11 +60,15 @@ def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo,
     k = keeper(world, demo, tmp_path, home=tmp_path / "src")  # from a checkout: the console may update it
     world.published = ["0.2.0"]
     k.check()
+    world.sessions.set_ceilings(SetCeilings(budget_usd=1.0), DIRECTOR)
+    world.agent.finish(world.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w", model="sonnet"))).run, cost=1.5)
+    world.sessions.sweep()
     world.product_down = "remote: Repository not found."
     k.product()
     (demo / FILE).write_text(TOML.replace("Démo", "Démo II"))
     got = [(a.kind, a.tone, a.act) for a in k.state().attention]
     assert got == [
+        ("budget", "warn", ""),
         ("unreachable", "warn", "check"),
         ("behind", "warn", "update"),
         ("changed", "info", "restart"),

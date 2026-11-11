@@ -1906,7 +1906,7 @@ test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, 
   await page.locator("[data-test=capacity-budget-held]").waitFor({ timeout: 20000 });
   assert.match(await page.locator("[data-test=capacity-budget]").innerText(), /budget \$\d+\.\d\d \/ \$0\.01 \(7 j\)/);
   await page.goto(`${BASE}/instance`);
-  await page.locator("[data-test=attention-budget]", { hasText: "Budget atteint : les messages attendent" }).waitFor({ timeout: 20000 });
+  await page.locator("[data-test=attention-budget]", { hasText: "Budget atteint : rien de nouveau ne démarre" }).waitFor({ timeout: 20000 });
   await page.goto(`${BASE}/sessions`);
   await page.click("[data-test=ceilings-no-budget]");   // lifting it delivers what was held, and the line goes
   await page.locator("[data-test=capacity-budget]").waitFor({ state: "detached", timeout: 20000 });
