@@ -49,7 +49,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       <BaseFold title="Workflow" icon="i-lucide-workflow">
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       </BaseFold>
-      <BoardMasterRail :detail="data" :now="now" @pick="showTalk" @begin="beginTalk" />
+      <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRail :detail="data" here />
       <BoardRepository v-model:path="path" :board="data.board" :clone="data.clone" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" @clone="c.clone" />
     </template>

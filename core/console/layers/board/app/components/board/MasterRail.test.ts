@@ -38,3 +38,14 @@ test("without a master, the rail says so, and still offers a new conversation: i
   assert.ok(find("[data-test=board-conversation-new]"));
   assert.equal(find("[data-test=board-tell]"), null);   // the composer is in the panel alone
 });
+
+test("when an agent plays the master, its persona is above its session", async () => {
+  const master = session("m1", "master-flux");
+  const ravel = { id: "lead", name: "Ravel", has_face: false, function: "orchestrator" };
+  const withOne = await mount(MasterRail, { detail: detail(master, []), now: NOW, persona: ravel });
+  assert.match(withOne.find(".persona__head")!.textContent!, /Ravel\s*·\s*orchestrator/);
+  assert.equal(withOne.find(".persona__body [data-test=board-master] a")!.getAttribute("href"), "/sessions/m1");
+  const without = await mount(MasterRail, { detail: detail(master, []), now: NOW, persona: null });
+  assert.equal(without.find("[data-test=persona]"), null);
+  assert.equal(without.find("[data-test=board-master] a")!.textContent, "master-flux");
+});

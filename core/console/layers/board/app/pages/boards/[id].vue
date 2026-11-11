@@ -52,7 +52,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BoardCapacity v-if="!data.board.problem" :turns="turns" :awaiting="awaiting" :busy="capacitating.busy.value" @set="setCapacity" @pause="setBoardPause" />
     </template>
     <template #actions>
-      <BoardMasterPill :board="data.board" :master="data.master ?? null" @open="talk.open.value = true" />
+      <BoardMasterPill :board="data.board" :master="data.master ?? null" :persona="talk.masterPersona.value" @open="talk.open.value = true" />
       <BaseSearch v-if="!data.board.problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
       <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
       <UButton v-if="!data.board.problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />
@@ -82,7 +82,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseColumns>
     </template>
     <template #rail>
-      <BoardMasterRail :detail="data" :now="now" @pick="showTalk" @begin="beginTalk" />
+      <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BaseFold v-if="!data.board.problem && (turns.capacity || turns.paused || inLine.length)" title="File d'attente" icon="i-lucide-clock" :count="inLine.length">
         <BoardLine :cards="inLine" />
       </BaseFold>

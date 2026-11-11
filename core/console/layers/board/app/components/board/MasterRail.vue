@@ -1,17 +1,24 @@
 <script setup lang="ts">
-// The master at the head of a board's rail: its session and its status, then its most recent conversations that are not archived, each
+// The master at the head of a board's rail: its session and its status (its persona above, when an agent plays it), then its most recent conversations that are not archived, each
 // of which asks to be shown (the page opens the panel on it), and « Nouvelle conversation ». What is told to it is told in the panel alone.
 // Presenter: the page opens the panel.
 import type { BoardDetail } from "../../utils/boards";
+import type { Persona } from "~/utils/persona";
 
-const props = defineProps<{ detail: BoardDetail; now: number }>();
+const props = defineProps<{ detail: BoardDetail; now: number; persona?: Persona | null }>();
 defineEmits<{ pick: [name: string]; begin: [] }>();
 const recent = computed(() => boardRecentConversations(props.detail.conversations));
 </script>
 
 <template>
   <BaseFold title="Master" icon="i-lucide-crown">
-    <p v-if="detail.master" class="board-master" data-test="board-master">
+    <BasePersona v-if="detail.master && persona" :persona="persona">
+      <p class="board-master" data-test="board-master">
+        <SessionLink :session="detail.master" />
+        <BasePill>{{ detail.master.status }}</BasePill>
+      </p>
+    </BasePersona>
+    <p v-else-if="detail.master" class="board-master" data-test="board-master">
       <SessionLink :session="detail.master" />
       <BasePill>{{ detail.master.status }}</BasePill>
     </p>

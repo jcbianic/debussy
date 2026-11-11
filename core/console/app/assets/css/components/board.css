@@ -162,3 +162,4 @@
 .board-flow__fold:hover .board-flow__fold-hit, .board-flow__fold:focus-visible .board-flow__fold-hit { fill: var(--sk-raised); }
 .board-flow-facts h3 { margin: 0 0 6px; font-size: 14px; }
 .board-flow-facts ul { margin: 0 0 10px; padding-left: 18px; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
+.master-pill__name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
