@@ -302,6 +302,15 @@ class CardStore:
         sql = "SELECT w.card_id, w.watcher FROM card_watch w JOIN cards c ON c.id = w.card_id WHERE c.board = ?"
         return {int(r[0]): r[1] for r in self._db.execute(sql, (board,))}
 
+    def watch_ended(self, board: str, ends: Iterable[str]) -> list[int]:
+        """The cards of the board kept by a task master that are archived or at one of these end states: their places are free."""
+        ends = list(ends)
+        sql = (
+            "SELECT w.card_id FROM card_watch w JOIN cards c ON c.id = w.card_id WHERE c.board = ?"
+            " AND (c.archived_at IS NOT NULL OR c.state IN (SELECT value FROM json_each(?)))"
+        )
+        return [int(r[0]) for r in self._db.execute(sql, (board, json.dumps(ends)))]
+
     def watch_told(self, cards: Iterable[int]) -> dict[int, str]:
         """Of `cards`, those told to their task master: the stop (its `since`) they were last told of."""
         ids = list(cards)
