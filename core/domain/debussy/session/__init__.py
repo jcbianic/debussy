@@ -20,7 +20,7 @@ another brick, an extension):
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
     sessions.find(owner="ticket:12", role="lead")    # the sessions a brick above asks for, no more (no count, no capacity)
     sessions.capacity()        # the runs going, the cap, what waits, the pause
-    sessions.ceilings()        # the cap and where it comes from; `set_ceilings(SetCeilings(cap=6), DIRECTOR)` sets it, the Director's (ADR 0045)
+    sessions.ceilings()        # the cap on the runs and where it comes from (`set_ceilings`, the Director's: ADR 0046)
     sessions.ended(cursor)     # the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next one
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
@@ -52,7 +52,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
-from debussy.session.model import Effort
+from debussy.session.model import Effort, env_cap
 from debussy.session.runner import ClaudeLocal
 from debussy.session.service import Rank, Sessions
 from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
@@ -100,7 +100,7 @@ def wire(ledger: Ledger, settings: Settings) -> Sessions:
         runner,
         media=settings.runtime / "media" / "sessions",
         model=env.get("DEBUSSY_MODEL", "sonnet"),
-        cap=int(env.get("DEBUSSY_CAP", "4")),
+        cap=env_cap(env.get("DEBUSSY_CAP", "4")),
         cap_from_env="DEBUSSY_CAP" in env,
         paused=settings.paused,
     )

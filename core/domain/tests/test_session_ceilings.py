@@ -1,10 +1,14 @@
 """The ceilings of the Session brick: the cap on the runs of this machine is a value of the ledger, read at each decision of the
-CAPACITY gate and set by the Director without a restart (ADR 0045). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
+CAPACITY gate and set by the Director without a restart (ADR 0046). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
+
+import sqlite3
 
 import pytest
 
+from debussy import session
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, SetCeilings, Start, Tell
@@ -91,8 +95,38 @@ def test_a_ceiling_is_read_and_written_in_one_transaction(tmp_path):
 
 def test_a_ledger_migrated_from_v7_keeps_its_behaviour(tmp_path):
     path = tmp_path / "debussy.sqlite"
-    Ledger(path, MIGRATIONS[:39])  # a ledger as it was before the ceilings
+    Ledger(path, MIGRATIONS[: MIGRATIONS.index(session.SCHEMA_V8)])  # a ledger as it was before the ceilings (the brick's V7)
     migrated = open_ledger(path)
     assert migrated.db.execute("SELECT COUNT(*) FROM session_ceilings").fetchone()[0] == 0
     s = Brick(migrated, FakeAgent(), media=tmp_path, cap=6, cap_from_env=True)
     assert (s.ceilings().cap, s.ceilings().cap_source) == (6, "env")
+
+
+def test_the_why_of_a_refusal_is_said_in_french(world):
+    with pytest.raises(DomainError) as out:
+        world.sessions.set_ceilings(SetCeilings(cap=100), DIRECTOR)
+    assert out.value.why == "le plafond de sessions va de 1 à 99, pas 100"
+    with pytest.raises(DomainError) as refused:
+        world.sessions.set_ceilings(SetCeilings(cap=3), Caller("session", "x"))
+    assert refused.value.why == "seul le Directeur règle les plafonds"
+
+
+@pytest.mark.parametrize("raw", ["0", "100", "-2", "six", ""])
+def test_a_cap_of_the_environment_out_of_bounds_stops_the_start_and_names_the_variable(tmp_path, raw):
+    settings = Settings(home=None, runtime=tmp_path, env={"DEBUSSY_CAP": raw})
+    with pytest.raises(DomainError) as e:
+        session.wire(open_ledger(":memory:"), settings)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "CAP") and "DEBUSSY_CAP" in e.value.why
+
+
+def test_the_cap_of_the_environment_is_in_force_when_none_is_set(tmp_path):
+    settings = Settings(home=None, runtime=tmp_path, env={"DEBUSSY_CAP": "7"})
+    s = session.wire(open_ledger(":memory:"), settings)
+    assert (s.ceilings().cap, s.ceilings().cap_source) == (7, "env")
+
+
+@pytest.mark.parametrize("cap", [0, 100])
+def test_the_hard_bound_is_the_ledgers_constraint(tmp_path, cap):
+    ledger = open_ledger(":memory:")
+    with pytest.raises(sqlite3.IntegrityError):
+        ledger.db.execute("INSERT INTO session_ceilings (id, cap) VALUES (1, ?)", (cap,))

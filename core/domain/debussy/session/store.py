@@ -124,7 +124,7 @@ SCHEMA_V7 = """
     ALTER TABLE sessions ADD COLUMN context_model TEXT NOT NULL DEFAULT '';
 """
 
-# 40. session_ceilings: the caps on this machine's runs, set from the console (one row; no row, or a NULL cap: the environment's).
+# 42. session_ceilings: the caps on this machine's runs, set from the console (one row; no row, or a NULL cap: the environment's).
 SCHEMA_V8 = """
     CREATE TABLE session_ceilings (id INTEGER PRIMARY KEY CHECK (id = 1), cap INTEGER CHECK (cap BETWEEN 1 AND 99));
 """
