@@ -2446,7 +2446,7 @@ test("a card whose orchestrator rested without a word is stalled after the board
   assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
   await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 120_000 });
-  assert.match(await tile.locator("[data-test=board-card-band]").innerText(), /arrêtée/i);
+  assert.match(await tile.locator("[data-test=board-card-band]").innerText(), /sans un mot/i);
   assert.match(debussy("card", "show", "--id", String(id)).stdout, /stalled/);
   assert.match(debussy("board", "show", "--id", "veille").stdout, /watch: watcher keep 2 card\(s\) each/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-2-stalled.png") });
