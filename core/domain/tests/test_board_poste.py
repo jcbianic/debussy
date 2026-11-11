@@ -79,6 +79,16 @@ def test_a_request_goes_one_step_at_a_time_and_ends_done_or_without_follow_up():
     assert not s["cadrage"].end and not s["en-cours"].end
 
 
+def test_a_request_s_board_has_three_columns_the_last_holding_both_ends_as_two_states():
+    x = grammar.parse(poste.stub("Requêtes"))
+    assert [(c.id, c.states) for c in x.columns] == [
+        ("cadrage", ("cadrage",)),
+        ("en-cours", ("en-cours",)),
+        ("termine", ("fait", "sans-suite")),
+    ]
+    assert [s.id for s in x.cards.states if s.end] == ["fait", "sans-suite"]  # still two states, two outcomes
+
+
 def test_a_file_that_takes_the_model_may_still_say_its_name_description_icon_and_color():
     x = grammar.parse('[board]\nmodel = "poste"\nname = "Courrier"\ndescription = "Ce qu\'on lui demande"\nicon = "star"\ncolor = "teal"\n')
     assert (x.name, x.description, x.icon, x.color) == ("Courrier", "Ce qu'on lui demande", "star", "teal")

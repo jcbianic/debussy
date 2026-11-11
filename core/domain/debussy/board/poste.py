@@ -42,6 +42,21 @@ label = "Sans suite"
 from = ["cadrage", "en-cours"]
 end = "failure"
 fold = true
+
+[[columns]]
+id = "cadrage"
+label = "Cadrage"
+states = ["cadrage"]
+
+[[columns]]
+id = "en-cours"
+label = "En cours"
+states = ["en-cours"]
+
+[[columns]]
+id = "termine"
+label = "Terminé"
+states = ["fait", "sans-suite"]
 """
 
 ENTRY = "cadrage"  # where a request is born and reopened: entering it wakes the post
