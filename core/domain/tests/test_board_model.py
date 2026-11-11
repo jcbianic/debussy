@@ -637,9 +637,17 @@ def test_the_master_is_briefed_on_its_board_its_role_saying_what_it_is():
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in armed
 
 
-def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_decisions():
+def test_the_orchestrator_is_sent_to_the_two_commands_that_say_the_board_and_its_card_type():
     d = grammar.parse(GATED)
-    text = prompts.orchestration("auto", d, d.cards.types[0])
+    told = prompts.orchestration("auto", d, d.cards.types[0])
+    assert told.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in told  # its role says what it is
+    assert "debussy board show --id auto --workflow" in told and "debussy board show --id auto --card-type idea" in told
+    assert "Ses états" not in told and "Ses décisions" not in told  # described by the commands, not here
+
+
+def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_and_decisions():
+    d = grammar.parse(GATED)
+    text = prompts.workflow("auto", d) + "\n" + prompts.card_type(d.cards.types[0])
     assert text.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in text  # its role says what it is
     assert "- `build` build ; depuis framing, review ; il faut une décision verte « Verdict de cadrage »" in text
     assert "- `demo` La démo" in text
@@ -655,7 +663,7 @@ def test_the_orchestrator_is_briefed_on_the_board_its_conditions_artifacts_and_d
     )
     assert "- `phase` phase, écrit par le Directeur ou une session" in text
     plain = grammar.parse(minimal(TYPE))
-    assert prompts.ORCHESTRATION not in prompts.orchestration("b", plain, plain.cards.types[0])
+    assert prompts.ORCHESTRATION not in prompts.workflow("b", plain) + prompts.card_type(plain.cards.types[0])
     assert "Pas encore de type de carte : aucune carte ne s'y pose" in prompts.brief("b", grammar.parse(minimal()))
 
 
@@ -768,10 +776,10 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     d = grammar.parse(minimal(typed + '[[types.artifacts]]\nid = "diff"\n'))
     t = d.cards.types[0]
     assert [(a.id, a.group, a.form) for a in t.artifacts] == [("questions", "Cadrage", "questionnaire"), ("diff", "", "file")]
-    text = prompts.orchestration("b", d, t)
+    text = prompts.card_type(t)
     assert "`questions` Questions (un questionnaire)" in text and "[[questions]]" in text
     plain = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
-    assert "un questionnaire" not in prompts.orchestration("b", plain, plain.cards.types[0])
+    assert "un questionnaire" not in prompts.card_type(plain.cards.types[0])
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
 
 
@@ -801,7 +809,7 @@ def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_addre
     d = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'))
     t = d.cards.types[0]
     assert [(a.id, a.form) for a in t.artifacts] == [("pr", "link")]
-    assert "`pr` La PR (un lien : `--url`, pas `--file`)" in prompts.orchestration("b", d, t)
+    assert "`pr` La PR (un lien : `--url`, pas `--file`)" in prompts.card_type(t)
     assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
 
 
@@ -862,7 +870,7 @@ def test_the_orchestrator_is_told_which_states_are_end_states():
     d = grammar.parse(
         minimal(TYPE, states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = "success"\n[[states]]\nid = "x"\nend = "failure"\n')
     )
-    text = prompts.orchestration("b", d, d.cards.types[0])
+    text = prompts.workflow("b", d)
     assert (
         "- `done` done (une carte y a fini, réussie)" in text
         and "- `x` x (une carte y a fini, échouée)" in text
@@ -1000,14 +1008,14 @@ def test_a_board_without_a_type_tells_its_sessions_and_the_master_is_asked_for_o
 
 def test_captures_are_a_form_whose_grammar_the_session_is_told_and_comment_is_a_core_kind():
     d = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\nlabel = "Écrans"\nform = "captures"\n'))
-    text = prompts.orchestration("b", d, d.cards.types[0])
+    text = prompts.card_type(d.cards.types[0])
     assert "`screens` Écrans (des captures)" in text and "plan de preuves" in text and "[[shots]]" in text
     assert "comment" in m.CORE_KINDS
 
 
 def test_a_prototype_is_a_form_the_session_is_told_and_another_word_is_refused_with_the_forms():
     d = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "maquette"\nlabel = "Maquette"\nform = "prototype"\n'))
-    text = prompts.orchestration("b", d, d.cards.types[0])
+    text = prompts.card_type(d.cards.types[0])
     assert "`maquette` Maquette (un prototype)" in text and "fichier `.html`" in text and "200 Ko" in text
     assert 'parent.postMessage(message, "*")' in text and '{type: "choice", artifact:' in text and '{type: "note", text:' in text
     assert "ne te renvoie rien" not in text

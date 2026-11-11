@@ -396,3 +396,16 @@ def test_a_routine_that_does_not_exist_or_is_not_named_is_refused(world, cli):
     assert cli("board", "routines", "--id", "zz").exit_code == 1
     assert cli("board", "routines").exit_code == 2
     assert cli("board", "routines", "--id", "nu").output.strip() == "nu: no routine"
+
+
+def test_show_workflow_and_card_type_print_what_an_orchestrator_reads(world, cli):
+    world.define("flux", FLOW)
+    w = cli("board", "show", "--id", "flux", "--workflow")
+    assert w.exit_code == 0 and w.output.startswith("## Le board « Flux » (`flux`)") and "- `doing` doing" in w.output
+    t = cli("board", "show", "--id", "flux", "--card-type", "work")
+    assert t.exit_code == 0 and "## Le type de carte" in t.output and "`diff`" in t.output
+    assert "`diff`" in cli("board", "show", "--id", "flux", "--card-type", "").output  # the first
+    assert json.loads(cli("board", "show", "--id", "flux", "--workflow", "--json").output)["board"] == "flux"
+    assert json.loads(cli("board", "show", "--id", "flux", "--card-type", "work", "--json").output)["type"] == "work"
+    assert cli("board", "show", "--id", "flux", "--card-type", "nope").exit_code == 1
+    assert cli("board", "show", "--id", "flux", "--workflow", "--definition").exit_code == 2
