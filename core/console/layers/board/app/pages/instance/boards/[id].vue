@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Orchestrator: a board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit, under the workflow it draws (and,
 // when it no longer reads, why, to repair it) and its issue groups (this machine's, kept by the ledger: what its cards are armed from);
-// in the rail, its facts, its states and their rules, the sessions that configure it (its master, spoken to from here, and its author),
+// in the rail, its master's conversations (which open its panel), its facts and the agents that hold a post of it,
 // its repository and its clone. Its master has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.
 import { BOARD_COMMANDS } from "../../../utils/boards";
@@ -12,10 +12,12 @@ const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
 const now = useNow();
 const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, path, cloning, grouping, groupForm } = c;
-// Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
+// Its master's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardMaster(data, c.refresh);
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
-const tellRail = async () => { if (await c.tell()) await talk.refresh(); };
+// From the rail: a conversation shown, or begun, in the panel.
+const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
+const beginTalk = () => { talk.begin(); talk.open.value = true; };
 await c.ready;
 // Its commands' acts (ADR 0031): the previous and the next conversation with its master, while the panel is open with two or more.
 useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
@@ -52,7 +54,8 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       <BaseFold title="Workflow" icon="i-lucide-workflow">
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       </BaseFold>
-      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tellRail" />
+      <BoardMasterRail :detail="data" :now="now" :persona="talk.masterPersona.value" @pick="showTalk" @begin="beginTalk" />
+      <BoardRail :detail="data" here />
       <BoardRepository v-model:path="path" :board="data.board" :clone="data.clone" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" @clone="c.clone" />
     </template>
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"

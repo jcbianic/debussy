@@ -2,12 +2,12 @@
 // app/utils/gateway.gen.ts) and the display rules. Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the
 // board's columns; how a card and its moves are drawn is shared with every page that draws a board's cards (app/utils/tile.ts).
 import type { Schemas } from "~/utils/gateway.gen";
+import { lasting, usd } from "../../../../app/utils/format.ts";
 // A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
 import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
 import type { AskForm } from "../../../../app/utils/ask.ts";
 import type { Destination, PageCommands } from "~/utils/keys";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
-import type { PlacedCard } from "~/utils/tile";
 
 export type BoardState = Schemas["StateView"];
 export type BoardView = Schemas["BoardView"];
@@ -49,6 +49,25 @@ export type BoardMaster = Schemas["SessionView"];
 
 /** One of the conversations with a board's master (`BoardDetail.conversations`, newest first, archived ones too): an assignment. */
 export type BoardConversation = Schemas["AssignmentView"];
+
+/** The conversations the rail lists: the most recent not archived, as many as it has room for (the brick gives them newest first). */
+export const boardRecentConversations = (conversations: readonly BoardConversation[], room = 3): BoardConversation[] =>
+  conversations.filter((c) => !c.archived).slice(0, room);
+
+/** The agents that hold a post of the board (its master, its watch, its types' orchestrators, its states' masters), once each, with the
+ * functions they hold, in the order the board names them. */
+export function boardAgents(board: BoardView): { agent: string; functions: string[] }[] {
+  const posts = [board.master, board.watch?.master, ...board.types.map((t) => t.orchestrator), ...board.states.map((s) => s.master)];
+  const held = new Map<string, string[]>();
+  for (const post of posts) {
+    for (const { agent } of post?.agents ?? []) {
+      const functions = held.get(agent) ?? [];
+      if (!functions.includes(post!.function)) functions.push(post!.function);
+      held.set(agent, functions);
+    }
+  }
+  return [...held].map(([agent, functions]) => ({ agent, functions }));
+}
 /** Who a message to the master is for (POST /boards/{id}/master): a conversation by its name, or a new one; none: the gateway's default. */
 export interface BoardTalk { conversation?: string; new?: boolean }
 
@@ -296,11 +315,35 @@ export function boardCapacityText(t: BoardTurns): string {
 export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
   (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "asks" || p.activity.word === "awaits").map((p) => p.card.id)));
 
-/** The cards in the board's line, the next to start first, as the brick numbered them. */
-export function boardInLine(cards: BoardCards | null | undefined): PlacedCard[] {
-  const placed = (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards));
-  return (cards?.turns.queue ?? []).flatMap((id) => placed.filter((p) => p.card.id === id));
+export type BoardWaiting = Schemas["WaitingCard"];
+export type BoardStats = Schemas["BoardStats"];
+
+/** What a board has cost and delivered as the rail's facts: the brick computed every figure, this words them (« — »: nothing to draw it from). */
+export function boardStatsFacts(s: BoardStats) {
+  return [
+    { label: "Coût 24 h", value: usd(s.cost_24h_usd) },
+    { label: "Coût 7 j", value: usd(s.cost_7d_usd) },
+    { label: "Coût total", value: usd(s.cost_usd) },
+    { label: "Par carte terminée", value: s.budget_per_card_usd === null ? "—" : usd(s.budget_per_card_usd) },
+    { label: "Livraison médiane (30 j)", value: lasting(s.delivery_median_s ?? 0) },
+    { label: "Taux d'échec (30 j)", value: s.failure_rate === null ? "—" : `${Math.round(s.failure_rate * 100)} %` },
+    { label: "Réussies", value: s.delivered },
+    { label: "Échouées", value: s.failed },
+    { label: "En cours", value: s.running },
+  ];
 }
+
+const BOARD_WAIT_REASONS: [BoardWaiting["reason"], string][] = [
+  ["capacity", "Board plein"],
+  ["start", "Démarrage à venir"],
+  ["state", "État plein"],
+  ["paused", "En pause"],
+  ["gate", "Retenue par une gate"],
+];
+
+/** What waits, grouped by reason in the order the Director reads them; the brick's order is kept in each group, and a reason with no card is left out. */
+export const boardWaitingGroups = (cards: BoardWaiting[]) =>
+  BOARD_WAIT_REASONS.map(([reason, label]) => ({ reason, label, cards: cards.filter((c) => c.reason === reason) })).filter((g) => g.cards.length);
 
 /** A journal line in words, after who signed it. */
 export function boardLineText(x: BoardLine): string {
