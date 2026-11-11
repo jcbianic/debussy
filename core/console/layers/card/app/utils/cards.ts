@@ -127,10 +127,10 @@ export function cardDefaultTab(groups: readonly CardGroup[], unread = false): st
   return (awaited ?? shelves.find((s) => s.open > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
 }
 
-/** The tab `?vue=` asks for when the card has it, else its default one. */
-export function cardTab(asked: unknown, groups: readonly CardGroup[], unread = false): string {
+/** The tab `?vue=` asks for when the card has it, else `fallback` (by default the card's default tab). */
+export function cardTab(asked: unknown, groups: readonly CardGroup[], fallback = cardDefaultTab(groups)): string {
   const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
-  return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups, unread);
+  return typeof asked === "string" && ids.includes(asked) ? asked : fallback;
 }
 
 /** The pieces of the verdict a card awaits: the types of the deposits its decisions are taken on, once each, in the order they come,

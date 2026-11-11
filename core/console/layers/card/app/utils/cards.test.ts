@@ -307,8 +307,8 @@ test("a message of the orchestrator not read opens the talk, unless a verdict aw
   assert.equal(cardDefaultTab(verdict, true), "framing");
   assert.equal(cardDefaultTab(groups(shelf("q", [5], { form: "questionnaire", open: 1 })), true), CARD_TALK_TAB);
   assert.equal(cardDefaultTab([], true), CARD_TALK_TAB);
-  assert.equal(cardTab(undefined, groups(shelf("demo", [7])), true), CARD_TALK_TAB);
-  assert.equal(cardTab("demo", groups(shelf("demo", [7])), true), "demo");
+  assert.equal(cardTab(undefined, groups(shelf("demo", [7])), CARD_TALK_TAB), CARD_TALK_TAB);   // the fallback the page froze when it opened
+  assert.equal(cardTab("demo", groups(shelf("demo", [7])), CARD_TALK_TAB), "demo");
 });
 
 test("the pieces of a verdict are the types it is taken on, once each, as the board names them", () => {

@@ -11,8 +11,14 @@ export function useCardPage(id: Ref<string>) {
   const focus = ref<string | null>(null);
   watch(id, () => { focus.value = null; });
   const journal = useCardJournal(() => ({ card: id.value, state: focus.value ?? undefined }), { changed: () => data.value?.journal.length });
-  const seen = useCardSeen(() => id.value, () => (data.value ? data.value.orchestrator?.runs ?? 0 : undefined), () => tab.value === CARD_TALK_TAB);
-  const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], seen.opened.value));
+  const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
+  const seen = useCardSeen(() => id.value, () => (data.value ? data.value.orchestrator?.runs ?? 0 : undefined), () => talking.value);
+  // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
+  const opening = ref<string | null>(null);
+  const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], opening.value ?? cardDefaultTab(data.value?.groups ?? [], seen.opened.value)));
+  watch(id, () => { opening.value = null; });
+  watch(seen.taken, (t) => { if (t && opening.value === null) opening.value = cardDefaultTab(data.value?.groups ?? [], seen.opened.value); });
+  watch(tab, (t) => { talking.value = t === CARD_TALK_TAB; }, { immediate: true });
   /** Opens a tab; the address keeps it. */
   const setTab = (t: string) => navigateTo({ query: { ...route.query, vue: t } }, { replace: true });
   /** Puts a state of the course forward (none: takes it back); its journal shows it. */
