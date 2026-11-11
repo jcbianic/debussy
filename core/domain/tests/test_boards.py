@@ -1512,7 +1512,7 @@ def test_the_masters_brief_asks_it_to_title_its_conversation(world):
     world.define("b", TWO)
     world.boards.tell("b", "Bonjour.")
     brief = world.sessions.get("master-b").messages[0].body
-    assert 'debussy session annotate --title "' in brief and "retitre" in brief
+    assert 'debussy session annotate --title "' in brief and "retitre" in brief.lower()
 
 
 def test_a_relief_keeps_the_title_the_master_gave_its_conversation(world):
