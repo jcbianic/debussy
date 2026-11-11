@@ -1,4 +1,4 @@
-"""A board without a Board Master (`master = false`) and a board that takes the post model (`model = "poste"`, ADR 0050): the grammar
+"""A board without a Board Master (`master = false`) and a board that takes the post model (`model = "poste"`, ADR 0051): the grammar
 reads both, the model's definition is the core's, `Boards` refuses to speak to a master that is not there."""
 
 import pytest

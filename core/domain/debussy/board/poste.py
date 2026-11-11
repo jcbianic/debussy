@@ -1,4 +1,4 @@
-"""poste: the model of a post's board (ADR 0050), pure. A board whose file says `model = "poste"` takes its whole definition from `TEXT`,
+"""poste: the model of a post's board (ADR 0051), pure. A board whose file says `model = "poste"` takes its whole definition from `TEXT`,
 the core's, the same for every post; its cards are the **requests** made of the post. `stub(name)` is the three-line file such a board
 starts from; `INSTANCE` and `master_of(board)` are the ids of the boards the core gives the posts, and `MODELS` the models a file may take."""
 
