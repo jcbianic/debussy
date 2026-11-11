@@ -83,6 +83,30 @@ de l'orchestrateur lui donne la commande, et la relance (D5) lui en demande une.
 **D7. La carte garde l'heure de son entrée dans son état** (`state_at`, une migration qui la remplit depuis le journal). « Depuis
 quand » est la durée la plus utile d'une carte, et `updated_at` bouge aussi à l'archivage.
 
+**D15 (amendement, carte 10 ; l'ordre, le retard et la file de `asks` sont remplacés par D16). Un questionnaire ouvert fait `asks`, non `awaits`.** Le Directeur (2026-11-11) : quand des questions sont
+en attente sur la carte, elle attend une séance interactive, et elle doit le dire ainsi ; trancher est réservé au verdict. Et une fois
+les questions déposées, « à l'arrêt » n'est pas tout à fait vrai : au pire, les réponses vont à la file de l'orchestrateur. Un neuvième
+mot, `asks` (la console : « Questions »), ne s'applique qu'aux questions ouvertes de la version courante d'un questionnaire (ADR 0025,
+D3 bis) ; les décisions que le Directeur seul prend et les lignes du journal qui attendent restent `awaits`. `asks` ne masque pas le
+travail : l'ordre devient `done`, puis `awaits` et `failed` (D3), puis `queued` pour son tour (sa place dans la file du board ou de
+son état), `running`, **`asks`**, puis `queued` pour une gate souple ou un message de sous-session en attente, `unstarted`, `idle`,
+`manual`. Tant que l'orchestrateur travaille (ou attend son tour), la carte dit ce travail : les réponses iront à sa file. Une carte qui
+`asks` n'est jamais `late` (le retard est celui d'un verdict attendu), ne figure pas dans la file du Directeur
+(`Cards.awaiting`) ; `since` est la plus ancienne question ouverte. L'attention de l'instance (`instance/attention.py`) est celle de
+l'instance, pas des cartes : elle n'en dit rien. Le mot « verdict » pour ce que `awaits` désigne reste à trancher (la console dit
+encore « Trancher » à la tuile d'un `awaits`).
+
+**D16 (amendement, carte 21). Deux attentes : `asks` passe avant `awaits`, et prime sur D15.** Le Directeur (2026-11-11) : « la
+carte 21 supersede la carte 10 : tu gardes de 10 ce qui ne contredit pas 21, mais 21 est le comportement cible ». `asks` est ce que le
+Directeur doit répondre : les questions ouvertes d'un questionnaire (D15) et les lignes du journal qui attendent une réponse (ADR 0024,
+D13). C'est une attente, non une courtoisie : elle passe avant `awaits` (le verdict n'est attendu qu'une fois la dernière réponse
+donnée : une carte n'attend jamais les deux), avant `running` et `queued` ; `[activity] first` ordonne « à toi » (`asks` ou `awaits`)
+et `failed`. Elle compte pour `late` (un seul seuil), figure dans la file du Directeur (`Cards.awaiting`, les `asks` d'abord, chacun
+par ancienneté : c'est l'ordre de la navigation automatique) ; `since` est la plus ancienne réponse attendue. Ce que D15 garde : le
+mot, les questions de la version courante d'un questionnaire, et la console qui les pose. Ce que D16 remplace : la place de `asks` dans
+l'ordre (D15 la met après `running`), son retard, sa file, et la tuile (« Réponse attendue » / « Verdict attendu », le pied
+« Répondre » / « Trancher »). Le mot « verdict » est donc tranché : c'est `awaits`.
+
 ## Ce que la vue d'une carte porte de plus
 
 La vue d'une carte sur son board (`PlacedCard`) et son détail (`CardDetail`) portent la même `activity`, un `CardActivity` : `word`

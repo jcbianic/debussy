@@ -157,13 +157,14 @@ class CycleRules:
         its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
         is the board's (`[activity]`), not the cycle's (ADR 0024, D14). `spoke`: when the card last said where it is, or wrote a line of a
         kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop. `opened`:
-        the places of lines that wait for the Director though no kind of the card's type answers them (a questionnaire's open questions,
-        which the card's brick reads), dated as the others."""
+        the places of a questionnaire's open questions, which the card's brick reads: the card `asks` (an interactive session is
+        awaited, no verdict), unless something that comes first holds."""
         doing = self._x.activity.doing(
             end=bool(self._cycle.outcome(facts.state)),
             works=works,
             on=[x.on for x in awaited if x.by == d.DIRECTOR_ONLY],
-            lines=[*(w.id for w in asked if w.answerable), *opened],
+            lines=[w.id for w in asked if w.answerable],
+            questions=opened,
             replies=[x.id for x in facts.lines if x.to],
             deposits=facts.deposits,
             at=at,

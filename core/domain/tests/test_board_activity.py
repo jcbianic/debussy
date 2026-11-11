@@ -143,6 +143,39 @@ def test_the_board_s_order_puts_a_failed_orchestrator_against_asks_as_against_aw
     assert doing(_rules(world, DOING + '\n[activity]\nfirst = "failed"\n'), ASKING, failed).word == "failed"
 
 
+def asking(rules: Rules, facts: Facts = CALM, works: Works = RESTING, now: str = NOW, opened=(3,)) -> Doing:
+    cards = rules.cards
+    return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now, opened=opened)
+
+
+@pytest.mark.parametrize(
+    ("works", "word"),
+    [
+        (RESTING, "asks"),
+        (Works(orchestrated=True, orchestrator_status="held"), "asks"),
+        (Works(orchestrated=True), "asks"),
+        (Works(), "asks"),
+        (Works(orchestrated=True, orchestrator_status="running", active=1), "asks"),  # a reply is due, whatever the work (ADR 0023, D16)
+        (Works(orchestrated=True, turn=2), "asks"),
+        (Works(orchestrated=True, orchestrator_status="failed"), "asks"),  # `first = "awaits"`, the default
+    ],
+)
+def test_open_questions_make_a_card_ask_before_its_work_and_its_failure(rules, works, word):
+    assert asking(rules, CALM, works).word == word
+
+
+def test_open_questions_come_before_the_verdict_they_hold_back(rules):
+    assert asking(rules, AWAITING).word == "asks"  # the verdict waits for the last answer
+    assert asking(rules, ASKING).word == "asks"
+
+
+def test_a_card_that_asks_is_dated_by_its_earliest_open_question_and_is_late_as_the_board_says(world, rules):
+    assert asking(rules, opened=(8, 3)) == Doing("asks", AT[3], False)
+    assert asking(rules, opened=(99,)).since == ENTERED  # a line `at` does not hold dates nothing
+    world.define("late", DOING + "\n[activity]\nlate = 1\n")
+    assert asking(world.boards.rules("late"), now="2027-01-01T00:00:00Z").late is True
+
+
 # ---- since when
 
 

@@ -29,6 +29,17 @@ const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim(
 /** What an element's children say, one by one (icons say nothing). */
 const parts = (el: Element | null) => [...(el?.children ?? [])].map((c) => text(c)).filter(Boolean);
 
+test("a card that asks says it in its band, as it is the Director's turn, and offers to answer on its page", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "asks", orchestrator: "id-12", orchestrator_name: "card-12" })));
+  assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "asks");
+  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Réponse attendue", "depuis 12 min"]);
+  assert.equal(find("[data-test=board-card-message]")!.getAttribute("data-kind"), "asks");
+  assert.equal(find("[data-test=board-answer]")!.getAttribute("href"), "/boards/self/cards/12");
+  assert.equal(text(find("[data-test=board-answer]")), "Répondre");
+  assert.equal(find("[data-test=board-decide]"), null);
+  assert.equal(find("[data-test=board-relaunch]"), null);
+});
+
 test("a card that awaits the Director says it in its band, since when, late or not, and offers to decide on its page", async () => {
   const { find, findAll } = await mount(CardTile, props(placed({ word: "awaits", late: true, stalled: false, orchestrator: "id-12", orchestrator_name: "card-12", cost_usd: 0.38 }, { awaited: [FRAMING] })));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "awaits");
@@ -60,7 +71,7 @@ test("a card that awaits only a line waiting for the Director's answer says whic
   const message = find("[data-test=board-card-message]")!;
   assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["asks", "attend : Question au Directeur"]);
   assert.equal(text(find("[data-test=board-card-band] b")), "Réponse attendue");
-  assert.equal(text(find("[data-test=board-decide]")), "Répondre");   // a reply is asked: the foot says to answer, not to judge
+  assert.equal(text(find("[data-test=board-answer]")), "Répondre");   // a reply is asked: the foot says to answer, not to judge
 });
 
 test("a card whose orchestrator failed points to its session and offers to relaunch it; one without, to start it", async () => {

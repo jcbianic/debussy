@@ -39,6 +39,8 @@ test("each activity has its band's words and the one gesture the tile offers", (
   assert.deepEqual(tileActivity("asks"), { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" });
   assert.deepEqual(["failed", "idle", "unstarted", "running", "queued", "manual", "done"].map((w) => tileActivity(w as PlacedActivity["word"]).act),
     ["relaunch", "relaunch", "start", "open", "open", "open", "open"]);
+  assert.deepEqual(tileActivity("asks"), { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" });
+  assert.notEqual(tileActivity("asks").icon, tileActivity("awaits").icon);
   assert.equal(tileActivity("done").label, "");   // a card that is done shows its state's label
 });
 
@@ -61,6 +63,8 @@ test("a tile says one thing under its title, by the card's activity", () => {
   const verdict = { id: "framing", label: "Verdict de cadrage", on: [], by: "director", options: [] };
   const look = { id: "check", label: "Vérification", on: [], by: "", options: [] };
   assert.deepEqual(tileMessage(on({ word: "awaits" }, [verdict]), NOW), { kind: "awaits", text: "attend : Verdict de cadrage", when: "" });
+  assert.deepEqual(tileMessage(on({ word: "asks" }), NOW)?.kind, "asks");
+  assert.equal(tileMessage(on({ word: "asks" }), NOW)!.text, "attend : les réponses à un questionnaire");   // open questions: no line of the journal names them
   assert.equal(tileMessage(on({ word: "failed" }), NOW)?.kind, "failed");
   assert.match(tileMessage(on({ word: "queued" }), NOW)!.text, /créneau/);
   assert.match(tileMessage(on({ word: "unstarted" }), NOW)!.text, /n'a pas démarré/);

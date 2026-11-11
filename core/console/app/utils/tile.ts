@@ -72,7 +72,7 @@ export type TileMessage = { kind: "asks" | "awaits" | "failed" | "progress" | "s
 export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   const a = p.activity;
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
-  if (a.word === "asks") return say("asks", tileAwaitedText({ awaited: [], waiting: p.waiting }));   // an answer first: the verdict waits for it
+  if (a.word === "asks") return say("asks", tileAwaitedText({ awaited: [], waiting: p.waiting }) || "attend : les réponses à un questionnaire");   // an answer first: the verdict waits for it
   if (a.word === "awaits") return say("awaits", tileAwaitedText({ awaited: p.awaited, waiting: [] }));
   if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
   if (a.word === "queued" && a.turn && a.paused) return say("quiet", `Son état est en pause : elle attend, en file, la reprise (n° ${a.turn}).`);

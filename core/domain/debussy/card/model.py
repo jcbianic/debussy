@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, get_args
 
@@ -82,7 +82,8 @@ class Entry:
 @dataclass(frozen=True)
 class Question:
     """A question of a questionnaire: its id (a word), its text, its options (id, label), and what may come with it: its context, the
-    option the orchestrator recommends and why."""
+    option the orchestrator recommends and why, and the option of an earlier question it follows (`after`: (question, option); it is
+    asked only when that option was chosen)."""
 
     id: str
     text: str
@@ -90,6 +91,7 @@ class Question:
     context: str = ""
     recommend: str = ""
     why: str = ""
+    after: tuple[str, str] | None = None
 
     def option(self, id: str) -> str | None:
         """The label of the option `id`, or None."""
@@ -185,7 +187,8 @@ _WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 def questionnaire(text: str) -> tuple[Question, ...]:
     """The questions of a questionnaire's file, checked whole (a mistake is refused with its place): TOML, a `[[questions]]` table per
     question, each with `id` (a word), `text` (one line), `options` (two at least, `{ id, label }`), and, optionally, `context`,
-    `recommend` (one of its options) and `why`."""
+    `recommend` (one of its options), `why`, and `after = { question, option }` (an option of an earlier question: it is asked only
+    when that one was chosen)."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
@@ -201,15 +204,43 @@ def questionnaire(text: str) -> tuple[Question, ...]:
     ids = [q.id for q in found]
     if twice := sorted({x for x in ids if ids.count(x) > 1}):
         raise invalid("QUESTIONNAIRE", f"questions : {twice[0]} est posée deux fois")
+    for i, q in enumerate(found):
+        if q.after:
+            _checked_after(q, found, i)
     return found
+
+
+def _checked_after(q: Question, found: tuple[Question, ...], i: int) -> None:
+    """A condition names an earlier question and one of its options: a question after itself or a later one is refused, so no cycle."""
+    at = f"questions[{i}].after"
+    parent, option = q.after or ("", "")
+    names = [x.id for x in found]
+    if parent not in names:
+        raise invalid("QUESTIONNAIRE", f"{at}.question : {parent} n'existe pas ({', '.join(names)})")
+    if parent == q.id:
+        raise invalid("QUESTIONNAIRE", f"{at}.question : {parent} ne peut pas dépendre d'elle-même")
+    if names.index(parent) > i:
+        raise invalid("QUESTIONNAIRE", f"{at}.question : {parent} vient après, une condition porte sur une question d'avant")
+    if found[names.index(parent)].option(option) is None:
+        raise invalid("QUESTIONNAIRE", f"{at}.option : {option} n'est pas une option de {parent}")
+
+
+def applicable(questions: Sequence[Question], chosen: Mapping[str, str]) -> list[Question]:
+    """The questions that are asked, in order, given the option chosen for each question (`chosen`: question id → option id; a question
+    with no entry or a free answer has none): one that follows an option is asked only when that question is asked and chose it."""
+    asked: list[Question] = []
+    for q in questions:
+        if q.after is None or (any(a.id == q.after[0] for a in asked) and chosen.get(q.after[0]) == q.after[1]):
+            asked.append(q)
+    return asked
 
 
 def _question(q: dict[str, Any], at: str) -> Question:
     def bad(where: str, why: str) -> DomainError:
         return invalid("QUESTIONNAIRE", f"{at}.{where} : {why}")
 
-    if unknown := sorted(set(q) - {"id", "text", "options", "context", "recommend", "why"}):
-        raise bad(unknown[0], "clé inconnue (connues : context, id, options, recommend, text, why)")
+    if unknown := sorted(set(q) - {"id", "text", "options", "context", "recommend", "why", "after"}):
+        raise bad(unknown[0], "clé inconnue (connues : after, context, id, options, recommend, text, why)")
     id = q.get("id")
     if not isinstance(id, str) or not _WORD.fullmatch(id):
         raise bad("id", f"un mot est attendu (minuscules, chiffres, _ -), pas {id!r}")
@@ -239,7 +270,13 @@ def _question(q: dict[str, Any], at: str) -> Question:
             raise bad(k, "un texte est attendu")
     if extra["recommend"] and extra["recommend"] not in {p[0] for p in pairs}:
         raise bad("recommend", f"{extra['recommend']!r} n'est pas une de ses options")
-    return Question(id, text.strip(), tuple(pairs), extra["context"].strip(), extra["recommend"], extra["why"].strip())
+    after = q.get("after")
+    cond: tuple[str, str] | None = None
+    if after is not None:
+        if not isinstance(after, dict) or set(after) != {"question", "option"} or not all(isinstance(v, str) and v for v in after.values()):
+            raise bad("after", '{ question = "<id>", option = "<id>" }')
+        cond = (after["question"], after["option"])
+    return Question(id, text.strip(), tuple(pairs), extra["context"].strip(), extra["recommend"], extra["why"].strip(), cond)
 
 
 PROTOTYPE_MAX = 200_000  # bytes: a page with everything inline, no library
