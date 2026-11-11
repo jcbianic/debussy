@@ -242,6 +242,23 @@ def _question(q: dict[str, Any], at: str) -> Question:
     return Question(id, text.strip(), tuple(pairs), extra["context"].strip(), extra["recommend"], extra["why"].strip())
 
 
+PROTOTYPE_MAX = 200_000  # bytes: a page with everything inline, no library
+
+
+def prototype(name: str, data: bytes) -> None:
+    """A prototype's file is checked: an HTML page (`.html`), UTF-8, `PROTOTYPE_MAX` bytes at most. Refused with its place otherwise."""
+    if not name.lower().endswith(".html"):
+        raise invalid("PROTOTYPE", f"{name} : un prototype est un fichier .html")
+    if len(data) > PROTOTYPE_MAX:
+        raise invalid(
+            "PROTOTYPE", f"{name} : un prototype fait {PROTOTYPE_MAX // 1000} Ko au plus (tout est dedans : script, style, images)"
+        )
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise invalid("PROTOTYPE", f"{name} : un prototype est en UTF-8") from None
+
+
 def is_image(head: bytes) -> bool:
     """Whether a file that starts with `head` (twelve bytes) is a PNG, a JPEG, a GIF or a WebP."""
     return head.startswith(_IMAGES) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")
