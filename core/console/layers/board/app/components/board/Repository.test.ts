@@ -45,7 +45,7 @@ test("a path is designated through the page's model, and a refusal is shown", as
 });
 
 test("a post's board has no repository section: the core refuses it one", async () => {
-  const { find } = await mount(Repository, props({ board: { ...board("", false), model: "poste", master: null } }));
+  const { find } = await mount(Repository, props({ board: { ...board("", false), model: "poste", post: true, master: null } }));
   assert.equal(find("[data-test=board-repository]"), null);
   assert.equal(find("[data-test=board-clone-path]"), null);
 });
