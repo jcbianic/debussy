@@ -402,6 +402,84 @@ def test_an_answer_whose_telling_is_refused_stays_written(auto, tmp_path):
     assert told.told == "" and told.why and auto.cards.get("1").journal[-1].kind == "reply"
 
 
+def placed_card(w):
+    on = w.cards.on_board("self")
+    return next(p for col in on.columns for s in col.states for p in s.cards)
+
+
+def test_a_questionnaire_with_open_questions_makes_the_card_await_the_director_until_all_are_answered(auto, tmp_path):
+    assert auto.cards.get("1").activity.word != "awaits"
+    q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+    for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):  # the card's page and its board's
+        assert (read().word, read().since) == ("awaits", q.at)
+    assert [a.card.id for a in auto.cards.awaiting().cards] == [1]
+    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    assert placed_card(auto).activity.word == "awaits"  # one question is still open
+    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
+    assert auto.cards.get("1").activity.word != "awaits" and placed_card(auto).activity.word != "awaits"
+    assert auto.cards.awaiting().cards == []
+    assert auto.cards.get("1").moves == placed_card(auto).moves  # it gates no move: only its activity says it waited
+
+
+def test_only_the_current_version_of_a_questionnaire_makes_the_card_wait(auto, tmp_path):
+    first = deposit(auto, "questions", tmp_path, "v1.toml", QUESTIONS)
+    second = deposit(auto, "questions", tmp_path, "v2.toml", "[[questions]]" + QUESTIONS.split("[[questions]]")[1])
+    assert placed_card(auto).activity.word == "awaits"
+    auto.cards.answer("1", Answer(artifact=second.id, question="mobile", option="keep"), DIRECTOR)
+    assert placed_card(auto).activity.word != "awaits"  # the first version's open questions are no longer asked
+    assert first.id != second.id
+
+
+def test_an_archived_card_with_an_open_questionnaire_awaits_nothing(auto, tmp_path):
+    deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+    auto.cards.archive("1", DIRECTOR, "fini")
+    assert auto.cards.get("1").activity.word != "awaits"
+
+
+def test_answers_in_a_batch_write_a_line_each_and_tell_the_orchestrator_once(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+    before = len(auto.sessions.get("card-1").messages)
+    told = auto.cards.answer(
+        "1",
+        [
+            Answer(artifact=q.id, question="mobile", option="drop", note="Trop large."),
+            Answer(artifact=q.id, question="default", note="Autre."),
+        ],
+        DIRECTOR,
+    )
+    assert told.told == "queued" and told.count == 2
+    assert told.text == "Sur mobile, garder la colonne Activité ? : La retirer\nQuel tri par défaut ? : Autre."
+    messages = auto.sessions.get("card-1").messages
+    assert len(messages) == before + 1  # one message for the batch
+    assert messages[-1].body.startswith("Réponses sur ta carte 1 « Le tri » :\n- Sur mobile") and "Note : Trop large." in messages[-1].body
+    replies = [e for e in auto.cards.get("1").journal if e.kind == "reply"]
+    assert [e.text for e in replies] == told.text.split("\n")
+    assert [x.answer.note for x in shelves(auto)["questions"].versions[-1].deposits[0].questions] == ["Trop large.", "Autre."]
+    assert placed_card(auto).activity.word != "awaits"
+
+
+def test_a_batch_is_written_whole_or_not_at_all(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+    good = Answer(artifact=q.id, question="mobile", option="keep")
+    for bad, code in (
+        (Answer(artifact=q.id, question="default", option="nope"), "OPTION"),
+        (Answer(artifact=q.id, question="default"), "ANSWER"),
+        (Answer(artifact=q.id, question="ailleurs", option="x"), "QUESTION"),
+    ):
+        assert kind_of(lambda bad=bad: auto.cards.answer("1", [good, bad], DIRECTOR)) == (Kind.INVALID, code)
+    assert kind_of(lambda: auto.cards.answer("1", [], DIRECTOR)) == (Kind.INVALID, "ANSWER")
+    assert [e for e in auto.cards.get("1").journal if e.kind == "reply"] == []
+    assert len(auto.sessions.get("card-1").messages) == 1  # only its brief: nothing was told
+
+
+def test_a_free_answer_is_valid_for_any_question_with_options_or_without(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+    told = auto.cards.answer("1", Answer(artifact=q.id, question="mobile", note="  Ni l'un ni l'autre.  "), DIRECTOR)
+    assert told.text == "Sur mobile, garder la colonne Activité ? : Ni l'un ni l'autre."
+    answer = shelves(auto)["questions"].versions[-1].deposits[0].questions[0].answer
+    assert (answer.option, answer.label, answer.note) == ("", "", "Ni l'un ni l'autre.")
+
+
 def test_a_malformed_questionnaire_is_refused_and_nothing_is_kept(auto, tmp_path):
     assert kind_of(lambda: deposit(auto, "questions", tmp_path, "q.toml", "pas = du toml = du tout")) == (Kind.INVALID, "QUESTIONNAIRE")
     assert kind_of(lambda: auto.cards.deposit("1", "questions", tmp_path / "absent.toml", ORCHESTRATOR)) == (Kind.NOT_FOUND, "FILE")
@@ -436,6 +514,104 @@ def test_a_questionnaire_mistake_is_refused_with_its_place(text, where):
 def test_a_question_says_its_options_label():
     [q] = d.questionnaire("[[questions]]\nid = 'a'\ntext = 't'\noptions = [{id='x',label='X'},{id='y',label='Y'}]")
     assert (q.option("y"), q.option("z"), q.context, q.recommend) == ("Y", None, "", "")
+
+
+# ---- questionnaires: a question that follows an option (ADR 0025, D2 bis)
+
+BRANCH = (
+    QUESTIONS
+    + """
+[[questions]]
+id = "why"
+text = "Pourquoi la retirer ?"
+options = [{ id = "wide", label = "Trop large" }, { id = "ugly", label = "Peu lisible" }]
+after = { question = "mobile", option = "drop" }
+"""
+)
+
+
+def _plain(*lines):
+    base = "[[questions]]\nid = '{0}'\ntext = 't'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n"
+    return "".join(base.format(i) + extra for i, extra in lines)
+
+
+@pytest.mark.parametrize(
+    ("text", "where"),
+    [
+        (_plain(("a", ""), ("b", "after = 3\n")), "questions[1].after"),
+        (_plain(("a", ""), ("b", "after = { question = 'a' }\n")), "questions[1].after"),
+        (_plain(("a", ""), ("b", "after = { question = 'a', option = 'x', plus = 1 }\n")), "questions[1].after"),
+        (_plain(("a", ""), ("b", "after = { question = 'zz', option = 'x' }\n")), "questions[1].after.question : zz n'existe pas"),
+        (_plain(("a", ""), ("b", "after = { question = 'a', option = 'z' }\n")), "questions[1].after.option : z n'est pas une option de a"),
+        (_plain(("a", "after = { question = 'b', option = 'x' }\n"), ("b", "")), "questions[0].after.question : b vient après"),
+        (_plain(("a", "after = { question = 'a', option = 'x' }\n")), "questions[0].after.question : a ne peut pas dépendre d'elle-même"),
+    ],
+)
+def test_a_condition_is_refused_with_its_place(text, where):
+    with pytest.raises(DomainError) as e:
+        d.questionnaire(text)
+    assert e.value.code == "QUESTIONNAIRE" and where in e.value.why
+
+
+def test_a_question_that_follows_an_option_is_asked_only_when_it_was_chosen():
+    mobile, default, why = d.questionnaire(BRANCH)
+    assert (mobile.after, why.after) == (None, ("mobile", "drop"))
+    assert [q.id for q in d.applicable((mobile, default, why), {})] == ["mobile", "default"]
+    assert [q.id for q in d.applicable((mobile, default, why), {"mobile": "keep"})] == ["mobile", "default"]
+    assert [q.id for q in d.applicable((mobile, default, why), {"mobile": "drop"})] == ["mobile", "default", "why"]
+
+
+def test_a_condition_holds_down_a_chain():
+    a, b, c = d.questionnaire(
+        _plain(("a", ""), ("b", "after = { question = 'a', option = 'x' }\n"), ("c", "after = { question = 'b', option = 'y' }\n"))
+    )
+    assert [q.id for q in d.applicable((a, b, c), {"a": "y", "b": "y"})] == ["a"]  # b is not asked, so its answer says nothing
+    assert [q.id for q in d.applicable((a, b, c), {"a": "x", "b": "y"})] == ["a", "b", "c"]
+
+
+def test_the_branch_of_a_question_is_in_its_view_and_only_asked_questions_are_open(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
+    assert [x.after and (x.after.question, x.after.option) for x in q.questions] == [None, None, ("mobile", "drop")]
+    assert shelves(auto)["questions"].open == 2  # « why » is not asked yet
+    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
+    assert shelves(auto)["questions"].open == 2  # « default » and now « why »
+    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
+    assert placed_card(auto).activity.word == "awaits"  # « why » is asked, and open
+    auto.cards.answer("1", Answer(artifact=q.id, question="why", option="wide"), DIRECTOR)
+    assert placed_card(auto).activity.word != "awaits" and shelves(auto)["questions"].open == 0
+
+
+def test_a_question_whose_condition_is_not_met_does_not_make_the_card_await(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
+    auto.cards.answer(
+        "1", [Answer(artifact=q.id, question="mobile", option="keep"), Answer(artifact=q.id, question="default", note="x")], DIRECTOR
+    )
+    assert placed_card(auto).activity.word != "awaits" and shelves(auto)["questions"].open == 0
+
+
+def test_an_answer_that_changes_a_branch_closes_the_question_it_hides(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
+    auto.cards.answer(
+        "1",
+        [Answer(artifact=q.id, question=i, option=o) for i, o in (("mobile", "drop"), ("default", "created"), ("why", "wide"))],
+        DIRECTOR,
+    )
+    assert placed_card(auto).activity.word != "awaits"
+    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)  # « why » is no longer asked
+    assert placed_card(auto).activity.word != "awaits" and shelves(auto)["questions"].open == 0
+    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)  # asked again: its answer stands
+    assert shelves(auto)["questions"].open == 0
+
+
+def test_an_answer_to_a_question_that_is_not_asked_is_refused_and_a_batch_counts_its_own_answers(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
+    refused = Answer(artifact=q.id, question="why", option="wide")
+    assert kind_of(lambda: auto.cards.answer("1", refused, DIRECTOR)) == (Kind.INVALID, "QUESTION")
+    keep = Answer(artifact=q.id, question="mobile", option="keep")
+    assert kind_of(lambda: auto.cards.answer("1", [keep, refused], DIRECTOR)) == (Kind.INVALID, "QUESTION")
+    assert [e for e in auto.cards.get("1").journal if e.kind == "reply"] == []  # whole or nothing
+    drop = Answer(artifact=q.id, question="mobile", option="drop")
+    assert auto.cards.answer("1", [refused, drop], DIRECTOR).count == 2  # the batch itself says « drop »
 
 
 # ---- captures
