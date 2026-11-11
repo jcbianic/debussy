@@ -375,6 +375,71 @@ def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
     return last.status, last.ended_at if last.status in ENDED else None, round(sum(r.cost_usd or 0.0 for r in runs), 6)
 
 
+@dataclass(frozen=True)
+class ModelUsage:
+    """What one model served of a run, as its `result` says it (`modelUsage`): its cost and its tokens."""
+
+    model: str
+    cost_usd: float
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+@dataclass(frozen=True)
+class ModelCost:
+    """A model's share of a cost. `estimated`: the run did not say which model served it, so the model asked for stands in."""
+
+    model: str
+    cost_usd: float
+    input_tokens: int = 0
+    output_tokens: int = 0
+    estimated: bool = False
+
+    @property
+    def family(self) -> str:
+        return family(self.model)
+
+
+FAMILIES = ("opus", "sonnet", "haiku")
+
+
+def family(model: str) -> str:
+    """The family a model belongs to, by its name (`claude-opus-5-5` is opus): opus, sonnet, haiku, else `other`."""
+    name = model.lower()
+    return next((f for f in FAMILIES if f in name), "other")
+
+
+def run_costs(run: Run, served: Sequence[ModelUsage], asked: str) -> list[ModelCost]:
+    """A run's cost by model, the dearest first: what each model served when the run said so, else the whole cost to the model its
+    session asked for, estimated. A run with no cost yet has none."""
+    if served:
+        found = [ModelCost(u.model, u.cost_usd, u.input_tokens, u.output_tokens) for u in served]
+    elif run.cost_usd is not None:
+        found = [ModelCost(asked, run.cost_usd, estimated=True)]
+    else:
+        found = []
+    return sorted(found, key=lambda m: (-m.cost_usd, m.model))
+
+
+def costs_by_model(costs: Sequence[ModelCost]) -> list[ModelCost]:
+    """These shares added up by model, the dearest first; a model is estimated when any of its shares is."""
+    sums: dict[str, ModelCost] = {}
+    for c in costs:
+        before = sums.get(c.model)
+        sums[c.model] = (
+            c
+            if before is None
+            else ModelCost(
+                c.model,
+                before.cost_usd + c.cost_usd,
+                before.input_tokens + c.input_tokens,
+                before.output_tokens + c.output_tokens,
+                before.estimated or c.estimated,
+            )
+        )
+    return sorted(sums.values(), key=lambda m: (-m.cost_usd, m.model))
+
+
 RESULT_TOLD = 1500  # how much of a sub-session's result its owner is told; the rest is in its run
 
 
