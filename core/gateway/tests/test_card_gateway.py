@@ -28,6 +28,7 @@ id = "review"
 [[states]]
 id = "delivered"
 when = [{ decision = "validation" }, { demanded = true }]
+demandable = ["demo", "pr"]
 [agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]
@@ -85,7 +86,9 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
     f.write_bytes(b"GIF89a")
     world.cards.deposit("1", "demo", f)
     waits = client.get("/cards/awaiting").json()["cards"]
-    assert [(a["card"]["id"], a["card"]["board"], a["late"]) for a in waits] == [(1, "auto", False)] and waits[0]["since"]
+    assert [(a["card"]["id"], a["card"]["board"], a["word"], a["late"]) for a in waits] == [(1, "auto", "awaits", False)] and waits[0][
+        "since"
+    ]
 
 
 def test_the_cards_of_every_board_are_counted_by_state(client, world):
@@ -126,8 +129,8 @@ def test_a_line_that_waits_is_answered_by_naming_it_as_the_director(client, worl
     d = client.get("/cards/1").json()
     [waiting] = d["waiting"]
     assert (waiting["id"], waiting["kind"], waiting["text"], waiting["by"]) == (asked.id, "question", "Une page ?", "director")
-    assert [k["id"] for k in waiting["answerable"]] == ["answer"] and d["activity"]["word"] == "awaits"
-    assert client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"][0]["activity"]["word"] == "awaits"
+    assert [k["id"] for k in waiting["answerable"]] == ["answer"] and d["activity"]["word"] == "asks"
+    assert client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"][0]["activity"]["word"] == "asks"
     post = lambda **body: client.post("/cards/1/journal", json={"kind": "answer", "text": "Une seule.", **body})  # noqa: E731
     assert post().status_code == 422  # it names no line
     assert post(to=-1).status_code == 422  # not a place

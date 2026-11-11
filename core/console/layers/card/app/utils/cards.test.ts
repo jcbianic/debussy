@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardAwaitingOrder, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -81,7 +81,7 @@ test("a time spent is said short", () => {
 });
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
-  type, label: type, form: "file", count: ids.length, awaited: false, open: 0,
+  type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0,
   versions: ids.length ? [{ n: 1, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [] })), commit: "", commit_at: "" }] : [],
   ...more,
 });
@@ -117,13 +117,6 @@ test("an answer is awaited while a questionnaire has open questions: the shelves
   assert.deepEqual(cardAnswerAwaited(groups(shelf("questions", [5], { form: "questionnaire", open: 0 }))), []);
 });
 
-test("the cards that await an answer come before those that await a verdict, each group by the longest wait", () => {
-  const a = (id: number, since: string) => ({ card: { id }, since, late: false }) as never;
-  const cards = [a(1, "2026-11-01"), a(2, "2026-11-03"), a(3, "2026-11-02"), a(4, "2026-11-04")];
-  const answering = (x: { card: { id: number } }) => x.card.id === 2 || x.card.id === 4;
-  assert.deepEqual(cardAwaitingOrder(cards, answering).map((x) => x.card.id), [2, 4, 1, 3]);   // 2 and 4 first, though 1 waited longest
-  assert.deepEqual(cardAwaitingOrder(cards, () => false).map((x) => x.card.id), [1, 3, 2, 4]);   // nothing known: by the longest wait
-});
 
 test("an optional type the page does not carry has no tab: asking for it lands on the default tab, and it is never the default", () => {
   const hidden = groups(shelf("demo", [7]));   // « screens » is optional and has no deposit: the page does not send it
@@ -278,7 +271,7 @@ test("a session of a card is drawn under its card, under its board; a board's ma
   assert.equal(sessionHomeCrumbs(null, "libre"), undefined);
 });
 
-const demand = (type: string, more = {}) => ({ state: "validation", state_label: "À valider", type, type_label: type, required: true, deposited: false, missing: true, always: false, ...more });
+const demand = (type: string, more = {}) => ({ state: "validation", state_label: "À valider", type, type_label: type, required: true, deposited: false, missing: true, always: false, description: "", ...more });
 
 test("a type of artifact asked for says how, and whether it is deposited, on its tab; a type nobody asked for says nothing", () => {
   const demands = [demand("shots"), demand("proto", { required: false, missing: false }), demand("plan", { deposited: true, missing: false })];

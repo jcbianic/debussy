@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// A chat bubble: `out` what one says (on the right), `in` the answer (on the left). `wait`: not read yet (outlined); `typing`: it is
+// A chat bubble: `out` what one says (on the right), `in` the answer (on the left), `other` what a third party says (on the left, tinted). `wait`: not read yet (outlined); `typing`: it is
 // working; `tone`: the tint of a state (a failure).
-defineProps<{ side: "in" | "out"; wait?: boolean; typing?: boolean; tone?: Tone }>();
+defineProps<{ side: "in" | "out" | "other"; wait?: boolean; typing?: boolean; tone?: Tone }>();
 </script>
 
 <template>
