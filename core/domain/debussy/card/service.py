@@ -870,24 +870,30 @@ class Cards:
         return self._routine(board, r, rules)
 
     def counts(self) -> CardCounts:
-        """How many cards not archived each board has, by state: cheap, from the ledger alone (the console's sidebar polls it)."""
+        """How many cards not archived each board has, by state, and how many of them await the Director: cheap, from the ledger alone
+        (the console's sidebar polls it)."""
         with self._lock:
             rows = self._store.counts()
         boards: dict[str, dict[str, int]] = {}
         for board, state, n in rows:
             boards.setdefault(board, {})[state] = n
-        return CardCounts(boards=boards)
+        awaiting: dict[str, int] = {}
+        for a in self.awaiting().cards:
+            awaiting[a.card.board] = awaiting.get(a.card.board, 0) + 1
+        return CardCounts(boards=boards, awaiting=awaiting)
 
     def awaiting(self) -> AwaitingCards:
         """The cards not archived that wait for the Director, on every board that has some: those that `asks` an answer first, then
-        those that `awaits` a verdict, the longest wait first in each. Each board's own reading of its cards (`on_board`), so what is
-        listed is what the boards show as `asks` and `awaits`. Cheap, from the ledger alone: the
+        those that `awaits` a verdict, the longest wait first in each, on a board that is not paused. Each board's own reading of its
+        cards (`on_board`), so what is listed, and counted by `counts`, is what the boards show as `asks` and `awaits`. Cheap, from the ledger alone: the
         console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
         with self._lock:
             boards = self._store.boards()
         waits: builtins.list[AwaitingCard] = []
         for board in boards:
             try:
+                if self._boards.paused(board):
+                    continue
                 on = self.on_board(board)
             except DomainError:
                 continue

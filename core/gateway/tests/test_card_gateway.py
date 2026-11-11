@@ -114,10 +114,10 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
 
 def test_the_cards_of_every_board_are_counted_by_state(client, world):
     world.add_board("self", "todo", "draft")
-    assert client.get("/cards/counts").json() == {"boards": {}}
+    assert client.get("/cards/counts").json() == {"boards": {}, "awaiting": {}}
     client.post("/cards", json={"title": "Un", "board": "self"})
     client.post("/cards", json={"title": "Deux", "board": "self"})
-    assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}}
+    assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}, "awaiting": {}}
 
 
 def test_a_journal_is_read_at_a_scope(client, world):

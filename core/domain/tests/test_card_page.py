@@ -422,6 +422,7 @@ def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_an
     for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):  # the card's page and its board's
         assert (read().word, read().since, read().late) == ("asks", q.at, False)
     assert [a.card.id for a in auto.cards.awaiting().cards] == [1]  # the Director owes an answer: the card is in his queue (ADR 0023, D16)
+    assert auto.cards.counts().awaiting == {"self": 1}  # and on its board's badge
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word == "asks"  # one question is still open

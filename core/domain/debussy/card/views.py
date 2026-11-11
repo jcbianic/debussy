@@ -622,9 +622,11 @@ class BoardStats(View):
 
 
 class CardCounts(View):
-    """How many cards not archived each board has, by state (`{board: {state: count}}`): what the console's sidebar draws."""
+    """How many cards not archived each board has, by state (`{board: {state: count}}`), and how many of them await the Director (`awaiting`, a board with none or paused
+    absent): what the console's sidebar draws."""
 
     boards: dict[str, dict[str, int]]
+    awaiting: dict[str, int]
 
 
 class CardsAtState(View):
