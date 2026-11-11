@@ -563,11 +563,13 @@ class CardColumn(View):
 
 class TurnsView(View):
     """A board's capacity held against its cards (what its page shows): the capacity (0: no limit), the cards at work (by number, the
-    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first)."""
+    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first). A board
+    that is `paused` (ADR 0048) starts none of them: they all queue, its capacity as it was."""
 
     capacity: int = 0
     active: list[int] = []
     queue: list[int] = []
+    paused: bool = False
 
 
 class Released(View):
