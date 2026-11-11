@@ -1,6 +1,6 @@
 # ADR 0051 — La file d'exécution : une brique pour les commandes longues
 
-**Statut** : proposé (2026-11-11), cadrage de la carte 23 validé par le Directeur (« Go », et « `debussy test` me semble une bonne approche »).
+**Statut** : proposé (2026-11-11), cadrage de la carte 23 validé par le Directeur (« Go », et « `debussy test` me semble une bonne approche »), amendé par ses réponses : hook `PreToolUse`, capacité par défaut et délai configurables, seuil `warn` de Host configurable.
 Ce premier jet n'en livre que le squelette ; chaque décision ci-dessous est livrée par la tranche qui l'écrit. S'appuie sur l'ADR 0014 (les
 briques et leurs quatre places), l'ADR 0016 (une brique ne nomme que celles au-dessous d'elle), l'ADR 0017 (A9 : ce qu'une brique dit d'une autre
 lui est remis par `build.py`), l'ADR 0018 (l'identité est déclarée, jamais prouvée), l'ADR 0019 (Host), l'ADR 0034 (D5 : baisser ne coupe personne)
@@ -30,21 +30,21 @@ job est exécuté par un superviseur dans son propre groupe de processus, sa sor
 l'appelant dérivé (`DEBUSSY_SESSION_ID`, sinon le Directeur). Livré ici : la table (`SCHEMA_V1`), les états (`model.STATES`) et `Queue.list()`.
 
 **D4. Admission, à venir.** Pure, comme `session.gates.admit` : PAUSE refuse ; la **capacité** retient (le job est gardé, la passe le démarre quand une
-place se libère, dans l'ordre d'arrivée) ; le niveau `bad` de Host retient, `warn` non. Baisser la capacité n'interrompt rien (ADR 0034 D5).
+place se libère, dans l'ordre d'arrivée) ; le niveau de Host retient au-delà d'un seuil `warn` configurable (le niveau `bad` retient toujours). Baisser la capacité n'interrompt rien (ADR 0034 D5).
 Le niveau de Host est un échantillon de 5 minutes : la passe ne démarre qu'un job par tour à `warn`, pour ne pas s'enchaîner sur une mesure périmée
-(limite connue).
+(limite connue). Le seuil configurable : précisé dans les tranches suivantes.
 
-**D5. Capacité : 1 par défaut, de 1 à 8.** Précédence de l'ADR 0049 D2 : le grand livre (table `queue_ceilings`), puis `DEBUSSY_RUN_CAP`, puis 1.
-Le Directeur règle (`DIRECTOR_ONLY`), tout le monde lit (ADR 0049 D3). Les bornes sont écrites deux fois, `CAP_MIN`/`CAP_MAX` (le domaine) et la
+**D5. Capacité : sa valeur par défaut est configurable dans le board** (le défaut de 1 et la borne de 1 à 8 ci-dessous sont provisoires) ; la précédence et la table
+`queue_ceilings` sont à revoir : précisé dans les tranches suivantes. Le Directeur règle (`DIRECTOR_ONLY`), tout le monde lit (ADR 0049 D3). Les bornes sont écrites deux fois, `CAP_MIN`/`CAP_MAX` (le domaine) et la
 contrainte SQL de la migration (la borne dure), comme à l'ADR 0049 D4. `model.py` porte déjà les trois constantes.
 
-**D6. Délai : 30 minutes par défaut** (`TIMEOUT_DEFAULT`, `--timeout` par job). À l'échéance le job est `expired` ; à l'annulation comme à
+**D6. Délai : configurable** (30 minutes provisoirement, `TIMEOUT_DEFAULT`, `--timeout` par job ; où se configure-t-il : précisé dans les tranches suivantes). À l'échéance le job est `expired` ; à l'annulation comme à
 l'échéance, SIGTERM au groupe, puis SIGKILL après un répit de 5 s s'il reste des survivants, et la disparition du groupe est vérifiée. Un
 processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à sable.
 
-**D7. Contraindre les sessions : la consigne, et `debussy test` / l'e2e qui se mettent eux-mêmes en file** quand `DEBUSSY_SESSION_ID` est posé : la
-voie la plus courte devient la voie sûre. Pas de hook `PreToolUse` ni d'outil restreint : le runner n'en pose aucun, et filtrer des chaînes de
-commande se contourne (`sh -c`, un script). **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de lancer `node --test`
+**D7. Contraindre les sessions : la consigne, un hook `PreToolUse` sur `Bash`, et `debussy test` / l'e2e qui se mettent eux-mêmes en file** quand
+`DEBUSSY_SESSION_ID` est posé : la voie la plus courte devient la voie sûre. Le hook (sa pose par le runner, ce qu'il refuse) : précisé dans les tranches
+suivantes ; filtrer des chaînes de commande se contourne (`sh -c`, un script), il reste donc un garde-fou. **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de lancer `node --test`
 elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est jamais présentée comme une frontière.
 
 **D8. L'interface.** `debussy run -- <commande>` dépose, attend dans le terminal et rend la sortie en direct et le code retour de la commande
@@ -54,12 +54,12 @@ elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est ja
 ## Le découpage
 
 1. Le squelette, cette ADR et les mots *Job* et *File* du glossaire (livré ici). 2. Le cœur : modèle, `submit`/`get`, la passe, le superviseur,
-`run --` bloquant. 3. L'annulation et le délai. 4. La capacité réglable. 5. La porte du niveau machine. 6. La passerelle et la console. 7. L'adoption :
+`run --` bloquant. 3. L'annulation et le délai. 4. La capacité et le délai configurables. 5. La porte du niveau machine. 6. La passerelle et la console. 7. L'adoption :
 consignes, `debussy test` et l'e2e par la file.
 
 ## Écarté
 
 - Un outil sans état (verrou fichier, pidfile) : ni file visible, ni ordre garanti, ni historique.
 - Étendre Session : elle ne porte que les runs de Claude (ADR 0013).
-- Un hook ou un outil restreint, pour l'instant : possible plus tard, en tranche dédiée, si la consigne ne suffit pas.
+- Un outil restreint (`--disallowedTools`) : le hook suffit.
 - Hors périmètre : les priorités entre jobs, plusieurs files, plusieurs machines, des limites de CPU ou de mémoire par job.
