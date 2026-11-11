@@ -212,7 +212,8 @@ The hard gate the Director sets on a host to refuse every new run.
 _Avoid_: Freeze, maintenance mode
 
 **Capacity**:
-The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
+The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate. Its *cap* is a setting of the ledger,
+the Director's to change from the console with no restart (`DEBUSSY_CAP` is only its first value, ADR 0045); lowering it stops no run.
 _Avoid_: Pool, saturation, slots
 
 **Priority**:
