@@ -264,7 +264,7 @@ class Boards:
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := self._conversation(talks, conversation, new)) is not None:
             if held.due:  # its context reached its threshold: its post passes the hand before its next run
-                return self._relieve(b.id, held, self._master_birth(b, x, brief, held.title), why + text, caller, files)
+                return self._relieve(b.id, held, self._master_birth(b, x, brief, held.current.title or held.title), why + text, caller, files)
             return self._agents.tell(
                 AssignmentTell(name=held.key, text=why + text, files=files or []), caller
             )  # its role, whatever the board names now
