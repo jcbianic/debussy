@@ -31,8 +31,8 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
     <BaseClamp v-if="detail.card.brief" class="card-brief" data-test="card-brief"><BaseMarkdown :text="detail.card.brief" /></BaseClamp>
     <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
     <p class="card-totals num" data-test="card-totals">
-      <span>Temps <b>{{ cardDuration(age) }}</b></span>
-      <span class="card-totals__wait">Attente du Directeur <b>{{ cardDuration(detail.waited) }}</b><template v-if="waiting"> + {{ cardDuration(waiting) }} en cours</template></span>
+      <span>Temps <b>{{ lasting(age) }}</b></span>
+      <span class="card-totals__wait">Attente du Directeur <b>{{ lasting(detail.waited) }}</b><template v-if="waiting"> + {{ lasting(waiting) }} en cours</template></span>
       <span>Sessions <b>{{ detail.sessions.length }}</b></span>
     </p>
     <div class="card-split" :data-wide="tab === CARD_TALK_TAB || undefined">
