@@ -124,6 +124,11 @@ SCHEMA_V7 = """
     ALTER TABLE sessions ADD COLUMN context_model TEXT NOT NULL DEFAULT '';
 """
 
+# 42. session_ceilings: the caps on this machine's runs, set from the console (one row; no row, or a NULL cap: the environment's).
+SCHEMA_V8 = """
+    CREATE TABLE session_ceilings (id INTEGER PRIMARY KEY CHECK (id = 1), cap INTEGER CHECK (cap BETWEEN 1 AND 99));
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -385,6 +390,14 @@ class SessionStore:
     def spent(self, since: str) -> float:
         """What the runs started at or after `since` cost, in dollars (a run that has not said yet counts for nothing)."""
         return float(self._db.execute("SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ?", (since,)).fetchone()[0])
+
+    def ceiling_cap(self) -> int | None:
+        """The cap on the runs of the machine that was set, or None: the environment's."""
+        row = self._db.execute("SELECT cap FROM session_ceilings WHERE id = 1").fetchone()
+        return None if row is None else row[0]
+
+    def set_ceiling_cap(self, cap: int | None) -> None:
+        self._db.execute("INSERT INTO session_ceilings (id, cap) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET cap = excluded.cap", (cap,))
 
     # ----------------------------------------------------------------------------------------------------------------- runs
 

@@ -24,6 +24,9 @@
         without --name, the declared session. Prints `annotated <name> « <title> »`
     debussy session list [-a] [--status S] [--owner O] [--role R] [--thread T] [--limit N] [--json]
         the sessions not archived, newest first (-a: the archived ones too), then the capacity
+    debussy session ceilings [--cap N | --reset-cap] [--json]
+        the cap on the runs at once on this machine, and where it comes from (ledger, env, default); with --cap N (1 to 99) the
+        Director sets it, the next decision reads it with no restart; --reset-cap hands it back to DEBUSSY_CAP, else 4. A session reads it, never sets it
     debussy session stop --name N [--reason R]       interrupt the live run, the reason kept on it; the session stays
     debussy session archive --name N [--reason R]    out of the default lists, its name free; still wakeable by its uuid
     debussy session sweep                            the engine's pass
@@ -40,7 +43,7 @@ from typing import Annotated
 import typer
 
 from debussy.kernel.errors import invalid, not_found
-from debussy.session import STATUSES, Attachment, Detail, Listing, Start, Tell, Trace, TrailLine, Tree, TreeNode
+from debussy.session import STATUSES, Attachment, Detail, Listing, SetCeilings, Start, Tell, Trace, TrailLine, Tree, TreeNode
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text
 
@@ -207,6 +210,24 @@ def list_(
         as_json,
         text,
     )
+
+
+@app.command()
+@guarded
+def ceilings(
+    cap: Annotated[int | None, typer.Option("--cap", help="Set the cap on the runs at once (1 to 99).")] = None,
+    reset_cap: Annotated[bool, typer.Option("--reset-cap", help="Hand the cap back to DEBUSSY_CAP, else 4.")] = False,
+    as_json: Json = False,
+) -> None:
+    """The ceilings on this machine's runs; with an option, the Director sets one."""
+    debussy = wiring.debussy()
+    sessions = debussy.sessions
+    shown = (
+        sessions.set_ceilings(SetCeilings(cap=cap, reset_cap=reset_cap), caller_of(debussy))
+        if cap is not None or reset_cap
+        else sessions.ceilings()
+    )
+    output(shown, as_json, lambda c: f"cap {c.cap} ({c.cap_source}), from {c.cap_min} to {c.cap_max}")
 
 
 @app.command()

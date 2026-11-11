@@ -227,7 +227,8 @@ core computes it as it computes *late*, with the Card brick's clock; it is never
 _Avoid_: Stuck, blocked (a gate holds a card), late (that is the Director's wait), dead
 
 **Capacity**:
-The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
+The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate. Its *cap* is a setting of the ledger,
+the Director's to change from the console with no restart (`DEBUSSY_CAP` is only its first value, ADR 0049); lowering it stops no run.
 _Avoid_: Pool, saturation, slots
 
 **Priority**:

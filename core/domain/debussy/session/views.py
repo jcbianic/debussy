@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictInt, field_validator
 
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
@@ -348,6 +348,23 @@ class Capacity(View):
     cap: int
     waiting: int
     paused: bool = False
+
+
+class Ceilings(View):
+    """The ceilings on this machine's runs: the cap that governs the CAPACITY gate, where it comes from (`ledger`: the Director set it;
+    `env`: `DEBUSSY_CAP`; `default`: 4), and the bounds a caller may set it within, so the console never copies them."""
+
+    cap: int
+    cap_source: d.CapSource
+    cap_min: int = d.CAP_MIN
+    cap_max: int = d.CAP_MAX
+
+
+class SetCeilings(BaseModel):
+    """A ceiling set: the cap, from `CAP_MIN` to `CAP_MAX`, or `reset_cap` to hand it back to the environment's. Exactly one."""
+
+    cap: StrictInt | None = None  # strict: `true` is not a cap of 1
+    reset_cap: bool = False
 
 
 class Summary(View):

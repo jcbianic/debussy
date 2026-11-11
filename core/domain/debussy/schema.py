@@ -59,6 +59,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V8,  # 41. assignment_ended: where the Agent brick's pass read the runs that ended up to
     board.SCHEMA_V9,  # 42. board_pause: a board paused, since when, this machine's
     card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task master that keeps a stalled card, and the stop it was last told of (ADR 0046)
+    session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
 )
 
 

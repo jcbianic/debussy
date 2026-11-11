@@ -9,6 +9,8 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
   held(owner, role)          the session an owner holds in a role, or None: what a tell addressed by owner and role speaks to
   capacity()                 the runs going, the cap, what waits, the pause
+  ceilings()                 the cap on the runs and where it comes from: the ledger's, else `DEBUSSY_CAP`, else 4 (ADR 0049)
+  set_ceilings(req, caller)  the Director's: set the cap, or hand it back to the environment's; the next decision reads it
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
@@ -58,12 +60,13 @@ from debussy.kernel.text import checked_text, checked_title
 from debussy.session import gates, tree, workspace
 from debussy.session import model as d
 from debussy.session import trace as tr
-from debussy.session.model import Event, Message, Owner, Run, SessionEntry
+from debussy.session.model import CapSource, Event, Message, Owner, Run, SessionEntry, ceilings_director_only, checked_cap
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
     Archived,
     Capacity,
+    Ceilings,
     Detail,
     Ended,
     Listing,
@@ -74,6 +77,7 @@ from debussy.session.views import (
     RunEnded,
     RunView,
     SessionView,
+    SetCeilings,
     Start,
     StepView,
     Stopped,
@@ -122,12 +126,20 @@ class Sessions:
         media: Path,
         model: str = "sonnet",
         cap: int = 4,
+        cap_from_env: bool = False,
         paused: Callable[[], bool] = lambda: False,
         clock: Callable[[], str] = now,
         new_id: Callable[[], str] = new_id,
     ):
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
-        self._model, self._cap, self._paused, self._clock, self._new_id = model, cap, paused, clock, new_id
+        self._model, self._cap, self._cap_from_env, self._paused, self._clock, self._new_id = (
+            model,
+            cap,
+            cap_from_env,
+            paused,
+            clock,
+            new_id,
+        )
         self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -388,7 +400,25 @@ class Sessions:
         lock: a file)."""
         paused = self._paused()
         with self._lock:
-            return Capacity(running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=paused)
+            return Capacity(
+                running=self._store.count_live_runs(), cap=self._current_cap()[0], waiting=self._store.count_pending(), paused=paused
+            )
+
+    def ceilings(self) -> Ceilings:
+        """The ceilings on this machine's runs: the cap and where it comes from. A read of the ledger: cheap, open to every caller."""
+        with self._lock:
+            return self._ceilings()
+
+    def set_ceilings(self, req: SetCeilings, caller: Caller = DIRECTOR) -> Ceilings:
+        """Set the cap on the runs of the machine, or hand it back to the environment's (`reset_cap`): the Director's, read by the next
+        decision with no restart. Lowering it stops no run; it holds what would start (ADR 0049)."""
+        ceilings_director_only(caller)
+        if (req.cap is None) == (not req.reset_cap):
+            raise invalid("CEILINGS", "un plafond à régler : un `cap`, ou `reset_cap`, pas les deux ni aucun")
+        cap = None if req.cap is None else checked_cap(req.cap)  # no cap: `reset_cap`, the other one of the two
+        with self._lock, self._store.transaction():
+            self._store.set_ceiling_cap(cap)
+            return self._ceilings()
 
     def rate_limits(self) -> RateLimits | None:
         """What the last run that read them saw of the account's rate limits; None when no run has. A read of the ledger: cheap."""
@@ -674,8 +704,18 @@ class Sessions:
         ident = self._new_id()
         return next(n for k in range(4, len(ident) + 1) if not self._store.name_taken(n := f"session-{ident[:k]}"))
 
+    def _ceilings(self) -> Ceilings:
+        cap, source = self._current_cap()
+        return Ceilings(cap=cap, cap_source=source)
+
+    def _current_cap(self) -> tuple[int, CapSource]:
+        """The cap the CAPACITY gate reads at each decision, and where it comes from: the ledger's, else the environment's, else 4."""
+        if (set_ := self._store.ceiling_cap()) is not None:
+            return set_, "ledger"
+        return self._cap, "env" if self._cap_from_env else "default"
+
     def _facts(self, paused: bool) -> gates.Facts:
-        return gates.Facts(paused=paused, running=self._store.count_live_runs(), cap=self._cap)
+        return gates.Facts(paused=paused, running=self._store.count_live_runs(), cap=self._current_cap()[0])
 
     def _refresh(self, session: str) -> None:
         """The session's roll-up, from its runs (inside a transaction)."""

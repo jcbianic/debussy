@@ -39,6 +39,32 @@ FILE_MAX = 25 * 1024 * 1024  # a file attached to a message, in bytes
 FILES_MAX = 5  # the files one message carries
 
 
+CAP_MIN, CAP_MAX = 1, 99  # the cap on the runs of the machine, the Director's to set (`session_ceilings`, ADR 0049)
+
+
+type CapSource = Literal["ledger", "env", "default"]  # where the cap in force comes from: the Director's, `DEBUSSY_CAP`, or 4
+
+
+def env_cap(raw: str) -> int:
+    """The cap `DEBUSSY_CAP` gives, held to the same bounds as the Director's, or an invalid start that names the variable."""
+    if not raw.strip().lstrip("-").isdigit():
+        raise invalid("CAP", f"DEBUSSY_CAP doit être un entier de {CAP_MIN} à {CAP_MAX}, pas {raw!r}")
+    return checked_cap(int(raw), "DEBUSSY_CAP")
+
+
+def checked_cap(cap: int, what: str = "le plafond de sessions") -> int:
+    """The cap a caller (or the environment, `what` names it) gave, or an invalid request."""
+    if not CAP_MIN <= cap <= CAP_MAX:
+        raise invalid("CAP", f"{what} va de {CAP_MIN} à {CAP_MAX}, pas {cap}")
+    return cap
+
+
+def ceilings_director_only(caller: Caller) -> None:
+    """The ceilings are the Director's (ADR 0049, D3): a session that sets one is refused. A right against a mistake, never a boundary (ADR 0018)."""
+    if caller.kind == "session":
+        raise refused("DIRECTOR_ONLY", "seul le Directeur règle les plafonds")
+
+
 def valid_name(name: str) -> bool:
     return NAME.fullmatch(name) is not None
 
