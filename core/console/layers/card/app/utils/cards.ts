@@ -63,7 +63,7 @@ export type CardGroup = Schemas["ArtifactGroup"];
 export type CardShelf = Schemas["ArtifactsOfType"];
 export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
-/** What the Director answers to a question of a questionnaire: an option, a note, or both. */
+/** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
 
 export type CardProof = Schemas["ProofView"];
@@ -116,13 +116,25 @@ export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
 /** A stage of the course, under its label: the time spent in its states; « — » when the card never went. */
 export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string => (g.status === "never" ? "—" : lasting(g.seconds));
 
-/** The tab a card's page opens on: the type a decision awaits, else a questionnaire with open questions, else the type deposited
- *  last, else its journal. */
+/** The types of artifact that wait for an answer: a questionnaire whose current version has open questions. The detail says no more
+ *  (a prototype's free note is a line of the journal, tied to no version), so a prototype awaits nothing here. */
+export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => groups.flatMap((g) => g.types).filter((s) => s.open > 0);
+
+/** The tab a card's page opens on: the type that asks for an answer (open questions, a prototype whose version is not yet decided),
+ *  else the type a decision awaits, else the type deposited last, else its journal. */
 export function cardDefaultTab(groups: readonly CardGroup[]): string {
   const shelves = groups.flatMap((g) => g.types);
   const last = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((d) => d.id)));
   const deposited = shelves.filter((s) => s.count > 0).sort((a, b) => last(b) - last(a));
-  return (shelves.find((s) => s.awaited && s.count > 0) ?? shelves.find((s) => s.open > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
+  const prototype = shelves.find((s) => s.form === "prototype" && s.count > 0 && s.versions.at(-1)?.decision === null);
+  return (cardAnswerAwaited(groups)[0] ?? prototype ?? shelves.find((s) => s.awaited && s.count > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
+}
+
+/** The cards that await the Director in the order he is led through them: those that await an answer first (they unblock verdicts),
+ *  then those that await a verdict, each group by the longest wait. `answering` says which card awaits an answer. */
+export function cardAwaitingOrder(cards: readonly CardAwaiting[], answering: (a: CardAwaiting) => boolean): CardAwaiting[] {
+  const rank = (a: CardAwaiting) => (answering(a) ? 0 : 1);
+  return [...cards].sort((a, b) => rank(a) - rank(b) || a.since.localeCompare(b.since) || a.card.id - b.card.id);
 }
 
 /** The tab `?vue=` asks for when the card has it, else its default one. */

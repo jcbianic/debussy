@@ -23,3 +23,15 @@ test("what a prototype proposed is sent as an answer or a journal line; a refusa
   await settle();
   await unmount();
 });
+
+test("the answers of a questionnaire go in one send, a list, and the card is read again", async () => {
+  gateway.on("GET /api/cards/1", {});
+  gateway.on("POST /api/cards/1/answers", { count: 2 });
+  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  const list = [{ artifact: 12, question: "mobile", option: "keep", note: "" }, { artifact: 12, question: "tri", option: "", note: "Autre chose" }];
+  assert.equal(await result.answer(list), true);
+  assert.equal(gateway.to("POST /api/cards/1/answers").length, 1);
+  assert.deepEqual(gateway.to("POST /api/cards/1/answers")[0]!.body, list);
+  await settle();
+  await unmount();
+});
