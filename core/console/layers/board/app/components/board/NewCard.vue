@@ -3,15 +3,21 @@
 // default); what it asks for its next step (BaseAsk); it is born in the board's state marked as its start (`born`, its label). A card is created here, in its board. Presenter: the page holds the form
 // (v-model:form) and sends it (useBoard). `trigger` is the button that opens it (none: the page opens it, as the floating one does); the slot
 // `top` is above the fields.
-import type { BoardCardType, NewBoardCard } from "../../utils/boards";
+import type { BoardCardType, BoardState, NewBoardCard } from "../../utils/boards";
 
-const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: BoardCardType[]; born?: string; trigger?: string }>(), { types: () => [], born: "", trigger: "Nouvelle carte" });
+const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: BoardCardType[]; states?: BoardState[]; born?: string; trigger?: string }>(), { types: () => [], states: () => [], born: "", trigger: "Nouvelle carte" });
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<NewBoardCard>("form", { required: true });
 function set(field: "title" | "brief" | "type", v: string | number) {
   form.value = { ...form.value, [field]: String(v), ...(field === "type" ? { ask: emptyAsk() } : {}) };   // another type may not declare what was asked
 }
-const asked = computed(() => (props.types.find((t) => t.id === form.value.type) ?? props.types[0])?.artifacts ?? []);   // the types the card's type declares
+const chosen = computed(() => props.types.find((t) => t.id === form.value.type) ?? props.types[0]);
+const asked = computed(() => chosen.value?.artifacts ?? []);   // the types the card's type declares
+const steps = computed(() => {   // the steps ahead of its birth on its type's path (a type without a path: the board's) that make something demandable
+  const path = chosen.value?.states?.length ? chosen.value.states : props.states.map((s) => s.id);
+  const ahead = path.slice(path.indexOf(chosen.value?.birth || props.states.find((s) => s.start)?.id || "") + 1);
+  return props.states.filter((s) => ahead.includes(s.id) && s.demandable.length).map((s) => ({ state: s.id, label: s.label, demandable: s.demandable }));
+});
 const where = computed(() => (props.born ? `dans l'état « ${props.born} »` : "dans l'état de naissance du board"));
 defineEmits<{ submit: [] }>();
 </script>
@@ -25,7 +31,7 @@ defineEmits<{ submit: [] }>();
         <option v-for="(t, i) in types" :key="t.id" :value="i === 0 ? '' : t.id">{{ t.label }}</option>
       </select>
     </UFormField>
-    <BaseAsk :types="asked" :form="form.ask" @update:form="(ask) => (form = { ...form, ask })" />
+    <BaseAsk :types="asked" :steps="steps" :form="form.ask" @update:form="(ask) => (form = { ...form, ask })" />
     <UFormField label="Ce qui est demandé"><UTextarea :model-value="form.brief" class="field-wide" :rows="6" data-test="board-new-card-brief" @update:model-value="(v) => set('brief', v)" /></UFormField>
   </BaseFormDialog>
 </template>

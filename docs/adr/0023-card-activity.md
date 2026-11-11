@@ -20,7 +20,8 @@ possède, à commencer par son orchestrateur (ADR 0021, D2), dont le statut est 
 ## Les décisions
 
 **D1. L'activité d'une carte est un mot que la brique Card calcule ; elle n'est jamais gardée.** Elle est rendue dans la vue d'une
-carte sur son board et dans son détail ; la console la dessine, la CLI l'écrit, le master du board la lit. Huit mots :
+carte sur son board et dans son détail ; la console la dessine, la CLI l'écrit, le master du board la lit. Huit mots (un neuvième,
+`asks`, vient en D15) :
 
 | Activité | Quand |
 |---|---|
@@ -81,6 +82,19 @@ de l'orchestrateur lui donne la commande, et la relance (D5) lui en demande une.
 
 **D7. La carte garde l'heure de son entrée dans son état** (`state_at`, une migration qui la remplit depuis le journal). « Depuis
 quand » est la durée la plus utile d'une carte, et `updated_at` bouge aussi à l'archivage.
+
+**D15 (amendement, carte 10). Un questionnaire ouvert fait `asks`, non `awaits`.** Le Directeur (2026-11-11) : quand des questions sont
+en attente sur la carte, elle attend une séance interactive, et elle doit le dire ainsi ; trancher est réservé au verdict. Et une fois
+les questions déposées, « à l'arrêt » n'est pas tout à fait vrai : au pire, les réponses vont à la file de l'orchestrateur. Un neuvième
+mot, `asks` (la console : « Questions »), ne s'applique qu'aux questions ouvertes de la version courante d'un questionnaire (ADR 0025,
+D3 bis) ; les décisions que le Directeur seul prend et les lignes du journal qui attendent restent `awaits`. `asks` ne masque pas le
+travail : l'ordre devient `done`, puis `awaits` et `failed` (D3), puis `queued` pour son tour (sa place dans la file du board ou de
+son état), `running`, **`asks`**, puis `queued` pour une gate souple ou un message de sous-session en attente, `unstarted`, `idle`,
+`manual`. Tant que l'orchestrateur travaille (ou attend son tour), la carte dit ce travail : les réponses iront à sa file. Une carte qui
+`asks` n'est jamais `late` (le retard est celui d'un verdict attendu), ne figure pas dans la file du Directeur
+(`Cards.awaiting`) ; `since` est la plus ancienne question ouverte. L'attention de l'instance (`instance/attention.py`) est celle de
+l'instance, pas des cartes : elle n'en dit rien. Le mot « verdict » pour ce que `awaits` désigne reste à trancher (la console dit
+encore « Trancher » à la tuile d'un `awaits`).
 
 ## Ce que la vue d'une carte porte de plus
 
