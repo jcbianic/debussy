@@ -2017,6 +2017,28 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Mettre le board en pause");
 });
 
+test("a paused board is folded in the sidebar, dimmed and with no pipeline, and its « Reprendre » button resumes it", async () => {
+  await page.goto(`${BASE}/boards/pause`);
+  const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name), clip: { x: 0, y: 0, width: 330, height: 330 } });   // for a demo, not a check
+  const entry = page.locator("[data-test=nav-board-pause]");
+  await entry.waitFor();
+  assert.equal(await page.locator("[data-test=nav-board-pause-resume]").count(), 0);
+  await shot("sidebar-pause-1-before-live.png");
+  await page.locator("[data-test=board-capacity-text]", { hasText: "actives" }).waitFor();   // the page is read and hydrated (the test above left 2 places)
+  await page.click("[data-test=board-capacity-pause]");
+  await page.locator("[data-test=board-capacity-text]", { hasText: "En pause" }).waitFor();
+  await page.locator(".rail__row[data-paused]").waitFor();
+  assert.equal(await page.locator("[data-test=nav-board-pause-hint]").count(), 0);   // one line: no subtitle
+  assert.equal(await page.locator("[data-test=nav-board-pause-pipeline]").count(), 0);
+  assert.equal(await page.locator(".rail__row[data-paused]").count(), 1);
+  await shot("sidebar-pause-2-paused-dimmed-folded.png");
+  await page.click("[data-test=nav-board-pause-resume]");
+  await page.locator("[data-test=nav-board-pause-resume]").waitFor({ state: "detached" });
+  assert.equal(await page.locator(".rail__row[data-paused]").count(), 0);
+  await page.locator("[data-test=board-capacity-pause][aria-label='Mettre le board en pause']").waitFor();   // the board's own page follows
+  await shot("sidebar-pause-3-resumed.png");
+});
+
 test("a state's capacity is set from the chip in its column's head: the second card moved to a full state waits there in line, and is told its turn when the first leaves", async () => {
   writeFileSync(join(instance, "boards", "atterrissage.toml"),
     '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
@@ -2496,8 +2518,9 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une idée à demander");
   const dialog = page.locator("[role=dialog]");
-  await dialog.locator("[data-test=ask-framing] button", { hasText: "Obligatoire" }).click();
-  await dialog.locator("[data-test=ask-proto] button", { hasText: "Facultatif" }).click();
+  await dialog.locator("[data-test=ask-toggle]").click();
+  await dialog.locator("[data-test=ask-framing] .ask__lock").click();
+  await dialog.locator("[data-test=ask-proto] .ask__pick").click();
   await shot("1-creation");
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-card] a", { hasText: "Une idée à demander" }).click();
@@ -2515,7 +2538,9 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   assert.equal(debussy("card", "artifact", "--id", id, "--type", "framing", "--file", framing).status, 0);
   const verdict = page.locator("[data-test=card-decisions]");
   await verdict.waitFor();
-  await verdict.locator("[data-test=ask-shots] button", { hasText: "Obligatoire" }).click();
+  await shot("3-verdict-replie");
+  await verdict.locator("[data-test=ask-toggle]").click();
+  await verdict.locator("[data-test=ask-shots] .ask__lock").click();
   await verdict.locator("[data-test=ask-step]").selectOption("validation");
   await shot("3-verdict");
   await page.click("[data-test=card-option-framing-go]");

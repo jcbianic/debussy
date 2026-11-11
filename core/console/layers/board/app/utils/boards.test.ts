@@ -57,6 +57,9 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux", keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }]).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([]), []);
+  const paused = boardNavItems([{ ...BOARD, paused: true }], { flux: { todo: 2 } })[0]!;   // folded to a line: no hint, no pipeline
+  assert.deepEqual([paused.paused, paused.hint, paused.pipeline], [true, "", undefined]);
+  assert.equal(boardNavItems([{ ...UNREADABLE, paused: true }])[0]!.paused, undefined);   // an unreadable one says that first
   assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "", ask: { to: "", picks: {} } });
 });
 

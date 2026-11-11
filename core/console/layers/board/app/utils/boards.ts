@@ -107,14 +107,15 @@ export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: 
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
  * look (its icon, on a tile of its colour when it has one). Once its cards are counted (`counts`, by board id; null: not yet), a board
- * shows how many and how they are spread; one whose definition no longer reads says so. The first is reached by « g b ». */
+ * shows how many and how they are spread; a paused one, dimmed on one line with no hint (its tooltip says it), offers to resume; one whose definition no longer reads says so. The first is reached by « g b ». */
 export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null): NavItem[] =>
   boards.map((b, n) => {
     const by = counts && !b.problem ? (counts[b.id] ?? {}) : null;
     const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
-    const hint = b.problem ? "définition illisible" : by ? `${total} carte(s)` : `board ${b.id}`;
+    const paused = b.paused && !b.problem;   // folded to one line: « en pause », no pipeline
+    const hint = b.problem ? "définition illisible" : paused ? "" : by ? `${total} carte(s)` : `board ${b.id}`;
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
-      ...(by && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
+      ...(paused && { paused }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
   });
 
 /** The page of the instance's boards (asking for one, configuring each): a place to go, from its page and the palette. */
