@@ -334,6 +334,7 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
             type=t,
             label=a.label if a else t,
             form=a.form if a else "file",
+            description=a.description if a else "",
             count=count,
             awaited=t in asked,
             open=open,
