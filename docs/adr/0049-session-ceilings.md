@@ -1,4 +1,4 @@
-# ADR 0046 — Les plafonds de Session : des réglages du grand livre
+# ADR 0049 — Les plafonds de Session : des réglages du grand livre
 
 **Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Vient de la carte 62 : que le Directeur règle depuis la
 console, sans redémarrage, le plafond de sessions simultanées et un plafond de budget. S'appuie sur l'ADR 0014 (D1, amendé : les variables

@@ -95,6 +95,13 @@ SCHEMA_V10 = """
     CREATE TABLE card_routine_off (board TEXT NOT NULL, routine TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, routine));
 """
 
+# The task master that keeps a card stalled once (ADR 0046): the agent's name, until the card ends, which frees its place in the pool; and
+# the stop it was last told of, the stamp its activity says it since: one row per card, replaced by the stop that follows.
+SCHEMA_V11 = """
+    CREATE TABLE card_watch (card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, watcher TEXT NOT NULL);
+    CREATE TABLE card_watch_told (card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, since TEXT NOT NULL);
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -290,6 +297,43 @@ class CardStore:
             (card, *told),
         )
 
+    def watched(self, board: str) -> dict[int, str]:
+        """The cards of the board kept by a task master, each with its name (archived cards too: freeing them is the pass's)."""
+        sql = "SELECT w.card_id, w.watcher FROM card_watch w JOIN cards c ON c.id = w.card_id WHERE c.board = ?"
+        return {int(r[0]): r[1] for r in self._db.execute(sql, (board,))}
+
+    def watch_ended(self, board: str, ends: Iterable[str]) -> list[int]:
+        """The cards of the board kept by a task master that are archived or at one of these end states: their places are free."""
+        ends = list(ends)
+        sql = (
+            "SELECT w.card_id FROM card_watch w JOIN cards c ON c.id = w.card_id WHERE c.board = ?"
+            " AND (c.archived_at IS NOT NULL OR c.state IN (SELECT value FROM json_each(?)))"
+        )
+        return [int(r[0]) for r in self._db.execute(sql, (board, json.dumps(ends)))]
+
+    def watch_told(self, cards: Iterable[int]) -> dict[int, str]:
+        """Of `cards`, those told to their task master: the stop (its `since`) they were last told of."""
+        ids = list(cards)
+        sql = "SELECT card_id, since FROM card_watch_told WHERE card_id IN (SELECT value FROM json_each(?))"
+        return {int(r[0]): r[1] for r in self._db.execute(sql, (json.dumps(ids),))}
+
+    def set_watch(self, card: int, watcher: str, since: str) -> None:
+        """The card kept by `watcher`, told of its stop `since`."""
+        self._db.execute(
+            "INSERT INTO card_watch (card_id, watcher) VALUES (?, ?) ON CONFLICT(card_id) DO UPDATE SET watcher=excluded.watcher",
+            (card, watcher),
+        )
+        self._db.execute(
+            "INSERT INTO card_watch_told (card_id, since) VALUES (?, ?) ON CONFLICT(card_id) DO UPDATE SET since=excluded.since",
+            (card, since),
+        )
+
+    def clear_watch(self, cards: Iterable[int]) -> None:
+        """These cards no longer kept: their places in the pool are free."""
+        ids = json.dumps(list(cards))
+        self._db.execute("DELETE FROM card_watch WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
+        self._db.execute("DELETE FROM card_watch_told WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
+
     def progress(self, cards: Iterable[int]) -> dict[int, Entry]:
         """The last progress line of each of these cards' journals (a card that has none is left out)."""
         ids = list(cards)
@@ -301,6 +345,17 @@ class CardStore:
             f" (SELECT MAX(id) FROM card_journal WHERE card_id IN ({marks}) AND kind = 'progress' GROUP BY card_id)"
         )
         return {r["card_id"]: _entry(r) for r in self._db.execute(sql, ids)}
+
+    def spoken(self, cards: Iterable[int], kinds: Iterable[str]) -> dict[int, str]:
+        """When each of these cards' journals last took a line of one of these kinds (a card that has none is left out)."""
+        ids, kinds = list(cards), list(kinds)
+        if not ids or not kinds:
+            return {}
+        sql = (
+            "SELECT card_id, at FROM card_journal WHERE id IN (SELECT MAX(id) FROM card_journal"
+            " WHERE card_id IN (SELECT value FROM json_each(?)) AND kind IN (SELECT value FROM json_each(?)) GROUP BY card_id)"
+        )
+        return {r["card_id"]: r["at"] for r in self._db.execute(sql, (json.dumps(ids), json.dumps(kinds)))}
 
     def weighed(self, cards: Iterable[int], kinds: Iterable[str]) -> dict[int, list[Entry]]:
         """The lines of these kinds in these cards' journals, in order: what their boards read."""

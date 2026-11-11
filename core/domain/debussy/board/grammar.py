@@ -89,7 +89,7 @@ whose grammar is this module's:
     [agents.chef]                       # optional: an agent for its assignments, declared, or completing the instance's (agents/<id>.toml) or the
     model = "sonnet"                    # core's of the same id, field by field: the grammar of an agent is the Agent brick's (ADR 0032)
     instructions = "…"
-    function = "board-master"           # the post it may hold: board-master, stage-master, orchestrator or lane-master (ADR 0042)
+    function = "board-master"           # the post it may hold: board-master, stage-master, task-master, orchestrator or lane-master (ADR 0042)
     [agents.chef.persona]
     name = "Ravel"
 
@@ -97,6 +97,11 @@ whose grammar is this module's:
     first = "failed"                    # optional: "awaits" (default) or "failed", which a card shows when it awaits the Director
                                         # and its orchestrator failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
+
+    [watch]                             # optional: the task masters, who are told of a card that stopped without a word (ADR 0046)
+    master = "gardien"                  # required: their post, an agent the board owns, of the function task-master (like a state's `master`)
+    stalled = "30m"                     # required: how long a card must have stood still, unexplained, to be told (1m to 7d)
+    pool = 5                            # optional: the cards each task master keeps at most (1 to 20; default 5)
 
     [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0041)
     id = "architecture"                 # a word, unique among the routines
@@ -132,8 +137,8 @@ board does not declare (a **stray**, after the board was edited or its type chan
 `from`; once there, the `from` holds again. A card whose type the board no longer declares is **off its type**: it moves by the board
 alone and carries nothing; it may be given any type. A card may change type only to one whose path holds its state (ADR 0030).
 
-An agent a post takes (its `master`, a state's `master`, a type's `orchestrator`) is declared by the board, the instance or the core,
-and its function is the post's: a Board Master, a Stage Master, an Orchestrator, a Lane Master; checked when the file is checked, edited
+An agent a post takes (its `master`, a state's `master`, the watch's `master`, a type's `orchestrator`) is declared by the board, the instance or the core,
+and its function is the post's: a Board Master, a Stage Master, a Task Master, an Orchestrator, a Lane Master; checked when the file is checked, edited
 or adopted, given what the core and the instance declare (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
@@ -180,11 +185,14 @@ from debussy.board.model import (
     NAME_AN_AGENT,
     ORCHESTRATOR,
     OUTCOMES,
+    POOL_MAX,
     REPOSITORY,
     ROLE,
     ROUTINE_QUOTAS,
     SESSION_ONLY,
     STAGE_MASTER,
+    TASK_MASTER,
+    WATCH_POOL,
     WEIGHT_MAX,
     WORD,
     Activity,
@@ -202,6 +210,7 @@ from debussy.board.model import (
     Option,
     Post,
     State,
+    Watch,
 )
 from debussy.kernel.errors import invalid
 
@@ -220,6 +229,7 @@ def parse(text: str, agents: Mapping[str, str] | None = None) -> Definition:
         posts = [("board.master", x.master)] + [(f"types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.cards.types)]
         posts += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
         posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
+        posts += [("watch.master", x.watch.master)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
             _held(at, post, known, "ni par le board ([agents.{id}]), ni par l'instance (agents/{id}.toml), ni par le core")
     return x
@@ -321,7 +331,7 @@ class _Reader:
             raise self.bad("roles", "se déclare [agents.<id>] ; « roles » ne se lit plus")
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
-        self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines"})
+        self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "watch"})
         head = self.table(data.get("board"), "board")
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
@@ -342,7 +352,8 @@ class _Reader:
             else Cycle(name, (), "", noun="lane")
         )
         routines = self.routines(data.get("routines", []), cards)
-        return Definition(name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines)
+        watch = self.watch(data["watch"]) if "watch" in data else None
+        return Definition(name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, watch)
 
     def cycle(self, name: str, data: dict[str, Any], at: str, *, lane: bool = False) -> Cycle:
         """The cycle of the cards (the file's root, `at` empty) or of the lanes (`[lanes]`, `at` its place): its types, then its states,
@@ -622,6 +633,21 @@ class _Reader:
         if "late" in a and (not isinstance(late, int) or isinstance(late, bool) or not 1 <= late <= LATE_MAX):
             raise self.bad("activity.late", f"des minutes, de 1 à {LATE_MAX} (une semaine), pas {late!r}")
         return Activity(first, late)
+
+    def watch(self, value: Any) -> Watch:
+        """The board's watch (ADR 0046): its task masters' post and its threshold, both required, and its pool."""
+        w = self.table(value, "watch")
+        self.keys(w, "watch", {"master", "pool", "stalled"})
+        if "master" not in w:
+            raise self.bad("watch.master", NAME_AN_AGENT.format(key="master") + ", dans [watch]")
+        master = self.post(w["master"], "watch.master", TASK_MASTER)
+        if "stalled" not in w:
+            raise self.bad("watch.stalled", 'depuis combien de temps une carte arrêtée est signalée : stalled = "30m" (de 1m à 7d)')
+        stalled = self.minutes(w["stalled"], "watch.stalled")
+        pool = w.get("pool", WATCH_POOL)
+        if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
+            raise self.bad("watch.pool", f"le nombre de cartes d'un task master, un entier de 1 à {POOL_MAX}, pas {pool!r}")
+        return Watch(master, stalled, pool)
 
     def routines(self, value: Any, cards: Cycle) -> tuple[Routine, ...]:
         raw = self.tables(value, "routines")

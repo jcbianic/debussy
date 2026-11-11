@@ -1,20 +1,12 @@
-/* Skin « partition »: editorial, calm, light first. */
-html[data-skin="partition"] {
-  --sk-font-ui: "Schibsted Grotesk", system-ui, sans-serif;
-  --sk-font-display: "Newsreader", Georgia, serif;
-  --sk-font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --sk-radius: 10px;
-  --sk-density: 1.2;
-  --sk-title-weight: 500;
-  --sk-title-tracking: -0.005em;
-  /* shape, depth and texture: a box's border, a pill's rounding, the labels, the title, what floats, the ground's backdrop, a
-     panel's elevation, glass and corners, a key's lip, the accent's fill and its glow. */
-  --sk-stroke: 1px; --sk-round: 99px;
-  --sk-font-label: var(--sk-font-mono); --sk-label-tracking: .1em; --sk-title-size: 26px; --sk-title-case: none;
-  --sk-float: var(--sk-surface); --sk-backdrop: var(--sk-ground); --sk-elevation: none; --sk-glass: none;
-  --sk-panel-radius: var(--sk-radius); --sk-key-depth: 0px; --sk-key-edge: transparent;
-  --sk-accent-fill: var(--sk-accent); --sk-glow: none;
-
+/* Palette « partition »: editorial and calm; a soft violet on blue-grey.
+   A palette is its colours, in both modes, and nothing else: no shape (that is the style's, theme/styles/). Besides the surfaces, the inks
+   and the roles, it gives the colours a style draws with: --sk-float (what floats, opaque), --sk-accent-fill and --sk-glow (the accent's
+   fill and its glow), --sk-key-edge (a key's lip), --sk-cast (what a panel casts: a hard offset or a soft shadow), --sk-hilite (a lit
+   edge), --sk-texture (the lines of a grid, the dots) and --sk-aura-a/-b (the glows of a backdrop). */
+html[data-palette="partition"] {
+  --sk-float: var(--sk-surface); --sk-accent-fill: var(--sk-accent); --sk-glow: none;
+  --sk-key-edge: rgb(0 0 0 / .22); --sk-cast: var(--sk-shadow); --sk-hilite: rgb(255 255 255 / .6);
+  --sk-texture: color-mix(in oklab, var(--sk-ink) 6%, transparent); --sk-aura-a: color-mix(in oklab, var(--sk-accent) 16%, transparent); --sk-aura-b: color-mix(in oklab, var(--sk-info) 14%, transparent);
   --sk-ground: #f3f4f8; --sk-surface: #fbfbfd; --sk-sunk: #e8eaf1; --sk-raised: #ffffff;
   --sk-docked: #ffffff; /* opaque: what is docked at a page's foot hides what scrolls under it */
   --sk-ink: #1b2236; --sk-ink2: #4b5470; --sk-ink3: #5f6884;
@@ -33,7 +25,10 @@ html[data-skin="partition"] {
   --sk-tint-red: #b1403d; --sk-tint-orange: #ad5a1c; --sk-tint-yellow: #8a6a0e; --sk-tint-green: #2f7d6a; --sk-tint-teal: #1d6f7d; --sk-tint-blue: #3a67b0; --sk-tint-violet: #5a49a6; --sk-tint-pink: #a8456b; --sk-tint-on: #ffffff;
   color-scheme: light;
 }
-html.dark[data-skin="partition"] {
+html.dark[data-palette="partition"] {
+  --sk-float: var(--sk-surface); --sk-accent-fill: var(--sk-accent); --sk-glow: none;
+  --sk-key-edge: rgb(0 0 0 / .4); --sk-cast: var(--sk-shadow); --sk-hilite: rgb(255 255 255 / .06);
+  --sk-texture: color-mix(in oklab, var(--sk-ink) 6%, transparent); --sk-aura-a: color-mix(in oklab, var(--sk-accent) 16%, transparent); --sk-aura-b: color-mix(in oklab, var(--sk-info) 14%, transparent);
   --sk-rail-ok: #6fcdb3; --sk-rail-warn: #e2ac55; --sk-rail-bad: #f08a86; --sk-rail-info: #84aaf0;
   --sk-human-on: #1a1207; --sk-logo-tile: #f1f2f8; --sk-bad-solid: #f08a86; --sk-bad-on: #2a0a07; --sk-scrim: rgb(0 0 0 / .6); --sk-shadow: rgb(0 0 0 / .35);
   --sk-ground: #12141f; --sk-surface: #181b29; --sk-sunk: #0d0f18; --sk-raised: #1e2233;

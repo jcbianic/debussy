@@ -1,5 +1,5 @@
 """The budget of the Session brick: dollars over a sliding period that the BUDGET gate lets the runs cost, a soft gate after PAUSE and
-CAPACITY, set by the Director with no restart (ADR 0046, D5). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
+CAPACITY, set by the Director with no restart (ADR 0049, D5). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
 
 import sqlite3
 

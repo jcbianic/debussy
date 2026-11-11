@@ -29,8 +29,9 @@
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
     debussy board capacity --id ID [--state S] [--value N] [--pause | --resume] [--json]
         how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
-        work and those that wait their turn; with --state S, how many may be at that state, and --pause holds it (no card is placed
-        at it that was not there) until --resume; this machine's, kept by the ledger, never in the board's file
+        work and those that wait their turn; --pause holds the board (it starts no card in line and opens no routine, the cards at
+        work finish, its capacity untouched) until --resume; with --state S, how many may be at that state, and --pause holds that
+        state (no card is placed at it that was not there); this machine's, kept by the ledger, never in the board's file
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
@@ -122,8 +123,13 @@ def board_text(b: BoardView) -> str:
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
+    if b.watch:
+        agents = ", ".join(h.agent for h in b.watch.master.agents)
+        lines.append(f"watch: {agents} keep {b.watch.pool} card(s) each, told of one stalled for {every_text(b.watch.stalled)}")
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
+    if b.paused:
+        lines.append("paused: it starts no card in line and opens no routine (debussy board capacity --id ID --resume)")
     return "\n".join(lines)
 
 
@@ -325,16 +331,17 @@ def capacity(
     state: Annotated[
         str, typer.Option(help="A state of the board: its capacity is how many cards may be at it at once, the others queue.")
     ] = "",
-    paused: Annotated[bool | None, typer.Option("--pause/--resume", help="With --state: no card is placed at it until resumed.")] = None,
+    paused: Annotated[
+        bool | None, typer.Option("--pause/--resume", help="Hold the board, or with --state that state, until resumed.")
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """Set a board's capacity, or say it with the cards at work and those that wait their turn; with `--state`, that state's, and
-    its pause (`--pause`: no card is placed at it that was not there; `--resume`)."""
+    """Set a board's capacity, or say it with the cards at work and those that wait their turn; `--pause` holds the board (it starts
+    nothing new, its capacity untouched) until `--resume`. With `--state`, that state's capacity and pause (no card is placed at it
+    that was not there)."""
     debussy = wiring.debussy()
     key = _needed(id)
     if paused is not None:
-        if not state:
-            raise invalid("STATE", "--state manque : dites quel état mettre en pause ou reprendre")
         debussy.boards.set_pause(key, SetPause(state=state, paused=paused), caller_of(debussy))
     if value is not None:
         debussy.boards.set_capacity(key, SetCapacity(value=value, state=state), caller_of(debussy))
@@ -354,6 +361,7 @@ def state_line_text(id: str, state: str, x: StateLineView) -> str:
 
 def turns_text(id: str, t: TurnsView) -> str:
     limit = f"{t.capacity} card(s) at work at once" if t.capacity else "no limit"
+    limit += ", paused" if t.paused else ""
     line = f" in line: {', '.join(map(str, t.queue))}" if t.queue else ""
     return f"capacity {id}: {limit}; at work: {', '.join(map(str, t.active)) or 'none'};{line or ' none in line'}"
 

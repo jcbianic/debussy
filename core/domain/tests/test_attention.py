@@ -84,6 +84,16 @@ def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo,
     assert (first.kind, first.tone, first.act, first.text) == ("unreadable", "bad", "start", "debussy.toml ne se lit pas")
 
 
+def test_a_port_the_file_now_says_otherwise_is_a_change_a_restart_applies(world, demo, tmp_path):
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    (demo / FILE).write_text(TOML + "[ports]\ngateway = 3251\nconsole = 3250\n")
+    [change] = k.state().changes
+    assert (change.field, change.running, change.defined) == ("ports", "gateway 3151 · console 3150", "gateway 3251 · console 3250")
+    [changed] = [a for a in k.state().attention if a.kind == "changed"]
+    assert changed.act == "restart" and changed.detail == "ports : gateway 3151 · console 3150 → gateway 3251 · console 3250"
+
+
 def test_an_installed_debussy_behind_is_said_without_an_act(world, demo, tmp_path):
     k = keeper(world, demo, tmp_path)  # no checkout: installed
     world.published = ["0.1.0", "0.2.0"]
