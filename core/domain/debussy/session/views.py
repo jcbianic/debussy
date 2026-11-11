@@ -373,6 +373,27 @@ class Told(View):
     why: str = ""
 
 
+class RunEnded(View):
+    """A run that ended (done, failed or lost; a run stopped on purpose is not one), as a brick above reads it: its session, whose owner
+    and role say whose it is, its number, how it ended, and the end of its result (`model.result_end`)."""
+
+    session: str
+    name: str
+    owner: str  # its session's owner, as a key (`assignment:3`)
+    owner_name: str
+    role: str
+    n: int
+    status: RunStatus
+    result: str = ""
+
+
+class Ended(View):
+    """The runs that ended after a cursor, in the order they did, and the cursor to read after them next time."""
+
+    cursor: int
+    runs: list[RunEnded] = []
+
+
 class Stopped(View):
     session: str
     name: str

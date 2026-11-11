@@ -27,6 +27,9 @@
   compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
                              version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
+  report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
+                             current session of its owner, in the name of the delegation's session; an owner with no session (one
+                             that owns before it speaks: the Instance Master) is told nothing
   renewal(owner, role)       when the sessions of an assignment (`assignment:<id>`) give way to a new one: its threshold, its post's
                              else its model's else the instance's (`Relief.of`), and its brief, what the new one is told first; the
                              pass's word to Session (`Sessions.sweep`), as `tell` gives it to its own (ADR 0042, D5, D6)
@@ -169,6 +172,40 @@ class Assignments:
             default=self._core.get(req.to),
         )
         return self.tell(AssignmentTell(name=req.name, text=req.text, birth=birth), caller)
+
+    def report(self) -> int:
+        """The brick's pass (ADR 0028, « Ce qui suit », 2; ADR 0016, D2): each run of a delegation that ended since the last pass
+        (`Sessions.ended`, from the cursor kept in its table), told to its owner's current session, which goes on; the sender is the
+        delegation's session (the end of its run is its last word). Its first pass reads from then on. An owner that has no session is
+        told nothing: it never spoke (the Instance Master, whose subjects the Director opens and reads). The cursor moves before the
+        telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
+        would be refused): what ended waits for its resumption. How many were told."""
+        if self._sessions.capacity().paused:
+            return 0
+        with self._lock, self._store.transaction():
+            ended = self._sessions.ended(self._store.cursor())
+            self._store.save_cursor(ended.cursor)
+            pairs = [(r, pair) for r in ended.runs if (pair := self._delegation(r.owner, r.role)) is not None]
+        told = 0
+        for r, (owner, agent) in pairs:
+            if self._sessions.held(_own(owner), owner.entry.role) is None:
+                continue
+            try:
+                self._speak(owner, d.reported(r.name, agent, r.n, r.status, r.result), Caller("session", r.session))
+            except DomainError:  # paused meanwhile (a hard gate): this word is lost, the owner reads its delegation's session itself
+                continue
+            told += 1
+        return told
+
+    def _delegation(self, owner: str, role: str) -> tuple[Listed, str] | None:
+        """Inside the lock: the owner of the delegation whose sessions `owner` holds in `role` (`assignment:<id>`), and the
+        delegation's agent; None when it is no delegation's session."""
+        kind, _, ref = owner.partition(":")
+        found = self._store.listed(id=int(ref)) if kind == "assignment" and ref.isdigit() else []
+        if not found or found[0].entry.role != role or found[0].entry.owner.kind != "assignment":
+            return None
+        parent = self._store.listed(id=int(found[0].entry.owner.ref))
+        return (parent[0], role) if parent else None
 
     def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AssignmentView:
         role = self._declared(birth)
