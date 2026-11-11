@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, boardLookOf, canSetBoardLook, toBoardLookRequest } from "./boards.ts";
+import { boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardInLine, boardLineText, boardMasterText, BOARD_COMMANDS, boardActs, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, boardLookOf, canSetBoardLook, toBoardLookRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -263,6 +263,16 @@ test("a column's limit is drawn for a state the board knows and works at, never 
   assert.equal(boardLimitedState(states, "todo")?.label, "À faire");
   assert.equal(boardLimitedState(states, "done"), undefined);
   assert.equal(boardLimitedState(states, "review"), undefined);
+});
+
+test("the board's page declares [ and ] for the master's conversations, and gives them acts only while there is a conversation to go to", () => {
+  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.talk.previous", ["["]], ["board.talk.next", ["]"]]]);
+  const seen: number[] = [];
+  const acts = boardActs((by) => seen.push(by));
+  acts["board.talk.next"]!();
+  acts["board.talk.previous"]!();
+  assert.deepEqual(seen, [1, -1]);
+  assert.deepEqual(boardActs(undefined), { "board.talk.previous": undefined, "board.talk.next": undefined });
 });
 
 test("a board's look form starts from its words, needs a name, and is sent trimmed", () => {
