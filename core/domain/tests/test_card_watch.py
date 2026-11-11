@@ -1,0 +1,166 @@
+"""A board's watch (ADR 0045, D3, D4): the pass tells the task masters, once per stop, of each card stalled; each keeps `pool` cards
+at most, a new one is born when all are full, a card finished or archived frees its place. A message, never a barrier; one the pause
+refused is told by a later pass. Through the interface, on an in-memory ledger."""
+
+import pytest
+
+from conftest import World
+from debussy.card import NewCard
+from debussy.kernel.caller import Caller
+
+WATCHED = """
+[board]
+name = "Veille"
+
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+
+[agents.card-orchestrator]
+instructions = "Fais avancer la carte."
+
+[agents.gardien]
+function = "task-master"
+instructions = "Relance les cartes arrêtées."
+
+[watch]
+master = "gardien"
+stalled = "1m"
+pool = 5
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+ORCHESTRATOR = Caller("session", "id-0001")
+
+
+@pytest.fixture
+def watched(tmp_path):
+    w = World(cap=40, folder=tmp_path / "boards")  # room for the orchestrators and the task masters
+    w.define("veille", WATCHED)
+    return w
+
+
+def new(w, title="Une carte"):
+    return str(w.cards.create(NewCard(title=title, board="veille")).id)
+
+
+def stall(w, n=1):
+    """`n` new cards, whose orchestrators rest, a minute ago: stalled."""
+    cards = [new(w, f"Carte {i}") for i in range(n)]
+    for c in cards:
+        w.agent.finish(w.sessions.get(w.cards.get(c).orchestrator.name).runs[-1].id)
+    w.sessions.sweep()
+    tick(w, 1)
+    return cards
+
+
+def tick(w, minutes):
+    for _ in range(minutes * 60):
+        w.clock()
+
+
+def masters(w):
+    """Each task master born, by name, with the cards it was told, in order."""
+    found = {}
+    for a in w.assignments.list(owner="board:veille").assignments:
+        if a.role == "gardien" and a.current is not None:  # one the pause refused has no session yet
+            found[a.name] = [
+                int(m.body.split("La carte ")[1].split(" ")[0]) for m in w.sessions.get(a.current.id).messages if "La carte " in m.body
+            ]
+    return found
+
+
+def test_seven_stalled_cards_with_a_pool_of_five_are_kept_by_two_task_masters(watched):
+    cards = stall(watched, 7)
+    watched.cards.sweep()
+    kept = masters(watched)
+    assert {name: len(told) for name, told in kept.items()} == {"task-veille-1": 5, "task-veille-2": 2}
+    assert sorted(c for told in kept.values() for c in told) == sorted(int(c) for c in cards)
+    (first, *_) = watched.assignments.list(owner="board:veille").assignments
+    assert first.owner == "board:veille"
+
+
+def test_the_message_names_the_card_since_when_and_what_to_do_and_asks_to_say_why(watched):
+    (c,) = stall(watched)
+    since = watched.cards.get(c).activity.since
+    watched.cards.sweep()
+    a = watched.assignments.get("task-veille-1").assignment
+    said = watched.sessions.get(a.current.id).messages[-1].body
+    assert f"La carte {c} « Carte 0 » est arrêtée depuis {since}, sans explication" in said
+    assert f"debussy card show --id {c}" in said and f"debussy card relaunch --id {c}" in said and "dire pourquoi" in said
+    assert "Tu es un task master de ce board" in watched.agent.launches[-1][0].prompt  # its brief, what a board's watch says
+
+
+def test_the_pass_replayed_tells_nothing_twice(watched):
+    stall(watched, 3)
+    watched.cards.sweep()
+    before = masters(watched)
+    watched.cards.sweep()
+    watched.cards.sweep()
+    assert masters(watched) == before
+
+
+def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_master(watched):
+    (c,) = stall(watched)
+    watched.cards.sweep()
+    watched.cards.relaunch(c)
+    watched.agent.finish(watched.sessions.get("card-1").runs[-1].id)
+    watched.sessions.sweep()
+    tick(watched, 1)
+    watched.cards.sweep()
+    assert masters(watched) == {"task-veille-1": [int(c), int(c)]}
+
+
+def test_a_card_that_said_why_is_not_told(watched):
+    (c,) = stall(watched)
+    watched.cards.progress(c, "J'attends la CI.", ORCHESTRATOR)
+    watched.cards.sweep()
+    assert masters(watched) == {}
+
+
+def test_a_card_finished_frees_its_place_and_the_next_one_is_kept_by_the_same_task_master(watched):
+    cards = stall(watched, 5)
+    watched.cards.sweep()
+    watched.cards.set_state(cards[0], "done")  # its place is free
+    watched.cards.sweep()
+    (late,) = stall(watched)
+    watched.cards.sweep()
+    kept = masters(watched)
+    assert list(kept) == ["task-veille-1"] and kept["task-veille-1"][-1] == int(late)  # no second task master
+
+
+def test_a_card_archived_frees_its_place_too(watched):
+    cards = stall(watched, 5)
+    watched.cards.sweep()
+    watched.cards.archive(cards[0], reason="en double")
+    watched.cards.sweep()
+    (late,) = stall(watched)
+    watched.cards.sweep()
+    assert list(masters(watched)) == ["task-veille-1"]
+    assert masters(watched)["task-veille-1"][-1] == int(late)
+
+
+def test_a_message_the_pause_refused_is_told_by_a_later_pass(watched):
+    (c,) = stall(watched)
+    watched.paused = True
+    watched.cards.sweep()
+    assert masters(watched) == {}
+    watched.paused = False
+    watched.cards.sweep()
+    assert masters(watched) == {"task-veille-1": [int(c)]}
+
+
+def test_a_board_without_a_watch_tells_no_one(watched):
+    watched.define("libre", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\npool = 5\n', ""))
+    c = watched.cards.create(NewCard(title="Libre", board="libre")).id
+    watched.agent.finish(watched.sessions.get(watched.cards.get(str(c)).orchestrator.name).runs[-1].id)
+    watched.sessions.sweep()
+    tick(watched, 60)
+    watched.cards.sweep()
+    assert watched.assignments.list(owner="board:libre").assignments == []
