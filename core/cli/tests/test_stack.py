@@ -137,6 +137,28 @@ def test_a_port_the_file_leaves_out_keeps_its_default_and_says_so(tmp_path):
     assert (s.gateway_port, s.gateway_from, s.console_port, s.console_from) == (3151, "default", 3250, "debussy.toml")
 
 
+def test_a_port_the_file_writes_at_its_default_is_still_the_file_s(tmp_path):
+    s = settings(tmp_path, **an_instance(tmp_path, "[ports]\ngateway = 3151\n"))
+    assert (s.gateway_port, s.gateway_from, s.console_from) == (3151, "debussy.toml", "default")
+
+
+def test_the_two_ports_must_differ_whatever_gave_them(tmp_path):
+    same = settings(tmp_path, DEBUSSY_CONSOLE_PORT="3251", **an_instance(tmp_path, "[ports]\ngateway = 3251\n"))
+    with pytest.raises(DomainError) as e:
+        stack.apart(same)
+    assert e.value.code == "PORT" and "gateway (debussy.toml)" in e.value.why and "console (environment)" in e.value.why
+    assert "3251" in e.value.why
+    assert stack.apart(settings(tmp_path)).gateway_port == 3151
+
+
+@pytest.mark.parametrize("value", [0, 65536, -1])
+def test_a_port_an_option_gives_is_held_to_the_same_rule(value):
+    with pytest.raises(DomainError) as e:
+        stack.option_port("--gateway-port", value)
+    assert e.value.code == "PORT" and "--gateway-port" in e.value.why
+    assert stack.option_port("--gateway-port", 65535) == 65535
+
+
 def test_the_services_listen_where_the_file_says(tmp_path):
     s = settings(tmp_path, **an_instance(tmp_path, "[ports]\ngateway = 3251\nconsole = 3250\n"))
     gw, co = stack.commands(s)

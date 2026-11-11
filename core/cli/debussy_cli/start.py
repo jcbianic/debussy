@@ -62,7 +62,7 @@ def start(
     i = settings.instance
     runs = f"debussy {debussy_version()}" + (f" (checkout {settings.home})" if settings.home else "")
     typer.echo(f"{runs} for {i.id} ({i.folder})" if i else runs)
-    typer.echo(_ports(s))
+    typer.echo(_ports_line(s))
     ledger = init_ledger(settings)
     typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
     if init_only:
@@ -77,23 +77,24 @@ def start(
                 wiring.reexec()
             settings = _again(settings, s)
             s = _site(settings, gateway_port, console_port)
-            typer.echo(_ports(s))
+            typer.echo(_ports_line(s))
             rebuild = False
     finally:
         signal.signal(signal.SIGTERM, previous)
 
 
 def _site(settings: Settings, gateway: int | None, console: int | None) -> stack.Site:
-    """Where Debussy runs: `stack.Site.of`, the ports an option fixed (not None) over it."""
+    """Where Debussy runs: `stack.Site.of`, the ports an option fixed (not None) over it, and the two ports known to differ."""
     s = stack.Site.of(settings)
     if gateway is not None:
-        s = replace(s, gateway_port=gateway, gateway_from="option")
+        s = replace(s, gateway_port=stack.option_port("--gateway-port", gateway), gateway_from="option")
     if console is not None:
-        s = replace(s, console_port=console, console_from="option")
-    return s
+        s = replace(s, console_port=stack.option_port("--console-port", console), console_from="option")
+    return stack.apart(s)
 
 
-def _ports(s: stack.Site) -> str:
+def _ports_line(s: stack.Site) -> str:
+    """The line `debussy start` says first and after each restart: each port and where it came from."""
     return f"ports: gateway :{s.gateway_port} ({s.gateway_from}), console :{s.console_port} ({s.console_from})"
 
 

@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from debussy.kernel.errors import invalid
-from debussy.kernel.instance import Ports, debussy_version, is_port
+from debussy.kernel.instance import CONSOLE_PORT, GATEWAY_PORT, Instance, Ports, debussy_version, is_port
 from debussy.kernel.settings import Settings
 
 MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
@@ -51,33 +51,54 @@ Origin = Literal["option", "environment", "debussy.toml", "default"]
 RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
 
 
-def _port(env: Mapping[str, str], name: str, file: int, default: int) -> tuple[int, Origin]:
-    """The port the environment gives in `name`, else the instance's file's (`file`; the `default` where it says none), and where it
-    came from: a number from 1 to 65535, or the request is invalid."""
+def _port(env: Mapping[str, str], name: str, key: str, instance: Instance | None) -> tuple[int, Origin]:
+    """The port `key` (gateway or console) of a `Site`, and where it came from: the environment's `name`, else the instance's file if
+    it writes it (even as the default), else the default; a number from 1 to 65535, or the request is invalid."""
     given = env.get(name, "")
-    if not given:
-        return (file, "debussy.toml") if file != default else (default, "default")
-    if not given.isdecimal() or not is_port(int(given)):
-        raise invalid("PORT", f"port invalide : {name} vaut « {given} », il faut un nombre de 1 à 65535")
-    return int(given), "environment"
+    if given:
+        if not given.isdecimal() or not is_port(int(given)):
+            raise invalid("PORT", f"port invalide : {name} vaut « {given} », il faut un nombre de 1 à 65535")
+        return int(given), "environment"
+    if instance and key in instance.ports_written:
+        return getattr(instance.ports, key), "debussy.toml"
+    return getattr(Ports(), key), "default"
+
+
+def option_port(flag: str, value: int) -> int:
+    """A port an option of `debussy start` gives: the same rule as the environment's and the file's."""
+    if not is_port(value):
+        raise invalid("PORT", f"port invalide : {flag} vaut « {value} », il faut un nombre de 1 à 65535")
+    return value
+
+
+def apart(s: Site) -> Site:
+    """`s` once its two ports are known to differ, whatever sources gave them (an option, the environment, the file); else invalid."""
+    if s.gateway_port == s.console_port:
+        raise invalid(
+            "PORT",
+            f"port invalide : le gateway ({s.gateway_from}) et la console ({s.console_from}) auraient tous deux le port {s.gateway_port}, "
+            "il leur en faut deux distincts",
+        )
+    return s
 
 
 @dataclass(frozen=True)
 class Site:
     home: Path | None
     runtime: Path
-    gateway_port: int = 3151
-    console_port: int = 3150
+    gateway_port: int = GATEWAY_PORT
+    console_port: int = CONSOLE_PORT
     instance: Path | None = None  # the instance's folder, handed to the gateway, so the sessions it runs know it too
     gateway_from: Origin = "default"  # where each port came from
     console_from: Origin = "default"
 
     @classmethod
     def of(cls, s: Settings) -> Site:
-        ports = s.instance.ports if s.instance else Ports()
+        """Where Debussy runs by its settings: the environment, then the instance's file, then the defaults (an option comes over
+        them, in `debussy start`; `apart` then checks the ports are two)."""
         (gateway, gateway_from), (console, console_from) = (
-            _port(s.env, "DEBUSSY_GATEWAY_PORT", ports.gateway, Ports().gateway),
-            _port(s.env, "DEBUSSY_CONSOLE_PORT", ports.console, Ports().console),
+            _port(s.env, "DEBUSSY_GATEWAY_PORT", "gateway", s.instance),
+            _port(s.env, "DEBUSSY_CONSOLE_PORT", "console", s.instance),
         )
         folder = s.instance.folder if s.instance else None
         return cls(s.home, s.runtime, gateway, console, folder, gateway_from, console_from)
@@ -113,7 +134,7 @@ class Command:
     env: Mapping[str, str] = field(default_factory=dict)
     url: str = ""
     marker: tuple[Path, str] | None = None
-    origin: str = ""  # for a service: where its port was set (`Origin`), said when something else already answers there
+    origin: Origin | None = None  # for a service: where its port was set, said when something else already answers there
 
 
 def stage_console(s: Site, shipped: Path | None = None, version: str | None = None) -> bool:

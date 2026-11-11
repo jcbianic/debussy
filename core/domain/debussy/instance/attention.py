@@ -28,15 +28,8 @@ if TYPE_CHECKING:
     from debussy.instance.update import UpdateCheck
     from debussy.session import SessionView
 
-FIELDS = (
-    "id",
-    "name",
-    "version",
-    "icon",
-    "product",
-    "ports",
-    "master",
-)  # what a person writes in `[instance]`; `folder` is where it was found
+# the fields of the definition a restart applies: `[instance]`'s, and `ports`, which `[ports]` writes; `folder` is where it was found
+FIELDS = ("id", "name", "version", "icon", "product", "ports", "master")
 
 Act = Literal["", "restart", "update", "start", "open", "check"]
 

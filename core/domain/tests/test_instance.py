@@ -334,6 +334,24 @@ def test_a_bad_ports_table_is_invalid_and_names_the_key(tmp_path, table, named):
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and named in e.value.why
 
 
+def test_one_port_that_meets_the_other_s_default_says_so_and_asks_for_the_other_key(tmp_path):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + "[ports]\ngateway = 3150\n"))
+    assert e.value.why.endswith("ports.gateway : 3150 est déjà le port par défaut de console ; donnez aussi ports.console")
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + "[ports]\nconsole = 3151\n"))
+    assert e.value.why.endswith("ports.console : 3151 est déjà le port par défaut de gateway ; donnez aussi ports.gateway")
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + "[ports]\ngateway = 3000\nconsole = 3000\n"))
+    assert e.value.why.endswith("ports : le gateway et la console ne peuvent pas écouter sur le même port (3000)")
+
+
+def test_the_instance_knows_which_ports_its_file_wrote_even_at_their_default(tmp_path):
+    assert read(define(tmp_path)).ports_written == frozenset()
+    assert read(define(tmp_path, TOML + "[ports]\ngateway = 3151\n")).ports_written == {"gateway"}
+    assert "ports_written" not in read(define(tmp_path)).model_dump()  # the console is not told
+
+
 def test_the_relief_threshold_is_70_percent_by_default_a_model_s_over_it_a_post_s_over_both(tmp_path):
     r = read(define(tmp_path)).relief
     assert (r.threshold, r.of("opus"), r.of("opus", post=50)) == (70, 70, 50)

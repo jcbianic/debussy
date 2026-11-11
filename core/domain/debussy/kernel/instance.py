@@ -71,7 +71,11 @@ class Priority(View):
         )
 
 
+GATEWAY_PORT, CONSOLE_PORT = 3151, 3150  # where `debussy start` listens when nothing says otherwise: the only place they are written
+
+
 def is_port(value: object) -> bool:
+    """Whether a value is a port: an integer from 1 to 65535 (a bool is no port). The one rule, the file's and the environment's."""
     return isinstance(value, int) and not isinstance(value, bool) and 0 < value < 65536
 
 
@@ -79,8 +83,8 @@ class Ports(View):
     """Where `debussy start` listens, on 127.0.0.1: the gateway's port and the console's. A view of the instance, which the console
     shows in its definition."""
 
-    gateway: int = 3151
-    console: int = 3150
+    gateway: int = GATEWAY_PORT
+    console: int = CONSOLE_PORT
 
 
 THRESHOLD = 70  # the instance's threshold when its file says none (ADR 0042, D6: the default left open, proposed at 70 %)
@@ -110,6 +114,7 @@ class Instance(View):
     icon: str | None = None
     product: str | None = None
     ports: Ports = Ports()
+    ports_written: frozenset[str] = Field(default=frozenset(), exclude=True)  # the keys `[ports]` writes: the others are the defaults
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
     relief: Relief = Field(default=Relief(), exclude=True)  # the same
     master: Any = Field(default=None, exclude=True)  # its Instance Master's post as written, read by the instance's module; None: unwritten
@@ -150,6 +155,7 @@ def read(folder: Path) -> Instance:
     product = fields["product"]
     if product is not None and (not isinstance(product, str) or not PRODUCT.fullmatch(product)):
         raise bad("product : un dépôt, owner/name")
+    ports = _ports(data.get("ports", {}), bad)
     return Instance(
         folder=folder,
         id=fields["id"],
@@ -157,7 +163,8 @@ def read(folder: Path) -> Instance:
         version=fields["version"],
         icon=icon,
         product=product,
-        ports=_ports(data.get("ports", {}), bad),
+        ports=ports,
+        ports_written=frozenset(data.get("ports", {})),
         priority=_priority(data.get("priority", {}), bad),
         relief=_relief(data.get("relief", {}), bad),
         master=section.get("master"),
@@ -165,6 +172,7 @@ def read(folder: Path) -> Instance:
 
 
 def _ports(table: object, bad: Callable[[str], DomainError]) -> Ports:
+    """`[ports]` read: each key a port, the two apart (a key left out is the default, so one written can meet it: the message says so)."""
     if not isinstance(table, dict):
         raise bad("ports : une table est attendue, [ports]")
     if unknown := sorted(set(table) - set(Ports.model_fields)):
@@ -174,6 +182,11 @@ def _ports(table: object, bad: Callable[[str], DomainError]) -> Ports:
             raise bad(f"ports.{name} : un numéro de port, un entier de 1 à 65535")
     ports = Ports(**table)
     if ports.gateway == ports.console:
+        left = [k for k in Ports.model_fields if k not in table]
+        if left:  # only one written: the other keeps its default, which it meets
+            raise bad(
+                f"ports.{next(iter(table))} : {ports.gateway} est déjà le port par défaut de {left[0]} ; donnez aussi ports.{left[0]}"
+            )
         raise bad(f"ports : le gateway et la console ne peuvent pas écouter sur le même port ({ports.gateway})")
     return ports
 
