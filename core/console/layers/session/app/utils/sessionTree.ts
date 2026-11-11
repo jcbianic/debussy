@@ -11,7 +11,7 @@ export type TreeLink = Schemas["TreeLink"];
 export type Tree = Schemas["Tree"];
 
 export const DIRECTOR = "director";
-/** How many colours a skin gives to roles (`--sk-role-1` … `--sk-role-N`), besides the Director's and the neutral one. */
+/** How many colours a palette gives to roles (`--sk-role-1` … `--sk-role-N`), besides the Director's and the neutral one. */
 export const ROLE_HUES = 7;
 
 /** The colour slot of a role, knowing none: a role is a free word, so the same word always lands in the same of the ROLE_HUES slots
