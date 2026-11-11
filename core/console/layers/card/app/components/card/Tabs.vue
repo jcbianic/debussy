@@ -4,7 +4,7 @@
 // as time). The page says which is open; a click asks for another.
 import type { CardDemand, CardGroup } from "../../utils/cards";
 
-withDefaults(defineProps<{ groups: readonly CardGroup[]; active: string; journal: number; diff?: number | null; live?: boolean; demands?: readonly CardDemand[] }>(), { diff: null, live: false, demands: () => [] });
+withDefaults(defineProps<{ groups: readonly CardGroup[]; active: string; journal: number; diff?: number | null; live?: boolean; unread?: boolean; demands?: readonly CardDemand[] }>(), { diff: null, live: false, unread: false, demands: () => [] });
 const TAB_ICONS: Record<string, string> = { questionnaire: "i-lucide-list-checks", link: "i-lucide-link" };
 const emit = defineEmits<{ select: [id: string] }>();
 </script>
@@ -16,7 +16,7 @@ const emit = defineEmits<{ select: [id: string] }>();
       <ul role="tablist">
         <li>
           <button type="button" role="tab" class="card-tab card-tab--talk" :aria-selected="active === CARD_TALK_TAB" data-test="card-tab-talk" @click="emit('select', CARD_TALK_TAB)">
-            <UIcon name="i-lucide-messages-square" /><span class="card-tab__label">Échange</span><span v-if="live" class="card-tab__live" title="L'orchestrateur travaille" />
+            <UIcon name="i-lucide-messages-square" /><span class="card-tab__label">Échange</span><span v-if="live" class="card-tab__live" title="L'orchestrateur travaille" /><span v-if="unread && active !== CARD_TALK_TAB" class="card-tab__dot" title="Un message de l'orchestrateur n'est pas lu" data-test="card-talk-unread" />
           </button>
         </li>
       </ul>
