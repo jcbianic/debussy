@@ -535,6 +535,19 @@ def test_a_demand_is_asked_at_creation_alone_or_with_a_decision(world, tmp_path,
     assert json.loads(cli("card", "demand", "--id", "1", "--ask", "demo", "--json").output)["entry"]["kind"] == "demand"
 
 
+def test_a_described_artifact_type_is_read_on_the_card_and_in_the_board_s_card_type(world, cli):
+    world.define(
+        "auto", AUTO.replace('id = "demo"\nlabel = "La démo"', 'id = "demo"\nlabel = "La démo"\ndescription = "Un GIF de dix secondes."')
+    )
+    cli("card", "create", "--title", "T", "--board", "auto", "--ask", "demo", "--ask", "pr:optional")
+    shown = cli("card", "show", "--id", "1").output
+    assert "shelf demo  La démo: Un GIF de dix secondes." in shown and "shelf pr" not in shown
+    assert "demand delivered: La démo required, missing\n  Un GIF de dix secondes.\n" in shown
+    assert "« La démo » : Un GIF de dix secondes." in shown  # the journal's line keeps it
+    typed = cli("board", "show", "--id", "auto", "--card-type", "").output
+    assert "`demo` La démo\n  Un GIF de dix secondes.\n- `pr` La PR" in typed
+
+
 def test_a_demand_refused_is_an_exit_code(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
@@ -548,3 +561,21 @@ def test_a_demand_refused_is_an_exit_code(world, tmp_path, cli):
     assert cli("card", "demand", "--id", "9", "--ask", "demo").exit_code == 1
     assert cli("card", "create", "--title", "U", "--board", "auto", "--ask", "plan").exit_code == 2
     assert "U" not in cli("card", "list").output  # no card was born
+
+
+def test_interactive_flags_a_deposit_the_board_allows_to_be_interactive(world, tmp_path, cli):
+    world.define(
+        "flux",
+        '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[types]]\nid = "c"\n'
+        '[[types.artifacts]]\nid = "notes"\nlabel = "Notes"\n'
+        '[[types.artifacts]]\nid = "maquette"\nlabel = "Maquette"\nform = "prototype"\ninteractive = "optional"\n',
+    )
+    cli("card", "create", "--title", "T", "--board", "flux")
+    page = tmp_path / "m.html"
+    page.write_text("<!doctype html><title>x</title>")
+    note = tmp_path / "n.md"
+    note.write_text("x")
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--file", str(note), "--interactive").exit_code == 2  # never
+    assert cli("card", "artifact", "--id", "1", "--type", "maquette", "--file", str(page), "--interactive").exit_code == 0
+    shown = cli("board", "show", "--id", "flux", "--card-type", "c").output
+    assert "`maquette` Maquette (un prototype) (interactif si tu le déposes avec l'indicateur « interactive » du dépôt" in shown
