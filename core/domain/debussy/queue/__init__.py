@@ -9,33 +9,37 @@ another brick, an extension):
     queue.get(id); queue.list()                  # JobView: its state, its place in line, why it waits, its return code
     queue.wait(id, timeout)                      # the pass until the job ends (or `timeout` seconds): its JobView
     queue.output(id, offset)                     # what it wrote from `offset` on
-    queue.sweep()                                # the engine's pass: ends, lost ones, starts (Swept)
+    queue.cancel(id)                             # a waiting job never starts; a running one has its group stopped
+    queue.ceilings(); queue.set_ceilings(req, caller)   # the cap, the default timeout, the holding level: the Director's to set
+    queue.sweep()                                # the engine's pass: ends, lost ones, expired ones, starts (Swept)
 
+    duration(text)          a duration in seconds, from `90`, `90s`, `5m`, `2h`
     wire(ledger, settings)  the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
-    SCHEMA_V1               its table, an entry of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1, SCHEMA_V2    its tables (jobs; the ceilings), entries of the one ledger's migrations (`debussy.schema`)
 
-DEBUSSY_QUEUE_CAP   the most jobs running at once (default: 1, from 1 to 8)
+DEBUSSY_QUEUE_CAP       the most jobs running at once (default: 1, from 1 to 8)
+DEBUSSY_QUEUE_TIMEOUT   the timeout of a job that asks for none, in seconds or `45m` (default: 30 minutes, 1 minute to 24 hours)
+DEBUSSY_QUEUE_HOLD_AT   the machine's level from which the line holds, `warn` or `bad` (default: bad). The ledger's ceilings come over these.
 
 Behind it, the brick's own files: model.py (the states, the bounds, the admission: pure), views.py (pure), store.py (its table),
 service.py (`Queue`), runner.py + _supervise.py (the real executor, a supervisor per job in its own process group), fake.py (the
-executor of tests). Refusals are `kernel.errors.DomainError`s. Cancelling, the timeout, the settings and the gates on the machine's
-level are the slices after."""
+executor of tests). Refusals are `kernel.errors.DomainError`s. The gate on the machine's level and the board's share are the slices after."""
 
 from __future__ import annotations
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue.fake import FakeExecutor
-from debussy.queue.model import env_cap
+from debussy.queue.model import duration
 from debussy.queue.runner import Local
 from debussy.queue.service import Queue
-from debussy.queue.store import SCHEMA_V1
-from debussy.queue.views import JobView, Swept
+from debussy.queue.store import SCHEMA_V1, SCHEMA_V2
+from debussy.queue.views import Ceilings, JobView, SetCeilings, Swept
 
 
 def wire(ledger: Ledger, settings: Settings) -> Queue:
-    """The brick on the ledger and on this machine; its cap is `DEBUSSY_QUEUE_CAP` (refused outside its bounds)."""
-    return Queue(ledger, Local(settings.runtime / "jobs"), cap=env_cap(settings.env.get("DEBUSSY_QUEUE_CAP")), paused=settings.paused)
+    """The brick on the ledger and on this machine; its variables are read from `settings.env` (refused outside their bounds)."""
+    return Queue(ledger, Local(settings.runtime / "jobs"), env=settings.env, paused=settings.paused)
 
 
-__all__ = ["SCHEMA_V1", "FakeExecutor", "JobView", "Queue", "Swept", "wire"]
+__all__ = ["SCHEMA_V1", "SCHEMA_V2", "Ceilings", "FakeExecutor", "JobView", "Queue", "SetCeilings", "Swept", "duration", "wire"]

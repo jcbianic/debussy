@@ -34,11 +34,17 @@ place se libère, dans l'ordre d'arrivée) ; le niveau de Host retient au-delà 
 Le niveau de Host est un échantillon de 5 minutes : la passe ne démarre qu'un job par tour à `warn`, pour ne pas s'enchaîner sur une mesure périmée
 (limite connue). Le seuil configurable : précisé dans les tranches suivantes.
 
-**D5. Capacité : sa valeur par défaut est configurable dans le board** (le défaut de 1 et la borne de 1 à 8 ci-dessous sont provisoires) ; la précédence et la table
-`queue_ceilings` sont à revoir : précisé dans les tranches suivantes. Le Directeur règle (`DIRECTOR_ONLY`), tout le monde lit (ADR 0049 D3). Les bornes sont écrites deux fois, `CAP_MIN`/`CAP_MAX` (le domaine) et la
-contrainte SQL de la migration (la borne dure), comme à l'ADR 0049 D4. `model.py` porte déjà les trois constantes.
+**D5. Les réglages d'instance sont une ligne du grand livre** (livré, tranche 4). La table `queue_ceilings` (`id` = 1 ; `cap`, `timeout_s`, `hold_at`, nuls
+tant que rien n'est réglé) est celle de la brique Queue. Précédence de l'ADR 0049 D2 : le grand livre, puis `DEBUSSY_QUEUE_CAP`, `DEBUSSY_QUEUE_TIMEOUT`,
+`DEBUSSY_QUEUE_HOLD_AT`, puis le code : **cap 1** (de 1 à 8), **délai 30 min** (de 1 min à 24 h, `45m` ou des secondes), **niveau qui retient `bad`**
+(`warn` ou `bad`). Une variable hors de ses bornes fait refuser le démarrage et se nomme. `Ceilings` dit d'où vient chaque valeur (`ledger`, `env`,
+`default`) et les bornes ; rendre la main (`reset`) remet une valeur à l'environnement. Le Directeur règle (`DIRECTOR_ONLY`, exit 3), tout le monde lit
+(ADR 0049 D3) : `debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--reset NAME]`. Les bornes sont écrites deux fois, dans `model.py`
+(le domaine, qui valide avant d'écrire) et dans les contraintes SQL de la migration (la borne dure). Baisser le plafond n'interrompt rien (ADR 0034 D5).
+`hold_at` n'est que stocké et lu : la porte du niveau de Host est la tranche 5. Ce que le board peut déclarer par-dessus (une part, un délai, un seuil)
+est la tranche 6 ; le délai d'un job reste borné par son seul `--timeout` (au moins une seconde), non par un plafond d'instance.
 
-**D6. Délai : configurable** (30 minutes provisoirement, `TIMEOUT_DEFAULT`, `--timeout` par job ; où se configure-t-il : précisé dans les tranches suivantes). À l'échéance le job est `expired` ; à l'annulation comme à
+**D6. Délai : celui du job** (`timeout_s`, que `--timeout` fixe ; à défaut, le réglage d'instance de D5, copié sur la ligne au dépôt : un job garde le sien). À l'échéance le job est `expired` ; à l'annulation comme à
 l'échéance, SIGTERM au groupe, puis SIGKILL après un répit de 5 s s'il reste des survivants, et la disparition du groupe est vérifiée. Un
 processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à sable. Livré (tranche 3) : le délai est celui du job (`timeout_s`) ; un job
 en attente annulé ne démarre jamais ; un job marqué `cancelled` ou `expired` avant que son groupe soit arrêté (jamais lu comme perdu), sa place libre

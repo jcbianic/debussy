@@ -62,6 +62,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
     session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
     queue.SCHEMA_V1,  # 46. jobs: the long commands asked to run, in line (ADR 0051)
+    queue.SCHEMA_V2,  # 47. queue_ceilings: the cap, the default timeout and the holding level, the Director's to set (ADR 0051)
 )
 
 

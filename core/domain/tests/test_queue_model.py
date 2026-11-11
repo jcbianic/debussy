@@ -3,7 +3,7 @@
 import pytest
 
 from debussy.kernel.errors import DomainError
-from debussy.queue.model import CAP_DEFAULT, Facts, Go, Held, Refused, admit, env_cap
+from debussy.queue.model import Facts, Go, Held, Refused, admit, baseline, duration
 
 
 def test_a_job_goes_when_a_place_is_free():
@@ -20,8 +20,29 @@ def test_the_pause_refuses_before_the_capacity_holds():
     assert admit(Facts(paused=True, running=5, cap=1)) == Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
 
 
-def test_the_cap_is_the_environments_within_its_bounds_or_the_default():
-    assert (env_cap(None), env_cap("3"), env_cap("8")) == (CAP_DEFAULT, 3, 8)
-    for bad in ("0", "9", "two", ""):
-        with pytest.raises(DomainError, match="DEBUSSY_QUEUE_CAP"):
-            env_cap(bad)
+def test_the_baseline_is_the_environments_within_the_bounds_or_the_code_defaults():
+    nothing = baseline({})
+    assert (nothing.cap, nothing.timeout_s, nothing.hold_at) == (1, 1800, "bad")
+    assert {nothing.source(n) for n in ("cap", "timeout", "hold_at")} == {"default"}
+    said = baseline({"DEBUSSY_QUEUE_CAP": "3", "DEBUSSY_QUEUE_TIMEOUT": "45m", "DEBUSSY_QUEUE_HOLD_AT": "warn"})
+    assert (said.cap, said.timeout_s, said.hold_at) == (3, 2700, "warn")
+    assert {said.source(n) for n in ("cap", "timeout", "hold_at")} == {"env"}
+    for var, bad in (
+        ("DEBUSSY_QUEUE_CAP", "0"),
+        ("DEBUSSY_QUEUE_CAP", "9"),
+        ("DEBUSSY_QUEUE_CAP", "two"),
+        ("DEBUSSY_QUEUE_CAP", ""),
+        ("DEBUSSY_QUEUE_TIMEOUT", "30"),
+        ("DEBUSSY_QUEUE_TIMEOUT", "25h"),
+        ("DEBUSSY_QUEUE_TIMEOUT", "soon"),
+        ("DEBUSSY_QUEUE_HOLD_AT", "hot"),
+    ):
+        with pytest.raises(DomainError, match=var):
+            baseline({var: bad})
+
+
+def test_a_duration_is_seconds_with_an_optional_unit():
+    assert [duration(x) for x in ("90", "90s", "5m", "2h")] == [90, 90, 300, 7200]
+    for bad in ("", "m", "1.5h", "-5m", "5 m", "5d"):
+        with pytest.raises(DomainError, match="durée"):
+            duration(bad)
