@@ -18,7 +18,14 @@ class FakeObserver {
 }
 const seen = (isIntersecting: boolean, bottom: number) => observers.at(-1)!.notify([{ isIntersecting, boundingClientRect: { bottom } }]);
 const slots = { title: () => h("span", "Un titre") };
-const install = () => { (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver; };
+// The document as the page reads it: its height, the window's, the scroll, and the header's own height.
+const HEAD = 90;
+const document_ = (scrollHeight: number, scrollY = 30) => {
+  Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: scrollHeight });
+  for (const [k, value] of Object.entries({ innerHeight: 800, scrollY })) Object.defineProperty(window, k, { configurable: true, value });
+};
+const install = () => { (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver; document_(2000); };
+Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get() { return (this as HTMLElement).classList.contains("page-head") ? HEAD : 0; } });
 afterEach(() => { observers.length = 0; delete (globalThis as Record<string, unknown>).IntersectionObserver; });
 
 test("the header turns compact when what sits above it leaves by the top, and unfolds when it comes back", async () => {
@@ -33,6 +40,31 @@ test("the header turns compact when what sits above it leaves by the top, and un
   seen(true, 80);
   await set({});
   assert.equal(page().hasAttribute("data-compact"), false);
+});
+
+test("a page that overflows the window by less than the header's height stays expanded, or the shorter document would bring the sentinel back and flip it for ever", async () => {
+  install();
+  document_(800 + HEAD - 22);  // the sentinel leaves at a scroll of -22 (it sits at 0, the scroll is 30, the bar 52): a document 90 px shorter keeps no more than that, and not past it
+  const { find, set } = await mount(Page, {}, slots);
+  seen(false, 10);
+  await set({});
+  assert.equal(find(".page")!.hasAttribute("data-compact"), false);
+  document_(800 + HEAD - 21);  // one px more of scroll: the sentinel stays out of view once the header is compact
+  seen(false, 10);
+  await set({});
+  assert.equal(find(".page")!.hasAttribute("data-compact"), true);
+  document_(800 + 10);  // compact already: the header stays so while it is out of view, whatever the room
+  seen(false, 5);
+  await set({});
+  assert.equal(find(".page")!.hasAttribute("data-compact"), true);
+});
+
+test("the observer is disconnected with the page", async () => {
+  install();
+  const { unmount } = await mount(Page, {}, slots);
+  assert.equal(observers[0]!.disconnected, false);
+  unmount();
+  assert.equal(observers[0]!.disconnected, true);
 });
 
 test("what leaves by the bottom of the window does not make the header compact", async () => {

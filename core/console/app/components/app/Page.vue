@@ -7,17 +7,25 @@
 // rail to the shell (useAsideClaim), the layout holds its behaviour (useAsideDrawer), AppPageRail draws it, and its sections (BaseFold)
 // declare themselves to it. The rail is there or not from the frame's creation. The header keeps under the shell's bar (52 px) and,
 // once the page has scrolled past where it began, turns compact (`data-compact`: its title on one line, its meta away, its actions
-// kept, the look is the CSS's): a sentinel above it, watched by an observer, so that nothing listens to the scroll.
+// kept, the look is the CSS's): a sentinel above it, watched by an observer, so that nothing listens to the scroll. Compact makes the
+// header, so the document, shorter: where the scroll the page has left, less the header's height, would bring the sentinel back into view,
+// the browser would clamp the scroll, the header flip again and so for ever; such a page stays as it is.
 withDefaults(defineProps<{ railLabel?: string }>(), { railLabel: "Détails" });
 const slots = useSlots();
 const aside = slots.rail ? useAsideClaim() : null;
-const BAR = 52;
+const BAR = 52;  // the shell's bar (`--sk-bar-h`, topbar.css)
 const sentinel = ref<HTMLElement>();
+const head = ref<{ $el: HTMLElement }>();
 const compact = ref(false);
 let watcher: IntersectionObserver | undefined;
 onMounted(() => {
   if (!sentinel.value || typeof IntersectionObserver === "undefined") return;
-  watcher = new IntersectionObserver(([e]) => { compact.value = !!e && !e.isIntersecting && e.boundingClientRect.bottom < BAR; }, { rootMargin: `-${BAR}px 0px 0px 0px` });
+  // The sentinel stays out of view if the scroll the document keeps once shorter (the header's whole height off, at most) is past where it leaves.
+  const room = () => document.documentElement.scrollHeight - (head.value?.$el.offsetHeight ?? 0) - window.innerHeight > sentinel.value!.getBoundingClientRect().bottom + window.scrollY - BAR;
+  watcher = new IntersectionObserver(([e]) => {
+    const past = !!e && !e.isIntersecting && e.boundingClientRect.bottom < BAR;
+    compact.value = past && (compact.value || room());
+  }, { rootMargin: `-${BAR}px 0px 0px 0px` });
   watcher.observe(sentinel.value);
 });
 onBeforeUnmount(() => watcher?.disconnect());
@@ -28,7 +36,7 @@ onBeforeUnmount(() => watcher?.disconnect());
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div ref="sentinel" class="page__sentinel" aria-hidden="true" />
-        <BasePageHeader>
+        <BasePageHeader ref="head">
           <template #title><slot name="title" /></template>
           <template #meta><slot name="meta" /></template>
           <template #actions><slot name="actions" /></template>

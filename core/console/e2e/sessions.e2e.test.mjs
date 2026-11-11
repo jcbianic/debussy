@@ -2280,6 +2280,54 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await shot("5-opened");
 });
 
+test("a card's header turns compact once its page is scrolled, and does not flip for ever on a page that overflows the window by 30 px", async () => {
+  writeFileSync(join(instance, "boards", "demandes.toml"), DEMANDES);
+  for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un titre qui défile", board: "demandes" }) });
+  await page.goto(`${BASE}/boards/demandes/cards/${(await made.json()).id}`);
+  await page.locator(".page-head").waitFor();
+  // The card's page is shorter than the window, and the document never is: a wedge makes the content the taller, whatever the window,
+  // and a window is then cut that the page overflows by `by` px.
+  await page.evaluate(() => { const wedge = document.createElement("div"); wedge.style.height = "2000px"; document.querySelector(".page__main").append(wedge); });
+  const content = await page.evaluate(() => document.documentElement.scrollHeight);
+  const overflowing = (by) => page.setViewportSize({ width: 1200, height: content - by });
+  // Back to the top, and the header expanded again, before each measure.
+  // (The observer reports a crossing only at a frame: two are waited for, or a scroll back down would find nothing to report.)
+  const atTop = async () => {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.waitForFunction(() => !document.querySelector(".page").hasAttribute("data-compact"));
+  };
+  // Counts how many times the page's header changes state, from now on.
+  const flips = () => page.evaluate(() => new Promise((done) => {
+    let n = 0;
+    const watch = new MutationObserver(() => n++);
+    watch.observe(document.querySelector(".page"), { attributes: true, attributeFilter: ["data-compact"] });
+    scrollTo(0, document.documentElement.scrollHeight);
+    setTimeout(() => { watch.disconnect(); done({ n, compact: document.querySelector(".page").hasAttribute("data-compact"), top: document.querySelector(".page-head").getBoundingClientRect().top, head: document.querySelector(".page-head").offsetHeight }); }, 1500);
+  }));
+  // 30 px over: shorter than the header, which then stays as it is: the page does not flip.
+  await overflowing(30);
+  await atTop();
+  const near = await flips();
+  assert.ok(near.n <= 1, `the header flipped ${near.n} times on a page 30 px too tall`);
+  assert.equal(near.compact, false, "a page 30 px too tall stays as it is: a shorter header would bring its sentinel back into view");
+  // Just enough to turn compact (the header is ~90 px tall): whatever it does, it does once.
+  await overflowing(90);
+  await atTop();
+  const edge = await flips();
+  assert.ok(edge.n <= 1, `the header flipped ${edge.n} times on a page 90 px too tall`);
+  // Well over the header's height: it turns compact, under the bar, and stays so.
+  await overflowing(400);
+  await atTop();
+  const far = await flips();
+  assert.equal(far.n, 1);
+  assert.ok(far.compact);
+  assert.equal(far.top, 52);
+  assert.ok(far.head <= 56, `the compact header is ${far.head} px tall: scroll-padding-top (page.css) assumes 56`);
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
