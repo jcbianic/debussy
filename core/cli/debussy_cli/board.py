@@ -7,10 +7,12 @@
         `creating <id>: <outcome> <session> run <n>`
     debussy board check --file F [--json]
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
-    debussy board show --id ID [--definition] [--json]
+    debussy board show --id ID [--definition | --workflow | --card-type TYPE] [--json]
         a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its master, or
         why its active definition no longer reads, and its journal (what happened to it, oldest first, each line signed);
-        --definition prints the active definition's text
+        --definition prints the active definition's text; --workflow its states (whence each is entered, what it takes) and its card
+        types, in words; --card-type TYPE one card type in words (what its cards carry, what their journal takes; "" the first):
+        what the orchestrator of a card reads at the start of its assignment
     debussy board file --id ID [--json]
         its file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
@@ -198,9 +200,23 @@ def check(file: File = None, as_json: Json = False) -> None:
 def show(
     id: Id = "",
     definition: Annotated[bool, typer.Option("--definition", help="Print the active definition's text.")] = False,
+    workflow: Annotated[bool, typer.Option("--workflow", help="Print the board's states and card types, in words.")] = False,
+    card_type: Annotated[
+        str | None,
+        typer.Option("--card-type", help='Print one card type in words: what its cards carry, what their journal takes ("": the first).'),
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """A board: its states, columns, clone, master and journal."""
+    """A board: its states, columns, clone, master and journal; or its workflow, or one card type, in words."""
+    if definition + workflow + (card_type is not None) > 1:
+        raise invalid("SHOW", "give one of --definition, --workflow, --card-type")
+    boards = wiring.debussy().boards
+    if workflow:
+        output(boards.workflow(_needed(id)), as_json, lambda w: w.text)
+        return
+    if card_type is not None:
+        output(boards.card_type(_needed(id), card_type), as_json, lambda g: g.text)
+        return
 
     def text(d: BoardDetail) -> str:
         if definition:
