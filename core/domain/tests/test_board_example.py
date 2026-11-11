@@ -20,6 +20,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     assert [s.id for s in b.states] == ["framing", "build", "validation", "landing", "delivered", "closed"]
     assert b.types[0].orchestrator is not None and [x.id for x in b.types[0].decisions] == ["framing", "validation"]
     assert [s.id for s in b.states if s.end] == ["delivered", "closed"] and b.activity.late == 60
+    assert b.watch is not None and (b.watch.master.function, b.watch.stalled, b.watch.pool) == ("task-master", 30, 5)
     c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
     assert world.cards.get(c).orchestrator is not None
 
