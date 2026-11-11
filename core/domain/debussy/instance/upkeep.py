@@ -32,18 +32,20 @@ the instance's repository (the instance "may edit itself", docs/GLOSSARY.md), ne
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import random
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from pydantic import Field
 
-from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.agent import Agent, AgentPost, Assignments, AssignmentTell, Birth
+from debussy.board import Post, read_post
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
-from debussy.kernel.errors import DomainError, not_found, refused
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title
 from debussy.kernel.views import View
@@ -86,8 +88,10 @@ Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeu
 
 Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
 
+INSTANCE_MASTER = "instance-master"  # the post the instance gives, its master's function (ADR 0042): the core's agent holds it
+FUNCTIONS = (INSTANCE_MASTER,)  # the posts the instance gives, an agent's function among them
 CORE_AGENTS = (
-    Agent(MASTER, instructions=MASTERING),
+    Agent(MASTER, instructions=MASTERING, function=INSTANCE_MASTER),
     Agent(ROLE, instructions=SUBJECT),
 )  # what the Agent brick lists, handed down by `build.py`
 
@@ -107,7 +111,7 @@ def brief(i: Instance, runtime: Path) -> str:
     to touch, how to restart."""
     product = i.product or "(aucun : à demander au Directeur)"
     return f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
-- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
+- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `master` (facultatif : les agents de son poste d'Instance Master, de la fonction `instance-master` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent du core). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
 - `pyproject.toml` : la version de Debussy qu'elle fait tourner, épinglée par un tag (une instance de dev : le checkout de Debussy). N'y touche pas : mettre Debussy à jour est un acte du Directeur.
 - `README.md` (ce qu'est l'instance, pour un humain) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'ils manquent.
 Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime} : n'y touche jamais, il ne change que par la commande `debussy`.
@@ -130,8 +134,11 @@ class Upkeep:
         *,
         clock: Callable[[], str] = now,
         paused: Callable[[], bool] = lambda: False,
+        chance: Callable[[Sequence[str], Sequence[int]], str] = lambda ids, weights: random.choices(ids, weights)[0],
     ):
+        """`chance`: how the Instance Master's post draws the agent of an assignment (default: at weighted random)."""
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
+        self._chance = chance
         self._cycle = Cycle(runtime, clock=clock)
 
     def state(self) -> UpkeepState:
@@ -143,7 +150,7 @@ class Upkeep:
         if self._instance is None:
             return st
         try:
-            defined = read(self._instance.folder)
+            defined = self._defined(self._instance.folder)
         except DomainError as e:
             return st.model_copy(update={"problem": str(e)})
         return st.model_copy(update={"defined": defined, "changed": defined != self._instance, "changes": changes(self._instance, defined)})
@@ -152,12 +159,13 @@ class Upkeep:
         """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
         `topic`, its title when the text says none."""
         i, text = self._need(), text.strip()
+        role = self._post(i).draw(self._chance)  # its agent, drawn when it is born; once born, it keeps its own
         master = Birth(
-            role=MASTER,
+            role=role,
             owner=f"instance:{i.id}",
             title=clipped_title(f"Master de l'instance {i.name}"),
             cwd=str(i.folder),
-            default=CORE_AGENTS[0],
+            default=CORE_AGENTS[0] if role == MASTER else None,
         )
         owner = self._agents.birth(MASTER, master, caller).key
         told = "\n\n---\n\n".join(part for part in (brief(i, self._runtime), subject) if part)
@@ -179,17 +187,58 @@ class Upkeep:
         i = self._need()
         if caller.kind == "session" and not self._is_instance_session(caller.ref):
             raise refused("NOT_YOURS", "seuls le Directeur et la session de l'instance redémarrent Debussy")
-        read(i.folder)  # INVALID while the file does not read: fix it first
+        self._defined(i.folder)  # INVALID while the file does not read: fix it first
         return Restart(asked_at=self._cycle.ask("restart"))
 
     def update(self, caller: Caller = DIRECTOR) -> Restart:
         i = self._need()
         if caller.kind == "session":
             raise refused("DIRECTOR_ONLY", "seul le Directeur met Debussy à jour")
-        read(i.folder)  # INVALID while the file does not read: the restart after the update would keep the former one
+        self._defined(i.folder)  # INVALID while the file does not read: the restart after the update would keep the former one
         return Restart(asked_at=self._cycle.ask("update"))
 
+    def posts(self) -> list[AgentPost]:
+        """The Instance Master's post in the definition Debussy runs with, each agent that holds it with its weight and its share, and
+        the one on duty: the agent of the instance's master, while it is not archived (ADR 0042). What the Agent brick shows of the
+        organisation; a post that does not read shows none (the agents' files are read)."""
+        if self._instance is None:
+            return []
+        try:
+            post = self._post(self._instance)
+        except DomainError:
+            return []
+        i, shares = self._instance, post.shares()
+        master = self._agents.owned(f"instance:{i.id}").assignment(name=MASTER)
+        duty = master.role if master is not None and not master.archived else ""
+        return [
+            AgentPost(
+                agent=a,
+                scope=f"instance:{i.id}",
+                scope_name=i.name,
+                post="Instance Master",
+                function=post.function,
+                weight=w,
+                share=shares[a],
+                on_duty=a == duty,
+            )
+            for a, w in post.agents
+        ]
+
     # ------------------------------------------------------------------------------------------------------------------ internals
+
+    def _defined(self, folder: Path) -> Instance:
+        """The definition as its file says it now, its Instance Master's post read and checked; INVALID when either does not read."""
+        defined = read(folder)
+        self._post(defined)
+        return defined
+
+    def _post(self, i: Instance) -> Post:
+        """The Instance Master's post of `i` (`[instance] master`, the core's agent when unwritten), in the grammar of a board's post,
+        its agents declared by the instance or the core and of the function instance-master; INVALID saying why, as a board."""
+        try:
+            return read_post(i.master or MASTER, "instance.master", INSTANCE_MASTER, {MASTER: INSTANCE_MASTER, **self._agents.functions()})
+        except DomainError as e:
+            raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 
     def _need(self) -> Instance:
         if self._instance is None:

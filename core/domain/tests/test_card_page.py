@@ -127,32 +127,106 @@ def shelves(w):
 
 # ---- the course
 
+COLUMNS = """
+[[columns]]
+id = "frame"
+label = "Préparation"
+states = ["framing", "build"]
 
-def test_the_course_is_each_state_of_the_board_with_the_cards_visits(auto, tmp_path):
-    deposit(auto, "framing", tmp_path, "cadrage.md")
-    decide(auto, "framing", "go")
-    auto.cards.set_state("1", "build", ORCHESTRATOR)
-    deposit(auto, "demo", tmp_path, "a.png")
-    auto.cards.set_state("1", "validation", ORCHESTRATOR)
-    decide(auto, "validation", "fix", "La colonne déborde.")
-    auto.cards.set_state("1", "build", ORCHESTRATOR)
+[[columns]]
+id = "ship"
+label = "Livraison"
+states = ["validation", "delivered"]
+"""
+
+
+@pytest.fixture
+def grouped(world):
+    world.define("self", SELF + COLUMNS)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    return world
+
+
+def walk(w, tmp_path):
+    deposit(w, "framing", tmp_path, "cadrage.md")
+    decide(w, "framing", "go")
+    w.cards.set_state("1", "build", ORCHESTRATOR)
+    deposit(w, "demo", tmp_path, "a.png")
+    w.cards.set_state("1", "validation", ORCHESTRATOR)
+    decide(w, "validation", "fix", "La colonne déborde.")
+    w.cards.set_state("1", "build", ORCHESTRATOR)
+
+
+def test_a_board_without_columns_has_a_stage_per_state_with_the_cards_visits(auto, tmp_path):
+    walk(auto, tmp_path)
     c = auto.cards.get("1")
     assert c.board_name == "Auto"  # its board's name, for the header's crumbs
-    assert [(s.state, s.label, s.status, len(s.visits)) for s in c.course] == [
-        ("framing", "Cadrage", "visited", 1),
-        ("build", "Construction", "current", 2),
-        ("validation", "À valider", "visited", 1),
-        ("delivered", "Livrée", "never", 0),
+    assert [(g.stage, g.label, g.status, [(s.state, s.label, s.status, len(s.visits)) for s in g.steps]) for g in c.course] == [
+        ("framing", "Cadrage", "visited", [("framing", "Cadrage", "visited", 1)]),
+        ("build", "Construction", "current", [("build", "Construction", "current", 2)]),
+        ("validation", "À valider", "visited", [("validation", "À valider", "visited", 1)]),
+        ("delivered", "Livrée", "never", [("delivered", "Livrée", "never", 0)]),
     ]
-    build = c.course[1]
-    assert build.visits[-1].left is None and build.visits[0].left == c.course[2].visits[0].entered
-    assert all(s.seconds >= 0 for s in c.course) and c.course[-1].seconds == 0
+    build = c.course[1].steps[0]
+    assert build.visits[-1].left is None and build.visits[0].left == c.course[2].steps[0].visits[0].entered
+    assert all(g.seconds == g.steps[0].seconds >= 0 for g in c.course) and c.course[-1].seconds == 0
     assert c.since == build.visits[-1].entered
 
 
-def test_a_state_the_board_no_longer_declares_comes_after_its_states(world):
+def test_a_stage_is_a_column_of_its_board_with_its_states_as_steps(grouped, tmp_path):
+    walk(grouped, tmp_path)
+    c = grouped.cards.get("1")
+    assert [(g.stage, g.label, g.status, [s.state for s in g.steps]) for g in c.course] == [
+        ("frame", "Préparation", "current", ["framing", "build"]),
+        ("ship", "Livraison", "visited", ["validation", "delivered"]),
+    ]
+    assert [g.seconds for g in c.course] == [sum(s.seconds for s in g.steps) for g in c.course]
+    assert [len(s.visits) for g in c.course for s in g.steps] == [1, 2, 1, 0]  # the visits stay on each step
+
+
+def test_a_stage_the_card_never_went_to_is_never_and_the_one_it_is_at_current(grouped):
+    assert [g.status for g in grouped.cards.get("1").course] == ["current", "never"]
+
+
+def test_a_stage_lasts_the_sum_of_its_states_and_stays_visited_once_the_card_is_back(world, tmp_path):
+    world.at = "2026-11-08T10:00:00Z"
+    world.define("self", SELF + COLUMNS)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    deposit(world, "framing", tmp_path, "cadrage.md")
+    decide(world, "framing", "go")
+    deposit(world, "demo", tmp_path, "a.png")
+    for at, state in (("11:00", "build"), ("13:00", "validation"), ("13:30", "build")):  # build → validation → build, then now is 14:00
+        world.at = f"2026-11-08T{at}:00Z"
+        world.cards.set_state("1", state, ORCHESTRATOR)
+    world.at = "2026-11-08T14:00:00Z"
+    frame, ship = world.cards.get("1").course
+    assert [s.seconds for s in frame.steps] == [3600, 7200 + 1800]  # framing; build, twice, the second to now
+    assert (frame.status, frame.seconds) == ("current", 3600 + 9000)
+    assert [s.seconds for s in ship.steps] == [1800, 0]
+    assert (ship.status, ship.seconds) == ("visited", 1800)  # the card left it and came back to the stage before: visited
+
+
+def test_a_state_the_board_no_longer_declares_comes_in_a_last_stage(world):
     c = world.cards.create(NewCard(title="Sans board", state="draft"))
-    assert [(s.state, s.status) for s in world.cards.get(str(c.id)).course] == [("draft", "current")]
+    stages = world.cards.get(str(c.id)).course
+    assert [(g.stage, g.label, g.status, [(s.state, s.status) for s in g.steps]) for g in stages] == [
+        ("off-board", "Hors du board", "current", [("draft", "current")])
+    ]
+
+
+def test_a_card_that_went_to_a_state_since_gone_has_it_after_the_columns(world, tmp_path):
+    world.define("self", SELF + COLUMNS)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    walk(world, tmp_path)
+    kept = SELF.replace('from = ["framing", "validation"]\n', 'from = ["framing"]\n')
+    cut = kept[: kept.index('[[states]]\nid = "validation"')] + kept[kept.index("[agents.card-orchestrator]") :]
+    world.define("self", cut + COLUMNS.replace('["validation", "delivered"]', '["build"]').replace('["framing", "build"]', '["framing"]'))
+    stages = world.cards.get("1").course
+    assert [(g.stage, g.status, [s.state for s in g.steps]) for g in stages] == [
+        ("frame", "visited", ["framing"]),
+        ("ship", "current", ["build"]),
+        ("off-board", "visited", ["validation"]),
+    ]
 
 
 # ---- the artifacts, by category and type, with their versions
@@ -165,6 +239,23 @@ def test_the_artifacts_are_filed_by_category_then_type_every_type_its_board_decl
         ("Cadrage", [("framing", "Le cadrage", "file", 0), ("questions", "Questions", "questionnaire", 0)]),
         ("Revue", [("demo", "La démo", "file", 1)]),
     ]
+
+
+def test_an_optional_type_is_shown_from_its_first_deposit_and_a_group_of_hidden_types_is_omitted(world, tmp_path):
+    optional = (
+        '[[types.artifacts]]\nid = "screens"\nlabel = "Les écrans"\ngroup = "Revue"\noptional = true\n\n'
+        '[[types.artifacts]]\nid = "notes"\nlabel = "Notes"\ngroup = "Annexes"\noptional = true\n\n'
+    )
+    world.define("self", SELF.replace('[[types.decisions]]\nid = "framing"', optional + '[[types.decisions]]\nid = "framing"', 1))
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    assert [(g.label, [t.type for t in g.types]) for g in world.cards.get("1").groups] == [
+        ("Cadrage", ["framing", "questions"]),
+        ("Revue", ["demo"]),  # `demo` is not optional: shown with nothing deposited; `screens` and « Annexes » are hidden
+    ]
+    deposit(world, "screens", tmp_path, "a.png")
+    seen = shelves(world)
+    assert (seen["screens"].count, [len(v.deposits) for v in seen["screens"].versions]) == (1, [1])
+    assert [g.label for g in world.cards.get("1").groups] == ["Cadrage", "Revue"]
 
 
 def staged(world, board):

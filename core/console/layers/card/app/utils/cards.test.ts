@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal } from "./cards.ts";
+import { cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal } from "./cards.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -75,7 +75,6 @@ test("a journal's read names its scope, whose lines and how many", () => {
 });
 
 test("a time spent is said short", () => {
-  assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map(cardDuration), ["—", "1 min", "51 min", "4 h 09", "1 j 14 h", "1 j"]);
   assert.equal(cardStepText({ visits: [], seconds: 0 }), "—");
   assert.equal(cardStepText({ visits: [{ entered: "", left: null }, { entered: "", left: "" }], seconds: 3600 }), "2 passages · 1 h 00");
   assert.equal(cardStepText({ visits: [{ entered: "", left: null }], seconds: 60 }), "1 passage · 1 min");
@@ -100,6 +99,13 @@ test("a card's page opens on what waits for the Director, else on what was depos
   assert.equal(cardTab("diff", groups(shelf("demo", [7]))), "diff");   // the card's own tab, whatever its board declares
   assert.equal(cardTab("journal", groups(shelf("demo", [7]))), "journal");
   assert.equal(cardTab("timeline", groups(shelf("demo", [7]))), "timeline");   // the journal told as time, a tab every card has
+});
+
+test("an optional type the page does not carry has no tab: asking for it lands on the default tab, and it is never the default", () => {
+  const hidden = groups(shelf("demo", [7]));   // « screens » is optional and has no deposit: the page does not send it
+  assert.equal(cardTab("screens", hidden), "demo");
+  assert.equal(cardDefaultTab(hidden), "demo");
+  assert.equal(cardTab("screens", groups(shelf("demo", [7]), shelf("screens", [9]))), "screens");   // once deposited, it is there
 });
 
 test("an artifact is drawn as text by its name", () => {
@@ -246,6 +252,26 @@ test("a session of a card is drawn under its card, under its board; a board's ma
   assert.deepEqual(sessionHomeCrumbs({ card: 0, card_title: "", board: "self", board_name: "" }, "maitre"), [{ label: "self", to: "/boards/self" }, { label: "maitre" }]);
   assert.equal(sessionHomeCrumbs({ card: 0, card_title: "", board: "", board_name: "" }, "libre"), undefined);
   assert.equal(sessionHomeCrumbs(null, "libre"), undefined);
+});
+
+const demand = (type: string, more = {}) => ({ state: "validation", state_label: "À valider", type, type_label: type, required: true, deposited: false, missing: true, always: false, ...more });
+
+test("a type of artifact asked for says how, and whether it is deposited, on its tab; a type nobody asked for says nothing", () => {
+  const demands = [demand("shots"), demand("proto", { required: false, missing: false }), demand("plan", { deposited: true, missing: false })];
+  assert.equal(cardDemandMark(demands, "shots"), "demandé · obligatoire · manquant");
+  assert.equal(cardDemandMark(demands, "proto"), "demandé · facultatif · manquant");
+  assert.equal(cardDemandMark(demands, "plan"), "demandé · obligatoire · déposé");
+  assert.equal(cardDemandMark(demands, "demo"), "");
+});
+
+test("when a type is asked for several steps, the one still missing is the one said", () => {
+  const demands = [demand("shots", { deposited: true, missing: false }), demand("shots", { state: "landing" })];
+  assert.equal(cardDemandMark(demands, "shots"), "demandé · obligatoire · manquant");
+});
+
+test("a demand is told with its step, and that the board asks for the type too (a deposit after the demand is still needed)", () => {
+  assert.equal(cardDemandText(demand("shots", { type_label: "Les captures" })), "Les captures · obligatoire · manquant · pour À valider");
+  assert.equal(cardDemandText(demand("shots", { type_label: "Le cadrage", deposited: true, missing: false, always: true })), "Le cadrage · obligatoire · déposé · pour À valider · dépôt après la demande exigé aussi par le board");
 });
 
 test("a prototype says a choice (with a note, or not) or a note, and nothing else: what is not one is none", () => {

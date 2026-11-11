@@ -10,14 +10,22 @@
 .card-dash { display: flex; flex-direction: column; gap: 16px; }
 .card-brief { max-width: 72ch; color: var(--sk-ink2); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
 
-/* CardCourse: a segment per state of its board, the current one marked, those it never went to dimmed. */
-.card-course { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 3px; }
-.card-course__step { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px 9px; border: 0; border-top: 4px solid var(--sk-line); border-radius: 0; background: var(--sk-surface); color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
-.card-course__step b { overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.card-course__step span { color: var(--sk-ink2); font-size: 11.5px; line-height: 1.3; }
-.card-course__step[data-status="visited"] { border-top-color: var(--sk-ok); }
-.card-course__step[data-status="current"] { border-top-color: var(--sk-human); background: var(--sk-raised); }
-.card-course__step[data-status="never"] { opacity: .6; }
+/* CardCourse: a segment per stage (a column of its board), as wide as it has states (its `flex-grow`), with a dot per state: the one the card
+   is at named, those it went to green, those it never went to dimmed. */
+.card-course { display: flex; gap: 3px; }
+.card-course__stage { display: flex; flex: 1 1 0; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 10px 10px; border-top: 4px solid var(--sk-line); background: var(--sk-surface); }
+.card-course__stage[data-status="visited"] { border-top-color: var(--sk-ok); }
+.card-course__stage[data-status="current"] { border-top-color: var(--sk-human); background: var(--sk-raised); }
+.card-course__stage[data-status="never"] { opacity: .6; }
+.card-course__stage header { display: flex; flex-wrap: wrap; gap: 0 8px; justify-content: space-between; min-width: 0; }
+.card-course__stage header b { overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.card-course__stage header span { color: var(--sk-ink2); font-size: 11.5px; }
+.card-course__stage ul { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
+.card-course__step { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink); font: inherit; font-size: 12px; cursor: pointer; }
+.card-course__step i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sk-line); }
+.card-course__step span { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.card-course__step[data-status="visited"] i { background: var(--sk-ok); }
+.card-course__step[data-status="current"] i { background: var(--sk-human); }
 .card-course__step[aria-pressed="true"] { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
 .card-course__step:hover { background: var(--sk-raised); }
 
@@ -45,8 +53,10 @@
 .card-tab[aria-selected="true"] { background: var(--sk-raised); box-shadow: inset 2px 0 0 var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
 .card-tab[data-empty] { opacity: .65; }
 .card-tab__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-tab__ask { flex: none; display: inline-flex; color: var(--sk-ink2); font-size: 13px; }
+.card-tab__ask[data-missing] { color: var(--sk-human); }
 .card-tab__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-human); }
-.card-tab--talk { padding: 9px 10px; border: var(--sk-stroke) solid var(--sk-line); background: var(--sk-raised); color: var(--sk-ink); font-weight: 600; }
+.card-tab--talk { border: var(--sk-stroke) solid var(--sk-line); background: var(--sk-raised); color: var(--sk-ink); font-weight: 600; }
 .card-tab__live { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); }
 .card-tab__count { color: var(--sk-ink3); font: 500 11px/1 var(--sk-font-mono); }
 .card-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -64,7 +74,7 @@
 .card-split[data-wide] .card-tabs ul { flex-direction: row; }
 .card-split[data-wide] .card-tab { white-space: nowrap; }
 @media (max-width: 900px) {
-  .card-course { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card-course { flex-direction: column; }
   .card-split { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .card-tabs { flex-direction: row; gap: 16px; overflow-x: auto; }
   .card-tabs ul { flex-direction: row; }
@@ -261,3 +271,7 @@
   .timeline__rows li > :nth-child(n + 4) { grid-column: 3; justify-self: start; }
 }
 .timeline__more { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
+
+/* CardRail's demands: what the Director asked for, a line each; one still missing is marked. */
+.card-demands { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12.5px; color: var(--sk-ink2); }
+.card-demands li[data-missing] { color: var(--sk-ink); font-weight: 600; }

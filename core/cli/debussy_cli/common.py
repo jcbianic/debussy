@@ -70,3 +70,13 @@ def read_text(file: Path) -> str:
 
 def output[V: BaseModel](out: V, as_json: bool, text: Callable[[V], str]) -> None:
     typer.echo(out.model_dump_json(indent=2) if as_json else text(out))
+
+
+def duration(s: int) -> str:
+    """Seconds in words: `45s`, `12m`, `1h05`, `2d03h`."""
+    if s < 60:
+        return f"{s}s"
+    m = s // 60
+    if m < 60:
+        return f"{m}m"
+    return f"{m // 60}h{m % 60:02d}" if m < 1440 else f"{m // 1440}d{m % 1440 // 60:02d}h"

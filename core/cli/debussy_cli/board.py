@@ -144,7 +144,8 @@ def type_lines(t: CardTypeView) -> list[str]:
     for k in t.journal:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
     if t.orchestrator:
-        lines.append(f"  orchestrator: each card is given one, role {t.orchestrator.role}")
+        held = ", ".join(f"{a.agent} ({a.share} %)" for a in t.orchestrator.agents)
+        lines.append(f"  orchestrator: each card is given one, its agent drawn among {held}")
     return lines
 
 
@@ -459,9 +460,17 @@ def ungroup(id: Id = "", group: Group = "", as_json: Json = False) -> None:
 @app.command()
 @guarded
 def sync(as_json: Json = False) -> None:
-    """The engine's pass over the boards' folder."""
+    """The engine's pass over the boards' folder, and over the reliefs of their posts: one at its threshold, with messages waiting, is
+    relieved (its handover in the board's journal)."""
     out = wiring.debussy().boards.sync()
-    output(out, as_json, lambda s: f"registered {', '.join(s.registered) or '-'}; adopted {', '.join(s.adopted) or '-'}")
+    output(
+        out,
+        as_json,
+        lambda s: (
+            f"registered {', '.join(s.registered) or '-'}; adopted {', '.join(s.adopted) or '-'}"
+            + (f"; relieved {', '.join(s.relieved)}" if s.relieved else "")
+        ),
+    )
 
 
 def _needed(id: str) -> str:

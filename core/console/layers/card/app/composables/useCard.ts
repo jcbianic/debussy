@@ -1,8 +1,9 @@
 // An open card: its read (read again and again) and its acts (change its state or its type, archive it, unarchive it, decide,
-// answer a question of a questionnaire, answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
+// ask for artifacts for a step ahead, answer a question of a questionnaire, answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
 // The detail page speaks to the gateway only through here.
 import type { CardAnswer, CardChoice, CardComment, CardPrototypeMessage, CardReply } from "../utils/cards";
 import { CARD_PROTOTYPE_NOTE, emptyCardWrite } from "../utils/cards";
+import type { Schemas } from "~/utils/gateway.gen";
 
 export function useCard(id: Ref<string>) {
   const api = useCardsApi();
@@ -20,6 +21,8 @@ export function useCard(id: Ref<string>) {
 
   const deciding = useAct();
   const decide = (choice: CardChoice) => deciding.run(async () => { await api.decide(id.value, choice); await refresh(); });
+  const asking = useAct();
+  const demand = (ask: Schemas["Ask"]) => asking.run(async () => { await api.demand(id.value, ask); await refresh(); });
   const answering = useAct();
   const answer = (a: CardAnswer) => answering.run(async () => { await api.answer(id.value, a); await refresh(); });
   const prototyping = useAct();
@@ -53,5 +56,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
+  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
 }

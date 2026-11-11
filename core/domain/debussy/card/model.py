@@ -10,7 +10,8 @@ default lists and off its board, keeps it and its journal (whose line says who a
 **unarchiving** brings it back, at its state, and its journal says who and why. Its **progress** is a line of its journal in which who
 works on it says where it is. Its **activity** is what it is doing now, one word computed and never kept (ADR 0023). A card may be
 **armed** from an issue of one of its board's issue groups: the issue's title and text become its own, and it keeps the issue it comes
-from (`owner/name#12`), fixed.
+from (`owner/name#12`), fixed. An **intervention** of the Director is a line of its journal he wrote on its work (`interventions`):
+what the agents of its orchestrator's post are compared on, with its outcome (ADR 0042, D9).
 
 The core gives a state no meaning: which states exist, which one comes first and what it takes to enter one are the board's, declared
 by the instance (the Board brick, which the service asks). On no board, any word is a state. The form of a state and of a board's
@@ -30,9 +31,12 @@ from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.text import TITLE_MAX
 
 # what the core writes, by its verbs
-type EntryKind = Literal["created", "type", "state", "archived", "unarchived", "artifact", "decision", "reply", "comment", "progress"]
+type EntryKind = Literal[
+    "created", "type", "state", "archived", "unarchived", "artifact", "decision", "demand", "reply", "comment", "progress"
+]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
+LIFE: tuple[EntryKind, ...] = ("created", "archived", "unarchived")  # lines of its life, not of its work: no intervention
 
 
 @dataclass(frozen=True)
@@ -526,3 +530,10 @@ def _armed(c: CardEntry) -> list[str]:
         return []
     repository, _, number = c.issue.partition("#")
     return ["", f"Elle est armée depuis l'issue {c.issue} ({issue_url(c.issue)}) : `gh issue view {number} --repo {repository}`."]
+
+
+def interventions(journal: Sequence[Entry]) -> int:
+    """How many times the Director stepped in on a card's work: the lines of its journal he wrote (a move, a decision, an answer, a
+    comment, a deposit, a line of its type), but those of its life (its creation and the state it is born at, its archiving)."""
+    birth = next((e.id for e in journal if e.kind == "state"), None)
+    return sum(1 for e in journal if e.actor == DIRECTOR and e.kind not in LIFE and e.id != birth)
