@@ -128,3 +128,33 @@ test("the editor is sent to a line, or nowhere when the state has none", async (
   assert.equal(result.cursor.value!.line, 7);
   await unmount();
 });
+
+test("the workflow's zones are all unfolded; one folds, and unfolds, by its column", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  assert.deepEqual(result.zonesFolded.value, []);
+  result.foldZone("build");
+  result.foldZone("ship");
+  assert.deepEqual(result.zonesFolded.value, ["build", "ship"]);
+  result.foldZone("build");
+  assert.deepEqual(result.zonesFolded.value, ["ship"]);
+  await unmount();
+});
+
+test("folding a zone lets go of what was selected inside it, a state or a link that touches it; what is outside stays", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", { name: "b", start: "a", states: ["a", "b", "c"], workflow: {
+    states: [], edges: [], types: [], flat: false, stage_edges: [],
+    stages: [{ id: "one", label: "Un", states: ["a", "b"] }, { id: "two", label: "Deux", states: ["c"] }] } });
+  const { result, unmount } = await open();
+  await tick(0);
+  for (const [selected, gone] of [["a", true], ["a>b", true], ["b>c", true], ["c", false], ["c>c", false], ["", false]] as const) {
+    result.selected.value = selected;
+    result.foldZone("one");
+    assert.equal(result.selected.value === "", selected === "" || gone, selected);
+    result.foldZone("one");
+  }
+  await unmount();
+});
