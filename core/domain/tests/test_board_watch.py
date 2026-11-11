@@ -1,4 +1,4 @@
-"""A board's watch (ADR 0045): `[watch]` in its file, the post of its task masters, checked whole when it is read, shown by its view and
+"""A board's watch (ADR 0046): `[watch]` in its file, the post of its task masters, checked whole when it is read, shown by its view and
 its rules. Pure grammar, then through the interface."""
 
 import pytest

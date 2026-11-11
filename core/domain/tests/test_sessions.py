@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
+from debussy.session.model import LAUNCH_S
 
 START = Start(cwd="/w", model="sonnet")
 
@@ -137,6 +138,37 @@ def test_a_run_stopped_between_its_commit_and_its_launch_is_killed(world):
     t = tell(world, "alpha", "x", START)
     killed = world.agent.stopped[-1]  # `stop` found no process yet; the launch kills the one it just started
     assert (killed.run, killed.pid is not None) == (t.run, True) and world.sessions.get("alpha").runs[0].status == "stopped"
+
+
+def test_a_run_the_pass_finds_before_its_process_is_left_to_its_launch(world):
+    t = tell(world, "alpha", "un", START)
+    settle(world, t, result="ok")
+    send, swept = world.agent.send, []
+
+    def pass_first(session, launched):
+        swept.append(world.sessions.sweep())  # the pass, in another thread or process, between the commit and the process
+        return send(session, launched)
+
+    world.agent.send = pass_first
+    r = tell(world, "alpha", "deux")
+    assert swept[0].settled == 0 and not world.agent.stopped  # not lost: its launch is under way, and its process is not killed
+    world.agent.finish(r.run, result="Réponse à : deux")
+    world.sessions.sweep()
+    assert [x.status for x in world.sessions.get("alpha").runs] == ["done", "done"]
+
+
+def test_a_run_whose_launch_never_ended_is_lost_once_its_launch_is_overdue(world):
+    def crash(launched):
+        raise RuntimeError("the launcher died")  # its process neither started nor failed: no pid is ever written
+
+    world.agent.launch = crash
+    world.at = "2026-11-08T10:00:00Z"
+    with pytest.raises(RuntimeError):
+        tell(world, "alpha", "x", START)
+    world.at = f"2026-11-08T10:00:{LAUNCH_S:02d}Z"
+    assert world.sessions.sweep().settled == 0 and world.sessions.get("alpha").runs[0].status == "starting"
+    world.at = f"2026-11-08T10:00:{LAUNCH_S + 1:02d}Z"
+    assert world.sessions.sweep().settled == 1 and world.sessions.get("alpha").runs[0].status == "lost"
 
 
 def test_the_pass_leaves_alone_a_run_stopped_while_it_looked(world):

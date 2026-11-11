@@ -26,7 +26,7 @@ POST   /cards/{id}/decisions                    {decision, option, note?}  a dec
 POST   /cards/{id}/comments                     {artifact, text}  a comment on a capture of it, told to its orchestrator
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}  an answer to a question of a questionnaire on it,
                                                  told to its orchestrator; it moves nothing
-GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline
+GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline, never with the right to run a script (a prototype: its own, apart)
 GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
 POST   /cards/{id}/relaunch                     its orchestrator asked where the card is, then to go on (started if it has none)
@@ -47,6 +47,7 @@ from debussy.card import (
     Answered,
     Arm,
     ArmableIssues,
+    Ask,
     AwaitingCards,
     CardCounts,
     CardDetail,
@@ -69,6 +70,18 @@ from debussy.card import (
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.session import Upload
+
+# A deposited file is shown, never run: opened on its own, an HTML or SVG a session wrote runs no script in the console's origin,
+# where the Director's cookie is sent.
+ISOLATED = {"Content-Security-Policy": "sandbox; default-src 'none'", "X-Content-Type-Options": "nosniff"}
+
+# A prototype runs its own script, and only that: in an opaque origin (never `allow-same-origin`: it would read the Director's cookie
+# and call this gateway as the Director), with no network request (no fetch, no external resource or script) but what it carries (`data:` images).
+PROTOTYPE = {
+    "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';"
+    " img-src data:; connect-src 'none'",
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 class To(BaseModel):
@@ -167,6 +180,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def decide_card(id: str, body: Decide) -> Decided:
         return bricks().cards.decide(id, body, DIRECTOR)
 
+    @r.post("/{id}/demand", response_model=Written)
+    def demand_card(id: str, body: Ask) -> Written:
+        return bricks().cards.demand(id, body, DIRECTOR)
+
     @r.post("/{id}/answers", response_model=Answered)
     def answer_card(id: str, body: Answer) -> Answered:
         return bricks().cards.answer(id, body, DIRECTOR)
@@ -178,7 +195,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:
         f = bricks().cards.artifact(id, n)
-        return FileResponse(f.path, filename=f.name, content_disposition_type="inline")
+        return FileResponse(
+            f.path, filename=f.name, content_disposition_type="inline", headers=PROTOTYPE if f.form == "prototype" else ISOLATED
+        )
 
     @r.get("/{id}/links", response_model=CardLinks)
     def card_links(id: str) -> CardLinks:

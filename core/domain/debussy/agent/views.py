@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from debussy.agent import model as d
 from debussy.agent.identity import Agent
+from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
 from debussy.kernel.views import View
@@ -57,6 +58,39 @@ class AssignmentTell(BaseModel):
     text: str = ""
     birth: Birth | None = None
     files: list[Attachment] = []  # attached to the message, as `Tell.files`
+
+
+class Delegation(BaseModel):
+    """What a session of an assignment asks an agent below its own in the line (ADR 0042, D7): `to`, that agent's id; `brief`, what the
+    delegation's first session is told before the text (what it works on); `name`, the delegation's, to speak to it again (none: the
+    brick names it); `title`, what its sessions are for."""
+
+    to: str
+    text: str = ""
+    brief: str = ""
+    name: str = ""
+    title: str = ""
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("to")
+    @classmethod
+    def _to(cls, v: str) -> str:
+        return d.checked_agent(v.strip())
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        return checked_title(v)
+
+
+class Learning(BaseModel):
+    """What the Director asks an agent to learn from (ADR 0042, D8): the assignments born of its version now, its `last` newest, or all."""
+
+    among: Among = "version"
+    last: int = Field(default=5, ge=1, le=100)  # how many, when it is the last ones
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class AssignmentView(View):
@@ -316,6 +350,26 @@ class AgentPost(View):
     on_duty: bool = False
 
 
+class AgentProposal(View):
+    """A new version of an agent's file, as a learning proposed it (ADR 0042, D8): the file whole and why, against the file now (`diff`),
+    what it changes of what makes a version (`changes`: its instructions, its permissions; none, the same version), and the Director's
+    decision. `error`: why the proposed file does not read now (the functions the bricks above give changed)."""
+
+    id: int
+    assignment: str  # the learning that proposed it, `assignment:<id>`
+    assignment_name: str
+    session: SessionView | None = None  # the learning's current session, where the Director asks it more
+    proposed_at: str
+    why: str
+    file: str
+    diff: list[str] = []  # against `agents/<id>.toml` now, unified, line by line
+    changes: list[str] = []  # among instructions, skills, allowed_tools, disallowed_tools
+    version: bool = False  # it makes a new version
+    error: str = ""
+    decision: str = ""  # "": the Director has not decided; accepted | refused
+    decided_at: str = ""
+
+
 class PostHolder(BaseModel):
     """An agent at a post, as the brick above that gives it says it: its weight, and its share of the post's assignments (%)."""
 
@@ -400,4 +454,8 @@ class AgentDetail(View):
     posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []
+    given: list[AssignmentView] = []  # the delegations its assignments own, whatever their agent, newest first (ADR 0042, D2)
+    received: list[AssignmentView] = []  # its assignments that are delegations: their owner is an assignment
     comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
+    learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
+    proposals: list[AgentProposal] = []  # what they proposed, newest first
