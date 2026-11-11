@@ -1,0 +1,35 @@
+<script setup lang="ts">
+// The conversations with a board's master, one row each, newest first, in the left column of the master's panel: its title (its
+// session's, written by the master), its name in small, its status and the messages that wait, a mark when it is full, its cost; a new
+// one to begin, the archived ones when asked, and the live one archived from its row. Presenter: Master.vue draws it and its page reads.
+import type { BoardConversation } from "../../utils/boards";
+
+const props = defineProps<{ conversations: BoardConversation[]; selected: string; fresh: boolean }>();
+const archived = defineModel<boolean>("archived", { required: true });
+defineEmits<{ pick: [name: string]; begin: []; archive: [name: string] }>();
+const drawn = computed(() => props.conversations.filter((c) => archived.value || !c.archived));
+</script>
+
+<template>
+  <nav class="board-talks" aria-label="Conversations avec le master" data-test="board-talks">
+    <div class="board-talks__head">
+      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-plus" label="Nouvelle conversation" :aria-current="fresh ? 'true' : undefined" data-test="board-talk-new" @click="$emit('begin')" />
+      <label class="board-talks__archived"><input v-model="archived" type="checkbox" data-test="board-talk-archived" > Archivées</label>
+    </div>
+    <ul class="board-talks__list">
+      <li v-for="c in drawn" :key="c.name" class="board-talks__row" data-test="board-talk-row" :data-archived="c.archived ? '' : undefined" :aria-current="!fresh && c.name === selected ? 'true' : undefined">
+        <button type="button" class="board-talks__pick" data-test="board-talk-pick" @click="$emit('pick', c.name)">
+          <span class="board-talks__title">{{ c.current?.title || c.title }}</span>
+          <small>{{ c.name }}</small>
+          <span class="board-talks__facts">
+            <SessionStatus v-if="c.current" :status="c.current.status" :pending="c.current.pending" />
+            <span v-if="c.due" class="board-talks__full" title="Son contexte a atteint le seuil : elle est relevée à sa prochaine exécution" data-test="board-talk-full">pleine</span>
+            <span v-if="c.archived" class="board-talks__tag">archivée</span>
+            <span class="num">{{ usd(c.cost_usd) }}</span>
+          </span>
+        </button>
+        <UButton v-if="!c.archived" size="xs" color="neutral" variant="ghost" icon="i-lucide-archive" :aria-label="`Archiver ${c.name}`" data-test="board-talk-archive" @click="$emit('archive', c.name)" />
+      </li>
+    </ul>
+  </nav>
+</template>

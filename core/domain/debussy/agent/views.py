@@ -216,6 +216,7 @@ class AgentView(View):
     department: str = ""
     reports_to: str = ""  # the agent it reports to, followed (ADR 0042, D7); empty when it heads a line
     reports_to_name: str = ""
+    conversation: bool = False  # whether the Director may converse with it from its page (ADR 0050)
     reports: list[AgentLink] = []  # who reports to it
     line_error: str = ""  # why the chief its file writes is not followed: it then heads a line
     assignments: int = 0  # the assignments that have this role, archived ones too
@@ -254,6 +255,7 @@ class AgentView(View):
             department=r.department or "",
             reports_to=place.reports_to,
             reports_to_name=names.get(place.reports_to, place.reports_to),
+            conversation=bool(r.conversation),
             reports=[AgentLink(id=x, name=names.get(x, x)) for x in place.reports],
             line_error=f'reports_to = "{place.written}" : {broken} ; il est lu en tête de sa ligne' if broken else "",
             assignments=assignments,
@@ -280,6 +282,7 @@ class PostBox(View):
     post: str
     function: str
     agents: list[PostBoxHolder]
+    requests: str = ""  # an opaque ref of what holds the requests made of the post; empty: none
 
     @classmethod
     def boxes(cls, held: Sequence[AgentPost], names: Mapping[str, str]) -> list[PostBox]:
@@ -287,7 +290,8 @@ class PostBox(View):
         found: dict[tuple[str, str], PostBox] = {}
         for p in held:
             box = found.setdefault(
-                (p.scope, p.post), cls(scope=p.scope, scope_name=p.scope_name, post=p.post, function=p.function, agents=[])
+                (p.scope, p.post),
+                cls(scope=p.scope, scope_name=p.scope_name, post=p.post, function=p.function, agents=[], requests=p.requests),
             )
             box.agents.append(
                 PostBoxHolder(id=p.agent, name=names.get(p.agent, p.agent), weight=p.weight, share=p.share, on_duty=p.on_duty)
@@ -352,7 +356,8 @@ class AgentVersion(View):
 class AgentPost(View):
     """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
     `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
-    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5)."""
+    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5); `requests`: the opaque ref of what holds
+    the requests made of the post (ADR 0051), empty when it has none."""
 
     agent: str
     scope: str
@@ -362,6 +367,7 @@ class AgentPost(View):
     weight: int
     share: int
     on_duty: bool = False
+    requests: str = ""
 
 
 class AgentProposal(View):
@@ -473,3 +479,5 @@ class AgentDetail(View):
     comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
     learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
     proposals: list[AgentProposal] = []  # what they proposed, newest first
+    conversations: list[AssignmentView] = []  # the Director's conversations with it, newest first (ADR 0050)
+    conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
