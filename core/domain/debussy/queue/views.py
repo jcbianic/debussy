@@ -23,3 +23,21 @@ class JobView(View):
     pid: int | None
     returncode: int | None
     timeout_s: int
+    place: int | None  # a job that waits: its place in line, 1 the next to start
+    held_by: str  # a job that waits: why, in words
+    lost: bool  # it ended with no return code: its supervisor vanished
+
+
+class OutputView(View):
+    """What a job wrote from a byte `offset` on, and the offset to read from next."""
+
+    text: str
+    offset: int
+
+
+class Swept(View):
+    """What the pass did: jobs started, jobs that ended, of them those found lost."""
+
+    started: int = 0
+    ended: int = 0
+    lost: int = 0

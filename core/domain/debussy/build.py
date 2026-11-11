@@ -20,7 +20,7 @@ from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
-from debussy.queue import Queue  # by name: on `Debussy`, `queue` is the field
+from debussy.queue import Queue, Swept  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
 
 
@@ -77,7 +77,7 @@ class Debussy:
         """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
         return self.assignments.renewal(owner, role)
 
-    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled]:
+    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept]:
         """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
         (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
@@ -86,6 +86,7 @@ class Debussy:
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
+            "queue": self.queue.sweep(),
             "quota": self.account.sample(),
         }
 
@@ -116,7 +117,7 @@ def build(settings: Settings | None = None) -> Debussy:
         cards=cards,
         lanes=lane.wire(ledger, sessions, boards, cards),
         host=host.wire(ledger, s),
-        queue=queue.wire(ledger),
+        queue=queue.wire(ledger, s),
         instance=keeper,
         account=accounts,
     )

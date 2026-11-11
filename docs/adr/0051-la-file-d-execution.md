@@ -27,7 +27,7 @@ aucune arête. (Écarté : la placer au-dessus de Host, une arête de plus.)
 
 **D3. Le job.** Une ligne de `jobs` : propriétaire, commande, répertoire, état, instants de dépôt, de départ et de fin, pid, code retour, délai. Un
 job est exécuté par un superviseur dans son propre groupe de processus, sa sortie écrite dans `<runtime>/jobs/<id>.out`. Le propriétaire est
-l'appelant dérivé (`DEBUSSY_SESSION_ID`, sinon le Directeur). Livré ici : la table (`SCHEMA_V1`), les états (`model.STATES`) et `Queue.list()`.
+l'appelant dérivé (`DEBUSSY_SESSION_ID`, sinon le Directeur). Livré : la table (`SCHEMA_V1`, avec `group_key` et `timeout_s` pour la suite), les états (`model.STATES`), `Queue.list()` (tranche 1) ; `submit`, `get`, `wait`, `output`, la passe, le superviseur et `debussy run` (tranche 2).
 
 **D4. Admission, à venir.** Pure, comme `session.gates.admit` : PAUSE refuse ; la **capacité** retient (le job est gardé, la passe le démarre quand une
 place se libère, dans l'ordre d'arrivée) ; le niveau de Host retient au-delà d'un seuil `warn` configurable (le niveau `bad` retient toujours). Baisser la capacité n'interrompt rien (ADR 0034 D5).
