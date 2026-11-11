@@ -46,6 +46,12 @@ QUESTIONNAIRE = (
     " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
 )
 
+PROTOTYPE = (
+    "Un prototype se dépose comme un seul fichier `.html`, en UTF-8, de 200 Ko au plus : une page autonome (son script et son style"
+    " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans requête réseau (ni fetch, ni ressource, ni script externes), sans accès à la"
+    " console. Le Directeur la voit et l'essaie ; elle ne te renvoie rien pour l'instant."
+)
+
 CAPTURES = (
     "Des captures se déposent en un seul dépôt, une version : un fichier TOML, le manifeste, et les images qu'il décrit. Le manifeste est le"
     " plan de preuves que tu écris avec le Directeur : des `[[keys]]` (`id`, `label`, `expect` : ce qu'on doit voir sur la capture, et"
@@ -187,12 +193,19 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
     lines = [f"## Le type de {noun} « {t.label} » (`{t.id}`)"]
     if t.artifacts:
         lines += ["", f"Ses artefacts (des fichiers, ou des liens, déposés sur une {noun}) :"]
-        shown = {"questionnaire": " (un questionnaire)", "link": " (un lien : `--url`, pas `--file`)", "captures": " (des captures)"}
+        shown = {
+            "questionnaire": " (un questionnaire)",
+            "link": " (un lien : `--url`, pas `--file`)",
+            "captures": " (des captures)",
+            "prototype": " (un prototype)",
+        }
         lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
         if any(a.form == "captures" for a in t.artifacts):
             lines += [CAPTURES]
+        if any(a.form == "prototype" for a in t.artifacts):
+            lines += [PROTOTYPE]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:

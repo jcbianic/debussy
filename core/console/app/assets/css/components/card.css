@@ -95,6 +95,8 @@
 .card-file__open { padding: 0; border: 0; background: none; cursor: zoom-in; }
 .card-file img { display: block; max-width: 100%; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
 .card-file figcaption { font-size: 12.5px; }
+/* CardPrototype: the frame a prototype is played in, wide, on the page's own surface. */
+.card-prototype { display: block; width: 100%; height: 480px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
 
 /* CardLink: a link deposited on the card, a row of its version (title and where it points, what GitHub says of it, a way to open it). */
 .card-linkrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; min-width: 0; width: 100%; }
