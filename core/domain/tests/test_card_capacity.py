@@ -4,8 +4,9 @@ Through the interface, on an in-memory ledger shared with `Sessions`, `Assignmen
 
 import pytest
 
-from debussy.board import SetCapacity
+from debussy.board import SetCapacity, SetPause
 from debussy.card import NewCard
+from debussy.card import model as d
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
@@ -180,6 +181,68 @@ def test_a_card_that_rests_is_not_in_line_and_woken_it_works_again_beyond_the_ca
     cap.cards.tell(str(first), "reprends")  # a message is no barrier (ADR 0034): the board is over its capacity, none is stopped
     assert turns(cap) == (1, [first, second], [])
     assert cap.cards.sweep().started == []
+
+
+@pytest.mark.parametrize("capacity", [0, 3])
+def test_a_paused_board_starts_nobody_and_queues_every_card_that_waits(capacity):
+    running = d.Turns(capacity, (1,), (2, 3))
+    assert running.starts == (2, 3) and running.queue == ()  # without a pause nothing changes: a capacity of 3 has places left
+    held = d.Turns(capacity, (1,), (2, 3), paused=True)
+    assert (held.free, held.starts, held.queue, held.spare) == (0, (), (2, 3), 0)
+    assert (held.rank(2), held.rank(3)) == (1, 2)
+    assert held.active == (1,)  # the card at work keeps its place in the count
+
+
+def halt(w, paused=True, board="cap"):
+    w.boards.set_pause(board, SetPause(paused=paused))
+
+
+@pytest.mark.parametrize("limit", [0, 3])
+def test_a_paused_board_holds_back_the_new_cards_and_the_pass_starts_them_in_order_when_resumed(cap, limit):
+    capacity(cap, limit)
+    working = new(cap)
+    halt(cap)
+    first, second = new(cap), new(cap)
+    assert turns(cap) == (limit, [working], [first, second])  # in line behind the pause, none started
+    assert [word(cap, c) for c in (first, second)] == [("queued", 1), ("queued", 2)]
+    assert cap.cards.get(str(first)).orchestrator is None
+    assert cap.cards.sweep().started == [] and cap.cards.on_board("cap").turns.paused is True
+    halt(cap, False)
+    assert cap.cards.sweep().started == [first, second]
+    assert (turns(cap), cap.cards.on_board("cap").turns.paused) == (
+        (limit, [working, first, second], []),
+        False,
+    )  # the capacity is as it was
+    assert cap.boards.capacity("cap") == limit
+
+
+def test_the_cards_at_work_finish_while_the_board_is_paused_and_their_places_still_count(cap):
+    capacity(cap, 2)
+    a, b = new(cap), new(cap)
+    halt(cap)
+    c = new(cap)
+    assert turns(cap) == (2, [a, b], [c])
+    cap.cards.set_state(str(a), "done")  # a place frees, but the pause holds it
+    assert cap.cards.sweep().started == [] and turns(cap) == (2, [b], [c])
+    halt(cap, False)
+    assert cap.cards.sweep().started == [c]
+
+
+def test_a_paused_board_whose_cards_have_no_orchestrator_has_nobody_in_line(cap):
+    halt(cap, board="plain")
+    assert new(cap, "plain")  # a card with no orchestrator takes no place: nothing to hold
+    assert cap.cards.on_board("plain").turns.paused is True and cap.cards.on_board("plain").turns.queue == []
+
+
+def test_a_card_at_rest_is_woken_by_a_message_while_the_board_is_paused(cap):
+    capacity(cap, 2)
+    first, second = new(cap), new(cap)
+    rest(cap, first)
+    halt(cap)
+    third = new(cap)
+    cap.cards.tell(str(first), "reprends")  # a message is no barrier (ADR 0034), nor is the pause: it holds what is new, not a card at work
+    assert turns(cap) == (2, [first, second], [third])
+    assert cap.cards.sweep().started == [] and cap.cards.on_board("cap").turns.paused is True
 
 
 def test_a_card_whose_sub_session_waits_for_a_place_holds_one(cap):

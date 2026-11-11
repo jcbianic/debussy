@@ -8,10 +8,12 @@ export async function mount(component: Component, props: Record<string, unknown>
   const state = reactive({ ...props });
   const el = document.createElement("div");
   document.body.append(el);
-  createApp({ render: () => h(component, { ...listeners, ...state }, slots as never) }).mount(el);
+  const app = createApp({ render: () => h(component, { ...listeners, ...state }, slots as never) });
+  app.mount(el);
   await nextTick();
   return {
     emitted,
+    unmount: () => { app.unmount(); el.remove(); },
     find: (selector: string) => el.querySelector(selector),
     findAll: (selector: string) => [...el.querySelectorAll(selector)],
     set: async (more: Record<string, unknown>) => { Object.assign(state, more); await nextTick(); },

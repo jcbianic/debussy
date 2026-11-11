@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // One run of the conversation, held by a line on its left, its label stuck at the top (its number, how long, its turns, its cost; going
 // or failed, the line takes the tint): what was asked of it on the right, marked read by it; then the agent, what it did on the way
-// folded beside its name (SessionWork), and its answer in a bubble, its markdown drawn. Its marker (`data-run`) serves the navigation.
+// folded beside its name (SessionWork), and its answer in a bubble, its markdown drawn: the agent is its persona (BasePersona). Its marker (`data-run`) serves the navigation.
 import type { ChatRun } from "../../utils/chat";
+import type { Persona } from "~/utils/persona";
 
-defineProps<{ run: ChatRun; session: string; now: number }>();
+defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | null }>();
 </script>
 
 <template>
@@ -22,17 +23,15 @@ defineProps<{ run: ChatRun; session: string; now: number }>();
       <BaseBubble side="out" data-test="bubble">{{ m.body }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       <small class="chat__seen"><UIcon name="i-lucide-check-check" class="icon-s chat__tick" />{{ m.sender_name }} · {{ shortTime(m.at) }} · lu par ce run</small>
     </div>
-    <div class="chat__agent">
-      <div class="chat__who">
-        <span class="chat__mark"><UIcon name="i-lucide-sparkle" class="icon-s" /></span>
-        <b>Agent</b>
+    <BasePersona class="chat__agent" :persona="persona ?? null">
+      <template #meta>
         <span v-if="run.end">{{ shortTime(run.end) }}</span>
         <SessionWork :steps="run.steps" :live="run.live" />
-      </div>
+      </template>
       <BaseBubble side="in" :typing="run.live && !run.result" :tone="run.failed ? 'bad' : undefined" data-test="bubble">
         <BaseMarkdown v-if="run.result" :text="run.result" />
         <span v-else-if="!run.live" class="chat__none">{{ run.status }}</span>
       </BaseBubble>
-    </div>
+    </BasePersona>
   </section>
 </template>

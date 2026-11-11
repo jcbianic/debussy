@@ -60,6 +60,7 @@ from debussy.agent.views import (
     AgentComparisons,
     AgentDetail,
     AgentListing,
+    AgentPersona,
     AgentPost,
     AgentProposal,
     AgentVersion,
@@ -434,6 +435,18 @@ class Assignments:
         if not path.is_file():
             raise not_found("NO_FACE", f"{face} : aucun fichier de ce nom dans le dépôt de l'instance")
         return path
+
+    def persona(self, owner: str) -> AgentPersona | None:
+        """The persona of the agent that owns a session (`owner`: the session view's `owner`, `assignment:<id>`; not an assignment's
+        name, which `get` also takes), read from its file today: what a conversation
+        shows of who speaks. None when no agent does (the Director, a session, a brick above's own); NOT_FOUND when it names an
+        assignment there is none of. A file that does not read gives the core's."""
+        if not owner.startswith("assignment:"):
+            return None
+        with self._lock:
+            role = self._need(owner).entry.role
+        core, mine, _ = self._declarations(role)
+        return AgentPersona.of(role, core, mine)
 
     def get(self, key: str) -> AssignmentDetail:
         with self._lock:

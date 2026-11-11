@@ -57,6 +57,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V6,  # 39. assignments.relief: its post relieves it at its threshold, rather than it starting a new session
     agent.SCHEMA_V7,  # 40. agent_proposals: what a learning proposes of an agent's file, for the Director to accept or refuse
     agent.SCHEMA_V8,  # 41. assignment_ended: where the Agent brick's pass read the runs that ended up to
+    board.SCHEMA_V9,  # 42. board_pause: a board paused, since when, this machine's
 )
 
 

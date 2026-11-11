@@ -31,7 +31,7 @@ const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length
     <SessionRunNav :runs="chat.runs" :current="current" :now="now" @jump="jump" />
     <div ref="scroller" class="chat__scroll" data-test="chat" @scroll="onScroll">
       <BaseEmpty v-if="empty">Rien n'a encore été dit.</BaseEmpty>
-      <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" />
+      <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" :persona="chat.persona" />
       <SessionQueue :queue="chat.queue" :session="session" />
     </div>
     <UButton v-if="!atBottom" class="chat__down" size="sm" variant="outline" color="neutral" icon="i-lucide-arrow-down" label="Plus récent" @click="toBottom(true)" />
