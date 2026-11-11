@@ -1212,20 +1212,25 @@ test("a board's master has several conversations: a new one is begun, each is re
   await page.goto(`${BASE}/boards/flux`);
   await page.locator("[data-test=board-master-pill]").click();
   const panel = page.locator("[role=dialog]");
-  const pick = panel.locator("[data-test=board-talk-pick]");
-  await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
+  const row = (name) => panel.locator("[data-test=board-talk-row]", { has: page.locator("small", { hasText: new RegExp(`^${name.replaceAll(".", "\\.")}$`) }) });
+  const pick = (name) => row(name).locator("[data-test=board-talk-pick]");
+  await panel.locator("[data-test=board-talk-new]").click();
   await panel.locator("[data-test=board-talk]").fill("Un autre sujet.");
   await panel.locator("button:has-text('Dire au master')").click();
   await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
-  await pick.getByRole("button", { name: "master-flux.2", exact: true }).waitFor();
-  await pick.getByRole("button", { name: "master-flux", exact: true }).click();   // the first one keeps its own talk
+  await row("master-flux.2").waitFor();
+  await pick("master-flux").click();   // the first one keeps its own talk
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   assert.equal(await panel.locator("[data-test=chat]").getByText("Un autre sujet.").count(), 0);
-  await pick.getByRole("button", { name: "master-flux.2", exact: true }).click();
-  await panel.locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
-  await pick.getByRole("button", { name: "master-flux.2" }).waitFor({ state: "detached" });
+  await pick("master-flux.2").click();
+  await row("master-flux.2").locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
+  await row("master-flux.2").waitFor({ state: "detached" });
   await panel.locator("[data-test=board-talk-archived]").check();
-  await pick.getByRole("button", { name: "master-flux.2 (archivée)" }).waitFor();
+  await row("master-flux.2").locator(".board-talks__tag", { hasText: "archivée" }).waitFor();
+  // the panel is wide, in two columns: the list at the left of the chat
+  const [list, chat] = await Promise.all([panel.locator("[data-test=board-talks]").boundingBox(), panel.locator("[data-test=chat]").boundingBox()]);
+  assert.ok(chat.x >= list.x + list.width);
+  assert.ok((await panel.boundingBox()).width >= 0.7 * page.viewportSize().width);
   await page.keyboard.press("Escape");
 });
 
