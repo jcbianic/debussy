@@ -13,6 +13,9 @@ GET  /agents/{id}                                           one agent: its ident
                                                             a read of its file, which the console reads once
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): a learning born; 409 when there is nothing to read
+POST /agents/{id}/conversations                             the Director says something to the agent, in one of its conversations
+                                                            (ADR 0050): the newest not archived, the one `conversation` names, or a
+                                                            `new` one; its page lists them (`conversations`); 404 when unknown, 409 paused
 POST /agents/{id}/proposals/{n}/accept                      the Director accepts a proposal: `agents/<id>.toml` written in the instance's
                                                             repository; 409 when decided, or the file changed since it was proposed
 POST /agents/{id}/proposals/{n}/refuse                      the Director refuses it: nothing written
@@ -27,12 +30,19 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from debussy.agent import AgentDetail, AgentListing, AgentPersona, AgentProposal, AssignmentDetail, AssignmentListing, Learning
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.instance import SHOWN
+
+
+class Talk(BaseModel):
+    text: str
+    conversation: str = ""
+    new: bool = False
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -68,6 +78,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
     def learn(id: str, body: Learning) -> Told:
         return bricks().assignments.learn(id, body, DIRECTOR)
+
+    @r.post("/agents/{id}/conversations", response_model=Told, status_code=201)
+    def converse(id: str, body: Talk) -> Told:
+        return bricks().assignments.converse(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
 
     @r.post("/agents/{id}/proposals/{n}/accept", response_model=AgentProposal)
     def accept_proposal(id: str, n: int) -> AgentProposal:

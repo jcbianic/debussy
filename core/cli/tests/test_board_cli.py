@@ -83,7 +83,8 @@ def test_show_list_edit(world, tmp_path, cli, verb):
     cli("board", "edit", "--id", "livraison", "--file", str(f))
     assert "activity: failed first, late after 45 min awaiting the Director" in cli("board", "show", "--id", "livraison").output
     listed = cli("board", "list").output
-    assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 1 of 1 board(s)" in listed
+    assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 3 of 3 board(s)" in listed
+    assert "poste-master-livraison" in listed and "[model poste]" in listed
     assert json.loads(cli("board", "list", "-q", "zzz", "--json").output)["total"] == 0
 
 
@@ -107,7 +108,7 @@ def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_one
     (world.folder / "casse.toml").write_text("[board]\n")
     out = cli("board", "list").output
     assert "-- 0 of 0 board(s)" in out and "not a board:" in out and "casse.toml" in out
-    assert cli("board", "sync").output.strip() == "registered flux; adopted -"
+    assert cli("board", "sync").output.strip() == "registered flux, poste-instance, poste-master-flux; adopted -"
     assert cli("board", "sync").output.strip() == "registered -; adopted -"
     (world.folder / "flux.toml").write_text(FLOW + "\n# édité\n")
     assert "edited" not in cli("board", "show", "--id", "flux").output
@@ -411,14 +412,34 @@ def test_show_workflow_and_card_type_print_what_an_orchestrator_reads(world, cli
     assert cli("board", "show", "--id", "flux", "--workflow", "--definition").exit_code == 2
 
 
+def test_a_board_without_master_says_so_and_refuses_what_is_told_to_it(world, cli):
+    world.define("seul", '[board]\nname = "Seul"\nmaster = false\n[[states]]\nid = "todo"\n')
+    assert "master: no master" in cli("board", "show", "--id", "seul").output
+    r = cli("board", "tell", "--id", "seul", "bonjour")
+    assert r.exit_code == 3 and "NO_MASTER" in r.output
+    assert cli("board", "type", "--id", "seul", "--type", "analyse").exit_code == 3
+
+
+def test_set_changes_a_board_s_name_description_icon_and_colour_alone(world, cli):
+    world.define("livraison", LIVRAISON)
+    r = cli("board", "set", "--id", "livraison", "--name", "Livrer", "--description", "Ce qui part.", "--icon", "rocket", "--color", "")
+    assert r.exit_code == 0 and r.output.strip() == "set livraison « Livrer »"
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "Ce qui part." in shown and "icon rocket, no color" in shown and "doing" in shown  # its states untouched
+    assert json.loads(cli("board", "set", "--id", "livraison", "--name", "Encore", "--json").output)["name"] == "Encore"
+    assert cli("board", "set", "--id", "livraison").exit_code == 2  # nothing to change
+    assert cli("board", "set", "--id", "livraison", "--icon", "nope").exit_code == 2  # an icon it does not know
+    assert cli("board", "set", "--id", "absent", "--name", "x").exit_code == 1
+
+
 def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(world, cli):
     for id in ("a", "b", "c"):
         world.define(id, LIVRAISON.replace('name = "Livraison"', f'name = "Board {id}"' + ("\nself = true" if id == "b" else "")))
     world.groups = (("Famille", ("c", "a")),)
-    rows = cli("board", "list").output.splitlines()
+    rows = cli("board", "list").output.splitlines()  # the post boards the pass makes come after these, unnamed
     assert [r.split()[0] for r in rows[:3]] == ["c", "a", "b"]
     assert "[Famille]" in rows[0] and "[Famille]" in rows[1] and "[" not in rows[2] and "(self)" in rows[2] and "(self)" not in rows[0]
-    listed = json.loads(cli("board", "list", "--json").output)["boards"]
+    listed = json.loads(cli("board", "list", "--json").output)["boards"][:3]
     assert [(b["id"], b["group"], b["group_rank"], b["is_self"]) for b in listed] == [
         ("c", "Famille", 0, False),
         ("a", "Famille", 0, False),

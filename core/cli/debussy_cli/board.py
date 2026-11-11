@@ -71,6 +71,7 @@ from debussy.board import (
     BoardView,
     CardTypeView,
     CloneView,
+    Describe,
     FileView,
     GroupIssues,
     IssueGroups,
@@ -86,7 +87,7 @@ from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
-    help="Boards: ask for one, check a definition, read, list, edit, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
+    help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
     no_args_is_help=True,
 )
 
@@ -230,7 +231,10 @@ def show(
         if definition:
             return d.definition.rstrip()
         lines = [board_text(d.board), clone_text(d.clone)]
-        lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+        if d.board.master is None:
+            lines.append("master: no master (master = false)")
+        else:
+            lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
         if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
             lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
@@ -262,7 +266,12 @@ def list_(
 
     def row(b: BoardView) -> str:
         shape = "unreadable" if b.problem else f"{len(b.states)} state(s)"
-        return f"{b.id:<20} {shape:>11}  {b.name}" + (f"  [{b.group}]" if b.group else "") + ("  (self)" if b.is_self else "")
+        return (
+            f"{b.id:<20} {shape:>11}  {b.name}"
+            + (f"  [{b.group}]" if b.group else "")
+            + ("  (self)" if b.is_self else "")
+            + (f"  [model {b.model}]" if b.model else "")
+        )
 
     def text(listing: BoardListing) -> str:
         rows = [row(b) for b in listing.boards]
@@ -281,6 +290,22 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
         raise invalid("FILE", "give --file")
     debussy = wiring.debussy()
     output(debussy.boards.edit(_needed(id), read_text(file), caller_of(debussy)), as_json, lambda b: f"edited {b.id} « {b.name} »")
+
+
+@app.command("set")
+@guarded
+def set_(
+    id: Id = "",
+    name: Annotated[str | None, typer.Option(help="Its name.")] = None,
+    description: Annotated[str | None, typer.Option(help="What it is for, as the board's page shows it.")] = None,
+    icon: Annotated[str | None, typer.Option(help="Its icon, one Debussy knows (empty: the default).")] = None,
+    color: Annotated[str | None, typer.Option(help="Its colour, one Debussy knows (empty: none).")] = None,
+    as_json: Json = False,
+) -> None:
+    """Change a board's name, description, icon or colour alone, in its file; what is not given stays as it is."""
+    debussy = wiring.debussy()
+    req = Describe(name=name, description=description, icon=icon, color=color)
+    output(debussy.boards.describe(_needed(id), req, caller_of(debussy)), as_json, lambda b: f"set {b.id} « {b.name} »")
 
 
 @app.command("type")
