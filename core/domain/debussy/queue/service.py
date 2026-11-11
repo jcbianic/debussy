@@ -1,4 +1,4 @@
-"""service: `Queue`, the deep module of the Queue brick: the jobs the instance's sessions and Director ask to run, in line (ADR 0051).
+"""service: `Queue`, the deep module of the Queue brick: the jobs the instance's sessions and Director ask to run, in line (ADR 0052).
 
   list()    every job, in the order it was asked; reads the ledger alone, the console may poll it
 

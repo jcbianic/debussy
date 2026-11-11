@@ -1,5 +1,5 @@
 """The Queue brick through its interface: its skeleton, a ledger table of jobs and a service that lists them (the run, the order of
-service and the cancelling come in the slices after, ADR 0051)."""
+service and the cancelling come in the slices after, ADR 0052)."""
 
 import sqlite3
 
