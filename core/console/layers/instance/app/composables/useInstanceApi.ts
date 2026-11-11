@@ -1,6 +1,5 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
-import type { About, DirectorPersona, Instance, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
-
+import type { About, DirectorPersona, Instance, InstanceMaster, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   about: () => gateway<About>("/api/instance"),
   /** The last check of the updates (the gateway checks on its own, at start then every 6 h); `fresh`: a check now, which
@@ -8,6 +7,8 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   update: (fresh = false) => gateway<UpdateCheck>("/api/instance/update", { query: fresh ? { fresh: true } : {} }),
   /** The upkeep: its sessions, its definition, the restart, the pause, and what waits for the Director (computed by the domain). */
   upkeep: () => gateway<Upkeep>("/api/instance/upkeep"),
+  /** The assignment of the instance's master, by its name; 404 until a first session of the instance has made it born. */
+  master: () => gateway<InstanceMaster>("/api/assignments/instance-master"),
   /** Does the Product answer? Checked now (a few seconds): read as the page opens and on demand, never on a tick. */
   product: () => gateway<ProductCheck>("/api/instance/product"),
   /** A new session of the instance: its brief, then the text (which may be empty). */
