@@ -40,7 +40,10 @@
         a line of a kind its type declares written to its journal; told to its orchestrator. A kind that answers another (card show
         lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--json]
-        an answer to a question of the questionnaire deposited at line L of its journal; told to its orchestrator, it moves nothing
+    debussy card answer --id N --batch FILE [--json]
+        an answer to a question of the questionnaire deposited at line L of its journal (an option, a note, or both: a note alone is a
+        free answer), or several in one go (--batch: a JSON file, a list of {artifact, question, option, note}), all or none, a
+        journal line each; told to its orchestrator once, it moves nothing
     debussy card tell --id N TEXT… | --prompt-file F [--json]
         a message to its orchestrator (the first one makes it born, if it has none)
     debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
@@ -58,6 +61,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from pydantic import TypeAdapter, ValidationError
 
 from debussy.card import (
     Answer,
@@ -479,16 +483,28 @@ def answer(
     ] = 0,
     question: Annotated[str, typer.Option("--question", help="The question, by its id.")] = "",
     option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
-    note: Annotated[str, typer.Option("--note", help="A note, for the orchestrator (with an option, or alone).")] = "",
+    note: Annotated[str, typer.Option("--note", help="A note, for the orchestrator (with an option, or alone: a free answer).")] = "",
+    batch: Annotated[
+        Path | None, typer.Option("--batch", help="Several answers in one go: a JSON file, a list of {artifact, question, option, note}.")
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """Answer a question of a questionnaire deposited on a card; it is told to its orchestrator, and moves nothing."""
-    req = Answer.model_validate({"artifact": artifact, "question": question, "option": option, "note": note})
+    """Answer questions of a questionnaire deposited on a card (one, or a --batch); the orchestrator is told once, and nothing moves."""
+    req: Answer | list[Answer]
+    if batch is not None:
+        try:
+            req = TypeAdapter(list[Answer]).validate_json(read_text(batch))
+        except ValidationError as e:
+            raise invalid("BATCH", f"--batch : une liste JSON de {{artifact, question, option, note}} : {e.errors()[0]['msg']}") from None
+    else:
+        req = Answer.model_validate({"artifact": artifact, "question": question, "option": option, "note": note})
     debussy = wiring.debussy()
 
     def text(x: Answered) -> str:
         told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
-        return f"answered {x.text}" + (f"  {told}" if told else "")
+        if x.count == 1:
+            return f"answered {x.text}" + (f"  {told}" if told else "")
+        return "\n".join([f"answered {x.count}:", *(f"  {t}" for t in x.text.split("\n")), *([told] if told else [])])
 
     output(debussy.cards.answer(_needed(id), req, caller_of(debussy)), as_json, text)
 
