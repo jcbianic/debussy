@@ -86,7 +86,7 @@ def test_a_board_being_created_is_pending_until_the_pass_registers_its_file(worl
     assert pending == [("flux", told.session, "author-flux", "starting")]  # its session by its id, what a link follows, and its name
     world.define("flux", TWO)  # what the author session does
     listed = world.boards.list()
-    assert [b.id for b in listed.boards] == ["flux"] and listed.pending == []
+    assert [b.id for b in listed.boards if not b.model] == ["flux"] and listed.pending == []
     d = world.boards.get("flux")
     assert (d.board.requester, d.board.requester_name) == ("engine:sweep", "engine:sweep")
     assert [x.name for x in d.sessions] == ["author-flux"] and d.master is None
@@ -176,11 +176,14 @@ def test_the_list_is_by_id_searched_and_paged(world):
     world.add_board("self", "todo", name="Auto-amélioration")
     world.add_board("garden", "todo", name="Garden")
     world.add_board("tulip", "todo", name="Tulip")
-    assert [b.id for b in world.boards.list().boards] == ["garden", "self", "tulip"]
-    assert [b.id for b in world.boards.list(query="AUTO").boards] == ["self"]  # the name too, whatever the case
-    assert [b.id for b in world.boards.list(query="tul").boards] == ["tulip"]  # and the id
-    page = world.boards.list(limit=1, offset=1)
-    assert [b.id for b in page.boards] == ["self"] and page.total == 3
+    assert [b.id for b in world.boards.list().boards if not b.model] == ["garden", "self", "tulip"]
+    assert [b.id for b in world.boards.list(query="AUTO").boards] == [
+        "poste-master-self",
+        "self",
+    ]  # the name too (and the post's board, named after it), whatever the case
+    assert [b.id for b in world.boards.list(query="tul").boards] == ["poste-master-tulip", "tulip"]  # and the id
+    page = world.boards.list(query="poste-master", limit=1, offset=1)  # the posts' boards are in the list
+    assert [b.id for b in page.boards] == ["poste-master-self"] and page.total == 3
     assert kind_of(lambda: world.boards.list(offset=-1)) == (Kind.INVALID, "PAGE")
 
 
@@ -195,7 +198,7 @@ def test_the_pass_registers_the_valid_files_of_the_folder_and_the_list_says_why_
     why = [u.problem for u in listed.unloaded]
     assert why[0].startswith("ce nom de fichier") and why[1].startswith("board.name") and why[2].startswith("valide")
     synced = world.boards.sync()
-    assert (synced.registered, synced.adopted) == (["deux"], [])
+    assert (synced.registered, synced.adopted) == (["deux", "poste-instance", "poste-master-deux"], [])
     b = world.boards.get("deux").board
     assert (b.name, b.requester) == ("Deux", "engine:sweep")
     assert [u.id for u in world.boards.list().unloaded] == ["Mauvais Nom", "casse"]
@@ -211,7 +214,7 @@ def test_a_file_that_is_not_utf8_text_is_no_board_and_says_so_without_stopping_t
         ("deux", False),
         ("latin", True),
     ]
-    assert world.boards.sync().registered == ["deux"]
+    assert world.boards.sync().registered == ["deux", "poste-master-deux"]
     (world.folder / "b.toml").write_bytes(b"\xff\xfe")
     file = world.boards.file("b")
     assert (file.status, file.text) == ("invalid", "") and file.problem.startswith("ce fichier n'est pas du texte UTF-8")
@@ -219,7 +222,7 @@ def test_a_file_that_is_not_utf8_text_is_no_board_and_says_so_without_stopping_t
 
 
 def test_an_empty_folder_has_no_boards(world):
-    assert world.boards.list().unloaded == [] and world.boards.sync().registered == []
+    assert world.boards.list().unloaded == [] and world.boards.sync().registered == ["poste-instance"]
 
 
 # ---- what the Card brick asks: its board's rules, the active definition read once
@@ -570,7 +573,10 @@ def test_a_board_whose_definition_no_longer_reads_is_still_shown_with_why(world)
     d = world.boards.get("b")
     assert d.board.problem.startswith("decisions : se déclare dans un type de carte") and d.definition == OLD
     assert (d.board.name, d.board.start, d.board.states, d.board.columns, d.board.types) == ("Deux", "", [], [], [])
-    assert [(b.id, bool(b.problem)) for b in world.boards.list().boards] == [("b", True), ("c", False)]  # the others are listed too
+    assert [(b.id, bool(b.problem)) for b in world.boards.list().boards if not b.model] == [
+        ("b", True),
+        ("c", False),
+    ]  # the others are listed too
     file = world.boards.file("b")
     assert (file.status, file.problem, file.text) == ("same", d.board.problem, OLD)  # the file is it: the problem is the file's
     assert world.boards.sync() == Synced() and world.boards.get("c").board.problem == ""
@@ -799,7 +805,7 @@ def test_boards_read_by_several_threads_while_another_writes_never_trip_the_shar
         start.wait()
         for i in range(rounds):
             try:
-                assert world.boards.list().total == 3
+                assert world.boards.list(query="poste-master").total == 3
                 world.boards.get("abc"[i % 3])
                 world.boards.rules("abc"[i % 3])
             except Exception as e:
@@ -864,7 +870,9 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
     )
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
-    assert boards.sync().registered == ["b"] and boards.file("b").path == str(tmp_path / "boards" / "b.toml")
+    assert boards.sync().registered == ["b", "poste-instance", "poste-master-b"] and boards.file("b").path == str(
+        tmp_path / "boards" / "b.toml"
+    )
     b = boards.get("b")
     assert b.board.repository == "acme/inst" and b.clone.path == str(tmp_path / "r" / "clones" / "b")
     told = boards.create(NewBoard(id="c"))
@@ -1506,6 +1514,41 @@ def test_what_waited_on_a_full_master_is_handed_to_its_relief_by_the_pass(world)
     assert d.master.id != first.session and [a.archived for a in d.conversations] == [False, True]
     assert world.agent.launches[-1][0].prompt.endswith("Et la carte 3 ?")
     assert [x.text for x in d.journal if x.kind == "handover"] == ["master-b : Fait."]
+
+
+def test_the_masters_brief_asks_it_to_title_its_conversation(world):
+    world.define("b", TWO)
+    world.boards.tell("b", "Bonjour.")
+    brief = world.sessions.get("master-b").messages[0].body
+    assert 'debussy session annotate --title "' in brief and "retitre" in brief.lower()
+
+
+def test_a_relief_keeps_the_title_the_master_gave_its_conversation(world):
+    world.define("b", TWO)
+    first = world.boards.tell("b", "Bonjour.")
+    world.sessions.annotate(first.session, "Les cartes bloquées", Caller("session", first.session))
+    _full(world, first.session, "Fait.")
+    second = world.boards.tell("b", "Et ensuite ?")
+    assert second.session != first.session
+    assert world.sessions.get(second.session).session.title == "Les cartes bloquées"
+    assert world.boards.get("b").conversations[0].current.title == "Les cartes bloquées"
+
+
+def test_a_relief_of_an_untitled_conversation_keeps_the_default_title(world):
+    world.define("b", TWO)
+    first = world.boards.tell("b", "Bonjour.")
+    _full(world, first.session, "Fait.")
+    second = world.boards.tell("b", "Et ensuite ?")
+    assert world.sessions.get(second.session).session.title == "Master du board Deux"
+
+
+def test_a_master_titles_its_own_conversation_and_not_another(world):
+    world.define("b", TWO)
+    one = world.boards.tell("b", "Un.")
+    two = world.boards.tell("b", "Deux.", new=True)
+    me = Caller("session", one.session)
+    assert world.sessions.annotate(one.session, "Mon sujet", me).title == "Mon sujet"
+    assert kind_of(lambda: world.sessions.annotate(two.session, "Pas le mien", me)) == (Kind.REFUSED, "NOT_YOURS")
 
 
 def test_the_workflow_and_a_card_type_are_read_from_the_active_definition(world):

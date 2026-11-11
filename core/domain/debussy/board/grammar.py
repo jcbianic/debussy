@@ -22,6 +22,10 @@ whose grammar is this module's:
                                         # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
                                         # its long form says its threshold too: { agents = <any of the three>, threshold = 60 }, in
                                         # percent of its sessions' context window, over its model's and the instance's ([relief])
+                                        # `master = false` says it has none: `board tell` is refused, nobody is woken for it
+    model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
+                                        # type `requete`, no master. The file then says only name, description, icon and color; any other
+                                        # key or table is the model's, refused (the models: poste)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -62,8 +66,16 @@ whose grammar is this module's:
                                         # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
                                         # prototype (one self-contained HTML page the console plays in an isolated frame)
                                         # or link (an https address, a PR, a ticket); see the Card brick
+    optional = false                    # optional: true: a card may never carry it, and no entry or decision may ask for it
+    description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
+                                        # orchestrator reads it under the artifact in `board show --card-type`, with a demand and
+                                        # with the refusal of an entry that asks for it; `card show` prints it
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` or `on` may ask for it
+    interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire): a deposit of
+                                        # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
+                                        # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
+                                        # verdict (its `on`) are deposited again after it
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -164,6 +176,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
+from debussy.board import poste
 from debussy.board.definition import Cycle, Definition, Routine
 from debussy.board.model import (
     AWAITS,
@@ -173,6 +186,7 @@ from debussy.board.model import (
     CORE_AGENTS,
     CORE_KINDS,
     DEFAULT_ICON,
+    DESCRIPTION_MAX,
     DIRECTOR_ONLY,
     EVERY,
     EVERY_MAX,
@@ -180,6 +194,7 @@ from debussy.board.model import (
     FAILED,
     FORMS,
     ICONS,
+    INTERACTIVES,
     LABEL_MAX,
     LANE_BRANCH,
     LANE_MASTER,
@@ -261,6 +276,48 @@ def _held(at: str, post: Post, known: Mapping[str, str], nowhere: str) -> None:
             )
 
 
+def describe(text: str, changes: Mapping[str, str]) -> str:
+    """The file `text` with the keys of its `[board]` table set to `changes` (a key to its text; an empty text removes the key, which
+    goes back to its default), the rest of the file as it was. A key the table lacks is added at its end."""
+    lines = text.splitlines(keepends=True)
+    keys: dict[str, tuple[int, int]] = {}  # each key of the table: its first line, past its last
+    start = end = quote = None
+    key = ""
+    for n, line in enumerate(lines):
+        head = line.strip()
+        if quote is None and head.startswith("["):
+            if start is not None:
+                break
+            start = n + 1 if head.split("#")[0].strip() == "[board]" else None
+            continue
+        if start is None:
+            continue
+        if quote is None and "=" in head and not head.startswith("#"):
+            key = head.split("=", 1)[0].strip()
+            keys[key] = (n, n + 1)
+        elif key and (quote is not None):
+            keys[key] = (keys[key][0], n + 1)
+        for mark in ('"""', "'''"):
+            if line.count(mark) % 2:
+                quote = None if quote == mark else quote or mark
+        if (head and not head.startswith("#")) or quote:
+            end = n + 1
+    if start is None:
+        raise invalid("DEFINITION", "le fichier n'a pas de tableau [board] : un board en a un, avec son nom")
+    at = end or start
+    out: list[str] = []
+    skipping = {n for k in changes if k in keys for n in range(*keys[k])}
+    for n, line in enumerate(lines):
+        for k in changes:
+            if k in keys and keys[k][0] == n and changes[k]:
+                out.append(f"{k} = {json.dumps(changes[k], ensure_ascii=False)}\n")
+        if n not in skipping:
+            out.append(line)
+        if n + 1 == at:
+            out += [f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in changes.items() if k not in keys and v]
+    return "".join(out)
+
+
 def starter(name: str) -> str:
     """The definition a new board starts from when none is given: three states, a card going forward or back one step, the last a
     success, a column each, and one card type through them all. Meant to be edited."""
@@ -336,6 +393,9 @@ class _Reader:
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
         self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "watch"})
         head = self.table(data.get("board"), "board")
+        model = head["model"] if isinstance(head.get("model"), str) else ""
+        if "model" in head:
+            data, head = self.modeled(data, head)
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
@@ -346,7 +406,7 @@ class _Reader:
         color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
         cards = self.cycle(name, data, "")
         columns = self.columns(data.get("columns"), cards.states)
-        master = self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
+        master = None if head.get("master") is False else self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
         activity = self.activity(data.get("activity", {}))
         agents = self.agents(data.get("agents", {}))
         lanes = (
@@ -356,7 +416,26 @@ class _Reader:
         )
         routines = self.routines(data.get("routines", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
-        return Definition(name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, watch)
+        return Definition(
+            name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, watch, model
+        )
+
+    def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        """The document of a file that takes a model (ADR 0051): the model's, with the look the file keeps for itself (`poste.OWN`);
+        anything else the file says is the model's, refused."""
+        model = head["model"]
+        if not isinstance(model, str):
+            raise self.bad("board.model", f"le nom d'un modèle, un texte : {', '.join(poste.MODELS)}")
+        if model not in poste.MODELS:
+            raise self.bad("board.model", f"modèle inconnu {model!r} (connus : {', '.join(poste.MODELS)})")
+        own = {"model", *poste.OWN}
+        for at, found in [*(("board." + k, k) for k in head if k not in own), *((k, k) for k in data if k != "board")]:
+            raise self.bad(at, f"ce board prend le modèle {model} : {found} est celle du modèle, rien à y dire")
+        if "name" not in head:
+            raise self.bad("board.name", "le nom que la console montre, obligatoire")
+        document = tomllib.loads(poste.MODELS[model])
+        look = {k: v for k, v in head.items() if k in poste.OWN}
+        return document, {**document["board"], **look}
 
     def cycle(self, name: str, data: dict[str, Any], at: str, *, lane: bool = False) -> Cycle:
         """The cycle of the cards (the file's root, `at` empty) or of the lanes (`[lanes]`, `at` its place): its types, then its states,
@@ -721,13 +800,27 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
-        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at))
+        interactive = a.get("interactive", "always" if form == "questionnaire" else "never")
+        if interactive not in INTERACTIVES:
+            raise self.bad(f"{at}.interactive", f"{', '.join(INTERACTIVES[:-1])} ou {INTERACTIVES[-1]}, pas {interactive!r}")
+        description = self.text(a.get("description", ""), f"{at}.description", one_line=False)
+        if len(description) > DESCRIPTION_MAX:
+            raise self.bad(f"{at}.description", f"{DESCRIPTION_MAX} caractères au plus")
+        return ArtifactType(
+            id,
+            self.label(a.get("label"), id, f"{at}.label"),
+            group,
+            form,
+            self.flag(a, "optional", at),
+            interactive,
+            description=description,
+        )
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
         """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the
