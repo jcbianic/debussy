@@ -476,7 +476,7 @@ class Cards:
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
-        kinds = ("progress", *(rules.cards.kinds if rules else ()))
+        kinds = ("progress", *(rules.cards.kinds(facts) if rules else ()))
         spoke = next((e.at for e in reversed(journal) if e.kind in kinds), "")  # what explains a stop (ADR 0045)
         turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
         paused = False
@@ -600,7 +600,6 @@ class Cards:
             total = self._store.counted(board=board, query=query, ids=only)
             weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
             said = self._store.progress(c.id for c in found)
-            spoke = self._store.spoken((c.id for c in found), ("progress", *rules.cards.kinds)) if rules.cards.watched else {}
             names = self._names(c.requester for c in found)
             owners = [f"card:{c.id}" for c in found]
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
@@ -615,6 +614,7 @@ class Cards:
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: rules.cards.waiting(facts[c.id]) for c in found}
+        spoke = self._spoke(found, facts, rules) if rules.cards.watched else {}
         placed = {
             c.id: PlacedCard(
                 card=CardView.of(c, names),
@@ -664,6 +664,14 @@ class Cards:
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
+
+    def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], rules: Rules) -> dict[int, str]:
+        """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0045): what explains its stop."""
+        by_kinds: dict[tuple[str, ...], list[int]] = {}
+        for c in cards:
+            by_kinds.setdefault(("progress", *rules.cards.kinds(facts[c.id])), []).append(c.id)
+        with self._lock:
+            return {id: at for kinds, ids in by_kinds.items() for id, at in self._store.spoken(ids, kinds).items()}
 
     def sweep(self) -> Released:
         """The engine's pass: on each board with a place left, the oldest cards that wait are started, each as the orchestrator its

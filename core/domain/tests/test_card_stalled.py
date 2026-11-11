@@ -3,6 +3,7 @@ its board's `[watch] stalled`. Never kept, no state's name. Through the interfac
 
 import pytest
 
+from debussy.board.model import Facts
 from debussy.card import NewCard, Write
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
@@ -180,3 +181,10 @@ def test_a_relieved_orchestrator_dates_its_stop_from_its_new_session_s_last_run(
     assert not stalled(watched, c)
     tick(watched, 1)
     assert stalled(watched, c)
+
+
+def test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type(watched):
+    """A line of a kind another type declares says nothing of this card (`CycleRules.kinds`, read by the card's facts)."""
+    watched.define("deux", WATCHED + '\n[[types]]\nid = "plain"\norchestrator = "card-orchestrator"\n')
+    cards = watched.boards.rules("deux").cards
+    assert (cards.kinds(Facts(type="idea")), cards.kinds(Facts(type="plain"))) == (("note",), ())
