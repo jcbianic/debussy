@@ -21,7 +21,9 @@ const search = ref(boardSearch(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 const b = useBoard(id, search);
-const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking, note, noting } = b;
+const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, looking, look, describing, editLook, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking, note, noting } = b;
+const { ready: limitsReady, limits } = useLimits();
+await limitsReady;
 const { dense, folded, fold, foldAll } = useBoardFolds();
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
@@ -48,6 +50,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
+      <UButton icon="i-lucide-pencil" label="Modifier" color="neutral" variant="outline" data-test="board-edit-open" @click="editLook" />
       <BoardMasterPill :board="data.board" :master="data.master ?? null" @open="talk.open.value = true" />
       <BaseSearch v-if="!data.board.problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
       <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
@@ -58,6 +61,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       />
       <UButton :to="boardConfigPath(data.board.id)" icon="i-lucide-settings-2" color="neutral" variant="outline" label="Configurer" data-test="board-configure" />
     </template>
+    <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
     <BoardJournal v-if="tab === 'journal'" v-model:note="note" :journal="data.journal" :busy="noting.busy.value" :failure="noting.failure.value" @note="b.addNote" />
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <template v-else>

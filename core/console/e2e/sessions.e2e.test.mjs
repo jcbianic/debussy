@@ -1148,6 +1148,22 @@ test("a board's header docks at the height of its rail, in the same panel", asyn
   assert.deepEqual(docks.looks[0], docks.looks[1]);
 });
 
+test("a board's name and description are edited from its page, and the sidebar and the header show them", async () => {
+  await page.click("[data-test=board-edit-open]");
+  await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux revu");
+  await page.fill("[data-test=board-edit-description] textarea, textarea[data-test=board-edit-description]", "Ce que le flux fait, en deux mots.");
+  await page.locator("[data-test=board-edit-color]").selectOption("blue");
+  await page.click("button[type=submit]:has-text('Enregistrer')");
+  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux revu" }).waitFor();
+  await page.locator("[data-test=board-description]", { hasText: "Ce que le flux fait" }).waitFor();
+  await page.locator("h1", { hasText: "Le flux revu" }).waitFor();
+  await page.click("[data-test=board-edit-open]");   // put back as it was: the next tests read the name
+  await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux");
+  await page.click("button[type=submit]:has-text('Enregistrer')");
+  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).waitFor();
+  await page.locator("h1", { hasText: /^\s*Le flux\s*\d*\s*$/ }).waitFor();
+});
+
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {
   await page.click("[data-test=board-configure]");
   await page.waitForURL("**/instance/boards/flux");

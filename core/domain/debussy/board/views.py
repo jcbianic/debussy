@@ -755,7 +755,9 @@ class Synced(View):
 
 
 class BoardLimits(View):
-    """The most a caller may type where the console asks it, the rules' own numbers: a board's id. The gateway serves them, so the
+    """The most a caller may type where the console asks it, the rules' own numbers and choices: a board's id, its icons and its colours. The gateway serves them, so the
     console never copies them."""
 
     id: int = d.ID_MAX
+    icons: list[str] = list(d.ICONS)  # those a board may take for its icon (Lucide's names)
+    colors: list[str] = list(d.COLORS)  # those a board may take for its colour

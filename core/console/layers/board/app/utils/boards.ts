@@ -126,6 +126,13 @@ export const BOARDS_PAGE: Destination = { to: "/instance/boards", label: "Boards
 export const boardUnreadableText = (b: Pick<BoardView, "problem">): string =>
   b.problem ? `Sa définition ne se lit plus (${b.problem}). Ses cartes attendent qu'elle soit réparée : corrigez son fichier, ou demandez à son master (panneau Board) de vous y aider.` : "";
 
+/** The form that changes a board's own words (PATCH /boards/{id}): its name, description, icon and colour as they are now. */
+export interface BoardLook { name: string; description: string; icon: string; color: string }
+export const boardLookOf = (b: Pick<BoardView, "name" | "description" | "icon" | "color">): BoardLook => ({ name: b.name, description: b.description, icon: b.icon, color: b.color });
+export const canSetBoardLook = (f: BoardLook): boolean => f.name.trim().length > 0;
+/** What is sent: the four words, trimmed; the brick judges the icon and the colour. */
+export const toBoardLookRequest = (f: BoardLook): Schemas["Describe"] => ({ name: f.name.trim(), description: f.description.trim(), icon: f.icon, color: f.color });
+
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
 export interface NewBoardCard { title: string; brief: string; type: string; ask: AskForm }
 export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "", ask: emptyAsk() });
