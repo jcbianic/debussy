@@ -7,7 +7,7 @@ weighs its cards' activity, the agents it declares and its routines (`Routine`, 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -427,6 +427,26 @@ class Routine:
 
 
 @dataclass(frozen=True)
+class Preset:
+    """A named set of settings of a board's pace (ADR 0053), applied at once: the board's `capacity` (None: not named, 0: no limit),
+    the capacity of the states it names (`states`; 0 lifts it) and, when `paused` is not None, the states paused: the others resumed."""
+
+    id: str
+    label: str
+    capacity: int | None = None
+    states: tuple[tuple[str, int], ...] = ()
+    paused: tuple[str, ...] | None = None
+
+    def holds(self, capacity: int, by_state: Mapping[str, int], paused: Collection[str]) -> bool:
+        """Whether the settings read (`capacity`, `by_state`, the `paused` states) are still what this preset says on what it names."""
+        return (
+            (self.capacity is None or self.capacity == capacity)
+            and all(by_state.get(s, 0) == n for s, n in self.states)
+            and (self.paused is None or set(self.paused) == set(paused))
+        )
+
+
+@dataclass(frozen=True)
 class Definition:
     """A board as its file declares it, checked whole: the cycle of its cards (`cards`: its states, the one a card is born in, its end
     states, its card types, the implicit one when the file gives none), its `columns`, always filled (a column per state when the file
@@ -446,6 +466,7 @@ class Definition:
     # agents by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
     lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
     routines: tuple[Routine, ...] = ()
+    presets: tuple[Preset, ...] = ()  # the named sets of settings of its pace the Director applies (ADR 0053)
     watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0046); None: no task master
     model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0051); empty: it declares its own definition
 

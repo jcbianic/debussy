@@ -128,6 +128,15 @@ whose grammar is this module's:
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
 
+    [[presets]]                         # optional: a named set of settings of its pace, applied at once (ADR 0053)
+    id = "cadrage"                      # a word, unique among the presets
+    label = "Cadrage"                   # optional (default: the id)
+    capacity = 0                        # optional: the board's capacity (0: no limit); not named: left as it is
+    [presets.states]                    # optional: the capacity of the states it names (0 lifts it); the others are left as they are
+    build = 1
+    [presets.paused]                    # optional: the states paused (not an end state); the others are resumed. The board's pause is no preset's
+    states = ["build"]
+
     [[lanes.states]]                    # optional: the cycle of its lanes, read like the cards' (id, label, start, from, when, end; no fold)
     id = "scope"                        # a board without it opens no lane; with it, at least one state and one type of lane
     [[lanes.states]]
@@ -177,7 +186,7 @@ from dataclasses import replace
 from typing import Any
 
 from debussy.board import poste
-from debussy.board.definition import Cycle, Definition, Routine
+from debussy.board.definition import Cycle, Definition, Preset, Routine
 from debussy.board.model import (
     AWAITS,
     BOARD_MASTER,
@@ -391,7 +400,7 @@ class _Reader:
             raise self.bad("roles", "se déclare [agents.<id>] ; « roles » ne se lit plus")
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
-        self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "watch"})
+        self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "presets", "watch"})
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
         if "model" in head:
@@ -415,9 +424,10 @@ class _Reader:
             else Cycle(name, (), "", noun="lane")
         )
         routines = self.routines(data.get("routines", []), cards)
+        presets = self.presets(data.get("presets", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
         return Definition(
-            name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, watch, model
+            name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, presets, watch, model
         )
 
     def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -776,6 +786,36 @@ class _Reader:
             quota,
             places,
         )
+
+    def presets(self, value: Any, cards: Cycle) -> tuple[Preset, ...]:
+        found = tuple(self.preset(x, f"presets[{i}]", cards) for i, x in enumerate(self.tables(value, "presets")))
+        self.unique([p.id for p in found], "presets")
+        return found
+
+    def preset(self, x: dict[str, Any], at: str, cards: Cycle) -> Preset:
+        self.keys(x, at, {"id", "label", "capacity", "states", "paused"})
+        id = self.word(x.get("id"), f"{at}.id")
+        known = {s.id for s in cards.states}
+        capacity = self.capacity(x["capacity"], f"{at}.capacity") if "capacity" in x else None
+        states = tuple(
+            (self.ref(s, f"{at}.states", known, "un état du board"), self.capacity(n, f"{at}.states.{s}"))
+            for s, n in self.table(x.get("states", {}), f"{at}.states").items()
+        )
+        paused = None
+        if "paused" in x:
+            held = self.table(x["paused"], f"{at}.paused")
+            self.keys(held, f"{at}.paused", {"states"})
+            working = {s.id for s in cards.states if not s.end}
+            paused = tuple(
+                self.ref(s, f"{at}.paused.states", working, "un état où l'on travaille : un état final n'a pas de pause")
+                for s in self.items(held.get("states", []), f"{at}.paused.states")
+            )
+        return Preset(id, self.label(x.get("label"), id, f"{at}.label"), capacity, states, paused)
+
+    def capacity(self, value: Any, at: str) -> int:
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= CAPACITY_MAX:
+            raise self.bad(at, f"une capacité, de 0 à {CAPACITY_MAX} (0 : sans limite), pas {value!r}")
+        return value
 
     def columns(self, value: Any, states: tuple[State, ...]) -> tuple[Column, ...]:
         if value is None:

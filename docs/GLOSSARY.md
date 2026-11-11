@@ -491,6 +491,13 @@ others stay at it in its line. A state may also be **paused** (ADR 0037): no car
 those that were keep their places, and the others wait in its line until it is resumed. French: *capacité*, *pause*.
 _Avoid_: Limit, quota (the account's), WIP
 
+**Preset**:
+A named set of a board's pace settings, declared in its file (`[[presets]]`) and applied at once (ADR 0053): the board's capacity, the
+capacity of the states it names and the states paused (the others resumed). It is complete on what it names and leaves the rest, the
+board's own pause included; applying it writes the machine's settings, never the file, and the ledger keeps only the last one applied,
+which the board shows as *modified* once a setting it names has moved. French: *preset*.
+_Avoid_: Profile, mode
+
 **Routine**:
 A card a board opens by itself, every so often, under conditions (ADR 0041): declared in the board's file (`[[routines]]`: an interval
 of one minute to a week, the type, title and brief of the card, and `when`: the account's quota at worst a level, a number of free

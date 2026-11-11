@@ -55,6 +55,12 @@ class SetCapacity(BaseModel):
     state: str = ""  # empty: the board's own capacity
 
 
+class ApplyPreset(BaseModel):
+    """One of a board's presets, applied (ADR 0053): its id in the board's file."""
+
+    preset: str = Field(min_length=1)
+
+
 class Describe(BaseModel):
     """What the Director changes of a board's own words: its name, its description, its icon, its colour; what is not given stays as it
     is, an empty icon or colour goes back to its default."""
@@ -255,6 +261,17 @@ class RoutineView(View):
     @classmethod
     def of(cls, r: definition.Routine) -> RoutineView:
         return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
+
+
+class PresetView(View):
+    """A preset the board declares (ADR 0053): its id and what a person reads of it."""
+
+    id: str
+    label: str
+
+    @classmethod
+    def of(cls, p: definition.Preset) -> PresetView:
+        return cls(id=p.id, label=p.label)
 
 
 class WatchView(View):
@@ -492,6 +509,9 @@ class BoardView(View):
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
     paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
+    presets: list[PresetView] = []  # the sets of settings its file declares, in its order (ADR 0053)
+    preset: str = ""  # the last preset applied, still declared by its file; kept by the ledger; empty: none
+    modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
@@ -534,9 +554,12 @@ class BoardView(View):
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
         paused: bool = False,
+        applied: str = "",
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps too."""
+        groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps
+        too; `applied`: the last preset applied, which it keeps too."""
+        last = next((p for p in x.presets if p.id == applied), None)
         return cls(
             id=b.id,
             name=x.name,
@@ -557,6 +580,9 @@ class BoardView(View):
             master=PostView.of(x.master) if x.master else None,
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
+            presets=[PresetView.of(p) for p in x.presets],
+            preset=last.id if last else "",
+            modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
             watch=WatchView.of(x.watch) if x.watch else None,
             repository=x.repository or product,
             product=not x.repository and bool(product),
