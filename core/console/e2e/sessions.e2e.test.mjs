@@ -1927,6 +1927,26 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
   assert.equal((await cap.innerText()).trim(), "4");
 });
 
+test("the header's capacity card shows the runs over the cap on any page, and its popover sets the cap", async () => {
+  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs
+  await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the card gives way to the crumbs
+  await page.goto(`${BASE}/account`);   // a page that is not the Sessions'
+  const card = page.locator("[data-test=capacity-card]");
+  await card.waitFor();
+  assert.match(await card.getAttribute("title"), /0 session\(s\) en cours sur 4/);
+  await card.click();
+  const cap = page.locator("[data-test=capacity-cap]");
+  assert.equal((await cap.innerText()).trim(), "4");
+  await page.click("[data-test=capacity-more]");
+  await cap.getByText("5", { exact: true }).waitFor();
+  await page.locator("[data-test=capacity-card][title*='sur 5']").waitFor();
+  assert.equal((await (await gateway("/sessions/ceilings")).json()).cap, 5, "the ledger has it");
+  await page.getByRole("button", { name: "Remettre la valeur de l'environnement" }).click();   // the instance's own value again, for the tests that follow
+  await page.locator("[data-test=capacity-card][title*='sur 4']").waitFor();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, a reached budget holds the message and waits for the Director on the instance's page, and « Sans budget » lifts it", async () => {
   await page.goto(`${BASE}/sessions`);
   await page.locator("[data-test=ceilings-budget]").fill("0.01");   // a cent: the fake claude's runs cost 0.03 each, the ones before count too
@@ -2498,8 +2518,9 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une idée à demander");
   const dialog = page.locator("[role=dialog]");
-  await dialog.locator("[data-test=ask-framing] button", { hasText: "Obligatoire" }).click();
-  await dialog.locator("[data-test=ask-proto] button", { hasText: "Facultatif" }).click();
+  await dialog.locator("[data-test=ask-toggle]").click();
+  await dialog.locator("[data-test=ask-framing] .ask__lock").click();
+  await dialog.locator("[data-test=ask-proto] .ask__pick").click();
   await shot("1-creation");
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-card] a", { hasText: "Une idée à demander" }).click();
@@ -2517,7 +2538,9 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   assert.equal(debussy("card", "artifact", "--id", id, "--type", "framing", "--file", framing).status, 0);
   const verdict = page.locator("[data-test=card-decisions]");
   await verdict.waitFor();
-  await verdict.locator("[data-test=ask-shots] button", { hasText: "Obligatoire" }).click();
+  await shot("3-verdict-replie");
+  await verdict.locator("[data-test=ask-toggle]").click();
+  await verdict.locator("[data-test=ask-shots] .ask__lock").click();
   await verdict.locator("[data-test=ask-step]").selectOption("validation");
   await shot("3-verdict");
   await page.click("[data-test=card-option-framing-go]");
