@@ -51,12 +51,12 @@ ses fichiers ensemble ; une décision prise sur ce type la clôt, le dépôt sui
 ouvertes ; chaque **décision attendue** avec les dépôts sur lesquels elle porte et depuis quand ; le temps que le Directeur a pris pour
 les décisions prises. La console ne fait que les dessiner.
 
-**D3 bis (amendement, carte 10). Les réponses partent en lot, et un questionnaire incomplet fait attendre le Directeur.**
+**D3 bis (amendement, carte 10). Les réponses partent en lot, et un questionnaire incomplet fait demander la carte.**
 `Cards.answer` accepte une réponse ou plusieurs (`POST /cards/{id}/answers` : un objet ou une liste ; `debussy card answer --batch FILE`) :
 une ligne `reply` par question, écrites ensemble ou pas du tout, et **un seul** message à l'orchestrateur. Une réponse libre (une
 note, sans option) vaut réponse à toute question, avec ou sans options. Tant qu'une question de la version courante d'un questionnaire
-(le dernier dépôt de son type) n'a pas de réponse, la carte attend le Directeur : activité `awaits` et attention, comme pour une ligne
-du journal qui attend (ADR 0024, D13), datée du dépôt ; elle cesse quand tout est répondu. Ce n'est **pas** un gate : aucun
+(le dernier dépôt de son type) n'a pas de réponse, la carte demande : activité `asks` (ADR 0023, D15 : une séance interactive est
+attendue, pas un verdict), datée de la plus ancienne question ouverte ; elle cesse quand tout est répondu. Ce n'est **pas** un gate : aucun
 déplacement n'en dépend, et l'ADR 0044 ou le board restent seuls à en poser.
 
 ## Options écartées
