@@ -116,8 +116,8 @@ const asking = (more: Partial<CardDetail> = {}): CardDetail => ({ ...detail(null
 
 test("the demands of a card are listed, each with how it is asked, whether it is deposited, and its step", async () => {
   const demands = [
-    { state: "validation", state_label: "À valider", type: "shots", type_label: "Les captures", required: true, deposited: false, missing: true, always: false },
-    { state: "validation", state_label: "À valider", type: "proto", type_label: "Le prototype", required: false, deposited: true, missing: false, always: false },
+    { state: "validation", state_label: "À valider", type: "shots", type_label: "Les captures", required: true, deposited: false, missing: true, always: false, description: "" },
+    { state: "validation", state_label: "À valider", type: "proto", type_label: "Le prototype", required: false, deposited: true, missing: false, always: false, description: "" },
   ];
   const { find, findAll, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
   assert.equal(find("[data-test=card-demands]"), null);   // nothing asked yet

@@ -81,7 +81,7 @@ test("a time spent is said short", () => {
 });
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
-  type, label: type, form: "file", count: ids.length, awaited: false, open: 0,
+  type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0,
   versions: ids.length ? [{ n: 1, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", comments: [] })) }] : [],
   ...more,
 });
@@ -254,7 +254,7 @@ test("a session of a card is drawn under its card, under its board; a board's ma
   assert.equal(sessionHomeCrumbs(null, "libre"), undefined);
 });
 
-const demand = (type: string, more = {}) => ({ state: "validation", state_label: "À valider", type, type_label: type, required: true, deposited: false, missing: true, always: false, ...more });
+const demand = (type: string, more = {}) => ({ state: "validation", state_label: "À valider", type, type_label: type, required: true, deposited: false, missing: true, always: false, description: "", ...more });
 
 test("a type of artifact asked for says how, and whether it is deposited, on its tab; a type nobody asked for says nothing", () => {
   const demands = [demand("shots"), demand("proto", { required: false, missing: false }), demand("plan", { deposited: true, missing: false })];
