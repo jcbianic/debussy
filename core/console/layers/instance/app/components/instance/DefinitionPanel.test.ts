@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { Instance } from "../../utils/instance.ts";
 import DefinitionPanel from "./DefinitionPanel.vue";
 
-const running: Instance = { folder: "/d", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo" };
+const running: Instance = { folder: "/d", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", ports: { gateway: 3151, console: 3150 } };
 const props = (o: Record<string, unknown> = {}) => ({ running, defined: running, changes: [], problem: "", busy: false, restarting: false, sending: false, ...o });
 const changedValues = (findAll: (s: string) => Element[]) => findAll("dd[data-changed]").map((d) => d.textContent);
 
@@ -22,6 +22,15 @@ test("a changed file: its fields shown as they are now, those a restart would ch
   const { find, findAll } = await mount(DefinitionPanel, props({ defined, changes }));
   assert.equal(find("[data-test=definition-state]")!.textContent, "modifiée");
   assert.deepEqual(changedValues(findAll), ["Démo II", "logo.svg"]);
+});
+
+test("the ports are shown, and marked when the file now says others", async () => {
+  const shown = await mount(DefinitionPanel, props());
+  assert.equal(shown.findAll("dd")[5]!.textContent, "gateway 3151 · console 3150");
+  const defined = { ...running, ports: { gateway: 3251, console: 3250 } };
+  const changes = [{ field: "ports", running: "gateway 3151 · console 3150", defined: "gateway 3251 · console 3250" }];
+  const moved = await mount(DefinitionPanel, props({ defined, changes }));
+  assert.deepEqual(changedValues(moved.findAll), ["gateway 3251 · console 3250"]);
 });
 
 test("a file that does not read: what runs is shown, and said; no icon is written in it", async () => {
