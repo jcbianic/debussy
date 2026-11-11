@@ -596,11 +596,12 @@ class BoardListing(View):
 
 
 class WorkflowState(View):
-    """A state placed in the workflow: its `rank` (its column), the `line` of its `[[states]]` header in the text (0: not found), what
+    """A state placed in the workflow: its `stage` (the column it is in), its `rank` (its place along the graph), the `line` of its `[[states]]` header in the text (0: not found), what
     it takes to enter (`needs`, in words), whether a card may come to it from anywhere, and the card types whose path goes through it."""
 
     id: str
     label: str
+    stage: str
     start: bool
     end: Literal["", "success", "failure"]
     rank: int
@@ -619,6 +620,14 @@ class WorkflowEdge(View):
     back: bool
 
 
+class WorkflowStage(View):
+    """A column of the board, the big step of the workflow: its states, the small ones, in order."""
+
+    id: str
+    label: str
+    states: list[str]
+
+
 class WorkflowType(View):
     """A card type and its path, the states it goes through."""
 
@@ -628,15 +637,29 @@ class WorkflowType(View):
 
 
 class Workflow(View):
-    """A board's definition as a graph to draw: its states placed, the `from` between them, the paths of its card types."""
+    """A board's definition as a graph to draw: its states placed, the `from` between them, the paths of its card types; and, one
+    level up, its columns as stages and the edges between them, one per pair of stages (the types of all the edges it gathers, `back`
+    when it goes to an earlier stage; an edge inside a stage is not one). A board whose columns hold one state each (a board with no column) is `flat`."""
 
     states: list[WorkflowState]
     edges: list[WorkflowEdge]
+    stages: list[WorkflowStage]
+    stage_edges: list[WorkflowEdge]
+    flat: bool  # every stage holds one state or none: there is nothing to group, the console draws no zone
     types: list[WorkflowType]
 
     @classmethod
-    def of(cls, x: definition.Cycle, text: str) -> Workflow:
+    def of(cls, board: definition.Definition, text: str) -> Workflow:
+        x = board.cards
         ranks, edges = x.workflow()
+        stage_of = {s: c.id for c in board.columns for s in c.states}
+        place = {c.id: i for i, c in enumerate(board.columns)}
+        gathered: dict[tuple[str, str], list[str]] = {}
+        for e in edges:
+            a, b = stage_of[e.source], stage_of[e.target]
+            if a != b:
+                types = gathered.setdefault((a, b), [])
+                types.extend(t for t in e.types if t not in types)
         lines = definition.state_lines(text)
         found = lines if len(lines) == len(x.states) else [0] * len(x.states)
         return cls(
@@ -644,6 +667,7 @@ class Workflow(View):
                 WorkflowState(
                     id=s.id,
                     label=s.label,
+                    stage=stage_of[s.id],
                     start=s.id == x.start,
                     end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
                     rank=ranks[s.id],
@@ -655,6 +679,9 @@ class Workflow(View):
                 for i, s in enumerate(x.states)
             ],
             edges=[WorkflowEdge(source=e.source, target=e.target, types=list(e.types), back=e.back) for e in edges],
+            stages=[WorkflowStage(id=c.id, label=c.label, states=list(c.states)) for c in board.columns],
+            flat=all(len(c.states) <= 1 for c in board.columns),
+            stage_edges=[WorkflowEdge(source=a, target=b, types=types, back=place[a] > place[b]) for (a, b), types in gathered.items()],
             types=[WorkflowType(id=t.id, label=t.label, states=list(t.states) or [s.id for s in x.states]) for t in x.types],
         )
 
