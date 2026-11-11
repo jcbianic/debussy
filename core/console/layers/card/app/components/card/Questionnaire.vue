@@ -12,19 +12,29 @@ const emit = defineEmits<{ answer: [a: CardAnswer[]] }>();
 const deposits = computed(() => [...props.shelf.versions].reverse().flatMap((v) => [...v.deposits].reverse()));
 const current = computed(() => deposits.value[0]);
 const past = computed(() => deposits.value.slice(1));
-const questions = computed(() => current.value?.questions ?? []);
+const every = computed(() => current.value?.questions ?? []);
 
 const drafts = ref<Record<string, Draft>>({});
 const step = ref(0);
 // A new deposit starts a new draft, from the answers it already has (an answer with no option is a free text).
 watch(() => current.value?.id, () => {
-  drafts.value = Object.fromEntries(questions.value.map((q) => [q.id, { option: q.answer?.option ?? "", other: !!q.answer && !q.answer.option, note: q.answer?.note ?? "" }]));
+  drafts.value = Object.fromEntries(every.value.map((q) => [q.id, { option: q.answer?.option ?? "", other: !!q.answer && !q.answer.option, note: q.answer?.note ?? "" }]));
   step.value = 0;
 }, { immediate: true });
 
 const draftOf = (id: string): Draft => drafts.value[id] ?? { option: "", other: false, note: "" };
 const patch = (id: string, more: Partial<Draft>) => { drafts.value = { ...drafts.value, [id]: { ...draftOf(id), ...more } }; };
 const answered = (id: string) => { const d = draftOf(id); return d.other ? !!d.note.trim() : !!d.option; };
+// The questions asked by the draft: one that follows an option (`after`) is there only when that question is asked and the draft chose it
+// (a free « Autre… » chooses none). Progress, recap and send read these alone.
+const questions = computed(() => {
+  const shown = new Set<string>();
+  for (const q of every.value) {
+    const d = q.after ? draftOf(q.after.question) : null;
+    if (!q.after || (shown.has(q.after.question) && !d!.other && d!.option === q.after.option)) shown.add(q.id);
+  }
+  return every.value.filter((q) => shown.has(q.id));
+});
 const complete = computed(() => questions.value.length > 0 && questions.value.every((q) => answered(q.id)));
 const recap = computed(() => step.value >= questions.value.length);
 const asked = computed(() => questions.value[step.value]);

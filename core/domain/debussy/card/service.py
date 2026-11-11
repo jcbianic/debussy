@@ -94,7 +94,7 @@ from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import timeline as tl
 from debussy.card.journal import Words
-from debussy.card.model import CardEntry, Choice, Deposit, Entry, Reply
+from debussy.card.model import CardEntry, Choice, Deposit, Entry, Reply, applicable
 from debussy.card.store import CardStore
 from debussy.card.views import (
     Answer,
@@ -458,8 +458,12 @@ class Cards:
             c = self._live(key)
             said: list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
             entries = []
+            journal = self._store.journal(c.id)
+            chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
+            for a in batch:  # the batch's own answers say which questions are asked
+                chosen[a.artifact][a.question] = a.option
             for a in batch:
-                text, note = self._answered(c, a)
+                text, note = self._answered(c, a, chosen[a.artifact])
                 said.append((text, note))
                 entries.append(
                     j.answer(c.id, self._clock(), caller, text, Reply(a.artifact, a.question, a.option, a.note.strip()), c.state)
@@ -475,8 +479,9 @@ class Cards:
         told, why = self._tell_orchestrator(c, body, caller)
         return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
 
-    def _answered(self, c: CardEntry, req: Answer) -> tuple[str, str]:
-        """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty)."""
+    def _answered(self, c: CardEntry, req: Answer, chosen: dict[str, str]) -> tuple[str, str]:
+        """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty).
+        A question whose condition is not met, given the answers `chosen` (the batch's with the earlier ones), is refused."""
         note = req.note.strip()
         e = self._store.entry(c.id, req.artifact)
         questions = j.deposited(e).questions if e is not None and e.kind == "artifact" else ()
@@ -485,6 +490,9 @@ class Cards:
         q = next((x for x in questions if x.id == req.question), None)
         if q is None:
             raise invalid("QUESTION", f"le questionnaire n'a pas de question {req.question!r} : {', '.join(x.id for x in questions)}")
+        if q.id not in {x.id for x in applicable(questions, chosen)}:
+            parent, option = q.after or ("", "")
+            raise invalid("QUESTION", f"la question « {q.text} » n'est posée que si « {parent} » a pour réponse {option!r}")
         label = q.option(req.option) if req.option else ""
         if label is None:
             raise invalid("OPTION", f"la question « {q.text} » n'a pas d'option {req.option!r} : {', '.join(o for o, _ in q.options)}")
