@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // The messages no run has read yet, after the last run, under a dashed line (the run to come): outlined, each saying the next run will
-// read it. Nothing when none waits.
+// read it, each by its sender as a run draws it (BasePersona). Nothing when none waits.
+import type { Who } from "../../utils/chat";
 import type { MessageView } from "../../utils/sessions";
 
-defineProps<{ queue: MessageView[]; session: string }>();
+defineProps<{ queue: MessageView[]; session: string; who?: Who }>();
 </script>
 
 <template>
@@ -12,8 +13,10 @@ defineProps<{ queue: MessageView[]; session: string }>();
       <b>prochain run</b>
       <span>{{ queue.length }} message{{ queue.length > 1 ? "s" : "" }} en attente</span>
     </div>
-    <div v-for="m in queue" :key="m.id ?? m.at" class="chat__said" data-state="waiting">
-      <BaseBubble side="out" wait data-test="bubble">{{ m.body }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
+    <div v-for="m in queue" :key="m.id ?? m.at" class="chat__said" data-state="waiting" :data-side="senderSpeaker(m, who).side" :data-sender="m.sender">
+      <BasePersona :voice="senderSpeaker(m, who).voice" :side="senderSpeaker(m, who).side">
+        <BaseBubble :side="senderSpeaker(m, who).bubble" wait data-test="bubble">{{ m.body }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
+      </BasePersona>
       <small class="chat__seen"><UIcon name="i-lucide-clock" class="icon-s" />{{ m.sender_name }} · {{ shortTime(m.at) }} · pas encore lu, le prochain run le lira</small>
     </div>
   </section>
