@@ -202,3 +202,10 @@ def test_a_board_that_says_master_false_after_its_conversations_began_has_them_n
     world.define("livraison", TWO.replace('name = "Livraison"', 'name = "Livraison"\nmaster = false'))
     a = next(a for a in world.assignments.owned("board:livraison").assignments if a.name == "master-livraison")
     assert world.boards._birth_of(world.boards._store.board("livraison"), a) is None
+
+
+def test_a_board_master_s_post_says_the_board_that_holds_its_requests_and_no_other_post_does(world):
+    world.define("livraison", TWO)
+    held = [(p.post, p.requests) for p in world.boards.posts() if p.scope == "board:livraison"]
+    assert held == [("Board Master", "poste-master-livraison")]
+    assert [p for p in world.boards.posts() if p.scope.startswith("board:poste-")] == []  # a board of post has no master, so no post

@@ -436,6 +436,7 @@ class Boards:
         with self._lock:
             found = self._store.listed()
         owned = self._agents.owned_by([f"board:{b.id}" for b in found]) if found else {}
+        ids = {b.id for b in found}
         held = []
         for b in found:
             try:
@@ -443,8 +444,10 @@ class Boards:
             except DomainError:
                 continue
             live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
-            for label, post in x.posts():
+            for n, (label, post) in enumerate(x.posts()):
                 shares, duty = post.shares(), _on_duty(b.id, x, label, live)
+                asked = poste.master_of(b.id)
+                requests = asked if x.master is not None and n == 0 and asked in ids else ""  # the Board Master's, the first post
                 held += [
                     AgentPost(
                         agent=id,
@@ -455,6 +458,7 @@ class Boards:
                         weight=weight,
                         share=shares[id],
                         on_duty=id in duty,
+                        requests=requests,
                     )
                     for id, weight in post.agents
                 ]
