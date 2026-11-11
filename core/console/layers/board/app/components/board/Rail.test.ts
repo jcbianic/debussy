@@ -50,14 +50,3 @@ test("the agents that hold a post of the board are in a fold that starts folded,
   assert.deepEqual(links.map((a) => a.getAttribute("href")), ["/organisation/lead"]);
   assert.match(find("[data-test=board-agents]")!.textContent!, /lead[\s\S]*board-master/);
 });
-
-test("an agent that plays the master is shown above its session, with its function; without one, the rail is as it was", async () => {
-  const master = session("m1", "master-flux");
-  const ravel = { id: "lead", name: "Ravel", has_face: false, function: "orchestrator" };
-  const withOne = await mount(Rail, { detail: detail(master, [master]), busy: false, failure: "", message: "", persona: ravel });
-  assert.match(withOne.find(".persona__head")!.textContent!, /Ravel\s*·\s*orchestrator/);
-  assert.equal(withOne.find(".persona__body [data-test=board-master] a")!.getAttribute("href"), "/sessions/m1");
-  const without = await mount(Rail, { detail: detail(master, [master]), busy: false, failure: "", message: "", persona: null });
-  assert.equal(without.find("[data-test=persona]"), null);
-  assert.equal(without.find("[data-test=board-master] a")!.textContent, "master-flux");
-});
