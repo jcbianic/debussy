@@ -9,10 +9,11 @@ from dataclasses import asdict
 
 from pydantic import BaseModel, ConfigDict
 
-from debussy.board import CardTypeView, MoveView
+from debussy.board import ActivityWord, CardTypeView, MoveView
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.lane.model import Entry, LaneEntry
+from debussy.session import SessionView
 
 
 class NewLane(BaseModel):
@@ -27,6 +28,7 @@ class NewLane(BaseModel):
     brief: str = ""  # what it covers, in words; it may start with no card
     type: str = ""  # its lane type, one its board declares; default: the board's first
     destination: str = ""  # the lane it lands in, one of its board's that lands in no lane; default: the trunk
+    message: str = ""  # a first message for its orchestrator, which starts it; none: it starts with the first `tell`
 
 
 class LaneView(View):
@@ -66,12 +68,33 @@ class LaneLine(View):
         return cls(id=e.id or 0, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names), kind=e.kind, text=e.text)
 
 
+class LaneActivity(View):
+    """What a lane is doing now (ADR 0023, 0024 D14), computed by the brick, never kept, by the rule a card's activity follows (its
+    board's `rules.lanes.doing`): the word, since when, whether it is late, its orchestrator (its session's id and name; empty: none),
+    how many of its sessions and of their trees are in a run, what they cost, and its last progress and when it was said. What it awaits
+    from the Director (decisions, questions, proposals) comes with the verbs that write them."""
+
+    word: ActivityWord
+    since: str = ""
+    late: bool = False
+    orchestrator: str = ""
+    orchestrator_name: str = ""
+    active: int = 0
+    cost_usd: float = 0.0
+    progress: str = ""
+    progress_at: str = ""
+
+
 class LaneDetail(View):
     """A lane, its journal (oldest first), its type as its board declares it now (none while its definition no longer reads) and where
     it can go: each other state of its board's lane cycle, with why the board refuses it now (`MoveView.refused`; empty: it admits it).
-    An archived lane, or one whose board no longer reads, goes nowhere."""
+    An archived lane, or one whose board no longer reads, goes nowhere. Its sessions (newest first, archived ones too: those its
+    orchestrator and its assignments own, and those it owns directly) and its orchestrator's current session among them; what it is doing."""
 
     lane: LaneView
+    activity: LaneActivity
+    sessions: list[SessionView] = []
+    orchestrator: SessionView | None = None
     type: CardTypeView | None = None
     journal: list[LaneLine]
     moves: list[MoveView] = []
@@ -101,3 +124,9 @@ class LaneListing(View):
     lanes: list[LaneView]
     types: list[CardTypeView] = []
     destinations: list[str] = []
+
+
+class Woken(View):
+    """What the lanes' pass did: the lanes whose orchestrator it told (one message each)."""
+
+    told: list[str] = []

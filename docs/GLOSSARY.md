@@ -360,7 +360,7 @@ _Avoid_: Log, history, card log
 **Waiting line**:
 A line of a card's journal of a kind another kind answers (`answers`), until a line of the kind that answers it names it by its place
 (`to`; one answer to a line). The card says the lines that wait: the one the Director may answer, by the `by` of the answering kind,
-counts among what the card awaits from him and makes its activity *awaits*; one that only a session may answer does not. The core knows
+counts among what the card waits for from him and makes its activity *asks*; one that only a session may answer does not. The core knows
 only this form, never what a line asks, and a line opens no condition. It is not a questionnaire's question, which an answer of the
 core's kind `reply` settles, an avis (ADR 0025). French: *ligne qui attend*.
 _Avoid_: Question (what a type may call its kind), pending, open (said of a questionnaire's questions)
@@ -414,7 +414,7 @@ _Avoid_: Screenshot set, proof, evidence
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
 the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
 both (a note alone is a free answer, valid for any question), alone or in a batch; an answer is a line of the journal, a batch told to the
-orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question *asks*: an interactive session is awaited, no verdict (ADR 0023, D15; ADR 0025). A
+orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question *asks*: a reply is due, and the verdict waits for the last one (ADR 0023, D15 and D16; ADR 0025). A
 question may follow an option of an earlier one (`after`): it is **asked** only when that option was chosen; a question not asked is not
 open, and an answer to it is refused (ADR 0025, D2 bis). French: *questionnaire*.
 _Avoid_: Form, survey, poll
@@ -475,16 +475,16 @@ the card is; the last one is what is shown of a card at work. French: *avancemen
 _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
-What a card is doing now, in one word the core computes from its state, what it awaits (the decisions the Director alone takes, the
-waiting lines he may answer) and its assignments' sessions: *done*, *awaits* (the Director's verdict), *failed*, *running*, *asks* (a questionnaire has open questions: an interactive session is
-awaited, and the answers go to its orchestrator's queue; it comes after the work), *queued* (a gate holds its orchestrator, or its board
-is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
+the decisions he alone takes) and its assignments' sessions: *done*, *asks* (an answer from the Director), *awaits* (his verdict;
+never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
+its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
 **Capacity**:
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
-orchestrator has a session and it is neither at an end state nor archived; one that awaits the Director keeps its place. A card put on
+orchestrator has a session and it is neither at an end state nor archived; one that asks or awaits the Director keeps its place. A card put on
 a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
 cards at work stops none (ADR 0034). A board may give a **state** one too (ADR 0036): at most that many cards at it at once, the
 others stay at it in its line. A state may also be **paused** (ADR 0037): no card is placed at it that was not there when it was paused,
@@ -531,6 +531,20 @@ of boards, and a board exists in an instance only. Creating one is asking an ass
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
+**Post board** (*Board de poste*):
+A board whose file says only `model = "poste"` (a name, and if it likes a description, an icon, a colour): its whole definition is the core's
+**post model**, the same for every post (three columns: framing, under way, and a last one that holds both end states, *fait* and *sans-suite*, which stay two states), and it has no **master** (`master = false`). Its cards are the **requests** made of a post (the
+Instance Master's, or a Board Master's). The model is not in the file: it evolves with the core, and the file never needs rewriting
+(ADR 0051). French: *board de poste*.
+_Avoid_: Inbox, queue, ticket board
+
+**Request** (*requête*):
+The card of a post's board, of its only type `requete`, which has no orchestrator: its title is what is asked of the post, its brief the
+detail, its journal what the post notes of it. It goes through four states, each one step from the next: *cadrage* (where it is born),
+*en-cours*, *fait* (an end state, success) and *sans-suite* (an end state, failure: declined, withdrawn or abandoned; the cause is in the
+journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a step ahead of a card. French: *requête*.
+_Avoid_: Demand, ticket, task
+
 **Issue group**:
 Issues of a board's repository on GitHub, named in advance by their filters: their state (open, closed or both), whom they are
 assigned to (`@me` by default), their milestone. A board has one or more, kept by the ledger and set from its configuration, this
@@ -570,7 +584,8 @@ What the Director asks for a step of a card, one step at a time: at its creation
 card type declares) he wants for a step ahead, each **required** or **optional**. It is a line of the card's journal (kind `demand`),
 never rewritten; the last demand for a step replaces the one before, and demands for different steps stand together. A board that
 names `{ demanded = true }` in a state keeps the card out of it until each required artifact is deposited after the demand; an
-optional one is shown, never in the way. A demand aims only at a state that names that condition. It adds to the board's own
+optional one is shown, never in the way. A demand aims only at a state that declares the types it may ask (`demandable = [...]`,
+which also applies the demands there), and names only those; a state with none is asked nothing. It adds to the board's own
 conditions (a note the board always asks for stays asked, and a type the board already asks for must also be deposited after the
 demand), never lifts them. French: *demande*.
 _Avoid_: Request (a message, a `Tell`), requirement, order

@@ -139,8 +139,8 @@ class Manifest:
 class Deposit:
     """What an artifact's line holds: its type (one its board declares), the name of its file where Debussy keeps it (empty for a link),
     its address when its type is a link, its questions when its type is a questionnaire, its plan (the manifest) or the capture it is when
-    it is captures (read at the deposit), and `set`, the token the files of one deposit share (empty on a line from before: it joins the
-    version open, as it always did)."""
+    it is captures (read at the deposit), `set`, the token the files of one deposit share (empty on a line from before: it joins the
+    version open, as it always did), and whether it is interactive: it suspends the verdict until it is answered (card 20)."""
 
     type: str
     file: str
@@ -149,6 +149,7 @@ class Deposit:
     url: str = ""
     plan: Plan | None = None
     shot: Shot | None = None
+    interactive: bool = False
 
 
 @dataclass(frozen=True)

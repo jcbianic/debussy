@@ -69,7 +69,7 @@ def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by
     c = str(world.cards.create(NewCard(title="Une idée", board="release")).id)
     asked = world.cards.write(c, Write(kind="question", text="Une page ou deux ?"), ORCHESTRATOR).entry
     assert [(w.id, w.kind) for w in world.cards.get(c).waiting] == [(asked.id, "question")]
-    assert world.cards.get(c).activity.word == "awaits"
+    assert world.cards.get(c).activity.word == "asks"
     world.cards.write(c, Write(kind="answer", text="Une seule.", to=asked.id), DIRECTOR)
     assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word == "running"
 
@@ -79,11 +79,11 @@ def test_the_orchestrator_of_the_example_board_asks_the_director_by_a_question_i
     world.define("self", EXAMPLE.read_text())
     c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
     world.cards.progress(c, "J'attends le feu vert.", ORCHESTRATOR)
-    assert world.cards.get(c).activity.word != "awaits"
+    assert world.cards.get(c).activity.word not in ("asks", "awaits")
     asked = world.cards.write(c, Write(kind="question", text="Conflit de fond : lequel garder ?"), ORCHESTRATOR).entry
-    assert world.cards.get(c).activity.word == "awaits"
+    assert world.cards.get(c).activity.word == "asks"
     world.cards.write(c, Write(kind="answer", text="Celui de #341.", to=asked.id), DIRECTOR)
-    assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word != "awaits"
+    assert world.cards.get(c).waiting == [] and world.cards.get(c).activity.word not in ("asks", "awaits")
 
 
 def test_the_example_board_keeps_a_card_out_of_a_step_until_what_the_director_demanded_for_it_is_deposited(world, tmp_path):

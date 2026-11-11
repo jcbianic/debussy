@@ -27,7 +27,7 @@ const emit = defineEmits<{ select: [id: string] }>();
         <li v-for="t in g.types" :key="t.type">
           <button
             type="button" role="tab" class="card-tab" :aria-selected="active === t.type" :data-empty="!t.count || undefined"
-            :data-test="`card-tab-${t.type}`" @click="emit('select', t.type)"
+            :title="t.description || undefined" :data-test="`card-tab-${t.type}`" @click="emit('select', t.type)"
           >
             <UIcon :name="TAB_ICONS[t.form] ?? 'i-lucide-file-text'" />
             <span class="card-tab__label">{{ t.label }}</span>

@@ -15,6 +15,8 @@ another brick, an extension):
     cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, with no cap of 500)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.works("satie")                           # the work of each orchestrator post it holds: each card of the type, its outcome, the Director's interventions
+    cards.waiting("self")                         # what waits on a board, by reason (capacity, start, state, paused, gate), whatever its search
+    cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.awaiting()                               # the cards that await the Director, every board, the longest wait first
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
@@ -77,6 +79,7 @@ from debussy.card.views import (
     ArmableIssues,
     Ask,
     AwaitingCards,
+    BoardStats,
     CardActivity,
     CardCounts,
     CardDetail,
@@ -100,9 +103,11 @@ from debussy.card.views import (
     TimelineRow,
     TimeSplit,
     TurnsView,
+    WaitingCards,
     Write,
     Written,
 )
+from debussy.kernel.caller import Caller
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
@@ -116,12 +121,16 @@ def wire(
     boards: Boards,
     *,
     quota: Callable[[str], bool] = lambda worst: True,
+    wake: Callable[[str, str], Callable[[str, Caller], bool] | None] = lambda board, state: None,
 ) -> Cards:
     """The brick on the ledger, its orchestrator an agent of the Agent brick, its boards' rules read through the Board brick, the
     names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `quota`: whether the account's quota is
     at worst a level, what a board's routines ask (the composition root hands `Accounts.within`: Card names no Account). Debussy's pause
-    is the settings'. It reads no variable of its own yet."""
-    return Cards(ledger, sessions, assignments, boards, media=settings.runtime / "media" / "cards", paused=settings.paused, quota=quota)
+    is the settings'. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
+    none). It reads no variable of its own yet."""
+    return Cards(
+        ledger, sessions, assignments, boards, media=settings.runtime / "media" / "cards", paused=settings.paused, quota=quota, wake=wake
+    )
 
 
 __all__ = [
@@ -145,6 +154,7 @@ __all__ = [
     "ArmableIssues",
     "Ask",
     "AwaitingCards",
+    "BoardStats",
     "CardActivity",
     "CardCounts",
     "CardDetail",
@@ -169,6 +179,7 @@ __all__ = [
     "Timeline",
     "TimelineRow",
     "TurnsView",
+    "WaitingCards",
     "Write",
     "Written",
     "commands_on_board",

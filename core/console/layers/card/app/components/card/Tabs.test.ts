@@ -96,3 +96,10 @@ test("a questionnaire's tab counts the questions answered over those asked, 0 in
   const none = await mount(Tabs, { groups: [{ label: "", types: [{ ...QUESTIONS, questions: 5, answered: 0 }] }], active: "journal", journal: 0 });
   assert.equal(none.find("[data-test=card-tab-count-questions]")!.textContent, "0/5");
 });
+
+test("a type's tab carries its description as its title, and none when the board says nothing", async () => {
+  const groups = [{ label: "", types: [{ ...GROUPS[0]!.types[0]!, description: "Le problème, le changement." }, { ...GROUPS[1]!.types[0]!, description: "" }] }];
+  const { find } = await mount(Tabs, { groups, active: "", journal: 0 });
+  assert.equal(find(`[data-test=card-tab-${groups[0]!.types[0]!.type}]`)!.getAttribute("title"), "Le problème, le changement.");
+  assert.equal(find(`[data-test=card-tab-${groups[0]!.types[1]!.type}]`)!.hasAttribute("title"), false);
+});

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Awaiting from "./Awaiting.vue";
 
-const wait = (id: number, board = "self") => ({ card: { id, board, title: `Carte ${id}` }, since: "2026-11-09T19:00:00Z", late: false });
+const wait = (id: number, board = "self") => ({ card: { id, board, title: `Carte ${id}` }, word: "awaits", since: "2026-11-09T19:00:00Z", late: false });
 
 test("the header counts the other cards that await the Director and leads to the one that has waited longest", async () => {
   const { find } = await mount(Awaiting, { others: [wait(8), wait(9)] });
