@@ -783,6 +783,18 @@ def test_each_session_says_how_many_sessions_below_it_wait_for_a_place(world):
     assert small.sessions.get("root").session.tree_pending == 2
 
 
+def test_a_message_waiting_below_counts_once_whatever_the_branch_or_the_run_and_a_delivered_one_not(world):
+    tell(world, "root", "x", START)
+    tell(world, "left", "x", Start(owner="session:root"))  # runs: its first message is delivered
+    tell(world, "right", "x", Start(owner="session:root"))  # runs, delivered
+    tell(world, "left", "encore")  # runs and a second message waits for its next run
+    tell(world, "leaf", "x", Start(owner="session:right"))  # runs, delivered
+    pending = {s.name: s.tree_pending for s in world.sessions.list(archived=None).sessions}
+    assert pending == {"root": 1, "left": 0, "right": 0, "leaf": 0}  # a delivered message waits for nothing; two branches, one waits
+    left = world.sessions.get("root").session
+    assert (left.tree_pending, left.tree_active) == (1, 3)  # left runs and counts in both: `tree_active` is the runs, not the waits
+
+
 def test_find_by_several_owners_keeps_the_sessions_of_any_of_them(world):
     tell(world, "a", "x", Start(owner="ticket:1"))
     tell(world, "b", "x", Start(owner="ticket:2"))

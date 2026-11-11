@@ -191,3 +191,11 @@ def test_a_card_whose_sub_session_waits_for_a_place_holds_one(cap):
     cap.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"session:card-{first}", cwd="/w")), Caller("session", f"card-{first}"))
     assert turns(cap) == (1, [first], [second])  # its sub-session waits: the card is not at rest, and keeps its place
     assert cap.cards.sweep().started == []
+
+
+def test_a_card_at_rest_with_no_sub_session_waiting_leaves_its_place_to_the_next(cap):
+    capacity(cap, 1)
+    first, second = new(cap), new(cap)
+    rest(cap, first)
+    assert turns(cap) == (1, [], [])  # nothing waits below it: it holds no place, the second is the next the pass starts
+    assert cap.cards.sweep().started == [second]

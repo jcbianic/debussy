@@ -245,12 +245,27 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_not_idle(act):
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
     assert helper.outcome == "held"
+    ended = act.cards.get(c).orchestrator.ended_at
     for a in (act.cards.get(c).activity, placed(act, c).activity):
-        assert (a.word, a.active) == ("queued", 0)
+        assert (a.word, a.active, a.since) == (
+            "queued",
+            0,
+            ended,
+        )  # dated from its orchestrator's rest: the sub-session's wait has no stamp here
     act.agent.finish(act.sessions.get("a").runs[-1].id)
     act.sessions.sweep()  # a place frees up: the sub-session runs
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active) == ("running", 1)
+
+
+def test_a_failed_orchestrator_keeps_its_card_failed_while_a_sub_session_waits(act):
+    c = new(act)
+    end_run(act, rc=1, error=True)
+    for name in "abcd":  # the capacity is full
+        act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert a.word == "failed"  # ADR 0023, D3: the order of the failure holds, the waiting sub-session does not change it
 
 
 # ---- progress and relaunching
