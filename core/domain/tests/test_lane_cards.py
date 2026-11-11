@@ -218,3 +218,24 @@ def test_the_lane_shows_its_cards_in_the_columns_of_its_board(flux):
     on = flux.lanes.cards("1.8.0")
     assert on.board == "flux" and on.total == 2
     assert sorted(p.card.title for col in on.columns for s in col.states for p in s.cards) == ["A", "B"]
+
+
+def test_a_card_a_lane_holds_is_watched_like_any_other_and_the_lane_is_never_told(flux):
+    """ADR 0045: a lane is no card; a card it holds is a card of the board, which Card cannot tell apart (it names no lane)."""
+    flux.define(
+        "flux",
+        BOARD + '[agents.gardien]\nfunction = "task-master"\ninstructions = "Relance."\n[watch]\nmaster = "gardien"\nstalled = "1m"\n',
+    )
+    lane(flux)
+    c = card(flux)
+    flux.lanes.join("1.8.0", [c], DIRECTOR)
+    for _ in range(2):  # the join told its orchestrator: its run, then the one that message woke
+        flux.agent.finish(flux.sessions.get(f"card-{c}").runs[-1].id)
+        flux.sessions.sweep()
+    for _ in range(60):
+        flux.clock()
+    flux.cards.sweep()
+    names = [a.name for a in flux.assignments.list(owner="board:flux").assignments]
+    assert names == ["task-flux-1"]  # the card's task master, and none for the lane
+    (gardien,) = flux.assignments.list(owner="board:flux").assignments
+    assert f"La carte {c} « Un tableau »" in flux.sessions.get(gardien.current.id).messages[-1].body

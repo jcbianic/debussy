@@ -37,6 +37,9 @@ end = "success"
 """
 
 ORCHESTRATOR = Caller("session", "id-0001")
+AGENTS = WATCHED[
+    WATCHED.index("[agents.card-orchestrator]") : WATCHED.index("[[states]]")
+]  # what a watched board declares besides its states
 
 
 @pytest.fixture
@@ -92,7 +95,7 @@ def test_the_message_names_the_card_since_when_and_what_to_do_and_asks_to_say_wh
     watched.cards.sweep()
     a = watched.assignments.get("task-veille-1").assignment
     said = watched.sessions.get(a.current.id).messages[-1].body
-    assert f"La carte {c} « Carte 0 » est arrêtée depuis {since}, sans explication" in said
+    assert f"La carte {c} « Carte 0 » est arrêtée depuis {since} (il y a 1 min), sans explication" in said
     assert f"debussy card show --id {c}" in said and f"debussy card relaunch --id {c}" in said and "dire pourquoi" in said
     assert "Tu es un task master de ce board" in watched.agent.launches[-1][0].prompt  # its brief, what a board's watch says
 
@@ -164,3 +167,16 @@ def test_a_board_without_a_watch_tells_no_one(watched):
     tick(watched, 60)
     watched.cards.sweep()
     assert watched.assignments.list(owner="board:libre").assignments == []
+
+
+def test_a_place_is_freed_by_the_ledger_even_when_the_card_is_past_the_boards_first_five_hundred(tmp_path):
+    """A kept card too old to be among the 500 newest the board's page reads keeps its place in the pool."""
+    w = World(cap=40, folder=tmp_path / "boards")
+    w.define("veille", WATCHED.replace("pool = 5", "pool = 1") + '\n[[types]]\nid = "plain"\n')
+    (first,) = stall(w)
+    w.cards.sweep()
+    for i in range(500):  # newer cards, which give no orchestrator: the first is now out of the page's 500
+        w.cards.create(NewCard(title=f"Pleine {i}", board="veille", type="plain"))
+    (second,) = stall(w)
+    w.cards.sweep()
+    assert masters(w) == {"task-veille-1": [int(first)], "task-veille-2": [int(second)]}

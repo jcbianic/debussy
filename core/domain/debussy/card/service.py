@@ -135,7 +135,7 @@ from debussy.card.views import (
     Written,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, engine
-from debussy.kernel.clock import now, shifted
+from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -1061,7 +1061,7 @@ class Cards:
         live = [p for col in on.columns for s in col.states for p in s.cards] + on.strays
         with self._lock:
             kept = self._store.watched(board)
-            ending = [id for id in kept if id not in {p.card.id for p in live if not p.outcome}]
+            ending = self._store.watch_ended(board, (s.id for s in rules.cards.states if s.end))  # by the ledger, not by the page's 500
             self._store.clear_watch(ending)
             told = self._store.watch_told(p.card.id for p in live)
         keepers = Counter(w for id, w in kept.items() if id not in ending)
@@ -1069,9 +1069,10 @@ class Cards:
             c, since = p.card, p.activity.since
             if told.get(c.id) == since:
                 continue
+            ago = round(seconds(since, self._clock()) / 60)
             name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
             text = (
-                f"La carte {c.id} « {c.title} » est arrêtée depuis {since}, sans explication. Relis-la : `debussy card show --id {c.id}`,"
+                f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`,"
                 f" puis demande à son orchestrateur de dire pourquoi : `debussy card relaunch --id {c.id}`."
             )
             if not self._tell_agent(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", text, o, caller):
