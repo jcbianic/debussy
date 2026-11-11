@@ -138,6 +138,10 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   (`test_a_new_file_gets_every_migration`, `test_a_failing_migration_leaves_the_file_at_its_version`, `test_a_transaction_keeps_all_or_nothing`), and an old
   one never edited: `test_a_migration_once_applied_is_never_rewritten` reads each one's fingerprint in `core/domain/tests/schema.lock`, where a new
   migration adds its line. A table written by its store alone: the review holds it.
+- **A card's session writes on its own card alone** (ADR 0047). A session whose home (`Cards.home`) is a card is refused (`NOT_YOURS`, exit 3)
+  on the write verbs of any other card; reading, creating a card, the Director, the engine and a session of no card are free. Declared,
+  never proven (ADR 0018). `test_every_write_is_refused_to_the_orchestrator_of_another_card_and_leaves_the_journal_as_it_was`
+  (core/domain/tests/test_card_ownership.py) holds it.
 - **A session's sender and requester are derived, never claimed**: the console is the director; inside a session (`DEBUSSY_SESSION_ID`)
   it is that session. Its owner is fixed at creation (by default the calling session, or the Director). A message to a running session
   is queued and read by its next run; an archived session is still woken by a message. Identity is declared, never proven (ADR 0018):

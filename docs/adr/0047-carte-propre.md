@@ -17,7 +17,9 @@ motifs de commande (`Bash(debussy card state *)`), jamais de la carte que vise `
 owners (sous-sessions, affectation, `card:<n>`), donc l'orchestrateur et ses délégués (`--owner card:m`) sont bornés sans rien
 déclarer. Card seule peut dire « cette session est d'une carte » : Session et Agent ne la nomment pas (ADR 0016). Seuls les appelants
 `session` sont bornés ; le Directeur, le moteur (balayage, routines) et une session que le registre ne connaît pas (aucune carte)
-passent.
+passent. Seule la session de l'appelant peut être inconnue : une chaîne cassée plus haut (un owner disparu, une affectation inconnue)
+fait échouer le verbe (`NOT_FOUND`) au lieu d'ouvrir la garde en silence. Le délégué d'un agent (une affectation dont l'owner est une
+affectation) est borné comme son orchestrateur : `home` suit toute la chaîne d'affectations.
 
 **D2. Une garde contre l'erreur, jamais une frontière.** L'appelant est déclaré (`DEBUSSY_SESSION_ID`), jamais prouvé (ADR 0018) : une
 session qui veut sortir de sa carte le peut. Le refus et le glossaire le disent ; la garde évite l'erreur de carte.
@@ -28,7 +30,7 @@ jour dire la portée dans le fichier, ce serait un champ **hors** `VERSIONED`, c
 
 **D4. Les verbes gardés, et ce qui reste libre.** Gardés, en tête du verbe public et avant le verrou (`home` lit le registre des
 sessions) : `set_state`, `set_type`, `archive`, `unarchive`, `deposit_set` (donc `deposit`), `decide`, `write`, `answer`, `comment`,
-`tell`, `relaunch`, `progress`. Libres : les lectures ; `create`, `arm` et les routines (créer une carte n'est pas écrire sur une
+`tell`, `relaunch`, `progress`. `demand` n'est pas gardé : il est déjà au Directeur seul (`DIRECTOR_ONLY`). Libres : les lectures ; `create`, `arm` et les routines (créer une carte n'est pas écrire sur une
 autre ; à resserrer plus tard si le Directeur le veut) ; les écritures que fait la brique elle-même chez d'autres cartes quand l'une
 change d'état (la file d'attente, l'étage). `card tell` vers une autre carte est refusé : la coordination passe par le Directeur ou par
 le master. Un refus n'écrit rien au journal de la carte visée : l'`exit 3` de l'appelant suffit.

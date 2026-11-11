@@ -807,14 +807,17 @@ class Cards:
 
     def home(self, session: str) -> SessionHome:
         """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
-        played it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when it is no one's but the
-        Director's, or of a brick Card does not read (`<kind>:<ref>`, kept and never looked into)."""
+        played it and the agents that delegated to it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when
+        it is no one's but the Director's, or of a brick Card does not read (`<kind>:<ref>`, kept and never looked into)."""
         owner, seen = self._sessions.get(session).session.owner, {session}
-        while owner not in seen and ":" not in owner and owner not in ("director", "external"):  # a session owner is its bare id
+        while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
             seen.add(owner)
-            owner = self._sessions.get(owner).session.owner
-        if owner.startswith("assignment:"):
-            owner = self._agents.get(owner).assignment.owner
+            if owner.startswith("assignment:"):
+                owner = self._agents.get(owner).assignment.owner
+            elif ":" in owner or owner in ("director", "external"):
+                break
+            else:
+                owner = self._sessions.get(owner).session.owner
         kind, _, ref = owner.partition(":")
         with self._lock:
             c = self._store.card(int(ref)) if kind == "card" and ref.isdigit() else None
@@ -1024,11 +1027,12 @@ class Cards:
         if caller.kind != "session":
             return
         try:
-            home = self.home(caller.ref).card
+            self._sessions.get(caller.ref)
         except DomainError as e:
             if e.kind != Kind.NOT_FOUND:
                 raise
-            return  # a session the ledger does not know belongs to no card: it is held to none
+            return  # the caller's own session is unknown to the ledger: it belongs to no card, so it is held to none
+        home = self.home(caller.ref).card  # a chain broken above it fails (not found), never opens the guard
         d.own_card(home, d.key(key))
 
     def _announce(self, board: str, caller: Caller) -> None:

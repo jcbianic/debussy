@@ -4,6 +4,7 @@ write on any. Through the interface, on an in-memory ledger shared with `Session
 import pytest
 
 from debussy.board import SetCapacity
+from debussy.agent import AssignmentTell, Birth
 from debussy.card import Answer, Comment, Decide, NewCard, Write
 from debussy.card.model import own_card
 from debussy.kernel.caller import DIRECTOR, Caller, engine
@@ -166,8 +167,13 @@ def test_every_write_is_refused_to_the_orchestrator_of_another_card_and_leaves_t
 
 
 @pytest.mark.parametrize("verb", WRITES)
-def test_a_write_on_its_own_card_is_not_refused_as_not_its_own(two, verb):
+def test_a_write_on_its_own_card_is_not_refused_as_not_its_own_whatever_else_it_comes_to(two, verb):
     assert not held_to_its_card(two, "1", session_of(two, 1), verb)
+
+
+@pytest.mark.parametrize("verb", ["progress", "archive", "unarchive", "tell", "relaunch"])
+def test_a_write_on_its_own_card_succeeds(two, verb):
+    WRITES[verb](two, "1", session_of(two, 1))
 
 
 @pytest.mark.parametrize("verb", WRITES)
@@ -195,6 +201,35 @@ def test_a_session_of_no_card_writes_on_any(two):
     master = two.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:auto", cwd="/w")))
     for s in (free.session, master.session):
         assert not held_to_its_card(two, "2", Caller("session", s), "progress")
+
+
+def delegate(w, owner, role="impl"):
+    """A session of an agent born under `owner`, as the caller it is when it runs the CLI."""
+    told = w.assignments.tell(AssignmentTell(name=f"{role}-1", text="go", birth=Birth(role=role, owner=owner, cwd="/w")))
+    return Caller("session", told.session)
+
+
+def test_an_agent_delegated_by_the_orchestrator_writes_on_its_card_alone_down_the_whole_chain_of_assignments(two):
+    orchestrator = two.cards.get("1").orchestrator.owner  # `assignment:<id>`
+    first = delegate(two, orchestrator, "impl")
+    second = delegate(two, two.assignments.get("impl-1").assignment.key, "review")
+    for caller in (first, second):
+        assert two.cards.home(caller.ref).card == 1
+        assert not held_to_its_card(two, "1", caller)
+        assert held_to_its_card(two, "2", caller)
+
+
+def test_an_assignment_of_another_brick_is_no_card_and_writes_free(two):
+    caller = delegate(two, "ticket:3", "merge")
+    assert two.cards.home(caller.ref).card == 0
+    assert not held_to_its_card(two, "2", caller)
+
+
+def test_a_chain_broken_above_the_caller_fails_and_does_not_open_the_guard(two):
+    caller = delegate(two, two.cards.get("1").orchestrator.owner, "impl")
+    two.ledger.db.execute("UPDATE assignments SET owner_kind = 'assignment', owner_ref = '9999' WHERE name = 'impl-1'")  # the owner is gone
+    assert refusal(lambda: WRITES["progress"](two, "2", caller)).kind == Kind.NOT_FOUND
+    assert refusal(lambda: WRITES["progress"](two, "1", caller)).kind == Kind.NOT_FOUND
 
 
 def test_a_session_the_ledger_does_not_know_belongs_to_no_card_and_is_held_to_none(two):
