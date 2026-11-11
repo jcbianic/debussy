@@ -35,8 +35,20 @@ AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in t
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 LANE_ORCHESTRATOR_ROLE = "lane-orchestrator"  # the session a lane owns (ADR 0024, D4)
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-BOARD_MASTER, LANE_MASTER, STAGE_MASTER, ORCHESTRATOR = "board-master", "lane-master", "stage-master", "orchestrator"
-FUNCTIONS = (BOARD_MASTER, LANE_MASTER, STAGE_MASTER, ORCHESTRATOR)  # the posts a board gives, an agent's function among them (ADR 0042)
+BOARD_MASTER, LANE_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
+    "board-master",
+    "lane-master",
+    "stage-master",
+    "task-master",
+    "orchestrator",
+)
+FUNCTIONS = (
+    BOARD_MASTER,
+    LANE_MASTER,
+    STAGE_MASTER,
+    TASK_MASTER,
+    ORCHESTRATOR,
+)  # the posts a board gives, an agent's function among them (ADR 0042)
 CORE_AGENTS = {
     MASTER_ROLE: BOARD_MASTER,
     AUTHOR_ROLE: "",  # no post: the board's author is born to write its file
@@ -62,6 +74,9 @@ CORE_KINDS = (
 )  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
+STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose orchestrator stopped without a word, a watch's matter (ADR 0046)
+WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says no `pool`
+POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
@@ -273,6 +288,22 @@ class State:
 
 
 @dataclass(frozen=True)
+class Watch:
+    """A board's watch (ADR 0046): the post of its task masters, `stalled` the minutes a card must have stood still, unexplained, to be
+    told to one of them, and `pool` the cards each keeps at most."""
+
+    master: Post
+    stalled: int
+    pool: int = WATCH_POOL
+
+    def stalls(self, word: str, since: str, spoke: str, now: str) -> bool:
+        """Whether a card doing `word` since `since` is stalled at `now` (ADR 0046, D2): its orchestrator stopped (`STOPPED`) at least
+        `stalled` minutes ago, and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type
+        declares; empty: none) was written since. No state's name enters it."""
+        return word in STOPPED and minutes(since, now) >= self.stalled and not (spoke and seconds(since, spoke) > 0)
+
+
+@dataclass(frozen=True)
 class Column:
     id: str
     label: str
@@ -436,24 +467,27 @@ class Works:
     """What a card tells its board of the agent that makes it move forward and of its sessions, for its activity (`Activity.doing`):
     whether its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator_status`; empty: it has none)
     and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
-    (`active`), and its place in its board's queue (`turn`; 0: it waits for none)."""
+    (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`) and its place in its board's queue (`turn`; 0: it waits
+    for none)."""
 
     orchestrated: bool = False
     orchestrator_status: str = ""
     started_at: str = ""
     ended_at: str = ""
     active: int = 0
+    sub_waiting: int = 0
     turn: int = 0
 
 
 @dataclass(frozen=True)
 class Doing:
     """What a card is doing now: its activity (`word`), since when (a stamp) and whether it has awaited the Director longer than its
-    board allows (`late`)."""
+    board allows (`late`), and whether it is stalled."""
 
     word: ActivityWord
     since: str
     late: bool = False
+    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046, D2)
 
 
 @dataclass(frozen=True)
@@ -492,6 +526,7 @@ class Activity:
             orchestrator=works.orchestrator_status,
             active=works.active,
             turn=works.turn,
+            sub_waiting=works.sub_waiting,
         )
         rested = works.ended_at or works.started_at
         since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}
@@ -502,14 +537,14 @@ class Activity:
 
 
 def activity(
-    *, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0
+    *, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0, sub_waiting: int = 0
 ) -> ActivityWord:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
     Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
-    order its board says; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn (`turn`, its place in
-    the line: its board is full, or its state), or when a soft gate holds its orchestrator; `unstarted` when its type gives
-    it an orchestrator it does not have; `idle` when its orchestrator rests; `manual` when its type gives it none. `orchestrator` is
-    its orchestrator's status, empty when it has none."""
+    order its board says; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
+    (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its orchestrator, or when a session below
+    its own has a message waiting (`sub_waiting`); `unstarted` when its type gives it an orchestrator it does not have; `idle` when its
+    orchestrator rests; `manual` when its type gives it none. `orchestrator` is its orchestrator's status, empty when it has none."""
     if end:
         return "done"
     pair: list[tuple[ActivityWord, bool]] = [("awaits", awaits), ("failed", orchestrator in ("failed", "lost"))]
@@ -520,7 +555,7 @@ def activity(
         return "queued"
     if active:
         return "running"
-    if orchestrator == "held":
+    if orchestrator == "held" or sub_waiting:
         return "queued"
     if orchestrator:
         return "idle"

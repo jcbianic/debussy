@@ -204,6 +204,8 @@ test("creating a session lands on its page and the answer comes", async () => {
   const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
+  // the Director's session has no agent: it is drawn generic
+  assert.match(await page.locator("[data-test=persona] .persona__head").first().innerText(), /^Agent/);
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
 });
 
@@ -1840,6 +1842,11 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.waitForURL(/view=learning/);
   await page.locator("[data-test=agent-learnings] [data-test=assignment-row]").first().waitFor();
   assert.match(await page.locator("[data-test=agent-learnings]").innerText(), /hr-1/);
+  // the learning is an assignment of the agent hr: its session says who speaks in it by its persona, not by a role
+  await page.goto(`${BASE}/sessions/hr-1`);
+  await page.locator("[data-test=meta]").waitFor();
+  await page.locator("[data-test=meta]:not(:has-text('rôle'))").waitFor();   // read once the session is, so after it
+  assert.match(await page.locator("[data-test=meta]").innerText(), /(^|\n)hr(\n|$)/);   // its own line, not « owner hr-1 »
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
@@ -2551,6 +2558,61 @@ test("a link in the meta of a compact header is seen when Tab reaches it: the cl
   assert.ok(seen.compact, `the header is no more compact: the scroll went from ${before} to ${seen.scroll}`);
   assert.ok(seen.hit, "what is at the link's place is not the link: it is clipped");
   assert.ok(seen.width > 20 && seen.top >= 52 && seen.bottom <= seen.head + 1, `the link is at ${seen.top}–${seen.bottom}, under the bar or out of the header (${seen.head})`);
+});
+
+// ---- the watch (ADR 0046): a card whose orchestrator stopped without a word is told to a task master. Last, with its agent, which the
+// Organisation page's count (above) does not expect.
+
+const VEILLE = `[board]
+name = "Veille"
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+[[states]]
+id = "build"
+label = "En cours"
+[agents.card-orchestrator]
+instructions = "Fais avancer la carte."
+[agents.watcher]
+function = "task-master"
+instructions = "Relance les cartes arrêtées."
+[watch]
+master = "watcher"
+stalled = "1m"
+pool = 2
+`;
+
+test("a card whose orchestrator rested without a word is stalled after the board's threshold, told to its task master, and a progress line lifts it", async () => {
+  writeFileSync(join(instance, "boards", "veille.toml"), VEILLE);
+  for (let i = 0; i < 100 && (await gateway(`/boards/veille`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui se tait", board: "veille" }) });
+  const { id } = await r.json();
+  await page.goto(`${BASE}/boards/veille`);
+  const tile = boardCard("Une carte qui se tait");
+  await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.getAttribute("data-activity") === "idle", null, { timeout: 60_000 });   // the run ended
+  assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
+  await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 120_000 });
+  assert.match(await tile.locator("[data-test=board-card-band]").innerText(), /sans un mot/i);
+  assert.match(debussy("card", "show", "--id", String(id)).stdout, /stalled/);
+  assert.match(debussy("board", "show", "--id", "veille").stdout, /watch: watcher keep 2 card\(s\) each/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-2-stalled.png") });
+  let told;   // the pass tells the task master, an agent the board owns, on its next turn
+  for (let i = 0; i < 150 && !told; i++) {
+    told = (await (await gateway(`/assignments?owner=board%3Aveille`)).json()).assignments.find((a) => a.role === "watcher");
+    if (!told) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.equal(told?.name, "task-veille-1");
+  const said = JSON.parse(debussy("session", "show", "--name", "task-veille-1", "--json").stdout);
+  assert.match(JSON.stringify(said), new RegExp(`La carte ${id} « Une carte qui se tait » est arrêtée depuis`));
+  await page.goto(`${BASE}/observability/assignments`);
+  await page.locator("[data-test=assignment-row]", { hasText: "task-veille-1" }).waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-3-assignments.png") });
+  assert.equal(debussy("card", "progress", "--id", String(id), "Je", "reprends.").status, 0);   // its orchestrator says why
+  await page.goto(`${BASE}/boards/veille`);
+  await tile.waitFor();
+  await page.waitForFunction(() => !document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 20_000 });
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

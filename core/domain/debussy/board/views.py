@@ -240,6 +240,19 @@ class RoutineView(View):
         return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
 
 
+class WatchView(View):
+    """The board's watch (ADR 0046): the post of its task masters, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
+    card must have stood still, unexplained, to be told to one."""
+
+    master: PostView
+    pool: int
+    stalled: int
+
+    @classmethod
+    def of(cls, w: d.Watch) -> WatchView:
+        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled)
+
+
 class JournalKindView(View):
     """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either), and
     the kind it answers (`answers`; empty: none): a line of it names the line it answers (ADR 0024, D13)."""
@@ -426,6 +439,8 @@ class Orchestration(View):
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
+    pool: int = 0  # a task master's: the cards it keeps at most
+    stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
 
 
 class BoardView(View):
@@ -448,6 +463,7 @@ class BoardView(View):
     master: PostView = PostView.of(d.MASTER_POST)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
+    watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
@@ -521,6 +537,7 @@ class BoardView(View):
             master=PostView.of(x.master),
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
+            watch=WatchView.of(x.watch) if x.watch else None,
             repository=x.repository or product,
             product=not x.repository and bool(product),
             icon=x.icon,

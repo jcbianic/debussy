@@ -63,7 +63,7 @@ another brick, an extension):
     boards.is_pull(url)                 whether a link is a pull request of GitHub
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
-    FUNCTIONS                           the posts a board gives (board-master, stage-master, orchestrator, lane-master), the words of
+    FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, orchestrator, lane-master), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words

@@ -139,7 +139,7 @@ from debussy.card.views import (
     Written,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, engine
-from debussy.kernel.clock import now, shifted
+from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -533,6 +533,8 @@ class Cards:
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
+        kinds = ("progress", *(rules.cards.kinds(facts) if rules else ()))
+        spoke = next((e.at for e in reversed(journal) if e.kind in kinds), "")  # what explains a stop (ADR 0046)
         turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
         paused = False
         if rules and not turn and c.archived_at is None:  # or its state's
@@ -542,7 +544,7 @@ class Cards:
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
         doing = self._activity(
-            c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn, paused
+            c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn, paused, spoke
         )
         return CardDetail(
             card=CardView.of(c, names),
@@ -679,6 +681,7 @@ class Cards:
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: rules.cards.waiting(facts[c.id]) for c in found}
+        spoke = self._spoke(found, facts, rules) if rules.cards.watched else {}
         placed = {
             c.id: PlacedCard(
                 card=CardView.of(c, names),
@@ -696,6 +699,7 @@ class Cards:
                     now,
                     turns.rank(c.id) or (lines[c.state].rank(c.id) if c.state in lines else 0),
                     not turns.rank(c.id) and c.state in lines and lines[c.state].paused and bool(lines[c.state].rank(c.id)),
+                    spoke.get(c.id, ""),
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -728,6 +732,14 @@ class Cards:
         }
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
 
+    def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], rules: Rules) -> dict[int, str]:
+        """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""
+        by_kinds: dict[tuple[str, ...], list[int]] = {}
+        for c in cards:
+            by_kinds.setdefault(("progress", *rules.cards.kinds(facts[c.id])), []).append(c.id)
+        with self._lock:
+            return {id: at for kinds, ids in by_kinds.items() for id, at in self._store.spoken(ids, kinds).items()}
+
     def sweep(self) -> Released:
         """The engine's pass: on each board with a place left, the oldest cards that wait are started, each as the orchestrator its
         board's rules give it (a refusal, the pause, leaves the card in line for the next pass); then each of its routines that is due
@@ -748,6 +760,7 @@ class Cards:
             opened += self._open_due(board, rules)
             self._announce(board, engine("sweep"))
             self._stage(board, engine("sweep"))
+            self._watch(board, engine("sweep"))
         return Released(started=started, opened=opened)
 
     def routines(self, board: str) -> Routines:
@@ -1018,8 +1031,9 @@ class Cards:
 
     @staticmethod
     def _turns(capacity: int, paused: bool, rules: Rules, cards: Sequence[CardEntry], assignments: Mapping[str, Any]) -> d.Turns:
-        """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an end state or whose type gives no
-        orchestrator holds no place; one whose orchestrator has a session works; the others wait, the oldest first."""
+        """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an
+        end state or whose type gives no orchestrator holds no place; one whose orchestrator has a session works (or has a sub-session with
+        a message waiting); the others wait, the oldest first."""
         ends = {s.id for s in rules.cards.states if s.end}
         gives: dict[str, bool] = {}
         active: list[int] = []
@@ -1029,8 +1043,9 @@ class Cards:
                 continue
             if (current := assignments[f"card:{c.id}"].current()) is None:
                 waiting.append(c.id)
-            elif current.status in ("held", "starting", "running") or current.tree_active or current.pending:
-                active.append(c.id)  # a run, a gate, a sub-session at work, a message to be read; otherwise it rests, consumes nothing
+            elif current.status in ("held", "starting", "running") or current.tree_active or current.tree_pending or current.pending:
+                # a run, a gate, a sub-session at work or waiting, a message to be read; otherwise it rests, consumes nothing
+                active.append(c.id)
         return d.Turns(capacity, tuple(active), tuple(waiting), paused)
 
     @staticmethod
@@ -1111,28 +1126,73 @@ class Cards:
             text = f"La carte {c.id} « {c.title} » {sojourn} ({where}). " + (
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
-            birth = Birth(
-                role=o.role,
-                owner=f"board:{board}",
-                title=clipped_title(f"Stage master de l'état {c.state} du board {board}"),
-                cwd=self._boards.workdir(board),
-                brief=o.brief,
-                default=o.default,
-                over=o.over,
-                threshold=o.threshold,
-                relief=True,  # a Stage Master's post relieves it at its threshold (ADR 0042, D5): the board's pass does
-            )
-            try:
-                self._agents.tell(
-                    AssignmentTell(
-                        name=f"stage-{board}-{c.state}", text=f"{text}\nRelis-la : `debussy card show --id {c.id}`.", birth=birth
-                    ),
-                    caller,
-                )
-            except DomainError:
+            if not self._tell_agent(
+                board,
+                f"stage-{board}-{c.state}",
+                f"Stage master de l'état {c.state} du board {board}",
+                f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
+                o,
+                caller,
+            ):
                 continue
             with self._lock:
                 self._store.set_stage_told(c.id, (c.state, c.state_at))
+
+    def _watch(self, board: str, caller: Caller) -> None:
+        """Each card stalled (ADR 0046) is told to a task master of the board, once per stop: the agent that already keeps it, or the
+        first with a place in its pool (`pool` cards, those kept until they end), or a new one, born at its first card. A card finished
+        or archived frees its place. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
+        try:
+            rules = self._boards.rules(board)
+        except DomainError:
+            return
+        o = rules.cards.watch()
+        if o is None:
+            return
+        on = self.on_board(board)
+        live = [p for col in on.columns for s in col.states for p in s.cards] + on.strays
+        with self._lock:
+            kept = self._store.watched(board)
+            ending = self._store.watch_ended(board, (s.id for s in rules.cards.states if s.end))  # by the ledger, not by the page's 500
+            self._store.clear_watch(ending)
+            told = self._store.watch_told(p.card.id for p in live)
+        keepers = Counter(w for id, w in kept.items() if id not in ending)
+        for p in sorted((p for p in live if p.activity.stalled), key=lambda p: p.card.id):
+            c, since = p.card, p.activity.since
+            if told.get(c.id) == since:
+                continue
+            ago = round(seconds(since, self._clock()) / 60)
+            name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
+            text = (
+                f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`,"
+                f" puis demande à son orchestrateur de dire pourquoi : `debussy card relaunch --id {c.id}`."
+            )
+            if not self._tell_agent(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", text, o, caller):
+                continue
+            with self._lock:
+                self._store.set_watch(c.id, name, since)
+            keepers[name] += c.id not in kept
+            kept[c.id] = name
+
+    def _tell_agent(self, board: str, name: str, title: str, text: str, o: Orchestration, caller: Caller) -> bool:
+        """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),
+        in the board's workdir, and relieved at its threshold (ADR 0042, D5) by the board's pass; False when it was refused (the pause)."""
+        birth = Birth(
+            role=o.role,
+            owner=f"board:{board}",
+            title=clipped_title(title),
+            cwd=self._boards.workdir(board),
+            brief=o.brief,
+            default=o.default,
+            over=o.over,
+            threshold=o.threshold,
+            relief=True,
+        )
+        try:
+            self._agents.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
+        except DomainError:
+            return False
+        return True
 
     @staticmethod
     def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> AssignmentTell:
@@ -1176,12 +1236,15 @@ class Cards:
         now: str,
         turn: int = 0,
         paused: bool = False,
+        spoke: str = "",
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's rules, which weigh it (`rules.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
-        lines that wait; `facts` are read from it. `rules`: its board's (None: on no board)."""
+        lines that wait; `facts` are read from it. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
+        (ADR 0046). `rules`: its board's (None: on no board)."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
+        sub_waiting = sum(s.tree_pending for s in owned)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at
         waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
@@ -1192,14 +1255,18 @@ class Cards:
             started_at=orchestrator.started_at if orchestrator is not None else "",
             ended_at=(orchestrator.ended_at or "") if orchestrator is not None else "",
             active=active,
+            sub_waiting=sub_waiting,
             turn=turn,
         )
         at = {e.id: e.at for e in journal if e.id is not None}
-        doing = (rules if rules is not None else Rules.none()).cards.doing(facts, awaited, asked, works, at=at, entered=entered, now=now)
+        doing = (rules if rules is not None else Rules.none()).cards.doing(
+            facts, awaited, asked, works, at=at, entered=entered, now=now, spoke=spoke
+        )
         return CardActivity(
             word=doing.word,
             since=doing.since,
             late=doing.late,
+            stalled=doing.stalled,
             orchestrator=orchestrator.id if orchestrator is not None else "",
             orchestrator_name=orchestrator.name if orchestrator is not None else "",
             active=active,
