@@ -75,11 +75,6 @@
 .card-panel__head small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-focus { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); color: var(--sk-accent); font-size: 12px; }
 .card-focus button { display: grid; place-items: center; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; }
-/* The talk and its tree want the page's whole width: its tabs go above it, in a row, as they do on a narrow screen. */
-.card-split[data-wide] { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.card-split[data-wide] .card-tabs { flex-direction: row; gap: 16px; overflow-x: auto; }
-.card-split[data-wide] .card-tabs ul { flex-direction: row; }
-.card-split[data-wide] .card-tab { white-space: nowrap; }
 @media (max-width: 900px) {
   .card-course { flex-direction: column; }
   .card-split { grid-template-columns: minmax(0, 1fr); gap: 14px; }

@@ -1430,6 +1430,13 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   // Its Échange tab: the conversation with its orchestrator, in the panel, and a message told from it appears in the thread.
   await page.click("[data-test=card-tab-talk]");
   await page.locator("[data-test=thread]").waitFor();
+  {   // as on every tab: the tabs stacked in a column, the panel at their right
+    const talk = (await page.locator("[data-test=card-tab-talk]").boundingBox());
+    const diff = (await page.locator("[data-test=card-tab-diff]").boundingBox());
+    const panel = (await page.locator("[data-test=card-panel]").boundingBox());
+    assert.ok(diff.y > talk.y, "the tabs are stacked");
+    assert.ok(panel.x >= talk.x + talk.width, "the panel is at the right of the tabs");
+  }
   assert.equal(await page.locator("[data-test=card-tell]").count(), 1);   // told here, no longer from the rail
   await page.fill("[data-test=card-tell]", "Où en es-tu, orchestrateur ?");
   await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
