@@ -27,7 +27,7 @@ from typing import Any, Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
-from debussy.kernel.errors import DomainError, invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
 
 # what the core writes, by its verbs
@@ -242,6 +242,23 @@ def _question(q: dict[str, Any], at: str) -> Question:
     return Question(id, text.strip(), tuple(pairs), extra["context"].strip(), extra["recommend"], extra["why"].strip())
 
 
+PROTOTYPE_MAX = 200_000  # bytes: a page with everything inline, no library
+
+
+def prototype(name: str, data: bytes) -> None:
+    """A prototype's file is checked: an HTML page (`.html`), UTF-8, `PROTOTYPE_MAX` bytes at most. Refused with its place otherwise."""
+    if not name.lower().endswith(".html"):
+        raise invalid("PROTOTYPE", f"{name} : un prototype est un fichier .html")
+    if len(data) > PROTOTYPE_MAX:
+        raise invalid(
+            "PROTOTYPE", f"{name} : un prototype fait {PROTOTYPE_MAX // 1000} Ko au plus (tout est dedans : script, style, images)"
+        )
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise invalid("PROTOTYPE", f"{name} : un prototype est en UTF-8") from None
+
+
 def is_image(head: bytes) -> bool:
     """Whether a file that starts with `head` (twelve bytes) is a PNG, a JPEG, a GIF or a WebP."""
     return head.startswith(_IMAGES) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")
@@ -368,6 +385,17 @@ def key(text: str) -> int:
     if not text.isdigit() or text.startswith("0"):
         raise not_found("UNKNOWN", f"pas de carte {text!r} : une carte se désigne par son numéro")
     return int(text)
+
+
+def own_card(home: int, card: int) -> None:
+    """A session whose home is the card `home` writes on that card alone (`home` 0: it belongs to no card, so nothing holds it); any other
+    is refused. Declared, never proven (ADR 0018): it guards against a mistake, not against a session that means to leave its card."""
+    if home and home != card:
+        raise refused(
+            "NOT_YOURS",
+            f"cette session est celle de la carte {home} : elle n'écrit que sur sa carte, pas sur la carte {card} "
+            "(le Directeur, ou le master du board, peut le faire)",
+        )
 
 
 def issue_url(ref: str) -> str:

@@ -1386,7 +1386,8 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(await page.locator("[data-test=chip]").count(), 0, "sent: the chip is gone");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-sent.png") });   // for a demo, not a check
   await page.click("[data-test=card-tab-demo]");
-  assert.match(await page.locator("[data-test=card-course]").innerText(), /En revue\s+1 passage/);
+  await page.locator("[data-test=card-course] [data-test=card-stage-review] header", { hasText: "En revue" }).waitFor();
+  await page.locator("[data-test=card-step-review][title*='1 passage']").waitFor();
   await page.locator("[data-test=card-decision-since]").waitFor();
   // A line of a kind its type declares, written from the rail: its journal says it, with its label.
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
@@ -2017,6 +2018,138 @@ test("the images of a demo open in a viewer: a step to the next, zoomed, full sc
   await page.click("[data-test=viewer-full]");
   await page.click("[data-test=card-viewer-close]");
   await page.locator("[data-test=card-image-open]").first().waitFor();
+});
+
+// A page a session wrote: it tries what a hostile one would, and writes what happened in its body.
+const SNOOP = `<!doctype html><meta charset="utf-8"><body><p id="out">…</p><script>
+  const out = [];
+  const tried = (what, run) => { try { const v = run(); out.push(what + " : " + v); } catch (e) { out.push(what + " : refusé (" + e.name + ")"); } };
+  tried("cookie", () => document.cookie || "vide");
+  tried("storage", () => localStorage.length);
+  fetch("/api/cards").then(() => out.push("gateway : lue"), () => out.push("gateway : bloquée")).then(() => { document.getElementById("out").textContent = out.join(" | "); });
+</script>`;
+
+// What the browser says of what is blocked, the only errors these pages may cause: a request (the frame's fetch), a script (a file that may run none).
+const BLOCKED = /Content Security Policy|Blocked script execution/;
+const blocked = (before) => errors.splice(before).forEach((e) => assert.match(e, BLOCKED));
+/** A card on the board « proto » (written if it is not yet there), whose prototype is the page that snoops. */
+async function prototypeCard(title) {
+  writeFileSync(join(instance, "boards", "proto.toml"),
+    '[board]\nname = "Proto"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "idee"\nlabel = "Idée"\n'
+    + '[[types.artifacts]]\nid = "maquette"\nlabel = "La maquette"\nform = "prototype"\n[[types.artifacts]]\nid = "notes"\nlabel = "Les notes"\n'
+    + '[[types.artifacts]]\nid = "questions"\nlabel = "Questions"\nform = "questionnaire"\n[[types.journal]]\nid = "prototype-answer"\nlabel = "Retour"\nby = "director"\n');
+  for (let i = 0; i < 100 && (await gateway(`/boards/proto`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title, board: "proto" }) })).json();
+  const snoop = join(tmp, `snoop-${id}.html`);
+  writeFileSync(snoop, SNOOP);
+  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "maquette", "--file", snoop);
+  assert.equal(deposit.status, 0, deposit.stderr);
+  return id;
+}
+
+test("a prototype is played in a frame with no origin: it reads neither the cookie, nor the storage, nor the gateway", async () => {
+  const id = await prototypeCard("Un prototype à jouer");
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=maquette`);
+  const frame = page.frameLocator("[data-test=card-prototype]");
+  await frame.locator("#out").filter({ hasText: "gateway" }).waitFor();   // the script ran, in the frame
+  const said = await frame.locator("#out").innerText();
+  assert.match(said, /cookie : refusé \(SecurityError\)/);
+  assert.match(said, /storage : refusé \(SecurityError\)/);
+  assert.match(said, /gateway : bloquée/);
+  assert.equal(await page.locator("[data-test=card-prototype]").getAttribute("sandbox"), "allow-scripts");
+  blocked(before);
+});
+
+test("opened alone, the address of an artifact runs no script in the console's origin: a prototype in an opaque origin, any other file not at all", async () => {
+  const id = await prototypeCard("Un prototype ouvert seul");
+  const note = join(tmp, "note.html");
+  writeFileSync(note, '<!doctype html><meta charset="utf-8"><title>vide</title><script>document.title = "a couru"</script>');
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  const { artifacts } = await (await gateway(`/cards/${id}`)).json();
+  const at = (type) => `${BASE}/api/cards/${id}/artifacts/${artifacts.find((a) => a.type === type).id}`;
+  const before = errors.length;
+  await page.goto(at("maquette"));
+  await page.locator("#out").filter({ hasText: "gateway" }).waitFor();
+  assert.match(await page.locator("#out").innerText(), /cookie : refusé \(SecurityError\)/);   // the Director's cookie is not read there either
+  await page.goto(at("notes"));
+  assert.equal(await page.title(), "vide");   // its script never ran
+  blocked(before);
+});
+
+test("what a prototype proposes is written only when the Director sends it: a choice answers its questionnaire, a note is a line of the journal; what the page did not ask for is ignored", async () => {
+  const id = await prototypeCard("Un prototype à trois variantes");
+  const questions = join(tmp, "variantes.toml");
+  writeFileSync(questions, '[[questions]]\nid = "variante"\ntext = "Quelle variante ?"\noptions = [{ id = "a", label = "A" }, { id = "b", label = "B" }, { id = "c", label = "C" }]\n');
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
+  const detail = async () => (await gateway(`/cards/${id}`)).json();
+  const line = (await detail()).artifacts.find((a) => a.type === "questions").id;
+  const say = (m) => `parent.postMessage(${JSON.stringify(m)}, "*")`;
+  const choice = (option, more = {}) => ({ type: "choice", artifact: line, question: "variante", option, ...more });
+  const variants = join(tmp, `variantes-${id}.html`);
+  writeFileSync(variants, `<!doctype html><meta charset="utf-8"><body>
+    ${["a", "b", "c"].map((o) => `<button id="${o}" onclick='${say(choice(o, o === "b" ? { note: "Plus claire" } : {}))}'>${o}</button>`).join("")}
+    <button id="note" onclick='${say({ type: "note", text: "Trop dense en haut" })}'>note</button>
+    <button id="bad" onclick='${say({ ...choice("a"), extra: "?" })}'>bad</button>
+    <button id="unknown" onclick='${say(choice("zzz"))}'>unknown</button>`);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "maquette", "--file", variants).status, 0);
+  const answered = async () => (await detail()).artifacts.find((a) => a.type === "questions").questions[0].answer;
+  const until = async (ok) => { for (let i = 0; i < 100 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 100)); assert.ok(await ok()); };
+  const before = errors.length;
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=maquette`);
+  const frame = page.frameLocator("[data-test=card-prototype]").first();   // the newest version is drawn first (the helper deposited a first page)
+  const proposal = page.locator("[data-test=card-prototype-proposal]");
+  // Every text the proposal ever shows, kept from here on: what is ignored never was one, though a next proposal would hide it.
+  await page.evaluate(() => {
+    window.__proposed = [];
+    const note = () => { const p = document.querySelector("[data-test=card-prototype-proposal]"); if (p) window.__proposed.push(p.textContent.trim()); };
+    new MutationObserver(note).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  // Nothing a script says is written: the choice waits for the Director's click on Envoyer, and may be replaced by a later one.
+  await frame.locator("#b").click();
+  await proposal.filter({ hasText: "« B » à « Quelle variante ? », avec la note « Plus claire »" }).waitFor();
+  assert.equal(await answered(), null);
+  await frame.locator("#c").click();   // the last one replaces it
+  await proposal.filter({ hasText: "« C » à « Quelle variante ? »" }).waitFor();
+  await page.click("[data-test=card-prototype-send]");
+  await until(async () => (await answered())?.option === "c");
+  assert.equal((await answered()).note, "");
+  await proposal.waitFor({ state: "detached" });
+  await frame.locator("#a").click();
+  await proposal.filter({ hasText: "« A »" }).waitFor();
+  await page.click("[data-test=card-prototype-ignore]");   // dropped: nothing is written
+  await proposal.waitFor({ state: "detached" });
+  assert.equal((await answered()).option, "c");
+  await frame.locator("#note").click();
+  await proposal.filter({ hasText: "écrire cette note au journal : « Trop dense en haut »" }).waitFor();
+  await page.click("[data-test=card-prototype-send]");
+  await until(async () => (await detail()).journal.some((l) => l.kind === "prototype-answer" && l.text === "Trop dense en haut"));
+  // What is not asked for is dropped: a field too many, the page's own message (it is no frame), a frame of the page that is not a prototype's;
+  // a note then goes first through the same door, which is only the proof that the others were heard and ignored.
+  const mark = (await page.evaluate(() => window.__proposed.length));
+  await frame.locator("#bad").click();
+  await page.evaluate((m) => window.postMessage(m, "*"), choice("a"));
+  await page.evaluate((m) => {
+    const f = document.createElement("iframe");   // a real sandboxed frame, whose messages come from the origin "null" too
+    f.setAttribute("sandbox", "allow-scripts");
+    f.srcdoc = `<script>parent.postMessage(${JSON.stringify(m)}, "*")</script>`;
+    document.body.append(f);
+  }, choice("a"));
+  await frame.locator("#note").click();
+  await proposal.filter({ hasText: "écrire cette note" }).waitFor();
+  assert.ok(!(await page.evaluate((n) => window.__proposed.slice(n), mark)).some((t) => /« A »/.test(t)), "no proposal was made of what was not asked for");
+  await page.click("[data-test=card-prototype-ignore]");
+  // An option the questionnaire does not have is proposed (the page cannot know) and refused by the core when sent, which says so in the prototype's tab alone.
+  await frame.locator("#unknown").click();
+  await proposal.filter({ hasText: "zzz" }).waitFor();
+  await page.click("[data-test=card-prototype-send]");
+  await page.locator("[data-test=card-prototype-failure]").waitFor();
+  const why = await page.locator("[data-test=card-prototype-failure]").innerText();
+  assert.equal((await answered()).option, "c");
+  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=questions`);
+  await page.locator("[data-test=card-questionnaire]").waitFor();
+  assert.ok(!(await page.locator("[data-test=card-questionnaire]").innerText()).includes(why), "its error is not the questionnaire's");
+  errors.splice(before).forEach((e) => assert.match(e, /status of 4\d\d/));   // the core's refusal, which the browser said
 });
 
 // With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.

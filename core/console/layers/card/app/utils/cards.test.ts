@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal } from "./cards.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -276,4 +276,26 @@ test("a demand is told with its step, and that the board asks for the type too (
 
 test("a board's icon is drawn as Lucide's", () => {
   assert.equal(cardBoardIcon("rocket"), "i-lucide-rocket");
+});
+
+test("a prototype says a choice (with a note, or not) or a note, and nothing else: what is not one is none", () => {
+  const choice = { type: "choice", artifact: 12, question: "tri", option: "a" };
+  assert.deepEqual(cardPrototypeMessage(choice), choice);
+  assert.deepEqual(cardPrototypeMessage({ ...choice, note: "Plutôt celle-ci" }), { ...choice, note: "Plutôt celle-ci" });
+  assert.deepEqual(cardPrototypeMessage({ type: "note", text: "Trop dense" }), { type: "note", text: "Trop dense" });
+  const none = [
+    null, "choice", 3, [], {}, { type: "other" }, { type: "note" }, { type: "note", text: "  " }, { type: "note", text: 3 }, { type: "note", text: "x", extra: 1 },
+    { ...choice, extra: 1 }, { ...choice, artifact: "12" }, { ...choice, artifact: 0 }, { ...choice, artifact: 1.5 }, { ...choice, question: "" }, { ...choice, option: 7 },
+    { ...choice, note: 4 }, { ...choice, option: "x".repeat(201) }, { ...choice, note: "x".repeat(4001) }, { type: "note", text: "x".repeat(4001) },
+  ];
+  for (const m of none) assert.equal(cardPrototypeMessage(m), null, JSON.stringify(m)?.slice(0, 60));
+});
+
+test("a proposal of a prototype is said with the questionnaire's own words, by the ids when it is not found, and a note as a note", () => {
+  const shelf = { versions: [{ deposits: [{ id: 12, questions: [{ id: "tri", text: "Quel tri ?", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }] }] }] }] };
+  const groups = [{ label: "Cadrage", types: [shelf] }] as unknown as CardGroup[];
+  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 12, question: "tri", option: "c" }, groups), "Le prototype propose : réponse « Création » à « Quel tri ? »");
+  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 12, question: "tri", option: "a", note: "Plus clair" }, groups), "Le prototype propose : réponse « Activité » à « Quel tri ? », avec la note « Plus clair »");
+  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 99, question: "tri", option: "c" }, groups), "Le prototype propose : réponse « c » à « tri »");
+  assert.equal(cardPrototypeProposal({ type: "note", text: "Trop dense" }, groups), "Le prototype propose d'écrire cette note au journal : « Trop dense »");
 });

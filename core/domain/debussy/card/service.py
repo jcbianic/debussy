@@ -47,6 +47,9 @@ its verbs:
   works(agent)                  the work of each orchestrator post an agent holds (ADR 0042, D9): a card type of a board, its holders,
                                 and each card of that type with its outcome and the Director's interventions; the Agent brick compares
 
+A session whose home is a card (`home`) writes on that card alone: any other write verb is refused (`NOT_YOURS`, ADR 0047); reading,
+creating a card and the engine's own writes are free.
+
 The core gives a state no meaning (`model`): a card's board does, by its rules (`Boards.rules`, its active definition read once a
 verb). A card on a board is born in the board's first state and enters another only when its board admits it (`rules.cards.admit`: a
 state it declares, from where the card is, what it takes to enter holding on what the card gathered from its journal, its deposits and
@@ -137,7 +140,7 @@ from debussy.card.views import (
 )
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now, shifted
-from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
@@ -196,6 +199,7 @@ class Cards:
         return self._add(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=found.ref), req.type, caller)
 
     def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
+        self._own(key, caller)
         state = checked_state(to)
         with self._lock, self._store.transaction():
             c = self._need(key)
@@ -217,6 +221,7 @@ class Cards:
         """The card's type becomes `to`: one its board declares whose path holds the card's state, any for a card off its type (its
         board's rules, `retype`). What it carries already stays (never rewritten); its new type says what may be added. Told to its
         orchestrator, unless it changed it itself."""
+        self._own(key, caller)
         to = checked_state(to)
         with self._lock, self._store.transaction():
             c = self._live(key)
@@ -235,6 +240,7 @@ class Cards:
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
         Idempotent: the first archiving stays. Nothing is stopped: its assignments and their sessions stay its own."""
+        self._own(key, caller)
         with self._lock, self._store.transaction():
             c = self._need(key)
             if c.archived_at is None:
@@ -246,6 +252,7 @@ class Cards:
     def unarchive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Back in the default lists and on its board, at the state it was archived at (a stray if its board no longer declares it), and
         its state may change again; the journal says who brought it back and why. Idempotent: a card not archived is left as it is."""
+        self._own(key, caller)
         with self._lock, self._store.transaction():
             c = self._need(key)
             if c.archived_at is not None:
@@ -268,6 +275,7 @@ class Cards:
         the address), the other forms files. Each file is copied into the media (with the lock released), then all are written in the
         journal, or none. A deposit replaces nothing; the last version of a type is the one the card shows. A questionnaire is read and
         checked first: its questions go into its line."""
+        self._own(key, caller)
         with self._lock:
             c = self._live(key)
         if not c.board:
@@ -288,6 +296,7 @@ class Cards:
             raise invalid("FILE", "aucun fichier à déposer")
         asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
         plans, shots = self._captures(a, files)
+        self._prototype(a, files)
         names: list[str] = []
         try:
             for f in files:
@@ -331,9 +340,18 @@ class Cards:
                 raise invalid("IMAGE", f"{f.name} n'est pas une image (PNG, JPEG, GIF ou WebP)")
         return {toml[0]: m.plan}, shots
 
+    def _prototype(self, a: ArtifactTypeView, files: Sequence[Path]) -> None:
+        """Of the form prototype, a deposit is one HTML page, checked whole. Of another form, nothing."""
+        if a.form != "prototype":
+            return
+        if len(files) != 1:
+            raise invalid("PROTOTYPE", f"{a.label} : un prototype est un seul fichier .html")
+        d.prototype(files[0].name, _head(files[0], d.PROTOTYPE_MAX + 1))
+
     def comment(self, key: str, req: Comment, caller: Caller = DIRECTOR) -> Commented:
         """A comment on a capture deposited on the card, written in the journal (the core's kind `comment`); then told to its
         orchestrator, unless it commented itself. A comment moves nothing."""
+        self._own(key, caller)
         text = req.text.strip()
         if len(text) > d.TEXT_MAX:
             raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
@@ -364,6 +382,7 @@ class Cards:
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision taken on the card, if its board's rules allow it, written in the journal; then told to its orchestrator, unless it
         took it itself. The journal is the truth; the message wakes it, and a refused message leaves the decision taken."""
+        self._own(key, caller)
         with self._lock, self._store.transaction():
             c = self._live(key)
             if not c.board:
@@ -411,6 +430,7 @@ class Cards:
     def write(self, key: str, req: Write, caller: Caller = DIRECTOR) -> Written:
         """A line written to the card's journal, of a kind its type declares and lets this caller write (its board's rules,
         `allow_write`); the core's own kinds are its verbs'. Told to its orchestrator, unless it wrote it itself (as a decision)."""
+        self._own(key, caller)
         text = req.text.strip()
         if not text or len(text) > TEXT_MAX:
             raise invalid("TEXT", f"une ligne de journal : un texte de 1 à {TEXT_MAX} caractères")
@@ -429,6 +449,7 @@ class Cards:
     def answer(self, key: str, req: Answer, caller: Caller = DIRECTOR) -> Answered:
         """An answer to a question of a questionnaire deposited on the card (an option of it, a note, or both), written in the journal;
         then told to its orchestrator, unless it answered itself. The last answer to a question counts; an answer moves nothing."""
+        self._own(key, caller)
         note = req.note.strip()
         with self._lock, self._store.transaction():
             c = self._live(key)
@@ -454,6 +475,7 @@ class Cards:
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None) -> Told:
         """A message to the card's orchestrator, an agent the card owns, woken even archived; when it has none, it is born, if its board
         gives one, its first session told its brief before the message. Files may go with it, and then the text may be empty."""
+        self._own(key, caller)
         return self._tell(key, text if files else checked_text(text), caller, files)
 
     def _tell(self, key: str, text: str, caller: Caller, files: list[Attachment] | None = None) -> Told:
@@ -476,6 +498,7 @@ class Cards:
     def relaunch(self, key: str, caller: Caller = DIRECTOR) -> Told:
         """The card's orchestrator asked, in the brick's words, where the card is, then to go on (ADR 0023); when it has no session
         yet (none was born, or the pause refused its first), its first is started, told what it is told first."""
+        self._own(key, caller)
         with self._lock:
             c = self._need(key)
         o = self._orchestrator(c.id)
@@ -484,6 +507,7 @@ class Cards:
     def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> JournalLine:
         """Where the card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with its
         activity. Refused on an archived card."""
+        self._own(key, caller)
         said = d.checked_progress(text)
         with self._lock, self._store.transaction():
             c = self._live(key)
@@ -583,7 +607,14 @@ class Cards:
         path = self._media.path(c.id, file)
         if not path.is_file():
             raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
-        return ArtifactFile(path=str(path), name=e.text)
+        return ArtifactFile(path=str(path), name=e.text, form=self._form(c, j.deposited(e).type))
+
+    def _form(self, c: CardEntry, artifact: str) -> str:
+        """The form of an artifact's type on the card's board; a file when the board no longer declares it."""
+        try:
+            return self._boards.rules(c.board).cards.artifact(Facts(type=c.type), artifact).form if c.board else "file"
+        except DomainError:
+            return "file"
 
     def list(
         self,
@@ -793,13 +824,17 @@ class Cards:
 
     def home(self, session: str) -> SessionHome:
         """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
-        played it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when it is no one's but the Director's."""
+        played it and the agents that delegated to it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when
+        it is no one's but the Director's, or of a brick Card does not read (`<kind>:<ref>`, kept and never looked into)."""
         owner, seen = self._sessions.get(session).session.owner, {session}
-        while owner not in seen and owner.partition(":")[0] not in ("assignment", "card", "board", "director", "external"):
+        while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
             seen.add(owner)
-            owner = self._sessions.get(owner).session.owner
-        if owner.startswith("assignment:"):
-            owner = self._agents.get(owner).assignment.owner
+            if owner.startswith("assignment:"):
+                owner = self._agents.get(owner).assignment.owner
+            elif ":" in owner or owner in ("director", "external"):
+                break
+            else:
+                owner = self._sessions.get(owner).session.owner
         kind, _, ref = owner.partition(":")
         with self._lock:
             c = self._store.card(int(ref)) if kind == "card" and ref.isdigit() else None
@@ -1004,6 +1039,19 @@ class Cards:
             for s in {*capacities, *pauses}
         }
 
+    def _own(self, key: str, caller: Caller) -> None:
+        """A session whose home is a card writes on that card alone (`model.own_card`): read before the lock, the home reads the sessions."""
+        if caller.kind != "session":
+            return
+        try:
+            self._sessions.get(caller.ref)
+        except DomainError as e:
+            if e.kind != Kind.NOT_FOUND:
+                raise
+            return  # the caller's own session is unknown to the ledger: it belongs to no card, so it is held to none
+        home = self.home(caller.ref).card  # a chain broken above it fails (not found), never opens the guard
+        d.own_card(home, d.key(key))
+
     def _announce(self, board: str, caller: Caller) -> None:
         """Each card in line at a state of the board is told once, by its orchestrator's messages, its rank and who holds the place; one
         that has been told it waits and has a place now is told it is its turn. Idempotent: the pass and a move ask it. A card whose
@@ -1206,6 +1254,7 @@ class Cards:
             t = rules.cards.type_of(Facts(type=c.type))
             found[(c.board, c.type)] = Words(
                 states={s.id: s.label for s in rules.cards.states},
+                columns=tuple(rules.columns),
                 types=tuple(t.artifacts),
                 decisions={x.id: tuple(x.on) for x in t.decisions},
                 kinds={k.id: k.label for k in t.journal},
@@ -1242,13 +1291,13 @@ class Cards:
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
 
 
-def _head(file: Path) -> bytes:
-    """The first bytes of a file, to tell an image."""
+def _head(file: Path, size: int = 12) -> bytes:
+    """The first `size` bytes of a file: twelve tell an image."""
     if not file.is_file():
         raise not_found("FILE", f"pas de fichier {file}")
     try:
         with file.open("rb") as f:
-            return f.read(12)
+            return f.read(size)
     except OSError as e:
         raise invalid("FILE", f"{file} : {e.strerror}") from None
 
