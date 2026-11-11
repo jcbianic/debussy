@@ -7,7 +7,7 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "",
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -197,10 +197,11 @@ test("a state's chip is the cards placed over its places and what is in line, sh
 });
 
 test("a card may be put on any board whose definition reads; the button opens on the board shown, else on the first", () => {
-  const boards = [{ id: "a", problem: "" }, { id: "b", problem: "grammaire" }, { id: "c", problem: "" }];
-  assert.deepEqual(boardsOpenToCards(boards).map((b) => b.id), ["a", "c"]);
+  const boards = [{ id: "a", problem: "", post: false }, { id: "b", problem: "grammaire", post: false }, { id: "c", problem: "", post: false }, { id: "poste-instance", problem: "", post: true }];
+  assert.deepEqual(boardsOpenToCards(boards).map((b) => b.id), ["a", "c"]);   // not a post's board either
   assert.equal(cardFabBoard(boardsOpenToCards(boards), "c"), "c");
   assert.equal(cardFabBoard(boardsOpenToCards(boards), "b"), "a");   // the board shown cannot take it
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), "poste-instance"), "a");   // nor can a post's board
   assert.equal(cardFabBoard(boardsOpenToCards(boards), undefined), "a");
   assert.equal(cardFabBoard([], "a"), "");
 });
@@ -266,7 +267,7 @@ test("a column's limit is drawn for a state the board knows and works at, never 
 });
 
 test("a post's board is the core's model: the sidebar and the instance's own boards leave it out, and its cards are requests", () => {
-  const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Master de Flux", model: "poste", master: null };
+  const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Master de Flux", model: "poste", post: true, master: null };
   assert.deepEqual([boardIsPost(BOARD), boardIsPost(post)], [false, true]);
   assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.id), ["board-flux"]);   // not in the sidebar
   assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.keys), [["g b"]]);   // the shortcut stays on the first board listed

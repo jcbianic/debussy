@@ -9,7 +9,7 @@ const board = (repository: string, product: boolean): BoardView => ({
   id: "b", name: "B", description: "", routines: [], watch: null, created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [{ id: "todo", label: "todo", start: true, sources: null, when: "", end: "", fold: false, master: null, demandable: [] }], columns: [], types: [], issues: [],
   master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 },
-  repository, product, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "",
+  repository, product, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 });
 const clone = (path: string, present = false, designated = false): BoardClone => ({ path, present, designated });
 const props = (more = {}) => ({ board: board("acme/p", true), clone: clone("/r/clones/b"), busy: false, failure: "", path: "", ...more });
