@@ -338,24 +338,27 @@ class SessionStore:
                 owner_name=r["owner_name"],
                 requester_name=r["requester_name"],
                 tree_active=trees[r["id"]][0],
-                tree_cost=trees[r["id"]][1],
+                tree_pending=trees[r["id"]][1],
+                tree_cost=trees[r["id"]][2],
             )
             for r in rows
         ]
 
-    def trees(self, ids: list[str]) -> dict[str, tuple[int, float]]:
-        """What the tree of each of these sessions does and costs: how many sessions below it (archived ones too) are in a run, and
-        what the whole tree cost, itself included. One recursive query."""
+    def trees(self, ids: list[str]) -> dict[str, tuple[int, int, float]]:
+        """What the tree of each of these sessions does and costs: how many sessions below it (archived ones too) are in a run, how
+        many have a message waiting for a place, and what the whole tree cost, itself included. One recursive query."""
         if not ids:
             return {}
         rows = self._db.execute(
             "WITH RECURSIVE t(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)"
             " UNION SELECT t.root, s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
-            f" SELECT t.root, SUM(t.depth > 0 AND s.status IN {_LIVE}) AS active, SUM(s.cost_usd) AS cost"
+            f" SELECT t.root, SUM(t.depth > 0 AND s.status IN {_LIVE}) AS active,"
+            " SUM(t.depth > 0 AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = s.id AND m.state = 'pending')) AS pending,"
+            " SUM(s.cost_usd) AS cost"
             " FROM t JOIN sessions s ON s.id=t.id GROUP BY t.root",
             (json.dumps(ids),),
         )
-        return {r["root"]: (int(r["active"]), round(float(r["cost"]), 6)) for r in rows}
+        return {r["root"]: (int(r["active"]), int(r["pending"]), round(float(r["cost"]), 6)) for r in rows}
 
     def counted(
         self,

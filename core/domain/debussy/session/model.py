@@ -221,6 +221,7 @@ class Listed:
     owner_name: str = ""
     requester_name: str = ""
     tree_active: int = 0  # the sessions below it in a run now, archived ones too
+    tree_pending: int = 0  # the sessions below it with a message waiting for a place, archived ones too
     tree_cost: float = 0.0  # what its whole tree cost, itself included
 
 

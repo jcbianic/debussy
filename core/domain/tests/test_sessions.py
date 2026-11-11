@@ -772,6 +772,17 @@ def test_each_session_says_what_its_tree_does_and_costs(world):
     assert (world.sessions.get("root").session.tree_active, world.sessions.get("subsub").session.tree_cost_usd) == (1, 0.5)
 
 
+def test_each_session_says_how_many_sessions_below_it_wait_for_a_place(world):
+    small = type(world)(cap=1)
+    tell(small, "root", "x", START)  # takes the only place
+    tell(small, "sub", "x", Start(owner="session:root"))  # held
+    tell(small, "subsub", "x", Start(owner="session:sub"))  # held, two levels below root
+    small.sessions.archive("sub")  # archived, its message still waits: it counts
+    pending = {s.name: s.tree_pending for s in small.sessions.list(archived=None).sessions}
+    assert pending == {"root": 2, "sub": 1, "subsub": 0}  # a session does not count for itself: root runs, nothing pends below subsub
+    assert small.sessions.get("root").session.tree_pending == 2
+
+
 def test_find_by_several_owners_keeps_the_sessions_of_any_of_them(world):
     tell(world, "a", "x", Start(owner="ticket:1"))
     tell(world, "b", "x", Start(owner="ticket:2"))
