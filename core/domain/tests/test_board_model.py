@@ -1018,7 +1018,7 @@ def test_a_board_without_a_type_tells_its_sessions_and_the_master_is_asked_for_o
 def test_captures_are_a_form_whose_grammar_the_session_is_told_and_comment_is_a_core_kind():
     d = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\nlabel = "Écrans"\nform = "captures"\n'))
     text = prompts.card_type(d.cards.types[0])
-    assert "`screens` Écrans (des captures)" in text and "plan de preuves" in text and "[[shots]]" in text
+    assert "`screens` Écrans (des captures)" in text and "commit" in text and "[[shots]]" in text
     assert "comment" in m.CORE_KINDS
 
 

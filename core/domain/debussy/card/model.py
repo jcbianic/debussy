@@ -28,7 +28,7 @@ from typing import Any, Literal, get_args
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.kernel.text import TITLE_MAX
+from debussy.kernel.text import TITLE_MAX, checked_title
 
 # what the core writes, by its verbs
 type EntryKind = Literal[
@@ -119,27 +119,24 @@ class Plan:
 
 @dataclass(frozen=True)
 class Shot:
-    """What makes a file a capture: the key it proves, its config, its side (one of SIDES) and the commit or branch it was taken from."""
+    """What makes a file a capture: the key it proves, its one-line description, its side (one of SIDES), and, optionally, its config
+    (`axis=value,…`), what to expect of it, and the label of what it was taken from (`ref`: a branch, a commit; the commit of its
+    version is `Deposit.commit`, read by the brick)."""
 
     key: str
+    description: str
+    side: str
     config: str = ""
-    side: str = "after"
+    expect: str = ""
     ref: str = ""
-
-
-@dataclass(frozen=True)
-class Manifest:
-    """The TOML of a captures deposit: its plan, and the captures it brings, by the name of their file."""
-
-    plan: Plan
-    shots: tuple[tuple[str, Shot], ...] = ()
 
 
 @dataclass(frozen=True)
 class Deposit:
     """What an artifact's line holds: its type (one its board declares), the name of its file where Debussy keeps it (empty for a link),
-    its address when its type is a link, its questions when its type is a questionnaire, its plan (the manifest) or the capture it is when
-    it is captures (read at the deposit), and `set`, the token the files of one deposit share (empty on a line from before: it joins the
+    its address when its type is a link, its questions when its type is a questionnaire, the capture it is when it is captures (read at
+    the deposit; `plan`: the manifest's plan, on the lines from before), the `commit` the capture is tied to and its date `commit_at`
+    (empty on a line from before), and `set`, the token the files of one deposit share (empty on a line from before: it joins the
     version open, as it always did)."""
 
     type: str
@@ -149,6 +146,8 @@ class Deposit:
     url: str = ""
     plan: Plan | None = None
     shot: Shot | None = None
+    commit: str = ""
+    commit_at: str = ""
 
 
 @dataclass(frozen=True)
@@ -175,8 +174,6 @@ class Choice:
 # ---------------------------------------------------------------------------------------------------------------- the rules
 
 QUESTIONS_MAX = 20
-KEYS_MAX = 50
-CONFIGS_MAX = 12
 SIDES = ("before", "after")
 _REF = re.compile(r"[A-Za-z0-9._/@+-]{1,100}")
 _IMAGES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")  # what an image starts with (WebP: RIFF…WEBP, below)
@@ -301,11 +298,11 @@ def is_image(head: bytes) -> bool:
     return head.startswith(_IMAGES) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")
 
 
-def manifest(text: str, files: Sequence[str]) -> Manifest:
-    """The manifest of a captures deposit, checked whole (a mistake is refused with its place), against the names of the files deposited
-    with it: TOML, an optional `[axes]` (an axis, a word, and its values, words), a `[[keys]]` table per key (`id`, a word; `label`;
-    `expect`, one line, what the capture must show; `configs`, each a value for every axis, `axis=value,…`; without it, one config with
-    no axis) and a `[[shots]]` table per capture (`file`, one of the files; `key`; `config`; `side`; `ref`). Every file is a capture."""
+def manifest(text: str, files: Sequence[str]) -> tuple[tuple[str, Shot], ...]:
+    """The captures a manifest describes, by the name of their file, checked whole (a mistake is refused with its place) against the
+    names of the files deposited with it: TOML with a `[[shots]]` table per image (`file`, one of the files; `key`, a word;
+    `description`, one line; `side`, before or after; optionally `config`, `expect`, `ref`). Every file is a capture; the keys are born
+    of the captures, the axes are the board's."""
 
     def bad(where: str, why: str) -> DomainError:
         return invalid("PLAN", f"{where} : {why}" if where else why)
@@ -313,107 +310,64 @@ def manifest(text: str, files: Sequence[str]) -> Manifest:
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
-        raise invalid("PLAN", f"un plan de preuves est un fichier TOML : {e}") from None
-    if unknown := sorted(set(data) - {"axes", "keys", "shots"}):
-        raise bad("", f"clé inconnue {unknown[0]!r} (connues : axes, keys, shots)")
-    raw_axes = data.get("axes", {})
-    if not isinstance(raw_axes, dict):
-        raise bad("axes", "une table est attendue (axe = [valeurs])")
-    axes: list[tuple[str, tuple[str, ...]]] = []
-    for name, values in raw_axes.items():
-        ok = isinstance(values, list) and values and all(isinstance(v, str) and _WORD.fullmatch(v) for v in values)
-        if not _WORD.fullmatch(name) or not ok or len(set(values)) < len(values):
-            raise bad(f"axes.{name}", "un axe est un mot, ses valeurs une liste de mots, chacun une fois")
-        axes.append((name, tuple(values)))
-    raw = data.get("keys")
-    if not isinstance(raw, list) or not raw or not all(isinstance(k, dict) for k in raw):
-        raise bad("", "un plan de preuves demande au moins une clé ([[keys]])")
-    if len(raw) > KEYS_MAX:
-        raise bad("", f"{KEYS_MAX} clés au plus, pas {len(raw)}")
-    keys = tuple(_proof(k, f"keys[{i}]", axes) for i, k in enumerate(raw))
-    ids = [k.id for k in keys]
-    if twice := sorted({x for x in ids if ids.count(x) > 1}):
-        raise bad("keys", f"{twice[0]} est demandée deux fois")
-    plan = Plan(tuple(axes), keys)
-    raw_shots = data.get("shots", [])
-    if not isinstance(raw_shots, list) or not all(isinstance(x, dict) for x in raw_shots):
+        raise invalid("PLAN", f"un manifeste de captures est un fichier TOML : {e}") from None
+    if old := sorted(set(data) & {"axes", "keys"}):
+        raise bad(old[0], "plus déclaré ici : les clés naissent des captures, les axes sont ceux du board (sa déclaration)")
+    if unknown := sorted(set(data) - {"shots"}):
+        raise bad("", f"clé inconnue {unknown[0]!r} (connue : shots)")
+    raw = data.get("shots", [])
+    if not isinstance(raw, list) or not all(isinstance(x, dict) for x in raw):
         raise bad("shots", "une liste de tables est attendue ([[shots]])")
-    shots = tuple(_shot(x, f"shots[{i}]", plan, files) for i, x in enumerate(raw_shots))
+    if not raw:
+        raise invalid("SHOT", "un manifeste sans capture ne dit rien : un [[shots]] par image")
+    shots = tuple(_shot(x, f"shots[{i}]", files) for i, x in enumerate(raw))
     named = [f for f, _ in shots]
     if twice := sorted({x for x in named if named.count(x) > 1}):
         raise bad("shots", f"le fichier {twice[0]} est décrit deux fois")
     if loose := [f for f in files if f not in named]:
-        raise bad("shots", f"le fichier {loose[0]} n'est décrit par aucune capture : un dépôt de captures n'a que des captures et son plan")
-    return Manifest(plan, shots)
+        raise bad(
+            "shots", f"le fichier {loose[0]} n'est décrit par aucune capture : un dépôt de captures n'a que des captures et son manifeste"
+        )
+    return shots
 
 
-def _shot(x: dict[str, Any], at: str, plan: Plan, files: Sequence[str]) -> tuple[str, Shot]:
+def _shot(x: dict[str, Any], at: str, files: Sequence[str]) -> tuple[str, Shot]:
     def bad(where: str, code: str, why: str) -> DomainError:
         return invalid(code, f"{at}.{where} : {why}")
 
-    if unknown := sorted(set(x) - {"file", "key", "config", "side", "ref"}):
-        raise bad(unknown[0], "PLAN", "clé inconnue (connues : config, file, key, ref, side)")
-    got = {k: x.get(k, "") for k in ("file", "key", "config", "side", "ref")}
+    if unknown := sorted(set(x) - {"file", "key", "description", "side", "config", "expect", "ref"}):
+        raise bad(unknown[0], "PLAN", "clé inconnue (connues : config, description, expect, file, key, ref, side)")
+    got = {k: x.get(k, "") for k in ("file", "key", "description", "side", "config", "expect", "ref")}
     if not all(isinstance(v, str) for v in got.values()):
         raise bad("file", "PLAN", "des textes sont attendus")
     if got["file"] not in files:
         raise bad("file", "SHOT", f"{got['file']!r} n'est pas un des fichiers déposés : {', '.join(files)}")
-    asked = next((k for k in plan.keys if k.id == got["key"]), None)
-    if asked is None:
-        raise bad("key", "KEY", f"le plan ne demande pas la clé {got['key']!r} : {', '.join(k.id for k in plan.keys)}")
+    if not _WORD.fullmatch(got["key"]):
+        raise bad("key", "KEY", f"un mot est attendu (minuscules, chiffres, _ -), pas {got['key']!r}")
     try:
-        cfg = config(got["config"], plan.axes)
-    except DomainError as e:
-        raise bad("config", e.code, e.why) from None
-    if cfg not in asked.configs:
-        raise bad(
-            "config", "CONFIG", f"le plan ne demande pas {asked.id} en {cfg!r} : {', '.join(c or '(sans axe)' for c in asked.configs)}"
-        )
+        description = checked_title(got["description"], required=True)
+    except DomainError:
+        raise bad("description", "DESCRIPTION", f"une ligne, {TITLE_MAX} caractères au plus, ce que la capture montre") from None
     if got["side"] not in SIDES:
         raise bad("side", "SIDE", f"avant ou après, pas {got['side']!r} : {' ou '.join(SIDES)}")
-    if not _REF.fullmatch(got["ref"]):
-        raise bad("ref", "REF", "le commit ou la branche dont la capture est tirée, sans espace, 100 caractères au plus")
-    return got["file"], Shot(got["key"], cfg, got["side"], got["ref"])
-
-
-def _proof(k: dict[str, Any], at: str, axes: list[tuple[str, tuple[str, ...]]]) -> Proof:
-    def bad(where: str, why: str) -> DomainError:
-        return invalid("PLAN", f"{at}.{where} : {why}")
-
-    if unknown := sorted(set(k) - {"id", "label", "expect", "configs"}):
-        raise bad(unknown[0], "clé inconnue (connues : configs, expect, id, label)")
-    id = k.get("id")
-    if not isinstance(id, str) or not _WORD.fullmatch(id):
-        raise bad("id", f"un mot est attendu (minuscules, chiffres, _ -), pas {id!r}")
-    texts: dict[str, str] = {}
-    for name in ("label", "expect"):
-        t = k.get(name)
-        if not isinstance(t, str) or not t.strip() or "\n" in t.strip() or len(t) > TEXT_MAX:
-            raise bad(name, f"une ligne, {TEXT_MAX} caractères au plus")
-        texts[name] = t.strip()
-    raw = k.get("configs", [""] if not axes else None)
-    if not isinstance(raw, list) or not raw or not all(isinstance(c, str) for c in raw) or len(raw) > CONFIGS_MAX:
-        raise bad("configs", f"une liste de 1 à {CONFIGS_MAX} configs, `axe=valeur,…`")
+    expect = got["expect"].strip()
+    if "\n" in expect or len(expect) > TEXT_MAX:
+        raise bad("expect", "EXPECT", f"une ligne, {TEXT_MAX} caractères au plus")
     try:
-        configs = tuple(config(c, axes) for c in raw)
+        cfg = config(got["config"])
     except DomainError as e:
-        raise bad("configs", e.why) from None
-    if len(set(configs)) < len(configs):
-        raise bad("configs", "deux configs sont les mêmes")
-    return Proof(id, texts["label"], texts["expect"], configs)
+        raise bad("config", e.code, e.why) from None
+    if got["ref"] and not _REF.fullmatch(got["ref"]):
+        raise bad("ref", "REF", "le commit ou la branche dont la capture est tirée, sans espace, 100 caractères au plus")
+    return got["file"], Shot(got["key"], description, got["side"], cfg, expect, got["ref"])
 
 
-def config(text: str, axes: Sequence[tuple[str, Sequence[str]]]) -> str:
-    """A config in its canonical form (`axis=value,…`, by axis name): one value for every axis of the plan, none other (a plan with no
-    axes has the config `""`), or refused."""
+def config(text: str) -> str:
+    """A config in its canonical form (`axis=value,…`, by axis name, each a word), or refused; empty: a capture with no axis."""
     pairs = [p.strip().split("=", 1) for p in text.split(",") if p.strip()]
-    given = dict(p for p in pairs if len(p) == 2)
-    declared = dict(axes)
-    if len(given) != len(pairs) or set(given) != set(declared):
-        raise invalid("CONFIG", f"une valeur pour chaque axe ({', '.join(sorted(declared)) or 'aucun'}), `axe=valeur,…`, pas {text!r}")
-    for axis, value in given.items():
-        if value not in declared[axis]:
-            raise invalid("CONFIG", f"l'axe {axis} n'a pas la valeur {value!r} : {', '.join(declared[axis])}")
+    given = {a.strip(): v.strip() for a, v in (p for p in pairs if len(p) == 2)}
+    if len(given) != len(pairs) or not all(_WORD.fullmatch(x) for x in (*given, *given.values())):
+        raise invalid("CONFIG", f"une config est `axe=valeur,…`, des mots (minuscules, chiffres, _ -), pas {text!r}")
     return ",".join(f"{a}={given[a]}" for a in sorted(given))
 
 
@@ -552,7 +506,7 @@ def briefed(c: CardEntry, board: str) -> str:
             "## Comment la faire avancer",
             f"- La lire, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
             f"- Déposer un artefact (un fichier, gardé par Debussy hors de ton dossier : `--file <chemin>` ; un lien, une PR : `--url <https://…> [--title …]`) : `debussy card artifact --id {n} --type <type>`.",
-            f"- Déposer des captures (un seul dépôt : le manifeste TOML et ses images, une version) : `debussy card artifact --id {n} --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image).",
+            f"- Déposer des captures (le manifeste TOML, un `[[shots]]` par image, et les images ; la version est le commit de la branche de la carte, à commiter avant) : `debussy card artifact --id {n} --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image : `key`, `description`, `side`).",
             f"- Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id {n} --decision <id> --option <id> [--note …]`.",
             f'- Écrire à son journal, d\'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id {n} --kind <genre> [--to <n>] "…"` ;'
             " un genre qui en répond un autre nomme, par `--to`, la place de la ligne à laquelle il répond (`card show` dit celles qui attendent).",
