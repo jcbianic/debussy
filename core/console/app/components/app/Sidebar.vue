@@ -4,7 +4,7 @@
 // or it does not load) and `tag`, a word set on the brand (a dev instance: « dev »); it only emits `toggle` (fold, unfold) and `close`
 // (close the drawer). `foldKeys`: the shortcut that folds it, as the keymap binds it (app/utils/keys.ts).
 const props = defineProps<{ items: NavItem[]; brand: Brand; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string; foldKeys?: string[] }>();
-defineEmits<{ toggle: []; close: [] }>();
+defineEmits<{ toggle: []; close: []; resume: [id: string] }>();
 const broken = ref(false);
 watch(() => props.brand.logo, () => { broken.value = false; });
 </script>
@@ -28,7 +28,7 @@ watch(() => props.brand.logo, () => { broken.value = false; });
     </div>
 
     <nav class="rail__nav" aria-label="Navigation">
-      <AppRailLink v-for="item in items" :key="item.id" :item="item" :path="path" :collapsed="collapsed" />
+      <AppRailLink v-for="item in items" :key="item.id" :item="item" :path="path" :collapsed="collapsed" @resume="$emit('resume', $event)" />
     </nav>
 
     <div v-if="$slots.foot" class="rail__foot"><slot name="foot" /></div>

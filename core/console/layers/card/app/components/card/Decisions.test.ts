@@ -7,19 +7,25 @@ import Decisions from "./Decisions.vue";
 
 const BASE = { decisions: [AWAITED], busy: false, failure: "", card: detail().card, boardIcon: "rocket" };
 
-test("the band says whose decisions they are: the card's number and title, with its board's icon", async () => {
-  const { find, set } = await mount(Decisions, { ...BASE });
+test("the band says whose decisions they are: one line of pills (board, number, state), then the title, large", async () => {
+  const { find, set } = await mount(Decisions, { ...BASE, boardName: "Debussy" });
   const card = detail().card;
-  assert.equal(find("[data-test=card-decisions-card]")!.textContent!.replace(/\s+/g, " ").trim(), `n° ${card.id} · ${card.title}`);
-  assert.equal(find("[data-test=card-decisions-card] [data-icon]")!.getAttribute("data-icon"), "i-lucide-rocket");
-  await set({ boardIcon: "" });
-  assert.equal(find("[data-test=card-decisions-card] [data-icon]"), null);
-  assert.match(find("[data-test=card-decisions-card]")!.textContent!, /n° /);
+  const pills = find(".card-ask__pills")!;
+  const order = [...pills.children].map((e) => e.getAttribute("data-test") ?? e.className);
+  assert.deepEqual(order.slice(0, 3), ["card-decisions-board", "card-decisions-id", "card-decisions-state"]);
+  assert.equal(find("[data-test=card-decisions-board]")!.textContent!.trim(), "Debussy");
+  assert.equal(find("[data-test=card-decisions-board] [data-icon]")!.getAttribute("data-icon"), "i-lucide-rocket");
+  assert.equal(find("[data-test=card-decisions-id]")!.textContent!.trim(), `n° ${card.id}`);
+  assert.equal(find("[data-test=card-decisions-state]")!.textContent!.trim(), card.state);
+  assert.equal(find("[data-test=card-decisions-title]")!.textContent!.trim(), card.title);
+  assert.ok(pills.contains(find("[data-decision-label=validation]")), "the decision and its waiting time sit on the same line");
+  await set({ boardIcon: "", boardName: "" });
+  assert.equal(find("[data-test=card-decisions-board]"), null);
 });
 
 test("a decision awaited says on which deposits and since when; a deposit opens its tab", async () => {
   const { find, findAll, emitted } = await mount(Decisions, { ...BASE });
-  assert.match(find("[data-decision=validation]")!.textContent!, /Validation\s*sur\s*avant\.png\s*apres\.png.*attendue depuis 1 h 12.*du Directeur/);
+  assert.match(find("[data-decision-label=validation]")!.textContent!, /Validation\s*sur\s*avant\.png\s*apres\.png.*attendue depuis 1 h 12.*du Directeur/);
   (findAll(".card-decision__on")[1] as HTMLButtonElement).click();
   assert.deepEqual(emitted.open?.at(-1), ["demo"]);
 });
@@ -36,7 +42,7 @@ test("an option that asks for a note is chosen once it is written, and the choic
   (find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "fix", note: "Trop lent." }]);
   await set({ decisions: [{ ...AWAITED, deposits: [], since: "" }], failure: "refusé" });
-  assert.match(find("[data-decision=validation]")!.textContent!, /sur demo/);
+  assert.match(find("[data-decision-label=validation]")!.textContent!, /sur demo/);
   assert.match(find("[data-test=card-decisions]")!.textContent!, /refusé/);
 });
 
