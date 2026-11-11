@@ -70,6 +70,7 @@ from debussy.board import (
     BoardView,
     CardTypeView,
     CloneView,
+    Describe,
     FileView,
     GroupIssues,
     IssueGroups,
@@ -85,7 +86,7 @@ from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
-    help="Boards: ask for one, check a definition, read, list, edit, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
+    help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
     no_args_is_help=True,
 )
 
@@ -279,6 +280,22 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
         raise invalid("FILE", "give --file")
     debussy = wiring.debussy()
     output(debussy.boards.edit(_needed(id), read_text(file), caller_of(debussy)), as_json, lambda b: f"edited {b.id} « {b.name} »")
+
+
+@app.command("set")
+@guarded
+def set_(
+    id: Id = "",
+    name: Annotated[str | None, typer.Option(help="Its name.")] = None,
+    description: Annotated[str | None, typer.Option(help="What it is for, as the board's page shows it.")] = None,
+    icon: Annotated[str | None, typer.Option(help="Its icon, one Debussy knows (empty: the default).")] = None,
+    color: Annotated[str | None, typer.Option(help="Its colour, one Debussy knows (empty: none).")] = None,
+    as_json: Json = False,
+) -> None:
+    """Change a board's name, description, icon or colour alone, in its file; what is not given stays as it is."""
+    debussy = wiring.debussy()
+    req = Describe(name=name, description=description, icon=icon, color=color)
+    output(debussy.boards.describe(_needed(id), req, caller_of(debussy)), as_json, lambda b: f"set {b.id} « {b.name} »")
 
 
 @app.command("type")

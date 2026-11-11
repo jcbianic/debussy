@@ -81,6 +81,9 @@ def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...
             *([cards] if cards else []),
             f"Le board lui-même et son journal : `debussy board show --id {id}` ; ce que tu constates ou décides pour le board, "
             f'note-le à son journal : `debussy board note --id {id} "…"`.',
+            "",
+            "Après ta première réponse, donne un titre à cette conversation, en quelques mots sur une ligne : "
+            '`debussy session annotate --title "…"`. Retitre-la quand le sujet change.',
         ]
     )
 
