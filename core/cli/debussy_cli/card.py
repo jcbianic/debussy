@@ -24,9 +24,10 @@
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
-    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--json]
+    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--interactive] [--json]
         the file F, or the https address U (a pull request, a ticket; X its title), deposited on the card as an artifact of type T (its
-        board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it
+        board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it.
+        --interactive: the deposit suspends the verdict until it is answered (exit 2 for a type its board does not declare interactive)
     debussy card links --id N [--json]
         what GitHub says now of the links deposited on the card (open, merged, closed; none when it cannot say): read on demand
     debussy card decide --id N --decision D --option O [--note TEXT] [--ask TYPE[:optional] … [--for S]] [--json]
@@ -248,6 +249,9 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"its journal takes (card write): {kinds}")
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
+        lines += [
+            f"shelf {t.type}  {t.label}: {t.description}" for g in d.groups for t in g.types if t.description and not t.count
+        ]  # what an empty shelf is waiting for
         for a in d.artifacts:
             lines.append(
                 f"artifact {a.id}  {a.label}: {a.name}" + (f"  {a.url}" if a.url and a.url != a.name else "") + f"  by {a.actor_name}"
@@ -256,11 +260,13 @@ def show(id: Id = "", as_json: Json = False) -> None:
                 answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
                 lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
-        lines += [
-            f"demand {x.state}: {x.type_label} {'required' if x.required else 'optional'}, {'deposited' if x.deposited else 'missing'}"
-            + ("  (the board asks it anyway)" if x.always else "")
-            for x in d.demands
-        ]
+        for want in d.demands:
+            lines.append(
+                f"demand {want.state}: {want.type_label} {'required' if want.required else 'optional'}, {'deposited' if want.deposited else 'missing'}"
+                + ("  (the board asks it anyway)" if want.always else "")
+            )
+            if want.description:
+                lines.append(f"  {want.description}")
         lines += [
             f"{e.at}  {e.actor_name:<20} {e.kind:<8} "
             + (f"{e.label}: " if e.label else "")
@@ -336,10 +342,10 @@ def list_(
 @app.command()
 @guarded
 def awaiting(as_json: Json = False) -> None:
-    """The cards that await the Director, on every board, the longest wait first."""
+    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each."""
 
     def text(waits: AwaitingCards) -> str:
-        rows = [f"{line(a.card)}  since {a.since}" + ("  late" if a.late else "") for a in waits.cards]
+        rows = [f"{line(a.card)}  {a.word} since {a.since}" + ("  late" if a.late else "") for a in waits.cards]
         return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
 
     output(wiring.debussy().cards.awaiting(), as_json, text)
@@ -389,13 +395,20 @@ def artifact(
     ] = None,
     url: Annotated[str, typer.Option("--url", help="The https address to deposit, for a type that is a link.")] = "",
     title: Annotated[str, typer.Option("--title", help="The title of a link, on one line (default: its address).")] = "",
+    interactive: Annotated[
+        bool,
+        typer.Option(
+            "--interactive",
+            help="The deposit waits for an answer: the verdict is not asked until it is answered and the pieces are deposited again.",
+        ),
+    ] = False,
     as_json: Json = False,
 ) -> None:
     """Deposit files, or a link, on a card, as one version of an artifact type its board declares."""
     if not type or not (file or url):
         raise invalid("ARTIFACT", "give --type, and --file or --url")
     debussy = wiring.debussy()
-    for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title):
+    for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
 
 

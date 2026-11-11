@@ -1,6 +1,6 @@
 // The gateway's relay for the Agent brick: a function per route, no rule. The shapes are in utils/assignments.ts. Only the brick's other
 // composables call it; the pages go through them.
-import type { AgentDetail, AgentListing, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
+import type { AgentDetail, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
 import type { Schemas } from "~/utils/gateway.gen";
 
 export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -12,6 +12,13 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
   /** The Director asks it to learn from the assignments `body` chooses: a learning born (409: nothing to read). */
   learn: (id: string, body: Learning) => gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/learn`, { method: "POST", body }),
+  /** A message from the Director to the agent, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
+  talk: (id: string, text: string, talk: AgentTalk = {}) =>
+    gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/conversations`, { method: "POST", body: { text, ...talk } }),
+  /** A conversation, by its session's id (the Session brick's route): its runs and its messages, light, read again while its panel is open. */
+  conversation: (session: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(session)}`, { query: { steps: 0 } }),
+  /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
+  conversationTrace: (session: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(session)}/trace`),
   /** The Director's decision on a proposal: accepted (its file written in the instance's repository) or refused (409: decided, or the
    * file changed since it was proposed). */
   decide: (id: string, proposal: number, accept: boolean) =>

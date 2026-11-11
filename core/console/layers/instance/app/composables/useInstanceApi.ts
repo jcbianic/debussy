@@ -1,6 +1,5 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
-import type { About, Instance, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
-
+import type { About, DirectorPersona, Instance, InstanceMaster, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, ProductCheck, UpdateCheck, Upkeep } from "../utils/instance";
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   about: () => gateway<About>("/api/instance"),
   /** The last check of the updates (the gateway checks on its own, at start then every 6 h); `fresh`: a check now, which
@@ -8,6 +7,8 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   update: (fresh = false) => gateway<UpdateCheck>("/api/instance/update", { query: fresh ? { fresh: true } : {} }),
   /** The upkeep: its sessions, its definition, the restart, the pause, and what waits for the Director (computed by the domain). */
   upkeep: () => gateway<Upkeep>("/api/instance/upkeep"),
+  /** The assignment of the instance's master, by its name; 404 until a first session of the instance has made it born. */
+  master: () => gateway<InstanceMaster>("/api/assignments/instance-master"),
   /** Does the Product answer? Checked now (a few seconds): read as the page opens and on demand, never on a tick. */
   product: () => gateway<ProductCheck>("/api/instance/product"),
   /** A new session of the instance: its brief, then the text (which may be empty). */
@@ -23,6 +24,12 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   /** A new icon, the image as the body: written in the instance's folder and named in its definition, as the file now says it. */
   setIcon: (image: Blob) =>
     gateway<Instance>("/api/instance/icon", { method: "PUT", body: image, headers: { "content-type": image.type || "application/octet-stream" } }),
+  /** How the Director is shown (their login's name, else « Directeur », and whether they have an image): read with the page. */
+  persona: () => gateway<DirectorPersona>("/api/director/persona"),
+  /** The Director's image, the image as the body (PNG, JPEG or WebP, 512 KB at most; the gateway refuses the rest). */
+  setAvatar: (image: Blob) =>
+    gateway<DirectorPersona>("/api/director/avatar", { method: "PUT", body: image, headers: { "content-type": image.type || "application/octet-stream" } }),
+  clearAvatar: () => gateway<DirectorPersona>("/api/director/avatar", { method: "DELETE" }),
   /** Update Debussy (the Director alone): the `debussy start` that runs pulls its checkout, syncs again, and runs again on the new
    * code. */
   apply: () => gateway<{ asked_at: string }>("/api/instance/update", { method: "POST" }),

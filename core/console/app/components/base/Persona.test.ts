@@ -38,3 +38,13 @@ test("nobody known is drawn as a generic agent", async () => {
   assert.equal(find(".persona__face")?.textContent?.trim(), "A");
   assert.equal(find(".persona__body [data-test=said]")?.textContent, "Voilà.");
 });
+
+test("a voice that is not an agent's (the Director's) is drawn by its image or initial, and the right side puts the face at the right", async () => {
+  const { find, set } = await mount(Persona, { persona: null, voice: { name: "jc", face: "/api/director/avatar", function: "" }, side: "right" }, body);
+  assert.equal(find(".persona")?.getAttribute("data-side"), "right");
+  assert.equal(find("img.persona__face")?.getAttribute("src"), "/api/director/avatar");
+  assert.match(find(".persona__head")?.textContent ?? "", /^\s*jc/);
+  await set({ voice: { name: "jc", face: null, function: "" } });
+  assert.equal(find("img"), null);
+  assert.equal(find(".persona__face")?.textContent?.trim(), "J");
+});
