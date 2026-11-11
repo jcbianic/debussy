@@ -30,6 +30,7 @@ CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["import
 
 NOT_BRICKS = {"kernel", "instance"}  # what every brick shares; a module, not a brick (the instance, ADR 0015: one table, its mode here)
 MODULES = ["instance"]
+NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0050)
 
 
 def bricks() -> list[str]:
@@ -52,7 +53,7 @@ def test_every_brick_is_wired_served_spoken_and_shown():
         assert f"{brick}.wire(" in build, f"build.py does not wire {brick}"
         assert f"{brick}.SCHEMA_V1" in schema, f"schema.py has no migration of {brick}"
         assert (GATEWAY / f"{brick}.py").is_file(), f"no gateway router for {brick}"
-        assert (CLI / f"{brick}.py").is_file(), f"no CLI noun for {brick}"
+        assert (CLI / f"{NOUNS.get(brick, brick)}.py").is_file(), f"no CLI noun for {brick}"
         assert (CORE / "console" / "layers" / brick).is_dir(), f"no console layer for {brick}"
 
 
@@ -80,6 +81,7 @@ ADAPTERS = {
     "card": {"service", "store", "git"},
     "lane": {"service", "store"},
     "host": {"service", "store", "probe"},
+    "queue": {"service", "store"},
     "account": {"service", "store", "claude", "quota"},
     "instance": {"service", "store", "cycle", "product", "scaffold", "shortcuts", "update", "upkeep", "icon"},  # icon: by pathlib
 }
@@ -253,7 +255,7 @@ NAMED_ABOVE = {
 
 def cli_options(module: str) -> set[str]:
     """The long options the commands of `debussy <module>` take, read from its typer app."""
-    command = typer.main.get_command(importlib.import_module(f"debussy_cli.{module}").app)
+    command = typer.main.get_command(importlib.import_module(f"debussy_cli.{NOUNS.get(module, module)}").app)
     return {o for c in getattr(command, "commands", {}).values() for p in c.params for o in p.opts if o.startswith("--")}
 
 
@@ -320,6 +322,7 @@ FOR_TESTS = {
     "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
     "lane": set(),
     "host": {"Reading"},  # what the World's machine says
+    "queue": set(),
     "account": set(),
     "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
 }
@@ -412,7 +415,7 @@ BELOW_THE_BOARD = ["session", "agent"]
 def brick_files(brick: str) -> list[Path]:
     """Every file of a brick, in its four places, with its own tests (the edges' test files test every brick and the composition root
     together: they are not one brick's)."""
-    found = [*(DOMAIN / brick).rglob("*.py"), CLI / f"{brick}.py", GATEWAY / f"{brick}.py"]
+    found = [*(DOMAIN / brick).rglob("*.py"), CLI / f"{NOUNS.get(brick, brick)}.py", GATEWAY / f"{brick}.py"]
     found += [p for p in (CORE / "console" / "layers" / brick).rglob("*") if p.is_file()]
     found += [*(CORE / "domain" / "tests").glob(f"test_{brick}s.py"), *(CORE / "domain" / "tests").glob(f"test_{brick}_*.py")]
     if brick == "session":

@@ -21,6 +21,7 @@ from debussy.board import FUNCTIONS, BoardFiles, Boards, Issue, IssueGroup, Pull
 from debussy.build import Debussy
 from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
+from debussy.queue import wire as wire_queue
 from debussy.kernel.errors import not_found, refused
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -302,6 +303,7 @@ class World:
         self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
+        self.queue = wire_queue(ledger)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.product_down = ""  # why the instance's Product does not answer ("" : it does)
@@ -316,6 +318,7 @@ class World:
             cards=self.cards,
             lanes=self.lanes,
             host=self.host,
+            queue=self.queue,
             instance=self.instance,
             account=self.accounts,
         )
@@ -379,6 +382,7 @@ class World:
             cards=self.cards,
             lanes=self.lanes,
             host=self.host,
+            queue=self.queue,
             instance=self.keeper(settings),
             account=self.accounts,
         )
