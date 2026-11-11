@@ -163,7 +163,9 @@ def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(a
     assert (
         "`debussy card artifact --id 1 --type <type>`" in first.body
         and "--url <https://…>" in first.body
-        and "Verdict de cadrage" in first.body
+        and "debussy board show --id auto --workflow" in first.body  # sent to read the board, not told it
+        and "Verdict de cadrage" not in first.body
+        and "Verdict de cadrage" in auto.boards.card_type("auto").text
     )
 
 

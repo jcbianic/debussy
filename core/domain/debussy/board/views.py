@@ -547,6 +547,23 @@ class FileView(View):
     text: str = ""  # what the file holds ("" when missing)
 
 
+class WorkflowText(View):
+    """A board's workflow in words, for a session: its cards' states in order, whence each is entered and what it takes, and its card
+    types (`Boards.workflow`)."""
+
+    board: str
+    text: str
+
+
+class CardTypeText(View):
+    """A card type in words, for a session: what its cards carry and what their journal takes (`Boards.card_type`); `type` is the
+    one asked for, the first when none was named."""
+
+    board: str
+    type: str
+    text: str
+
+
 class BoardLineView(View):
     """A line of a board's journal: its place, when, who signed it (`actor`, its key, and `actor_name`, what a person reads), what kind,
     its text (the board's name, what a definition did to its states, what was told to its master, a note)."""

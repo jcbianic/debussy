@@ -46,6 +46,9 @@ another brick, an extension):
     rules.lanes                                  # (`CycleRules`, the same verbs) the cycle of its lanes, judging a lane on its facts, which gain the
                                                  # states of its cards and of the lanes that land in it (`Facts.cards`, `.lanes`); `rules.lanes.type()`
                                                  # is refused when the board declares no lane type (ADR 0024, D3)
+    boards.workflow("livraison")                 # (`WorkflowText`) its states, whence each is entered, what it takes, its card types, in words
+    boards.card_type("livraison", "idea")        # (`CardTypeText`) one card type in words ("" the first): artifacts, decisions, journal; both
+                                                 # from the active definition alone, what an orchestrator is sent to read, not told
     boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
@@ -120,6 +123,7 @@ from debussy.board.views import (
     BoardListing,
     BoardView,
     CapacityView,
+    CardTypeText,
     CardTypeView,
     Checked,
     CloneView,
@@ -146,6 +150,7 @@ from debussy.board.views import (
     StepView,
     Synced,
     WaitingView,
+    WorkflowText,
 )
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -206,6 +211,7 @@ __all__ = [
     "BoardView",
     "Boards",
     "CapacityView",
+    "CardTypeText",
     "CardTypeView",
     "Checked",
     "CloneView",
@@ -240,6 +246,7 @@ __all__ = [
     "StepView",
     "Synced",
     "WaitingView",
+    "WorkflowText",
     "Works",
     "checked_id",
     "checked_state",

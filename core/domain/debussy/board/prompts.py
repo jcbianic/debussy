@@ -1,6 +1,6 @@
 """prompts: what the Board brick tells its agents first, pure: the master of a board (`brief`, and when its file no longer reads,
 `unreadable` and `repair`), the author of a board (`author_prompt`) and of a card type (`type_prompt`), the orchestrator of a card
-(`orchestration`) and of a lane (`lane_orchestration`), and the stage master of a state (`stage`); each after the instructions of its role
+(`orchestration`, which sends it to `workflow` and `card_type`, the board's two reads) and of a lane (`lane_orchestration`), and the stage master of a state (`stage`); each after the instructions of its role
 (`INSTRUCTIONS`, `AUTHORING`, `ORCHESTRATION`, `LANE_ORCHESTRATION`). In French, as the Director reads them. The board is described
 in a few lines from its definition (`definition.Definition`); the grammar given to an author is `grammar`'s docstring."""
 
@@ -86,9 +86,27 @@ def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...
 
 
 def orchestration(id: str, d: Definition, t: CardType) -> str:
-    """What the orchestrator of a card of type `t` is told first, before its card, its role saying what it is (ADR 0032): the board in a
-    few lines, and its type: what its card carries and what its journal takes."""
-    return "\n".join([*_described(id, d), "", *_typed(t)])
+    """What the orchestrator of a card of type `t` is told first, before its card, its role saying what it is (ADR 0032): not the board,
+    but how to find its bearings at the start of its assignment, with two commands (`workflow` and `card_type` say what they print)."""
+    return "\n".join(
+        [
+            f"## Le board « {d.name} » (`{id}`)",
+            "",
+            "Au début de ton assignation, oriente-toi avec deux commandes :",
+            f"- `debussy board show --id {id} --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;",
+            f"- `debussy board show --id {id} --card-type {t.id}` : le type de ta carte (`{t.id}`), ce qu'elle porte et ce que prend son journal.",
+        ]
+    )
+
+
+def workflow(id: str, d: Definition) -> str:
+    """The board's workflow for a session: its cards' states in order, whence each is entered and what it takes, and its card types."""
+    return "\n".join(_described(id, d))
+
+
+def card_type(t: CardType) -> str:
+    """A card type for a session: what its cards carry (artifacts, decisions) and what their journal takes."""
+    return "\n".join(_typed(t))
 
 
 def stage(id: str, d: Definition, state: str) -> str:
