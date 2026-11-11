@@ -2,6 +2,7 @@
 // app/utils/gateway.gen.ts) and the display rules. Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the
 // board's columns; how a card and its moves are drawn is shared with every page that draws a board's cards (app/utils/tile.ts).
 import type { Schemas } from "~/utils/gateway.gen";
+import { lasting, usd } from "../../../../app/utils/format.ts";
 // A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
 import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
 import type { AskForm } from "../../../../app/utils/ask.ts";
@@ -293,6 +294,22 @@ export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
   (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "asks" || p.activity.word === "awaits").map((p) => p.card.id)));
 
 export type BoardWaiting = Schemas["WaitingCard"];
+export type BoardStats = Schemas["BoardStats"];
+
+/** What a board has cost and delivered as the rail's facts: the brick computed every figure, this words them (« — »: nothing to draw it from). */
+export function boardStatsFacts(s: BoardStats) {
+  return [
+    { label: "Coût 24 h", value: usd(s.cost_24h_usd) },
+    { label: "Coût 7 j", value: usd(s.cost_7d_usd) },
+    { label: "Coût total", value: usd(s.cost_usd) },
+    { label: "Par carte terminée", value: s.budget_per_card_usd === null ? "—" : usd(s.budget_per_card_usd) },
+    { label: "Livraison médiane (30 j)", value: lasting(s.delivery_median_s ?? 0) },
+    { label: "Taux d'échec (30 j)", value: s.failure_rate === null ? "—" : `${Math.round(s.failure_rate * 100)} %` },
+    { label: "Réussies", value: s.delivered },
+    { label: "Échouées", value: s.failed },
+    { label: "En cours", value: s.running },
+  ];
+}
 
 const BOARD_WAIT_REASONS: [BoardWaiting["reason"], string][] = [
   ["capacity", "Board plein"],
