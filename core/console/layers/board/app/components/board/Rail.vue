@@ -16,7 +16,7 @@ const facts = computed(() => [
   { label: "Définition", value: shortTime(board.value.updated_at) },
   ...(board.value.activity.late ? [{ label: "Retard", value: `après ${board.value.activity.late} min d'attente du Directeur` }] : []),
   ...(board.value.watch
-    ? [{ label: "Garde", value: `${board.value.watch.master.agents.map((x) => x.agent).join(", ")} : ${board.value.watch.pool} cartes chacun, arrêtée après ${board.value.watch.stalled} min` }]
+    ? [{ label: "Garde", value: `${board.value.watch.master.agents.map((x) => x.agent).join(", ")} : ${board.value.watch.pool} carte${board.value.watch.pool > 1 ? 's' : ''} chacun, arrêtée après ${board.value.watch.stalled} min` }]
     : []),
 ]);
 const others = computed(() => props.detail.sessions.filter((s) => s.id !== props.detail.master?.id));

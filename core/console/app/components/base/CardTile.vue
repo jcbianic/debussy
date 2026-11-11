@@ -27,6 +27,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
         <span v-if="a.word === 'awaits'" class="cardtile__pip" role="img" aria-label="À toi" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active }}</span>
         <UIcon v-else :name="look.icon" class="icon-s" :aria-label="label" />
+        <span v-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>
         <span class="num">{{ tileCost(a) }}</span>
       </span>
       <button type="button" class="cardtile__fold" aria-expanded="false" :aria-label="`Déplier la carte ${card.id}`" @click="emit('fold', card.id)">
@@ -39,7 +40,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
         <span v-if="a.late" class="cardtile__late">en retard</span>
-        <span v-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot : un task master est prévenu">arrêtée</span>
+        <span v-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>
         <span class="cardtile__since num">{{ tileSince(a, now) }}</span>
         <button type="button" class="cardtile__fold" aria-expanded="true" :aria-label="`Replier la carte ${card.id}`" @click="emit('fold', card.id)">
           <UIcon name="i-lucide-chevron-up" class="icon-m" />

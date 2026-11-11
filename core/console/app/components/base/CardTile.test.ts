@@ -45,10 +45,13 @@ test("a card that awaits the Director says it in its band, since when, late or n
 test("a card stalled says so in its band: the brick computed it, the tile only draws it", async () => {
   const { find } = await mount(CardTile, props(placed({ word: "idle", stalled: true, orchestrator: "id-12", orchestrator_name: "card-12" })));
   assert.equal(find("[data-test=board-card]")!.hasAttribute("data-stalled"), true);
-  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["À l'arrêt", "arrêtée", "depuis 12 min"]);
+  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["À l'arrêt", "sans un mot", "depuis 12 min"]);
   const calm = await mount(CardTile, props(placed({ word: "idle", orchestrator: "id-12", orchestrator_name: "card-12" })));
   assert.equal(calm.find("[data-test=board-card]")!.hasAttribute("data-stalled"), false);
   assert.deepEqual(parts(calm.find("[data-test=board-card-band]")), ["À l'arrêt", "depuis 12 min"]);
+  assert.match(find("[data-test=board-card-stalled]")!.getAttribute("title")!, /^Son orchestrateur s'est arrêté sans un mot depuis plus longtemps/);
+  const folded = await mount(CardTile, props(placed({ word: "idle", stalled: true, orchestrator: "id-12", orchestrator_name: "card-12" }), { folded: true }));
+  assert.equal(text(folded.find("[data-test=board-card-signals] [data-test=board-card-stalled]")), "sans un mot");   // the folded tile says it too
 });
 
 test("a card that awaits only a line waiting for the Director's answer says which, under its title, and offers to answer on its page", async () => {

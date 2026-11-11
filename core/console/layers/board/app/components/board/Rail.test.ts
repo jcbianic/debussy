@@ -53,6 +53,9 @@ test("a board that watches its cards says who keeps them, how many each, and aft
   watched.board.watch = { master: { function: "task-master", agents: [{ agent: "watcher", weight: 1, share: 100 }] }, pool: 5, stalled: 30 };
   const { find } = await mount(Rail, { detail: watched, busy: false, failure: "", message: "" });
   assert.match(find("[data-test=board-facts]")!.textContent!, /Garde\s*watcher : 5 cartes chacun, arrêtée après 30 min/);
+  watched.board.watch.pool = 1;
+  const one = await mount(Rail, { detail: watched, busy: false, failure: "", message: "" });
+  assert.match(one.find("[data-test=board-facts]")!.textContent!, /1 carte chacun,/);   // not « 1 cartes »
   const plain = await mount(Rail, { detail: detail(null, []), busy: false, failure: "", message: "" });
   assert.doesNotMatch(plain.find("[data-test=board-facts]")!.textContent!, /Garde/);
 });
