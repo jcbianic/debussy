@@ -227,3 +227,91 @@ def test_a_proposal_that_no_longer_reads_says_why_and_changes_nothing(world):
     world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
     [p] = world.assignments.agent("lead").proposals
     assert "une fonction parmi" in p.error and (p.changes, p.version) == ([], False)
+
+
+# ---- the Director's decision: accepted, the agent's file is written; refused, nothing is
+
+
+TESTED = FILE.replace("Tu mènes.", "Tu mènes, et tu testes.")
+
+
+def learnt(world, new=TESTED):
+    """`lead` declared, played once, a learning launched and its proposal of `new` made: the proposal."""
+    declare(world, "lead", FILE)
+    play(world, 7)
+    world.assignments.learn("lead", Learning(among="all"))
+    return proposed(world, new)
+
+
+def test_an_accepted_proposal_writes_the_agents_file_and_its_next_assignment_is_born_of_it(world):
+    p = learnt(world)
+    decided = world.assignments.decide("lead", p.id, accept=True)
+    assert decided.decision == "accepted" and decided.decided_at
+    assert (world.folder.parent / "agents" / "lead.toml").read_text() == p.file
+    assert (decided.changes, decided.version) == (["instructions"], True)  # what it changed: read against the file it was proposed over
+    assert '+instructions = "Tu mènes, et tu testes."' in decided.diff
+    play(world, 8)
+    d = world.assignments.agent("lead")
+    assert [(a.name, a.version) for a in d.assignments] == [("lead-8", 2), ("lead-7", 1)] and d.versions[0].declared
+
+
+def test_a_refused_proposal_writes_nothing_and_a_decision_is_taken_once(world):
+    p = learnt(world)
+    assert world.assignments.decide("lead", p.id, accept=False).decision == "refused"
+    assert (world.folder.parent / "agents" / "lead.toml").read_text() == FILE
+    kind, code, why = refusal(lambda: world.assignments.decide("lead", p.id, accept=True))
+    assert (kind, code) == (Kind.REFUSED, "DECIDED") and "déjà refusée" in why
+
+
+def test_an_agent_with_no_file_gets_one_and_its_folder_too(world):
+    world.assignments.birth("lead-7", Birth(role="lead", owner="ticket:7"))
+    world.assignments.learn("lead", Learning(among="all"))
+    p = proposed(world, 'instructions = "Tu mènes."\n')
+    world.assignments.decide("lead", p.id, accept=True)
+    assert (world.folder.parent / "agents" / "lead.toml").read_text() == 'instructions = "Tu mènes."\n'
+
+
+def test_an_acceptance_is_refused_when_the_file_changed_since_or_the_proposal_no_longer_reads(world):
+    p = learnt(world)
+    declare(world, "lead", FILE + "# relu par le Directeur\n")
+    kind, code, why = refusal(lambda: world.assignments.decide("lead", p.id, accept=True))
+    assert (kind, code) == (Kind.REFUSED, "CHANGED") and "agents/lead.toml a changé depuis la proposition" in why
+    assert world.assignments.agent("lead").proposals[0].decision == ""
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", functions=("chief",))
+    declare(world, "lead", FILE)
+    world.assignments.learn("lead", Learning(among="all"))
+    q = proposed(world, 'function = "chief"\n')
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
+    assert refusal(lambda: world.assignments.decide("lead", q.id, accept=True))[:2] == (Kind.REFUSED, "BAD_AGENT")
+
+
+def test_only_the_director_decides_a_proposal_of_that_agent_and_debussy_bare_writes_nowhere(world):
+    p = learnt(world)
+    learning, _ = learning_of(world)
+    assert refusal(lambda: world.assignments.decide("lead", p.id, True, Caller("session", learning.current.id)))[:2] == (
+        Kind.REFUSED,
+        "DIRECTOR",
+    )
+    assert refusal(lambda: world.assignments.decide("scribe", p.id, accept=True))[:2] == (Kind.NOT_FOUND, "PROPOSAL")
+    bare = agent_brick.Assignments(world.ledger, world.sessions)
+    assert refusal(lambda: bare.decide("lead", p.id, accept=True))[:2] == (Kind.REFUSED, "NO_INSTANCE")
+
+
+def test_an_empty_proposal_declares_nothing(world):
+    declare(world, "lead", FILE)
+    play(world, 7)
+    world.assignments.learn("lead", Learning(among="all"))
+    assert refusal(lambda: proposed(world, "\n"))[:2] == (Kind.INVALID, "BAD_AGENT")
+
+
+def test_a_proposal_read_against_a_file_that_no_longer_reads_is_read_against_the_agent_as_declared(world):
+    learnt(world)
+    declare(world, "lead", "modele = 1\n")
+    [p] = world.assignments.agent("lead").proposals
+    assert (p.changes, p.version) == (["instructions"], True)  # against the core's agent: none here, so no instructions
+
+
+def test_two_decisions_at_once_end_as_one(world, monkeypatch):
+    p = learnt(world)
+    monkeypatch.setattr(world.assignments._store, "decide", lambda *a: False)  # the other process decided between the read and the write
+    assert refusal(lambda: world.assignments.decide("lead", p.id, accept=False))[:2] == (Kind.REFUSED, "DECIDED")
