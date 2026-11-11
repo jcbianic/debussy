@@ -1,5 +1,5 @@
 /* What belongs to the Board brick alone (layers/board/app/components/board/). The rest of its look comes from the base components
-   (base.css). The colours come from the skin's tokens, never from a component. */
+   (base.css). The colours come from the palette's tokens, never from a component. */
 
 /* BoardTable and the instance's boards page: a link to a board or a session. */
 .board-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }

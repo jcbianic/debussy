@@ -5,7 +5,7 @@
 .topbar__menu--end { margin: 0 -10px 0 0; }
 .topbar__tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 /* The palette's button: its icon and its shortcut, a key cap each (ADR 0031). */
-/* Shaped as its neighbours, the header's pills (the machine, the quota, the version): each skin rounds them its way. */
+/* Shaped as its neighbours, the header's pills (the machine, the quota, the version): each style rounds them its way. */
 .topbar__keys { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); cursor: pointer; }
 .topbar__keys:hover { background: var(--sk-sunk); color: var(--sk-ink); }
 .topbar__kbds { display: flex; gap: 2px; }
