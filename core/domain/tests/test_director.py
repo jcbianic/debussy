@@ -48,3 +48,36 @@ def test_a_name_or_a_password_that_will_not_do_is_refused(tmp_path, name, passwo
 def test_a_login_file_that_does_not_read_is_no_login(tmp_path):
     (tmp_path / "director.login").write_text("pas du json")
     assert Credentials(tmp_path).login() is None
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+JPEG = b"\xff\xd8\xff\xe0" + b"0" * 20
+WEBP = b"RIFF\x00\x00\x00\x00WEBP" + b"0" * 20
+
+
+def test_the_avatar_is_kept_replaced_and_cleared_readable_by_its_user_alone(tmp_path):
+    c = Credentials(tmp_path / "state")
+    assert c.avatar() is None
+    c.set_avatar(PNG, "image/png")
+    assert c.avatar() == (PNG, "image/png")
+    assert all(p.stat().st_mode & 0o777 == 0o600 for p in (tmp_path / "state").glob("director.avatar.*"))
+    c.set_avatar(JPEG, "IMAGE/JPEG; charset=x")  # replaced, whatever the type: one image at a time
+    assert c.avatar() == (JPEG, "image/jpeg") and len(list((tmp_path / "state").glob("director.avatar.*"))) == 1
+    c.set_avatar(WEBP, "image/webp")
+    assert c.avatar() == (WEBP, "image/webp")
+    c.clear_avatar()
+    assert c.avatar() is None
+    c.clear_avatar()  # nothing to remove: no error
+
+
+@pytest.mark.parametrize(
+    ("data", "content_type"),
+    [(PNG, "image/gif"), (PNG, "text/html"), (b"", "image/png"), (PNG + b"0" * 512 * 1024, "image/png"), (JPEG, "image/png"), (PNG, "image/jpeg"), (PNG, "image/webp")],
+)
+def test_an_image_that_will_not_do_is_refused_and_keeps_the_former_one(tmp_path, data, content_type):
+    c = Credentials(tmp_path)
+    c.set_avatar(PNG, "image/png")
+    with pytest.raises(DomainError) as e:
+        c.set_avatar(data, content_type)
+    assert e.value.kind == Kind.INVALID and e.value.code == "AVATAR"
+    assert c.avatar() == (PNG, "image/png")
