@@ -5,8 +5,8 @@
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
 // to a line; or the board's own journal, what happened to it and what its master notes in it, with a note to write. Its master has its
 // pill in the header, whose click opens a panel with the conversation. In the rail, which folds to give its width back to the columns,
-// its facts, its states and their rules, its routines (the cards it opens by itself: when, what holds them), its master (spoken to from here too), its sessions, and its cards' journal (their lines, all of
-// them or those written at one of its states). A board whose definition no longer reads is still opened: why, in place of its cards,
+// its master first (its conversations, which open its panel), its routines (the cards it opens by itself: when, what holds them), where its
+// definition is and who holds a post of it, and its cards' journal (their lines, all of them or those written at one of its states). A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its master to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present.
 import type { BoardTab } from "../../utils/boards";
@@ -31,10 +31,12 @@ const now = useNow();
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
 const cardTo = (card: { board: string; id: number }) => boardCardPath(card.board, card.id);
 const sessionTo = (key: string) => sessionPath({ id: key });
-// Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
+// Its master's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardMaster(data, b.refresh);
 const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(); };
-const tellRail = async () => { if (await b.tell()) await talk.refresh(); };
+// From the rail: a conversation shown, or begun, in the panel.
+const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
+const beginTalk = () => { talk.begin(); talk.open.value = true; };
 await Promise.all([b.ready, journal.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
@@ -60,7 +62,6 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       />
       <UButton :to="boardConfigPath(data.board.id)" icon="i-lucide-settings-2" color="neutral" variant="outline" label="Configurer" data-test="board-configure" />
     </template>
-    <p v-if="data.board.description" class="board-description">{{ data.board.description }}</p>
     <BoardJournal v-if="tab === 'journal'" v-model:note="note" :journal="data.journal" :busy="noting.busy.value" :failure="noting.failure.value" @note="b.addNote" />
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <template v-else>
@@ -81,13 +82,14 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseColumns>
     </template>
     <template #rail>
+      <BoardMasterRail :detail="data" :now="now" @pick="showTalk" @begin="beginTalk" />
       <BaseFold v-if="!data.board.problem && (turns.capacity || turns.paused || inLine.length)" title="File d'attente" icon="i-lucide-clock" :count="inLine.length">
         <BoardLine :cards="inLine" />
       </BaseFold>
       <BaseFold v-if="!data.board.problem && routines.length" title="Routines" icon="i-lucide-repeat" :count="routines.length">
         <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
       </BaseFold>
-      <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tellRail" />
+      <BoardRail :detail="data" />
       <BaseFold title="Journal des cartes" icon="i-lucide-scroll-text">
         <BoardJournalState v-model="at" :states="data.board.states" />
         <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
