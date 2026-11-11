@@ -12,7 +12,7 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
   /** The Director asks it to learn from the assignments `body` chooses: a learning born (409: nothing to read). */
   learn: (id: string, body: Learning) => gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/learn`, { method: "POST", body }),
-  /** A message from the Director to the agent, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0049). */
+  /** A message from the Director to the agent, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
   talk: (id: string, text: string, talk: AgentTalk = {}) =>
     gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/conversations`, { method: "POST", body: { text, ...talk } }),
   /** A conversation, by its session's id (the Session brick's route): its runs and its messages, light, read again while its panel is open. */

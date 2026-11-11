@@ -1,4 +1,4 @@
-// The Director's conversation with an agent as its panel draws it (ADR 0049): its conversations (each an assignment: the one shown, a
+// The Director's conversation with an agent as its panel draws it (ADR 0050): its conversations (each an assignment: the one shown, a
 // new one begun), whether the panel is open, what is being said, the read and the trace of the one shown, through the Session brick's
 // routes, and the chat built from both by the Session layer's own rule (`buildChat`). Read while the panel is open only: its read again
 // and again, its trace while a run goes and when a run starts or ends. Which conversation a message reaches by default is the brick's
