@@ -1,5 +1,7 @@
 """service: `Assignments`, the deep module of the Agent brick. Its table and the sessions it starts sit behind its verbs:
 
+  learn(id, req, caller)     the Director asks an agent to learn from the assignments `req` chooses: a learning born (`learning.py`)
+  propose(file, why, caller) a learning's session proposes the file of the agent it studies, kept for the Director to decide
   relieve(key, req, why)     a relief relieved: a new assignment born, told the text and what waited; the former one archived
   tell(req, caller)          a message to an agent, by its name; with a birth, the agent of that name, role and owner, born first if
                              there is none (then its first session started with its brief and the message); told through its current
@@ -14,9 +16,9 @@
   agents()                   every agent declared, by the core and the instance, or played, or at a post, each completed, with its
                              assignments and what they cost, its department and its place in the line of the agents; the posts (a read of files: not for a page
                              that polls)
-  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, and the
-                             comparison of each post it holds (a read of every file, for who reports to it, and of the bricks above's:
-                             the same)
+  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, the
+                             comparison of each post it holds, its learnings and what they proposed against its file now (a read of
+                             every file, for who reports to it, and of the bricks above's: the same)
   compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
                              version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
@@ -40,10 +42,10 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import cast
 
-from debussy.agent import identity
+from debussy.agent import identity, learning
 from debussy.agent import model as d
 from debussy.agent.identity import AGENTS, FORMER, Agent
-from debussy.agent.model import AssignmentEntry, Listed
+from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
 from debussy.agent.store import AssignmentStore
 from debussy.agent.views import (
     AgentAssignment,
@@ -51,6 +53,7 @@ from debussy.agent.views import (
     AgentDetail,
     AgentListing,
     AgentPost,
+    AgentProposal,
     AgentVersion,
     AgentView,
     AssignmentDetail,
@@ -61,6 +64,7 @@ from debussy.agent.views import (
     ComparedAgent,
     ComparedVersion,
     DepartmentView,
+    Learning,
     Owned,
     Placed,
     PostBox,
@@ -130,6 +134,59 @@ class Assignments:
             a = self._resolve(name.strip(), birth, role, caller)
             return self._view(a)
 
+    def learn(self, id: str, req: Learning, caller: Caller = DIRECTOR) -> Told:
+        """The agent `id` asked to learn from its assignments (ADR 0042, D8): a learning born, an assignment of `hr` owned by
+        `agent:<id>`, in the instance's folder, its first session told what the agent is now and the assignments `req` chooses. The
+        Director's act alone: refused to a session (neither the agent above nor a rhythm launch it). Refused when there is nothing
+        to read; NOT_FOUND for an agent nobody declares and no assignment plays."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
+        d.checked_agent(id)
+        with self._lock:
+            held = self._store.listed(role=id, archived=None)
+        core, mine, error = self._declarations(id)
+        if core is None and mine is None and not error and not held:
+            raise not_found("UNKNOWN", f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue")
+        now = d.fingerprint((core or Agent(id)).over(mine).kept()) if (core or mine) and not error else ""
+        chosen = learning.chosen(held, req.among, req.last, now)
+        if not chosen:
+            raise refused(
+                "NOTHING",
+                f"aucune affectation de {id!r} à relire"
+                + (" n'est née de sa version d'aujourd'hui : relisez les dernières, ou toutes" if held else ""),
+            )
+        agent = (core or Agent(id)).over(mine)
+        declared_by = [w for w, x in (("core", core), ("instance", mine)) if x is not None]
+        brief = learning.brief(id, agent.persona.name or id, self._file(id), declared_by, chosen, req.among, req.last)
+        birth = Birth(
+            role=learning.HR,
+            owner=learning.owner(id),
+            title=f"Apprendre : {agent.persona.name or id}",
+            cwd=str(self._agents.parent) if self._agents is not None else "",
+            brief=brief,
+            default=learning.HR_AGENT,
+        )
+        return self.tell(AssignmentTell(birth=birth), caller)
+
+    def propose(self, file: str, why: str, caller: Caller) -> AgentProposal:
+        """A new version of the file of the agent a learning studies, proposed by that learning's session (the caller: the agent is
+        derived, never claimed), kept for the Director to decide: `file` whole, as `agents/<id>.toml` would be, and `why`. Refused to
+        anyone but a learning; INVALID when the file does not read as an agent, or says no why."""
+        if not why.strip():
+            raise invalid("WHY", "dites pourquoi : --why, ce que la proposition change et d'où vient chaque leçon")
+        a = self._learning(caller)
+        id = a.entry.owner.ref
+        try:
+            identity.parse(id, tomllib.loads(file), "la proposition", self._functions)
+        except tomllib.TOMLDecodeError as e:
+            raise invalid("BAD_AGENT", f"la proposition : {e}") from None
+        assert a.entry.id is not None
+        entry = ProposalEntry(agent=id, assignment=a.entry.id, proposed_at=self._clock(), file=file, why=why.strip(), base=self._file(id))
+        with self._lock, self._store.transaction():
+            kept = self._store.propose(entry)
+        [shown] = self._proposals(id, [kept], {a.entry.id: self._view(a)})
+        return shown
+
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def functions(self) -> dict[str, str]:
@@ -189,6 +246,9 @@ class Assignments:
         versions = d.versions(held)
         number = {a.entry.id: v.number for v in versions for a in v.assignments}
         now = d.fingerprint((core or Agent(id)).over(mine).kept()) if (core or mine) and not error else ""
+        learnings = self.owned(learning.owner(id)).assignments
+        with self._lock:
+            proposed = self._store.proposals(id)
         return AgentDetail(
             agent=known.view(id, held),
             posts=posts,
@@ -197,6 +257,8 @@ class Assignments:
             ],
             versions=[AgentVersion.of(v, now) for v in versions],
             comparisons=self.compared(id).posts,
+            learnings=learnings,
+            proposals=[*self._proposals(id, proposed, {x.id: x for x in learnings})],
         )
 
     def compared(self, id: str) -> AgentComparisons:
@@ -287,6 +349,56 @@ class Assignments:
         return result
 
     # --------------------------------------------------------------------------------------------------------------- internals
+
+    def _file(self, id: str) -> str:
+        """The instance's file of the agent `id`, as it is written; empty when there is none."""
+        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        return path.read_text() if path is not None and path.is_file() else ""
+
+    def _learning(self, caller: Caller) -> Listed:
+        """The learning the calling session plays (an assignment of `hr` owned by `agent:<id>`); refused to anyone else."""
+        no = refused("LEARNING", "seule une affectation qui apprend propose une version d'un agent (debussy agent learn, ADR 0042, D8)")
+        if caller.kind != "session":
+            raise no
+        owner = self._sessions.get(caller.ref).session.owner
+        with self._lock:
+            a = self._store.assignment(owner) if owner.startswith("assignment:") else None
+        if a is None or a.entry.owner.kind != learning.LEARNING or a.entry.role != learning.HR:
+            raise no
+        return a
+
+    def _proposals(self, id: str, proposed: Sequence[ProposalEntry], learnings: Mapping[int, AssignmentView]) -> Sequence[AgentProposal]:
+        """What the learnings of `id` proposed, against its file now: the diff, and what it changes of what makes a version of the
+        agent as the core and the instance declare it (a file that does not read now is said, and changes nothing)."""
+        core, mine, _ = self._declarations(id)
+        file, now = self._file(id), (core or Agent(id)).over(mine).kept()
+        shown = []
+        for p in proposed:
+            assert p.id is not None
+            try:
+                agent, error = identity.parse(id, tomllib.loads(p.file), "la proposition", self._functions), ""
+            except DomainError as e:  # it read when proposed: what it names (a function) changed since
+                agent, error = None, e.why
+            changes = d.changed(now, (core or Agent(id)).over(agent).kept()) if agent is not None else []
+            a = learnings.get(p.assignment)
+            shown.append(
+                AgentProposal(
+                    id=p.id,
+                    assignment=f"assignment:{p.assignment}",
+                    assignment_name=a.name if a else f"assignment:{p.assignment}",
+                    session=a.current if a else None,
+                    proposed_at=p.proposed_at,
+                    why=p.why,
+                    file=p.file,
+                    diff=learning.diff(file, p.file, f"{AGENTS}/{id}.toml"),
+                    changes=changes,
+                    version=bool(changes),
+                    error=error,
+                    decision=p.decision,
+                    decided_at=p.decided_at,
+                )
+            )
+        return shown
 
     def _compare(self, work: PostWork) -> PostComparison:
         """A post's agents compared on the assignments of its owners: its holders in its order, then the agents it no longer holds
