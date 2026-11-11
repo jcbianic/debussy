@@ -72,6 +72,7 @@
 /* A board's capacity: a pill with a square per place (a card at work, ringed when it awaits the Director; a free place, empty) and what waits, a minus and a plus beside it. */
 .board-capacity { display: inline-flex; align-items: center; gap: 6px; }
 .board-capacity__pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line); border-radius: 999px; color: var(--sk-ink2); font-size: 12px; }
+.board-capacity__pill[data-paused] { border-color: var(--sk-human); color: var(--sk-ink); }
 .board-capacity__slots { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .board-capacity__slot { width: 9px; height: 9px; border-radius: 2px; background: var(--sk-ok); }
 .board-capacity__slot[data-awaits] { background: var(--sk-human); box-shadow: 0 0 0 2px color-mix(in oklab, var(--sk-human) 35%, transparent); }

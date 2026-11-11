@@ -34,7 +34,7 @@ its verbs:
                                 and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
   counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
-                                place (its capacity, `Boards.capacity`; none: no limit); then the card of each routine of the boards
+                                place (its capacity, `Boards.capacity`; none: no limit; none at all while it is paused, `Boards.paused`); then the card of each routine of the boards
                                 that is due opened (ADR 0041)
   routines(board)               the routines a board declares, each where it is: when it last opened a card and when it is due, and
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
@@ -56,7 +56,7 @@ state it declares, from where the card is, what it takes to enter holding on wha
 its decisions); the moves a card is shown are its board's judgement of each state (`rules.cards.moves`), the same rule; its activity
 is weighed by its board's rules (`rules.cards.doing`: its end states, how the board weighs it). A board's capacity is how many of its
 cards work at once: a card whose orchestrator works (a run, a gate, a sub-session, a message to read) holds a place; one whose orchestrator rests holds none; a card born when the board is
-full is written whole but its orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`). Its
+full is written whole but its orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`); a board paused waits all of them (ADR 0048). Its
 orchestrator works where its board says (`Boards.workdir`). The core moves no card of itself: its orchestrator does (ADR 0021). Every
 line of a journal is written and read through `journal`, which folds it into what the card shows. A card on no board takes any well-formed word. Each write reads what it
 decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other bricks wired on the same
@@ -547,6 +547,7 @@ class Cards:
         return CardDetail(
             card=CardView.of(c, names),
             board_name=rules.cards.board_name if rules else "",
+            board_icon=rules.cards.board_icon if rules else "",
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=sessions,
@@ -658,7 +659,7 @@ class Cards:
         are `strays`, which the board's master puts back. Its board's rules are asked once (`Boards.rules`), from
         the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them)."""
         rules = self._boards.rules(board)  # the ledger's, read once: what the board's page polls reads no file
-        capacity = self._boards.capacity(board)
+        capacity, halted = self._boards.capacity(board), self._boards.paused(board)
         with self._lock:
             found = self._store.listed(board=board, query=query, ids=only, limit=0 if only is not None else 500)
             total = self._store.counted(board=board, query=query, ids=only)
@@ -673,7 +674,7 @@ class Cards:
             o: sorted([*(s for s in direct if s.owner == o), *assignments[o].sessions], key=lambda s: s.started_at, reverse=True)
             for o in owners
         }
-        turns = self._turns(capacity, rules, found, assignments)
+        turns = self._turns(capacity, halted, rules, found, assignments)
         lines = self._lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
@@ -721,7 +722,7 @@ class Cards:
             for col in rules.columns
         ]
         strays = [placed[c.id] for c in found if not rules.cards.on_path(facts[c.id])]
-        shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue))
+        shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue), paused=halted)
         in_line = {
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
@@ -971,6 +972,8 @@ class Cards:
             held, why = "off", "coupée sur cette machine"
         elif self._paused():
             held, why = "paused", "Debussy est en pause"
+        elif turns.paused:
+            held, why = "paused", "le board est en pause"
         elif last is not None and last.id in live:
             held, why = "running", f"la carte {last.id} de cette routine travaille encore"
         elif due > self._clock():
@@ -1010,11 +1013,12 @@ class Cards:
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
         assignments = self._agents.owned_by([f"card:{c.id}" for c in live])
-        return self._turns(self._boards.capacity(board), rules, live, assignments), {c.id: c for c in live}
+        turns = self._turns(self._boards.capacity(board), self._boards.paused(board), rules, live, assignments)
+        return turns, {c.id: c for c in live}
 
     @staticmethod
-    def _turns(capacity: int, rules: Rules, cards: Sequence[CardEntry], assignments: Mapping[str, Any]) -> d.Turns:
-        """`capacity` held against `cards` (`assignments`: those each card owns, by owner): a card at an end state or whose type gives no
+    def _turns(capacity: int, paused: bool, rules: Rules, cards: Sequence[CardEntry], assignments: Mapping[str, Any]) -> d.Turns:
+        """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an end state or whose type gives no
         orchestrator holds no place; one whose orchestrator has a session works; the others wait, the oldest first."""
         ends = {s.id for s in rules.cards.states if s.end}
         gives: dict[str, bool] = {}
@@ -1027,7 +1031,7 @@ class Cards:
                 waiting.append(c.id)
             elif current.status in ("held", "starting", "running") or current.tree_active or current.pending:
                 active.append(c.id)  # a run, a gate, a sub-session at work, a message to be read; otherwise it rests, consumes nothing
-        return d.Turns(capacity, tuple(active), tuple(waiting))
+        return d.Turns(capacity, tuple(active), tuple(waiting), paused)
 
     @staticmethod
     def _lines(capacities: Mapping[str, int], pauses: Mapping[str, str], cards: Sequence[CardEntry]) -> dict[str, d.StateLine]:

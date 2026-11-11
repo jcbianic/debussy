@@ -1924,6 +1924,31 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]", { hasText: "En file" }).count(), 0);
 });
 
+test("a board is paused from the button beside its pill: a card put on it waits in the rail's line with no session, and starts when it is resumed, its capacity as it was", async () => {
+  writeFileSync(join(instance, "boards", "pause.toml"),
+    '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  await page.goto(`${BASE}/boards/pause`);
+  const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
+  await text("Capacité : aucune").waitFor();
+  await page.click("[data-test=board-capacity-more]");
+  await page.click("[data-test=board-capacity-more]");
+  await text("0 / 2 actives").waitFor();
+  await page.click("[data-test=board-capacity-pause]");
+  await text("En pause · 0 / 2 actives").waitFor();
+  assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Reprendre le board");
+  const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Retenue", board: "pause" }) }).then((r) => r.json());
+  await text("En pause · 0 / 2 actives · 1 en file").waitFor();   // a place is free, but the pause holds the card
+  await page.locator("[data-test=board-line] li", { hasText: "Retenue" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-line] li .num").innerText(), "n° 1");
+  assert.equal((await gateway(`/cards/${card.id}`).then((r) => r.json())).orchestrator, null);   // no session was started
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "board-pause-1-paused-card-in-line.png") });   // for a demo, not a check
+  await page.click("[data-test=board-capacity-pause]");
+  await text("1 / 2 actives").waitFor();   // resumed: the pass starts the card, the capacity is the one before
+  await page.locator("[data-test=board-line-none]").waitFor();
+  assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Mettre le board en pause");
+});
+
 test("a state's capacity is set from the chip in its column's head: the second card moved to a full state waits there in line, and is told its turn when the first leaves", async () => {
   writeFileSync(join(instance, "boards", "atterrissage.toml"),
     '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
@@ -2446,6 +2471,93 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "validation");
   assert.equal(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
   await shot("5-opened");
+});
+
+test("a card's header turns compact once its page is scrolled, and does not flip for ever on a page that overflows the window by 30 px", async () => {
+  writeFileSync(join(instance, "boards", "demandes.toml"), DEMANDES);
+  for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un titre qui défile", board: "demandes" }) });
+  await page.goto(`${BASE}/boards/demandes/cards/${(await made.json()).id}`);
+  await page.locator(".page-head").waitFor();
+  // The card's page is shorter than the window, and the document never is: a wedge makes the content the taller, whatever the window,
+  // and a window is then cut that the page overflows by `by` px.
+  await page.evaluate(() => { const wedge = document.createElement("div"); wedge.style.height = "2000px"; document.querySelector(".page__main").append(wedge); });
+  const content = await page.evaluate(() => document.documentElement.scrollHeight);
+  const overflowing = (by) => page.setViewportSize({ width: 1200, height: content - by });
+  // Back to the top, and the header expanded again, before each measure.
+  // (The observer reports a crossing only at a frame: two are waited for, or a scroll back down would find nothing to report.)
+  const atTop = async () => {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.waitForFunction(() => !document.querySelector(".page").hasAttribute("data-compact"));
+  };
+  // Counts how many times the page's header changes state, from now on.
+  const flips = () => page.evaluate(() => new Promise((done) => {
+    let n = 0;
+    const watch = new MutationObserver(() => n++);
+    watch.observe(document.querySelector(".page"), { attributes: true, attributeFilter: ["data-compact"] });
+    scrollTo(0, document.documentElement.scrollHeight);
+    setTimeout(() => { watch.disconnect(); done({ n, compact: document.querySelector(".page").hasAttribute("data-compact"), top: document.querySelector(".page-head").getBoundingClientRect().top, head: document.querySelector(".page-head").offsetHeight }); }, 1500);
+  }));
+  // 30 px over: shorter than the header, which then stays as it is: the page does not flip.
+  await overflowing(30);
+  await atTop();
+  const near = await flips();
+  assert.ok(near.n <= 1, `the header flipped ${near.n} times on a page 30 px too tall`);
+  assert.equal(near.compact, false, "a page 30 px too tall stays as it is: a shorter header would bring its sentinel back into view");
+  // Just past the room the guard asks for (the header is ~95 px tall, and the sentinel leaves at a scroll of ~20): it turns compact, once.
+  await overflowing(120);
+  await atTop();
+  const edge = await flips();
+  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 120 px too tall`);
+  assert.ok(edge.compact);
+  // Well over the header's height: it turns compact, under the bar, and stays so.
+  await overflowing(400);
+  await atTop();
+  const far = await flips();
+  assert.equal(far.n, 1);
+  assert.ok(far.compact);
+  assert.equal(far.top, 52);
+  assert.ok(far.head <= 56, `the compact header is ${far.head} px tall: scroll-padding-top (page.css) assumes 56`);
+  // Stopped just past the threshold (3 px past the scroll at which the sentinel leaves), on that long page, for as long as a reader may stop: the
+  // browser's scroll anchoring must not bring the sentinel back as the header shortens (a drift of a few px is allowed, a flip is not).
+  await atTop();
+  const stopped = await page.evaluate(() => new Promise((done) => {
+    let n = 0;
+    const watch = new MutationObserver(() => n++);
+    watch.observe(document.querySelector(".page"), { attributes: true, attributeFilter: ["data-compact"] });
+    const edge = document.querySelector(".page__sentinel").getBoundingClientRect().bottom + scrollY - 52;
+    scrollTo(0, Math.ceil(edge) + 3);
+    const at = scrollY;
+    setTimeout(() => { watch.disconnect(); done({ n, at, edge, after: scrollY, compact: document.querySelector(".page").hasAttribute("data-compact") }); }, 1500);
+  }));
+  assert.ok(stopped.n <= 1, `the header flipped ${stopped.n} times for a reader stopped 3 px past the threshold (it drifted from ${stopped.at} to ${stopped.after})`);
+  assert.equal(stopped.compact, stopped.after > stopped.edge, `compact is ${stopped.compact} at a scroll of ${stopped.after}: the header and the scroll disagree`);
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("a link in the meta of a compact header is seen when Tab reaches it: the clip lifts while it holds the focus", async () => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${BASE}/instance`);
+  await page.locator("[data-test=product]").waitFor();
+  await page.evaluate(() => { const wedge = document.createElement("div"); wedge.style.height = "2000px"; document.querySelector(".page__main").append(wedge); });
+  await page.evaluate(() => scrollTo(0, 400));
+  await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
+  // From the header's title (a click sets where the keyboard goes on from), one Tab leads to the link that follows it.
+  await page.locator(".page-title").click();
+  const before = await page.evaluate(() => scrollY);
+  await page.keyboard.press("Tab");
+  const reached = await page.evaluate(() => document.activeElement?.matches("[data-test=product]") ?? false);
+  assert.ok(reached, "Tab did not reach the product's link");
+  const seen = await page.evaluate(() => {
+    const link = document.querySelector("[data-test=product]");
+    const r = link.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { top: r.top, bottom: r.bottom, width: r.width, hit: link.contains(hit), scroll: scrollY, compact: document.querySelector(".page").hasAttribute("data-compact"), head: document.querySelector(".page-head").getBoundingClientRect().bottom };
+  });
+  assert.ok(seen.compact, `the header is no more compact: the scroll went from ${before} to ${seen.scroll}`);
+  assert.ok(seen.hit, "what is at the link's place is not the link: it is clipped");
+  assert.ok(seen.width > 20 && seen.top >= 52 && seen.bottom <= seen.head + 1, `the link is at ${seen.top}–${seen.bottom}, under the bar or out of the header (${seen.head})`);
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
