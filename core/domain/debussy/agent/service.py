@@ -1,9 +1,16 @@
 """service: `Assignments`, the deep module of the Agent brick. Its table and the sessions it starts sit behind its verbs:
 
+  learn(id, req, caller)     the Director asks an agent to learn from the assignments `req` chooses: a learning born (`learning.py`)
+  propose(file, why, caller) a learning's session proposes the file of the agent it studies, kept for the Director to decide
+  decide(id, n, accept)      the Director accepts it (its file written in the instance's repository) or refuses it
   relieve(key, req, why)     a relief relieved: a new assignment born, told the text and what waited; the former one archived
   tell(req, caller)          a message to an agent, by its name; with a birth, the agent of that name, role and owner, born first if
                              there is none (then its first session started with its brief and the message); told through its current
                              session, which `Sessions.tell` starts, resumes, queues or holds
+  delegate(req, caller)      a delegation (ADR 0042, D2, D7): the caller, a session of an assignment, asks an agent below its own in
+                             the line (`model.under`) for a piece of work: an assignment of that agent born, owned by the caller's,
+                             working where it works, told the brief then the text; refused out of the line, and to whoever is not
+                             the session of an assignment
   birth(name, birth, caller) the agent of that name, role and owner, or one born: an agent that owns before it speaks, with no session
   get(key)                   an agent, archived or not, with its current session (`Sessions.held`), and all its sessions
   list(owner=, role=, archived=)   the assignments not archived (by default), newest first, a page of them and how many match
@@ -11,12 +18,18 @@
   owned_by(owners)           the same for many owners, in two reads (a page that polls them all)
   functions()                each agent the core or the instance declares, by id, with its function ("": none): what a brick above
                              checks the agents it puts at a post against (a read of files: not for a page that polls)
-  agents()                   every agent declared, by the core and the instance, or played, each completed, with its assignments and
-                             what they cost, its department and its place in the line of the agents (a read of files: not for a page
+  agents()                   every agent declared, by the core and the instance, or played, or at a post, each completed, with its
+                             assignments and what they cost, its department and its place in the line of the agents; the posts (a read of files: not for a page
                              that polls)
-  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions (a read of every file, for
-                             who reports to it: the same)
+  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, the
+                             comparison of each post it holds, its learnings and what they proposed against its file now (a read of
+                             every file, for who reports to it, and of the bricks above's: the same)
+  compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
+                             version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
+  report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
+                             current session of its owner, in the name of the delegation's session; an owner with no session (one
+                             that owns before it speaks: the Instance Master) is told nothing
   renewal(owner, role)       when the sessions of an assignment (`assignment:<id>`) give way to a new one: its threshold, its post's
                              else its model's else the instance's (`Relief.of`), and its brief, what the new one is told first; the
                              pass's word to Session (`Sessions.sweep`), as `tell` gives it to its own (ADR 0042, D5, D6)
@@ -33,19 +46,22 @@ from __future__ import annotations
 import json
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import cast
 
-from debussy.agent import identity
+from debussy.agent import identity, learning
 from debussy.agent import model as d
 from debussy.agent.identity import AGENTS, FORMER, Agent
-from debussy.agent.model import AssignmentEntry, Listed
+from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
 from debussy.agent.store import AssignmentStore
 from debussy.agent.views import (
     AgentAssignment,
+    AgentComparisons,
     AgentDetail,
     AgentListing,
     AgentPost,
+    AgentProposal,
     AgentVersion,
     AgentView,
     AssignmentDetail,
@@ -53,11 +69,18 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    ComparedAgent,
+    ComparedVersion,
+    Delegation,
     DepartmentView,
+    Learning,
     Owned,
     Placed,
+    PostBox,
+    PostComparison,
+    PostWork,
 )
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
@@ -74,16 +97,19 @@ class Assignments:
         agents: Path | None = None,
         core: Sequence[Agent] = (),
         functions: Sequence[str] = (),
-        posts: Callable[[str], Sequence[AgentPost]] = lambda id: (),
+        posts: Callable[[], Sequence[AgentPost]] = lambda: (),
+        works: Callable[[str], Sequence[PostWork]] = lambda id: (),
         relief: Relief | None = None,
         clock: Callable[[], str] = now,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `core`: the agents the bricks above declare in their code, the ones `agents()` lists first; `functions`: the words of the posts
-        the bricks above give, one of which an agent's function is (ADR 0042, D4); `posts`: the posts an agent holds, read by the bricks
-        above that give them (a read of their ledger: this brick names none of them); `relief`: the instance's thresholds (none: the default one's)."""
+        the bricks above give, one of which an agent's function is (ADR 0042, D4); `posts`: every post they give and the agents who hold
+        it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
+        holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._core, self._functions, self._posts, self._relief = {r.id: r for r in core}, tuple(functions), posts, relief or Relief()
+        self._works = works
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -111,11 +137,178 @@ class Assignments:
         tell = self._address(new, req.text.strip(), req.files)
         return self._sessions.hand_over(current.id, tell, why, caller) if current else self._sessions.tell(tell, caller)
 
+    def delegate(self, req: Delegation, caller: Caller) -> Told:
+        """A delegation: an assignment of `req.to` owned by the caller's, born if none of `req.name` is (then told its brief, then
+        the text), working in the folder the caller's works in. The line bounds it (ADR 0042, D7): only an agent below the caller's,
+        directly or further down, as the agents' files say it now; a declared right, never a security boundary (ADR 0018). What
+        a brick above gives an assignment (the Instance Master's subjects) is no delegation through the line and goes through `tell`."""
+        if caller.kind != "session":
+            raise refused("NOT_A_SESSION", "seule la session d'une affectation délègue (DEBUSSY_SESSION_ID), à un agent sous le sien")
+        session = self._sessions.get(caller.ref).session
+        kind, _, ref = session.owner.partition(":")
+        with self._lock:
+            mine = self._store.listed(id=int(ref)) if kind == "assignment" and ref.isdigit() else []
+        if not mine:
+            raise refused(
+                "NO_ASSIGNMENT", f"la session {session.name} n'est celle d'aucune affectation : elle n'a pas de ligne d'où déléguer"
+            )
+        chief = mine[0].entry.role
+        below = d.under(self._organisation({chief}).places, chief)
+        if not below:
+            raise refused(
+                "NO_LINE", f"l'agent {chief} n'a personne sous lui dans la ligne des agents (reports_to) : il ne délègue à personne"
+            )
+        if req.to not in below:
+            raise refused(
+                "OUT_OF_LINE",
+                f"{req.to} n'est pas sous {chief} dans la ligne des agents (reports_to) : {chief} délègue à {', '.join(below)}",
+            )
+        birth = Birth(
+            role=req.to,
+            owner=_own(mine[0]),
+            title=req.title,
+            cwd=mine[0].entry.cwd,
+            brief=req.brief,
+            default=self._core.get(req.to),
+        )
+        return self.tell(AssignmentTell(name=req.name, text=req.text, birth=birth), caller)
+
+    def report(self) -> int:
+        """The brick's pass (ADR 0028, « Ce qui suit », 2; ADR 0016, D2): each run of a delegation that ended since the last pass
+        (`Sessions.ended`, from the cursor kept in its table), told to its owner's current session, which goes on; the sender is the
+        delegation's session (the end of its run is its last word). Its first pass reads from then on. An owner that has no session is
+        told nothing: it never spoke (the Instance Master, whose subjects the Director opens and reads). The cursor moves before the
+        telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
+        would be refused): what ended waits for its resumption. How many were told."""
+        if self._sessions.capacity().paused:
+            return 0
+        with self._lock, self._store.transaction():
+            ended = self._sessions.ended(self._store.cursor())
+            self._store.save_cursor(ended.cursor)
+            pairs = [(r, pair) for r in ended.runs if (pair := self._delegation(r.owner, r.role)) is not None]
+        told = 0
+        for r, (owner, agent) in pairs:
+            if self._sessions.held(_own(owner), owner.entry.role) is None:
+                continue
+            try:
+                self._speak(owner, d.reported(r.name, agent, r.n, r.status, r.result), Caller("session", r.session))
+            except DomainError:  # paused meanwhile (a hard gate): this word is lost, the owner reads its delegation's session itself
+                continue
+            told += 1
+        return told
+
+    def _delegation(self, owner: str, role: str) -> tuple[Listed, str] | None:
+        """Inside the lock: the owner of the delegation whose sessions `owner` holds in `role` (`assignment:<id>`), and the
+        delegation's agent; None when it is no delegation's session."""
+        kind, _, ref = owner.partition(":")
+        found = self._store.listed(id=int(ref)) if kind == "assignment" and ref.isdigit() else []
+        if not found or found[0].entry.role != role or found[0].entry.owner.kind != "assignment":
+            return None
+        parent = self._store.listed(id=int(found[0].entry.owner.ref))
+        return (parent[0], role) if parent else None
+
     def birth(self, name: str, birth: Birth, caller: Caller = DIRECTOR) -> AssignmentView:
         role = self._declared(birth)
         with self._lock, self._store.transaction():
             a = self._resolve(name.strip(), birth, role, caller)
             return self._view(a)
+
+    def learn(self, id: str, req: Learning, caller: Caller = DIRECTOR) -> Told:
+        """The agent `id` asked to learn from its assignments (ADR 0042, D8): a learning born, an assignment of `hr` owned by
+        `agent:<id>`, in the instance's folder, its first session told what the agent is now and the assignments `req` chooses. The
+        Director's act alone: refused to a session (neither the agent above nor a rhythm launch it). Refused when there is nothing
+        to read; NOT_FOUND for an agent nobody declares and no assignment plays."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
+        d.checked_agent(id)
+        with self._lock:
+            held = self._store.listed(role=id, archived=None)
+        core, mine, error = self._declarations(id)
+        if core is None and mine is None and not error and not held:
+            raise not_found("UNKNOWN", f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue")
+        now = d.fingerprint((core or Agent(id)).over(mine).kept()) if (core or mine) and not error else ""
+        chosen = learning.chosen(held, req.among, req.last, now)
+        if not chosen:
+            raise refused(
+                "NOTHING",
+                f"aucune affectation de {id!r} à relire"
+                + (" n'est née de sa version d'aujourd'hui : relisez les dernières, ou toutes" if held else ""),
+            )
+        agent = (core or Agent(id)).over(mine)
+        declared_by = [w for w, x in (("core", core), ("instance", mine)) if x is not None]
+        brief = learning.brief(id, agent.persona.name or id, self._file(id), declared_by, chosen, req.among, req.last)
+        birth = Birth(
+            role=learning.HR,
+            owner=learning.owner(id),
+            title=f"Apprendre : {agent.persona.name or id}",
+            cwd=str(self._agents.parent) if self._agents is not None else "",
+            brief=brief,
+            default=learning.HR_AGENT,
+        )
+        return self.tell(AssignmentTell(birth=birth), caller)
+
+    def propose(self, file: str, why: str, caller: Caller) -> AgentProposal:
+        """A new version of the file of the agent a learning studies, proposed by that learning's session (the caller: the agent is
+        derived, never claimed), kept for the Director to decide: `file` whole, as `agents/<id>.toml` would be, and `why`. Refused to
+        anyone but a learning; INVALID when the file does not read as an agent, or says no why."""
+        if not why.strip():
+            raise invalid("WHY", "dites pourquoi : --why, ce que la proposition change et d'où vient chaque leçon")
+        a = self._learning(caller)
+        id = a.entry.owner.ref
+        if self._parsed(id, file) is None:
+            raise invalid("BAD_AGENT", "la proposition : un fichier vide ne déclare rien")
+        assert a.entry.id is not None
+        entry = ProposalEntry(agent=id, assignment=a.entry.id, proposed_at=self._clock(), file=file, why=why.strip(), base=self._file(id))
+        with self._lock, self._store.transaction():
+            kept = self._store.propose(entry)
+        [shown] = self._proposals(id, [kept], {a.entry.id: self._view(a)})
+        return shown
+
+    def decide(self, id: str, proposal: int, accept: bool, caller: Caller = DIRECTOR) -> AgentProposal:
+        """The Director's decision on what a learning of `id` proposed (ADR 0042, D8): accepted, its file is written in the instance's
+        repository (`agents/<id>.toml`, left for the instance to commit) and the next assignment of `id` is born of it; refused, nothing
+        is written. Refused to a session, to a proposal already decided, and to an acceptance when the file changed since it was
+        proposed (it would undo what the learning never read), when the proposal no longer reads, or when no instance runs."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur décide d'une proposition (ADR 0042, D8)")
+        d.checked_agent(id)
+        with self._lock:
+            found = next((p for p in self._store.proposals(id) if p.id == proposal), None)
+        if found is None:
+            raise not_found("PROPOSAL", f"pas de proposition {proposal} pour l'agent {id!r}")
+        if found.decision:
+            raise refused("DECIDED", f"la proposition {proposal} est déjà {'acceptée' if found.decision == 'accepted' else 'refusée'}")
+        if accept:
+            self._accepted(id, found)
+        with self._lock, self._store.transaction():
+            if not self._store.decide(proposal, "accepted" if accept else "refused", self._clock()):
+                raise refused("DECIDED", f"la proposition {proposal} vient d'être décidée")
+        return self._shown_proposal(id, proposal)
+
+    def _accepted(self, id: str, p: ProposalEntry) -> None:
+        """The file `p` proposes written as the agent's, once what it was proposed over is still there and it still reads."""
+        if self._agents is None:
+            raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
+        if self._file(id) != p.base:
+            raise refused(
+                "CHANGED",
+                f"{AGENTS}/{id}.toml a changé depuis la proposition : l'accepter défairait ce que la relecture n'a pas lu ;"
+                " refusez-la, et relancez l'apprentissage",
+            )
+        try:
+            self._parsed(id, p.file)
+        except DomainError as e:
+            raise refused("BAD_AGENT", e.why) from None
+        self._agents.mkdir(parents=True, exist_ok=True)
+        (self._agents / f"{id}.toml").write_text(p.file)
+
+    def _shown_proposal(self, id: str, proposal: int) -> AgentProposal:
+        """The proposal `proposal` of `id`, as the agent's page shows it."""
+        learnings = {x.id: x for x in self.owned(learning.owner(id)).assignments}
+        with self._lock:
+            [p] = [p for p in self._store.proposals(id) if p.id == proposal]
+        [shown] = self._proposals(id, [p], learnings)
+        return shown
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
@@ -138,7 +331,8 @@ class Assignments:
         Files are read, the lock is not held for it."""
         with self._lock:
             held = self._store.listed(archived=None)
-        known = self._organisation({x.entry.role for x in held})
+        posts = list(self._posts())
+        known = self._organisation({*(x.entry.role for x in held), *(p.agent for p in posts)})
         return AgentListing(
             agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
             tree=[Placed(id=id, depth=n) for id, n in d.tree(known.places)],
@@ -146,34 +340,41 @@ class Assignments:
                 DepartmentView(department=name, agents=[Placed(id=id, depth=n) for id, n in placed])
                 for name, placed in d.departments(known.places, known.department)
             ],
+            posts=PostBox.boxes(posts, known.names),
         )
 
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with its assignments (archived ones too), each with the version of the agent it was born of
-        and its current session, the posts it holds (as the bricks above say them), and its versions (`model.versions`), newest first.
+        and its current session, the posts it holds (as the bricks above say them), its versions (`model.versions`), newest first, and
+        its delegations: those its assignments gave (`given`), those it received (`received`), each with its current session.
         An agent nobody declares is read by its assignments and its posts; NOT_FOUND without any. The files are read with the lock
         released: who reports to it is written in the others'."""
         d.checked_agent(id)
         with self._lock:
             held = self._store.listed(role=id, archived=None)
             sessions = self._sessions.find(role=id, archived=None) if held else []  # by its role: its owners may be thousands
-            asked = [a.entry.requester.ref for a in held if a.entry.requester.kind == "session"]
+            given = self._store.listed(owners=[d.Owner("assignment", str(a.entry.id)) for a in held]) if held else []
+            theirs = self._sessions.find(owners=[_own(a) for a in given], archived=None) if given else []
+            asked = [a.entry.requester.ref for a in (*held, *given) if a.entry.requester.kind == "session"]
             names = self._sessions.names(asked) if asked else {}
             played = set(self._store.roles())
         known = self._organisation({*played, id})
         core, mine, error = known.declared[id]
-        posts = list(self._posts(id))
+        posts = [p for p in self._posts() if p.agent == id]
         if core is None and mine is None and not error and not held and not posts:
             raise not_found(
                 "UNKNOWN",
                 f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue, il ne tient aucun poste",
             )
         of: dict[str, list[SessionView]] = {}
-        for s in sessions:
+        for s in (*sessions, *theirs):
             of.setdefault(s.owner, []).append(s)
         versions = d.versions(held)
         number = {a.entry.id: v.number for v in versions for a in v.assignments}
         now = d.fingerprint((core or Agent(id)).over(mine).kept()) if (core or mine) and not error else ""
+        learnings = self.owned(learning.owner(id)).assignments
+        with self._lock:
+            proposed = self._store.proposals(id)
         return AgentDetail(
             agent=known.view(id, held),
             posts=posts,
@@ -181,7 +382,18 @@ class Assignments:
                 AgentAssignment(**dict(self._shown(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id]) for a in held
             ],
             versions=[AgentVersion.of(v, now) for v in versions],
+            given=[self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in given],
+            received=[self._shown(a, names, d.held(of.get(_own(a), []), id)) for a in held if a.entry.owner.kind == "assignment"],
+            comparisons=self.compared(id).posts,
+            learnings=learnings,
+            proposals=[*self._proposals(id, proposed, {x.id: x for x in learnings})],
         )
+
+    def compared(self, id: str) -> AgentComparisons:
+        """The agents of each post `id` holds compared on the post's assignments (ADR 0042, D9), the posts' work as the bricks above
+        that give them say it (`works`): what each assignment's tree cost and how long a run of it went, read here; how its owner's work
+        ended and how often the Director stepped in, theirs. Their files are read, the lock is not held for it."""
+        return AgentComparisons(posts=[self._compare(w) for w in self._works(d.checked_agent(id))])
 
     def renewal(self, owner: str, role: str) -> Renewal | None:
         """When the sessions `owner` holds in `role` give way to a new one: an assignment's (`assignment:<id>`, in its own role) at its
@@ -265,6 +477,112 @@ class Assignments:
         return result
 
     # --------------------------------------------------------------------------------------------------------------- internals
+
+    def _file(self, id: str) -> str:
+        """The instance's file of the agent `id`, as it is written; empty when there is none."""
+        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        return path.read_text() if path is not None and path.is_file() else ""
+
+    def _parsed(self, id: str, text: str) -> Agent | None:
+        """The agent a file's text declares (a proposal's, or the one it is read against); None for no text; INVALID when it does not
+        read."""
+        if not text.strip():
+            return None
+        try:
+            return identity.parse(id, tomllib.loads(text), "la proposition", self._functions)
+        except tomllib.TOMLDecodeError as e:
+            raise invalid("BAD_AGENT", f"la proposition : {e}") from None
+
+    def _learning(self, caller: Caller) -> Listed:
+        """The learning the calling session plays (an assignment of `hr` owned by `agent:<id>`); refused to anyone else."""
+        no = refused("LEARNING", "seule une affectation qui apprend propose une version d'un agent (debussy agent learn, ADR 0042, D8)")
+        if caller.kind != "session":
+            raise no
+        owner = self._sessions.get(caller.ref).session.owner
+        with self._lock:
+            a = self._store.assignment(owner) if owner.startswith("assignment:") else None
+        if a is None or a.entry.owner.kind != learning.LEARNING or a.entry.role != learning.HR:
+            raise no
+        return a
+
+    def _proposals(self, id: str, proposed: Sequence[ProposalEntry], learnings: Mapping[int, AssignmentView]) -> Sequence[AgentProposal]:
+        """What the learnings of `id` proposed: one the Director has not decided against its file now, one decided against the file it
+        was proposed over (what it changed, or would have); the diff, and what it changes of what makes a version of the agent as the
+        core and the instance declare it (a file that does not read now is said, and changes nothing)."""
+        core, mine, _ = self._declarations(id)
+        file, base = self._file(id), core or Agent(id)
+        shown = []
+        for p in proposed:
+            assert p.id is not None
+            against = p.base if p.decision else file
+            try:
+                agent, error = self._parsed(id, p.file), ""
+            except DomainError as e:  # it read when proposed: what it names (a function) changed since
+                agent, error = None, e.why
+            try:
+                was = base.over(self._parsed(id, against)).kept()
+            except DomainError:  # the file it is read against does not read: the agent as declared now
+                was = base.over(mine).kept()
+            changes = d.changed(was, base.over(agent).kept()) if agent is not None else []
+            a = learnings.get(p.assignment)
+            shown.append(
+                AgentProposal(
+                    id=p.id,
+                    assignment=f"assignment:{p.assignment}",
+                    assignment_name=a.name if a else f"assignment:{p.assignment}",
+                    session=a.current if a else None,
+                    proposed_at=p.proposed_at,
+                    why=p.why,
+                    file=p.file,
+                    diff=learning.diff(against, p.file, f"{AGENTS}/{id}.toml"),
+                    changes=changes,
+                    version=bool(changes),
+                    error=error,
+                    decision=p.decision,
+                    decided_at=p.decided_at,
+                )
+            )
+        return shown
+
+    def _compare(self, work: PostWork) -> PostComparison:
+        """A post's agents compared on the assignments of its owners: its holders in its order, then the agents it no longer holds
+        whose assignments are among them; each tallied, then by version (numbered among all the agent's assignments), newest first."""
+        told = {key(d.parse_owner(o.owner)): o for o in work.owners}
+        owners = [d.parse_owner(o) for o in told]
+        with self._lock:
+            held = self._store.listed(owners=owners, archived=None) if owners else []
+            played = sorted({a.entry.role for a in held})
+            theirs = {r: self._store.listed(role=r, archived=None) for r in played}
+            measured = self._store.measured([a.entry.id for a in held if a.entry.id is not None])
+        at = self._clock()
+        number = {a.entry.id: v.number for x in theirs.values() for v in d.versions(x) for a in v.assignments}
+        done: dict[str, list[d.Done]] = {}
+        for a in held:
+            cost, runs = measured.get(a.entry.id or 0, (0.0, []))
+            w = told[key(a.entry.owner)]
+            x = d.Done(a.entry.role, number[a.entry.id], cost, d.worked(runs, at), w.outcome, w.interventions)
+            done.setdefault(a.entry.role, []).append(x)
+        holders = {h.agent: h for h in work.holders}
+        agents = []
+        for id in [*holders, *(r for r in played if r not in holders)]:
+            mine = done.get(id, [])
+            core, instance, _ = self._declarations(id)
+            h = holders.get(id)
+            versions = [
+                ComparedVersion(number=n, **asdict(d.tally([x for x in mine if x.version == n])))
+                for n in sorted({x.version for x in mine}, reverse=True)
+            ]
+            agents.append(
+                ComparedAgent(
+                    agent=id,
+                    name=(core or Agent(id)).over(instance).persona.name or "",
+                    weight=h.weight if h else 0,
+                    share=h.share if h else 0,
+                    versions=versions,
+                    **asdict(d.tally(mine)),
+                )
+            )
+        return PostComparison(scope=work.scope, scope_name=work.scope_name, post=work.post, function=work.function, agents=agents)
 
     def _declarations(self, id: str) -> tuple[Agent | None, Agent | None, str]:
         """The agent `id` as the core and the instance declare it (None: not there), and why the instance's file does not read."""
@@ -374,12 +692,12 @@ class _Organisation:
         agents = {id: (core or Agent(id)).over(mine) for id, (core, mine, _) in declared.items()}
         self.places = d.line({id: a.reports_to or "" for id, a in agents.items()})
         self.department = {id: a.department or "" for id, a in agents.items()}
-        self._names = {id: a.persona.name or id for id, a in agents.items()}
+        self.names = {id: a.persona.name or id for id, a in agents.items()}
 
     def view(self, id: str, held: Sequence[Listed]) -> AgentView:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost, and its place in the line."""
         core, mine, error = self.declared[id]
-        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self._names)
+        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self.names)
 
 
 def _own(a: Listed) -> str:

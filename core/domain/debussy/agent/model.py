@@ -1,24 +1,32 @@
 """model: the words and the pure rules of the Agent brick. Nothing here touches a file, a process or the ledger.
 
 An **agent** is a role held for an owner, played by sessions (ADR 0028). Its **owner** is who it works for, given at its birth and never
-changed: the Director, another agent (it is then a **sub-agent**), or something of a brick above, which Agent keeps as an opaque
+changed: the Director, another agent (it is then a **delegation**: a session of that agent asks it, to an agent below its own in the
+line, `under`), or something of a brick above, which Agent keeps as an opaque
 `<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `assignment:<id>`; the one it holds in its role
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
 when all its sessions are.
 
 A **version of an agent** is what it was when an assignment was born: its instructions and its permissions (`fingerprint`, ADR 0042
-D2); its versions are its assignments grouped by it (`versions`)."""
+D2); its versions are its assignments grouped by it (`versions`), and what changes from one agent to another, `changed`. A **proposal**
+is a new version of an agent's file, as a learning proposes it for the Director to decide (`ProposalEntry`, ADR 0042 D8).
+
+The agents of a post **compare** on its assignments (ADR 0042, D9): each assignment's cost is its tree's, its delegations included, and
+its duration the time a run of its tree went (`worked`); what a brick above says of each owner's work (its outcome, the Director's
+interventions) is added, and they are tallied by agent and by version, always with their number (`tally`)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, not_found, refused
 
 KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
@@ -144,9 +152,21 @@ def fingerprint(agent: str, args: str = "") -> str:
     Code (`args`): its permissions exactly, from its definition (`--agents`), its instructions as they were added to its system prompt
     (`--append-system-prompt`), its persona's name and personality first when it had any; one adopted before any declaration (`''`) is
     of the version of one born of an agent declared nowhere."""
-    words: dict[str, Any] = json.loads(agent) if agent else _from_claude_code(json.loads(args) if args else [])
-    kept = {k: (words.get(k) or "").strip() if k == "instructions" else _set(words.get(k)) for k in VERSIONED}
+    kept = _versioned(agent, args)
     return hashlib.sha256(json.dumps(kept, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()[:FINGERPRINT]
+
+
+def changed(before: str, after: str) -> list[str]:
+    """What makes a version (`VERSIONED`) that differs from the agent `before` to the agent `after` (each kept whole, `Agent.kept`),
+    read as `fingerprint` reads them: none, the same version."""
+    a, b = _versioned(before), _versioned(after)
+    return [k for k in VERSIONED if a[k] != b[k]]
+
+
+def _versioned(agent: str, args: str = "") -> dict[str, Any]:
+    """What makes the version of an agent kept whole (`agent`), else of its words for Claude Code (`args`), each read as it counts."""
+    words: dict[str, Any] = json.loads(agent) if agent else _from_claude_code(json.loads(args) if args else [])
+    return {k: (words.get(k) or "").strip() if k == "instructions" else _set(words.get(k)) for k in VERSIONED}
 
 
 def _set(names: list[str] | None) -> list[str] | None:
@@ -163,6 +183,21 @@ def _from_claude_code(args: list[str]) -> dict[str, Any]:
         "allowed_tools": defined.get("tools"),
         "disallowed_tools": defined.get("disallowedTools"),
     }
+
+
+@dataclass(frozen=True)
+class ProposalEntry:
+    """A new version of an agent's file, as a learning proposes it (ADR 0042, D8): the file whole and why, for the Director to decide."""
+
+    agent: str  # the agent it would change, by id
+    assignment: int  # the learning that proposes it: an assignment owned by `agent:<agent>`
+    proposed_at: str
+    file: str  # `agents/<agent>.toml` as it would be, whole
+    why: str
+    base: str = ""  # the file it was proposed over, as it was written then; '' when there was none
+    decision: str = ""  # "": the Director has not decided; accepted | refused
+    decided_at: str = ""
+    id: int | None = None  # the ledger's, None before it is added
 
 
 @dataclass(frozen=True)
@@ -191,6 +226,59 @@ def versions(assignments: Sequence[Listed]) -> list[Version]:
         born.setdefault(fingerprint(a.entry.agent, a.entry.args), []).append(a)
     found = [Version(n, f, tuple(reversed(mine))) for n, (f, mine) in enumerate(born.items(), 1)]
     return found[::-1]
+
+
+def worked(runs: Sequence[tuple[str, str | None]], now: str) -> int:
+    """The seconds during which at least one of these runs (`(started_at, ended_at)`, None while it goes, then up to `now`) was going:
+    the duration of an assignment's work, the runs of its tree's sessions, which may overlap, counted once. Neither a wait for the
+    Director nor a rest between two runs counts."""
+    spans = sorted((instant(start).timestamp(), instant(end or now).timestamp()) for start, end in runs)
+    total, reached = 0.0, float("-inf")
+    for start, end in spans:
+        if end > reached:
+            total += end - max(start, reached)
+            reached = end
+    return int(total)
+
+
+@dataclass(frozen=True)
+class Done:
+    """An assignment of a post as its comparison reads it: its agent and version, its tree's cost and duration, and what the brick
+    above says of its owner's work (its outcome, "" until it ended; the Director's interventions)."""
+
+    agent: str
+    version: int
+    cost_usd: float
+    work_s: int
+    outcome: str = ""
+    interventions: int = 0
+
+
+@dataclass(frozen=True)
+class Tally:
+    """Assignments tallied: how many, how many ended and how (by outcome), and over those that ended, the mean of their cost, their
+    duration and the Director's interventions (0 when none ended)."""
+
+    assignments: int
+    finished: int
+    outcomes: dict[str, int]
+    cost_usd: float
+    work_s: int
+    interventions: float
+
+
+def tally(done: Sequence[Done]) -> Tally:
+    """Assignments tallied: the work under way is counted, never measured, so that the agents compare at equal work (D9)."""
+    ended = [x for x in done if x.outcome]
+    n = len(ended) or 1
+    return Tally(
+        assignments=len(done),
+        finished=len(ended),
+        outcomes=dict(sorted(Counter(x.outcome for x in ended).items())),
+        cost_usd=round(sum(x.cost_usd for x in ended) / n, 4),
+        work_s=round(sum(x.work_s for x in ended) / n),
+        interventions=round(sum(x.interventions for x in ended) / n, 1),
+    )
 
 
 @dataclass(frozen=True)
@@ -226,6 +314,30 @@ def line(chiefs: Mapping[str, str]) -> dict[str, Place]:
         )
         for id in chiefs
     }
+
+
+def reported(name: str, agent: str, n: int, status: str, result: str) -> str:
+    """What the owner of a delegation is told when one of its runs ends (ADR 0028, « Ce qui suit », 2): which, how, the end of its
+    result, and where to read it all."""
+    lines = [f"La délégation {name} ({agent}) a fini son run {n} : {status}."]
+    if result:
+        lines += ["", result]
+    lines += ["", f"Tout ce qu'elle a fait : `debussy session show --name {name}`."]
+    return "\n".join(lines)
+
+
+def under(places: Mapping[str, Place], chief: str) -> list[str]:
+    """Every agent below `chief` in the line (`line`'s places), directly or further down, depth first and by id: those it may delegate
+    to (ADR 0042, D7). A broken link is not followed: an agent whose chief is unknown or loops heads its own line."""
+    found: list[str] = []
+
+    def walk(id: str) -> None:
+        for x in places[id].reports if id in places else ():
+            found.append(x)
+            walk(x)
+
+    walk(chief)
+    return found
 
 
 def _forest(ids: Sequence[str], chief: Mapping[str, str]) -> list[tuple[str, int]]:

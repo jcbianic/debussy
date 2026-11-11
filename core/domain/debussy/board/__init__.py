@@ -49,7 +49,11 @@ another brick, an extension):
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
-    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each
+    rules.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
+    rules.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
+    rules.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
+    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each,
+                                                 # the last demand for each state
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
@@ -57,6 +61,7 @@ another brick, an extension):
     Issue, IssueGroup, Pull             what the seams that read GitHub take and give (`Boards(github=…, pulls=…)`, fakes in the tests)
     boards.is_pull(url)                 whether a link is a pull request of GitHub
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
+    read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
     FUNCTIONS                           the posts a board gives (board-master, stage-master, orchestrator, lane-master), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
@@ -78,6 +83,7 @@ from collections.abc import Callable
 from debussy.agent import Assignments
 from debussy.board.files import FOLDER, BoardFiles
 from debussy.board.github import Gh
+from debussy.board.grammar import post as read_post
 from debussy.board.model import (
     AUTHOR_ROLE,
     AWAITS,
@@ -94,6 +100,7 @@ from debussy.board.model import (
     Issue,
     IssueGroup,
     Line,
+    Post,
     Pull,
     Works,
     checked_id,
@@ -116,6 +123,7 @@ from debussy.board.views import (
     Checked,
     CloneView,
     DecisionView,
+    DemandedView,
     Designate,
     FileView,
     GroupIssues,
@@ -133,6 +141,7 @@ from debussy.board.views import (
     SetCapacity,
     SetPause,
     StateView,
+    StepView,
     Synced,
     WaitingView,
 )
@@ -198,6 +207,7 @@ __all__ = [
     "Checked",
     "CloneView",
     "DecisionView",
+    "DemandedView",
     "Designate",
     "Doing",
     "Facts",
@@ -215,6 +225,7 @@ __all__ = [
     "NewType",
     "Orchestration",
     "PauseView",
+    "Post",
     "Pull",
     "RetypeView",
     "RoutineView",
@@ -222,6 +233,7 @@ __all__ = [
     "SetCapacity",
     "SetPause",
     "StateView",
+    "StepView",
     "Synced",
     "WaitingView",
     "Works",
@@ -229,5 +241,6 @@ __all__ = [
     "checked_state",
     "core_agents",
     "fold",
+    "read_post",
     "wire",
 ]
