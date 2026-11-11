@@ -105,7 +105,7 @@ export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: 
   return states.map((s, i) => ({ id: s, label: labels.get(s) ?? s, n: counts[s] ?? 0, progress: states.length > 1 ? Math.round((i / (states.length - 1)) * 100) : 0 }));
 }
 
-/** A post's board (ADR 0050): its definition is the core's model, and its cards are the requests made of the post. */
+/** A post's board (ADR 0051): its definition is the core's model, and its cards are the requests made of the post. */
 export const boardIsPost = (b: Pick<BoardView, "model">): boolean => b.model === "poste";
 
 /** The boards the instance defines itself: those the sidebar lists and its page edits; the posts' boards are reached from their post. */

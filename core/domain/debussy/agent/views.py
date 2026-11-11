@@ -357,7 +357,7 @@ class AgentPost(View):
     """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
     `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
     assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5); `requests`: the opaque ref of what holds
-    the requests made of the post (ADR 0050), empty when it has none."""
+    the requests made of the post (ADR 0051), empty when it has none."""
 
     agent: str
     scope: str
