@@ -20,12 +20,13 @@ possède, à commencer par son orchestrateur (ADR 0021, D2), dont le statut est 
 ## Les décisions
 
 **D1. L'activité d'une carte est un mot que la brique Card calcule ; elle n'est jamais gardée.** Elle est rendue dans la vue d'une
-carte sur son board et dans son détail ; la console la dessine, la CLI l'écrit, le master du board la lit. Huit mots :
+carte sur son board et dans son détail ; la console la dessine, la CLI l'écrit, le master du board la lit. Neuf mots (D1 amendée, carte 21 : `asks` s'ajoute, et `awaits` ne dit plus que le verdict) :
 
 | Activité | Quand |
 |---|---|
 | `done` | la carte est à un état de fin de son board (D2) |
-| `awaits` | elle attend une décision que le Directeur seul prend (`by = "director"`) |
+| `asks` | une ligne de son journal attend une réponse que le Directeur peut écrire (ADR 0024, D13) |
+| `awaits` | elle attend une décision que le Directeur seul prend (`by = "director"`) : son verdict |
 | `failed` | son orchestrateur est en échec ou perdu (`failed`, `lost`) |
 | `running` | une de ses sessions, ou une session de leurs arbres, démarre ou tourne |
 | `queued` | son orchestrateur est retenu par une gate souple (`held`), ou le board est plein et elle attend son tour (ADR 0034) |
@@ -33,9 +34,9 @@ carte sur son board et dans son détail ; la console la dessine, la CLI l'écrit
 | `idle` | son orchestrateur se repose, rien n'est attendu, elle n'est pas à un état de fin |
 | `manual` | son type ne lui donne pas d'orchestrateur, et rien n'est attendu : elle avance à la main |
 
-Le premier qui tient l'emporte : `done`, puis `awaits` et `failed` dans l'ordre que dit son board (D3), puis `running`, `queued`,
+Le premier qui tient l'emporte : `done`, puis `asks`, `awaits` et `failed` dans l'ordre que dit son board (D3), puis `running`, `queued`,
 `unstarted`, `idle`, `manual`. Une décision attendue qu'une session peut prendre ne fait pas `awaits` : l'orchestrateur peut la
-prendre. Aucun nom d'état n'entre dans le calcul, ni rien de ce qu'un board fait faire à ses orchestrateurs : la v5 ne connaît pas
+prendre. Une carte n'attend jamais les deux : `asks` passe toujours avant `awaits`, la réponse d'abord, le verdict ensuite. Aucun nom d'état n'entre dans le calcul, ni rien de ce qu'un board fait faire à ses orchestrateurs : la v5 ne connaît pas
 les états, elle connaît les sessions de la carte et ce qu'on attend d'elle.
 
 **D2. Le board déclare ses états de fin** (le Directeur, 2026-11-09 : « l'état de fin est également défini dans le board »). Un état
@@ -43,14 +44,14 @@ porte `end = true` : une carte qui y entre a fini (`done`), quoi que fassent ses
 déduit pas des `from` : un état sans `from` s'entre de partout, y compris d'un état de fin (`framing` dans l'exemple du dépôt,
 `docs/examples/self.toml`).
 
-**D3. Le board déclare le seuil d'attente et l'ordre entre « à toi » et « en échec »** (le Directeur, 2026-11-09 : « le seuil
+**D3. Le board déclare le seuil d'attente et l'ordre entre « à toi » et « en échec »** (« à toi » : `asks` ou `awaits`) (le Directeur, 2026-11-09 : « le seuil
 d'attente doit être défini dans le board. L'ordre de priorité entre à toi et en échec aussi »). Une section facultative :
 
     [activity]
-    first = "failed"    # quand une carte attend le Directeur et que son orchestrateur a échoué : "awaits" (défaut) ou "failed"
+    first = "failed"    # quand une carte attend le Directeur (`asks` ou `awaits`) et que son orchestrateur a échoué : "awaits" (défaut) ou "failed"
     late = 60           # minutes : une carte qui attend le Directeur depuis plus longtemps est en retard (défaut : jamais)
 
-Une carte **en retard** est une carte `awaits` depuis plus de `late` minutes ; la brique le dit dans sa vue (`late`), avec son
+Une carte **en retard** est une carte `asks` ou `awaits` depuis plus de `late` minutes (un seul seuil pour les deux : il pèse le mot courant) ; la brique le dit dans sa vue (`late`), avec son
 horloge. Sans `late`, une carte n'est jamais en retard : le core ne fixe aucun seuil.
 
 **D4. On compte toutes les sessions de la carte, et leurs arbres** (le Directeur, 2026-11-09 : « On compte toutes les sessions »).
@@ -82,11 +83,35 @@ de l'orchestrateur lui donne la commande, et la relance (D5) lui en demande une.
 **D7. La carte garde l'heure de son entrée dans son état** (`state_at`, une migration qui la remplit depuis le journal). « Depuis
 quand » est la durée la plus utile d'une carte, et `updated_at` bouge aussi à l'archivage.
 
+**D15 (amendement, carte 10 ; l'ordre, le retard et la file de `asks` sont remplacés par D16). Un questionnaire ouvert fait `asks`, non `awaits`.** Le Directeur (2026-11-11) : quand des questions sont
+en attente sur la carte, elle attend une séance interactive, et elle doit le dire ainsi ; trancher est réservé au verdict. Et une fois
+les questions déposées, « à l'arrêt » n'est pas tout à fait vrai : au pire, les réponses vont à la file de l'orchestrateur. Un neuvième
+mot, `asks` (la console : « Questions »), ne s'applique qu'aux questions ouvertes de la version courante d'un questionnaire (ADR 0025,
+D3 bis) ; les décisions que le Directeur seul prend et les lignes du journal qui attendent restent `awaits`. `asks` ne masque pas le
+travail : l'ordre devient `done`, puis `awaits` et `failed` (D3), puis `queued` pour son tour (sa place dans la file du board ou de
+son état), `running`, **`asks`**, puis `queued` pour une gate souple ou un message de sous-session en attente, `unstarted`, `idle`,
+`manual`. Tant que l'orchestrateur travaille (ou attend son tour), la carte dit ce travail : les réponses iront à sa file. Une carte qui
+`asks` n'est jamais `late` (le retard est celui d'un verdict attendu), ne figure pas dans la file du Directeur
+(`Cards.awaiting`) ; `since` est la plus ancienne question ouverte. L'attention de l'instance (`instance/attention.py`) est celle de
+l'instance, pas des cartes : elle n'en dit rien. Le mot « verdict » pour ce que `awaits` désigne reste à trancher (la console dit
+encore « Trancher » à la tuile d'un `awaits`).
+
+**D16 (amendement, carte 21). Deux attentes : `asks` passe avant `awaits`, et prime sur D15.** Le Directeur (2026-11-11) : « la
+carte 21 supersede la carte 10 : tu gardes de 10 ce qui ne contredit pas 21, mais 21 est le comportement cible ». `asks` est ce que le
+Directeur doit répondre : les questions ouvertes d'un questionnaire (D15) et les lignes du journal qui attendent une réponse (ADR 0024,
+D13). C'est une attente, non une courtoisie : elle passe avant `awaits` (le verdict n'est attendu qu'une fois la dernière réponse
+donnée : une carte n'attend jamais les deux), avant `running` et `queued` ; `[activity] first` ordonne « à toi » (`asks` ou `awaits`)
+et `failed`. Elle compte pour `late` (un seul seuil), figure dans la file du Directeur (`Cards.awaiting`, les `asks` d'abord, chacun
+par ancienneté : c'est l'ordre de la navigation automatique) ; `since` est la plus ancienne réponse attendue. Ce que D15 garde : le
+mot, les questions de la version courante d'un questionnaire, et la console qui les pose. Ce que D16 remplace : la place de `asks` dans
+l'ordre (D15 la met après `running`), son retard, sa file, et la tuile (« Réponse attendue » / « Verdict attendu », le pied
+« Répondre » / « Trancher »). Le mot « verdict » est donc tranché : c'est `awaits`.
+
 ## Ce que la vue d'une carte porte de plus
 
 La vue d'une carte sur son board (`PlacedCard`) et son détail (`CardDetail`) portent la même `activity`, un `CardActivity` : `word`
-(le mot de D1), `since` (depuis quand dure cette activité : l'entrée dans l'état pour `done`, `running` et `manual` ; le dernier dépôt
-des artefacts de la décision attendue pour `awaits` ; la fin du dernier run de l'orchestrateur pour `failed` et `idle` ; sa création
+(le mot de D1), `since` (depuis quand dure cette activité : l'entrée dans l'état pour `done`, `running` et `manual` ; la plus ancienne ligne qui attend pour `asks` ; le dernier dépôt
+des artefacts de la décision attendue pour `awaits`, jamais avant la dernière réponse reçue ; la fin du dernier run de l'orchestrateur pour `failed` et `idle` ; sa création
 pour `queued`), `late`, `orchestrator` (son nom), `active` (ses sessions et celles de leurs arbres dans un run), `cost_usd` (ce
 qu'elles ont coûté), `deposited` (les types d'artefact déposés, et combien), `progress` et `progress_at` ; `state_at` sur la carte.
 Une heure, jamais une durée : la console calcule « 12 min » à l'affichage.

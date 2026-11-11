@@ -16,3 +16,11 @@ test("nothing is drawn when no message waits", async () => {
   const { find } = await mount(Queue, { session: "s", queue: [] });
   assert.equal(find(".chat__run"), null);
 });
+
+test("a waiting message is drawn by its sender too, outlined all the same", async () => {
+  const from = { ...waiting("Du nouveau."), sender: "s9", sender_name: "alpha" };
+  const who = { director: { name: "jc", has_avatar: false }, agents: { s9: { id: "lead", name: "Ravel", has_face: false, function: "" } } };
+  const { findAll } = await mount(Queue, { session: "s", queue: [waiting("Moi."), from], who });
+  assert.deepEqual(findAll(".chat__said").map((m) => [m.getAttribute("data-side"), m.querySelector(".persona__head b")?.textContent]), [["right", "jc"], ["left", "Ravel"]]);
+  assert.deepEqual(findAll("[data-test=bubble]").map((b) => [b.getAttribute("data-side"), b.getAttribute("data-wait")]), [["out", "true"], ["other", "true"]]);
+});

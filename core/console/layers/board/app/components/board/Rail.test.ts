@@ -9,7 +9,7 @@ const session = (id: string, name: string, archived = false) =>
 const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"], problem = ""): BoardDetail => ({
   board: {
     id: "flux", name: "Flux", description: "", routines: [], watch: null, created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: problem ? "" : "todo",
-    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: null }], columns: [], types: [], issues: [],
+    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: null, demandable: [] }], columns: [], types: [], issues: [],
     master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, repository: "", product: false, problem, icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false,
   },
   definition: "", clone: { path: "", present: false, designated: false }, master, conversations: [], sessions, journal: [],
@@ -58,4 +58,15 @@ test("a board that watches its cards says who keeps them, how many each, and aft
   assert.match(one.find("[data-test=board-facts]")!.textContent!, /1 carte chacun,/);   // not « 1 cartes »
   const plain = await mount(Rail, { detail: detail(null, []), busy: false, failure: "", message: "" });
   assert.doesNotMatch(plain.find("[data-test=board-facts]")!.textContent!, /Garde/);
+});
+
+test("an agent that plays the master is shown above its session, with its function; without one, the rail is as it was", async () => {
+  const master = session("m1", "master-flux");
+  const ravel = { id: "lead", name: "Ravel", has_face: false, function: "orchestrator" };
+  const withOne = await mount(Rail, { detail: detail(master, [master]), busy: false, failure: "", message: "", persona: ravel });
+  assert.match(withOne.find(".persona__head")!.textContent!, /Ravel\s*·\s*orchestrator/);
+  assert.equal(withOne.find(".persona__body [data-test=board-master] a")!.getAttribute("href"), "/sessions/m1");
+  const without = await mount(Rail, { detail: detail(master, [master]), busy: false, failure: "", message: "", persona: null });
+  assert.equal(without.find("[data-test=persona]"), null);
+  assert.equal(without.find("[data-test=board-master] a")!.textContent, "master-flux");
 });

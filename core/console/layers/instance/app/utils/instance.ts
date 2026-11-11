@@ -39,6 +39,9 @@ export type InstanceShortcuts = Schemas["Shortcuts"];
 /** A command of the console as a session of the instance is told it, to edit the shortcuts. */
 export type InstanceConsoleCommand = Schemas["ConsoleCommand"];
 
+/** How the Director is shown in a conversation: their name, and whether they have an image (GET /api/director/avatar). */
+export type DirectorPersona = Schemas["Persona"];
+
 export interface Fact { label: string; value: string; mono?: boolean; changed?: boolean }
 
 /** How many versions (or commits, for a dev instance) Debussy is behind, in words. */

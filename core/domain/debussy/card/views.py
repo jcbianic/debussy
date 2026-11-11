@@ -213,8 +213,16 @@ class AnswerView(View):
     actor_name: str
 
 
+class QuestionAfter(View):
+    """The condition of a question: the question it follows and the option of it that makes it asked."""
+
+    question: str
+    option: str
+
+
 class QuestionView(View):
-    """A question of a questionnaire, as its file asks it, and its last answer (None: open)."""
+    """A question of a questionnaire, as its file asks it, and its last answer (None: open). `after`: the option it follows (None:
+    always asked); `asked`: whether that condition is met by the answers so far, a question not asked is not open."""
 
     id: str
     text: str
@@ -222,6 +230,8 @@ class QuestionView(View):
     options: list[QuestionOption]
     recommend: str = ""
     why: str = ""
+    after: QuestionAfter | None = None
+    asked: bool = True
     answer: AnswerView | None = None
 
 
@@ -370,10 +380,11 @@ class Answer(BaseModel):
 
 
 class Answered(View):
-    """An answer written in the journal (`text`: the question and the answer in words), and what telling the card's orchestrator came
-    to (`told`; empty: not told, `why` says why when it was refused)."""
+    """The answers written in the journal (`text`: each question and its answer in words, one a line; `count`: how many), and what
+    telling the card's orchestrator came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
 
     text: str
+    count: int = 1
     told: str = ""
     why: str = ""
 
@@ -515,7 +526,7 @@ class CardListing(View):
 class PlacedCard(View):
     """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), the
     decisions it awaits, the lines of its journal that wait for an answer the Director may write (`waiting`: those, and no other, that
-    make it `awaits`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
+    make it `asks`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
     opening the card)."""
 
     card: CardView
@@ -527,15 +538,18 @@ class PlacedCard(View):
 
 
 class AwaitingCard(View):
-    """A card that awaits the Director, since when (its activity's), and whether it is late."""
+    """A card that waits for the Director: `word`, `asks` (an answer) or `awaits` (a verdict), since when (its activity's), and whether
+    it is late."""
 
     card: CardView
+    word: str
     since: str
     late: bool = False
 
 
 class AwaitingCards(View):
-    """The cards that await the Director on every board, the longest wait first."""
+    """The cards that wait for the Director on every board: those that ask an answer, then those that await a verdict, the longest
+    wait first in each."""
 
     cards: list[AwaitingCard]
 

@@ -12,7 +12,7 @@ export type CardLine = Schemas["JournalLine"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
-/** A card that awaits the Director, since when; the brick lists them, the longest wait first. */
+/** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
@@ -63,7 +63,7 @@ export type CardGroup = Schemas["ArtifactGroup"];
 export type CardShelf = Schemas["ArtifactsOfType"];
 export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
-/** What the Director answers to a question of a questionnaire: an option, a note, or both. */
+/** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
 
 export type CardProof = Schemas["ProofView"];
@@ -116,20 +116,40 @@ export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
 /** A stage of the course, under its label: the time spent in its states; « — » when the card never went. */
 export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string => (g.status === "never" ? "—" : lasting(g.seconds));
 
-/** The tab a card's page opens on: the type a decision awaits, else a questionnaire with open questions, else the type deposited
- *  last, else its journal. */
-export function cardDefaultTab(groups: readonly CardGroup[]): string {
+/** The types of artifact that wait for an answer: a questionnaire whose current version has open questions. The detail says no more
+ *  (a prototype's free note is a line of the journal, tied to no version), so a prototype awaits nothing here. */
+export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => groups.flatMap((g) => g.types).filter((s) => s.open > 0);
+
+/** The tab a card's page opens on: the type that asks for an answer (open questions, a prototype whose version is not yet decided),
+ *  else the type a decision awaits, else the talk when its orchestrator said something not read yet, else the type deposited last,
+ *  else its journal. */
+export function cardDefaultTab(groups: readonly CardGroup[], unread = false): string {
   const shelves = groups.flatMap((g) => g.types);
   const last = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((d) => d.id)));
   const deposited = shelves.filter((s) => s.count > 0).sort((a, b) => last(b) - last(a));
-  return (shelves.find((s) => s.awaited && s.count > 0) ?? shelves.find((s) => s.open > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
+  const prototype = shelves.find((s) => s.form === "prototype" && s.count > 0 && s.versions.at(-1)?.decision === null);
+  const asked = cardAnswerAwaited(groups)[0] ?? prototype ?? shelves.find((s) => s.awaited && s.count > 0);
+  if (!asked && unread) return CARD_TALK_TAB;
+  return (asked ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
 }
 
-/** The tab `?vue=` asks for when the card has it, else its default one. */
-export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
+/** The tab `?vue=` asks for when the card has it, else `fallback` (by default the card's default tab). */
+export function cardTab(asked: unknown, groups: readonly CardGroup[], fallback = cardDefaultTab(groups)): string {
   const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
-  return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
+  return typeof asked === "string" && ids.includes(asked) ? asked : fallback;
 }
+
+/** The pieces of the verdict a card awaits: the types of the deposits its decisions are taken on, once each, in the order they come,
+ *  as its board names them: what the page puts in a row above its panel. */
+export function cardVerdictPieces(awaited: readonly Pick<CardAwaited, "deposits">[], groups: readonly CardGroup[]): { type: string; label: string; count: number }[] {
+  const shelves = groups.flatMap((g) => g.types);
+  const types = [...new Set(awaited.flatMap((x) => x.deposits.map((d) => d.type)))];
+  return types.flatMap((type) => { const t = shelves.find((s) => s.type === type); return t ? [{ type, label: t.label, count: t.count }] : []; });
+}
+
+/** Whether the orchestrator ran more than the Director has seen (`seen`: the runs it had when its talk was last open). */
+export const cardTalkUnread = (runs: number | undefined, seen: number) => (runs ?? 0) > seen;
+
 /** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
 export function cardTabLabel(tab: string, groups: readonly CardGroup[]): string {
   const fixed: Record<string, string> = { [CARD_JOURNAL_TAB]: "Journal", [CARD_DIFF_TAB]: "Diff", [CARD_TIMELINE_TAB]: "Chronologie", [CARD_TALK_TAB]: "Échange" };
