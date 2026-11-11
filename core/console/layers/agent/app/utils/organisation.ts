@@ -6,9 +6,11 @@ import type { PageCommands } from "~/utils/keys";
 
 export type AgentPlaced = Schemas["Placed"];
 export type AgentDepartment = Schemas["DepartmentView"];
+export type AgentPostBox = Schemas["PostBox"];
 
-export type OrganisationView = "departments" | "tree" | "constellation" | "list";
+export type OrganisationView = "posts" | "departments" | "tree" | "constellation" | "list";
 export const ORGANISATION_VIEWS: { id: OrganisationView; label: string; hint: string }[] = [
+  { id: "posts", label: "Postes", hint: "chaque poste et ses agents, avec leur part de ses affectations" },
   { id: "departments", label: "Départements", hint: "l'organigramme de la ligne des agents, un département par colonne" },
   { id: "tree", label: "Arbre", hint: "la ligne des agents, les chiffres de chacun et son aperçu" },
   { id: "constellation", label: "Constellation", hint: "en anneaux, un secteur par département" },
@@ -18,15 +20,16 @@ type OrganisationQuery = Record<string, string | (string | null)[] | null | unde
 const first = (v: OrganisationQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
 const known = (v: string) => ORGANISATION_VIEWS.find((x) => x.id === v)?.id;
 
-/** The view shown: the one the URL asks for, else the one kept from the last visit, else the departments. */
+/** The view shown: the one the URL asks for, else the one kept from the last visit, else the posts. */
 export const organisationView = (query: OrganisationQuery, kept: string): OrganisationView =>
-  known(first(query.view)) ?? known(kept) ?? "departments";
+  known(first(query.view)) ?? known(kept) ?? "posts";
 
 /** What goes into the URL for a view: always said, so that an address shows the same view to whoever opens it. */
 export const organisationViewQuery = (view: OrganisationView): Record<string, string> => ({ view });
 
 /** The Organisation page's commands (ADR 0031): a view each. The page declares them in its meta and gives them their acts. */
 const COMMANDS: PageCommands = { page: "Organisation", list: [
+  { id: "organisation.posts", label: "Postes", icon: "i-lucide-briefcase", keys: ["p"] },
   { id: "organisation.departments", label: "Départements", icon: "i-lucide-network", keys: ["d"] },
   { id: "organisation.tree", label: "Arbre", icon: "i-lucide-list-tree", keys: ["a"] },
   { id: "organisation.constellation", label: "Constellation", icon: "i-lucide-orbit", keys: ["c"] },

@@ -258,7 +258,7 @@ class World:
             self.sessions,
             agents=self.folder.parent / "agents",
             functions=functions,
-            posts=lambda id: self.boards.posts(id),
+            posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
             clock=clock,
         )

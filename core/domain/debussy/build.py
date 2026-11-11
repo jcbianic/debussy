@@ -98,9 +98,9 @@ def build(settings: Settings | None = None) -> Debussy:
         sessions,
         core=(*board.core_agents(), *instance.CORE_AGENTS),
         functions=(*board.FUNCTIONS, *instance.FUNCTIONS),
-        posts=lambda id: [*boards.posts(id), *keeper.posts(id)],
+        posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
-    )  # the agents the bricks above declare, the posts they give, those an agent holds and their work
+    )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), and their work
     boards = board.wire(
         ledger, s, sessions, assignments, cards=card.commands_on_board
     )  # a board's master is told of its cards in Card's words

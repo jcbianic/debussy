@@ -53,6 +53,13 @@
 .org-star circle { fill: var(--sk-accent); stroke: var(--sk-ground); stroke-width: 2; }
 .org-star text { fill: var(--sk-ink); font-size: 11px; text-anchor: middle; }
 .org-star:hover text { text-decoration: underline; }
+.org-posts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.org-post { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.org-post-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.org-post-head span { color: var(--sk-ink3); }
+.org-post-agents { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.org-post-agents li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.org-post-duty { margin-left: auto; padding: 1px 6px; border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ok); font-size: 11px; }
 
 /* AgentComparison: a post, its name then where; an agent's versions under it, lighter; the number a mean is taken on, beside it. */
 .agent-post { display: flex; flex-direction: column; gap: 8px; }
@@ -60,6 +67,13 @@
 .agent-post h2 { margin: 0; font-size: 15px; }
 .agent-version { padding-left: 16px; color: var(--sk-ink2); }
 .agent-count { color: var(--sk-ink2); font-size: 12px; }
+
+/* An agent learns from its assignments (ADR 0042, D8): the dialog that launches it, what its learnings proposed. */
+.agent-learn-help { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
+.agent-proposals { margin: 0 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.agent-proposal { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.agent-proposal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.agent-proposal-head .agent-title { display: inline; }
 
 /* AgentDelegations: the delegations an agent's assignments gave, then those it received, a table each under its heading. */
 .agent-delegations { display: flex; flex-direction: column; gap: 8px; }

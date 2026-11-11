@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_COMMANDS, agentActs, agentFaceUrl, agentPath, agentTab, agentTabQuery, agentTabs, comparedOutcomes, comparedRows } from "./assignments.ts";
+import {
+  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentFaceUrl, agentPath, agentProposalDecision, agentProposalMakes, agentTab, agentTabQuery, agentTabs,
+  comparedOutcomes, comparedRows, emptyLearning, toLearningRequest,
+} from "./assignments.ts";
 import type { ComparedAgent, PostComparison } from "./assignments.ts";
 
 test("an agent's page is at its id, its face beside it, both escaped", () => {
@@ -12,29 +15,48 @@ test("its view is in the URL: its assignments by default, its instructions or it
   assert.equal(agentTab({}), "assignments");
   assert.equal(agentTab({ view: "versions" }), "versions");
   assert.equal(agentTab({ view: "instructions" }), "instructions");
+  assert.equal(agentTab({ view: "learning" }), "learning");
   assert.equal(agentTab({ view: "comparison" }), "comparison");
   assert.equal(agentTab({ view: "delegations" }), "delegations");
   assert.equal(agentTab({ view: "autre" }), "assignments");
   assert.deepEqual(agentTabQuery("assignments"), {});
   assert.deepEqual(agentTabQuery("versions"), { view: "versions" });
-  assert.deepEqual(agentTabs(3, 2, 1, 4).map((t) => [t.id, t.label]), [
-    ["assignments", "Affectations · 3"], ["delegations", "Délégations · 4"], ["versions", "Versions · 2"], ["comparison", "Comparaison · 1"],
-    ["instructions", "Instructions"],
+  assert.deepEqual(agentTabs(3, 2, 1, 4, 5).map((t) => [t.id, t.label]), [
+    ["assignments", "Affectations · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
+    ["learning", "Apprentissage · 4"],
   ]);
 });
 
-test("a command per view, each showing it", () => {
+test("a command per view, each showing it, and one that opens « Apprendre de ses affectations »", () => {
   assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [
     ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.comparison", ["o"]], ["agent.instructions", ["i"]],
+    ["agent.learning", ["p"]], ["agent.learn", ["l"]],
   ]);
   const shown: string[] = [];
-  const acts = agentActs((t) => shown.push(t));
+  const acts = agentActs((t) => shown.push(t), () => shown.push("learn"));
   acts["agent.versions"]();
   acts["agent.comparison"]();
   acts["agent.instructions"]();
   acts["agent.assignments"]();
+  acts["agent.learning"]();
+  acts["agent.learn"]();
   acts["agent.delegations"]();
-  assert.deepEqual(shown, ["versions", "comparison", "instructions", "assignments", "delegations"]);
+  assert.deepEqual(shown, ["versions", "comparison", "instructions", "assignments", "learning", "learn", "delegations"]);
+});
+
+test("a learning reads the assignments of its version now by default, and is sent the count only for the last ones", () => {
+  assert.deepEqual(emptyLearning(), { among: "version", last: 5 });
+  assert.deepEqual(toLearningRequest({ among: "last", last: 3 }), { among: "last", last: 3 });
+  assert.deepEqual(toLearningRequest({ among: "all", last: 3 }), { among: "all" });
+  assert.deepEqual(LEARNING_AMONG.map((a) => a.id), ["version", "last", "all"]);
+});
+
+test("a proposal says whether it makes a new version and what it changes, and the Director's decision", () => {
+  assert.equal(agentProposalMakes({ version: true, changes: ["instructions", "disallowed_tools"] }), "Nouvelle version : instructions, outils interdits");
+  assert.match(agentProposalMakes({ version: false, changes: [] }), /^Même version/);
+  assert.deepEqual(agentProposalDecision(""), { label: "en attente du Directeur", tone: "warn" });
+  assert.deepEqual(agentProposalDecision("accepted"), { label: "acceptée", tone: "ok" });
+  assert.deepEqual(agentProposalDecision("refused"), { label: "refusée", tone: "neutral" });
 });
 
 const tally = { assignments: 2, finished: 1, outcomes: { success: 1 }, cost_usd: 1.5, work_s: 600, interventions: 1 };

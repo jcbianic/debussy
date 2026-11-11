@@ -197,9 +197,10 @@ class Upkeep:
         self._defined(i.folder)  # INVALID while the file does not read: the restart after the update would keep the former one
         return Restart(asked_at=self._cycle.ask("update"))
 
-    def posts(self, agent: str) -> list[AgentPost]:
-        """The Instance Master's post, when `agent` holds it in the definition Debussy runs with: its weight and its share (ADR 0042).
-        What the Agent brick shows of an agent; a post that does not read shows none (the agents' files are read)."""
+    def posts(self) -> list[AgentPost]:
+        """The Instance Master's post in the definition Debussy runs with, each agent that holds it with its weight and its share, and
+        the one on duty: the agent of the instance's master, while it is not archived (ADR 0042). What the Agent brick shows of the
+        organisation; a post that does not read shows none (the agents' files are read)."""
         if self._instance is None:
             return []
         try:
@@ -207,12 +208,20 @@ class Upkeep:
         except DomainError:
             return []
         i, shares = self._instance, post.shares()
+        master = self._agents.owned(f"instance:{i.id}").assignment(name=MASTER)
+        duty = master.role if master is not None and not master.archived else ""
         return [
             AgentPost(
-                scope=f"instance:{i.id}", scope_name=i.name, post="Instance Master", function=post.function, weight=w, share=shares[a]
+                agent=a,
+                scope=f"instance:{i.id}",
+                scope_name=i.name,
+                post="Instance Master",
+                function=post.function,
+                weight=w,
+                share=shares[a],
+                on_duty=a == duty,
             )
             for a, w in post.agents
-            if a == agent
         ]
 
     # ------------------------------------------------------------------------------------------------------------------ internals
