@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
 import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
 
-const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null });
+const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
@@ -150,8 +150,8 @@ test("a paused board says so before its capacity, which stays readable", () => {
 
 test("the cards that await the Director, and the cards in line in the brick's order, are read from the board's cards", () => {
   const placed = (id: number, word: string, turn = 0) => ({ card: { id }, activity: { word, turn } });
-  const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 3, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits")] }] }] } as unknown as BoardCards;
-  assert.deepEqual(boardAwaiting(cards), [2]);
+  const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 4, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits"), placed(3, "asks")] }] }] } as unknown as BoardCards;
+  assert.deepEqual(boardAwaiting(cards), [2, 3]);   // a card that asks and one that awaits are both the Director's
   assert.deepEqual(boardInLine(cards).map((p) => [p.card.id, p.activity.turn]), [[4, 1], [5, 2]]);   // the next to start first, whatever the column says
   assert.deepEqual([boardAwaiting(null), boardInLine(undefined)], [[], []]);
 });

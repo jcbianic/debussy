@@ -40,12 +40,14 @@ id = "framing"
 [[states]]
 id = "build"
 from = ["framing", "review"]
-when = [{ decision = "framing" }, { demanded = true }]
+when = { decision = "framing" }
+demandable = ["framing", "shots", "proto"]
 
 [[states]]
 id = "review"
 from = ["build"]
 when = [{ artifact = "demo" }, { demanded = true }]
+demandable = ["shots", "proto"]
 
 [[states]]
 id = "delivered"
@@ -138,6 +140,7 @@ def test_the_last_demand_of_a_step_replaces_the_one_before_and_those_of_other_st
         (Ask(to="framing", required=["shots"]), (Kind.INVALID, "STEP")),
         (Ask(to="mars", required=["shots"]), (Kind.INVALID, "STATE")),
         (Ask(required=["shots"], optional=["shots"]), (Kind.INVALID, "DEMAND")),
+        (Ask(to="review", required=["framing"]), (Kind.INVALID, "DEMAND")),  # declared by the type, not demandable for `review`
     ],
 )
 def test_a_demand_is_refused_when_the_board_cannot_serve_it(world_, ask, expected):
@@ -209,4 +212,10 @@ def test_a_session_may_not_ask_through_a_decision_either(world_, tmp_path):
 def test_a_card_says_which_steps_a_demand_may_aim_at(world_):
     c = new(world_)
     assert [(s.state, s.label) for s in world_.cards.get(c).ask_steps] == [("build", "build"), ("review", "review")]
+    assert [s.demandable for s in world_.cards.get(c).ask_steps] == [
+        ["framing", "shots", "proto"],
+        ["shots", "proto"],
+    ]  # what each step offers
+    states = {s.id: s.demandable for s in world_.boards.get("dem").board.states}
+    assert states == {"framing": [], "build": ["framing", "shots", "proto"], "review": ["shots", "proto"], "delivered": []}
     assert world_.cards.get(new(world_, board="")).ask_steps == []  # a card on no board offers none

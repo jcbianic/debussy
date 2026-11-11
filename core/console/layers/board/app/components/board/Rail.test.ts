@@ -8,7 +8,7 @@ const post = (function_: string, ...agents: string[]) => ({ function: function_,
 const detail = (): BoardDetail => ({
   board: {
     id: "flux", name: "Flux", description: "", routines: [], watch: null, created_at: "", updated_at: "2026-01-01T10:00:00Z", requester: "id-9", requester_name: "author-flux", start: "todo",
-    states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: null }], columns: [], types: [], issues: [],
+    states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: null, demandable: [] }], columns: [], types: [], issues: [],
     master: post("board-master", "lead"), activity: { first: "awaits", late: 0 }, repository: "", product: false, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false,
   },
   definition: "", clone: { path: "", present: false, designated: false }, master: null, conversations: [], sessions: [], journal: [],
