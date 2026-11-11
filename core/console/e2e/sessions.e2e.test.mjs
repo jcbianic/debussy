@@ -1514,7 +1514,10 @@ test("the header leads to the next card that awaits the Director, and so does a 
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
-  for (const a of awaiting()) debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");   // a clean list
+  for (const a of awaiting()) {   // a clean list: the verdicts are decided, the answers owed (a card asks) are left behind by archiving the card
+    if (a.word === "awaits") debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");
+    else debussy("card", "archive", "--id", String(a.card.id));
+  }
   const open = async (title) => {
     const r = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, board: "livraison" }) });
     const { id } = await r.json();
@@ -2487,7 +2490,7 @@ test("a board that declares no lane type opens no lane, and the form says why", 
   errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
 });
 
-// A board whose steps ask what the Director demanded (`{ demanded = true }`, ADR 0044): its verdict opens « Construction », which
+// A board whose steps ask what the Director demanded (`demandable`, ADR 0044): its verdict opens « Construction », which
 // also waits for what the card was created with; « À valider » waits for what the verdict asked.
 const DEMANDES = `
 [board]
@@ -2517,12 +2520,13 @@ label = "Cadrage"
 id = "build"
 label = "Construction"
 from = ["framing"]
-when = [{ decision = "framing" }, { demanded = true }]
+when = { decision = "framing" }
+demandable = ["framing", "proto"]
 [[states]]
 id = "validation"
 label = "À valider"
 from = ["build"]
-when = { demanded = true }
+demandable = ["shots"]
 `;
 
 test("the Director asks for artifacts step by step, and the board keeps the card out of a step until the required ones are deposited", async () => {
@@ -2556,8 +2560,8 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await verdict.waitFor();
   await shot("3-verdict-replie");
   await verdict.locator("[data-test=ask-toggle]").click();
+  await verdict.locator("[data-test=ask-step]").selectOption("validation");   // the captures are demandable for « À valider » alone
   await verdict.locator("[data-test=ask-shots] .ask__lock").click();
-  await verdict.locator("[data-test=ask-step]").selectOption("validation");
   await shot("3-verdict");
   await page.click("[data-test=card-option-framing-go]");
   await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
