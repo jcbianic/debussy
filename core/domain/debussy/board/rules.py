@@ -282,6 +282,23 @@ class CycleRules:
             threshold=s.master.threshold,
         )
 
+    def watch(self) -> Orchestration | None:
+        """What a task master is given (its agent, drawn by the watch's post, its brief, its pool and its threshold), or None when the
+        board has no watch (ADR 0046). Where it works is no rule: the board's `workdir`."""
+        w = self._x.watch
+        if w is None:
+            return None
+        role = w.master.draw(self._chance)
+        return Orchestration(
+            role=role,
+            default=core_agent(role),
+            over=declared(self._x, role),
+            brief=prompts.task_master(self._board, self._x, w.pool),
+            threshold=w.master.threshold,
+            pool=w.pool,
+            stalled=w.stalled,
+        )
+
 
 @dataclass(frozen=True)
 class Rules:

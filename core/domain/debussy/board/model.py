@@ -35,8 +35,20 @@ AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in t
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 LANE_ORCHESTRATOR_ROLE = "lane-orchestrator"  # the session a lane owns (ADR 0024, D4)
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-BOARD_MASTER, LANE_MASTER, STAGE_MASTER, ORCHESTRATOR = "board-master", "lane-master", "stage-master", "orchestrator"
-FUNCTIONS = (BOARD_MASTER, LANE_MASTER, STAGE_MASTER, ORCHESTRATOR)  # the posts a board gives, an agent's function among them (ADR 0042)
+BOARD_MASTER, LANE_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
+    "board-master",
+    "lane-master",
+    "stage-master",
+    "task-master",
+    "orchestrator",
+)
+FUNCTIONS = (
+    BOARD_MASTER,
+    LANE_MASTER,
+    STAGE_MASTER,
+    TASK_MASTER,
+    ORCHESTRATOR,
+)  # the posts a board gives, an agent's function among them (ADR 0042)
 CORE_AGENTS = {
     MASTER_ROLE: BOARD_MASTER,
     AUTHOR_ROLE: "",  # no post: the board's author is born to write its file
@@ -62,6 +74,8 @@ CORE_KINDS = (
 )  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
+WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says no `pool`
+POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
@@ -270,6 +284,16 @@ class State:
     master_after: int = (
         0  # minutes a card must have stayed in the state before its stage master is told (ADR 0040, D3 amended); 0: on entry
     )
+
+
+@dataclass(frozen=True)
+class Watch:
+    """A board's watch (ADR 0046): the post of its task masters, `stalled` the minutes a card must have stood still, unexplained, to be
+    told to one of them, and `pool` the cards each keeps at most."""
+
+    master: Post
+    stalled: int
+    pool: int = WATCH_POOL
 
 
 @dataclass(frozen=True)
