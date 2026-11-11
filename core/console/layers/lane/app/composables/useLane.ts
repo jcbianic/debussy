@@ -1,4 +1,4 @@
-// An open lane: its read (read again and again) and its acts (change its state, archive it). The detail page speaks to the gateway
+// An open lane: its read (read again and again) and its acts (change its state, archive it, tell its orchestrator). The detail page speaks to the gateway
 // only through here.
 export function useLane(id: Ref<string>) {
   const api = useLanesApi();
@@ -10,5 +10,10 @@ export function useLane(id: Ref<string>) {
   /** Archived, the lane stays on its page, which says so: its state no longer changes. */
   const archive = (reason: string) => run(async () => { await api.archive(id.value, reason); await refresh(); });
 
-  return { ready, data, error, busy, failure, refresh, setState, archive };
+  const telling = useAct();
+  const message = ref("");
+  /** The first message starts its orchestrator; it is read again once told. */
+  const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
+
+  return { ready, data, error, busy, failure, refresh, setState, archive, telling, message, tell };
 }
