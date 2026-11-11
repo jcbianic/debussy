@@ -519,7 +519,7 @@ class Cards:
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
         kinds = ("progress", *(rules.cards.kinds(facts) if rules else ()))
-        spoke = next((e.at for e in reversed(journal) if e.kind in kinds), "")  # what explains a stop (ADR 0045)
+        spoke = next((e.at for e in reversed(journal) if e.kind in kinds), "")  # what explains a stop (ADR 0046)
         turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
         paused = False
         if rules and not turn and c.archived_at is None:  # or its state's
@@ -717,7 +717,7 @@ class Cards:
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], rules: Rules) -> dict[int, str]:
-        """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0045): what explains its stop."""
+        """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""
         by_kinds: dict[tuple[str, ...], list[int]] = {}
         for c in cards:
             by_kinds.setdefault(("progress", *rules.cards.kinds(facts[c.id])), []).append(c.id)
@@ -1158,7 +1158,7 @@ class Cards:
         journal's stamps, its progress) given to its board's rules, which weigh it (`rules.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait; `facts` are read from it. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
-        (ADR 0045). `rules`: its board's (None: on no board)."""
+        (ADR 0046). `rules`: its board's (None: on no board)."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at

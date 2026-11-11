@@ -423,14 +423,14 @@ class DepositCount(View):
 
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
-    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0045), its orchestrator (its session's id, what a link
+    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), its orchestrator (its session's id, what a link
     follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
     types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
 
     word: ActivityWord
     since: str = ""
     late: bool = False
-    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0045)
+    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
     orchestrator: str = ""
     orchestrator_name: str = ""
     active: int = 0

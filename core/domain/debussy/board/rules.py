@@ -150,7 +150,7 @@ class CycleRules:
         the lines it `asked` that he may answer (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
         its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
         is the board's (`[activity]`), not the cycle's (ADR 0024, D14). `spoke`: when the card last said where it is, or wrote a line of a
-        kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0045) unless that is later than its stop."""
+        kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop."""
         doing = self._x.activity.doing(
             end=bool(self._cycle.outcome(facts.state)),
             works=works,
@@ -166,7 +166,7 @@ class CycleRules:
 
     @property
     def watched(self) -> bool:
-        """Whether the board watches its cards (ADR 0045): it has task masters, and a card's `stalled` is worth computing."""
+        """Whether the board watches its cards (ADR 0046): it has task masters, and a card's `stalled` is worth computing."""
         return self._x.watch is not None
 
     def kinds(self, facts: d.Facts) -> tuple[str, ...]:
