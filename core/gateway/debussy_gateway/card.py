@@ -26,9 +26,9 @@ POST   /cards/{id}/archive                      {reason?}  out of the default li
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
 POST   /cards/{id}/comments                     {artifact, text}  a comment on a capture of it, told to its orchestrator
-POST   /cards/{id}/answers                      {artifact, question, option?, note?} or a list of them  answers to questions of a
+POST   /cards/{id}/answers                      {artifact, question, option?, note?}, a list of them, or {answers, closing?}  answers to questions of a
                                                  questionnaire on it, a journal line each (all or none), told to its orchestrator in one
-                                                 message; an option, a note or both: a note alone is a free answer; it moves nothing
+                                                 message, a closing word at its end; an option, a note or both: a note alone is a free answer; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline, never with the right to run a script (a prototype: its own, apart)
 GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
@@ -48,6 +48,7 @@ from debussy.build import Debussy
 from debussy.card import (
     Answer,
     Answered,
+    Answers,
     Arm,
     ArmableIssues,
     Ask,
@@ -198,7 +199,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.demand(id, body, DIRECTOR)
 
     @r.post("/{id}/answers", response_model=Answered)
-    def answer_card(id: str, body: Answer | list[Answer]) -> Answered:
+    def answer_card(id: str, body: Answer | list[Answer] | Answers) -> Answered:
+        if isinstance(body, Answers):
+            return bricks().cards.answer(id, body.answers, DIRECTOR, body.closing)
         return bricks().cards.answer(id, body, DIRECTOR)
 
     @r.post("/{id}/comments", response_model=Commented)
