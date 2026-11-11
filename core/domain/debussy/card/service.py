@@ -139,7 +139,7 @@ from debussy.card.views import (
     Written,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, engine
-from debussy.kernel.clock import now, shifted
+from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -760,6 +760,7 @@ class Cards:
             opened += self._open_due(board, rules)
             self._announce(board, engine("sweep"))
             self._stage(board, engine("sweep"))
+            self._watch(board, engine("sweep"))
         return Released(started=started, opened=opened)
 
     def routines(self, board: str) -> Routines:
@@ -1125,28 +1126,73 @@ class Cards:
             text = f"La carte {c.id} « {c.title} » {sojourn} ({where}). " + (
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
-            birth = Birth(
-                role=o.role,
-                owner=f"board:{board}",
-                title=clipped_title(f"Stage master de l'état {c.state} du board {board}"),
-                cwd=self._boards.workdir(board),
-                brief=o.brief,
-                default=o.default,
-                over=o.over,
-                threshold=o.threshold,
-                relief=True,  # a Stage Master's post relieves it at its threshold (ADR 0042, D5): the board's pass does
-            )
-            try:
-                self._agents.tell(
-                    AssignmentTell(
-                        name=f"stage-{board}-{c.state}", text=f"{text}\nRelis-la : `debussy card show --id {c.id}`.", birth=birth
-                    ),
-                    caller,
-                )
-            except DomainError:
+            if not self._tell_agent(
+                board,
+                f"stage-{board}-{c.state}",
+                f"Stage master de l'état {c.state} du board {board}",
+                f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
+                o,
+                caller,
+            ):
                 continue
             with self._lock:
                 self._store.set_stage_told(c.id, (c.state, c.state_at))
+
+    def _watch(self, board: str, caller: Caller) -> None:
+        """Each card stalled (ADR 0046) is told to a task master of the board, once per stop: the agent that already keeps it, or the
+        first with a place in its pool (`pool` cards, those kept until they end), or a new one, born at its first card. A card finished
+        or archived frees its place. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
+        try:
+            rules = self._boards.rules(board)
+        except DomainError:
+            return
+        o = rules.cards.watch()
+        if o is None:
+            return
+        on = self.on_board(board)
+        live = [p for col in on.columns for s in col.states for p in s.cards] + on.strays
+        with self._lock:
+            kept = self._store.watched(board)
+            ending = self._store.watch_ended(board, (s.id for s in rules.cards.states if s.end))  # by the ledger, not by the page's 500
+            self._store.clear_watch(ending)
+            told = self._store.watch_told(p.card.id for p in live)
+        keepers = Counter(w for id, w in kept.items() if id not in ending)
+        for p in sorted((p for p in live if p.activity.stalled), key=lambda p: p.card.id):
+            c, since = p.card, p.activity.since
+            if told.get(c.id) == since:
+                continue
+            ago = round(seconds(since, self._clock()) / 60)
+            name = kept.get(c.id) or next(n for n in (f"task-{board}-{i}" for i in range(1, len(keepers) + 2)) if keepers[n] < o.pool)
+            text = (
+                f"La carte {c.id} « {c.title} » est arrêtée depuis {since} (il y a {ago} min), sans explication. Relis-la : `debussy card show --id {c.id}`,"
+                f" puis demande à son orchestrateur de dire pourquoi : `debussy card relaunch --id {c.id}`."
+            )
+            if not self._tell_agent(board, name, f"Task master {name.rsplit('-', 1)[1]} du board {board}", text, o, caller):
+                continue
+            with self._lock:
+                self._store.set_watch(c.id, name, since)
+            keepers[name] += c.id not in kept
+            kept[c.id] = name
+
+    def _tell_agent(self, board: str, name: str, title: str, text: str, o: Orchestration, caller: Caller) -> bool:
+        """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),
+        in the board's workdir, and relieved at its threshold (ADR 0042, D5) by the board's pass; False when it was refused (the pause)."""
+        birth = Birth(
+            role=o.role,
+            owner=f"board:{board}",
+            title=clipped_title(title),
+            cwd=self._boards.workdir(board),
+            brief=o.brief,
+            default=o.default,
+            over=o.over,
+            threshold=o.threshold,
+            relief=True,
+        )
+        try:
+            self._agents.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
+        except DomainError:
+            return False
+        return True
 
     @staticmethod
     def _address(c: CardEntry, o: Orchestration, cwd: str, text: str = "") -> AssignmentTell:

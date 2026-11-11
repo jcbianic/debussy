@@ -58,6 +58,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V7,  # 40. agent_proposals: what a learning proposes of an agent's file, for the Director to accept or refuse
     agent.SCHEMA_V8,  # 41. assignment_ended: where the Agent brick's pass read the runs that ended up to
     board.SCHEMA_V9,  # 42. board_pause: a board paused, since when, this machine's
+    card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task master that keeps a stalled card, and the stop it was last told of (ADR 0046)
 )
 
 

@@ -16,3 +16,14 @@ d'un genre déclaré par le type, écrite après l'arrêt (`since`). Tests : `do
 `ended_at` de la nouvelle session, vérifié), `cli/tests/test_card_cli.py`.
 Écart : `card list` n'affiche pas l'activité, donc seul `card show` dit `stalled`. `question` : voir ADR (genre déclaré, déjà `awaits`).
 Vérifié : `ended_at` après relève = celui de la session courante (test vert) ; si la nouvelle session n'a pas encore couru, `since` = `started_at`.
+
+## Tranche 3 — `card-57-task-master-garde` (sur la 2) : la garde, le pool et le message
+Fait : `card.SCHEMA_V11` (entrée **40**, ligne dans `schema.lock`) : `card_watch(card_id, watcher)` et `card_watch_told(card_id, since)` ;
+store : `watched`, `watch_told`, `set_watch`, `clear_watch` ; service : `_watch` dans `sweep` après `_stage`, `_tell_agent` factorisé
+(partagé avec `_stage`, qui s'en trouve plus court). Tests : `domain/tests/test_card_watch.py` (7 arrêtées / pool 5 → 5 et 2 ; rejouer ne
+double rien ; redit au nouvel arrêt, même gardien ; expliquée → non dite ; carte finie ou archivée libère sa place ; pause → dit à la
+passe suivante ; board sans `[watch]` → personne).
+Écarts : `card_watch` n'a pas de colonne `since` (inutile : la garde dure jusqu'à la fin de la carte). Le `_watch` lit les cartes par
+`on_board` (l'activité y est déjà calculée avec l'horloge de Card).
+**Risque de fusion** : `origin/v5` a déjà les migrations 40 et 41 (agent.SCHEMA_V7, V8) : ma migration devra être renumérotée **42** (et sa
+ligne dans `schema.lock`) quand la pile sera fusionnée avec `v5`.
