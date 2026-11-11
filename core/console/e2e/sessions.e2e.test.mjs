@@ -1229,6 +1229,42 @@ test("a board's master has several conversations: a new one is begun, each is re
   await page.keyboard.press("Escape");
 });
 
+test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {
+  const shots = "/tmp/card9/demo";
+  mkdirSync(shots, { recursive: true });
+  await page.goto(`${BASE}/login#${key}`);   // the door: the test stands alone
+  await page.waitForURL(/\/sessions$/);
+  await page.goto(`${BASE}/organisation/hr`);
+  const open = page.locator("[data-test=agent-talk-open]");
+  await open.waitFor();
+  await hydrated();
+  await page.screenshot({ path: join(shots, "1-page.png") });
+  await open.click();
+  const panel = page.locator("[role=dialog]");
+  await panel.locator("[data-test=agent-talk-start]").waitFor();
+  await page.screenshot({ path: join(shots, "2-panneau-vide.png") });
+  await panel.locator("[data-test=agent-talk]").fill("Que sais-tu de nos agents ?");
+  await panel.getByRole("button", { name: "Dire à l'agent" }).click();
+  await panel.locator("[data-test=chat]").getByText("Que sais-tu de nos agents ?").first().waitFor();
+  await panel.locator("[data-test=chat]").getByText("Je lis :").first().waitFor();   // the fake claude's answer
+  await page.screenshot({ path: join(shots, "3-message-et-reponse.png") });
+  const pick = panel.locator("[data-test=agent-talk-pick]");
+  await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
+  await panel.locator("[data-test=agent-talk]").fill("Un autre sujet.");
+  await panel.getByRole("button", { name: "Dire à l'agent" }).click();
+  await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
+  assert.equal(await pick.getByRole("button").count(), 3);   // two conversations and the new one to begin
+  await page.screenshot({ path: join(shots, "4-deux-conversations.png") });
+  // archiving has no button in the panel: it is the session's (its page); the panel then says the conversation is archived
+  const names = await pick.getByRole("button").allInnerTexts();
+  const archived = await gateway(`/sessions/${names[1]}/archive`, { method: "POST", headers: json, body: "{}" });
+  assert.equal(archived.status, 200);
+  await page.goto(`${BASE}/organisation/hr`);
+  await page.locator("[data-test=agent-talk-open]").click();
+  await pick.getByRole("button", { name: `${names[1]} (archivée)` }).waitFor();
+  await page.keyboard.press("Escape");
+});
+
 test("a board's journal, a view of its page, keeps what happened to it, and the Director notes in it", async () => {
   await page.goto(`${BASE}/boards/flux`);
   await page.click("[data-test=board-tab] button:has-text('Journal')");
