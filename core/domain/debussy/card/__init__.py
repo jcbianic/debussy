@@ -15,6 +15,8 @@ another brick, an extension):
     cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, with no cap of 500)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.works("satie")                           # the work of each orchestrator post it holds: each card of the type, its outcome, the Director's interventions
+    cards.waiting("self")                         # what waits on a board, by reason (capacity, start, state, paused, gate), whatever its search
+    cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.awaiting()                               # the cards that await the Director, every board, the longest wait first
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
@@ -76,6 +78,7 @@ from debussy.card.views import (
     ArmableIssues,
     Ask,
     AwaitingCards,
+    BoardStats,
     CardActivity,
     CardCounts,
     CardDetail,
@@ -99,6 +102,7 @@ from debussy.card.views import (
     TimelineRow,
     TimeSplit,
     TurnsView,
+    WaitingCards,
     Write,
     Written,
 )
@@ -148,6 +152,7 @@ __all__ = [
     "ArmableIssues",
     "Ask",
     "AwaitingCards",
+    "BoardStats",
     "CardActivity",
     "CardCounts",
     "CardDetail",
@@ -172,6 +177,7 @@ __all__ = [
     "Timeline",
     "TimelineRow",
     "TurnsView",
+    "WaitingCards",
     "Write",
     "Written",
     "commands_on_board",

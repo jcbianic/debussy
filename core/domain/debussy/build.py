@@ -82,7 +82,7 @@ class Debussy:
         """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
         return self.assignments.renewal(owner, role)
 
-    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept]:
+    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | lane.Woken | Sampled | QuotaSampled | Swept]:
         """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
         (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
@@ -93,6 +93,7 @@ class Debussy:
             "host": self.host.sample(),
             "queue": self.queue.sweep(),
             "quota": self.account.sample(),
+            "lanes": self.lanes.sweep(),  # the last: it reads the cards the others moved
         }
 
 
@@ -147,7 +148,7 @@ def build(settings: Settings | None = None) -> Debussy:
         assignments=assignments,
         boards=boards,
         cards=cards,
-        lanes=lane.wire(ledger, sessions, boards, cards),
+        lanes=lane.wire(ledger, s, sessions, boards, cards, assignments),
         host=machine,
         queue=queue.wire(ledger, s, pressure=queue_pressure(machine)),  # the queue reads the machine through the root: it names no brick
         instance=keeper,
