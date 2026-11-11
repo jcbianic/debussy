@@ -208,7 +208,9 @@ delivers it once the gate opens, so a caller never retries.
 _Avoid_: Guard, lock
 
 **Pause**:
-The hard gate the Director sets on a host to refuse every new run.
+The hard gate the Director sets on a host to refuse every new run. A **board** can be paused too (ADR 0044): it starts no card in
+line and opens no routine, the cards at work finish, and its capacity stays as it was. A board's **state** has its own pause
+(ADR 0037): it places no card that was not there. The three are independent and hold together.
 _Avoid_: Freeze, maintenance mode
 
 **Capacity**:
