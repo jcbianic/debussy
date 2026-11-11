@@ -1473,9 +1473,12 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
   assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["ORCHESTRATEUR", "CADRAGE", "REVUE", "OBSERVABILITÉ"]);
   await page.click("[data-test=card-tab-questions]");
-  await page.click("[data-test=card-answer-tri-a]");
-  await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
-  assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
+  await page.click("[data-test=card-answer-tri-a]");   // a draft: nothing leaves before the recap and its one send
+  await page.click("[data-test=card-next]");
+  await page.locator("[data-test=card-recap-tri]", { hasText: "Activité" }).waitFor();
+  await page.click("[data-test=card-send]");
+  await page.waitForFunction(() => !document.querySelector("[data-test=card-tab-questions] .card-tab__dot"));   // answered: no question is open
+  assert.doesNotMatch(debussy("card", "show", "--id", String(id)).stdout, /question tri .*open/);
 });
 
 test("a card whose orchestrator ran opens on its talk until it is read, when no verdict has anything to show", async () => {
