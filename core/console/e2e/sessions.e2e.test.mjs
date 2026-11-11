@@ -2728,6 +2728,42 @@ test("a card whose orchestrator rested without a word is stalled after the board
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
 });
 
+test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {
+  // last of the file: the agent it plays stays listed on the Organisation page; only an agent whose file writes `conversation = true` is conversed with (ADR 0050)
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\nconversation = true\n[persona]\nname = "AIR"\n');
+  const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name) });   // the card's demo
+  await page.goto(`${BASE}/organisation/air`);
+  const open = page.locator("[data-test=agent-talk-open]");
+  await open.waitFor();
+  await hydrated();
+  await shot("1-page.png");
+  await open.click();
+  const panel = page.locator("[role=dialog]");
+  await panel.locator("[data-test=agent-talk-start]").waitFor();
+  await shot("2-panneau-vide.png");
+  await panel.locator("[data-test=agent-talk]").fill("Que sais-tu de nos agents ?");
+  await panel.getByRole("button", { name: "Dire à l'agent" }).click();
+  await panel.locator("[data-test=chat]").getByText("Que sais-tu de nos agents ?").first().waitFor();
+  await panel.locator("[data-test=chat]").getByText("Je lis :").first().waitFor();   // the fake claude's answer
+  await shot("3-message-et-reponse.png");
+  const pick = panel.locator("[data-test=agent-talk-pick]");
+  await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
+  await panel.locator("[data-test=agent-talk]").fill("Un autre sujet.");
+  await panel.getByRole("button", { name: "Dire à l'agent" }).click();
+  await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
+  assert.equal(await pick.getByRole("button").count(), 3);   // two conversations and the new one to begin
+  await shot("4-deux-conversations.png");
+  // archiving has no button in the panel: it is the session's (its page); the panel then says the conversation is archived
+  const names = await pick.getByRole("button").allInnerTexts();
+  const archived = await gateway(`/sessions/${names[1]}/archive`, { method: "POST", headers: json, body: "{}" });
+  assert.equal(archived.status, 200);
+  await page.goto(`${BASE}/organisation/air`);
+  await page.locator("[data-test=agent-talk-open]").click();
+  await pick.getByRole("button", { name: `${names[1]} (archivée)` }).waitFor();
+  await page.keyboard.press("Escape");
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {

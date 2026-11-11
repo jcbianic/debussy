@@ -13,6 +13,7 @@ export type AgentPost = Schemas["AgentPost"];
 export type AgentAssignment = AgentDetail["assignments"][number];
 export type AgentVersion = AgentDetail["versions"][number];
 export type AgentProposal = AgentDetail["proposals"][number];
+export type AgentTalk = { conversation?: string; new?: boolean };   // who a message is for: a conversation by its name, or a new one
 export type Learning = Schemas["Learning"];
 export type LearningAmong = NonNullable<Learning["among"]>;
 export type PostComparison = Schemas["PostComparison"];
