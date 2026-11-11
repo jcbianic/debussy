@@ -5,6 +5,7 @@
                             registers the board once its file is there. In an instance only.
   check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
+  describe(key, req, caller)  its name, description, icon or colour changed alone, in the `[board]` table of its file; then as `edit`
   get(key)                  a board: its active definition, its clone, its assignments' sessions and its master's among them, its journal;
                             what the console polls, so it reads no file
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
@@ -59,7 +60,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from debussy.agent import AgentPost, Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import clones, definition, grammar, prompts
+from debussy.board import clones, definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board.files import BoardFiles
 from debussy.board.github import Gh
@@ -75,6 +76,7 @@ from debussy.board.views import (
     CardTypeText,
     Checked,
     CloneView,
+    Describe,
     FileView,
     GroupIssues,
     IssueGroups,
@@ -173,6 +175,8 @@ class Boards:
         """A board asked for: its author, an agent the board owns, starts in the instance's repository, told what to write. The board exists once its
         file is there and valid (the pass registers it); until then the list shows it as pending."""
         id, files = d.checked_id(req.id), self._folder()
+        if id.startswith(poste.PREFIX):
+            raise refused("RESERVED", f"le préfixe {poste.PREFIX} est réservé au core : ses boards sont ceux des postes, pas le vôtre")
         repository, clone = d.checked_repository(req.repository), _checked_path(req.clone)
         name, on_file = req.name.strip() or id, files.read(id) is not None
         with self._lock:
@@ -224,6 +228,18 @@ class Boards:
                 self._place(b.id),
             )
 
+    def describe(self, key: str, req: Describe, caller: Caller = DIRECTOR) -> BoardView:
+        """Its name, description, icon or colour (what `req` gives) changed in the `[board]` table of its file, the rest of the file as
+        it was, then adopted as an edit is: checked whole (an unknown icon or colour is refused), journalled."""
+        changes = {k: v for k, v in req.model_dump().items() if v is not None}
+        if not changes:
+            raise invalid("NOTHING", "rien à changer : donnez un nom, une description, une icône ou une couleur")
+        files = self._folder()
+        with self._lock:
+            b = self._need(key)
+        text = files.read(b.id)
+        return self.edit(b.id, grammar.describe(b.definition if text is None else text, changes), caller)
+
     def tell(
         self,
         key: str,
@@ -255,7 +271,7 @@ class Boards:
         self, key: str, text: str, caller: Caller, conversation: str = "", new: bool = False, files: list[Attachment] | None = None
     ) -> Told:
         """The message to the master, in the conversation it names, its agent born when there is none to speak to (to repair the
-        board's file, if it no longer reads)."""
+        board's file, if it no longer reads); refused when the board has no master."""
         if not files:
             checked_text(text)
         with self._lock:
@@ -263,13 +279,22 @@ class Boards:
             groups = tuple(self._store.groups(b.id))
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
+        if x is not None and x.master is None:
+            raise refused("NO_MASTER", f"le board {b.id} n'a pas de master (master = false dans son fichier) : personne à qui parler")
         name = x.name if x else b.name
         brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := self._conversation(talks, conversation, new)) is not None:
             if held.due:  # its context reached its threshold: its post passes the hand before its next run
-                return self._relieve(b.id, held, self._master_birth(b, x, brief, held.title), why + text, caller, files)
+                return self._relieve(
+                    b.id,
+                    held,
+                    self._master_birth(b, x, brief, (held.current.title if held.current else "") or held.title),
+                    why + text,
+                    caller,
+                    files,
+                )
             return self._agents.tell(
                 AssignmentTell(name=held.key, text=why + text, files=files or []), caller
             )  # its role, whatever the board names now
@@ -334,6 +359,8 @@ class Boards:
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
         if a.name == f"master-{b.id}" or a.name.startswith(f"master-{b.id}."):
+            if x is not None and x.master is None:  # `master = false` since its conversations began: no post to relieve
+                return None
             with self._lock:
                 groups = tuple(self._store.groups(b.id))
             brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
@@ -383,7 +410,7 @@ class Boards:
         del caller  # a path of this machine, not of the instance's history: nothing keeps who designated it
         p = _checked_path(path)
         with self._lock, self._store.transaction():
-            id = self._need(key).id
+            id = self._without_model(self._need(key))
             self._store.designate(id, p)
             where = self._clone_path(id)
         return _clone_view(where, bool(p))
@@ -435,6 +462,7 @@ class Boards:
         with self._lock:
             found = self._store.listed()
         owned = self._agents.owned_by([f"board:{b.id}" for b in found]) if found else {}
+        ids = {b.id for b in found}
         held = []
         for b in found:
             try:
@@ -442,8 +470,10 @@ class Boards:
             except DomainError:
                 continue
             live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
-            for label, post in x.posts():
+            for n, (label, post) in enumerate(x.posts()):
                 shares, duty = post.shares(), _on_duty(b.id, x, label, live)
+                asked = poste.master_of(b.id)
+                requests = asked if x.master is not None and n == 0 and asked in ids else ""  # the Board Master's, the first post
                 held += [
                     AgentPost(
                         agent=id,
@@ -454,6 +484,7 @@ class Boards:
                         weight=weight,
                         share=shares[id],
                         on_duty=id in duty,
+                        requests=requests,
                     )
                     for id, weight in post.agents
                 ]
@@ -494,7 +525,7 @@ class Boards:
         del caller  # the machine's setting, not the instance's history: nothing keeps who set it
         g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone, req.status)
         with self._lock, self._store.transaction():
-            id = self._need(key).id
+            id = self._without_model(self._need(key))
             self._store.set_group(id, g)
             return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
 
@@ -502,7 +533,7 @@ class Boards:
         """One of the board's issue groups removed; the cards armed from its issues stay as they are. Returns the board's groups."""
         del caller
         with self._lock, self._store.transaction():
-            id = self._need(key).id
+            id = self._without_model(self._need(key))
             if not self._store.drop_group(id, group.strip()):
                 raise not_found("GROUP", f"le board {id} n'a pas de groupe d'issues {group!r}")
             return IssueGroups(board=id, groups=[IssueGroupView.of(x) for x in self._store.groups(id)])
@@ -512,6 +543,7 @@ class Boards:
         del caller
         with self._lock:
             b = self._need(key)
+            self._without_model(b)
             repository, where, designated = (
                 _read(b).repository or self._product,
                 self._clone_path(b.id),
@@ -530,11 +562,20 @@ class Boards:
     def sync(self) -> Synced:
         """The boards' folder read into the ledger: a valid file with no board is registered (by the engine), a valid file that
         differs from its board's active definition is adopted; an invalid one is left aside, its board staying as it was. Idempotent."""
+        if self._files is None:
+            return Synced()
+        registered, adopted = self._read_folder()
+        if self._write_posts():  # the files just written are read by the same pass
+            more, again = self._read_folder()
+            registered, adopted = registered + more, adopted + again
+        return Synced(registered=registered, adopted=adopted, relieved=self._relieved())
+
+    def _read_folder(self) -> tuple[builtins.list[str], builtins.list[str]]:
+        """The folder read into the ledger: the ids registered, the ids adopted."""
+        assert self._files is not None
         caller = engine("sweep")
         registered: builtins.list[str] = []
         adopted: builtins.list[str] = []
-        if self._files is None:
-            return Synced()
         found = [(id, self._readable(id)) for id in self._files.ids() if d.ID.fullmatch(id)]
         declared = self._agents.functions()
         with self._lock, self._store.transaction():
@@ -555,7 +596,26 @@ class Boards:
                 else:
                     self._adopt(b, x, text, caller)
                     adopted.append(id)
-        return Synced(registered=registered, adopted=adopted, relieved=self._relieved())
+        return registered, adopted
+
+    def _write_posts(self) -> bool:
+        """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Master's, and the Board Master's of
+        each board that has one and whose id leaves room for it. A file that is there is never written over, whatever it says."""
+        assert self._files is not None
+        with self._lock:
+            boards = self._store.listed()
+        wanted = {poste.INSTANCE: "Requêtes de l'Instance Master"}
+        for b in boards:
+            try:
+                x = _read(b)
+            except DomainError:
+                continue
+            if x.master is not None and len(poste.master_of(b.id)) <= d.ID_MAX:
+                wanted[poste.master_of(b.id)] = f"Requêtes du Board Master de {x.name}"
+        there = set(self._files.ids())
+        for id in wanted.keys() - there:
+            self._files.write(id, poste.stub(wanted[id]))
+        return bool(wanted.keys() - there)
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
@@ -718,6 +778,13 @@ class Boards:
         except DomainError:
             return None
 
+    def addressee(self, board: str) -> tuple[str, str] | None:
+        """Whose requests a post's board holds (ADR 0051): `("instance", "")`, or `("master", <board>)` for a Board Master's; None for a
+        board that is no post's (its definition does not take the post model, or its id is not the core's)."""
+        with self._lock:
+            b = self._need(board)
+        return poste.addressee(b.id) if not _problem(b.definition) and _parsed(b.definition).model == poste.NAME else None
+
     def workdir(self, board: str) -> str:
         """Where the board's sessions that work on its cards work: its clone if a git clone is there (looked at with the lock
         released), else the instance's repository."""
@@ -780,6 +847,13 @@ class Boards:
                     f"les boards {other.id} et {id} se disent tous deux « self » : un seul board est celui de l'instance elle-même"
                     f" ; retirez self = true de l'un des deux (boards/{id}.toml ou boards/{other.id}.toml)",
                 )
+
+    @staticmethod
+    def _without_model(b: BoardEntry) -> str:
+        """The board's id, refused when its file takes a model: the post's board has no repository (ADR 0051), so no clone nor issues."""
+        if not _problem(b.definition) and _parsed(b.definition).model:
+            raise refused("MODEL", f"le board {b.id} prend le modèle {_parsed(b.definition).model} : il n'a pas de dépôt")
+        return b.id
 
     def _adopt(self, b: BoardEntry, x: definition.Definition, text: str, caller: Caller) -> None:
         """The board's new active definition, in the caller's transaction, and its line in the journal."""

@@ -30,6 +30,10 @@ def test_without_a_session_every_route_but_health_and_director_answers_401(door)
         ("get", "/sessions/ceilings"),
         ("put", "/sessions/ceilings"),
         ("get", "/instance"),
+        ("get", "/director/persona"),
+        ("get", "/director/avatar"),
+        ("put", "/director/avatar"),
+        ("delete", "/director/avatar"),
         ("get", "/nowhere"),
         ("get", "/docs"),
     ):
@@ -90,3 +94,34 @@ def test_without_credentials_everyone_is_the_director(client):
     assert client.get("/director").json() == {"director": True, "asks": "key"}
     r = client.post("/director", json={"key": "n'importe"})
     assert r.status_code == 204 and "set-cookie" not in r.headers
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+
+
+def test_the_director_is_named_by_their_login_and_keeps_an_image_behind_the_door(door, credentials):
+    door.post("/director", json={"key": "la-cle"})
+    assert door.get("/director/persona").json() == {"name": "Directeur", "has_avatar": False}
+    assert door.get("/director/avatar").status_code == 404
+    credentials.set_login("jc", "un mot de passe")
+    put = door.put("/director/avatar", content=PNG, headers={"content-type": "image/png"})
+    assert put.status_code == 200 and put.json() == {"name": "jc", "has_avatar": True}
+    got = door.get("/director/avatar")
+    assert got.content == PNG and got.headers["content-type"] == "image/png"
+    assert door.get("/director/persona").json() == {"name": "jc", "has_avatar": True}
+    gone = door.delete("/director/avatar")
+    assert gone.json() == {"name": "jc", "has_avatar": False} and door.get("/director/avatar").status_code == 404
+
+
+def test_an_image_that_will_not_do_is_422(door):
+    door.post("/director", json={"key": "la-cle"})
+    for content, kind in ((PNG, "image/gif"), (b"", "image/png"), (b"pas une image", "image/png")):
+        r = door.put("/director/avatar", content=content, headers={"content-type": kind})
+        assert r.status_code == 422 and r.json()["code"] == "AVATAR", kind
+
+
+def test_without_credentials_the_director_has_no_image_to_change(client):
+    assert client.get("/director/persona").json() == {"name": "Directeur", "has_avatar": False}
+    assert client.get("/director/avatar").status_code == 404
+    for r in (client.put("/director/avatar", content=PNG, headers={"content-type": "image/png"}), client.delete("/director/avatar")):
+        assert r.status_code == 409 and r.json()["code"] == "NO_CREDENTIALS"

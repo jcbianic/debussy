@@ -55,6 +55,16 @@ class SetCapacity(BaseModel):
     state: str = ""  # empty: the board's own capacity
 
 
+class Describe(BaseModel):
+    """What the Director changes of a board's own words: its name, its description, its icon, its colour; what is not given stays as it
+    is, an empty icon or colour goes back to its default."""
+
+    name: str | None = Field(default=None, min_length=1)
+    description: str | None = None
+    icon: str | None = None
+    color: str | None = None
+
+
 class SetPause(BaseModel):
     """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused. With no
     `state`, the board itself: while it is paused, it starts no card in line and opens no routine (ADR 0048)."""
@@ -119,6 +129,7 @@ class StateView(View):
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
     master: PostView | None = None  # its Stage Master's post (ADR 0040, 0042); None: none
+    demandable: list[str] = []  # the artifact types the Director may demand for entering it (ADR 0044, D4); empty: none
 
     @classmethod
     def of(cls, s: d.State, x: definition.Cycle) -> StateView:
@@ -131,6 +142,7 @@ class StateView(View):
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
             master=PostView.of(s.master) if s.master else None,
+            demandable=list(s.demandable),
         )
 
 
@@ -144,10 +156,11 @@ class MoveView(View):
 
 
 class StepView(View):
-    """A state of a card's board, as a step a demand may aim at: its id and its label."""
+    """A state of a card's board, as a step a demand may aim at: its id, its label and the artifact types that may be demanded for it."""
 
     state: str
     label: str
+    demandable: list[str] = []
 
 
 class RetypeView(View):
@@ -175,10 +188,14 @@ class ArtifactTypeView(View):
     group: str = ""  # the category the console files it under; empty: none
     form: str = "file"  # file, questionnaire, link or captures
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit
+    interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
+    description: str = ""  # what it must hold; empty: the board says nothing
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
-        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional)
+        return cls(
+            id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, interactive=a.interactive, description=a.description
+        )
 
 
 class OptionView(View):
@@ -412,6 +429,7 @@ class Asked(View):
     label: str
     required: list[str]
     optional: list[str]
+    briefs: list[str] = []  # what each type asked that has a description must hold, a line each: « Label » : description
 
 
 class DemandedView(View):
@@ -426,6 +444,7 @@ class DemandedView(View):
     deposited: bool
     missing: bool
     always: bool
+    description: str = ""  # what the type must hold (its board's)
 
 
 class Orchestration(View):
@@ -460,7 +479,7 @@ class BoardView(View):
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
-    master: PostView = PostView.of(d.MASTER_POST)
+    master: PostView | None = PostView.of(d.MASTER_POST)  # its Board Master's post; None: it has none (`master = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
@@ -471,6 +490,7 @@ class BoardView(View):
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
     group: str = ""  # the name of the group of boards it is in, from the instance's `[[groups]]`; empty: a group without a name
     group_rank: int = 0  # where its group stands, from 0: boards listed one after the other with the same rank are one group
+    model: str = ""  # the core's model its file takes (`poste`: a post's board, ADR 0051); empty: it declares its own definition
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
@@ -541,7 +561,7 @@ class BoardView(View):
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
-            master=PostView.of(x.master),
+            master=PostView.of(x.master) if x.master else None,
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
             watch=WatchView.of(x.watch) if x.watch else None,
@@ -552,6 +572,7 @@ class BoardView(View):
             is_self=x.is_self,
             group=place[0],
             group_rank=place[1],
+            model=x.model,
         )
 
 
@@ -755,7 +776,9 @@ class Synced(View):
 
 
 class BoardLimits(View):
-    """The most a caller may type where the console asks it, the rules' own numbers: a board's id. The gateway serves them, so the
+    """The most a caller may type where the console asks it, the rules' own numbers and choices: a board's id, its icons and its colours. The gateway serves them, so the
     console never copies them."""
 
     id: int = d.ID_MAX
+    icons: list[str] = list(d.ICONS)  # those a board may take for its icon (Lucide's names)
+    colors: list[str] = list(d.COLORS)  # those a board may take for its colour

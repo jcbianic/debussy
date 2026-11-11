@@ -52,6 +52,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
               :loading="linksBusy" data-test="card-links-refresh" @click="emit('links')"
             />
           </header>
+          <p v-if="shelf.description && !shelf.count" class="card-panel__description" data-test="card-description">{{ shelf.description }}</p>
           <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
           <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(c) => emit('comment', c)" />
           <template v-else>
