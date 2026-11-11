@@ -22,7 +22,13 @@ fichier illisible suivent le défaut.
 **D4. Le board les rend** : `BoardDetail.conversations` (les agents, archivés aussi, la plus récente d'abord) et `BoardDetail.master`,
 la session courante de la conversation par défaut.
 
+**D5. Le titre d'une conversation est celui de sa session.** Le master l'écrit (`debussy session annotate --title "…"`, que Session
+permet déjà à la session elle-même), le brief le lui demande (après sa première réponse, et quand le sujet change), une relève le
+garde : la nouvelle session naît avec le titre de l'ancienne, sinon avec `Master du board …`. Ni verbe, ni table, ni migration. Déclaré,
+jamais prouvé (ADR 0018) : rien ne force le master à titrer, une conversation non titrée garde le titre par défaut. Écarté : un titre
+tenu par l'affectation, qu'il faudrait accorder à celui de la session.
+
 ## Ce qui n'est pas décidé
 
-Un titre de conversation donné par le Directeur ou écrit par le master ; l'archivage automatique d'une conversation qui se remplit ;
-nommer la conversation dans la ligne `told` du journal du board.
+L'archivage automatique d'une conversation qui se remplit ; nommer la conversation dans la ligne `told` du journal du board ; un titre
+donné par le Directeur depuis la console (la route `annotate` existe déjà).

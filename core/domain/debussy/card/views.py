@@ -23,6 +23,7 @@ from debussy.board import (
     StepView,
     WaitingView,
 )
+from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.model import CardEntry, issue_url
 from debussy.kernel.caller import key, shown
@@ -310,6 +311,7 @@ class ArtifactsOfType(View):
     type: str
     label: str
     form: str = "file"
+    description: str = ""  # what its board says it must hold
     count: int = 0
     awaited: bool = False
     open: int = 0
@@ -526,7 +528,7 @@ class CardListing(View):
 class PlacedCard(View):
     """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), the
     decisions it awaits, the lines of its journal that wait for an answer the Director may write (`waiting`: those, and no other, that
-    make it `awaits`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
+    make it `asks`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
     opening the card)."""
 
     card: CardView
@@ -538,17 +540,76 @@ class PlacedCard(View):
 
 
 class AwaitingCard(View):
-    """A card that awaits the Director, since when (its activity's), and whether it is late."""
+    """A card that waits for the Director: `word`, `asks` (an answer) or `awaits` (a verdict), since when (its activity's), and whether
+    it is late."""
 
     card: CardView
+    word: str
     since: str
     late: bool = False
 
 
 class AwaitingCards(View):
-    """The cards that await the Director on every board, the longest wait first."""
+    """The cards that wait for the Director on every board: those that ask an answer, then those that await a verdict, the longest
+    wait first in each."""
 
     cards: list[AwaitingCard]
+
+
+WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
+
+
+class WaitingCard(View):
+    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
+    next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
+    (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
+
+    card: int
+    title: str
+    reason: WaitReason
+    rank: int = 0
+    since: str = ""
+
+
+class WaitingCards(View):
+    """What waits on a board, whatever the reason: those of its board's queue first, by rank, then the others, the oldest first."""
+
+    board: str
+    cards: list[WaitingCard]
+
+
+class BoardStats(View):
+    """What a board has cost and delivered, from its cards' sessions' runs and its journal's stamps: `cost_24h_usd`, `cost_7d_usd`,
+    `cost_usd` (for ever) the cost of the runs started within each window; `budget_per_card_usd` the mean cost of a card that ended;
+    `delivery_median_s` the median seconds from a card's birth to its success, the Director's wait included, and `failure_rate` the
+    share of cards that ended in failure, both over the last 30 days; `delivered`, `failed`, `running` the cards by outcome. None:
+    nothing to draw it from."""
+
+    board: str
+    cost_24h_usd: float
+    cost_7d_usd: float
+    cost_usd: float
+    budget_per_card_usd: float | None = None
+    delivery_median_s: int | None = None
+    failure_rate: float | None = None
+    delivered: int
+    failed: int
+    running: int
+
+    @classmethod
+    def of(cls, board: str, t: st.Tally) -> BoardStats:
+        return cls(
+            board=board,
+            cost_24h_usd=t.cost_24h,
+            cost_7d_usd=t.cost_7d,
+            cost_usd=t.cost,
+            budget_per_card_usd=t.budget_per_card,
+            delivery_median_s=t.delivery_median,
+            failure_rate=t.failure_rate,
+            delivered=t.delivered,
+            failed=t.failed,
+            running=t.running,
+        )
 
 
 class CardCounts(View):
@@ -623,6 +684,7 @@ class CardsOnBoard(View):
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
     total: int = 0
+    open: int = 0  # the cards not archived at a state that is not an end of the board, whatever is searched (`total` follows the search)
     turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
     state_lines: dict[str, StateLineView] = {}  # its states' capacities held against the cards at them, for the states with a limit
 

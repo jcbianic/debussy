@@ -9,19 +9,19 @@ const base = { capacity: cap(), ceilings: ceilings(), busy: false, error: "" };
 
 test("it shows the runs over the cap, and what waits only when something does", async () => {
   const { find, set } = await mount(CapacityCard, base);
-  assert.equal(find("[data-test=capacity-card-ratio]")!.textContent, "3/4");
-  assert.equal(find("[data-test=capacity-card-waiting]"), null);
-  assert.equal(find("[data-test=capacity-card]")!.getAttribute("data-tone"), "ok");
+  assert.equal(find("[data-test=capacity-pill-ratio]")!.textContent, "3/4");
+  assert.equal(find("[data-test=capacity-pill-waiting]"), null);
+  assert.equal(find("[data-test=capacity-pill]")!.getAttribute("data-tone"), "ok");
   await set({ capacity: cap({ running: 4, waiting: 2 }) });
-  assert.equal(find("[data-test=capacity-card-waiting]")!.textContent, "+2");
-  assert.equal(find("[data-test=capacity-card]")!.getAttribute("data-tone"), "warn");
+  assert.equal(find("[data-test=capacity-pill-waiting]")!.textContent, "+2");
+  assert.equal(find("[data-test=capacity-pill]")!.getAttribute("data-tone"), "warn");
   await set({ capacity: cap({ budget_held: true }) });
-  assert.equal(find("[data-test=capacity-card]")!.getAttribute("data-tone"), "bad");
+  assert.equal(find("[data-test=capacity-pill]")!.getAttribute("data-tone"), "bad");
 });
 
 test("nothing before a first reading", async () => {
   const { find } = await mount(CapacityCard, { ...base, capacity: null });
-  assert.equal(find("[data-test=capacity-card]"), null);
+  assert.equal(find("[data-test=capacity-pill]"), null);
 });
 
 test("its popover says the fill, sets the cap one at a time within the bounds, and hands it back to the environment", async () => {

@@ -51,6 +51,16 @@ def parse_owner(text: str) -> Owner:
     return Owner(kind, ref)
 
 
+def talk_name(id: str, n: int = 1) -> str:
+    """The name of the `n`th conversation with the agent `id` (ADR 0050): `talk-<id>`, `talk-<id>.2`…"""
+    return f"talk-{id}" if n == 1 else f"talk-{id}.{n}"
+
+
+def is_talk(name: str, id: str) -> bool:
+    """Whether an assignment named `name` is a conversation with the agent `id`."""
+    return name == talk_name(id) or (name.startswith(f"{talk_name(id)}.") and name[len(talk_name(id)) + 1 :].isdigit())
+
+
 def checked_role(role: str) -> str:
     if KIND.fullmatch(role) is None:
         raise invalid("ROLE", f"rôle invalide {role!r} : un mot en minuscules (lead)")

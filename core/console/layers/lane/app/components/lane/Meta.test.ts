@@ -7,7 +7,7 @@ import Meta from "./Meta.vue";
 const detail = (lane: Partial<LaneDetail["lane"]> = {}, label: string | null = "Release"): LaneDetail => ({
   lane: { id: "1.8.0", board: "flux", type: "release", title: "La 1.8.0", brief: "", state: "scope", state_label: "Scope", destination: "", branch: "release/1.8.0", created_at: "2026-11-10T09:30:00Z", archived_at: null, ...lane },
   type: label === null ? null : { id: "release", label, states: [], birth: "scope", sources: {}, artifacts: [], decisions: [], journal: [], orchestrator: null, branch: "release", wake: [] },
-  journal: [],
+  activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, progress: "", progress_at: "" }, sessions: [], orchestrator: null, journal: [],
   moves: [], cards: [],
 });
 
