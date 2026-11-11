@@ -10,6 +10,8 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7", brief="…")), caller)   # born, then told
     assignments.tell(AssignmentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
+    assignments.delegate(Delegation(to="satie", brief="Relis la PR 12.", text="go"), session)   # a session of an assignment asks an agent
+                                  # below its own in the line (ADR 0042, D7): a delegation, owned by its assignment; refused out of the line
     assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
     assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
     assignments.agents()                                   # every agent declared (the core's, the instance's) or played, each completed, with its assignments
@@ -17,6 +19,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.face("lead")          # the image its persona names, in the instance's repository
     assignments.compared("lead")      # the agents of each post it holds compared on the post's assignments, by agent and by version (ADR 0042, D9)
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
+    assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
     assignments.renewal("assignment:3", "lead")   # when its sessions give way to a new one: its threshold (ADR 0042, D6), the pass's word
     assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
                                   # a relief relieved: a new assignment born, told the text and what waited; the former one archived
@@ -33,12 +36,13 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # D8): a learning born, an assignment of `hr` owned by `agent:lead`, told what lead is and what it did
     assignments.propose(file, why, caller)   # the learning's session proposes lead's file whole, and why: kept for the Director, and
                                   # shown on lead's page (`agent(id).proposals`) against its file now
+    assignments.decide("lead", 3, accept=True)   # the Director's decision: accepted, `agents/lead.toml` written (not committed)
 
     wire(ledger, settings, sessions, core=, functions=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
                               the instance's agents in its `agents/`, the core's (its own, `hr`, and those of the bricks above),
                               their functions among the words the bricks above give, the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V7       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V8       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
@@ -52,7 +56,7 @@ from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.learning import HR_AGENT
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
 from debussy.agent.views import (
     AgentComparisons,
     AgentDetail,
@@ -64,6 +68,7 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    Delegation,
     Learning,
     OwnerWork,
     PostHolder,
@@ -104,6 +109,7 @@ __all__ = [
     "SCHEMA_V5",
     "SCHEMA_V6",
     "SCHEMA_V7",
+    "SCHEMA_V8",
     "Agent",
     "AgentComparisons",
     "AgentDetail",
@@ -116,6 +122,7 @@ __all__ = [
     "AssignmentView",
     "Assignments",
     "Birth",
+    "Delegation",
     "Learning",
     "OwnerWork",
     "Persona",

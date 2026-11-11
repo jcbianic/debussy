@@ -60,6 +60,30 @@ class AssignmentTell(BaseModel):
     files: list[Attachment] = []  # attached to the message, as `Tell.files`
 
 
+class Delegation(BaseModel):
+    """What a session of an assignment asks an agent below its own in the line (ADR 0042, D7): `to`, that agent's id; `brief`, what the
+    delegation's first session is told before the text (what it works on); `name`, the delegation's, to speak to it again (none: the
+    brick names it); `title`, what its sessions are for."""
+
+    to: str
+    text: str = ""
+    brief: str = ""
+    name: str = ""
+    title: str = ""
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("to")
+    @classmethod
+    def _to(cls, v: str) -> str:
+        return d.checked_agent(v.strip())
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        return checked_title(v)
+
+
 class Learning(BaseModel):
     """What the Director asks an agent to learn from (ADR 0042, D8): the assignments born of its version now, its `last` newest, or all."""
 
@@ -430,6 +454,8 @@ class AgentDetail(View):
     posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []
+    given: list[AssignmentView] = []  # the delegations its assignments own, whatever their agent, newest first (ADR 0042, D2)
+    received: list[AssignmentView] = []  # its assignments that are delegations: their owner is an assignment
     comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
     learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
     proposals: list[AgentProposal] = []  # what they proposed, newest first

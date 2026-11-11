@@ -2,15 +2,21 @@
 // The decisions a card awaits, as its board names them, held at the foot of its page: each says on which deposits it is taken (a
 // click opens their tab, `open`), since when it awaits, and offers its options (a green one opens the way, the others go back to its
 // orchestrator with their note). An option that asks for a note is chosen once it is written, and then is the main button, the green one stepping back. The card computes what it awaits;
-// this draws it and says what was chosen.
+// this draws it and says what was chosen, with what the Director asks for the next step (BaseAsk: artifacts, required or optional).
 import type { CardAwaited, CardChoice } from "../../utils/cards";
 
-defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string }>();
+withDefaults(
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string }[] }>(),
+  { types: () => [], steps: () => [] },
+);
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
 const notes = ref<Record<string, string>>({});
+const ask = ref(emptyAsk());
 function choose(decision: string, option: string) {
-  emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim() });
+  const asked = askBody(ask.value);
+  emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim(), ...(asked ? { ask: asked } : {}) });
   notes.value = { ...notes.value, [decision]: "" };
+  ask.value = emptyAsk();
 }
 </script>
 
@@ -38,6 +44,7 @@ function choose(decision: string, option: string) {
         </div>
       </div>
     </article>
+    <BaseAsk v-model:form="ask" :types="types" :steps="steps" />
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   </section>
 </template>

@@ -17,18 +17,19 @@ test("its view is in the URL: its assignments by default, its instructions or it
   assert.equal(agentTab({ view: "instructions" }), "instructions");
   assert.equal(agentTab({ view: "learning" }), "learning");
   assert.equal(agentTab({ view: "comparison" }), "comparison");
+  assert.equal(agentTab({ view: "delegations" }), "delegations");
   assert.equal(agentTab({ view: "autre" }), "assignments");
   assert.deepEqual(agentTabQuery("assignments"), {});
   assert.deepEqual(agentTabQuery("versions"), { view: "versions" });
-  assert.deepEqual(agentTabs(3, 2, 1, 4).map((t) => [t.id, t.label]), [
-    ["assignments", "Affectations · 3"], ["versions", "Versions · 2"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
+  assert.deepEqual(agentTabs(3, 2, 1, 4, 5).map((t) => [t.id, t.label]), [
+    ["assignments", "Affectations · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
     ["learning", "Apprentissage · 4"],
   ]);
 });
 
 test("a command per view, each showing it, and one that opens « Apprendre de ses affectations »", () => {
   assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [
-    ["agent.assignments", ["a"]], ["agent.versions", ["v"]], ["agent.comparison", ["o"]], ["agent.instructions", ["i"]],
+    ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.comparison", ["o"]], ["agent.instructions", ["i"]],
     ["agent.learning", ["p"]], ["agent.learn", ["l"]],
   ]);
   const shown: string[] = [];
@@ -39,7 +40,8 @@ test("a command per view, each showing it, and one that opens « Apprendre de se
   acts["agent.assignments"]();
   acts["agent.learning"]();
   acts["agent.learn"]();
-  assert.deepEqual(shown, ["versions", "comparison", "instructions", "assignments", "learning", "learn"]);
+  acts["agent.delegations"]();
+  assert.deepEqual(shown, ["versions", "comparison", "instructions", "assignments", "learning", "learn", "delegations"]);
 });
 
 test("a learning reads the assignments of its version now by default, and is sent the count only for the last ones", () => {
