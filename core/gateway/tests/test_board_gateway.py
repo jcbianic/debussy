@@ -17,7 +17,8 @@ def test_a_board_asked_for_starts_its_author_session_and_is_listed_as_pending(cl
 def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, world):
     world.define("livraison", FLOW)
     listing = client.get("/boards").json()
-    assert listing["total"] == 1 and listing["boards"][0]["id"] == "livraison"
+    assert listing["total"] == 3 and listing["boards"][0]["id"] == "livraison"
+    assert [b["model"] for b in listing["boards"]] == ["", "poste", "poste"]
     d = client.get("/boards/livraison").json()
     assert "file" not in d and d["definition"] == FLOW  # polled: it reads no file
     assert client.get("/boards/livraison/file").json()["status"] == "same"  # its own route
@@ -26,6 +27,16 @@ def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, wor
     assert client.get("/boards", params={"q": "autr", "limit": 1, "offset": 0}).json()["total"] == 1
     assert client.get("/boards", params={"limit": 200}).status_code == 200
     assert client.get("/boards", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
+
+
+def test_a_board_s_name_description_icon_and_colour_are_patched_alone(client, world):
+    world.define("livraison", FLOW)
+    r = client.patch("/boards/livraison", json={"description": "Ce qui part.", "icon": "rocket", "color": "blue"})
+    assert r.status_code == 200 and (r.json()["name"], r.json()["description"], r.json()["icon"]) == ("Flux", "Ce qui part.", "rocket")
+    assert [s["id"] for s in r.json()["states"]] == ["todo", "doing", "done"]  # the rest of its file is as it was
+    assert client.patch("/boards/absent", json={"name": "x"}).status_code == 404
+    assert client.patch("/boards/livraison", json={"icon": "nope"}).status_code == 422
+    assert client.patch("/boards/livraison", json={}).status_code == 422  # nothing to change
 
 
 def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a_422(client):

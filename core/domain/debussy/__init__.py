@@ -4,7 +4,7 @@
     session/   the Session brick: its words and rules, its ledger, its runner, and `Sessions`, the one module callers talk to
     agent/     the Agent brick, above Session: a role held for an owner, played by sessions (ADR 0028); `Assignments`
     host/      the Host brick, beside Session: the machine's measures now and their history; `Host`
-    queue/     the Queue brick, beside Session: the line of the long commands sessions ask to run (ADR 0051); `Queue`
+    queue/     the Queue brick, beside Session: the line of the long commands sessions ask to run (ADR 0052); `Queue`
     board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`
     card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Boards`
     lane/      the Lane brick, above Card: a body of work on a board that lands as one, its type, its destination, its branch (ADR 0024); `Lanes`

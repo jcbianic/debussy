@@ -1,5 +1,5 @@
 """service: `Queue`, the deep module of the Queue brick: the long commands the instance's sessions and Director ask to run, in line
-(ADR 0051).
+(ADR 0052).
 
   submit(argv, cwd, caller, timeout_s)   a job, queued (refused during the pause) and the pass at once; its view
   get(id) / list()                       a job / every job: its state, its place in line and why it waits; ledger only, the console may poll

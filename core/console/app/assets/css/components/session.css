@@ -72,6 +72,7 @@
 .chat__run[data-state="next"] .chat__label::before { background: var(--sk-ground); box-shadow: inset 0 0 0 2px var(--sk-line2); }
 .chat__label b { color: var(--sk-ink); font-weight: 600; }
 .chat__said { display: flex; flex-direction: column; align-self: flex-end; align-items: flex-end; gap: 4px; max-width: min(620px, 86%); }
+.chat__said[data-side="left"] { align-self: flex-start; align-items: flex-start; }
 .chat__said .bubble { max-width: 100%; }
 .chat__seen { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ink3); font-size: 11px; }
 .chat__tick { color: var(--sk-ok); }

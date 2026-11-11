@@ -205,7 +205,9 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
   // the Director's session has no agent: it is drawn generic
-  assert.match(await page.locator("[data-test=persona] .persona__head").first().innerText(), /^Agent/);
+  assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Agent/);
+  // what the Director said is theirs, at the right
+  assert.equal(await page.locator(".chat__said").first().getAttribute("data-side"), "right");
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
 });
 
@@ -1090,7 +1092,6 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=board-sessions] a", { hasText: "author-flux" }).waitFor();   // the session that configured it
   await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
   await page.waitForURL(/\/boards\/flux$/);
-  await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
@@ -1136,7 +1137,33 @@ test("a card is put on the board in its first state, and dragged to the states i
   await page.locator("[data-test=board-state-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-doing]"));   // from todo, the starter allows doing only
   await page.locator("[data-test=board-state-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
-  assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
+  assert.equal((await page.locator("[data-test=board-open-count]").innerText()).trim(), "1");   // the badge: the cards not at an end
+});
+
+test("a board's header docks at the height of its rail, in the same panel", async () => {
+  const docks = await page.evaluate(() => {
+    const top = (sel) => getComputedStyle(document.querySelector(sel)).top;
+    const look = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.borderTopWidth, c.borderTopLeftRadius]; };
+    return { head: top(".page-head"), rail: top(".page__rail"), looks: [look(".page-head"), look(".page__rail")] };
+  });
+  assert.equal(docks.head, docks.rail);
+  assert.deepEqual(docks.looks[0], docks.looks[1]);
+});
+
+test("a board's name and description are edited from its page, and the sidebar and the header show them", async () => {
+  await page.click("[data-test=board-edit-open]");
+  await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux revu");
+  await page.fill("[data-test=board-edit-description] textarea, textarea[data-test=board-edit-description]", "Ce que le flux fait, en deux mots.");
+  await page.locator("[data-test=board-edit-color]").selectOption("blue");
+  await page.click("button[type=submit]:has-text('Enregistrer')");
+  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux revu" }).waitFor();
+  await page.locator("[data-test=board-description]", { hasText: "Ce que le flux fait" }).waitFor();
+  await page.locator("h1", { hasText: "Le flux revu" }).waitFor();
+  await page.click("[data-test=board-edit-open]");   // put back as it was: the next tests read the name
+  await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux");
+  await page.click("button[type=submit]:has-text('Enregistrer')");
+  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).waitFor();
+  await page.locator("h1", { hasText: /^\s*Le flux\s*\d*\s*$/ }).waitFor();
 });
 
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {
@@ -1212,20 +1239,25 @@ test("a board's master has several conversations: a new one is begun, each is re
   await page.goto(`${BASE}/boards/flux`);
   await page.locator("[data-test=board-master-pill]").click();
   const panel = page.locator("[role=dialog]");
-  const pick = panel.locator("[data-test=board-talk-pick]");
-  await pick.getByRole("button", { name: "+ Nouvelle conversation" }).click();
+  const row = (name) => panel.locator("[data-test=board-talk-row]", { has: page.locator("small", { hasText: new RegExp(`^${name.replaceAll(".", "\\.")}$`) }) });
+  const pick = (name) => row(name).locator("[data-test=board-talk-pick]");
+  await panel.locator("[data-test=board-talk-new]").click();
   await panel.locator("[data-test=board-talk]").fill("Un autre sujet.");
   await panel.locator("button:has-text('Dire au master')").click();
   await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
-  await pick.getByRole("button", { name: "master-flux.2", exact: true }).waitFor();
-  await pick.getByRole("button", { name: "master-flux", exact: true }).click();   // the first one keeps its own talk
+  await row("master-flux.2").waitFor();
+  await pick("master-flux").click();   // the first one keeps its own talk
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   assert.equal(await panel.locator("[data-test=chat]").getByText("Un autre sujet.").count(), 0);
-  await pick.getByRole("button", { name: "master-flux.2", exact: true }).click();
-  await panel.locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
-  await pick.getByRole("button", { name: "master-flux.2" }).waitFor({ state: "detached" });
+  await pick("master-flux.2").click();
+  await row("master-flux.2").locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
+  await row("master-flux.2").waitFor({ state: "detached" });
   await panel.locator("[data-test=board-talk-archived]").check();
-  await pick.getByRole("button", { name: "master-flux.2 (archivée)" }).waitFor();
+  await row("master-flux.2").locator(".board-talks__tag", { hasText: "archivée" }).waitFor();
+  // the panel is wide, in two columns: the list at the left of the chat
+  const [list, chat] = await Promise.all([panel.locator("[data-test=board-talks]").boundingBox(), panel.locator("[data-test=chat]").boundingBox()]);
+  assert.ok(chat.x >= list.x + list.width);
+  assert.ok((await panel.boundingBox()).width >= 0.7 * page.viewportSize().width);
   await page.keyboard.press("Escape");
 });
 
@@ -1950,7 +1982,7 @@ test("the header's capacity card shows the runs over the cap on any page, and it
   for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs
   await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the card gives way to the crumbs
   await page.goto(`${BASE}/account`);   // a page that is not the Sessions'
-  const card = page.locator("[data-test=capacity-card]");
+  const card = page.locator("[data-test=capacity-pill]");
   await card.waitFor();
   assert.match(await card.getAttribute("title"), /0 session\(s\) en cours sur 4/);
   await card.click();
@@ -1958,10 +1990,10 @@ test("the header's capacity card shows the runs over the cap on any page, and it
   assert.equal((await cap.innerText()).trim(), "4");
   await page.click("[data-test=capacity-more]");
   await cap.getByText("5", { exact: true }).waitFor();
-  await page.locator("[data-test=capacity-card][title*='sur 5']").waitFor();
+  await page.locator("[data-test=capacity-pill][title*='sur 5']").waitFor();
   assert.equal((await (await gateway("/sessions/ceilings")).json()).cap, 5, "the ledger has it");
   await page.getByRole("button", { name: "Remettre la valeur de l'environnement" }).click();   // the instance's own value again, for the tests that follow
-  await page.locator("[data-test=capacity-card][title*='sur 4']").waitFor();
+  await page.locator("[data-test=capacity-pill][title*='sur 4']").waitFor();
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1200, height: 800 });
 });
@@ -2618,11 +2650,11 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   const near = await flips();
   assert.ok(near.n <= 1, `the header flipped ${near.n} times on a page 30 px too tall`);
   assert.equal(near.compact, false, "a page 30 px too tall stays as it is: a shorter header would bring its sentinel back into view");
-  // Just past the room the guard asks for (the header is ~95 px tall, and the sentinel leaves at a scroll of ~20): it turns compact, once.
-  await overflowing(120);
+  // Just past the room the guard asks for (the header is ~111 px tall, a panel, and the sentinel leaves at a scroll of ~20): it turns compact, once.
+  await overflowing(150);
   await atTop();
   const edge = await flips();
-  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 120 px too tall`);
+  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 150 px too tall`);
   assert.ok(edge.compact);
   // Well over the header's height: it turns compact, under the bar, and stays so.
   await overflowing(400);
@@ -2630,7 +2662,7 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   const far = await flips();
   assert.equal(far.n, 1);
   assert.ok(far.compact);
-  assert.equal(far.top, 52);
+  assert.equal(far.top, 68);   // docked where the rail docks
   assert.ok(far.head <= 56, `the compact header is ${far.head} px tall: scroll-padding-top (page.css) assumes 56`);
   // Stopped just past the threshold (3 px past the scroll at which the sentinel leaves), on that long page, for as long as a reader may stop: the
   // browser's scroll anchoring must not bring the sentinel back as the header shortens (a drift of a few px is allowed, a flip is not).

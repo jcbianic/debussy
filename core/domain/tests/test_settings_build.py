@@ -187,3 +187,16 @@ def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp
     assert held == [("board:a", "Board Master", 100), ("board:b", "Board Master", 100)]
     assert [(p.scope, p.post) for p in d.assignments.agent("instance-master").posts] == [("instance:acme", "Instance Master")]
     assert d.assignments.functions()["instance-master"] == "instance-master"  # the core's, handed down
+
+
+def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(tmp_path):
+    d = _instance(tmp_path, "")
+    d.boards.sync()  # the post's boards, written by the pass
+    one = d.cards.create(NewCard(title="Une requête", board="poste-instance")).id
+    two = d.cards.create(NewCard(title="Une autre", board="poste-master-a")).id
+    d.cards.sweep()
+    d.cards.sweep()
+    told = [(s.name, m.body) for s in d.sessions.list().sessions for m in d.sessions.get(s.name).messages if "t'attend" in m.body]
+    assert len(told) == 2
+    assert any(f"La requête {one}" in body and name != "master-a" for name, body in told)  # the instance's master, a new subject
+    assert any(f"La requête {two}" in body and name == "master-a" for name, body in told)
