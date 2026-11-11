@@ -407,33 +407,53 @@ def placed_card(w):
     return next(p for col in on.columns for s in col.states for p in s.cards)
 
 
-def test_a_questionnaire_with_open_questions_makes_the_card_await_the_director_until_all_are_answered(auto, tmp_path):
-    assert auto.cards.get("1").activity.word != "awaits"
+def rest(w):
+    """The orchestrator's runs end, those its told answers started too: it rests, so nothing but what is asked of the Director comes before `idle`."""
+    while w.sessions.get("card-1").runs[-1].status in ("starting", "running"):
+        w.agent.finish(w.sessions.get("card-1").runs[-1].id)
+        w.sessions.sweep()
+
+
+def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_answered(auto, tmp_path):
+    assert auto.cards.get("1").activity.word != "asks"
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+    assert auto.cards.get("1").activity.word == "running"  # its orchestrator works: the answers will go to its queue
+    rest(auto)
     for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):  # the card's page and its board's
-        assert (read().word, read().since) == ("awaits", q.at)
-    assert [a.card.id for a in auto.cards.awaiting().cards] == [1]
+        assert (read().word, read().since, read().late) == ("asks", q.at, False)
+    assert auto.cards.awaiting().cards == []  # a questionnaire is no verdict: the Director's queue is the verdicts'
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
-    assert placed_card(auto).activity.word == "awaits"  # one question is still open
+    rest(auto)
+    assert placed_card(auto).activity.word == "asks"  # one question is still open
     auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
-    assert auto.cards.get("1").activity.word != "awaits" and placed_card(auto).activity.word != "awaits"
-    assert auto.cards.awaiting().cards == []
+    rest(auto)
+    assert auto.cards.get("1").activity.word == "idle" and placed_card(auto).activity.word == "idle"
     assert auto.cards.get("1").moves == placed_card(auto).moves  # it gates no move: only its activity says it waited
 
 
-def test_only_the_current_version_of_a_questionnaire_makes_the_card_wait(auto, tmp_path):
+def test_open_questions_do_not_hide_a_decision_the_director_alone_takes(auto, tmp_path):
+    deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+    deposit(auto, "framing", tmp_path, "framing.md")
+    rest(auto)
+    assert placed_card(auto).activity.word == "awaits"  # the verdict comes first, the questions wait behind it
+
+
+def test_only_the_current_version_of_a_questionnaire_makes_the_card_ask(auto, tmp_path):
     first = deposit(auto, "questions", tmp_path, "v1.toml", QUESTIONS)
     second = deposit(auto, "questions", tmp_path, "v2.toml", "[[questions]]" + QUESTIONS.split("[[questions]]")[1])
-    assert placed_card(auto).activity.word == "awaits"
+    rest(auto)
+    assert placed_card(auto).activity.word == "asks"
     auto.cards.answer("1", Answer(artifact=second.id, question="mobile", option="keep"), DIRECTOR)
-    assert placed_card(auto).activity.word != "awaits"  # the first version's open questions are no longer asked
+    rest(auto)
+    assert placed_card(auto).activity.word == "idle"  # the first version's open questions are no longer asked
     assert first.id != second.id
 
 
-def test_an_archived_card_with_an_open_questionnaire_awaits_nothing(auto, tmp_path):
+def test_an_archived_card_with_an_open_questionnaire_asks_nothing(auto, tmp_path):
     deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     auto.cards.archive("1", DIRECTOR, "fini")
-    assert auto.cards.get("1").activity.word != "awaits"
+    rest(auto)
+    assert auto.cards.get("1").activity.word != "asks"
 
 
 def test_answers_in_a_batch_write_a_line_each_and_tell_the_orchestrator_once(auto, tmp_path):
@@ -455,7 +475,8 @@ def test_answers_in_a_batch_write_a_line_each_and_tell_the_orchestrator_once(aut
     replies = [e for e in auto.cards.get("1").journal if e.kind == "reply"]
     assert [e.text for e in replies] == told.text.split("\n")
     assert [x.answer.note for x in shelves(auto)["questions"].versions[-1].deposits[0].questions] == ["Trop large.", "Autre."]
-    assert placed_card(auto).activity.word != "awaits"
+    rest(auto)
+    assert placed_card(auto).activity.word != "asks"
 
 
 def test_a_batch_is_written_whole_or_not_at_all(auto, tmp_path):
@@ -576,17 +597,20 @@ def test_the_branch_of_a_question_is_in_its_view_and_only_asked_questions_are_op
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
     assert shelves(auto)["questions"].open == 2  # « default » and now « why »
     auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
-    assert placed_card(auto).activity.word == "awaits"  # « why » is asked, and open
+    rest(auto)
+    assert placed_card(auto).activity.word == "asks"  # « why » is asked, and open
     auto.cards.answer("1", Answer(artifact=q.id, question="why", option="wide"), DIRECTOR)
-    assert placed_card(auto).activity.word != "awaits" and shelves(auto)["questions"].open == 0
+    rest(auto)
+    assert placed_card(auto).activity.word != "asks" and shelves(auto)["questions"].open == 0
 
 
-def test_a_question_whose_condition_is_not_met_does_not_make_the_card_await(auto, tmp_path):
+def test_a_question_whose_condition_is_not_met_does_not_make_the_card_ask(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
     auto.cards.answer(
         "1", [Answer(artifact=q.id, question="mobile", option="keep"), Answer(artifact=q.id, question="default", note="x")], DIRECTOR
     )
-    assert placed_card(auto).activity.word != "awaits" and shelves(auto)["questions"].open == 0
+    rest(auto)
+    assert placed_card(auto).activity.word != "asks" and shelves(auto)["questions"].open == 0
 
 
 def test_an_answer_that_changes_a_branch_closes_the_question_it_hides(auto, tmp_path):
@@ -596,9 +620,11 @@ def test_an_answer_that_changes_a_branch_closes_the_question_it_hides(auto, tmp_
         [Answer(artifact=q.id, question=i, option=o) for i, o in (("mobile", "drop"), ("default", "created"), ("why", "wide"))],
         DIRECTOR,
     )
-    assert placed_card(auto).activity.word != "awaits"
+    rest(auto)
+    assert placed_card(auto).activity.word != "asks"
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)  # « why » is no longer asked
-    assert placed_card(auto).activity.word != "awaits" and shelves(auto)["questions"].open == 0
+    rest(auto)
+    assert placed_card(auto).activity.word != "asks" and shelves(auto)["questions"].open == 0
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)  # asked again: its answer stands
     assert shelves(auto)["questions"].open == 0
 

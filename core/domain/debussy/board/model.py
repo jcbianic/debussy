@@ -79,7 +79,7 @@ WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says 
 POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
-type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
+type ActivityWord = Literal["done", "awaits", "failed", "running", "asks", "queued", "unstarted", "idle", "manual"]
 
 FORMS = ("file", "questionnaire", "link", "captures", "prototype")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
@@ -510,17 +510,20 @@ class Activity:
         at: Mapping[int, str],
         entered: str,
         now: str,
+        questions: Sequence[int] = (),
     ) -> Doing:
         """What a card is doing now (`activity`), since when and whether it is late at `now`. `end`: it is at an end state of its
         cycle. It awaits the Director for each decision only he takes (`on`: the artifact types it is taken on, one list a decision)
         and each waiting line he may answer (`lines`: its place in the journal); `awaiting_since` dates the wait from `deposits`
         and `at`. A wait is `late` once it has lasted this board's `late` minutes. `entered`: when it entered its state, what an
-        activity with no date of its own is since."""
+        activity with no date of its own is since. `questions`: the places of a questionnaire's open questions: the card `asks`,
+        which is no wait for the Director's verdict, so it is never `late`; it is dated by the earliest of them."""
         waits = bool(on or lines)
         awaiting = awaiting_since(on, deposits, at, entered, lines)
         word = activity(
             end=end,
             awaits=waits,
+            asks=bool(questions),
             failed_first=self.first == FAILED,
             orchestrated=works.orchestrated,
             orchestrator=works.orchestrator_status,
@@ -529,7 +532,13 @@ class Activity:
             sub_waiting=works.sub_waiting,
         )
         rested = works.ended_at or works.started_at
-        since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}
+        since = {
+            "awaits": awaiting,
+            "asks": min((at[n] for n in questions if n in at), default=""),
+            "failed": rested,
+            "idle": rested,
+            "queued": rested,
+        }
         return Doing(word, since.get(word) or entered, waits and bool(self.late) and minutes(awaiting, now) >= self.late)
 
 
@@ -537,7 +546,16 @@ class Activity:
 
 
 def activity(
-    *, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0, sub_waiting: int = 0
+    *,
+    end: bool,
+    awaits: bool,
+    failed_first: bool,
+    orchestrated: bool,
+    orchestrator: str,
+    active: int,
+    turn: int = 0,
+    sub_waiting: int = 0,
+    asks: bool = False,
 ) -> ActivityWord:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
     Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
@@ -555,6 +573,8 @@ def activity(
         return "queued"
     if active:
         return "running"
+    if asks:
+        return "asks"
     if orchestrator == "held" or sub_waiting:
         return "queued"
     if orchestrator:

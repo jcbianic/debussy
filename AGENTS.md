@@ -181,6 +181,20 @@ debussy instance init --dev`, then `uv sync && uv run debussy start` there, and 
 
 Before merging, run it on the pull request merged with the latest `v5`: two pull requests that each pass alone can fail together (#226 and #231 did). A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes.
 
+## Test frugally
+
+A build session runs the narrowest test first and the machine's capacity is shared: heavy runs are the exception.
+
+- Run the targeted test first (the file, the case: `uv run pytest path::test`, `node --test path`); the whole suite
+  (`uv run debussy test`) once, before delivering.
+- Do not rerun the whole suite for an error already isolated: fix, rerun that test.
+- Concurrency at most 2 (`node --test --test-concurrency=2`); for e2e, one shared browser per file, not one per test, when possible.
+- Prefer a unit or integration test when it covers the same thing; e2e for journeys, not for every case.
+- Before a heavy run (e2e, the full suite), read `debussy host show`; if the CPU is not `ok`, wait. (The overall level also
+  counts swap, which may stay `warn` on its own: read the CPU line.)
+- Never two heavy runs at once in a session; kill the Chromium processes left over (by PID, never `pkill -f` on a shared pattern).
+- No automatic retry loop on a flaky test: diagnose it.
+
 ## Where the design is
 
 `docs/GLOSSARY.md` (the words; the glossary lives in `docs/`, not at the root), `docs/adr/` (0011 the CLI, 0012 the ledger, 0013 the session module, 0014 the layout: bricks and edges, 0015 the instance, 0016 Session names no brick above it, rules stay in the brick, 0017 the board, 0018 identity is declared, never proven, 0019 the host, 0020 the account, 0021 artifacts, decisions and the card's orchestrator, 0022 the card type, 0023 the card's activity and its progress, 0024 the lane, 0025 the card's page: its course, its artifacts by category and version, the questionnaire, 0026 the sub-session inside the Session brick, 0027 the Director's key and login, 0028 the agent, 0029 arming a card from an issue, 0030 the card type's path, changed by framing, 0031 the keyboard: one keymap, the palette, the instance's `[shortcuts]` and their page, 0032 declared roles: the instance's, completed by a board, translated for Claude Code, 0033 captures, 0034 the board's capacity: who works at once, the others wait their line, 0035 the card's timeline, 0036 the capacity of a state: the cards in excess queue at it, 0037 a state's pause, 0038 the priority: who is served first when sessions wait for a place, 0039 the master's conversations: an agent each, archived as a session, 0040 the stage master: the agent a state names, told each card that enters it, 0041 the routine: a card a board opens by itself, 0042 the agent is an identity: it holds posts, which give it assignments; masters' reliefs and their threshold, 0044 the demand: the Director asks for artifacts for a step ahead, required or optional, 0045 the prototype: an HTML page played in a frame with no origin, whose return the Director confirms, 0047 the own card: a card's session writes on that card alone, 0048 the board's pause: a flag apart, its capacity untouched, what is new held back, 0049 the ceilings of Session: the cap on the runs and the budget, settings of the ledger the Director sets; the BUDGET gate comes after PAUSE and CAPACITY, 0050 the Director's conversations with any agent, from its page), `docs/operating/session-module.md`

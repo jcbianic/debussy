@@ -414,7 +414,7 @@ _Avoid_: Screenshot set, proof, evidence
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
 the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
 both (a note alone is a free answer, valid for any question), alone or in a batch; an answer is a line of the journal, a batch told to the
-orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question awaits the Director (ADR 0025). A
+orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question *asks*: an interactive session is awaited, no verdict (ADR 0023, D15; ADR 0025). A
 question may follow an option of an earlier one (`after`): it is **asked** only when that option was chosen; a question not asked is not
 open, and an answer to it is refused (ADR 0025, D2 bis). French: *questionnaire*.
 _Avoid_: Form, survey, poll
@@ -476,8 +476,9 @@ _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
 What a card is doing now, in one word the core computes from its state, what it awaits (the decisions the Director alone takes, the
-waiting lines he may answer) and its assignments' sessions: *done*, *awaits* (the Director), *failed*, *running*, *queued* (a gate holds
-its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+waiting lines he may answer) and its assignments' sessions: *done*, *awaits* (the Director's verdict), *failed*, *running*, *asks* (a questionnaire has open questions: an interactive session is
+awaited, and the answers go to its orchestrator's queue; it comes after the work), *queued* (a gate holds its orchestrator, or its board
+is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
