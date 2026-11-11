@@ -69,3 +69,29 @@ test("the talk leads the tabs, and a dot says the orchestrator is at work", asyn
   const live = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 0, live: true });
   assert.ok(live.find("[data-test=card-tab-talk] .card-tab__live"));
 });
+
+const asked = (type: string, more = {}) => ({ state: "validation", state_label: "À valider", type, type_label: type, required: true, deposited: false, missing: true, always: false, ...more });
+
+test("a type asked for is marked on its tab with how it is asked and whether it is deposited, the others not", async () => {
+  const demands = [asked("demo"), asked("framing", { required: false, missing: false, deposited: true })];
+  const { find } = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 1, demands });
+  assert.equal(find("[data-test=card-tab-demo] .card-tab__ask")!.getAttribute("title"), "demandé · obligatoire · manquant");
+  assert.equal(find("[data-test=card-tab-demo] .card-tab__ask")!.getAttribute("data-missing"), "true");
+  assert.equal(find("[data-test=card-tab-framing] .card-tab__ask")!.getAttribute("title"), "demandé · facultatif · déposé");
+  assert.equal(find("[data-test=card-tab-framing] .card-tab__ask")!.getAttribute("data-missing"), null);
+  assert.equal(find("[data-test=card-tab-questions] .card-tab__ask"), null);
+});
+
+test("the mark of a type asked for is read by a screen reader as it is by the title", async () => {
+  const { find } = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 1, demands: [asked("demo")] });
+  const mark = find("[data-test=card-tab-demo] .card-tab__ask")!;
+  assert.equal(mark.getAttribute("role"), "img");
+  assert.equal(mark.getAttribute("aria-label"), mark.getAttribute("title"));
+});
+
+test("a type's tab carries its description as its title, and none when the board says nothing", async () => {
+  const groups = [{ label: "", types: [{ ...GROUPS[0]!.types[0]!, description: "Le problème, le changement." }, { ...GROUPS[1]!.types[0]!, description: "" }] }];
+  const { find } = await mount(Tabs, { groups, active: "", journal: 0 });
+  assert.equal(find(`[data-test=card-tab-${groups[0]!.types[0]!.type}]`)!.getAttribute("title"), "Le problème, le changement.");
+  assert.equal(find(`[data-test=card-tab-${groups[0]!.types[1]!.type}]`)!.hasAttribute("title"), false);
+});

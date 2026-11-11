@@ -1,12 +1,17 @@
 /* What belongs to the Board brick alone (layers/board/app/components/board/). The rest of its look comes from the base components
-   (base.css). The colours come from the skin's tokens, never from a component. */
+   (base.css). The colours come from the palette's tokens, never from a component. */
 
 /* BoardTable and the instance's boards page: a link to a board or a session. */
 .board-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .board-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .board-states { color: var(--sk-ink2); font-size: 12.5px; }
 .board-name { display: inline-flex; align-items: center; gap: 8px; }
-.board-description { margin: 14px 0 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
+.board-description { margin: 8px 0 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
+.board-description__text { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.board-description__text[data-open] { display: block; -webkit-line-clamp: unset; }
+.board-description__toggle { padding: 0; border: 0; background: none; color: var(--sk-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.board-description__toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
+.board-open { margin-left: 10px; vertical-align: middle; font-size: 13px; }
 
 /* The boards page: the files of the folder that are no boards. */
 .board-unloaded { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
@@ -72,6 +77,7 @@
 /* A board's capacity: a pill with a square per place (a card at work, ringed when it awaits the Director; a free place, empty) and what waits, a minus and a plus beside it. */
 .board-capacity { display: inline-flex; align-items: center; gap: 6px; }
 .board-capacity__pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line); border-radius: 999px; color: var(--sk-ink2); font-size: 12px; }
+.board-capacity__pill[data-paused] { border-color: var(--sk-human); color: var(--sk-ink); }
 .board-capacity__slots { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .board-capacity__slot { width: 9px; height: 9px; border-radius: 2px; background: var(--sk-ok); }
 .board-capacity__slot[data-awaits] { background: var(--sk-human); box-shadow: 0 0 0 2px color-mix(in oklab, var(--sk-human) 35%, transparent); }
@@ -86,12 +92,37 @@
 .master-pill:hover, .master-pill:focus-visible { background: var(--sk-sunk); }
 .master-pill__crown { color: var(--sk-accent); }
 .master-pill__none { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
+.master-pill__waiting { color: var(--sk-accent); font-size: 12px; font-weight: 600; }
 
-/* BoardMaster: the conversation with a master, in a panel wide enough for it, which the chat fills to its height. */
-.board-talk { max-width: min(46rem, 100vw); }
-.board-talk__body { display: flex; flex-direction: column; overflow: hidden; }
-.board-talk__body .chat { flex: 1; height: auto; min-height: 0; }
+/* BoardMaster: the conversation with a master, in a panel wide enough for two columns: the conversations at the left (BoardTalks), the chat
+   at the right, which fills the height. Under the width of the page's rail the list folds above the chat. */
+:root { --sk-talk-width: 80rem; --sk-talk-list: 18rem; }
+.board-talk { max-width: min(var(--sk-talk-width), 100vw); }
+.board-talk__body { overflow: hidden; }
+.board-talk__layout { display: grid; grid-template-columns: var(--sk-talk-list) minmax(0, 1fr); gap: 16px; height: 100%; min-height: 0; }
+.board-talk__chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.board-talk__chat .chat { flex: 1; height: auto; min-height: 0; }
 .board-talk__start { display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 1100px) {
+  .board-talk__layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+  .board-talks__list { max-height: 9rem; }
+}
+
+/* BoardTalks: the conversations, a row each: its title, its name in small, its status, what marks it. */
+.board-talks { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.board-talks__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.board-talks__archived { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); }
+.board-talks__list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.board-talks__row { display: flex; align-items: flex-start; gap: 4px; border: 1px solid transparent; border-radius: var(--sk-radius); }
+.board-talks__row:hover { background: var(--sk-sunk); }
+.board-talks__row[aria-current] { border-color: var(--sk-accent); background: var(--sk-raised); }
+.board-talks__row[data-archived] { opacity: .65; }
+.board-talks__pick { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px; border: 0; background: none; color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
+.board-talks__title { overflow: hidden; font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.board-talks__pick small { overflow: hidden; color: var(--sk-ink2); font: 11px var(--sk-font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.board-talks__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--sk-ink2); }
+.board-talks__full, .board-talks__tag { padding: 0 6px; border: 1px solid var(--sk-warn); border-radius: var(--sk-round); color: var(--sk-warn); font-size: 11px; }
+.board-talks__tag { border-color: var(--sk-line2); color: var(--sk-ink2); }
 
 /* BoardJournal: what happened to the board, oldest first, each line signed; a note to write below. */
 .board-journal { display: flex; flex-direction: column; gap: 14px; max-width: 920px; margin-top: 4px; }
@@ -119,8 +150,6 @@
 .card-fab:focus-visible { outline: 2px solid var(--sk-ink); outline-offset: 3px; }
 .card-fab__boards { display: flex; flex-wrap: wrap; width: 100%; }   /* many boards: the tabs wrap rather than overflow the dialog */
 .card-fab__boards button { flex: 1 1 auto; }
-.board-talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
-.board-talk__archived { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); }
 
 /* BoardRoutines: a board's routines in its rail, one block each: its name and interval, what holds it back, its last card, its buttons. */
 .board-routines { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
@@ -151,5 +180,13 @@
 .board-flow__link[data-back] .board-flow__line { stroke-dasharray: 5 4; }
 .board-flow__link[data-selected] .board-flow__line { stroke: var(--sk-accent); stroke-width: 3; }
 .board-flow__hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.board-flow__frame { fill: none; stroke: var(--sk-line2); stroke-width: 1.5; }
+.board-flow__zone-label { fill: var(--sk-ink2); font: 600 12px var(--sk-font-ui); }
+.board-flow__zone[data-folded] .board-flow__frame { fill: var(--sk-surface); }
+.board-flow__zone:not([data-lit]) { opacity: .3; }
+.board-flow__fold { cursor: pointer; }
+.board-flow__fold-hit { fill: transparent; }
+.board-flow__fold:hover .board-flow__fold-hit, .board-flow__fold:focus-visible .board-flow__fold-hit { fill: var(--sk-raised); }
 .board-flow-facts h3 { margin: 0 0 6px; font-size: 14px; }
 .board-flow-facts ul { margin: 0 0 10px; padding-left: 18px; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
+.master-pill__name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

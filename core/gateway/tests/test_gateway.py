@@ -52,7 +52,7 @@ def test_the_limits_are_the_bricks_own(client):
     limits = SessionLimits()
     assert client.get("/limits").json() == {
         "session": {"title": limits.title, "file_bytes": limits.file_bytes, "files": limits.files},
-        "board": {"id": BoardLimits().id},
+        "board": {"id": BoardLimits().id, "icons": BoardLimits().icons, "colors": BoardLimits().colors},
     }
 
 
@@ -174,6 +174,7 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway
     j = gateway(d).get("/instance").json()
     assert (j["checkout"], j["runtime"], j["updatable"], j["dev"]) == (str(src), str(tmp_path / "state"), True, None)
     assert re.fullmatch(r"[0-9a-f]{7,}", j["commit"]) and j["instance"]["id"] == "acme" and "dev" not in j["instance"]
+    assert j["instance"]["ports"] == {"gateway": 3151, "console": 3150}  # where it listens, for the console's definition panel
     (src / "core").mkdir()
     (src / "core" / "pyproject.toml").write_text("")  # a checkout of Debussy: its workspace
     d.instance.set_dev(True)  # this machine runs it as a dev instance (`debussy instance dev`): the console sees it, no restart

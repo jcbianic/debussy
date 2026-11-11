@@ -1,0 +1,185 @@
+"""An interactive deposit suspends the verdict (card 20): a questionnaire always, a prototype when it is deposited with the flag. The
+decision on a framing is not awaited while an interactive deposit waits for its answer, nor until the pieces were deposited again after
+it. Through `Cards`, on an in-memory ledger; the grammar's `interactive` is read through `Boards`."""
+
+import pytest
+
+from debussy.board import Facts
+from debussy.card import Answer, NewCard, Write
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+
+BOARD = """
+[board]
+name = "Auto"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "questions"
+label = "Questions"
+form = "questionnaire"
+
+[[types.artifacts]]
+id = "maquette"
+label = "La maquette"
+form = "prototype"
+interactive = "optional"
+
+[[types.artifacts]]
+id = "notes"
+label = "Les notes"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+by = "director"
+options = [{ id = "go", label = "Go", green = true }]
+
+[[types.journal]]
+id = "prototype-answer"
+label = "Retour sur le prototype"
+by = "director"
+
+[agents.card-orchestrator]
+instructions = "Fais avancer la carte."
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+when = { decision = "framing" }
+"""
+
+QUESTIONS = """
+[[questions]]
+id = "mobile"
+text = "Garder la colonne ?"
+options = [{ id = "keep", label = "La garder" }, { id = "drop", label = "La retirer" }]
+
+[[questions]]
+id = "sort"
+text = "Quel tri ?"
+options = [{ id = "activity", label = "Activité" }, { id = "created", label = "Création" }]
+"""
+
+PAGE = "<!doctype html><title>Trois variantes</title>"
+ORCHESTRATOR = Caller("session", "id-0001")
+
+
+@pytest.fixture
+def card(world):
+    world.define("self", BOARD)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    return world
+
+
+def put(w, type, tmp_path, name, body="x", **kw):
+    f = tmp_path / name
+    f.write_text(body)
+    return w.cards.deposit("1", type, f, ORCHESTRATOR, **kw)
+
+
+def awaited(w):
+    return [x.id for x in w.cards.get("1").awaited]
+
+
+def answer(w, artifact, question):
+    w.cards.answer("1", Answer(artifact=artifact, question=question, option="keep" if question == "mobile" else "activity"), DIRECTOR)
+
+
+def refused(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+def test_a_questionnaire_with_no_answer_suspends_the_verdict(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    assert awaited(card) == ["framing"]
+    put(card, "questions", tmp_path, "q.toml", QUESTIONS)  # implicitly interactive: the type is
+    assert awaited(card) == []
+
+
+def test_answered_and_the_framing_deposited_again_the_verdict_is_awaited(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(card, q.id, "mobile")
+    assert awaited(card) == []  # one question left
+    answer(card, q.id, "sort")
+    assert awaited(card) == []  # the answer opens nothing: the framing was deposited before the questionnaire
+    put(card, "framing", tmp_path, "cadrage-v2.md")
+    assert awaited(card) == ["framing"]
+
+
+def test_a_new_questionnaire_suspends_the_verdict_again_until_the_framing_is_deposited_after_it(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(card, q.id, "mobile")
+    answer(card, q.id, "sort")
+    put(card, "framing", tmp_path, "cadrage-v2.md")
+    assert awaited(card) == ["framing"]
+    q2 = put(card, "questions", tmp_path, "q2.toml", QUESTIONS)
+    assert awaited(card) == []  # it waits for its answers
+    answer(card, q2.id, "mobile")
+    answer(card, q2.id, "sort")
+    assert awaited(card) == []  # answered, but the framing predates it
+    put(card, "framing", tmp_path, "cadrage-v3.md")
+    assert awaited(card) == ["framing"]
+
+
+def test_a_prototype_with_the_flag_suspends_the_verdict_until_a_choice_or_a_note(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True)
+    assert awaited(card) == []
+    card.cards.write("1", Write(kind="prototype-answer", text="Garde la variante B."), DIRECTOR)
+    assert awaited(card) == []  # the framing predates the prototype
+    put(card, "framing", tmp_path, "cadrage-v2.md")
+    assert awaited(card) == ["framing"]
+
+
+def test_a_choice_on_a_questionnaire_is_a_prototype_s_answer_too(card, tmp_path):
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(card, q.id, "mobile")
+    answer(card, q.id, "sort")
+    put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True)
+    put(card, "framing", tmp_path, "cadrage.md")
+    assert awaited(card) == []  # the prototype waits
+    answer(card, q.id, "mobile")  # a choice, after the prototype
+    assert awaited(card) == ["framing"]
+
+
+def test_a_prototype_with_no_flag_suspends_nothing(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    put(card, "maquette", tmp_path, "m.html", PAGE)
+    assert awaited(card) == ["framing"]
+
+
+def test_the_flag_is_refused_on_a_type_that_is_never_interactive_and_accepted_on_the_others(card, tmp_path):
+    assert refused(lambda: put(card, "notes", tmp_path, "n.md", interactive=True)) == (Kind.INVALID, "INTERACTIVE")
+    assert refused(lambda: put(card, "framing", tmp_path, "c.md", interactive=True)) == (Kind.INVALID, "INTERACTIVE")
+    assert card.cards.get("1").artifacts == []  # nothing was kept
+    assert put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True).id
+    assert put(card, "questions", tmp_path, "q.toml", QUESTIONS, interactive=True).id  # redundant, not refused
+
+
+@pytest.mark.parametrize("line", ['interactive = "sometimes"', "interactive = true"])
+def test_an_invalid_interactive_is_refused_by_the_grammar(world, line):
+    with pytest.raises(DomainError, match="never, optional ou always") as e:
+        world.boards.check(BOARD.replace('interactive = "optional"', line))
+    assert e.value.code == "DEFINITION"
+
+
+def test_the_grammar_says_what_each_type_does(world):
+    world.define("self", BOARD)
+    cards = world.boards.rules("self").cards
+    shown = {a: cards.artifact(Facts(type="work"), a).interactive for a in ("framing", "questions", "maquette", "notes")}
+    assert shown == {"framing": "never", "questions": "always", "maquette": "optional", "notes": "never"}

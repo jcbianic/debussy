@@ -5,7 +5,7 @@
   --font-display: var(--sk-font-display);
 }
 
-/* The ground: its colour, under what the skin lays on it (--sk-backdrop: a glow, a grid, a grain), still while the page scrolls. */
+/* The ground: its colour, under what the style lays on it (--sk-backdrop: a glow, a grid, a grain), still while the page scrolls. */
 html, body { background: var(--sk-backdrop); background-attachment: fixed; color: var(--sk-ink); font-family: var(--sk-font-ui); }
 body { font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antialiased; }
 

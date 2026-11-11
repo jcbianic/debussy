@@ -7,6 +7,7 @@
         not_restarted   bad    the last restart or update failed               —
         session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
+        budget          warn   the sessions' budget is reached: nothing starts  —
         unreachable     warn   the Product does not answer                     check (again)
         no_product      warn   the instance has no Product                     start
         behind          warn   a newer Debussy is there to take                update (from a checkout; installed: none yet)
@@ -19,7 +20,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from debussy.kernel.instance import FILE, Instance
+from debussy.kernel.instance import FILE, Instance, Ports
 from debussy.kernel.views import View
 
 if TYPE_CHECKING:
@@ -28,7 +29,8 @@ if TYPE_CHECKING:
     from debussy.instance.update import UpdateCheck
     from debussy.session import SessionView
 
-FIELDS = ("id", "name", "version", "icon", "product")  # what a person writes in `[instance]`; `folder` is where it was found
+# the fields of the definition a restart applies: `[instance]`'s, and `ports`, which `[ports]` writes; `folder` is where it was found
+FIELDS = ("id", "name", "version", "icon", "product", "ports", "master")
 
 Act = Literal["", "restart", "update", "start", "open", "check"]
 
@@ -40,7 +42,9 @@ class Change(View):
 
 
 class Attention(View):
-    kind: Literal["unreadable", "not_restarted", "session_failed", "paused", "unreachable", "no_product", "behind", "changed", "no_session"]
+    kind: Literal[
+        "unreadable", "not_restarted", "session_failed", "paused", "budget", "unreachable", "no_product", "behind", "changed", "no_session"
+    ]
     tone: Literal["bad", "warn", "info"]
     text: str
     detail: str = ""
@@ -52,6 +56,8 @@ class Attention(View):
 def _value(v: object) -> str | None:
     if v is None:
         return None
+    if isinstance(v, Ports):
+        return f"gateway {v.gateway} · console {v.console}"
     return str(v).lower() if isinstance(v, bool) else str(v)
 
 
@@ -87,6 +93,7 @@ def attention(
     sessions: list[SessionView],
     cycle: Phase,
     paused: bool,
+    budget_held: bool,
     update: UpdateCheck | None,
     product: ProductCheck | None,
 ) -> list[Attention]:
@@ -125,6 +132,15 @@ def attention(
                 tone="warn",
                 text="Debussy est en pause",
                 detail="rien de nouveau ne démarre tant que le fichier PAUSE est dans son état",
+            )
+        )
+    if budget_held:
+        out.append(
+            Attention(
+                kind="budget",
+                tone="warn",
+                text="Budget atteint : rien de nouveau ne démarre",
+                detail="dépensé = runs terminés ; relevez ou levez le budget dans le rail des Sessions",
             )
         )
     if instance.product is None:

@@ -12,12 +12,15 @@ Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `bu
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from debussy import account, agent, board, card, host, instance, lane, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
@@ -40,12 +43,23 @@ class Debussy:
     account: account.Accounts
 
     def ranking(self) -> session.Rank | None:
-        """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by its role, the board and
-        the state of the card it works for, found through its agent (Session names none of them). None: the instance orders nothing."""
+        """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by the function of the agent
+        that plays it (its role is the agent's id), the board and the state of the card it works for, found through its agent (Session
+        names none of them). None: the instance orders nothing. The agents' functions are their files': read once for the pass, when
+        it first ranks (Session ranks only when two sessions or more wait), never for a session."""
         priority = self.instance.definition.priority if self.instance.definition else Priority()
         if priority == Priority():
             return None
         places: dict[str, tuple[str, str]] = {}
+        functions: dict[str, str] | None = None
+
+        def function(role: str) -> str:
+            nonlocal functions
+            if not priority.functions:
+                return ""
+            if functions is None:
+                functions = self.assignments.functions()
+            return functions.get(role, "")
 
         def place(owner: str) -> tuple[str, str]:
             if owner not in places:
@@ -58,12 +72,18 @@ class Debussy:
                     places[owner] = (ref, "") if kind == "board" else ("", "")
             return places[owner]
 
-        return lambda owner, role: priority.rank(role, *place(owner))
+        return lambda owner, role: priority.rank(function(role), *place(owner))
 
-    def sweep(self) -> dict[str, session.Swept | board.Synced | card.Released | lane.Woken | Sampled | QuotaSampled]:
-        """The engine's pass over every brick, in order. Idempotent. An agent has none yet."""
+    def renewal(self, owner: str, role: str) -> session.Renewal | None:
+        """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
+        return self.assignments.renewal(owner, role)
+
+    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | lane.Woken | Sampled | QuotaSampled]:
+        """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
+        (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
-            "sessions": self.sessions.sweep(self.ranking()),
+            "sessions": self.sessions.sweep(self.ranking(), self.renewal),
+            "assignments": self.assignments.report(),
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
@@ -82,15 +102,23 @@ def build(settings: Settings | None = None) -> Debussy:
         sessions,
         core=(*board.core_agents(), *instance.CORE_AGENTS),
         functions=(*board.FUNCTIONS, *instance.FUNCTIONS),
-        posts=lambda id: boards.posts(id),
-    )  # the agents the bricks above declare, the posts they give, those an agent holds
+        posts=lambda: [*keeper.posts(), *boards.posts()],
+        works=lambda id: cards.works(id),
+    )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), and their work
     boards = board.wire(
         ledger, s, sessions, assignments, cards=card.commands_on_board
     )  # a board's master is told of its cards in Card's words
     accounts = account.wire(ledger, s, sessions)
+    keeper = instance.wire(ledger, s, sessions, assignments)
     cards = card.wire(
-        ledger, s, sessions, assignments, boards, quota=lambda worst: accounts.within(worst)
-    )  # a board's routines ask the quota's level
+        ledger,
+        s,
+        sessions,
+        assignments,
+        boards,
+        quota=lambda worst: accounts.within(worst),
+        wake=lambda b, state: waking(boards, keeper.start, b, state),
+    )  # a routine asks the quota; a request wakes its post
     return Debussy(
         sessions=sessions,
         assignments=assignments,
@@ -98,9 +126,27 @@ def build(settings: Settings | None = None) -> Debussy:
         cards=cards,
         lanes=lane.wire(ledger, s, sessions, boards, cards, assignments),
         host=host.wire(ledger, s),
-        instance=instance.wire(ledger, s, sessions, assignments),
+        instance=keeper,
         account=accounts,
     )
+
+
+def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str, state: str) -> Callable[[str, Caller], bool] | None:
+    """Whom a card entering `state` of the board `id` is told to (ADR 0051): the post whose requests the board holds, when the state is
+    where a request is born and reopened: the Instance Master (a new subject of it), or the Board Master (its conversation). Card names no
+    post; it is handed this (`start`: the Instance Master's, a new subject). A refusal (the pause) is `False`: the card is told by a later pass."""
+    if state != board.REQUEST_ENTRY or (to := boards.addressee(id)) is None:
+        return None
+    kind, ref = to
+
+    def tell(text: str, caller: Caller) -> bool:
+        try:
+            start(text, caller) if kind == "instance" else boards.tell(ref, text, caller)
+        except DomainError:
+            return False
+        return True
+
+    return tell
 
 
 @dataclass(frozen=True)

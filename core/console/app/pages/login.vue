@@ -6,7 +6,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 
 definePageMeta({ layout: false });
 useHead({ title: "Connexion · Debussy" });
-useSkin();   // the skin remembered, as the shell would set it
+useAppearance();   // the palette and the style remembered, as the shell would set them
 const route = useRoute();
 const gateway = useGateway();
 const { data: door } = await useAsyncData("director", () => gateway<Schemas["Director"]>("/api/director"));

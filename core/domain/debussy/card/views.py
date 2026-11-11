@@ -13,12 +13,14 @@ from debussy.board import (
     ActivityWord,
     CardTypeView,
     DecisionView,
+    DemandedView,
     IssueGroupView,
     IssueView,
     JournalKindView,
     MoveView,
     RetypeView,
     RoutineView,
+    StepView,
     WaitingView,
 )
 from debussy.card import timeline as tl
@@ -26,6 +28,16 @@ from debussy.card.model import CardEntry, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
+
+
+class Ask(BaseModel):
+    """What the Director asks for a step of a card, artifacts each required (the board keeps the card out of the step until they are
+    deposited after the demand) or optional (asked and shown, never in the way): the step it aims at (`to`, a state ahead of the card
+    on its type's path; default: the next one), and the types of artifact its card type declares."""
+
+    to: str = ""
+    required: list[str] = []
+    optional: list[str] = []
 
 
 class NewCard(BaseModel):
@@ -37,6 +49,7 @@ class NewCard(BaseModel):
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
     type: str = ""  # its card type, one its board declares; default: the board's first
+    ask: Ask | None = None  # what the Director asks for the next step, written right after its birth (the Director alone)
 
 
 class Arm(BaseModel):
@@ -181,6 +194,7 @@ class Decide(BaseModel):
     decision: str = Field(min_length=1)
     option: str = Field(min_length=1)
     note: str = ""
+    ask: Ask | None = None  # what the Director asks for the next step, written with the decision, or neither (the Director alone)
 
 
 class QuestionOption(View):
@@ -199,8 +213,16 @@ class AnswerView(View):
     actor_name: str
 
 
+class QuestionAfter(View):
+    """The condition of a question: the question it follows and the option of it that makes it asked."""
+
+    question: str
+    option: str
+
+
 class QuestionView(View):
-    """A question of a questionnaire, as its file asks it, and its last answer (None: open)."""
+    """A question of a questionnaire, as its file asks it, and its last answer (None: open). `after`: the option it follows (None:
+    always asked); `asked`: whether that condition is met by the answers so far, a question not asked is not open."""
 
     id: str
     text: str
@@ -208,6 +230,8 @@ class QuestionView(View):
     options: list[QuestionOption]
     recommend: str = ""
     why: str = ""
+    after: QuestionAfter | None = None
+    asked: bool = True
     answer: AnswerView | None = None
 
 
@@ -286,6 +310,7 @@ class ArtifactsOfType(View):
     type: str
     label: str
     form: str = "file"
+    description: str = ""  # what its board says it must hold
     count: int = 0
     awaited: bool = False
     open: int = 0
@@ -313,6 +338,18 @@ class CourseStep(View):
     status: Literal["current", "visited", "never"]
     visits: list[Visit] = []
     seconds: int = 0
+
+
+class CourseStage(View):
+    """A big step of the card's course: a column of its board (the states it groups are its small steps, in order). Current if the
+    card is at one of them, else visited if it went to one, else never; `seconds` is the time spent in all of them. A state the board
+    no longer declares, that the card went to, comes in a last stage (`journal.OFF_BOARD`)."""
+
+    stage: str
+    label: str
+    status: Literal["current", "visited", "never"]
+    seconds: int = 0
+    steps: list[CourseStep] = []
 
 
 class AwaitedView(DecisionView):
@@ -344,10 +381,11 @@ class Answer(BaseModel):
 
 
 class Answered(View):
-    """An answer written in the journal (`text`: the question and the answer in words), and what telling the card's orchestrator came
-    to (`told`; empty: not told, `why` says why when it was refused)."""
+    """The answers written in the journal (`text`: each question and its answer in words, one a line; `count`: how many), and what
+    telling the card's orchestrator came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
 
     text: str
+    count: int = 1
     told: str = ""
     why: str = ""
 
@@ -362,10 +400,12 @@ class Decided(View):
 
 
 class ArtifactFile(View):
-    """Where an artifact's file is kept, and the name it was deposited with: what the gateway serves."""
+    """Where an artifact's file is kept, the name it was deposited with, and the form of its type (what it is: the gateway says how
+    it is served)."""
 
     path: str
     name: str
+    form: str
 
 
 class LinkState(View):
@@ -395,13 +435,14 @@ class DepositCount(View):
 
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
-    whether it has awaited the Director longer than its board allows (`late`), its orchestrator (its session's id, what a link
+    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), its orchestrator (its session's id, what a link
     follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
     types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
 
     word: ActivityWord
     since: str = ""
     late: bool = False
+    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
     orchestrator: str = ""
     orchestrator_name: str = ""
     active: int = 0
@@ -423,6 +464,7 @@ class CardDetail(View):
 
     card: CardView
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
+    board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
     activity: CardActivity
     journal: list[JournalLine]
     sessions: list[SessionView]
@@ -437,10 +479,12 @@ class CardDetail(View):
     moves: list[MoveView] = []
     awaited: list[AwaitedView] = []
     waiting: list[WaitingLine] = []
-    course: list[CourseStep] = []
+    course: list[CourseStage] = []
     since: str = ""
     groups: list[ArtifactGroup] = []
     waited: int = 0
+    ask_steps: list[StepView] = []  # the steps a demand may aim at (ahead on its type's path, applying demands): what the console offers
+    demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
 
 
 class CardChange(View):
@@ -483,7 +527,7 @@ class CardListing(View):
 class PlacedCard(View):
     """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), the
     decisions it awaits, the lines of its journal that wait for an answer the Director may write (`waiting`: those, and no other, that
-    make it `awaits`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
+    make it `asks`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
     opening the card)."""
 
     card: CardView
@@ -495,15 +539,18 @@ class PlacedCard(View):
 
 
 class AwaitingCard(View):
-    """A card that awaits the Director, since when (its activity's), and whether it is late."""
+    """A card that waits for the Director: `word`, `asks` (an answer) or `awaits` (a verdict), since when (its activity's), and whether
+    it is late."""
 
     card: CardView
+    word: str
     since: str
     late: bool = False
 
 
 class AwaitingCards(View):
-    """The cards that await the Director on every board, the longest wait first."""
+    """The cards that wait for the Director on every board: those that ask an answer, then those that await a verdict, the longest
+    wait first in each."""
 
     cards: list[AwaitingCard]
 
@@ -533,11 +580,13 @@ class CardColumn(View):
 
 class TurnsView(View):
     """A board's capacity held against its cards (what its page shows): the capacity (0: no limit), the cards at work (by number, the
-    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first)."""
+    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first). A board
+    that is `paused` (ADR 0048) starts none of them: they all queue, its capacity as it was."""
 
     capacity: int = 0
     active: list[int] = []
     queue: list[int] = []
+    paused: bool = False
 
 
 class Released(View):
@@ -578,6 +627,7 @@ class CardsOnBoard(View):
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
     total: int = 0
+    open: int = 0  # the cards not archived at a state that is not an end of the board, whatever is searched (`total` follows the search)
     turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
     state_lines: dict[str, StateLineView] = {}  # its states' capacities held against the cards at them, for the states with a limit
 

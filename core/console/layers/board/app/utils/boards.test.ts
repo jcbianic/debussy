@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
+import { boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, BOARD_POST_MODEL_TEXT, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest } from "./boards.ts";
 
-const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null });
+const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {},
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "",
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -57,7 +57,10 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux", keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }]).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([]), []);
-  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "" });
+  const paused = boardNavItems([{ ...BOARD, paused: true }], { flux: { todo: 2 } })[0]!;   // folded to a line: no hint, no pipeline
+  assert.deepEqual([paused.paused, paused.hint, paused.pipeline], [true, "", undefined]);
+  assert.equal(boardNavItems([{ ...UNREADABLE, paused: true }])[0]!.paused, undefined);   // an unreadable one says that first
+  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "", ask: { to: "", picks: {} } });
 });
 
 test("a board's repository and its clone, in words", () => {
@@ -132,18 +135,23 @@ test("a type asked of the board needs an id and is sent trimmed", () => {
   assert.deepEqual(toBoardTypeRequest({ id: " analyse ", label: " Analyse ", brief: " Une question. " }), { id: "analyse", label: "Analyse", brief: "Une question." });
 });
 
-const TURNS = { capacity: 3, active: [1, 2], queue: [4, 5] };
+const TURNS = { capacity: 3, active: [1, 2], queue: [4, 5], paused: false };
 test("a capacity is said as the places taken over the places it has and what waits; without a limit, only who works", () => {
   assert.equal(boardCapacityText(TURNS), "2 / 3 actives · 2 en file");
-  assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [] }), "1 / 3 actives");
-  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [] }), "Capacité : aucune");
-  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [] }), "Capacité : aucune · 2 actives");
+  assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [], paused: false }), "1 / 3 actives");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [], paused: false }), "Capacité : aucune");
+  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [], paused: false }), "Capacité : aucune · 2 actives");
+});
+
+test("a paused board says so before its capacity, which stays readable", () => {
+  assert.equal(boardCapacityText({ ...TURNS, paused: true }), "En pause · 2 / 3 actives · 2 en file");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [4], paused: true }), "En pause · Capacité : aucune");
 });
 
 test("the cards that await the Director, and the cards in line in the brick's order, are read from the board's cards", () => {
   const placed = (id: number, word: string, turn = 0) => ({ card: { id }, activity: { word, turn } });
-  const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 3, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits")] }] }] } as unknown as BoardCards;
-  assert.deepEqual(boardAwaiting(cards), [2]);
+  const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 4, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits"), placed(3, "asks")] }] }] } as unknown as BoardCards;
+  assert.deepEqual(boardAwaiting(cards), [2, 3]);   // a card that asks and one that awaits are both the Director's
   assert.deepEqual(boardInLine(cards).map((p) => [p.card.id, p.activity.turn]), [[4, 1], [5, 2]]);   // the next to start first, whatever the column says
   assert.deepEqual([boardAwaiting(null), boardInLine(undefined)], [[], []]);
 });
@@ -155,6 +163,7 @@ test("a journal line says what happened to the board, after who signed it", () =
   assert.equal(boardLineText(line("defined", "")), "a adopté une définition");
   assert.equal(boardLineText(line("told", "Où en est-on ?")), "a dit au master : Où en est-on ?");
   assert.equal(boardLineText(line("note", "Deux cartes attendent.")), "a noté : Deux cartes attendent.");
+  assert.equal(boardLineText(line("handover", "master-flux : Deux cartes attendent.")), "a passé la main à sa relève : master-flux : Deux cartes attendent.");
 });
 
 test("a board's page shows its cards unless the URL asks for its journal, which alone goes into the URL", () => {
@@ -240,4 +249,48 @@ test("a line of a text is its span, for the editor's cursor", () => {
   assert.deepEqual(boardLineSpan("ab\ncde\nf", 1), [0, 2]);
   assert.equal(boardLineSpan("ab", 0), null);
   assert.equal(boardLineSpan("ab", 2), null);
+});
+
+test("a card is sent with its board, its type and, when something is asked for its next step, the demand", () => {
+  const card = { title: " Le tableau ", brief: " Une page. ", type: "fix", ask: { to: "", picks: {} } };
+  assert.deepEqual(toBoardCardRequest("self", card), { title: "Le tableau", brief: "Une page.", board: "self", type: "fix" });   // nothing asked: no demand
+  const asked = { ...card, ask: { to: "", picks: { framing: "required", proto: "optional" } } } as const;
+  assert.deepEqual(toBoardCardRequest("self", asked).ask, { to: "", required: ["framing"], optional: ["proto"] });
+});
+
+test("a column's limit is drawn for a state the board knows and works at, never for an end state nor one it does not know yet (the cards and the board are two reads)", () => {
+  const states = [state("todo", null, "À faire"), { ...state("done"), end: "success" as const }];
+  assert.equal(boardLimitedState(states, "todo")?.label, "À faire");
+  assert.equal(boardLimitedState(states, "done"), undefined);
+  assert.equal(boardLimitedState(states, "review"), undefined);
+});
+
+test("a post's board is the core's model: the sidebar and the instance's own boards leave it out, and its cards are requests", () => {
+  const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Master de Flux", model: "poste", master: null };
+  assert.deepEqual([boardIsPost(BOARD), boardIsPost(post)], [false, true]);
+  assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.id), ["board-flux"]);   // not in the sidebar
+  assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.keys), [["g b"]]);   // the shortcut stays on the first board listed
+  assert.deepEqual(boardsOwn([post, BOARD]), [BOARD]);
+  assert.deepEqual(boardsOfPosts([post, BOARD]), [post]);
+  assert.equal(boardCardWord(post).new, "Nouvelle requête");
+  assert.equal(boardCardWord(BOARD).new, "Nouvelle carte");
+  assert.match(BOARD_POST_MODEL_TEXT, /modèle de Debussy/);
+});
+
+test("the board's page declares [ and ] for the master's conversations, and gives them acts only while there is a conversation to go to", () => {
+  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.talk.previous", ["["]], ["board.talk.next", ["]"]]]);
+  const seen: number[] = [];
+  const acts = boardActs((by) => seen.push(by));
+  acts["board.talk.next"]!();
+  acts["board.talk.previous"]!();
+  assert.deepEqual(seen, [1, -1]);
+  assert.deepEqual(boardActs(undefined), { "board.talk.previous": undefined, "board.talk.next": undefined });
+});
+
+test("a board's look form starts from its words, needs a name, and is sent trimmed", () => {
+  const form = boardLookOf({ ...BOARD, description: "Court.", color: "blue" });
+  assert.deepEqual(form, { name: "Flux", description: "Court.", icon: "kanban", color: "blue" });
+  assert.equal(canSetBoardLook(form), true);
+  assert.equal(canSetBoardLook({ ...form, name: "  " }), false);
+  assert.deepEqual(toBoardLookRequest({ ...form, name: " Autre ", description: " Dit. " }), { name: "Autre", description: "Dit.", icon: "kanban", color: "blue" });
 });

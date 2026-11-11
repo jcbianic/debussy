@@ -9,10 +9,14 @@ GET    /boards/{id}                  one board: its active definition, its clone
                                      reads
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
                                      folder: the console reads it when it shows it, not on every tick
+GET    /boards/{id}/workflow         its states, whence each is entered, what it takes, its card types, in words (`text`), from its active
+                                     definition alone; 409 UNREADABLE
+GET    /boards/{id}/card-type?type=  one card type in words (the first when `type` is empty; 404 TYPE), likewise
+PATCH  /boards/{id}            {name?, description?, icon?, color?}  its name, description, icon or colour changed alone in its file
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text, conversation?, new?}  a message to its master, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
-PUT    /boards/{id}/pause           {state, paused}  a state paused or resumed (ADR 0037; an unknown or end state 422), the ledger's
+PUT    /boards/{id}/pause           {paused, state?}  the board paused or resumed, or the state (ADR 0048, 0037; an unknown or end state 422), the ledger's
 GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
                                      quota is read, so the console reads it apart from the board's cards
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
@@ -41,8 +45,10 @@ from debussy.board import (
     BoardListing,
     BoardView,
     CapacityView,
+    CardTypeText,
     Checked,
     CloneView,
+    Describe,
     Designate,
     FileView,
     GroupIssues,
@@ -52,6 +58,7 @@ from debussy.board import (
     PauseView,
     SetCapacity,
     SetPause,
+    WorkflowText,
 )
 from debussy.build import Debussy
 from debussy.card import CardView, Routines, RoutineState
@@ -98,9 +105,21 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def board_file(id: str) -> FileView:
         return bricks().boards.file(id)
 
+    @r.get("/{id}/workflow", response_model=WorkflowText)
+    def board_workflow(id: str) -> WorkflowText:
+        return bricks().boards.workflow(id)
+
+    @r.get("/{id}/card-type", response_model=CardTypeText)
+    def board_card_type(id: str, type: str = "") -> CardTypeText:
+        return bricks().boards.card_type(id, type)
+
     @r.put("/{id}/definition", response_model=BoardView)
     def edit_board(id: str, body: Text) -> BoardView:
         return bricks().boards.edit(id, body.text, DIRECTOR)
+
+    @r.patch("/{id}", response_model=BoardView)
+    def describe_board(id: str, body: Describe) -> BoardView:
+        return bricks().boards.describe(id, body, DIRECTOR)
 
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Say) -> Told:

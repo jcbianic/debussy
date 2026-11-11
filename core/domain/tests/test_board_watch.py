@@ -1,0 +1,103 @@
+"""A board's watch (ADR 0046): `[watch]` in its file, the post of its task masters, checked whole when it is read, shown by its view and
+its rules. Pure grammar, then through the interface."""
+
+import pytest
+
+from debussy.board import grammar, prompts
+from debussy.board import model as m
+from debussy.kernel.errors import DomainError, Kind
+
+BOARD = """
+[board]
+name = "Veille"
+
+[[types]]
+id = "work"
+
+[[states]]
+id = "todo"
+
+[agents.gardien]
+function = "task-master"
+instructions = "Relance les cartes arrêtées."
+"""
+
+WATCH = """
+[watch]
+master = "gardien"
+pool = 3
+stalled = "30m"
+"""
+
+
+def parse(watch=WATCH, board=BOARD):
+    return grammar.parse(board + watch)
+
+
+def refusal(watch, board=BOARD):
+    with pytest.raises(DomainError) as e:
+        grammar.parse(board + watch, agents={})
+    assert e.value.kind is Kind.INVALID and e.value.code == "DEFINITION"
+    return e.value.why
+
+
+def test_a_board_declares_its_watch_and_a_board_without_watches_nothing():
+    w = parse().watch
+    assert w == m.Watch(m.Post(m.TASK_MASTER, (("gardien", 1),)), stalled=30, pool=3)
+    assert parse("").watch is None
+
+
+def test_the_pool_is_five_cards_by_default_and_the_post_may_say_its_threshold():
+    w = parse('[watch]\nmaster = { agents = "gardien", threshold = 60 }\nstalled = "2h"\n').watch
+    assert w is not None and (w.pool, w.stalled, w.master.threshold) == (m.WATCH_POOL, 120, 60)
+
+
+@pytest.mark.parametrize(
+    ("watch", "place"),
+    [
+        ('[watch]\nstalled = "30m"\n', "watch.master"),  # the role is required
+        ('[watch]\nmaster = "inconnu"\nstalled = "30m"\n', "watch.master : l'agent 'inconnu' n'est déclaré"),
+        ('[watch]\nmaster = "gardien"\n', "watch.stalled"),  # no default: the board says its threshold
+        ('[watch]\nmaster = "gardien"\nstalled = "0m"\n', "watch.stalled"),
+        ('[watch]\nmaster = "gardien"\nstalled = "8d"\n', "watch.stalled"),
+        ('[watch]\nmaster = "gardien"\nstalled = 30\n', "watch.stalled"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = 0\n', "watch.pool"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = 21\n', "watch.pool"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = "5"\n', "watch.pool"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = true\n', "watch.pool"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\nafter = 1\n', "watch.after : clé inconnue"),
+    ],
+)
+def test_a_watch_out_of_the_grammar_is_refused_with_its_place(watch, place):
+    assert place in refusal(watch)
+
+
+def test_a_task_master_is_an_agent_of_its_function():
+    other = BOARD.replace('function = "task-master"', 'function = "stage-master"')
+    assert "watch.master : l'agent 'gardien' n'est pas de la fonction task-master" in refusal(WATCH, other)
+    assert m.TASK_MASTER in m.FUNCTIONS
+
+
+def test_a_board_lists_the_post_of_its_task_masters():
+    assert [(label, p.function, [a for a, _ in p.agents]) for label, p in parse().posts()][-1] == (
+        "Task Master",
+        "task-master",
+        ["gardien"],
+    )
+    assert "Task Master" not in [label for label, _ in parse("").posts()]
+
+
+def test_a_task_master_is_told_first_what_it_watches_and_how_to_reach_an_orchestrator():
+    said = prompts.task_master("veille", parse(), pool=3)
+    assert "Veille" in said and "3 cartes" in said and "dire pourquoi" in said and "debussy card" not in said
+
+
+def test_a_boards_view_and_its_rules_carry_its_watch(world):
+    world.define("veille", BOARD + WATCH)
+    v = world.boards.get("veille").board.watch
+    assert v is not None and (v.pool, v.stalled, v.master.function) == (3, 30, "task-master")
+    o = world.boards.rules("veille").cards.watch()
+    assert o is not None and (o.role, o.pool, o.stalled, o.threshold) == ("gardien", 3, 30, 0)
+    assert o.over is not None and o.over.instructions == "Relance les cartes arrêtées." and "Veille" in o.brief
+    world.define("plain", BOARD)
+    assert world.boards.get("plain").board.watch is None and world.boards.rules("plain").cards.watch() is None

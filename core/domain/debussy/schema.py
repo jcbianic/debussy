@@ -53,7 +53,15 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V7,  # 35. sessions.context_used, context_window, context_model: how full its context was at its last run's end
     agent.SCHEMA_V4,  # 36. assignments.agent: the agent an assignment was born of, whole, from which its version is read
     lane.SCHEMA_V3,  # 37. lane_cards: which cards a lane holds, an index of its journal
-    lane.SCHEMA_V4,  # 38. lanes.seen: the last state of a lane settled toward the orchestrator of the lane it lands in
+    agent.SCHEMA_V5,  # 38. assignments.threshold: the threshold of the post an assignment was born at
+    agent.SCHEMA_V6,  # 39. assignments.relief: its post relieves it at its threshold, rather than it starting a new session
+    agent.SCHEMA_V7,  # 40. agent_proposals: what a learning proposes of an agent's file, for the Director to accept or refuse
+    agent.SCHEMA_V8,  # 41. assignment_ended: where the Agent brick's pass read the runs that ended up to
+    board.SCHEMA_V9,  # 42. board_pause: a board paused, since when, this machine's
+    card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task master that keeps a stalled card, and the stop it was last told of (ADR 0046)
+    session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
+    session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
+    lane.SCHEMA_V4,  # 46. lanes.seen: the last state of a lane settled toward the orchestrator of the lane it lands in
 )
 
 

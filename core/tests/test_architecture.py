@@ -136,7 +136,7 @@ def test_the_purity_guard_bites():
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
 # per thing"): `x`, its key, what a link follows and a filter matches, and `x_name`, what a person reads (`kernel.caller.key`, `shown`).
-PARTIES = {"owner", "requester", "sender", "actor"}
+PARTIES = {"owner", "requester", "sender", "actor", "reports_to"}
 
 
 def views() -> list[type[BaseModel]]:
@@ -323,7 +323,9 @@ FOR_TESTS = {
     "account": set(),
     "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
 }
-VERBS_FOR_TESTS = {"card": {"deposit"}}  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
+VERBS_FOR_TESTS = {
+    "card": {"deposit"},
+}  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
 
 
 def exported(module: str) -> list[str]:

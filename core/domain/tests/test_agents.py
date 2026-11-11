@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import agent as agent_brick
-from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.agent import Agent, Assignments, AssignmentTell, Birth, Persona
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
@@ -518,6 +518,9 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "model": "opus",
         "effort": None,
         "function": None,
+        "department": None,
+        "reports_to": None,
+        "conversation": None,
         "persona": {"name": "Ravel", "face": None, "personality": None},
     }
 
@@ -561,12 +564,37 @@ def test_an_agent_adopted_before_any_declaration_and_one_born_bare_are_one_versi
     assert [(v.number, v.assignments) for v in world.assignments.agent("lead").versions] == [(1, 2)]
 
 
+def holding(agent, weight, share, scope="ticket:7", label="Chef"):
+    return agent_brick.AgentPost(
+        agent=agent,
+        scope=scope,
+        scope_name=scope.replace("ticket:", "Le ticket "),
+        post=label,
+        function="chief",
+        weight=weight,
+        share=share,
+    )
+
+
 def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
-    held = agent_brick.AgentPost(scope="ticket:7", scope_name="Le ticket 7", post="Chef", function="chief", weight=2, share=67)
+    held = holding("lead", 2, 67)
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, core=(Agent("lead"), Agent("scout")), posts=lambda id: [held] if id == "lead" else []
+        world.ledger, world.sessions, core=(Agent("lead"), Agent("scout")), posts=lambda: [held, holding("other", 1, 33)]
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
+
+
+def test_the_listing_boxes_each_post_with_its_agents_their_weights_and_shares_in_the_order_the_bricks_above_give_them(world):
+    given = [holding("lead", 2, 67), holding("scout", 1, 33), holding("lead", 1, 100, scope="ticket:8", label="Second")]
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, core=(Agent("lead", persona=Persona(name="Ravel")), Agent("scout")), posts=lambda: given
+    )
+    boxes = world.assignments.agents().posts
+    assert [(b.scope, b.scope_name, b.post, b.function) for b in boxes] == [
+        ("ticket:7", "Le ticket 7", "Chef", "chief"),
+        ("ticket:8", "Le ticket 8", "Second", "chief"),
+    ]
+    assert [(h.id, h.name, h.weight, h.share) for h in boxes[0].agents] == [("lead", "Ravel", 2, 67), ("scout", "scout", 1, 33)]
 
 
 def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed_declared_by_nobody(world):
@@ -624,3 +652,230 @@ def test_a_face_that_leaves_the_repository_or_is_no_image_is_refused(world, tmp_
     (repository / "notes.txt").write_text("secret")
     declare(world, "lead", '[persona]\nface = "notes.txt"\n')
     assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
+
+
+# ---- its persona in a conversation: read from the owner of a session
+
+
+def played(world, name="lead-7", role="lead"):
+    tell(world, name, "go", Birth(role=role, owner="ticket:7"))
+    return world.assignments.get(name).assignment
+
+
+def test_the_persona_of_an_assignment_is_its_agents_name_face_and_function_read_from_its_file_today(world):
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead"),), functions=("chief",)
+    )
+    declare(world, "lead", 'function = "chief"\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    a = played(world)
+    p = world.assignments.persona(world.sessions.get("lead-7").session.owner)
+    assert (p.id, p.name, p.has_face, p.function) == ("lead", "Ravel", True, "chief")
+    assert world.assignments.persona(a.key) == p
+    declare(world, "lead", '[persona]\nname = "Satie"\n')  # the file of today: no migration, the reading changes
+    p = world.assignments.persona(a.key)
+    assert (p.name, p.has_face, p.function) == ("Satie", False, "")
+
+
+def test_an_agent_without_a_persona_is_shown_by_its_id_with_no_face_and_no_function(world):
+    a = played(world)
+    p = world.assignments.persona(a.key)
+    assert (p.id, p.name, p.has_face, p.function) == ("lead", "lead", False, "")
+
+
+def test_an_agent_the_core_declares_has_a_persona_without_a_file_and_a_file_that_does_not_read_gives_the_cores(world):
+    world.assignments = agent_brick.Assignments(
+        world.ledger,
+        world.sessions,
+        agents=world.folder.parent / "agents",
+        core=(Agent("lead", function="chief", persona=Persona(name="Chef")),),
+        functions=("chief",),
+    )
+    a = played(world)
+    p = world.assignments.persona(a.key)
+    assert (p.name, p.function, p.has_face) == ("Chef", "chief", False)
+    declare(world, "lead", "modele = 1\n")  # does not read: it is read as the core declares it, nothing raised
+    assert world.assignments.persona(a.key) == p
+
+
+def test_an_archived_assignment_still_has_its_persona(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\n')
+    told = tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
+    world.sessions.archive(told.session)
+    a = world.assignments.get("lead-7").assignment
+    assert a.archived and world.assignments.persona(a.key).name == "Ravel"
+
+
+def test_an_owner_that_is_no_assignment_has_no_persona_and_an_assignment_there_is_none_of_is_not_found(world):
+    played(world)
+    for owner in ("director", "session:x", "ticket:7", "lead-7", ""):
+        assert world.assignments.persona(owner) is None  # no agent owns it: nobody to show, nothing wrong
+    assert kind_of(lambda: world.assignments.persona("assignment:99")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+# ---- the agents of a post compared on its assignments (ADR 0042, D9)
+
+
+def post(*owners, holders=(("lead", 2, 67), ("scout", 1, 33))):
+    """A post's work as a brick above would say it: its holders, and how each owner's work ended."""
+    return agent_brick.PostWork(
+        scope="desk:1",
+        scope_name="Le guichet",
+        post="Chef du guichet",
+        function="chief",
+        holders=[agent_brick.PostHolder(agent=a, weight=w, share=s) for a, w, s in holders],
+        owners=[agent_brick.OwnerWork(owner=o, outcome=out, interventions=n) for o, out, n in owners],
+    )
+
+
+def compared(world, work, id="lead"):
+    """The comparisons on the page of agent `id`, its posts' work given by `work`."""
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, agents=world.folder.parent / "agents", works=lambda _: [work], clock=world.clock
+    )
+    return world.assignments.agent(id).comparisons
+
+
+def worked(world, name, owner, start, end, cost, role="lead"):
+    """An assignment born at `start` whose one run ends at `end`, having cost `cost`."""
+    world.at = f"2026-11-08T{start}Z"
+    told = tell(world, name, "x", Birth(role=role, owner=owner))
+    world.at = f"2026-11-08T{end}Z"
+    world.agent.finish(told.run, cost=cost)
+    world.sessions.sweep()
+    return told
+
+
+def test_the_agents_of_a_post_compare_on_its_assignments_by_agent_and_by_version_always_with_their_number(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\n')
+    worked(world, "lead-1", "ticket:1", "10:00:00", "10:10:00", 1.0)
+    declare(world, "lead", 'instructions = "Tu mènes, vite."\n')  # a new version
+    worked(world, "lead-2", "ticket:2", "11:00:00", "11:20:00", 3.0)
+    world.at = "2026-11-08T12:00:00Z"
+    tell(world, "lead-3", "x", Birth(role="lead", owner="ticket:3"))  # under way: counted, not measured
+    worked(world, "old-4", "ticket:4", "09:00:00", "09:05:00", 0.5, role="old")  # an agent the post no longer holds
+    work = post(("ticket:1", "success", 2), ("ticket:2", "failure", 0), ("ticket:3", "", 1), ("ticket:4", "success", 1))
+    [c] = compared(world, work)
+    assert (c.scope, c.scope_name, c.post, c.function) == ("desk:1", "Le guichet", "Chef du guichet", "chief")
+    rows = [(a.agent, a.weight, a.share, a.assignments, a.finished, a.outcomes, a.cost_usd, a.work_s, a.interventions) for a in c.agents]
+    assert rows == [
+        ("lead", 2, 67, 3, 2, {"failure": 1, "success": 1}, 2.0, 900, 1.0),
+        ("scout", 1, 33, 0, 0, {}, 0.0, 0, 0.0),
+        ("old", 0, 0, 1, 1, {"success": 1}, 0.5, 300, 1.0),
+    ]
+    lead = c.agents[0]
+    assert [(v.number, v.assignments, v.finished, v.outcomes, v.cost_usd, v.work_s, v.interventions) for v in lead.versions] == [
+        (2, 2, 1, {"failure": 1}, 3.0, 1200, 0.0),
+        (1, 1, 1, {"success": 1}, 1.0, 600, 2.0),
+    ]
+    assert c.agents[1].versions == [] and [v.number for v in c.agents[2].versions] == [1]
+
+
+def test_an_assignments_cost_is_its_trees_delegations_included_and_its_duration_the_time_a_run_of_its_tree_went(world):
+    world.at = "2026-11-08T10:00:00Z"
+    lead = tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
+    world.at = "2026-11-08T10:05:00Z"
+    aide = world.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:lead-1", cwd="/w")), Caller("session", lead.session))
+    world.at = "2026-11-08T10:10:00Z"
+    world.agent.finish(lead.run, cost=0.5)
+    world.sessions.sweep()
+    world.at = "2026-11-08T10:20:00Z"
+    world.agent.finish(aide.run, cost=0.25)
+    world.sessions.sweep()  # the end of its sub-session's run wakes lead-1
+    world.at = "2026-11-08T10:25:00Z"
+    world.agent.finish(world.sessions.get("lead-1").runs[-1].id, cost=0.0)
+    world.sessions.sweep()
+    worked(world, "scout-1", "assignment:1", "10:30:00", "10:40:00", 1.0, role="scout")  # a delegation of lead-1
+    [c] = compared(world, post(("ticket:1", "success", 0)))
+    lead_row = c.agents[0]
+    assert (lead_row.agent, lead_row.assignments, lead_row.cost_usd, lead_row.work_s) == ("lead", 1, 1.75, 35 * 60)
+    assert (c.agents[1].agent, c.agents[1].assignments) == ("scout", 0)  # its delegation is lead's work, not one of the post's
+
+
+def test_a_run_still_going_counts_up_to_now_and_an_agent_without_posts_compares_nothing(world):
+    world.at = "2026-11-08T10:00:00Z"
+    tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
+    world.at = "2026-11-08T10:03:00Z"
+    [c] = compared(world, post(("ticket:1", "success", 0)))  # its owner ended while its run still goes
+    assert (c.agents[0].finished, c.agents[0].work_s) == (1, 180)
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, core=(Agent("lead"),))
+    assert world.assignments.agent("lead").comparisons == []
+
+
+def test_runs_that_overlap_or_nest_count_once_in_a_duration():
+    from debussy.agent.model import worked
+
+    at = "2026-11-08T10:{}:00Z".format
+    runs = [(at("00"), at("10")), (at("02"), at("05")), (at("08"), at("12")), (at("20"), None)]
+    assert worked(runs, now=at("21")) == 13 * 60
+
+
+# ---- its place in the organisation: its department and its line (ADR 0042, D1, D7)
+
+
+def test_an_agent_is_read_with_its_department_its_chief_by_its_name_and_those_who_report_to_it(world):
+    declare(world, "ravel", 'department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
+    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n[persona]\nname = "Erik Satie"\n')
+    declare(world, "faure", 'reports_to = "ravel"\n')
+    faure, ravel, satie = world.assignments.agents().agents
+    assert (ravel.department, ravel.reports_to, ravel.reports_to_name, ravel.line_error) == ("Tech", "", "", "")
+    assert [(r.id, r.name) for r in ravel.reports] == [("faure", "faure"), ("satie", "Erik Satie")]  # by its persona's name, else its id
+    assert (satie.department, satie.reports_to, satie.reports_to_name, satie.reports) == ("Tech", "ravel", "Maurice Ravel", [])
+    assert (faure.department, faure.reports_to) == ("", "ravel")
+    d = world.assignments.agent("ravel")  # an agent's page reads every file for those who report to it
+    assert [r.id for r in d.agent.reports] == ["faure", "satie"]
+    assert world.assignments.agent("satie").agent.reports_to_name == "Maurice Ravel"
+
+
+def test_a_chief_nobody_is_or_a_line_that_loops_is_read_and_said_and_the_agent_heads_its_line(world):
+    declare(world, "satie", 'reports_to = "ravel"\n')
+    declare(world, "faure", 'reports_to = "poulenc"\n')
+    declare(world, "poulenc", 'reports_to = "faure"\n')
+    faure, poulenc, satie = world.assignments.agents().agents
+    assert (satie.reports_to, satie.line_error) == ("", 'reports_to = "ravel" : aucun agent de ce nom ; il est lu en tête de sa ligne')
+    assert (faure.reports_to, faure.reports, faure.line_error) == (
+        "",
+        [],
+        'reports_to = "poulenc" : sa ligne revient à lui ; il est lu en tête de sa ligne',
+    )
+    assert poulenc.line_error.startswith('reports_to = "faure" : sa ligne revient à lui')
+
+
+def test_a_chief_whose_file_does_not_read_is_still_one_and_an_agent_known_by_its_assignments_alone_too(world):
+    declare(world, "ravel", 'modele = "x"\n')
+    declare(world, "satie", 'reports_to = "ravel"\n')
+    declare(world, "faure", 'reports_to = "scout"\n')
+    tell(world, "scout-7", "x", Birth(role="scout", owner="ticket:7"))
+    faure, ravel, satie, scout = world.assignments.agents().agents
+    assert (satie.reports_to, satie.line_error, [r.id for r in ravel.reports]) == ("ravel", "", ["satie"])
+    assert (faure.reports_to, [r.id for r in scout.reports]) == ("scout", ["faure"])
+
+
+def test_the_listing_draws_the_line_as_a_tree_and_by_department_each_agent_with_its_depth(world):
+    declare(world, "ravel", 'department = "Tech"\n')
+    declare(world, "satie", 'department = "Tech"\nreports_to = "ravel"\n')
+    declare(world, "faure", 'department = "Produit"\nreports_to = "ravel"\n')
+    declare(world, "lili", "")
+    listing = world.assignments.agents()
+    assert [(p.id, p.depth) for p in listing.tree] == [("lili", 0), ("ravel", 0), ("faure", 1), ("satie", 1)]
+    assert [(g.department, [(p.id, p.depth) for p in g.agents]) for g in listing.departments] == [
+        ("Produit", [("faure", 0)]),
+        ("Tech", [("ravel", 0), ("satie", 1)]),
+        ("", [("lili", 0)]),
+    ]
+
+
+def test_an_assignment_that_changed_session_at_its_threshold_counts_all_its_sessions(world):
+    world.at = "2026-11-08T10:00:00Z"
+    first = tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
+    world.at = "2026-11-08T10:10:00Z"
+    world.agent.usage(first.run, used=150_000, window=200_000)  # 75 %: past the instance's threshold
+    world.agent.finish(first.run, cost=1.0)
+    world.sessions.sweep()
+    world.at = "2026-11-08T10:30:00Z"
+    second = tell(world, "lead-1", "Continue.")
+    assert second.session != first.session  # the same assignment, a new session
+    world.at = "2026-11-08T10:35:00Z"
+    world.agent.finish(second.run, cost=0.5)
+    world.sessions.sweep()
+    [c] = compared(world, post(("ticket:1", "success", 0)))
+    assert (c.agents[0].assignments, c.agents[0].cost_usd, c.agents[0].work_s) == (1, 1.5, 15 * 60)

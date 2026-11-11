@@ -50,6 +50,12 @@ The screen through which the Director sees and steers Debussy. It decides nothin
 what the Director does.
 _Avoid_: Dashboard, back office, UI
 
+**Palette** and **Style**:
+The two things the console's appearance is made of, chosen apart. A **palette** is the colours (light and dark, each readable); a **style** is
+the rest: fonts, radii, density, textures. Any palette goes with any style; a browser with no choice has Orbite and the dark mode. The
+console's own, not an instance's. Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
+_Avoid_: Skin, theme
+
 **Shortcut**:
 A key with its modifiers (`meta+k`), or two keys one after the other (`g s`), that does one of the console's commands: go to a page,
 show a view of it, a gesture of the console. Each command has its own; the instance may choose others in its `debussy.toml`
@@ -208,16 +214,33 @@ delivers it once the gate opens, so a caller never retries.
 _Avoid_: Guard, lock
 
 **Pause**:
-The hard gate the Director sets on a host to refuse every new run.
+The hard gate the Director sets on a host to refuse every new run. A **board** can be paused too (ADR 0048): it starts no card in
+line and opens no routine, the cards at work finish, and its capacity stays as it was. A board's **state** has its own pause
+(ADR 0037): it places no card that was not there. The three are independent and hold together.
 _Avoid_: Freeze, maintenance mode
 
+**Stalled**:
+Said of a card whose orchestrator stopped without a word: its activity is *idle*, *failed* or *unstarted* for longer than its board's
+`[watch] stalled`, and nothing explains it, no *progress* line (nor a line of a kind its type declares) written since it stopped. The
+core computes it as it computes *late*, with the Card brick's clock; it is never kept and takes no state's name (ADR 0046). French:
+*arrêtée*.
+_Avoid_: Stuck, blocked (a gate holds a card), late (that is the Director's wait), dead
+
 **Capacity**:
-The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
+The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate. Its *cap* is a setting of the ledger,
+the Director's to change from the console with no restart (`DEBUSSY_CAP` is only its first value, ADR 0049); lowering it stops no run.
 _Avoid_: Pool, saturation, slots
+
+**Budget**:
+The dollars the runs of the instance may cost over a sliding period (24 hours, 7 days or 30 days), set by the Director with no restart; none
+is set until the Director sets one. Once the runs started within the period have cost that much, a message that would start a run is held,
+and the pass delivers it when the budget is raised or lifted or the period empties: a soft gate, `BUDGET`, after PAUSE and the capacity.
+A run counts from its start and says its cost at its end, so what is going on is not yet spent and no run is stopped (ADR 0049).
+_Avoid_: Quota (the account's, Claude Code's), limit, spend cap
 
 **Priority**:
 The order in which sessions that wait for a place are served, as the instance declares it (`[priority]` of its `debussy.toml`): by
-role, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
+the **function** of the agent a session plays, then by board, then by state, then by age (ADR 0038). It chooses who takes the next free place; it interrupts no run.
 _Avoid_: Rank (what a brick above computes from it), preemption
 
 ### Agents
@@ -232,7 +255,7 @@ French: *agent*.
 _Avoid_: Role, persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
 
 **Function**:
-The kind of **post** an agent may hold, one at most: Instance Master, Board Master, Lane Master, Stage Master or Orchestrator. An agent
+The kind of **post** an agent may hold, one at most: Instance Master, Board Master, Lane Master, Stage Master, Task Master or Orchestrator. An agent
 without one holds no post and takes only delegations. French: *fonction*.
 _Avoid_: Type (a card's, a lane's), kind, role
 
@@ -243,7 +266,7 @@ _Avoid_: Team, division, board (a board is a line of work, a department a group 
 
 **Post**:
 A function held for a scope by one agent or more, each with its **weight**: the instance (its Instance Master), a board (its Board
-Master), a lane type (its Lane Master), a state (its Stage Master), a card type (its Orchestrator). Each assignment it gives draws its
+Master), a lane type (its Lane Master), a state (its Stage Master), a board's watch (its Task Master), a card type (its Orchestrator). Each assignment it gives draws its
 agent among them at weighted random; it takes only agents of its function. The posts are the organisation of the work: a board's under
 its Board Master's, the Board Masters under the Instance Master's (ADR 0042). French: *poste*.
 _Avoid_: Role, seat, slot, position
@@ -266,7 +289,10 @@ _Avoid_: Version alone (a card's artifacts have theirs), revision, release
 
 **Delegation**:
 An assignment whose owner is another assignment: a subject the Director opens under the Instance Master, a review an orchestrator asks
-for. French: *délégation*.
+for. A session of an assignment delegates only to an agent below its own in the line of who **reports to** whom, directly or further
+down (`debussy agent delegate`); its delegation works where its own works. When a run of a delegation ends (done, failed or lost),
+the Agent brick's pass tells its owner's current session, which goes on; an owner with no session (the Instance Master) is told
+nothing. French: *délégation*.
 _Avoid_: Sub-agent (ADR 0028's word), sub-session (a session's), child, helper
 
 **Relief**:
@@ -308,6 +334,15 @@ what is malformed; what the card means is the board's, declared by the instance.
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
 
+**Own card**:
+The card a session belongs to (`Cards.home`): its owners followed up to the root, then the card that owns it, its orchestrator's or a
+delegate's (`--owner card:12`). A session writes on its own card alone: any other write verb (`state`, `type`, `archive`, `artifact`,
+`decide`, `write`, `answer`, `comment`, `tell`, `relaunch`, `progress`) is refused (`NOT_YOURS`, exit 3), and nothing is written in the
+refused card's journal. Reading any card, and creating or arming one, stay free; the Director, the engine and a session that belongs to
+no card (a master, an agent under a lane) are not held to one. Declared, never proven (ADR 0018, 0047): it guards against a mistake.
+French: *carte propre*.
+_Avoid_: Permission, scope, sandbox
+
 **Journal**:
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the
 card. An artifact deposited and a decision taken are lines of it, with their data. Its **kinds** are the core's (created, state,
@@ -325,7 +360,7 @@ _Avoid_: Log, history, card log
 **Waiting line**:
 A line of a card's journal of a kind another kind answers (`answers`), until a line of the kind that answers it names it by its place
 (`to`; one answer to a line). The card says the lines that wait: the one the Director may answer, by the `by` of the answering kind,
-counts among what the card awaits from him and makes its activity *awaits*; one that only a session may answer does not. The core knows
+counts among what the card waits for from him and makes its activity *asks*; one that only a session may answer does not. The core knows
 only this form, never what a line asks, and a line opens no condition. It is not a questionnaire's question, which an answer of the
 core's kind `reply` settles, an avis (ADR 0025). French: *ligne qui attend*.
 _Avoid_: Question (what a type may call its kind), pending, open (said of a questionnaire's questions)
@@ -339,7 +374,7 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 A file or a link deposited on a card, of a type its card type declares (`[[types.artifacts]]`); a file is copied where Debussy keeps
 its state (`<runtime>/media/cards/<id>/`), a link's address stays in the journal line, which is where it is written. A deposit
 replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
-**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, or **captures** (a proof plan, then its screenshots; ADR 0033). A **version** of a type is one deposit (one call, one or several files);
+**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, **captures** (a proof plan, then its screenshots; ADR 0033), or a **prototype** (ADR 0045). A **version** of a type is one deposit (one call, one or several files);
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
 declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
@@ -357,6 +392,14 @@ closed) is read on demand and never kept: it would go stale. A link GitHub canno
 French: *lien*.
 _Avoid_: PR (a pull request is one kind of link, not a form of its own)
 
+**Prototype**:
+An artifact whose type's form is `prototype` (ADR 0045): one self-contained HTML page (UTF-8, 200 KB at most, its script and style inside),
+which the console plays in an isolated frame with no origin (`sandbox="allow-scripts"`, never `allow-same-origin`), served with a policy
+that lets it run and make no network request. The frame speaks to the page only by `postMessage`; a message it sends (a **choice**, an
+answer to a question of a questionnaire deposited before, or a **note**, a line of the journal of the kind `prototype-answer`) is only a
+**proposal**, which the Director confirms before anything is written; it opens nothing (ADR 0021, D4). French: *prototype*, *cadre*.
+_Avoid_: Mockup, demo (a demo is a kind of artifact a board may ask for, not a form)
+
 **Captures**:
 An artifact type whose form is `captures` (ADR 0033): a deposit, one version, is a **manifest** (a TOML) and the images it describes.
 The manifest is the **proof plan** the orchestrator writes with the Director: **axes** (a word and its values, the core knows none),
@@ -370,12 +413,17 @@ _Avoid_: Screenshot set, proof, evidence
 **Questionnaire**:
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
 the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
-both; an answer is a line of the journal, told to the orchestrator, and moves nothing (ADR 0025). French: *questionnaire*.
+both (a note alone is a free answer, valid for any question), alone or in a batch; an answer is a line of the journal, a batch told to the
+orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question *asks*: a reply is due, and the verdict waits for the last one (ADR 0023, D15 and D16; ADR 0025). A
+question may follow an option of an earlier one (`after`): it is **asked** only when that option was chosen; a question not asked is not
+open, and an answer to it is refused (ADR 0025, D2 bis). French: *questionnaire*.
 _Avoid_: Form, survey, poll
 
 **Course**:
-A card's way through its board's states, read from its journal: each state in the board's order, the card's visits to it, the time
-spent there, and whether the card is there, was there, or never went. French: *parcours*.
+A card's way through its board, read from its journal: by **column** (a big step), in the board's order, each with its states (small steps), and for each state the
+card's visits to it, the time spent there, and whether the card is there, was there, or never went; a column is as much as its states
+say (there, visited, never), and its time is the sum of theirs. A state the card went to that the board no longer declares comes in a
+last stage of its own. French: *parcours*.
 _Avoid_: Steps, timeline, history
 
 **Timeline**:
@@ -427,15 +475,16 @@ the card is; the last one is what is shown of a card at work. French: *avancemen
 _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
-What a card is doing now, in one word the core computes from its state, what it awaits (the decisions the Director alone takes, the
-waiting lines he may answer) and its assignments' sessions: *done*, *awaits* (the Director), *failed*, *running*, *queued* (a gate holds
+What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
+the decisions he alone takes) and its assignments' sessions: *done*, *asks* (an answer from the Director), *awaits* (his verdict;
+never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
 its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
 **Capacity**:
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
-orchestrator has a session and it is neither at an end state nor archived; one that awaits the Director keeps its place. A card put on
+orchestrator has a session and it is neither at an end state nor archived; one that asks or awaits the Director keeps its place. A card put on
 a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
 cards at work stops none (ADR 0034). A board may give a **state** one too (ADR 0036): at most that many cards at it at once, the
 others stay at it in its line. A state may also be **paused** (ADR 0037): no card is placed at it that was not there when it was paused,
@@ -482,6 +531,20 @@ of boards, and a board exists in an instance only. Creating one is asking an ass
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
+**Post board** (*Board de poste*):
+A board whose file says only `model = "poste"` (a name, and if it likes a description, an icon, a colour): its whole definition is the core's
+**post model**, the same for every post (three columns: framing, under way, and a last one that holds both end states, *fait* and *sans-suite*, which stay two states), and it has no **master** (`master = false`). Its cards are the **requests** made of a post (the
+Instance Master's, or a Board Master's). The model is not in the file: it evolves with the core, and the file never needs rewriting
+(ADR 0051). French: *board de poste*.
+_Avoid_: Inbox, queue, ticket board
+
+**Request** (*requête*):
+The card of a post's board, of its only type `requete`, which has no orchestrator: its title is what is asked of the post, its brief the
+detail, its journal what the post notes of it. It goes through four states, each one step from the next: *cadrage* (where it is born),
+*en-cours*, *fait* (an end state, success) and *sans-suite* (an end state, failure: declined, withdrawn or abandoned; the cause is in the
+journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a step ahead of a card. French: *requête*.
+_Avoid_: Demand, ticket, task
+
 **Issue group**:
 Issues of a board's repository on GitHub, named in advance by their filters: their state (open, closed or both), whom they are
 assigned to (`@me` by default), their milestone. A board has one or more, kept by the ledger and set from its configuration, this
@@ -509,11 +572,23 @@ refused) until its file reads again, and its **master**, told why, helps the Dir
 _Avoid_: Config, settings, schema
 
 **Condition**:
-What must hold, beyond whence it comes, for a card to enter a state (`when`), in two forms (ADR 0021): an **artifact** of a type
-was deposited on the card, or a **decision** is green and fresh. A lane's states take two more (ADR 0024): every **card** of the lane
+What must hold, beyond whence it comes, for a card to enter a state (`when`), in three forms (ADR 0021, 0044): an **artifact** of a
+type was deposited on the card, a **decision** is green and fresh, or what the Director **demanded** for that state is deposited
+(`{ demanded = true }`, a card's only). A lane's states take two more (ADR 0024): every **card** of the lane
 is at one of some states of the board, and every **lane** that lands into it is at one of some lane states. A list of conditions is
 all of them. The board judges; the card, or the lane, gathers what the board reads from its journal.
 _Avoid_: Guard, rule, gate (a gate is a session's)
+
+**Demand**:
+What the Director asks for a step of a card, one step at a time: at its creation, or with a decision at a gate, the artifacts (types its
+card type declares) he wants for a step ahead, each **required** or **optional**. It is a line of the card's journal (kind `demand`),
+never rewritten; the last demand for a step replaces the one before, and demands for different steps stand together. A board that
+names `{ demanded = true }` in a state keeps the card out of it until each required artifact is deposited after the demand; an
+optional one is shown, never in the way. A demand aims only at a state that declares the types it may ask (`demandable = [...]`,
+which also applies the demands there), and names only those; a state with none is asked nothing. It adds to the board's own
+conditions (a note the board always asks for stays asked, and a type the board already asks for must also be deposited after the
+demand), never lifts them. French: *demande*.
+_Avoid_: Request (a message, a `Tell`), requirement, order
 
 **Move**:
 A state of its board a card may be moved to, with why the board refuses it now, or nothing when it admits it. The board judges each
@@ -537,9 +612,16 @@ board no longer declares is **off its type**: it moves by the board alone and ma
 and puts them back.
 
 **Column**:
-How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means
-nothing to a card.
-_Avoid_: Stage, lane, swimlane
+How a board groups its states: a column holds one or more states, each state is in exactly one. It is the **big step** (*grande étape*)
+of a card's **course** and of the board's workflow, where its states are the small steps; a board that declares no column has one per
+state, and stays flat. The console also draws the columns side by side.
+_Avoid_: Lane, swimlane
+
+**Workflow**:
+How the console draws a board's definition: its states and the `from` between them (the returns too), grouped by **column**, each column a
+zone of the drawing that folds into one box, its links in or out then one per pair of columns. It is a drawing, not a thing a card follows
+(its **path** is) nor a synonym of the **board**.
+_Avoid_: Flow, pipeline
 
 **Master**:
 The post a board gives to watch over it as a whole, its **Board Master**, held by the agents its file names (the core's:
@@ -556,6 +638,14 @@ board does): its assignment, owned by the board (`board:<id>`) and born by the f
 enters it, with the cards already there, once per entry (the engine's pass tells a card the pause refused). A message, never a barrier:
 it moves no card of itself and never holds one back (ADR 0040); it is relieved like a master's (ADR 0042). What it does is its agent's. French: *stage master*, *maître d'étape*.
 _Avoid_: Station agent, hook, watcher (nothing runs on its own: the card's entry tells it)
+
+**Task master**:
+The post a board gives its watch (`[watch]`: `master = …`, `stalled`, `pool`; the core gives none, the instance or the board does): its
+agents, owned by the board (`board:<id>`, `task-<board>-<n>`), each keep at most `pool` cards (5 by default) and are told, once per
+stop, of a card that is **stalled**. They ask the card's orchestrator to say why and move no card, nothing waits for them (ADR 0046).
+It is not a Stage master (that one watches a state and hears of each entry) nor a Board master (that one talks to the Director about the
+whole board). French: *task master*, *gardien de cartes*.
+_Avoid_: Taskmaster (v4's `tm-<board>-<n>`, with its custody, its escalation and its daily cost cap: not what v5 has), supervisor, watcher
 
 ### Lanes
 

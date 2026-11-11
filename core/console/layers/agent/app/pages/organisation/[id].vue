@@ -1,8 +1,11 @@
 <script setup lang="ts">
 // Orchestrator: an agent's page (ADR 0042, D10). In its rail, who it presents itself as (its face, served by the gateway, its name, its
-// personality), its permissions, its function and the posts it holds; three views, chosen in its header and kept in the URL, a
-// command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its versions, its instructions. Read once:
-// the gateway reads its file for it. It alone reads; the agent/ components only show.
+// personality), its permissions, its function and the posts it holds; its views, chosen in its header and kept in the URL, a
+// command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
+// delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its learning (what its learnings proposed, against its
+// file now, and the learnings themselves). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
+// 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
+// it. « Converser » opens the Director's conversations with it in a panel (ADR 0050). It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, type AgentTab } from "../../utils/assignments";
 
 definePageMeta({ crumbs: [{ label: "Organisation", to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
@@ -11,10 +14,18 @@ const router = useRouter();
 const id = computed(() => String(route.params.id));
 const tab = computed(() => agentTab(route.query));
 const showTab = (t: AgentTab) => router.replace({ query: agentTabQuery(t) });
-const { ready, data, error } = useAgent(id);
+const { ready, data, error, refresh } = useAgent(id);
+const learning = useAgentLearning(id, async () => { await refresh(); showTab("learning"); });
+const decision = useAgentDecision(id, refresh);
+const talk = useAgentConversation(data, refresh);
+const now = useNow();
 await ready;
-useCommands(() => agentActs(showTab));
-const tabs = computed(() => agentTabs(data.value?.assignments.length ?? 0, data.value?.versions.length ?? 0));
+useCommands(() => agentActs(showTab, () => { learning.open.value = true; }));
+const tabs = computed(() =>
+  agentTabs(
+    data.value?.assignments.length ?? 0, data.value?.versions.length ?? 0, data.value?.comparisons.length ?? 0,
+    data.value?.proposals.length ?? 0, (data.value?.given.length ?? 0) + (data.value?.received.length ?? 0),
+  ));
 const face = computed(() => (data.value?.agent.face ? agentFaceUrl(id.value) : null));
 useHead({ title: computed(() => data.value?.agent.name || id.value) });
 </script>
@@ -25,6 +36,8 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ data.agent.assignments }} affectation(s) · {{ usd(data.agent.cost_usd) }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de l'agent" data-test="agent-tab" @update:model-value="showTab" />
+      <UButton v-if="data.agent.conversation" color="neutral" variant="outline" icon="i-lucide-message-square" label="Converser" data-test="agent-talk-open" @click="talk.open.value = true" />
+      <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
     <BaseNotice v-if="!data.agent.declared_by.length && !data.agent.error" tone="warn" icon="i-lucide-file-question" data-test="agent-undeclared">
       Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses affectations restent.
@@ -34,15 +47,32 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
       <AgentTable v-if="data.assignments.length" :assignments="data.assignments" version />
       <BaseEmpty v-else>Aucune affectation ne l'a encore joué.</BaseEmpty>
     </template>
+    <template v-else-if="tab === 'delegations'">
+      <AgentDelegations :given="data.given" :received="data.received" />
+    </template>
     <template v-else-if="tab === 'versions'">
       <AgentVersions v-if="data.versions.length" :versions="data.versions" />
       <BaseEmpty v-else>Pas encore de version : une version naît avec une affectation.</BaseEmpty>
+    </template>
+    <template v-else-if="tab === 'comparison'">
+      <AgentComparison v-if="data.comparisons.length" :comparisons="data.comparisons" :agent="data.agent.id" />
+      <BaseEmpty v-else>Rien à comparer : il ne tient aucun poste d'orchestrateur.</BaseEmpty>
+    </template>
+    <template v-else-if="tab === 'learning'">
+      <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" :busy="decision.busy.value" :error="decision.failure.value" @decide="decision.decide" />
+      <BaseEmpty v-else>Aucune proposition : « Apprendre » fait relire ses affectations à l'agent RH, qui en propose une.</BaseEmpty>
+      <BaseFold v-if="data.learnings.length" title="Relectures" icon="i-lucide-graduation-cap" :count="data.learnings.length" data-test="agent-learnings">
+        <AgentTable :assignments="data.learnings" />
+      </BaseFold>
     </template>
     <template v-else>
       <BaseMarkdown v-if="data.agent.instructions" :text="data.agent.instructions" class="agent-instructions" data-test="agent-instructions" />
       <BaseEmpty v-else>Aucune instruction : Claude Code tel qu'il est.</BaseEmpty>
     </template>
     <template #rail><AgentRail :agent="data.agent" :face="face" :posts="data.posts" /></template>
+    <AgentConversation v-model:open="talk.open.value" v-model:message="talk.message.value" :agent="data.agent" :conversations="data.conversations" :session="talk.session.value"
+                       :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value"
+                       @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" />
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Agent introuvable : {{ id }}</BaseNotice>

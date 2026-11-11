@@ -7,10 +7,12 @@
         `creating <id>: <outcome> <session> run <n>`
     debussy board check --file F [--json]
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
-    debussy board show --id ID [--definition] [--json]
+    debussy board show --id ID [--definition | --workflow | --card-type TYPE] [--json]
         a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its master, or
         why its active definition no longer reads, and its journal (what happened to it, oldest first, each line signed);
-        --definition prints the active definition's text
+        --definition prints the active definition's text; --workflow its states (whence each is entered, what it takes) and its card
+        types, in words; --card-type TYPE one card type in words (what its cards carry, what their journal takes; "" the first):
+        what the orchestrator of a card reads at the start of its assignment
     debussy board file --id ID [--json]
         its file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
@@ -29,8 +31,9 @@
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
     debussy board capacity --id ID [--state S] [--value N] [--pause | --resume] [--json]
         how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
-        work and those that wait their turn; with --state S, how many may be at that state, and --pause holds it (no card is placed
-        at it that was not there) until --resume; this machine's, kept by the ledger, never in the board's file
+        work and those that wait their turn; --pause holds the board (it starts no card in line and opens no routine, the cards at
+        work finish, its capacity untouched) until --resume; with --state S, how many may be at that state, and --pause holds that
+        state (no card is placed at it that was not there); this machine's, kept by the ledger, never in the board's file
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
@@ -67,6 +70,7 @@ from debussy.board import (
     BoardView,
     CardTypeView,
     CloneView,
+    Describe,
     FileView,
     GroupIssues,
     IssueGroups,
@@ -82,7 +86,7 @@ from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
-    help="Boards: ask for one, check a definition, read, list, edit, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
+    help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
     no_args_is_help=True,
 )
 
@@ -122,8 +126,13 @@ def board_text(b: BoardView) -> str:
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
+    if b.watch:
+        agents = ", ".join(h.agent for h in b.watch.master.agents)
+        lines.append(f"watch: {agents} keep {b.watch.pool} card(s) each, told of one stalled for {every_text(b.watch.stalled)}")
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
+    if b.paused:
+        lines.append("paused: it starts no card in line and opens no routine (debussy board capacity --id ID --resume)")
     return "\n".join(lines)
 
 
@@ -195,15 +204,32 @@ def check(file: File = None, as_json: Json = False) -> None:
 def show(
     id: Id = "",
     definition: Annotated[bool, typer.Option("--definition", help="Print the active definition's text.")] = False,
+    workflow: Annotated[bool, typer.Option("--workflow", help="Print the board's states and card types, in words.")] = False,
+    card_type: Annotated[
+        str | None,
+        typer.Option("--card-type", help='Print one card type in words: what its cards carry, what their journal takes ("": the first).'),
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """A board: its states, columns, clone, master and journal."""
+    """A board: its states, columns, clone, master and journal; or its workflow, or one card type, in words."""
+    if definition + workflow + (card_type is not None) > 1:
+        raise invalid("SHOW", "give one of --definition, --workflow, --card-type")
+    boards = wiring.debussy().boards
+    if workflow:
+        output(boards.workflow(_needed(id)), as_json, lambda w: w.text)
+        return
+    if card_type is not None:
+        output(boards.card_type(_needed(id), card_type), as_json, lambda g: g.text)
+        return
 
     def text(d: BoardDetail) -> str:
         if definition:
             return d.definition.rstrip()
         lines = [board_text(d.board), clone_text(d.clone)]
-        lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+        if d.board.master is None:
+            lines.append("master: no master (master = false)")
+        else:
+            lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
         if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
             lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
@@ -235,7 +261,7 @@ def list_(
 
     def row(b: BoardView) -> str:
         shape = "unreadable" if b.problem else f"{len(b.states)} state(s)"
-        return f"{b.id:<20} {shape:>11}  {b.name}"
+        return f"{b.id:<20} {shape:>11}  {b.name}" + (f"  [model {b.model}]" if b.model else "")
 
     def text(listing: BoardListing) -> str:
         rows = [row(b) for b in listing.boards]
@@ -254,6 +280,22 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
         raise invalid("FILE", "give --file")
     debussy = wiring.debussy()
     output(debussy.boards.edit(_needed(id), read_text(file), caller_of(debussy)), as_json, lambda b: f"edited {b.id} « {b.name} »")
+
+
+@app.command("set")
+@guarded
+def set_(
+    id: Id = "",
+    name: Annotated[str | None, typer.Option(help="Its name.")] = None,
+    description: Annotated[str | None, typer.Option(help="What it is for, as the board's page shows it.")] = None,
+    icon: Annotated[str | None, typer.Option(help="Its icon, one Debussy knows (empty: the default).")] = None,
+    color: Annotated[str | None, typer.Option(help="Its colour, one Debussy knows (empty: none).")] = None,
+    as_json: Json = False,
+) -> None:
+    """Change a board's name, description, icon or colour alone, in its file; what is not given stays as it is."""
+    debussy = wiring.debussy()
+    req = Describe(name=name, description=description, icon=icon, color=color)
+    output(debussy.boards.describe(_needed(id), req, caller_of(debussy)), as_json, lambda b: f"set {b.id} « {b.name} »")
 
 
 @app.command("type")
@@ -325,16 +367,17 @@ def capacity(
     state: Annotated[
         str, typer.Option(help="A state of the board: its capacity is how many cards may be at it at once, the others queue.")
     ] = "",
-    paused: Annotated[bool | None, typer.Option("--pause/--resume", help="With --state: no card is placed at it until resumed.")] = None,
+    paused: Annotated[
+        bool | None, typer.Option("--pause/--resume", help="Hold the board, or with --state that state, until resumed.")
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """Set a board's capacity, or say it with the cards at work and those that wait their turn; with `--state`, that state's, and
-    its pause (`--pause`: no card is placed at it that was not there; `--resume`)."""
+    """Set a board's capacity, or say it with the cards at work and those that wait their turn; `--pause` holds the board (it starts
+    nothing new, its capacity untouched) until `--resume`. With `--state`, that state's capacity and pause (no card is placed at it
+    that was not there)."""
     debussy = wiring.debussy()
     key = _needed(id)
     if paused is not None:
-        if not state:
-            raise invalid("STATE", "--state manque : dites quel état mettre en pause ou reprendre")
         debussy.boards.set_pause(key, SetPause(state=state, paused=paused), caller_of(debussy))
     if value is not None:
         debussy.boards.set_capacity(key, SetCapacity(value=value, state=state), caller_of(debussy))
@@ -354,6 +397,7 @@ def state_line_text(id: str, state: str, x: StateLineView) -> str:
 
 def turns_text(id: str, t: TurnsView) -> str:
     limit = f"{t.capacity} card(s) at work at once" if t.capacity else "no limit"
+    limit += ", paused" if t.paused else ""
     line = f" in line: {', '.join(map(str, t.queue))}" if t.queue else ""
     return f"capacity {id}: {limit}; at work: {', '.join(map(str, t.active)) or 'none'};{line or ' none in line'}"
 
@@ -460,9 +504,17 @@ def ungroup(id: Id = "", group: Group = "", as_json: Json = False) -> None:
 @app.command()
 @guarded
 def sync(as_json: Json = False) -> None:
-    """The engine's pass over the boards' folder."""
+    """The engine's pass over the boards' folder, and over the reliefs of their posts: one at its threshold, with messages waiting, is
+    relieved (its handover in the board's journal)."""
     out = wiring.debussy().boards.sync()
-    output(out, as_json, lambda s: f"registered {', '.join(s.registered) or '-'}; adopted {', '.join(s.adopted) or '-'}")
+    output(
+        out,
+        as_json,
+        lambda s: (
+            f"registered {', '.join(s.registered) or '-'}; adopted {', '.join(s.adopted) or '-'}"
+            + (f"; relieved {', '.join(s.relieved)}" if s.relieved else "")
+        ),
+    )
 
 
 def _needed(id: str) -> str:

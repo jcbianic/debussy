@@ -17,7 +17,8 @@ def test_a_board_asked_for_starts_its_author_session_and_is_listed_as_pending(cl
 def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, world):
     world.define("livraison", FLOW)
     listing = client.get("/boards").json()
-    assert listing["total"] == 1 and listing["boards"][0]["id"] == "livraison"
+    assert listing["total"] == 3 and listing["boards"][0]["id"] == "livraison"
+    assert [b["model"] for b in listing["boards"]] == ["", "poste", "poste"]
     d = client.get("/boards/livraison").json()
     assert "file" not in d and d["definition"] == FLOW  # polled: it reads no file
     assert client.get("/boards/livraison/file").json()["status"] == "same"  # its own route
@@ -26,6 +27,16 @@ def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, wor
     assert client.get("/boards", params={"q": "autr", "limit": 1, "offset": 0}).json()["total"] == 1
     assert client.get("/boards", params={"limit": 200}).status_code == 200
     assert client.get("/boards", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
+
+
+def test_a_board_s_name_description_icon_and_colour_are_patched_alone(client, world):
+    world.define("livraison", FLOW)
+    r = client.patch("/boards/livraison", json={"description": "Ce qui part.", "icon": "rocket", "color": "blue"})
+    assert r.status_code == 200 and (r.json()["name"], r.json()["description"], r.json()["icon"]) == ("Flux", "Ce qui part.", "rocket")
+    assert [s["id"] for s in r.json()["states"]] == ["todo", "doing", "done"]  # the rest of its file is as it was
+    assert client.patch("/boards/absent", json={"name": "x"}).status_code == 404
+    assert client.patch("/boards/livraison", json={"icon": "nope"}).status_code == 422
+    assert client.patch("/boards/livraison", json={}).status_code == 422  # nothing to change
 
 
 def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a_422(client):
@@ -130,7 +141,7 @@ def test_a_boards_capacity_is_set_read_with_who_waits(client, world):
     for title in ("un", "deux", "trois"):
         client.post("/cards", json={"title": title, "board": "b"})
     on = client.get("/cards/board/b").json()
-    assert on["turns"] == {"capacity": 1, "active": [1], "queue": [2, 3]}
+    assert on["turns"] == {"capacity": 1, "active": [1], "queue": [2, 3], "paused": False}
     queued = [p for col in on["columns"] for s in col["states"] for p in s["cards"] if p["activity"]["word"] == "queued"]
     assert sorted(p["activity"]["turn"] for p in queued) == [1, 2]
     assert client.put("/boards/b/capacity", json={"value": -1}).status_code == 422
@@ -160,6 +171,21 @@ def test_a_states_capacity_is_set_read_and_held_against_the_cards_at_it(client, 
     assert on["state_lines"] == {"doing": {"capacity": 1, "placed": [1], "queue": [2], "paused": False}}
     assert client.get("/cards/2").json()["activity"]["turn"] == 1
     assert client.put("/boards/b/capacity", json={"value": 1, "state": "nowhere"}).status_code == 422
+
+
+def test_a_board_is_paused_with_no_state_held_against_its_cards_and_resumed(client, world):
+    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n')
+    assert client.put("/boards/b/capacity", json={"value": 2}).status_code == 200
+    assert client.put("/boards/b/pause", json={"paused": True}).json() == {"board": "b", "state": "", "paused": True}
+    assert client.get("/boards/b").json()["board"]["paused"] is True
+    assert client.get("/boards").json()["boards"][0]["paused"] is True
+    client.post("/cards", json={"title": "un", "board": "b"})
+    turns = client.get("/cards/board/b").json()["turns"]
+    assert (turns["capacity"], turns["paused"], turns["active"], turns["queue"]) == (2, True, [], [1])
+    assert client.put("/boards/b/pause", json={"paused": False}).json()["paused"] is False
+    assert client.get("/boards/b").json()["board"]["paused"] is False
+    assert client.put("/boards/b/pause", json={}).status_code == 422
+    assert client.put("/boards/zz/pause", json={"paused": True}).status_code == 404
 
 
 def test_a_state_is_paused_read_with_who_waits_and_resumed(client, world):
@@ -199,3 +225,14 @@ def test_a_boards_routines_are_read_run_and_switched(client, world):
     assert client.put("/boards/b/routines/nowhere", json={"on": True}).status_code == 404
     assert client.put("/boards/b/routines/hygiene", json={}).status_code == 422
     assert client.get("/boards/zz/routines").status_code == 404
+
+
+def test_the_workflow_and_a_card_type_are_served_from_the_active_definition(client, world):
+    world.define("livraison", FLOW)
+    w = client.get("/boards/livraison/workflow").json()
+    assert w["board"] == "livraison" and "## Le board « Flux »" in w["text"]
+    t = client.get("/boards/livraison/card-type").json()
+    assert (t["type"], "## Le type de carte" in t["text"]) == ("card", True)
+    assert client.get("/boards/livraison/card-type", params={"type": "card"}).json() == t
+    assert client.get("/boards/livraison/card-type", params={"type": "nope"}).status_code == 404
+    assert client.get("/boards/nope/workflow").status_code == 404

@@ -133,6 +133,14 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     assert pin["tool"]["uv"]["package"] is False
 
 
+def test_a_new_definition_shows_the_ports_commented_so_the_key_is_found_and_the_defaults_hold(tmp_path):
+    folder = tmp_path / "acme"
+    made = init(folder, "Acme", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git")
+    text = (folder / FILE).read_text()
+    assert "# [ports]\n# gateway = 3151\n# console = 3150\n" in text
+    assert "ports" not in tomllib.loads(text) and made.instance.ports.model_dump() == {"gateway": 3151, "console": 3150}
+
+
 def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_defined(tmp_path):
     (tmp_path / "pyproject.toml").write_text("# mine\n")
     made = init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
@@ -257,15 +265,21 @@ def test_any_debussy_reads_the_checkout_from_the_ledger_s_file_without_migrating
 
 def test_the_priority_is_optional_and_orders_nothing_by_default(tmp_path):
     p = read(define(tmp_path)).priority
-    assert (p.roles, p.boards, p.states) == ((), (), ()) and p.rank("any", "any", "any") == (0, 0, 0)
+    assert (p.functions, p.boards, p.states) == ((), (), ()) and p.rank("any", "any", "any") == (0, 0, 0)
 
 
-def test_the_priority_ranks_by_role_then_board_then_state_what_it_does_not_name_comes_last(tmp_path):
-    text = TOML + '[priority]\nroles = ["board-master", "card-orchestrator"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
+def test_the_priority_ranks_by_function_then_board_then_state_what_it_does_not_name_comes_last(tmp_path):
+    text = TOML + '[priority]\nfunctions = ["board-master", "orchestrator"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
     p = read(define(tmp_path, text)).priority
     assert p.rank("board-master", "b", "") == (0, 1, 1)
-    assert p.rank("card-orchestrator", "a", "landing") == (1, 0, 0)
-    assert p.rank("unknown", "c", "build") == (2, 2, 1)
+    assert p.rank("orchestrator", "a", "landing") == (1, 0, 0)
+    assert p.rank("", "c", "build") == (2, 2, 1)  # an agent without a function comes after those the list names
+
+
+def test_the_priority_by_role_no_longer_reads_and_says_where_to_write(tmp_path):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + '[priority]\nroles = ["board-master"]\n'))
+    assert e.value.code == "BAD_INSTANCE" and "[priority] roles ne se lit plus" in e.value.why and "functions" in e.value.why
 
 
 @pytest.mark.parametrize(
@@ -273,8 +287,8 @@ def test_the_priority_ranks_by_role_then_board_then_state_what_it_does_not_name_
     [
         "priority = 3",
         "[priority]\nteams = []",
-        "[priority]\nroles = 'board-master'",
-        "[priority]\nroles = [1]",
+        "[priority]\nfunctions = 'board-master'",
+        "[priority]\nfunctions = [1]",
         "[priority]\nboards = ['a', 'a']",
     ],
 )
@@ -282,6 +296,87 @@ def test_a_bad_priority_is_invalid_and_says_where(tmp_path, table):
     with pytest.raises(DomainError) as e:
         read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "priority" in e.value.why
+
+
+def test_the_ports_are_optional_and_default_to_the_gateway_3151_and_the_console_3150(tmp_path):
+    assert read(define(tmp_path)).ports.model_dump() == {"gateway": 3151, "console": 3150}
+
+
+def test_the_ports_are_read_one_by_one_the_other_keeps_its_default(tmp_path):
+    assert read(define(tmp_path, TOML + "[ports]\ngateway = 3251\nconsole = 3250\n")).ports.model_dump() == {
+        "gateway": 3251,
+        "console": 3250,
+    }
+    assert read(define(tmp_path, TOML + "[ports]\nconsole = 3250\n")).ports.model_dump() == {"gateway": 3151, "console": 3250}
+
+
+def test_the_ports_are_a_field_of_the_instance_the_console_is_given(tmp_path):
+    assert read(define(tmp_path)).model_dump()["ports"] == {"gateway": 3151, "console": 3150}
+
+
+@pytest.mark.parametrize(
+    ("table", "named"),
+    [
+        ("ports = 3", "ports"),
+        ("[ports]\nweb = 3000", "web"),
+        ("[ports]\ngateway = 0", "ports.gateway"),
+        ("[ports]\nconsole = 65536", "ports.console"),
+        ("[ports]\ngateway = -1", "ports.gateway"),
+        ("[ports]\ngateway = '3251'", "ports.gateway"),
+        ("[ports]\ngateway = true", "ports.gateway"),
+        ("[ports]\ngateway = 3000\nconsole = 3000", "ports"),
+        ("[ports]\ngateway = 3150", "ports"),  # the console's default
+    ],
+)
+def test_a_bad_ports_table_is_invalid_and_names_the_key(tmp_path, table, named):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and named in e.value.why
+
+
+def test_one_port_that_meets_the_other_s_default_says_so_and_asks_for_the_other_key(tmp_path):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + "[ports]\ngateway = 3150\n"))
+    assert e.value.why.endswith("ports.gateway : 3150 est déjà le port par défaut de console ; donnez aussi ports.console")
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + "[ports]\nconsole = 3151\n"))
+    assert e.value.why.endswith("ports.console : 3151 est déjà le port par défaut de gateway ; donnez aussi ports.gateway")
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + "[ports]\ngateway = 3000\nconsole = 3000\n"))
+    assert e.value.why.endswith("ports : le gateway et la console ne peuvent pas écouter sur le même port (3000)")
+
+
+def test_the_instance_knows_which_ports_its_file_wrote_even_at_their_default(tmp_path):
+    assert read(define(tmp_path)).ports_written == frozenset()
+    assert read(define(tmp_path, TOML + "[ports]\ngateway = 3151\n")).ports_written == {"gateway"}
+    assert "ports_written" not in read(define(tmp_path)).model_dump()  # the console is not told
+
+
+def test_the_relief_threshold_is_70_percent_by_default_a_model_s_over_it_a_post_s_over_both(tmp_path):
+    r = read(define(tmp_path)).relief
+    assert (r.threshold, r.of("opus"), r.of("opus", post=50)) == (70, 70, 50)
+    text = TOML + "[relief]\nthreshold = 80\nmodels = { opus = 60, sonnet = 75 }\n"
+    r = read(define(tmp_path, text)).relief
+    assert (r.of("sonnet"), r.of("haiku"), r.of(""), r.of("opus", post=90)) == (75, 80, 80, 90)
+    assert r.of("claude-opus-5-5") == 60  # a model as Claude Code serves it: by the word it holds
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "relief = 3",
+        "[relief]\nthreshold = 0",
+        "[relief]\nthreshold = 101",
+        "[relief]\nthreshold = '70'",
+        "[relief]\nmodels = { opus = true }",
+        "[relief]\nmodels = 60",
+        "[relief]\nlevel = 70",
+    ],
+)
+def test_a_bad_relief_is_invalid_and_says_where(tmp_path, table):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "relief" in e.value.why
 
 
 def test_init_ships_the_meta_board_and_keeps_one_already_there(tmp_path):
