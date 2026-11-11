@@ -50,6 +50,12 @@ The screen through which the Director sees and steers Debussy. It decides nothin
 what the Director does.
 _Avoid_: Dashboard, back office, UI
 
+**Palette** and **Style**:
+The two things the console's appearance is made of, chosen apart. A **palette** is the colours (light and dark, each readable); a **style** is
+the rest: fonts, radii, density, textures. Any palette goes with any style; a browser with no choice has Orbite and the dark mode. The
+console's own, not an instance's. Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
+_Avoid_: Skin, theme
+
 **Shortcut**:
 A key with its modifiers (`meta+k`), or two keys one after the other (`g s`), that does one of the console's commands: go to a page,
 show a view of it, a gesture of the console. Each command has its own; the instance may choose others in its `debussy.toml`

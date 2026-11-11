@@ -1,4 +1,4 @@
-/* The scales of Nuxt UI's semantic colours (11 steps each), derived from a single anchor per skin: a skin declares only one hue. */
+/* The scales of Nuxt UI's semantic colours (11 steps each), derived from a single anchor per palette: a palette declares only one hue. */
 @theme static {
   --font-sans: var(--sk-font-ui);
   --font-mono: var(--sk-font-mono);
