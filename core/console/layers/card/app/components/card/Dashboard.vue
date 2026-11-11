@@ -103,7 +103,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
     <div v-if="(detail.awaited.length || detail.waiting.length) && !detail.card.archived_at" class="card-foot">
       <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
       <CardDecisions
-        v-if="detail.awaited.length" :decisions="detail.awaited" :busy="deciding ?? false" :failure="decideFailure ?? ''"
+        v-if="detail.awaited.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :busy="deciding ?? false" :failure="decideFailure ?? ''"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
     </div>

@@ -5,19 +5,35 @@
 // page, the shell remembers it); under 1100 px a panel that slides in from the right, opened by the header's button and closed by its
 // cross, the scrim, Escape or a navigation. `railLabel` names the rail and titles it. The page has nothing to wire: the frame declares its
 // rail to the shell (useAsideClaim), the layout holds its behaviour (useAsideDrawer), AppPageRail draws it, and its sections (BaseFold)
-// declare themselves to it. The rail is there or not from the frame's creation.
+// declare themselves to it. The rail is there or not from the frame's creation. The header keeps under the shell's bar (52 px) and,
+// once the page has scrolled past where it began, turns compact (`data-compact`: its title on one line, its meta away, its actions
+// kept, the look is the CSS's): a sentinel above it, watched by an observer, so that nothing listens to the scroll.
 withDefaults(defineProps<{ railLabel?: string }>(), { railLabel: "Détails" });
-const aside = useSlots().rail ? useAsideClaim() : null;
+const slots = useSlots();
+const aside = slots.rail ? useAsideClaim() : null;
+const BAR = 52;
+const sentinel = ref<HTMLElement>();
+const compact = ref(false);
+let watcher: IntersectionObserver | undefined;
+onMounted(() => {
+  if (!sentinel.value || typeof IntersectionObserver === "undefined") return;
+  watcher = new IntersectionObserver(([e]) => { compact.value = !!e && !e.isIntersecting && e.boundingClientRect.bottom < BAR; }, { rootMargin: `-${BAR}px 0px 0px 0px` });
+  watcher.observe(sentinel.value);
+});
+onBeforeUnmount(() => watcher?.disconnect());
 </script>
 
 <template>
-  <div class="page" :data-rail="aside ? '' : undefined" :data-folded="aside?.folded.value || undefined">
+  <div class="page" :data-rail="aside ? '' : undefined" :data-folded="aside?.folded.value || undefined" :data-compact="compact || undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
-      <BasePageHeader v-if="$slots.title">
-        <template #title><slot name="title" /></template>
-        <template #meta><slot name="meta" /></template>
-        <template #actions><slot name="actions" /></template>
-      </BasePageHeader>
+      <template v-if="$slots.title">
+        <div ref="sentinel" class="page__sentinel" aria-hidden="true" />
+        <BasePageHeader>
+          <template #title><slot name="title" /></template>
+          <template #meta><slot name="meta" /></template>
+          <template #actions><slot name="actions" /></template>
+        </BasePageHeader>
+      </template>
       <slot />
     </div>
     <template v-if="aside">
