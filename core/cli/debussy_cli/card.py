@@ -3,6 +3,8 @@
     debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
         a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
+    debussy card stats --board B [--json]
+        what a board has cost and delivered: the cost by window, the mean per card, the median delivery, the failure rate
     debussy card waiting --board B [--json]
         what waits on a board, each card with its reason, its rank and since when
     debussy card issues --board B [--group G] [--json]
@@ -73,6 +75,7 @@ from debussy.card import (
     ArmableIssues,
     Ask,
     AwaitingCards,
+    BoardStats,
     CardActivity,
     CardDetail,
     CardListing,
@@ -346,6 +349,30 @@ def awaiting(as_json: Json = False) -> None:
         return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
 
     output(wiring.debussy().cards.awaiting(), as_json, text)
+
+
+@app.command()
+@guarded
+def stats(board: Board = "", as_json: Json = False) -> None:
+    """What a board has cost and delivered: the cost of its runs over 24 h, 7 d and for ever, the mean cost of a finished card, the median delivery and the failure rate over 30 d, the cards delivered, failed and under way (`-` where there is nothing to draw it from)."""
+    if not board:
+        raise invalid("BOARD", "give --board")
+
+    def text(s: BoardStats) -> str:
+        delivery = "-" if s.delivery_median_s is None else f"{s.delivery_median_s // 60} min"
+        budget = "-" if s.budget_per_card_usd is None else f"${s.budget_per_card_usd:.2f}"
+        failure = "-" if s.failure_rate is None else f"{s.failure_rate:.0%}"
+        return "\n".join(
+            [
+                f"cost       ${s.cost_24h_usd:.2f} (24 h)  ${s.cost_7d_usd:.2f} (7 d)  ${s.cost_usd:.2f} (all)",
+                f"per card   {budget}",
+                f"delivery   {delivery} (median, 30 d)",
+                f"failures   {failure} (30 d)",
+                f"cards      {s.delivered} delivered, {s.failed} failed, {s.running} under way",
+            ]
+        )
+
+    output(wiring.debussy().cards.stats(board), as_json, text)
 
 
 @app.command()
