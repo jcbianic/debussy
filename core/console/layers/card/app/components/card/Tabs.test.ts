@@ -88,3 +88,10 @@ test("the mark of a type asked for is read by a screen reader as it is by the ti
   assert.equal(mark.getAttribute("role"), "img");
   assert.equal(mark.getAttribute("aria-label"), mark.getAttribute("title"));
 });
+
+test("a type's tab carries its description as its title, and none when the board says nothing", async () => {
+  const groups = [{ label: "", types: [{ ...GROUPS[0]!.types[0]!, description: "Le problème, le changement." }, { ...GROUPS[1]!.types[0]!, description: "" }] }];
+  const { find } = await mount(Tabs, { groups, active: "", journal: 0 });
+  assert.equal(find(`[data-test=card-tab-${groups[0]!.types[0]!.type}]`)!.getAttribute("title"), "Le problème, le changement.");
+  assert.equal(find(`[data-test=card-tab-${groups[0]!.types[1]!.type}]`)!.hasAttribute("title"), false);
+});

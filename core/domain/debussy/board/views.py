@@ -188,10 +188,11 @@ class ArtifactTypeView(View):
     group: str = ""  # the category the console files it under; empty: none
     form: str = "file"  # file, questionnaire, link or captures
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit
+    description: str = ""  # what it must hold; empty: the board says nothing
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
-        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional)
+        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, description=a.description)
 
 
 class OptionView(View):
@@ -425,6 +426,7 @@ class Asked(View):
     label: str
     required: list[str]
     optional: list[str]
+    briefs: list[str] = []  # what each type asked that has a description must hold, a line each: « Label » : description
 
 
 class DemandedView(View):
@@ -439,6 +441,7 @@ class DemandedView(View):
     deposited: bool
     missing: bool
     always: bool
+    description: str = ""  # what the type must hold (its board's)
 
 
 class Orchestration(View):
