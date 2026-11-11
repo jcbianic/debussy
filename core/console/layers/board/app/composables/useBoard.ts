@@ -1,6 +1,6 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
 // the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its
-// groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and set a card at a time,
+// groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and what waits, whatever the reason (read apart, whatever its search) and its figures (cost, delivery: read apart, on a slow tick) and set a card at a time,
 // and its acts (put a card on it, arm one from an issue, move one, relaunch one, speak to its master from the rail or its panel, note its
 // journal), its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
 // conversation, through useBoardMaster. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
@@ -10,8 +10,13 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
   // `search` narrows the cards to those that match it (the brick finds them); a new text reads them again.
   const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value), { watch: [id, search] });
+  // What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this.
+  const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
+  // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`.
+  const statted = usePolledRead(() => `board-stats-${id.value}`, () => api.stats(id.value), { watch: [id], ms: 60_000 });
+  const stats = computed<BoardStats | null>(() => statted.data.value ?? null);
   const { data, error } = detail;
-  const refresh = () => Promise.all([detail.refresh(), cards.refresh()]);
+  const refresh = () => Promise.all([detail.refresh(), cards.refresh(), waited.refresh()]);
 
   // Its routines read apart from the cards, since the quota is read for them, and only when the board declares some.
   const declared = () => (detail.data.value?.board.routines.length ?? 0) > 0;
@@ -35,7 +40,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [], paused: false });
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
   const awaiting = computed(() => boardAwaiting(cards.data.value));
-  const inLine = computed(() => boardInLine(cards.data.value));
+  const waiting = computed<BoardWaiting[]>(() => waited.data.value?.cards ?? []);
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });
@@ -106,9 +111,9 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, cards.ready, routined.ready]).then(() => undefined);
+  const ready = Promise.all([detail.ready, cards.ready, waited.ready, routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, stats, waiting, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, note, noting, addNote, looking, look, describing, editLook, describe,
   };
 }
