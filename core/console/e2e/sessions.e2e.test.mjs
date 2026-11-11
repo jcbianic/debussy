@@ -205,7 +205,9 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
   // the Director's session has no agent: it is drawn generic
-  assert.match(await page.locator("[data-test=persona] .persona__head").first().innerText(), /^Agent/);
+  assert.match(await page.locator(".chat__agent .persona__head").first().innerText(), /^Agent/);
+  // what the Director said is theirs, at the right
+  assert.equal(await page.locator(".chat__said").first().getAttribute("data-side"), "right");
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
 });
 
