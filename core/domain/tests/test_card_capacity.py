@@ -6,7 +6,9 @@ import pytest
 
 from debussy.board import SetCapacity
 from debussy.card import NewCard
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Start, Tell
 
 CAP = """
 [board]
@@ -177,4 +179,15 @@ def test_a_card_that_rests_is_not_in_line_and_woken_it_works_again_beyond_the_ca
     assert turns(cap) == (1, [second], [])
     cap.cards.tell(str(first), "reprends")  # a message is no barrier (ADR 0034): the board is over its capacity, none is stopped
     assert turns(cap) == (1, [first, second], [])
+    assert cap.cards.sweep().started == []
+
+
+def test_a_card_whose_sub_session_waits_for_a_place_holds_one(cap):
+    capacity(cap, 1)
+    first, second = new(cap), new(cap)  # the second waits its turn
+    rest(cap, first)
+    for name in "abcd":  # the host is full
+        cap.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    cap.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"session:card-{first}", cwd="/w")), Caller("session", f"card-{first}"))
+    assert turns(cap) == (1, [first], [second])  # its sub-session waits: the card is not at rest, and keeps its place
     assert cap.cards.sweep().started == []
