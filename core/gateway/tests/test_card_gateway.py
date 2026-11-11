@@ -312,13 +312,11 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
     assert client.post("/cards/1/comments", json={"artifact": 99, "text": "x"}).status_code == 404
 
 
-def test_a_cards_diff_is_what_its_sessions_changed(client, world):
+def test_a_card_without_a_branch_has_an_empty_diff_whatever_its_sessions_edited(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
-    assert client.get("/cards/1/diff").json() == {"card": 1, "files": []}
     world.agent.edit(world.sessions.get("card-1").runs[-1].id, "/w/a.py", "x\n", "y\n")
-    [f] = client.get("/cards/1/diff").json()["files"]
-    assert (f["session_name"], f["path"], f["added"], f["removed"]) == ("card-1", "/w/a.py", 1, 1) and f["diff"][-2:] == ["-x", "+y"]
+    assert client.get("/cards/1/diff").json() == {"card": 1, "branch": "", "files": []}
     assert client.get("/cards/9/diff").status_code == 404
 
 
