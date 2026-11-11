@@ -7,6 +7,7 @@ export type LaneView = Schemas["LaneView"];
 export type LaneDetail = Schemas["LaneDetail"];
 export type LaneListing = Schemas["LaneListing"];
 export type LaneLine = Schemas["LaneLine"];
+export type LaneActivity = Schemas["LaneActivity"];
 export type NewLaneRequest = Schemas["NewLane"];
 /** What the brick answers when cards join or leave: the cards the lane holds now, and who was told of each. */
 export type LaneRoster = Schemas["LaneRoster"];
@@ -55,6 +56,7 @@ export function laneLineText(l: LaneLine): string {
   if (l.kind === "joined") return `a fait entrer la carte ${l.text}`;
   if (l.kind === "left") return `a fait sortir la carte ${l.text}`;
   if (l.kind === "archived") return l.text ? `a archivé la lane : ${l.text}` : "a archivé la lane";
+  if (l.kind === "progress") return `en est à : ${l.text}`;
   return `${l.kind} : ${l.text}`;
 }
 
