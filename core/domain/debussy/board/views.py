@@ -56,15 +56,16 @@ class SetCapacity(BaseModel):
 
 
 class SetPause(BaseModel):
-    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused."""
+    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused. With no
+    `state`, the board itself: while it is paused, it starts no card in line and opens no routine (ADR 0048)."""
 
-    state: str
     paused: bool
+    state: str = ""  # empty: the board's own pause
 
 
 class PauseView(View):
     board: str
-    state: str
+    state: str = ""  # empty: the board's own
     paused: bool
 
 
@@ -454,6 +455,7 @@ class BoardView(View):
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
+    paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
@@ -465,6 +467,7 @@ class BoardView(View):
         capacity: int = 0,
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
+        paused: bool = False,
     ) -> BoardView:
         return cls(
             id=b.id,
@@ -479,6 +482,7 @@ class BoardView(View):
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
+            paused=paused,
             problem=problem,
         )
 
@@ -493,9 +497,10 @@ class BoardView(View):
         capacity: int = 0,
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
+        paused: bool = False,
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps; `capacity`, `state_capacity` and `state_pause`: its capacities and pauses, which it keeps too."""
+        groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps too."""
         return cls(
             id=b.id,
             name=x.name,
@@ -512,6 +517,7 @@ class BoardView(View):
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
+            paused=paused,
             master=PostView.of(x.master),
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
@@ -596,11 +602,12 @@ class BoardListing(View):
 
 
 class WorkflowState(View):
-    """A state placed in the workflow: its `rank` (its column), the `line` of its `[[states]]` header in the text (0: not found), what
+    """A state placed in the workflow: its `stage` (the column it is in), its `rank` (its place along the graph), the `line` of its `[[states]]` header in the text (0: not found), what
     it takes to enter (`needs`, in words), whether a card may come to it from anywhere, and the card types whose path goes through it."""
 
     id: str
     label: str
+    stage: str
     start: bool
     end: Literal["", "success", "failure"]
     rank: int
@@ -619,6 +626,14 @@ class WorkflowEdge(View):
     back: bool
 
 
+class WorkflowStage(View):
+    """A column of the board, the big step of the workflow: its states, the small ones, in order."""
+
+    id: str
+    label: str
+    states: list[str]
+
+
 class WorkflowType(View):
     """A card type and its path, the states it goes through."""
 
@@ -628,15 +643,29 @@ class WorkflowType(View):
 
 
 class Workflow(View):
-    """A board's definition as a graph to draw: its states placed, the `from` between them, the paths of its card types."""
+    """A board's definition as a graph to draw: its states placed, the `from` between them, the paths of its card types; and, one
+    level up, its columns as stages and the edges between them, one per pair of stages (the types of all the edges it gathers, `back`
+    when it goes to an earlier stage; an edge inside a stage is not one). A board whose columns hold one state each (a board with no column) is `flat`."""
 
     states: list[WorkflowState]
     edges: list[WorkflowEdge]
+    stages: list[WorkflowStage]
+    stage_edges: list[WorkflowEdge]
+    flat: bool  # every stage holds one state or none: there is nothing to group, the console draws no zone
     types: list[WorkflowType]
 
     @classmethod
-    def of(cls, x: definition.Cycle, text: str) -> Workflow:
+    def of(cls, board: definition.Definition, text: str) -> Workflow:
+        x = board.cards
         ranks, edges = x.workflow()
+        stage_of = {s: c.id for c in board.columns for s in c.states}
+        place = {c.id: i for i, c in enumerate(board.columns)}
+        gathered: dict[tuple[str, str], list[str]] = {}
+        for e in edges:
+            a, b = stage_of[e.source], stage_of[e.target]
+            if a != b:
+                types = gathered.setdefault((a, b), [])
+                types.extend(t for t in e.types if t not in types)
         lines = definition.state_lines(text)
         found = lines if len(lines) == len(x.states) else [0] * len(x.states)
         return cls(
@@ -644,6 +673,7 @@ class Workflow(View):
                 WorkflowState(
                     id=s.id,
                     label=s.label,
+                    stage=stage_of[s.id],
                     start=s.id == x.start,
                     end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
                     rank=ranks[s.id],
@@ -655,6 +685,9 @@ class Workflow(View):
                 for i, s in enumerate(x.states)
             ],
             edges=[WorkflowEdge(source=e.source, target=e.target, types=list(e.types), back=e.back) for e in edges],
+            stages=[WorkflowStage(id=c.id, label=c.label, states=list(c.states)) for c in board.columns],
+            flat=all(len(c.states) <= 1 for c in board.columns),
+            stage_edges=[WorkflowEdge(source=a, target=b, types=types, back=place[a] > place[b]) for (a, b), types in gathered.items()],
             types=[WorkflowType(id=t.id, label=t.label, states=list(t.states) or [s.id for s in x.states]) for t in x.types],
         )
 

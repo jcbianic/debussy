@@ -329,6 +329,18 @@ class CourseStep(View):
     seconds: int = 0
 
 
+class CourseStage(View):
+    """A big step of the card's course: a column of its board (the states it groups are its small steps, in order). Current if the
+    card is at one of them, else visited if it went to one, else never; `seconds` is the time spent in all of them. A state the board
+    no longer declares, that the card went to, comes in a last stage (`journal.OFF_BOARD`)."""
+
+    stage: str
+    label: str
+    status: Literal["current", "visited", "never"]
+    seconds: int = 0
+    steps: list[CourseStep] = []
+
+
 class AwaitedView(DecisionView):
     """A decision the card awaits, since when (the last deposit of what it is taken on), for how long now, and those deposits."""
 
@@ -376,10 +388,12 @@ class Decided(View):
 
 
 class ArtifactFile(View):
-    """Where an artifact's file is kept, and the name it was deposited with: what the gateway serves."""
+    """Where an artifact's file is kept, the name it was deposited with, and the form of its type (what it is: the gateway says how
+    it is served)."""
 
     path: str
     name: str
+    form: str
 
 
 class LinkState(View):
@@ -437,6 +451,7 @@ class CardDetail(View):
 
     card: CardView
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
+    board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
     activity: CardActivity
     journal: list[JournalLine]
     sessions: list[SessionView]
@@ -451,7 +466,7 @@ class CardDetail(View):
     moves: list[MoveView] = []
     awaited: list[AwaitedView] = []
     waiting: list[WaitingLine] = []
-    course: list[CourseStep] = []
+    course: list[CourseStage] = []
     since: str = ""
     groups: list[ArtifactGroup] = []
     waited: int = 0
@@ -549,11 +564,13 @@ class CardColumn(View):
 
 class TurnsView(View):
     """A board's capacity held against its cards (what its page shows): the capacity (0: no limit), the cards at work (by number, the
-    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first)."""
+    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first). A board
+    that is `paused` (ADR 0048) starts none of them: they all queue, its capacity as it was."""
 
     capacity: int = 0
     active: list[int] = []
     queue: list[int] = []
+    paused: bool = False
 
 
 class Released(View):

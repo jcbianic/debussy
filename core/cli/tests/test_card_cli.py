@@ -80,6 +80,16 @@ def test_inside_a_session_the_caller_is_that_session(world, cli):
     assert "by orch  created" in shown and f"orch{' ' * 16} created" in shown and t.session not in shown
 
 
+def test_a_session_of_a_card_is_refused_with_exit_3_on_another_card(world, cli):
+    cli("card", "create", "--title", "Une")
+    cli("card", "create", "--title", "Deux")
+    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
+    assert cli("card", "state", "--id", "1", "--to", "draft", env=mine).exit_code == 0
+    r = cli("card", "state", "--id", "2", "--to", "draft", env=mine)
+    assert r.exit_code == 3 and "NOT_YOURS" in r.output and "carte 1" in r.output and "carte 2" in r.output
+    assert cli("card", "state", "--id", "2", "--to", "draft").exit_code == 0  # the Director, with no session, is not held
+
+
 def test_json_output(cli):
     out = json.loads(cli("card", "create", "--title", "T", "--json").output)
     assert out["id"] == 1 and out["title"] == "T"
@@ -156,7 +166,7 @@ def test_an_artifact_a_decision_and_the_orchestrator(world, tmp_path, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
     assert "artifact 3  La démo: demo.gif  by card-1" in shown and "orchestrator card-1 " in shown
-    assert "course review* 1x  delivered 0x" in shown
+    assert "course review*: review* 1x" in shown and "course delivered: delivered 0x" in shown
     assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok", env=orchestrator).exit_code == 3
     r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
     assert r.output.strip() == "decided Validation : Corriger  told to the orchestrator (queued)"

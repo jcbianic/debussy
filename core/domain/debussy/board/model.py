@@ -66,11 +66,11 @@ LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
-FORMS = ("file", "questionnaire", "link", "captures")  # an artifact type's `form`
+FORMS = ("file", "questionnaire", "link", "captures", "prototype")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
-# skin of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
+# palette of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
 ICONS = (
     *("kanban", "rocket", "package", "truck", "ship", "target", "flag", "trophy", "zap"),
     *("lightbulb", "sparkles", "puzzle", "gem"),
@@ -284,7 +284,7 @@ class ArtifactType:
     id: str
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
-    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, or captures (a proof plan, then screenshots)
+    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, captures (a proof plan, then screenshots), or a prototype (one HTML page, played apart)
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit, and no entry or decision may ask for it
 
 

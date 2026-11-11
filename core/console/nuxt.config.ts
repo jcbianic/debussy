@@ -1,4 +1,4 @@
-// Debussy's console: Nuxt 4 + Nuxt UI, the skins of the V2 console. It only relays the gateway
+// Debussy's console: Nuxt 4 + Nuxt UI, the palettes and styles of the V2 console. It only relays the gateway
 // (/api/** -> CONSOLE_CORE_URL, read at build), with no business rule.
 // app/ is the shell (layout, sidebar, header, base components, theme); each brick is a Nuxt layer in layers/<brick>/,
 // registered on its own (layers/session/ today).
@@ -10,7 +10,8 @@ export default defineNuxtConfig({
   // ESLint (eslint.config.mjs) thus knows the auto-imports and the layers; no formatting rule.
   eslint: { config: { stylistic: false } },
   css: ["~/assets/css/main.css"],
-  colorMode: { preference: "system", fallback: "light", classSuffix: "" },
+  // Dark for whoever has chosen nothing (color-mode remembers a choice, « Auto » included, in localStorage, and keeps it).
+  colorMode: { preference: "dark", fallback: "dark", classSuffix: "" },
   routeRules: { "/api/**": { proxy: `${core}/**` } },
   // Où le build est écrit : .output par défaut ; à côté (.output-next) quand une mise à jour construit la prochaine console pendant que
   // celle-ci sert, puis la met à sa place (core/cli/debussy_cli/stack.py, next_console_steps et switch_console).
@@ -21,7 +22,7 @@ export default defineNuxtConfig({
     // The icons of the shell and the bricks go into the bundle, including those named in a .ts (a brick's navigation entry).
     clientBundle: { scan: { globInclude: ["app/**/*.{vue,ts}"] } },
   },
-  // The skins name their fonts in --sk-font-* tokens, never in a font-family the module would find: each family is declared globally.
+  // The styles name their fonts in --sk-font-* tokens, never in a font-family the module would find: each family is declared globally.
   fonts: {
     families: [
       { name: "Schibsted Grotesk", provider: "google", global: true, weights: [400, 500, 600, 700] },

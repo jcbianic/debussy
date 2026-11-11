@@ -4,7 +4,7 @@
 // its timeline) and the open one (a type's versions, or its questionnaire, or the talk with its orchestrator, or the diff, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
-import type { CardAnswer, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardReply, CardTimelineView } from "../../utils/cards";
+import type { CardAnswer, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardPrototypeMessage, CardReply, CardTimelineView } from "../../utils/cards";
 
 const props = defineProps<{
   detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; chat?: Chat | null; tree?: Tree | null;
@@ -12,16 +12,17 @@ const props = defineProps<{
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; replying?: boolean; replyFailure?: string;
+  proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
   changes?: readonly CardChange[] | null; changesBusy?: boolean; changesFailure?: string;
 }>();
 const who = defineModel<CardJournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: [] }>();
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
 const talkView = ref<"chat" | "tree">("chat");
 const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
-const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
+const focused = computed(() => props.detail.course.flatMap((g) => g.steps).find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
 const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.waiting)));
 </script>
@@ -49,7 +50,13 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </header>
           <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
           <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(c) => emit('comment', c)" />
-          <CardVersions v-else :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" />
+          <template v-else>
+            <template v-if="shelf.form === 'prototype'">
+              <CardPrototypeProposal v-if="proposal" :text="cardPrototypeProposal(proposal, detail.groups)" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
+              <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-prototype-failure">{{ prototypeFailure }}</BaseNotice>
+            </template>
+            <CardVersions :shelf="shelf" :card="detail.card.id" :texts="texts" :links="links" @frame="(el, mounted) => emit('frame', el, mounted)" />
+          </template>
         </template>
         <template v-else-if="tab === CARD_TALK_TAB">
           <header class="card-panel__head">
@@ -103,7 +110,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
     <div v-if="(detail.awaited.length || detail.waiting.length) && !detail.card.archived_at" class="card-foot">
       <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
       <CardDecisions
-        v-if="detail.awaited.length" :decisions="detail.awaited" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
+        v-if="detail.awaited.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
     </div>

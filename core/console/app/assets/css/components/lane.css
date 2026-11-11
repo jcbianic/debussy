@@ -1,5 +1,5 @@
 /* The Lane brick's look: a board's lanes (a table whose id leads to the lane's page) and a lane's page, from top to bottom: its brief
-   and its journal. Colours only through the skins' tokens (--sk-*). */
+   and its journal. Colours only through the palette's tokens (--sk-*). */
 .lane-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .lane-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 

@@ -88,6 +88,11 @@ class CycleRules:
         return self._x.name
 
     @property
+    def board_icon(self) -> str:
+        """The icon of the board these rules are read from (a name of Lucide's)."""
+        return self._x.icon
+
+    @property
     def start(self) -> str:
         """The state a card is born in."""
         return self._cycle.start

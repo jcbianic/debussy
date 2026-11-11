@@ -27,6 +27,7 @@ from debussy.board import (
     Pull,
     RetypeView,
     SetCapacity,
+    SetPause,
     Synced,
     wire,
 )
@@ -1217,6 +1218,67 @@ def test_a_capacity_out_of_its_rules_or_on_no_board_is_refused(world):
     assert world.boards.capacity("b") == 0
 
 
+# ---- pause: the board holds back what is new (ADR 0048), a flag of the machine kept beside its capacity
+
+
+def test_a_board_is_paused_and_resumed_without_touching_its_capacity_nor_its_states(world):
+    world.define("b", TWO)
+    assert world.boards.paused("b") is False and world.boards.get("b").board.paused is False  # running by default
+    world.boards.set_capacity("b", SetCapacity(value=3))
+    done = world.boards.set_pause("b", SetPause(paused=True))
+    assert (done.board, done.state, done.paused) == ("b", "", True)
+    assert world.boards.paused("b") is True
+    assert world.boards.get("b").board.paused and world.boards.list().boards[0].paused
+    assert (world.boards.capacity("b"), world.boards.state_pause("b")) == (3, {})
+    world.boards.set_capacity("b", SetCapacity(value=0))  # lifting the limit is not lifting the pause
+    assert world.boards.paused("b") is True
+    assert world.boards.set_pause("b", SetPause(paused=False)).paused is False
+    assert world.boards.paused("b") is False and world.boards.get("b").board.paused is False
+
+
+def test_the_pause_of_a_state_is_apart_from_the_pause_of_the_board(world):
+    world.define("b", TWO)
+    state = world.boards.get("b").board.start
+    world.boards.set_pause("b", SetPause(state=state, paused=True))
+    assert world.boards.paused("b") is False and world.boards.state_pause("b").keys() == {state}
+    world.boards.set_pause("b", SetPause(paused=True))
+    world.boards.set_pause("b", SetPause(paused=False))
+    assert world.boards.state_pause("b").keys() == {state}  # the state is still paused
+
+
+def test_pausing_a_paused_board_keeps_its_first_time(tmp_path):
+    store = BoardStore(open_ledger(tmp_path / "p.sqlite"))
+    assert store.board_paused("b") == ""
+    store.set_board_pause("b", "2026-11-01T10:00:00Z")
+    store.set_board_pause("b", "2026-11-02T10:00:00Z")
+    assert store.board_paused("b") == "2026-11-01T10:00:00Z"
+    store.set_board_pause("b", "")
+    assert store.board_paused("b") == ""
+
+
+def test_the_pause_of_a_board_no_one_has_is_refused(world):
+    assert kind_of(lambda: world.boards.set_pause("zz", SetPause(paused=True))) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.paused("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_an_unreadable_board_still_says_it_is_paused(world):
+    world.define("b", TWO)
+    world.boards.set_pause("b", SetPause(paused=True))
+    world.outdate("b", OLD)
+    view = world.boards.get("b").board
+    assert view.problem and view.paused
+
+
+def test_a_ledger_before_the_pause_gets_its_table_and_its_boards_run(tmp_path):
+    path = tmp_path / "d.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V9)])
+    assert not old.db.execute("SELECT 1 FROM sqlite_master WHERE name='board_pause'").fetchall()
+    del old
+    ledger = open_ledger(path)
+    assert ledger.version == len(MIGRATIONS)
+    assert BoardStore(ledger).board_paused("any") == ""
+
+
 def test_a_board_without_a_type_takes_no_card_and_its_master_is_asked_for_one(world):
     world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
     assert kind_of(lambda: world.boards.rules("nu").cards.type()) == (Kind.REFUSED, "NO_TYPE")
@@ -1321,9 +1383,72 @@ def test_a_board_without_types_has_edges_and_no_paths(world):
     assert w.types == [] and [s.rank for s in w.states] == [0, 1]
 
 
+COLUMNS = (
+    '[[columns]]\nid = "open"\nlabel = "Ouverture"\nstates = ["todo"]\n'
+    '[[columns]]\nid = "work"\nlabel = "Travail"\nstates = ["doing", "review"]\n'
+    '[[columns]]\nid = "end"\nlabel = "Fin"\nstates = ["done", "dropped"]\n'
+)
+
+
+def test_a_workflow_gives_each_state_its_column_the_big_step_it_is_part_of(world):
+    w = world.boards.check(FLOW + COLUMNS).workflow
+    assert [(s.id, s.stage) for s in w.states] == [
+        ("todo", "open"),
+        ("doing", "work"),
+        ("review", "work"),
+        ("done", "end"),
+        ("dropped", "end"),
+    ]
+    assert not w.flat
+    assert [(g.id, g.label, g.states) for g in w.stages] == [
+        ("open", "Ouverture", ["todo"]),
+        ("work", "Travail", ["doing", "review"]),
+        ("end", "Fin", ["done", "dropped"]),
+    ]
+
+
+def test_the_edges_between_stages_are_one_per_pair_with_the_types_of_all_their_edges(world):
+    w = world.boards.check(FLOW + COLUMNS).workflow
+    assert sorted((e.source, e.target, sorted(e.types), e.back) for e in w.stage_edges) == [
+        ("open", "work", ["fix", "idea"], False),  # todo → doing
+        ("work", "end", ["fix", "idea"], False),  # doing → done (idea), review → done (fix); review → doing stays in its stage
+    ]
+
+
+def test_an_edge_that_goes_back_between_stages_is_a_back_edge(world):
+    text = (
+        '[board]\nname = "R"\n[[states]]\nid = "a"\n[[states]]\nid = "b"\nfrom = ["a", "c"]\n[[states]]\nid = "c"\nfrom = ["b"]\n'
+        '[[columns]]\nid = "one"\nstates = ["a", "b"]\n[[columns]]\nid = "two"\nstates = ["c"]\n'
+    )
+    assert sorted((e.source, e.target, e.back) for e in world.boards.check(text).workflow.stage_edges) == [
+        ("one", "two", False),
+        ("two", "one", True),
+    ]
+
+
+def test_a_board_without_columns_is_flat_a_stage_per_state_and_an_edge_per_from(world):
+    w = world.boards.check(FLOW).workflow
+    assert [(g.id, g.states) for g in w.stages] == [(s.id, [s.id]) for s in w.states]
+    assert [(s.id, s.stage) for s in w.states] == [(s.id, s.id) for s in w.states]
+    assert w.flat  # a stage per state: nothing to group
+    assert [(e.source, e.target, e.types, e.back) for e in w.stage_edges] == [(e.source, e.target, e.types, e.back) for e in w.edges]
+
+
 def test_the_lines_of_states_are_not_claimed_when_the_text_has_a_header_that_is_not_one(world):
     text = '[board]\nname = "I"\ndescription = """\n[[states]]\n"""\n[[states]]\nid = "a"\n'
     assert [s.line for s in world.boards.check(text).workflow.states] == [0]
+
+
+def test_a_board_whose_columns_hold_one_state_each_is_flat_whatever_their_names(world):
+    one = '[[columns]]\nid = "x"\nlabel = "X"\nstates = ["todo"]\n[[columns]]\nid = "y"\nstates = ["doing", "review"]\n'
+    two = (
+        one.replace('["doing", "review"]', '["doing"]')
+        + '[[columns]]\nid = "z"\nstates = ["review"]\n[[columns]]\nid = "w"\nstates = ["done", "dropped"]\n'
+    )
+    assert not world.boards.check(FLOW + one + '[[columns]]\nid = "w"\nstates = ["done", "dropped"]\n').workflow.flat
+    assert not world.boards.check(FLOW + two).workflow.flat  # "w" holds two
+    solo = FLOW + "".join(f'[[columns]]\nid = "c-{s}"\nstates = ["{s}"]\n' for s in ("todo", "doing", "review", "done", "dropped"))
+    assert world.boards.check(solo).workflow.flat
 
 
 # ---- the master's relief (ADR 0042, D5): at its threshold, its post passes the hand

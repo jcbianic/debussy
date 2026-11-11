@@ -1,25 +1,12 @@
-/* Skin « contraste »: neo-brutalist and high contrast, for a projected screen or a bright room: every text at 7:1 at least (WCAG
-   AAA). Thick black borders, hard shadows offset without blur, a dotted yellow ground, big upper-case titles (Archivo); a deep blue
-   accent in the light mode, a yellow one in the dark, where the shadows turn yellow too. */
-html[data-skin="contraste"] {
-  --sk-font-ui: "Archivo", system-ui, sans-serif;
-  --sk-font-display: "Archivo", system-ui, sans-serif;
-  --sk-font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --sk-radius: 6px;
-  --sk-density: 1.1;
-  --sk-title-weight: 800;
-  --sk-title-tracking: -0.02em;
-  /* shape, depth and texture: a box's border, a pill's rounding, the labels, the title, what floats, the ground's backdrop, a
-     panel's elevation, glass and corners, a key's lip, the accent's fill and its glow. */
-  --sk-stroke: 2px; --sk-round: 6px;
-  --sk-font-label: var(--sk-font-ui); --sk-label-tracking: .06em; --sk-title-size: 34px; --sk-title-case: uppercase;
-  --sk-float: var(--sk-surface);
-  --sk-backdrop: radial-gradient(rgb(0 0 0 / .16) 1.2px, transparent 1.6px) 0 0 / 18px 18px, var(--sk-ground);
-  --sk-elevation: 4px 4px 0 0 var(--sk-ink);
-  --sk-glass: none;
-  --sk-panel-radius: var(--sk-radius); --sk-key-depth: 0px; --sk-key-edge: transparent;
-  --sk-accent-fill: var(--sk-accent); --sk-glow: none;
-
+/* Palette « contraste »: black, white and yellow, every text at 7:1 at least (WCAG AAA); a deep blue accent by day, a yellow one by night.
+   A palette is its colours, in both modes, and nothing else: no shape (that is the style's, theme/styles/). Besides the surfaces, the inks
+   and the roles, it gives the colours a style draws with: --sk-float (what floats, opaque), --sk-accent-fill and --sk-glow (the accent's
+   fill and its glow), --sk-key-edge (a key's lip), --sk-cast (what a panel casts: a hard offset or a soft shadow), --sk-hilite (a lit
+   edge), --sk-texture (the lines of a grid, the dots) and --sk-aura-a/-b (the glows of a backdrop). */
+html[data-palette="contraste"] {
+  --sk-float: var(--sk-surface); --sk-accent-fill: var(--sk-accent); --sk-glow: none;
+  --sk-key-edge: rgb(0 0 0 / .22); --sk-cast: var(--sk-ink); --sk-hilite: rgb(255 255 255 / .6);
+  --sk-texture: rgb(0 0 0 / .16); --sk-aura-a: color-mix(in oklab, var(--sk-accent) 16%, transparent); --sk-aura-b: color-mix(in oklab, var(--sk-info) 14%, transparent);
   /* light: black on white, on yellow */
   --sk-ground: #fff1b8; --sk-surface: #ffffff; --sk-sunk: #f3ead0; --sk-raised: #ffffff;
   --sk-docked: #ffffff; /* opaque: what is docked at a page's foot hides what scrolls under it */
@@ -39,9 +26,10 @@ html[data-skin="contraste"] {
   --sk-tint-red: #a30000; --sk-tint-orange: #9a3700; --sk-tint-yellow: #614800; --sk-tint-green: #00602a; --sk-tint-teal: #005757; --sk-tint-blue: #0033c4; --sk-tint-violet: #5b2bb5; --sk-tint-pink: #8a0063; --sk-tint-on: #ffffff;
   color-scheme: light;
 }
-html.dark[data-skin="contraste"] {
-  --sk-backdrop: radial-gradient(rgb(255 255 255 / .14) 1.2px, transparent 1.6px) 0 0 / 18px 18px, var(--sk-ground);
-  --sk-elevation: 4px 4px 0 0 var(--sk-accent);
+html.dark[data-palette="contraste"] {
+  --sk-float: var(--sk-surface); --sk-accent-fill: var(--sk-accent); --sk-glow: none;
+  --sk-key-edge: rgb(0 0 0 / .4); --sk-cast: var(--sk-accent); --sk-hilite: rgb(255 255 255 / .06);
+  --sk-texture: rgb(255 255 255 / .14); --sk-aura-a: color-mix(in oklab, var(--sk-accent) 16%, transparent); --sk-aura-b: color-mix(in oklab, var(--sk-info) 14%, transparent);
   --sk-rail-ok: #7ee08f; --sk-rail-warn: #ffd400; --sk-rail-bad: #ff8f8f; --sk-rail-info: #8ec5ff;
   --sk-human-on: #000000; --sk-logo-tile: #ffffff; --sk-bad-solid: #ff8f8f; --sk-bad-on: #000000; --sk-scrim: rgb(0 0 0 / .75); --sk-shadow: rgb(0 0 0 / .5);
   --sk-ground: #161616; --sk-surface: #000000; --sk-sunk: #262626; --sk-raised: #0a0a0a;

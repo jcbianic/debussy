@@ -139,6 +139,7 @@ export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] 
     { label: "Version", value: i.version, mono: true, changed: changed.has("version") },
     { label: "Product", value: i.product ?? "", mono: true, changed: changed.has("product") },
     { label: "Icône", value: i.icon ?? "", mono: true, changed: changed.has("icon") },
+    { label: "Ports (debussy.toml)", value: `gateway ${i.ports.gateway} · console ${i.ports.console}`, mono: true, changed: changed.has("ports") },
   ];
 }
 

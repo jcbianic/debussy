@@ -73,6 +73,7 @@ CHAIN = ASK.replace(  # a session's follow-up answers the Director's answer
 EITHER = ASK.replace('label = "Réponse du Directeur"\nby = "director"', 'label = "Réponse"')  # anyone may answer
 
 ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+FREE = Caller("session", "id-0099")  # a session no card owns (and the ledger does not know): the card's own rule holds it to none
 BOB = Caller("session", "id-0002")  # another session (`helper`)
 
 
@@ -90,8 +91,8 @@ def new(w, board="ask", title="Un tableau"):
     return str(w.cards.create(NewCard(title=title, board=board)).id)
 
 
-def put(w, c, text="Une page ou deux ?", kind="question", caller=ORCHESTRATOR, to=0):
-    return w.cards.write(c, Write(kind=kind, text=text, to=to), caller)
+def put(w, c, text="Une page ou deux ?", kind="question", caller=None, to=0):
+    return w.cards.write(c, Write(kind=kind, text=text, to=to), caller or (ORCHESTRATOR if c == "1" else FREE))
 
 
 def placed(w, c, board="ask"):
