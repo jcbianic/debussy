@@ -273,6 +273,7 @@ def test_accept_writes_the_agents_file_and_refuse_writes_nothing_the_directors_a
 
 def test_talk_opens_a_conversation_then_speaks_in_it_or_in_a_new_one(world, cli):
     learnt(world)
+    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\nconversation = true\n')
     r = cli("agent", "talk", "--id", "lead", "Crée", "un", "agent")
     assert (r.exit_code, r.output) == (0, "started talk-lead run 1\n")
     assert world.sessions.get("talk-lead").messages[0].body == "Crée un agent"

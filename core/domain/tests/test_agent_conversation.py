@@ -14,10 +14,10 @@ def refusal(fn):
     return e.value.kind, e.value.code
 
 
-def declare(world, id="air"):
+def declare(world, id="air", conversation="conversation = true\n"):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / f"{id}.toml").write_text('instructions = "Tu crées des agents."\n')
+    (folder / f"{id}.toml").write_text(f'instructions = "Tu crées des agents."\n{conversation}')
 
 
 def test_a_first_message_opens_a_conversation_owned_by_the_director_in_the_instances_repository(world):
@@ -98,3 +98,18 @@ def test_while_debussy_is_paused_nothing_is_born(world):
     world.paused = True
     assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR)) == ("refused", "PAUSED")
     assert world.assignments.agent("air").conversations == []
+
+
+def test_an_agent_whose_file_does_not_write_conversation_is_refused_and_says_so_in_its_view(world):
+    declare(world, conversation="")
+    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR)) == ("refused", "CONVERSATION")
+    assert world.assignments.agent("air").agent.conversation is False
+    declare(world, conversation="conversation = false\n")
+    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR)) == ("refused", "CONVERSATION")
+    declare(world)
+    assert world.assignments.agent("air").agent.conversation is True
+
+
+def test_conversation_must_be_a_boolean(world):
+    declare(world, conversation='conversation = "yes"\n')
+    assert ".conversation" in world.assignments.agent("air").agent.error
