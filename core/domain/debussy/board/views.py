@@ -142,6 +142,13 @@ class MoveView(View):
     refused: str = ""
 
 
+class StepView(View):
+    """A state of a card's board, as a step a demand may aim at: its id and its label."""
+
+    state: str
+    label: str
+
+
 class RetypeView(View):
     """A type a card may be given on its board, and why its board refuses it now (`refused`, in words; empty: admitted), judged once
     (`definition.Cycle.retype`); the console offers a refused one disabled, with its reason."""
@@ -381,6 +388,30 @@ class Allowed(View):
     option: str
     option_label: str
     green: bool = False
+
+
+class Asked(View):
+    """A demand a card may be given, as its board names it: the state it aims at and its label, the artifact types it asks (ids), those
+    required and those optional."""
+
+    state: str
+    label: str
+    required: list[str]
+    optional: list[str]
+
+
+class DemandedView(View):
+    """An artifact type demanded for a state of a card, with the labels its board gives: whether it is required, deposited after the
+    demand, missing (required and not deposited), and asked by the board anyway (`always`)."""
+
+    state: str
+    state_label: str
+    type: str
+    type_label: str
+    required: bool
+    deposited: bool
+    missing: bool
+    always: bool
 
 
 class Orchestration(View):

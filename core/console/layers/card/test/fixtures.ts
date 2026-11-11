@@ -46,7 +46,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, orchestrator: "id-1", orchestrator_name: "card-42", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false },
   journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], waiting: [],
   course: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }, { state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }],
-  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940,
+  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [],
   ...more,
 });
 
