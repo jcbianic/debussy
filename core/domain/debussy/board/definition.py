@@ -7,6 +7,7 @@ weighs its cards' activity, the agents it declares and its routines (`Routine`, 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -25,6 +26,7 @@ from debussy.board.model import (
     Condition,
     Decided,
     Decision,
+    Demanded,
     Deposited,
     Facts,
     JournalKind,
@@ -32,8 +34,10 @@ from debussy.board.model import (
     Post,
     State,
     Waiting,
+    Wanted,
     Watch,
     holds,
+    lacking,
     may_write,
 )
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -140,6 +144,15 @@ class Cycle:
                 return f"toutes ses cartes à l'un de ces états : {', '.join(ss)}"
             case AllLanes(states=ss):
                 return f"toutes les lanes qui y atterrissent à l'un de ces états : {', '.join(ss)}"
+            case Demanded():
+                return "les artefacts que le Directeur en a demandés"
+
+    def _lack(self, t: CardType, c: Condition, f: Facts, to: str) -> str:
+        """What a condition that does not hold asks, in words: `describe`, and for what was demanded, the artifacts still missing."""
+        if isinstance(c, Demanded):
+            labels = ", ".join(f"« {a.label} »" for x in lacking(t, f, to) if (a := t.artifact(x)) is not None)
+            return f"les artefacts demandés : {labels}"
+        return self.describe(c)
 
     def workflow(self) -> tuple[dict[str, int], tuple[Edge, ...]]:
         """The states as a graph, for a person to read: each state's rank (its column, the longest way to it along the `from` that
@@ -174,7 +187,7 @@ class Cycle:
             raise refused("PATH", f"une {self.noun} « {t.label} » ne passe pas par {to} : son chemin est {' → '.join(t.states)}")
         if why := self._whence(t, f.state, s):
             raise refused("FROM", why)
-        if missing := [self.describe(c) for c in s.when if not holds(t, c, f)]:
+        if missing := [self._lack(t, c, f, to) for c in s.when if not holds(t, c, f, to)]:
             raise refused("CONDITION", f"pour entrer dans {to}, il faut {' et '.join(missing)}")
 
     def _whence(self, t: CardType, state: str, s: State) -> str:
@@ -274,6 +287,54 @@ class Cycle:
             raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")
         return x, o
 
+    def demand(self, f: Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+        """What a demand for the card's next step may be, or the refusal says why: the state it aims at (`to`; "" the next state of the
+        card type's path), which lies ahead of the card on that path, and the types of artifact it asks (each once), at least one, each
+        declared by the card's type and asked required or optional, not both; the state must apply demands (`{ demanded = true }`), else they would never count. Returns the state and the required and optional types."""
+        t = self.type_of(f)
+        asked = (*dict.fromkeys(required), *dict.fromkeys(optional))
+        if not asked:
+            raise invalid("DEMAND", "une demande nomme au moins un type d'artefact")
+        for a in asked:
+            if a in required and a in optional:
+                raise invalid("DEMAND", f"« {a} » est demandé obligatoire et facultatif : l'un ou l'autre")
+            if t.artifact(a) is None:
+                known = ", ".join(y.id for y in t.artifacts) or "aucun"
+                raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {a!r} : {known}")
+        if to and self.state(to) is None:
+            raise invalid("STATE", f"le board « {self.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in self.states)}")
+        path = [s.id for s in self.states if self.on_path(t, s.id)]
+        if f.state not in path:
+            raise invalid("PATH", f"la {self.noun} est à {f.state or 'aucun état'}, hors du chemin de son type : pas d'étape à venir")
+        ahead = path[path.index(f.state) + 1 :]
+        if (to or (ahead[0] if ahead else "")) not in ahead:
+            raise invalid("STEP", f"une demande vise une étape à venir : {', '.join(ahead) or 'aucune'}")
+        step = self.state(to or ahead[0])
+        if step is None or not any(isinstance(c, Demanded) for c in step.when):
+            raise invalid("DEMAND", f"l'état « {to or ahead[0]} » n'applique pas les demandes : le board n'y met pas {{ demanded = true }}")
+        return step.id, tuple(dict.fromkeys(required)), tuple(dict.fromkeys(optional))
+
+    def ask_steps(self, f: Facts) -> tuple[State, ...]:
+        """The states a demand may aim at for this card: those ahead of it on its type's path that apply demands (`{ demanded = true }`),
+        in the path's order; none for a card off its path."""
+        t = self.type_of(f)
+        path = [s for s in self.states if self.on_path(t, s.id)]
+        here = next((i for i, s in enumerate(path) if s.id == f.state), None)
+        return () if here is None else tuple(s for s in path[here + 1 :] if any(isinstance(c, Demanded) for c in s.when))
+
+    def demands(self, f: Facts) -> list[Wanted]:
+        """The artifact types demanded for the card, state by state in the board's order, each required or not, deposited after the
+        demand or not, and whether the board asks for it anyway (a condition of the state names it)."""
+        t = self.type_of(f)
+        found: list[Wanted] = []
+        for s in self.states:
+            if (ask := f.demands.get(s.id)) is None:
+                continue
+            always = {c.type for c in s.when if isinstance(c, Deposited)}
+            for required, types in ((True, ask.required), (False, ask.optional)):
+                found += [Wanted(s.id, a, required, f.deposits.get(a, 0) > ask.place, a in always) for a in types if t.artifact(a)]
+        return found
+
     def writable(self, f: Facts, author: str) -> tuple[JournalKind, ...]:
         """The kinds of line a caller of this kind may write to the card's journal on its own, in the order its type declares them: a
         kind that answers another names the line it answers (`waiting` says which, and with what the Director may answer it)."""
@@ -364,7 +425,7 @@ class Definition:
     # agents by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
     lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
     routines: tuple[Routine, ...] = ()
-    watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0045); None: no task master
+    watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0046); None: no task master
 
     def agent(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""

@@ -1,4 +1,4 @@
-# ADR 0045 — Le task master : l'agent qui prévient l'orchestrateur d'une carte arrêtée sans un mot
+# ADR 0046 — Le task master : l'agent qui prévient l'orchestrateur d'une carte arrêtée sans un mot
 
 **Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Vient de sa demande (carte 57) : plus un board a de cartes
 à la fois (ADR 0034), plus une carte dont l'orchestrateur s'est reposé ou a échoué, sans rien demander au Directeur, passe inaperçue ;
