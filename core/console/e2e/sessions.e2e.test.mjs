@@ -204,6 +204,8 @@ test("creating a session lands on its page and the answer comes", async () => {
   const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
+  // the Director's session has no agent: it is drawn generic
+  assert.match(await page.locator("[data-test=persona] .persona__head").first().innerText(), /^Agent/);
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Sessions\s+demo/);
 });
 
@@ -1811,6 +1813,11 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.waitForURL(/view=learning/);
   await page.locator("[data-test=agent-learnings] [data-test=assignment-row]").first().waitFor();
   assert.match(await page.locator("[data-test=agent-learnings]").innerText(), /hr-1/);
+  // the learning is an assignment of the agent hr: its session says who speaks in it by its persona, not by a role
+  await page.goto(`${BASE}/sessions/hr-1`);
+  await page.locator("[data-test=meta]").waitFor();
+  await page.locator("[data-test=meta]:not(:has-text('rôle'))").waitFor();   // read once the session is, so after it
+  assert.match(await page.locator("[data-test=meta]").innerText(), /\bhr\b/);
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
