@@ -2312,11 +2312,12 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   const near = await flips();
   assert.ok(near.n <= 1, `the header flipped ${near.n} times on a page 30 px too tall`);
   assert.equal(near.compact, false, "a page 30 px too tall stays as it is: a shorter header would bring its sentinel back into view");
-  // Just enough to turn compact (the header is ~90 px tall): whatever it does, it does once.
-  await overflowing(90);
+  // Just past the room the guard asks for (the header is ~95 px tall, and the sentinel leaves at a scroll of ~20): it turns compact, once.
+  await overflowing(120);
   await atTop();
   const edge = await flips();
-  assert.ok(edge.n <= 1, `the header flipped ${edge.n} times on a page 90 px too tall`);
+  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 120 px too tall`);
+  assert.ok(edge.compact);
   // Well over the header's height: it turns compact, under the bar, and stays so.
   await overflowing(400);
   await atTop();
@@ -2325,6 +2326,20 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   assert.ok(far.compact);
   assert.equal(far.top, 52);
   assert.ok(far.head <= 56, `the compact header is ${far.head} px tall: scroll-padding-top (page.css) assumes 56`);
+  // Stopped just past the threshold (3 px past the scroll at which the sentinel leaves), on that long page, for as long as a reader may stop: the
+  // browser's scroll anchoring must not bring the sentinel back as the header shortens (a drift of a few px is allowed, a flip is not).
+  await atTop();
+  const stopped = await page.evaluate(() => new Promise((done) => {
+    let n = 0;
+    const watch = new MutationObserver(() => n++);
+    watch.observe(document.querySelector(".page"), { attributes: true, attributeFilter: ["data-compact"] });
+    const edge = document.querySelector(".page__sentinel").getBoundingClientRect().bottom + scrollY - 52;
+    scrollTo(0, Math.ceil(edge) + 3);
+    const at = scrollY;
+    setTimeout(() => { watch.disconnect(); done({ n, at, edge, after: scrollY, compact: document.querySelector(".page").hasAttribute("data-compact") }); }, 1500);
+  }));
+  assert.ok(stopped.n <= 1, `the header flipped ${stopped.n} times for a reader stopped 3 px past the threshold (it drifted from ${stopped.at} to ${stopped.after})`);
+  assert.equal(stopped.compact, stopped.after > stopped.edge, `compact is ${stopped.compact} at a scroll of ${stopped.after}: the header and the scroll disagree`);
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 

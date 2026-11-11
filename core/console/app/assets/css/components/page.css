@@ -1,5 +1,7 @@
 /* The page (AppPage): it takes the whole main column, on a wide screen too; its header (BasePageHeader: title, meta, actions). */
-.page { padding: 24px 28px 48px; }
+/* No scroll anchoring on a page: the header turning compact moves the content up, and the browser, which holds the content still by
+   scrolling with it, would bring the sentinel back into view, unfold the header, and so on (e2e: « a card's header turns compact… »). */
+.page { padding: 24px 28px 48px; overflow-anchor: none; }
 
 /* The title keeps at least 240 px: where the actions would squeeze it (a phone), they go under it. */
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
