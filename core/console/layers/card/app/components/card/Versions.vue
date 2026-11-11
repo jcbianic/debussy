@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // A type of artifact on a card: its versions, the newest open and the older ones folded, each with its deposits (an image drawn, a
-// text shown as it is once the page has read it, a markdown formatted unless its source is asked for, a diff tinted, any file opened; a link as a
+// text shown as it is once the page has read it, a markdown formatted unless its source is asked for, a diff tinted, a prototype played in its own frame, any file opened; a link as a
 // row, with what GitHub says of it once the page has read it), and the decision that closed it with its note; the current one
 // says when a decision awaits on it. A click on an image opens the version's images in a BaseViewer (zoom, full screen, a step to the next).
 import type { CardArtifact, CardLinkState, CardShelf } from "../../utils/cards";
 
 defineProps<{ shelf: CardShelf; card: number; texts: Readonly<Record<number, string>>; links?: Readonly<Record<number, CardLinkState>> }>();
+const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean] }>();
 
 const VIEWS = [{ id: "formatted", label: "Formaté" }, { id: "source", label: "Source" }] as const;
 const source = ref<Record<number, boolean>>({});
@@ -45,10 +46,11 @@ function closeViewer(version: number) {
       <div v-else class="card-version__files">
         <template v-for="d in v.deposits" :key="d.id">
         <CardLink v-if="shelf.form === 'link'" :link="d" :read="links?.[d.id]" />
-        <figure v-else class="card-file" :data-wide="cardArtifactIsText(d) || undefined">
+        <figure v-else class="card-file" :data-wide="cardArtifactIsText(d) || shelf.form === 'prototype' || undefined">
           <button v-if="cardArtifactIsImage(d)" type="button" class="card-file__open" aria-label="Agrandir l'image" data-test="card-image-open" @click="viewing = { ...viewing, [v.n]: images(v.deposits).indexOf(d) }">
             <img :src="cardArtifactUrl(card, d.id)" :alt="d.name" loading="lazy">
           </button>
+          <CardPrototype v-else-if="shelf.form === 'prototype'" :src="cardArtifactUrl(card, d.id)" :title="d.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
           <template v-else-if="cardArtifactIsText(d)">
             <BaseSegmented v-if="cardArtifactIsMarkdown(d)" :model-value="source[d.id] ? 'source' : 'formatted'" :options="VIEWS" label="Affichage du fichier" @update:model-value="source[d.id] = $event === 'source'" />
             <BaseMarkdown v-if="cardArtifactIsMarkdown(d) && !source[d.id]" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />

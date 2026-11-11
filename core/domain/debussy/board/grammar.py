@@ -57,7 +57,8 @@ whose grammar is this module's:
     label = "Le changement"
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
     form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
-                                        # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for)
+                                        # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
+                                        # prototype (one self-contained HTML page the console plays in an isolated frame)
                                         # or link (an https address, a PR, a ticket); see the Card brick
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` or `on` may ask for it

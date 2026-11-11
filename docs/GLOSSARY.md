@@ -213,7 +213,7 @@ _Avoid_: Freeze, maintenance mode
 
 **Capacity**:
 The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate. Its *cap* is a setting of the ledger,
-the Director's to change from the console with no restart (`DEBUSSY_CAP` is only its first value, ADR 0045); lowering it stops no run.
+the Director's to change from the console with no restart (`DEBUSSY_CAP` is only its first value, ADR 0046); lowering it stops no run.
 _Avoid_: Pool, saturation, slots
 
 **Priority**:
@@ -343,7 +343,7 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 A file or a link deposited on a card, of a type its card type declares (`[[types.artifacts]]`); a file is copied where Debussy keeps
 its state (`<runtime>/media/cards/<id>/`), a link's address stays in the journal line, which is where it is written. A deposit
 replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
-**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, or **captures** (a proof plan, then its screenshots; ADR 0033). A **version** of a type is one deposit (one call, one or several files);
+**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, **captures** (a proof plan, then its screenshots; ADR 0033), or a **prototype** (ADR 0045). A **version** of a type is one deposit (one call, one or several files);
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
 declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
@@ -360,6 +360,14 @@ An artifact whose type's form is `link`: an https address (a pull request, a tic
 closed) is read on demand and never kept: it would go stale. A link GitHub cannot say anything of is shown without a state.
 French: *lien*.
 _Avoid_: PR (a pull request is one kind of link, not a form of its own)
+
+**Prototype**:
+An artifact whose type's form is `prototype` (ADR 0045): one self-contained HTML page (UTF-8, 200 KB at most, its script and style inside),
+which the console plays in an isolated frame with no origin (`sandbox="allow-scripts"`, never `allow-same-origin`), served with a policy
+that lets it run and make no network request. The frame speaks to the page only by `postMessage`; a message it sends (a **choice**, an
+answer to a question of a questionnaire deposited before, or a **note**, a line of the journal of the kind `prototype-answer`) is only a
+**proposal**, which the Director confirms before anything is written; it opens nothing (ADR 0021, D4). French: *prototype*, *cadre*.
+_Avoid_: Mockup, demo (a demo is a kind of artifact a board may ask for, not a form)
 
 **Captures**:
 An artifact type whose form is `captures` (ADR 0033): a deposit, one version, is a **manifest** (a TOML) and the images it describes.
@@ -378,8 +386,10 @@ both; an answer is a line of the journal, told to the orchestrator, and moves no
 _Avoid_: Form, survey, poll
 
 **Course**:
-A card's way through its board's states, read from its journal: each state in the board's order, the card's visits to it, the time
-spent there, and whether the card is there, was there, or never went. French: *parcours*.
+A card's way through its board, read from its journal: by **column** (a big step), in the board's order, each with its states (small steps), and for each state the
+card's visits to it, the time spent there, and whether the card is there, was there, or never went; a column is as much as its states
+say (there, visited, never), and its time is the sum of theirs. A state the card went to that the board no longer declares comes in a
+last stage of its own. French: *parcours*.
 _Avoid_: Steps, timeline, history
 
 **Timeline**:
@@ -552,9 +562,16 @@ board no longer declares is **off its type**: it moves by the board alone and ma
 and puts them back.
 
 **Column**:
-How the console groups a board's states side by side; a column holds one or more states, each state is in exactly one. It means
-nothing to a card.
-_Avoid_: Stage, lane, swimlane
+How a board groups its states: a column holds one or more states, each state is in exactly one. It is the **big step** (*grande étape*)
+of a card's **course** and of the board's workflow, where its states are the small steps; a board that declares no column has one per
+state, and stays flat. The console also draws the columns side by side.
+_Avoid_: Lane, swimlane
+
+**Workflow**:
+How the console draws a board's definition: its states and the `from` between them (the returns too), grouped by **column**, each column a
+zone of the drawing that folds into one box, its links in or out then one per pair of columns. It is a drawing, not a thing a card follows
+(its **path** is) nor a synonym of the **board**.
+_Avoid_: Flow, pipeline
 
 **Master**:
 The post a board gives to watch over it as a whole, its **Board Master**, held by the agents its file names (the core's:

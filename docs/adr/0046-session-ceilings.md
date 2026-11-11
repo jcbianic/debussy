@@ -1,9 +1,9 @@
-# ADR 0045 — Les plafonds de Session : des réglages du grand livre
+# ADR 0046 — Les plafonds de Session : des réglages du grand livre
 
 **Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Vient de la carte 62 : que le Directeur règle depuis la
 console, sans redémarrage, le plafond de sessions simultanées et un plafond de budget. S'appuie sur l'ADR 0014 (D1, amendé : les variables
 d'une brique), l'ADR 0016 (une règle reste dans sa brique), l'ADR 0018 (l'identité est déclarée, jamais prouvée), l'ADR 0034 (D1 : un réglage
-de la machine vit dans le grand livre ; D5 : baisser ne coupe personne). Le numéro 0044 est pris par la demande d’artefacts (carte 54).
+de la machine vit dans le grand livre ; D5 : baisser ne coupe personne). Les numéros 0044 (la demande d’artefacts) et 0045 (le prototype) sont pris sur `v5`.
 
 ## Les décisions
 
@@ -24,7 +24,9 @@ Directeur, sous sa porte (ADR 0027) ; la CLI, l'appelant déclaré.
 
 **D4. Un plafond gouverne ce qui démarre.** Baisser le plafond n'arrête aucun run : il retient ce qui démarrerait, qu'une passe livre quand
 une place se libère ou qu'on le relève (ADR 0034 D5). Le plafond est borné de 1 à 99 (`CAP_MIN`, `CAP_MAX`, la vue les porte : la console
-ne les copie pas) ; 0 ne serait pas un plafond mais une pause, que le Directeur a déjà.
+ne les copie pas) ; 0 ne serait pas un plafond mais une pause, que le Directeur a déjà. Les bornes sont écrites deux fois : `CAP_MIN`/`CAP_MAX` (le domaine, qui valide avant d'écrire) et la contrainte SQL
+`CHECK (cap BETWEEN 1 AND 99)` de la migration, qui est la **borne dure** : une migration ne se réécrit pas, changer une borne en demande une nouvelle.
+`DEBUSSY_CAP` est tenue aux mêmes bornes : hors d'elles, `wire` refuse de démarrer et nomme la variable.
 
 **D5. Le budget (décidé ici, livré par une tranche suivante).** Un montant en dollars sur une période glissante (24 h, 7 j, 30 j), pour
 l'instance seule, appliqué par une porte douce `BUDGET` après `PAUSE` et `CAPACITY` : le message est gardé, la passe le livre quand le montant
