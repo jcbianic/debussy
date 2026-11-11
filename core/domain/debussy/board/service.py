@@ -18,6 +18,7 @@
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
   set_pause(key, req, caller)   the board paused or resumed (ADR 0048), or one of its states (ADR 0037), kept by the ledger; paused(key)
                             and state_pause(key) read them
+  test_steps(board)                the steps `debussy test` runs for the board's cards (`[[test]]`, ADR 0052), none when it declares none
   set_queue_share(key, req, caller)  how many of its jobs the queue lets run at once, the Director's (0: none); queue_share(key) reads it
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
                             limit); capacity(key) and state_capacity(key) read them
@@ -93,6 +94,7 @@ from debussy.board.views import (
     SetPause,
     SetQueueShare,
     Synced,
+    TestStepView,
     Unloaded,
     Workflow,
     WorkflowText,
@@ -709,6 +711,11 @@ class Boards:
         no longer reads."""
         id, x = self._active(board)
         return Rules.of(id, x, self._chance)
+
+    def test_steps(self, board: str) -> builtins.list[TestStepView]:
+        """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger
+        alone; none when it declares none (the caller's default steps hold). Refused as `rules` is when the definition no longer reads."""
+        return [TestStepView.of(s) for s in self._active(board)[1].tests]
 
     def _active(self, board: str) -> tuple[str, definition.Definition]:
         """The board's id and its active definition, read from the ledger alone; refused as `rules` is."""

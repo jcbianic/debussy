@@ -427,6 +427,19 @@ class Routine:
 
 
 @dataclass(frozen=True)
+class TestStep:
+    """One step of the suite `debussy test` runs for the board's cards (ADR 0052, D7): `argv`, its command split like a shell would and run
+    without one, in `cwd` (relative to the repository's root, empty: the root); `heavy`: it goes through the queue."""
+
+    __test__ = False  # not a test of pytest's
+
+    id: str
+    argv: tuple[str, ...]
+    cwd: str = ""
+    heavy: bool = False
+
+
+@dataclass(frozen=True)
 class Definition:
     """A board as its file declares it, checked whole: the cycle of its cards (`cards`: its states, the one a card is born in, its end
     states, its card types, the implicit one when the file gives none), its `columns`, always filled (a column per state when the file
@@ -448,6 +461,7 @@ class Definition:
     routines: tuple[Routine, ...] = ()
     watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0046); None: no task master
     model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0051); empty: it declares its own definition
+    tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
 
     def agent(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""

@@ -70,10 +70,15 @@ processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à
 en attente annulé ne démarre jamais ; un job marqué `cancelled` ou `expired` avant que son groupe soit arrêté (jamais lu comme perdu), sa place libre
 pendant le répit (chevauchement borné) ; un job réservé dont le démarrage n'aboutit pas est perdu après une minute.
 
-**D7. Contraindre les sessions : la consigne, un hook `PreToolUse` sur `Bash`, et `debussy test` / l'e2e qui se mettent eux-mêmes en file** quand
-`DEBUSSY_SESSION_ID` est posé : la voie la plus courte devient la voie sûre. Le hook (sa pose par le runner, ce qu'il fait d'une commande lourde : la mettre en file à la place de la session en réécrivant la commande, à vérifier) : précisé dans les tranches
-suivantes ; filtrer des chaînes de commande se contourne (`sh -c`, un script), il reste donc un garde-fou. **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de lancer `node --test`
-elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est jamais présentée comme une frontière.
+**D7. Contraindre les sessions : la consigne, et un `debussy test` que le board configure.** Le hook `PreToolUse` sur `Bash` (et les substitutions de commande qu'on
+en avait déduites) est **abandonné pour l'instant** par le Directeur, **gardé de côté** : on essaie d'abord sans, avec des consignes et la possibilité de configurer
+`debussy test` dans un board. La consigne dit aux sessions de lancer `debussy test` ou `debussy run --` ; `debussy test` rend la voie sûre aussi simple que la voie
+dangereuse, ses étapes lourdes passant par la file. Les étapes de test d'un board sont **déclarées dans `boards/<id>.toml`**, table `[[test]]` (`id`, `run`, `cwd`, `heavy` ;
+livré, tranche 7a, `Boards.test_steps`), et non au grand livre comme la part d'un board (D5 bis) : celle-ci est un réglage de la machine que le Directeur retouche
+souvent, alors que les étapes changent avec le code, se relisent en PR avec le board et ne sont pas propres à une machine. Une étape se lance sans shell (ni tube, ni `&&`,
+ni redirection : un script, `sh -c '…'` ou une étape de plus), dans un dossier du dépôt jamais au-dessus de sa racine ; une étape qui commence par `debussy run` est refusée,
+`heavy = true` la met en file. Un board sans `[[test]]` laisse `debussy test` à ses étapes par défaut. **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de
+lancer `node --test` elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est jamais présentée comme une frontière.
 
 **D8. L'interface.** `debussy run -- <commande>` dépose, attend dans le terminal et rend la sortie en direct et le code retour de la commande
 (`--detach` rend l'id) ; `run list|show|cancel|output|ceilings`. La console liste ce qui tourne et ce qui attend, la raison de l'attente, la sortie
@@ -82,7 +87,7 @@ elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est ja
 ## Le découpage
 
 1. Le squelette, cette ADR et les mots *Job* et *File* du glossaire (livré ici). 2. Le cœur : modèle, `submit`/`get`, la passe, le superviseur,
-`run --` bloquant. 3. L'annulation et le délai. 4. La capacité et le délai configurables. 5. La porte du niveau machine. 6. La part d'un board (grand livre). 7. La passerelle et la console. 8. L'adoption :
+`run --` bloquant. 3. L'annulation et le délai. 4. La capacité et le délai configurables. 5. La porte du niveau machine. 6. La part d'un board (grand livre). 7. Les étapes de test d'un board (`[[test]]`) puis `debussy test` qui les lit. 8. La passerelle et la console. 9. L'adoption :
 consignes, `debussy test` et l'e2e par la file.
 
 ## Écarté
