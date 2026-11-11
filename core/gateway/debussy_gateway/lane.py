@@ -13,6 +13,9 @@ POST   /lanes/{id}/join    {cards, move?}  cards of its board join it, all or no
                            none named): the cards it holds now, who was told of each
 POST   /lanes/{id}/leave   {cards}  cards leave it (404 for one it does not hold)
 GET    /lanes/{id}/cards   the cards it holds, placed in the columns of its board
+POST   /lanes/{id}/tell    {text}  a message to the lane's orchestrator, born with it when it has none (404 NO_ORCHESTRATOR when its type
+                           declares none, 422 for an empty text): what came of it (started, resumed, queued, held)
+POST   /lanes/{id}/progress {text}  where the lane is, in one line, for its journal (409 on an archived lane, 422 for an empty or long one)
 POST   /lanes/{id}/archive {reason?}  out of the default lists, its state no longer changes, kept with its journal"""
 
 from __future__ import annotations
@@ -25,7 +28,8 @@ from pydantic import BaseModel
 from debussy.build import Debussy
 from debussy.card import CardsOnBoard
 from debussy.kernel.caller import DIRECTOR
-from debussy.lane import LaneDetail, LaneListing, LaneRoster, LaneView, NewLane
+from debussy.lane import LaneDetail, LaneLine, LaneListing, LaneRoster, LaneView, NewLane
+from debussy.session import Told
 
 
 class LaneTo(BaseModel):
@@ -35,6 +39,10 @@ class LaneTo(BaseModel):
 class LaneCards(BaseModel):
     cards: list[int]
     move: bool = False
+
+
+class LaneText(BaseModel):
+    text: str
 
 
 class LaneWhy(BaseModel):
@@ -71,6 +79,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/cards", response_model=CardsOnBoard)
     def lane_cards(id: str) -> CardsOnBoard:
         return bricks().lanes.cards(id)
+
+    @r.post("/{id}/tell", response_model=Told)
+    def tell_lane(id: str, body: LaneText) -> Told:
+        return bricks().lanes.tell(id, body.text, DIRECTOR)
+
+    @r.post("/{id}/progress", response_model=LaneLine)
+    def progress_lane(id: str, body: LaneText) -> LaneLine:
+        return bricks().lanes.progress(id, body.text, DIRECTOR)
 
     @r.post("/{id}/archive", response_model=LaneView)
     def archive_lane(id: str, body: LaneWhy | None = None) -> LaneView:

@@ -114,6 +114,7 @@ from debussy.board.model import (
     fold,
 )
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
+from debussy.board.poste import INSTANCE as POSTE_INSTANCE
 from debussy.board.rules import Rules, core_agents
 from debussy.board.service import Boards
 from debussy.board.store import (
@@ -210,6 +211,7 @@ __all__ = [
     "ICONS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
+    "POSTE_INSTANCE",
     "REQUEST_ENTRY",
     "SCHEMA_V1",
     "SCHEMA_V2",
