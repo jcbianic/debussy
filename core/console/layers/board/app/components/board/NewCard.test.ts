@@ -80,3 +80,9 @@ test("what was asked is forgotten when the card's type changes: the other type m
   select.dispatchEvent(new Event("change"));
   assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "fix", ask: ASK });
 });
+
+test("a request's form takes its words from the page: its trigger and its title", async () => {
+  const { find } = await mount(NewCard, { busy: false, error: "", open: false, form: { title: "", brief: "", type: "", ask: ASK }, trigger: "Nouvelle requête", title: "Nouvelle requête" });
+  assert.match(find("[data-test=board-new-card]")!.textContent!, /Nouvelle requête/);
+  assert.doesNotMatch(find("[data-test=board-new-card]")!.textContent!, /Nouvelle carte/);
+});

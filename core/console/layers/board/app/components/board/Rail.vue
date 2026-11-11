@@ -33,7 +33,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
       </li>
     </ol>
   </BaseFold>
-  <BaseFold title="Master" icon="i-lucide-crown">
+  <BaseFold v-if="board.master" title="Master" icon="i-lucide-crown">
     <p v-if="detail.master" class="board-master" data-test="board-master">
       <SessionLink :session="detail.master" />
       <BasePill>{{ detail.master.status }}</BasePill>

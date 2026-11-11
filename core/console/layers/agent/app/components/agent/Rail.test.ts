@@ -27,7 +27,7 @@ test("an agent without a persona or a face says so, and its tools when it restri
 });
 
 test("its function and the posts it holds, each where it is, with its weight and its share; without a function, none", async () => {
-  const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Orchestrateur des tickets", function: "orchestrator", weight: 3, share: 75 };
+  const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Orchestrateur des tickets", function: "orchestrator", weight: 3, share: 75, requests: "" };
   const { find } = await mount(Rail, { agent: agent({}), face: null, posts: [post] });
   assert.match(find("[data-test=agent-posts]")!.textContent!, /orchestrator[\s\S]*Orchestrateur des tickets[\s\S]*Le ticket 7 · poids 3 · 75 %/);
   const alone = await mount(Rail, { agent: agent({ function: "" }), face: null, posts: [] });
@@ -49,4 +49,11 @@ test("an agent that heads its line says so, and why the chief its file writes is
   const { find } = await mount(Rail, { agent: agent({ line_error: 'reports_to = "x" : aucun agent de ce nom' }), face: null, posts: [] });
   assert.match(find("[data-test=agent-line]")!.textContent!, /—[\s\S]*personne[\s\S]*personne/);
   assert.match(find("[data-test=agent-line-error]")!.textContent!, /aucun agent de ce nom/);
+});
+
+test("a post that has a board of requests leads to it", async () => {
+  const post: AgentPost = { agent: "lead", on_duty: false, scope: "board:flux", scope_name: "Flux", post: "Board Master", function: "board-master", weight: 1, share: 100, requests: "poste-master-flux" };
+  const { find, findAll } = await mount(Rail, { agent: agent({}), face: null, posts: [post, { ...post, post: "Task Master", requests: "" }] });
+  assert.deepEqual(findAll("[data-test=agent-post-requests]").map((a) => a.getAttribute("href")), ["/boards/poste-master-flux"]);
+  assert.match(find("[data-test=agent-post-requests]")!.textContent!, /Requêtes · Board Master, Flux/);
 });
