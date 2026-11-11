@@ -533,6 +533,8 @@ class Cards:
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
+        kinds = ("progress", *(rules.cards.kinds(facts) if rules else ()))
+        spoke = next((e.at for e in reversed(journal) if e.kind in kinds), "")  # what explains a stop (ADR 0046)
         turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
         paused = False
         if rules and not turn and c.archived_at is None:  # or its state's
@@ -542,7 +544,7 @@ class Cards:
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
         doing = self._activity(
-            c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn, paused
+            c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn, paused, spoke
         )
         return CardDetail(
             card=CardView.of(c, names),
@@ -679,6 +681,7 @@ class Cards:
         facts = {c.id: self._facts(c, weighed[c.id]) for c in found}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: rules.cards.waiting(facts[c.id]) for c in found}
+        spoke = self._spoke(found, facts, rules) if rules.cards.watched else {}
         placed = {
             c.id: PlacedCard(
                 card=CardView.of(c, names),
@@ -696,6 +699,7 @@ class Cards:
                     now,
                     turns.rank(c.id) or (lines[c.state].rank(c.id) if c.state in lines else 0),
                     not turns.rank(c.id) and c.state in lines and lines[c.state].paused and bool(lines[c.state].rank(c.id)),
+                    spoke.get(c.id, ""),
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -727,6 +731,14 @@ class Cards:
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
         return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
+
+    def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], rules: Rules) -> dict[int, str]:
+        """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""
+        by_kinds: dict[tuple[str, ...], list[int]] = {}
+        for c in cards:
+            by_kinds.setdefault(("progress", *rules.cards.kinds(facts[c.id])), []).append(c.id)
+        with self._lock:
+            return {id: at for kinds, ids in by_kinds.items() for id, at in self._store.spoken(ids, kinds).items()}
 
     def sweep(self) -> Released:
         """The engine's pass: on each board with a place left, the oldest cards that wait are started, each as the orchestrator its
@@ -1178,11 +1190,13 @@ class Cards:
         now: str,
         turn: int = 0,
         paused: bool = False,
+        spoke: str = "",
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's rules, which weigh it (`rules.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
-        lines that wait; `facts` are read from it. `rules`: its board's (None: on no board)."""
+        lines that wait; `facts` are read from it. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
+        (ADR 0046). `rules`: its board's (None: on no board)."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
         sub_waiting = sum(s.tree_pending for s in owned)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
@@ -1199,11 +1213,14 @@ class Cards:
             turn=turn,
         )
         at = {e.id: e.at for e in journal if e.id is not None}
-        doing = (rules if rules is not None else Rules.none()).cards.doing(facts, awaited, asked, works, at=at, entered=entered, now=now)
+        doing = (rules if rules is not None else Rules.none()).cards.doing(
+            facts, awaited, asked, works, at=at, entered=entered, now=now, spoke=spoke
+        )
         return CardActivity(
             word=doing.word,
             since=doing.since,
             late=doing.late,
+            stalled=doing.stalled,
             orchestrator=orchestrator.id if orchestrator is not None else "",
             orchestrator_name=orchestrator.name if orchestrator is not None else "",
             active=active,

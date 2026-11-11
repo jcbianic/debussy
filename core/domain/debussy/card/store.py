@@ -302,6 +302,17 @@ class CardStore:
         )
         return {r["card_id"]: _entry(r) for r in self._db.execute(sql, ids)}
 
+    def spoken(self, cards: Iterable[int], kinds: Iterable[str]) -> dict[int, str]:
+        """When each of these cards' journals last took a line of one of these kinds (a card that has none is left out)."""
+        ids, kinds = list(cards), list(kinds)
+        if not ids or not kinds:
+            return {}
+        sql = (
+            "SELECT card_id, at FROM card_journal WHERE id IN (SELECT MAX(id) FROM card_journal"
+            " WHERE card_id IN (SELECT value FROM json_each(?)) AND kind IN (SELECT value FROM json_each(?)) GROUP BY card_id)"
+        )
+        return {r["card_id"]: r["at"] for r in self._db.execute(sql, (json.dumps(ids), json.dumps(kinds)))}
+
     def weighed(self, cards: Iterable[int], kinds: Iterable[str]) -> dict[int, list[Entry]]:
         """The lines of these kinds in these cards' journals, in order: what their boards read."""
         ids, kinds = list(cards), list(kinds)
