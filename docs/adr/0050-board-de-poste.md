@@ -24,6 +24,8 @@ le brief son détail, le journal le suivi. Les états : `cadrage` (naissance ; v
 `fait`), `fait` (de `en-cours` ; fin `success`, replié), `sans-suite` (de `cadrage` ou `en-cours` ; fin `failure`, replié). L'avance se fait
 d'un cran ; on revient d'un cran ; `fait` rouvre sur `en-cours` ; `sans-suite` rouvre sur `cadrage` ; jamais de `fait` à `sans-suite`. L'id d'un
 état est écrit au journal des cartes : il ne se renomme pas. Le mot « demande » est pris (ADR 0044) : la carte est une **requête**.
+Le board les groupe en **trois colonnes** (`[[columns]]` du modèle, ADR 0017) : `cadrage`, `en-cours`, et `termine`, qui tient `fait` et `sans-suite`. La
+colonne est commune, les états restent deux, avec leurs deux issues : chaque carte dit toujours le sien.
 
 **D4. `master = false`, une clé générale de la grammaire.** `[board] master = false` dit que le board n'a pas de Board Master ; la valeur est
 `false` ou un poste, rien d'autre. `Definition.master` vaut alors `None`, `posts()` ne liste pas de Board Master, la vue du board dit
