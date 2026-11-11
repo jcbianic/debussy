@@ -18,7 +18,7 @@ export function useInstanceUpkeep() {
     if (u) upkeep.value = keepSame(upkeep.value, u);   // the same answer draws nothing again
     if (back) await refreshNuxtData(["instance", "instance-update"]);
   }
-  usePolling(poll);
+  usePolling(poll, { key: "instance-upkeep" });   // the header's master reads it too: one timer for both
 
   const draft = ref("");
   const opening = useAct();
