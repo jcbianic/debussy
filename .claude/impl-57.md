@@ -27,3 +27,43 @@ passe suivante ; board sans `[watch]` → personne).
 `on_board` (l'activité y est déjà calculée avec l'horloge de Card).
 **Risque de fusion** : `origin/v5` a déjà les migrations 40 et 41 (agent.SCHEMA_V7, V8) : ma migration devra être renumérotée **42** (et sa
 ligne dans `schema.lock`) quand la pile sera fusionnée avec `v5`.
+
+## Tranche 4 — `card-57-task-master-console` (sur la 3) : la console et l'e2e
+Fait : `CardTile` dessine la pastille « arrêtée » (`data-stalled`, `.cardtile__stalled` dans `app/assets/css/components/base.css`), test
+présentateur dans `CardTile.test.ts` ; le rail du board dit la « Garde » (`Rail.vue`, test dans `Rail.test.ts`) ; l'aide de grammaire de
+`Definition.vue` dit `[watch]` et la fonction `task-master` ; fixtures TS mises à jour (`stalled: false`, `watch: null`). La page
+Organisation et l'onglet Affectations ne demandaient rien : les fonctions viennent du gateway, rien n'est en dur côté console. L'e2e
+(`e2e/sessions.e2e.test.mjs`, « a card whose orchestrator rested without a word is stalled… ») attend la **minute réelle** du seuil
+minimal (`stalled = "1m"`) : pas d'horloge à avancer en e2e, il dure ~64 s.
+Preuves : captures dans `.claude/proof-57/` (non commitées) : `watch-1-idle.png` (avant), `watch-2-stalled.png` (pastille + rail
+« Garde »), `watch-3-assignments.png` (task-veille-1, owner `board:veille`), `watch-4-lifted.png` (levée par un `progress`).
+
+## Branches et commits (rien poussé)
+Pile : `card-57-task-master` (tranche 1, 3 commits) ← `card-57-task-master-calcul` ← `card-57-task-master-garde` ← `card-57-task-master-console`.
+`git log --oneline d249e0d7..card-57-task-master-console` donne les commits.
+
+## Vérifications lancées (sorties réelles, dans l'ordre des tranches)
+- T1/T2/T3 : `uv run ruff check`, `ruff format --check`, `lint-imports` (« 13 kept, 0 broken »), `mypy` (« no issues found in 194 source files »),
+  `uv run pytest --cov` : T1 1702 passed, T2 1715 passed, T3 1724 passed, couverture 99,2 % (seuil 95 %).
+- T4 : `pnpm lint` (sans sortie d'erreur), `pnpm test` (679 pass, 0 fail), `pnpm typecheck` (exit 0).
+- e2e complet (`node --test e2e/*.e2e.test.mjs`, `DEBUSSY_HOME=<worktree> GIT_CONFIG_GLOBAL=/dev/null`, ports 3460/3461) : **88 pass, 2 fail**.
+  Les 2 échecs : « the keyboard goes everywhere… » (`Control+k`, le test dit « meta is Ctrl off macOS » : on est sur macOS) et « the
+  Raccourcis page… » (attend la touche « GM » ; même cause probable, plateforme). Ils ne touchent pas mon code, mais **je ne les ai pas rejoués
+  sur la base `v5`** : non prouvé. Un 3ᵉ échec (« the Organisation page… », 7 agents au lieu de 6) venait de mon test, qui déclare l'agent
+  `watcher` : déplacé en fin de fichier, il passe.
+  `uv run debussy test` en bloc n'a pas été lancé (j'ai lancé ses étapes une à une, e2e compris) ; la pile n'est pas fusionnée avec le dernier `v5`.
+
+## Écarts au plan et pièges
+- ADR **0045** (le 0044 est pris sur v5). Le brief du task master ne nomme pas les commandes de carte (garde d'architecture : la brique Board
+  ne nomme pas une brique au-dessus) : elles sont dans le message de Card.
+- `card_watch` sans `since`. `card list` n'affiche pas `stalled` (il n'affiche pas l'activité) ; `card show` et le board oui.
+- **Migration à renuméroter** : `origin/v5` a déjà les entrées 40 et 41 de `schema.MIGRATIONS` ; la mienne (`card.SCHEMA_V11`) est en 40 ici → 42
+  à la fusion, avec sa ligne de `schema.lock`.
+- **Environnement de l'e2e** : la session a `DEBUSSY_HOME` pointé sur le checkout principal ; sans `DEBUSSY_HOME=<worktree>`, l'e2e sert la
+  console du checkout principal (mon premier essai l'a fait). Et `git tag` des fixtures échoue ici (« pas de message pour l'étiquette ») : lancé
+  avec `GIT_CONFIG_GLOBAL=/dev/null`. Ports 3460/3461 pour ne pas heurter les e2e d'autres sessions.
+- Un e2e laissé en arrière-plan sur les mêmes ports a faussé un essai (processus à moi, arrêtés par PID).
+
+## Ce qui reste
+- Fusionner la pile avec le dernier `v5` (renuméroter la migration), relancer `uv run debussy test` en entier, puis PR par tranche (non fait : demandé).
+- L'escalade, les lanes, plusieurs rôles : non décidés (ADR 0045).

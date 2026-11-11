@@ -1461,60 +1461,6 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
-// ---- the watch (ADR 0045): a card whose orchestrator stopped without a word is told to a task master
-
-const VEILLE = `[board]
-name = "Veille"
-[[types]]
-id = "work"
-orchestrator = "card-orchestrator"
-[[states]]
-id = "build"
-label = "En cours"
-[agents.card-orchestrator]
-instructions = "Fais avancer la carte."
-[agents.watcher]
-function = "task-master"
-instructions = "Relance les cartes arrêtées."
-[watch]
-master = "watcher"
-stalled = "1m"
-pool = 2
-`;
-
-test("a card whose orchestrator rested without a word is stalled after the board's threshold, told to its task master, and a progress line lifts it", async () => {
-  writeFileSync(join(instance, "boards", "veille.toml"), VEILLE);
-  for (let i = 0; i < 100 && (await gateway(`/boards/veille`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui se tait", board: "veille" }) });
-  const { id } = await r.json();
-  await page.goto(`${BASE}/boards/veille`);
-  const tile = boardCard("Une carte qui se tait");
-  await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.getAttribute("data-activity") === "idle", null, { timeout: 60_000 });   // the run ended
-  assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
-  await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 120_000 });
-  assert.match(await tile.locator("[data-test=board-card-band]").innerText(), /arrêtée/i);
-  assert.match(debussy("card", "show", "--id", String(id)).stdout, /stalled/);
-  assert.match(debussy("board", "show", "--id", "veille").stdout, /watch: watcher keep 2 card\(s\) each/);
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-2-stalled.png") });
-  let told;   // the pass tells the task master, an agent the board owns, on its next turn
-  for (let i = 0; i < 150 && !told; i++) {
-    told = (await (await gateway(`/assignments?owner=board%3Aveille`)).json()).assignments.find((a) => a.role === "watcher");
-    if (!told) await new Promise((r) => setTimeout(r, 200));
-  }
-  assert.equal(told?.name, "task-veille-1");
-  const said = JSON.parse(debussy("session", "show", "--name", "task-veille-1", "--json").stdout);
-  assert.match(JSON.stringify(said), new RegExp(`La carte ${id} « Une carte qui se tait » est arrêtée depuis`));
-  await page.goto(`${BASE}/observability/assignments`);
-  await page.locator("[data-test=assignment-row]", { hasText: "task-veille-1" }).waitFor();
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-3-assignments.png") });
-  assert.equal(debussy("card", "progress", "--id", String(id), "Je", "reprends.").status, 0);   // its orchestrator says why
-  await page.goto(`${BASE}/boards/veille`);
-  await tile.waitFor();
-  await page.waitForFunction(() => !document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 20_000 });
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
-});
-
 test("the header leads to the next card that awaits the Director, and so does a decision", async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
@@ -2230,6 +2176,61 @@ test("a board that declares no lane type opens no lane, and the form says why", 
   await page.getByText("Lane introuvable : 2.0.0").waitFor();
   await page.goto("about:blank");   // its page reads it again every 2 s, a 404 the browser logs each time, until it is left
   errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
+});
+
+// ---- the watch (ADR 0045): a card whose orchestrator stopped without a word is told to a task master. Last, with its agent, which the
+// Organisation page's count (above) does not expect.
+
+const VEILLE = `[board]
+name = "Veille"
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+[[states]]
+id = "build"
+label = "En cours"
+[agents.card-orchestrator]
+instructions = "Fais avancer la carte."
+[agents.watcher]
+function = "task-master"
+instructions = "Relance les cartes arrêtées."
+[watch]
+master = "watcher"
+stalled = "1m"
+pool = 2
+`;
+
+test("a card whose orchestrator rested without a word is stalled after the board's threshold, told to its task master, and a progress line lifts it", async () => {
+  writeFileSync(join(instance, "boards", "veille.toml"), VEILLE);
+  for (let i = 0; i < 100 && (await gateway(`/boards/veille`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui se tait", board: "veille" }) });
+  const { id } = await r.json();
+  await page.goto(`${BASE}/boards/veille`);
+  const tile = boardCard("Une carte qui se tait");
+  await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.getAttribute("data-activity") === "idle", null, { timeout: 60_000 });   // the run ended
+  assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
+  await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 120_000 });
+  assert.match(await tile.locator("[data-test=board-card-band]").innerText(), /arrêtée/i);
+  assert.match(debussy("card", "show", "--id", String(id)).stdout, /stalled/);
+  assert.match(debussy("board", "show", "--id", "veille").stdout, /watch: watcher keep 2 card\(s\) each/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-2-stalled.png") });
+  let told;   // the pass tells the task master, an agent the board owns, on its next turn
+  for (let i = 0; i < 150 && !told; i++) {
+    told = (await (await gateway(`/assignments?owner=board%3Aveille`)).json()).assignments.find((a) => a.role === "watcher");
+    if (!told) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.equal(told?.name, "task-veille-1");
+  const said = JSON.parse(debussy("session", "show", "--name", "task-veille-1", "--json").stdout);
+  assert.match(JSON.stringify(said), new RegExp(`La carte ${id} « Une carte qui se tait » est arrêtée depuis`));
+  await page.goto(`${BASE}/observability/assignments`);
+  await page.locator("[data-test=assignment-row]", { hasText: "task-veille-1" }).waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-3-assignments.png") });
+  assert.equal(debussy("card", "progress", "--id", String(id), "Je", "reprends.").status, 0);   // its orchestrator says why
+  await page.goto(`${BASE}/boards/veille`);
+  await tile.waitFor();
+  await page.waitForFunction(() => !document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 20_000 });
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
