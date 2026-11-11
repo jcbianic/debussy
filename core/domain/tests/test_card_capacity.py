@@ -6,6 +6,7 @@ import pytest
 
 from debussy.board import SetCapacity
 from debussy.card import NewCard
+from debussy.card import model as d
 from debussy.kernel.errors import DomainError, Kind
 
 CAP = """
@@ -178,3 +179,13 @@ def test_a_card_that_rests_is_not_in_line_and_woken_it_works_again_beyond_the_ca
     cap.cards.tell(str(first), "reprends")  # a message is no barrier (ADR 0034): the board is over its capacity, none is stopped
     assert turns(cap) == (1, [first, second], [])
     assert cap.cards.sweep().started == []
+
+
+@pytest.mark.parametrize("capacity", [0, 3])
+def test_a_paused_board_starts_nobody_and_queues_every_card_that_waits(capacity):
+    running = d.Turns(capacity, (1,), (2, 3))
+    assert running.starts == (2, 3) and running.queue == ()  # without a pause nothing changes: a capacity of 3 has places left
+    held = d.Turns(capacity, (1,), (2, 3), paused=True)
+    assert (held.free, held.starts, held.queue, held.spare) == (0, (), (2, 3), 0)
+    assert (held.rank(2), held.rank(3)) == (1, 2)
+    assert held.active == (1,)  # the card at work keeps its place in the count
