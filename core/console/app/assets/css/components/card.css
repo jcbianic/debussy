@@ -12,16 +12,21 @@
 
 /* CardCourse: a segment per stage (a column of its board), as wide as it has states (its `flex-grow`), with a dot per state: the one the card
    is at named, those it went to green, those it never went to dimmed. */
-.card-course { display: flex; gap: 3px; }
-.card-course__stage { display: flex; flex: 1 1 0; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 10px 10px; border-top: 4px solid var(--sk-line); background: var(--sk-surface); }
+html:has(.card-dash) { --sk-card-stick: calc(var(--sk-bar-h) + 56px); --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scroll-padding-top: calc(var(--sk-card-stick) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h) + 8px); }
+/* Where a card's page is scrolled the header is 56 px tall, no less: the course and the tabs stick under it at a known offset. */
+.page:has(.card-dash)[data-compact] .page-head { box-sizing: border-box; min-height: 56px; }
+/* The course stays under the compact header on every tab, one line tall (`--sk-card-course-h`): the stage's name and its dots, no totals; it scrolls
+   sideways where it is too narrow. */
+.card-course { position: sticky; top: var(--sk-card-stick); z-index: 9; display: flex; flex-wrap: nowrap; gap: 3px; height: var(--sk-card-course-h); overflow-x: auto; scrollbar-width: none; background: var(--sk-docked); }
+.card-course__stage { display: flex; flex: 1 0 auto; align-items: center; gap: 4px 12px; min-width: 0; padding: 0 10px; border-top: 4px solid var(--sk-line); background: var(--sk-surface); }
 .card-course__stage[data-status="visited"] { border-top-color: var(--sk-ok); }
 .card-course__stage[data-status="current"] { border-top-color: var(--sk-human); background: var(--sk-raised); }
 .card-course__stage[data-status="never"] { opacity: .6; }
-.card-course__stage header { display: flex; flex-wrap: wrap; gap: 0 8px; justify-content: space-between; min-width: 0; }
+.card-course__stage header { display: flex; flex: none; min-width: 0; }
 .card-course__stage header b { overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.card-course__stage header span { color: var(--sk-ink2); font-size: 11.5px; }
-.card-course__stage ul { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
-.card-course__step { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink); font: inherit; font-size: 12px; cursor: pointer; }
+.card-course__stage header span { display: none; }
+.card-course__stage ul { display: flex; flex-wrap: nowrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
+.card-course__step { display: flex; white-space: nowrap; align-items: center; gap: 6px; max-width: 100%; padding: 2px 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink); font: inherit; font-size: 12px; cursor: pointer; }
 .card-course__step i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sk-line); }
 .card-course__step span { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .card-course__step[data-status="visited"] i { background: var(--sk-ok); }
@@ -44,7 +49,7 @@
 .card-changes__by { color: var(--sk-ink3); font-size: 11px; font-weight: 400; }
 .card-add { color: var(--sk-ok); font-style: normal; }
 .card-del { color: var(--sk-bad); font-style: normal; }
-.card-tabs { display: flex; flex-direction: column; gap: 14px; }
+.card-tabs { position: sticky; top: calc(var(--sk-card-stick) + var(--sk-card-course-h)); z-index: 8; display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - var(--sk-card-stick) - var(--sk-card-course-h) - 16px); overflow-y: auto; }
 .card-tabs ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .card-tabs__label { margin: 0 0 6px; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
 .card-tab { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
@@ -76,15 +81,35 @@
 .card-focus button { display: grid; place-items: center; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; }
 /* The talk and its tree want the page's whole width: its tabs go above it, in a row, as they do on a narrow screen. */
 .card-split[data-wide] { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.card-split[data-wide] .card-tabs { flex-direction: row; gap: 16px; overflow-x: auto; }
+.card-split[data-wide] .card-tabs { flex-direction: row; gap: 16px; max-height: none; overflow: auto hidden; background: var(--sk-docked); border-bottom: 1px solid var(--sk-line); }
 .card-split[data-wide] .card-tabs ul { flex-direction: row; }
 .card-split[data-wide] .card-tab { white-space: nowrap; }
 @media (max-width: 900px) {
-  .card-course { flex-direction: column; }
   .card-split { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .card-tabs { flex-direction: row; gap: 16px; overflow-x: auto; }
+  .card-tabs { flex-direction: row; gap: 16px; max-height: none; overflow: auto hidden; background: var(--sk-docked); border-bottom: 1px solid var(--sk-line); }
   .card-tabs ul { flex-direction: row; }
   .card-tab { white-space: nowrap; }
+}
+/* Tabs in a row (the talk, or under 900 px) stand in the scroll padding too: a focus clears them. */
+html:has(.card-split[data-wide]) { --sk-card-tabs-row-h: 44px; }
+@media (max-width: 900px) { html:has(.card-dash) { --sk-card-tabs-row-h: 44px; } }
+
+/* The talk is one panel the page does not scroll (the window's height less the bar): the header, the course, the tabs and the brief keep their
+   height, the thread takes what is left and alone scrolls, its composer at the panel's foot; the tree and an empty panel scroll by themselves.
+   On a window shorter than 520 px (a phone on its side) that would leave the thread nothing: the page scrolls, as it does on any tab. */
+@media (min-height: 521px) {
+  .page:has(.card-split[data-wide]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
+  .page:has(.card-split[data-wide]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
+  .page:has(.card-split[data-wide]) .page-head { flex: none; }
+  .page__main > .card-dash:has(.card-split[data-wide]) { flex: 1; min-height: 0; }
+  .card-dash:has(.card-split[data-wide]) > * { flex: none; }
+  .card-dash:has(.card-split[data-wide]) > .card-brief { max-height: 20dvh; overflow-y: auto; }
+  .card-dash:has(.card-split[data-wide]) > .card-totals { flex-wrap: nowrap; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-dash:has(.card-split[data-wide]) > .card-pieces { flex-wrap: nowrap; overflow-x: auto; }
+  .card-dash > .card-split[data-wide] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: auto minmax(0, 1fr); }
+  .card-split[data-wide] .card-panel { min-height: 0; overflow-y: auto; }
+  .card-split[data-wide] .card-panel > header { flex: none; }
+  .card-split[data-wide] .card-panel .chat { flex: 1; height: auto; min-height: 0; }
 }
 
 /* CardVersions: a type's versions, the newest open; each deposit drawn (an image, a text as it is) and named. */
