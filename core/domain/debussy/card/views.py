@@ -451,6 +451,7 @@ class CardDetail(View):
 
     card: CardView
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
+    board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
     activity: CardActivity
     journal: list[JournalLine]
     sessions: list[SessionView]

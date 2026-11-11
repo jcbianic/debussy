@@ -547,6 +547,7 @@ class Cards:
         return CardDetail(
             card=CardView.of(c, names),
             board_name=rules.cards.board_name if rules else "",
+            board_icon=rules.cards.board_icon if rules else "",
             activity=doing,
             journal=j.read(journal, {c.id: c}, names, words),
             sessions=sessions,
