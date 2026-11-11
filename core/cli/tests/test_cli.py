@@ -605,6 +605,7 @@ def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, cli, sp
     assert lines[2].startswith("│  └─ rev") and "checker" in lines[2] and "↓1 ↑0" in lines[2]
     assert lines[3].startswith("└─ impl-b") and "↓1 ↑0" in lines[3]
     assert lines[4] == "-- 4 sessions, 5 runs, $0.50, 4 running"
+    assert "$0.50 (tree $0.50)" in lines[1] and "$0.00 (tree $0.50)" in lines[0]  # alone, then with what is below
 
 
 def test_tree_links_prints_each_link_then_what_is_outside(world, cli, spawn):
