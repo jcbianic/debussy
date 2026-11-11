@@ -509,11 +509,22 @@ refused) until its file reads again, and its **master**, told why, helps the Dir
 _Avoid_: Config, settings, schema
 
 **Condition**:
-What must hold, beyond whence it comes, for a card to enter a state (`when`), in two forms (ADR 0021): an **artifact** of a type
-was deposited on the card, or a **decision** is green and fresh. A lane's states take two more (ADR 0024): every **card** of the lane
+What must hold, beyond whence it comes, for a card to enter a state (`when`), in three forms (ADR 0021, 0044): an **artifact** of a
+type was deposited on the card, a **decision** is green and fresh, or what the Director **demanded** for that state is deposited
+(`{ demanded = true }`, a card's only). A lane's states take two more (ADR 0024): every **card** of the lane
 is at one of some states of the board, and every **lane** that lands into it is at one of some lane states. A list of conditions is
 all of them. The board judges; the card, or the lane, gathers what the board reads from its journal.
 _Avoid_: Guard, rule, gate (a gate is a session's)
+
+**Demand**:
+What the Director asks for a step of a card, one step at a time: at its creation, or with a decision at a gate, the artifacts (types its
+card type declares) he wants for a step ahead, each **required** or **optional**. It is a line of the card's journal (kind `demand`),
+never rewritten; the last demand for a step replaces the one before, and demands for different steps stand together. A board that
+names `{ demanded = true }` in a state keeps the card out of it until each required artifact is deposited after the demand; an
+optional one is shown, never in the way. A demand aims only at a state that names that condition. It adds to the board's own
+conditions (a note the board always asks for stays asked, and a type the board already asks for must also be deposited after the
+demand), never lifts them. French: *demande*.
+_Avoid_: Request (a message, a `Tell`), requirement, order
 
 **Move**:
 A state of its board a card may be moved to, with why the board refuses it now, or nothing when it admits it. The board judges each

@@ -123,7 +123,7 @@ options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label =
 id = "review"
 [[states]]
 id = "delivered"
-when = { decision = "validation" }
+when = [{ decision = "validation" }, { demanded = true }]
 [agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]
@@ -451,3 +451,38 @@ def test_a_duration_reads_in_seconds_minutes_hours_or_days_and_a_wait_says_wheth
     assert [duration(s) for s in (45, 720, 3900, 183600)] == ["45s", "12m", "1h05", "2d03h"]
     wait = TimelineRow(at="2026-11-09T10:00:00Z", kind="wait", text="Validation", seconds=1500, open=True, friction=True)
     assert row_text(wait) == "2026-11-09T10:00:00Z  wait Validation  25m  (open)  !"
+
+
+def test_a_demand_is_asked_at_creation_alone_or_with_a_decision(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    r = cli("card", "create", "--title", "T", "--board", "auto", "--ask", "demo", "--ask", "pr:optional")
+    assert r.exit_code == 0 and r.output.strip() == "created 1 « T »"  # aimed at the next step: delivered
+    assert "demand delivered: La démo required, missing" in cli("card", "show", "--id", "1").output
+    assert "demand   pour « delivered » : « La démo » (obligatoire), « La PR » (facultatif)" in cli("card", "show", "--id", "1").output
+    assert "demand delivered: La PR optional, missing" in cli("card", "show", "--id", "1").output
+    r = cli("card", "demand", "--id", "1", "--ask", "pr", "--for", "delivered")
+    assert r.exit_code == 0 and r.output.startswith("demanded ") and "pour « delivered » : « La PR » (obligatoire)" in r.output
+    shown = cli("card", "show", "--id", "1").output
+    assert "demand delivered: La PR required, missing" in shown and "La démo required" not in shown  # the last of a step replaces
+    f = tmp_path / "demo.gif"
+    f.write_text("gif")
+    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
+    r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok", "--ask", "demo:optional")
+    assert r.exit_code == 0 and r.output.startswith("decided Validation : Validé (green)")
+    assert "demand delivered: La démo optional, missing" in cli("card", "show", "--id", "1").output
+    assert json.loads(cli("card", "demand", "--id", "1", "--ask", "demo", "--json").output)["entry"]["kind"] == "demand"
+
+
+def test_a_demand_refused_is_an_exit_code(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    assert cli("card", "demand", "--id", "1").exit_code == 2  # nothing asked
+    assert cli("card", "demand", "--id", "1", "--ask", "plan").exit_code == 2  # a type the card does not carry
+    assert cli("card", "demand", "--id", "1", "--ask", "demo:required").exit_code == 2  # only `:optional` is a suffix
+    assert cli("card", "demand", "--id", "1", "--ask", "demo", "--for", "review").exit_code == 2  # not a step ahead
+    assert cli("card", "demand", "--id", "1", "--for", "delivered").exit_code == 2  # --for goes with --ask
+    assert cli("card", "demand", "--id", "1", "--ask", "demo", env=orchestrator).exit_code == 3  # the Director alone
+    assert cli("card", "demand", "--id", "9", "--ask", "demo").exit_code == 1
+    assert cli("card", "create", "--title", "U", "--board", "auto", "--ask", "plan").exit_code == 2
+    assert "U" not in cli("card", "list").output  # no card was born

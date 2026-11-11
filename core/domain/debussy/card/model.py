@@ -31,7 +31,9 @@ from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.text import TITLE_MAX
 
 # what the core writes, by its verbs
-type EntryKind = Literal["created", "type", "state", "archived", "unarchived", "artifact", "decision", "reply", "comment", "progress"]
+type EntryKind = Literal[
+    "created", "type", "state", "archived", "unarchived", "artifact", "decision", "demand", "reply", "comment", "progress"
+]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
 LIFE: tuple[EntryKind, ...] = ("created", "archived", "unarchived")  # lines of its life, not of its work: no intervention
