@@ -288,6 +288,7 @@ class Cards:
             raise invalid("FILE", "aucun fichier à déposer")
         asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
         plans, shots = self._captures(a, files)
+        self._prototype(a, files)
         names: list[str] = []
         try:
             for f in files:
@@ -330,6 +331,14 @@ class Cards:
             if not d.is_image(_head(f)):
                 raise invalid("IMAGE", f"{f.name} n'est pas une image (PNG, JPEG, GIF ou WebP)")
         return {toml[0]: m.plan}, shots
+
+    def _prototype(self, a: ArtifactTypeView, files: Sequence[Path]) -> None:
+        """Of the form prototype, a deposit is one HTML page, checked whole. Of another form, nothing."""
+        if a.form != "prototype":
+            return
+        if len(files) != 1:
+            raise invalid("PROTOTYPE", f"{a.label} : un prototype est un seul fichier .html")
+        d.prototype(files[0].name, _head(files[0], d.PROTOTYPE_MAX + 1))
 
     def comment(self, key: str, req: Comment, caller: Caller = DIRECTOR) -> Commented:
         """A comment on a capture deposited on the card, written in the journal (the core's kind `comment`); then told to its
@@ -582,7 +591,14 @@ class Cards:
         path = self._media.path(c.id, file)
         if not path.is_file():
             raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
-        return ArtifactFile(path=str(path), name=e.text)
+        return ArtifactFile(path=str(path), name=e.text, form=self._form(c, j.deposited(e).type))
+
+    def _form(self, c: CardEntry, artifact: str) -> str:
+        """The form of an artifact's type on the card's board; a file when the board no longer declares it."""
+        try:
+            return self._boards.rules(c.board).cards.artifact(Facts(type=c.type), artifact).form if c.board else "file"
+        except DomainError:
+            return "file"
 
     def list(
         self,
@@ -1205,6 +1221,7 @@ class Cards:
             t = rules.cards.type_of(Facts(type=c.type))
             found[(c.board, c.type)] = Words(
                 states={s.id: s.label for s in rules.cards.states},
+                columns=tuple(rules.columns),
                 types=tuple(t.artifacts),
                 decisions={x.id: tuple(x.on) for x in t.decisions},
                 kinds={k.id: k.label for k in t.journal},
@@ -1241,13 +1258,13 @@ class Cards:
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
 
 
-def _head(file: Path) -> bytes:
-    """The first bytes of a file, to tell an image."""
+def _head(file: Path, size: int = 12) -> bytes:
+    """The first `size` bytes of a file: twelve tell an image."""
     if not file.is_file():
         raise not_found("FILE", f"pas de fichier {file}")
     try:
         with file.open("rb") as f:
-            return f.read(12)
+            return f.read(size)
     except OSError as e:
         raise invalid("FILE", f"{file} : {e.strerror}") from None
 
