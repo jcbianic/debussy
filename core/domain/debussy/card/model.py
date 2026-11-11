@@ -27,7 +27,7 @@ from typing import Any, Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
-from debussy.kernel.errors import DomainError, invalid, not_found
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
 
 # what the core writes, by its verbs
@@ -368,6 +368,17 @@ def key(text: str) -> int:
     if not text.isdigit() or text.startswith("0"):
         raise not_found("UNKNOWN", f"pas de carte {text!r} : une carte se désigne par son numéro")
     return int(text)
+
+
+def own_card(home: int, card: int) -> None:
+    """A session whose home is the card `home` writes on that card alone (`home` 0: it belongs to no card, so nothing holds it); any other
+    is refused. Declared, never proven (ADR 0018): it guards against a mistake, not against a session that means to leave its card."""
+    if home and home != card:
+        raise refused(
+            "NOT_YOURS",
+            f"cette session est celle de la carte {home} : elle n'écrit que sur sa carte, pas sur la carte {card} "
+            "(le Directeur, ou le master du board, peut le faire)",
+        )
 
 
 def issue_url(ref: str) -> str:

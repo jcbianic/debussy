@@ -1,0 +1,230 @@
+"""A card's own (ADR 0047): a session whose home is a card writes on that card alone; the Director, the engine and a session of no card
+write on any. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
+
+import pytest
+
+from debussy.board import SetCapacity
+from debussy.card import Answer, Comment, Decide, NewCard, Write
+from debussy.card.model import own_card
+from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Start, Tell
+
+AUTO = """
+[board]
+name = "Auto"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+by = "director"
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser le cadrage", note = true }]
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+from = ["framing", "review"]
+when = { decision = "framing" }
+
+[[states]]
+id = "review"
+from = ["build"]
+when = { artifact = "demo" }
+
+[[states]]
+id = "delivered"
+from = ["review"]
+when = { decision = "validation" }
+
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
+
+[agents.card-orchestrator]
+model = "sonnet"
+instructions = "Fais avancer la carte."
+
+[[types]]
+id = "fix"
+label = "Correction"
+"""
+
+LANDING = """
+[board]
+name = "Livraison"
+
+[[types]]
+id = "work"
+orchestrator = "card-orchestrator"
+
+[agents.card-orchestrator]
+instructions = "Fais avancer la carte."
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "landing"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value
+
+
+def session_of(w, card):
+    return Caller("session", w.cards.get(str(card)).orchestrator.id)
+
+
+@pytest.fixture
+def two(world, tmp_path):
+    """Two cards on the board `auto`, and the file a deposit takes."""
+    world.define("auto", AUTO)
+    world.cards.create(NewCard(title="Une", board="auto"))
+    world.cards.create(NewCard(title="Deux", board="auto"))
+    (tmp_path / "f.txt").write_text("x")
+    world.file = tmp_path / "f.txt"
+    return world
+
+
+WRITES = {
+    "state": lambda w, k, c: w.cards.set_state(k, "build", c),
+    "type": lambda w, k, c: w.cards.set_type(k, "fix", c),
+    "archive": lambda w, k, c: w.cards.archive(k, c),
+    "unarchive": lambda w, k, c: w.cards.unarchive(k, c),
+    "deposit": lambda w, k, c: w.cards.deposit_set(k, "framing", [w.file], c),
+    "decide": lambda w, k, c: w.cards.decide(k, Decide(decision="framing", option="go"), c),
+    "write": lambda w, k, c: w.cards.write(k, Write(kind="question", text="Et ?"), c),
+    "answer": lambda w, k, c: w.cards.answer(k, Answer(artifact=1, question="q", option="a"), c),
+    "comment": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, text="Vu"), c),
+    "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
+    "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
+    "progress": lambda w, k, c: w.cards.progress(k, "En route", c),
+}
+
+
+def held_to_its_card(w, card, caller, verb="progress"):
+    """Whether the write `verb` on `card` is refused for the card's own rule (the board's rules refuse with `NOT_YOURS` too)."""
+    try:
+        WRITES[verb](w, card, caller)
+    except DomainError as e:
+        return e.code == "NOT_YOURS" and "n'écrit que sur sa carte" in e.why
+    return False
+
+
+def test_a_session_of_a_card_may_write_on_it_and_on_no_other():
+    own_card(1, 1)
+    e = refusal(lambda: own_card(1, 2))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
+    assert "carte 1" in e.why and "carte 2" in e.why
+    assert "sécurité" not in e.why and "protection" not in e.why
+
+
+def test_a_session_of_no_card_is_not_held_to_one():
+    own_card(0, 2)
+
+
+@pytest.mark.parametrize("verb", WRITES)
+def test_every_write_is_refused_to_the_orchestrator_of_another_card_and_leaves_the_journal_as_it_was(two, verb):
+    mine = session_of(two, 1)
+    before = two.cards.journal(card="2").model_dump()
+    e = refusal(lambda: WRITES[verb](two, "2", mine))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
+    assert two.cards.journal(card="2").model_dump() == before  # no trace of the attempt (the refusal is the caller's alone)
+
+
+@pytest.mark.parametrize("verb", WRITES)
+def test_a_write_on_its_own_card_is_not_refused_as_not_its_own(two, verb):
+    assert not held_to_its_card(two, "1", session_of(two, 1), verb)
+
+
+@pytest.mark.parametrize("verb", WRITES)
+def test_the_director_and_the_engine_write_on_any_card(two, verb):
+    for caller in (DIRECTOR, engine("routine")):
+        assert not held_to_its_card(two, "2", caller, verb)
+
+
+def test_the_orchestrator_of_a_card_reads_every_other(two):
+    assert two.cards.get("2").card.id == 2 and two.cards.timeline("2").card == 2 and two.cards.list().total == 2
+    assert [x.kind for x in two.cards.journal(card="2").lines] == ["created", "state"]  # reads take no caller: nothing to refuse
+    assert not held_to_its_card(two, "2", DIRECTOR)
+
+
+def test_a_session_given_to_a_card_by_hand_and_its_sub_sessions_write_on_that_card_alone(two):
+    helper = two.sessions.tell(Tell(name="aide", text="x", start=Start(owner="card:1", cwd="/w")))
+    deeper = two.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner=f"session:{helper.session}", cwd="/w")))
+    for s in (helper.session, deeper.session):
+        assert not held_to_its_card(two, "1", Caller("session", s), "progress")
+        assert held_to_its_card(two, "2", Caller("session", s), "progress")
+
+
+def test_a_session_of_no_card_writes_on_any(two):
+    free = two.sessions.tell(Tell(name="libre", text="x", start=Start(cwd="/w")))
+    master = two.sessions.tell(Tell(name="maitre", text="x", start=Start(owner="board:auto", cwd="/w")))
+    for s in (free.session, master.session):
+        assert not held_to_its_card(two, "2", Caller("session", s), "progress")
+
+
+def test_the_home_of_a_session_owned_by_a_lane_is_no_card_and_does_not_fail(two):
+    direct = two.sessions.tell(Tell(name="merge", text="x", start=Start(owner="lane:3", cwd="/w")))
+    sub = two.sessions.tell(Tell(name="sous-merge", text="x", start=Start(owner=f"session:{direct.session}", cwd="/w")))
+    for s in (direct.session, sub.session):
+        assert two.cards.home(s).card == 0
+        assert not held_to_its_card(two, "2", Caller("session", s), "progress")
+
+
+def test_an_orchestrator_creates_a_card_arms_and_runs_routines_without_being_held_to_its_own(two):
+    mine = session_of(two, 1)
+    made = two.cards.create(NewCard(title="Fille", board="auto"), mine)
+    assert made.requester == mine.ref
+    assert refusal(lambda: two.cards.run_routine("auto", "nope", mine)).kind == Kind.NOT_FOUND  # an unknown routine, not a stranger's card
+    assert refusal(lambda: two.cards.switch("auto", "nope", True, mine)).kind == Kind.NOT_FOUND
+
+
+def test_an_orchestrator_tells_its_own_card_and_not_another(two):
+    mine = session_of(two, 1)
+    assert two.cards.tell("1", "Une note.", mine).outcome
+    assert refusal(lambda: two.cards.tell("2", "Une note.", mine)).code == "NOT_YOURS"
+
+
+def test_moving_a_card_out_of_a_full_state_still_tells_the_next_one_in_line_its_turn(world):
+    world.define("land", LANDING)
+    world.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
+    a, b = (world.cards.create(NewCard(title="C", board="land")).id for _ in range(2))
+    world.cards.set_state(str(a), "landing")
+    world.cards.set_state(str(b), "landing")  # in line behind a
+    world.cards.set_state(str(a), "done", session_of(world, a))  # a's own orchestrator frees the place
+    world.cards.sweep()
+    assert "À toi" in world.sessions.get(f"card-{b}").messages[-1].body
