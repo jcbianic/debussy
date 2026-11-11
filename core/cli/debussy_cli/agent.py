@@ -18,6 +18,8 @@
         the Director asks an agent to learn from its assignments: a learning born, an assignment of `hr` that reads them
     debussy agent propose --file PATH|- --why TEXT [--json]
         inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
+    debussy agent accept|refuse --name ID --proposal N [--json]
+        the Director's decision on a proposal: accepted, `agents/<id>.toml` is written in the instance's repository (to commit)
 
 An assignment is its name or its key (`--name assignment:3`). It is spoken to through the brick of its owner, which makes it born when it has
 to."""
@@ -278,3 +280,29 @@ def propose(
     text = sys.stdin.read() if file == "-" else read_text(Path(file))
     debussy = wiring.debussy()
     output(debussy.assignments.propose(text, why, caller_of(debussy)), as_json, proposal)
+
+
+Proposal = Annotated[int, typer.Option("--proposal", help="The proposal, by its number (`debussy agent show` lists them).")]
+
+
+def _decide(name: str, number: int, accept: bool, as_json: bool) -> None:
+    if not name.strip() or not number:
+        raise invalid("PROPOSAL", "donnez un agent et une proposition : --name <id> --proposal <n>")
+    debussy = wiring.debussy()
+    output(debussy.assignments.decide(name.strip(), number, accept, caller_of(debussy)), as_json, proposal)
+
+
+@agents.command("accept")
+@guarded
+def accept(name: AgentId = "", number: Proposal = 0, as_json: Json = False) -> None:
+    """Accept a proposal (ADR 0042, D8): its file is written as `agents/<id>.toml` in the instance's repository, which commits it; the
+    agent's next assignment is born of it. The Director's act: refused inside a session, and when the file changed since it was
+    proposed."""
+    _decide(name, number, True, as_json)
+
+
+@agents.command("refuse")
+@guarded
+def refuse(name: AgentId = "", number: Proposal = 0, as_json: Json = False) -> None:
+    """Refuse a proposal: nothing is written. The Director's act."""
+    _decide(name, number, False, as_json)

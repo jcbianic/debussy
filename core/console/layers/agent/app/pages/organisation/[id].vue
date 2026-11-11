@@ -4,8 +4,8 @@
 // command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
 // delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its learning (what its learnings proposed, against its
 // file now, and the learnings themselves). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
-// 0042, D8), then reads it again. Read once: the gateway reads its file for it. It alone reads and acts (useAgent, useAgentLearning); the
-// agent/ components only show.
+// 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
+// it. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision); the agent/ components only show.
 import { AGENT_COMMANDS, type AgentTab } from "../../utils/assignments";
 
 definePageMeta({ crumbs: [{ label: "Organisation", to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
@@ -16,6 +16,7 @@ const tab = computed(() => agentTab(route.query));
 const showTab = (t: AgentTab) => router.replace({ query: agentTabQuery(t) });
 const { ready, data, error, refresh } = useAgent(id);
 const learning = useAgentLearning(id, async () => { await refresh(); showTab("learning"); });
+const decision = useAgentDecision(id, refresh);
 await ready;
 useCommands(() => agentActs(showTab, () => { learning.open.value = true; }));
 const tabs = computed(() =>
@@ -55,7 +56,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
       <BaseEmpty v-else>Rien à comparer : il ne tient aucun poste d'orchestrateur.</BaseEmpty>
     </template>
     <template v-else-if="tab === 'learning'">
-      <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" />
+      <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" :busy="decision.busy.value" :error="decision.failure.value" @decide="decision.decide" />
       <BaseEmpty v-else>Aucune proposition : « Apprendre » fait relire ses affectations à l'agent RH, qui en propose une.</BaseEmpty>
       <BaseFold v-if="data.learnings.length" title="Relectures" icon="i-lucide-graduation-cap" :count="data.learnings.length" data-test="agent-learnings">
         <AgentTable :assignments="data.learnings" />
