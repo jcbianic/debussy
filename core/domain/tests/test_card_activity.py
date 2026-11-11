@@ -57,6 +57,7 @@ end = "success"
 """
 
 ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+FREE = Caller("session", "id-0099")  # a session no card owns (and the ledger does not know): the card's own rule holds it to none
 
 
 @pytest.fixture
@@ -84,7 +85,7 @@ def end_run(w, name="card-1", **kw):
 def deposit(w, c, tmp_path, type="framing"):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    return w.cards.deposit(c, type, f, ORCHESTRATOR)
+    return w.cards.deposit(c, type, f, ORCHESTRATOR if c == "1" else FREE)
 
 
 def kind_of(fn):

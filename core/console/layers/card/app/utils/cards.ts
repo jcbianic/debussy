@@ -393,6 +393,9 @@ export function cardRowIcon(r: CardRow): string {
   return cardLineIcon(r);
 }
 
+/** The icon a card's board draws, from its name (Lucide's, as the view gives it: callers draw none for an empty name). */
+export const cardBoardIcon = (icon: string) => `i-lucide-${icon}`;
+
 /** What a prototype's frame may say to the page: a choice among the options of a questionnaire (its line, the question, the option, a note
  *  with it), or a note on its own. The core checks them against the questionnaire, as it does an answer of the Director. */
 export type CardPrototypeMessage =

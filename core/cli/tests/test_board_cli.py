@@ -264,7 +264,12 @@ def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(wo
     assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: 1 card(s) at work at once; at work: 1; in line: 2, 3"
     assert "capacity 1 card(s) at work at once" in cli("board", "show", "--id", "b").output
     assert "in line, n° 1" in cli("card", "show", "--id", "2").output
-    assert json.loads(cli("board", "capacity", "--id", "b", "--json").output) == {"capacity": 1, "active": [1], "queue": [2, 3]}
+    assert json.loads(cli("board", "capacity", "--id", "b", "--json").output) == {
+        "capacity": 1,
+        "active": [1],
+        "queue": [2, 3],
+        "paused": False,
+    }
     assert cli("board", "capacity", "--id", "b", "--value", "0").output.strip() == "capacity b: no limit; at work: 1; none in line"
     assert cli("board", "capacity", "--id", "b", "--value", "-1").exit_code == 2
     assert cli("board", "capacity", "--id", "zz", "--value", "2").exit_code == 1
@@ -281,6 +286,21 @@ def test_type_asks_the_boards_master_for_a_card_type_and_show_says_when_there_is
     f.write_text("depuis un fichier")
     assert cli("board", "type", "--id", "nu", "--type", "bug", "--brief-file", str(f)).exit_code == 0
     assert cli("board", "type", "--id", "nu", "--type", "Deux mots").exit_code == 2
+
+
+def test_a_board_is_paused_and_resumed_with_its_capacity_as_it_was(world, cli):
+    world.define("b", LIVRAISON)
+    cli("board", "capacity", "--id", "b", "--value", "3")
+    r = cli("board", "capacity", "--id", "b", "--pause")
+    assert r.exit_code == 0 and r.output.strip() == "capacity b: 3 card(s) at work at once, paused; at work: none; none in line"
+    assert json.loads(cli("board", "capacity", "--id", "b", "--json").output)["paused"] is True
+    assert "paused: it starts no card in line" in cli("board", "show", "--id", "b").output
+    r = cli("board", "capacity", "--id", "b", "--resume")
+    assert r.output.strip() == "capacity b: 3 card(s) at work at once; at work: none; none in line"
+    assert "paused: it starts" not in cli("board", "show", "--id", "b").output
+    cli("board", "capacity", "--id", "b", "--value", "0", "--pause")
+    assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit, paused; at work: none; none in line"
+    assert cli("board", "capacity", "--id", "zz", "--pause").exit_code == 1
 
 
 def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(world, cli):
@@ -321,7 +341,6 @@ def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
     assert json.loads(cli("board", "capacity", "--id", "b", "--state", "doing", "--json").output)["paused"] is True
     r = cli("board", "capacity", "--id", "b", "--state", "doing", "--resume")
     assert r.output.strip() == "capacity b doing: no limit; placed: none; none in line"  # no limit, not paused: no line to say
-    assert cli("board", "capacity", "--id", "b", "--pause").exit_code == 2  # which state?
     assert cli("board", "capacity", "--id", "b", "--state", "nowhere", "--pause").exit_code == 2
     assert cli("board", "capacity", "--id", "zz", "--state", "doing", "--pause").exit_code == 1
 

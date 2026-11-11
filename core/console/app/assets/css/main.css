@@ -1,7 +1,8 @@
 /* The theme's entry point, and the only place where the console's look lives: no .vue component carries a \3c style> or a utility
    class, no brick layer (layers/) carries CSS.
-     theme/       the tokens: a skin = a file theme/skins/<id>.css (the --sk-* tokens of both modes), its @import below and its
-                  entry in app/utils/skins.ts; scales.css and bridge.css derive Nuxt UI's colours from them; base.css the groundwork.
+     theme/       the tokens: a palette = a file theme/palettes/<id>.css (the colours, the --sk-* tokens of both modes), a style = a file
+                  theme/styles/<id>.css (the shape, depth and texture, drawn with the palette's tokens), each with its @import below and its
+                  entry in app/utils/appearance.ts; scales.css and bridge.css derive Nuxt UI's colours from them; base.css the groundwork.
      components/  the classes the components use: the shell (shell, rail, topbar, page), the base components (base.css),
                   then a file per brick for what belongs to it alone (session.css, board.css, card.css, lane.css), the instance's (instance.css) and the
                   account's (account.css). */
@@ -9,12 +10,18 @@
 @import "@nuxt/ui";
 
 @import "./theme/scales.css";
-@import "./theme/skins/strip.css";
-@import "./theme/skins/partition.css";
-@import "./theme/skins/orbite.css";
-@import "./theme/skins/estampe.css";
-@import "./theme/skins/contraste.css";
-@import "./theme/skins/clavier.css";
+@import "./theme/palettes/strip.css";
+@import "./theme/palettes/partition.css";
+@import "./theme/palettes/orbite.css";
+@import "./theme/palettes/estampe.css";
+@import "./theme/palettes/contraste.css";
+@import "./theme/palettes/clavier.css";
+@import "./theme/styles/strip.css";
+@import "./theme/styles/partition.css";
+@import "./theme/styles/orbite.css";
+@import "./theme/styles/estampe.css";
+@import "./theme/styles/contraste.css";
+@import "./theme/styles/clavier.css";
 @import "./theme/bridge.css";
 @import "./theme/base.css";
 

@@ -76,6 +76,8 @@ def init(
     (folder / FILE).write_text(
         f"# What Debussy runs for (ADR 0015). Debussy itself is pinned in pyproject.toml.\n[instance]\nid = {q(id_)}\nname = {q(name)}\n"
         f"version = {q(FIRST_VERSION)}\nproduct = {q(product)}\n"
+        "\n# Where `debussy start` listens: uncomment to give this instance ports of its own (two instances on one machine).\n"
+        "# [ports]\n# gateway = 3151\n# console = 3150\n"
     )
     files = [FILE]
     if not (folder / "boards" / "meta.toml").exists():

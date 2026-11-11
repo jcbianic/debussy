@@ -1,4 +1,4 @@
-// The shell: the foldable sidebar, the navigation drawer at narrow width, the skin and the mode, used by the layout alone (it passes them as
+// The shell: the foldable sidebar, the navigation drawer at narrow width, the palette, the style and the mode, used by the layout alone (it passes them as
 // props); and a page's rail: AppPage declares it (useAsideClaim), the layout holds its behaviour (panel, fold) and shows its button; its
 // sections (BaseFold) declare themselves to it, and the folded rail shows their icons (utils/rail.ts).
 export const useSidebar = () => {
@@ -69,12 +69,24 @@ export function useAsideClaim() {
   return aside;
 }
 
-/** The active skin (cookie), set on <html data-skin>. A remembered value that became unknown falls back to the default skin. */
-export function useSkin() {
-  const stored = usePref<string>("debussy-skin", DEFAULT_SKIN);
-  const skin = computed<SkinId>({ get: () => skinOr(stored.value), set: (v) => (stored.value = skinOr(v)) });
-  useHead({ htmlAttrs: { "data-skin": skin } });
-  return { skin, skins: SKINS };
+const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
+
+/** The palette and the style (cookies), set on <html data-palette data-style>, the server's render too. A remembered value that became
+ *  unknown falls back to the default of its setting. The skin remembered before the split (`debussy-skin`) is read, while neither new cookie
+ *  exists, as the palette and the style of its name, and written as the two (appearanceFrom); it then expires on its own. */
+export function useAppearance() {
+  const old = useCookie<string | null>("debussy-skin", { default: () => null });
+  const palettes = useCookie<string | null>("debussy-palette", { default: () => null, maxAge: A_YEAR });
+  const styles = useCookie<string | null>("debussy-style", { default: () => null, maxAge: A_YEAR });
+  const first = appearanceFrom({ skin: old.value, palette: palettes.value, style: styles.value });
+  if (first.migrated) {
+    palettes.value = first.palette;
+    styles.value = first.style;
+  }
+  const palette = computed<PaletteId>({ get: () => paletteOr(palettes.value), set: (v) => (palettes.value = paletteOr(v)) });
+  const style = computed<StyleId>({ get: () => styleOr(styles.value), set: (v) => (styles.value = styleOr(v)) });
+  useHead({ htmlAttrs: { "data-palette": palette, "data-style": style } });
+  return { palette, palettes: PALETTES, style, styles: STYLES };
 }
 
 /** The light or dark mode, or the system's: @nuxtjs/color-mode remembers it and sets it on <html>. */

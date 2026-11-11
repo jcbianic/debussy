@@ -73,19 +73,24 @@ test("a layer imports nothing from another layer, the shell nothing from a layer
   assert.deepEqual(await eslintRules("layers/session/app/composables/good.ts", 'import type { Detail } from "../utils/sessions";\nexport type D = Detail;\n'), []);
 });
 
-test("a component's CSS takes its colours from the skin's tokens, never written out", async () => {
+test("a component's or a style's CSS takes its colours from the palette's tokens, never written out; a palette is where they are written", async () => {
   for (const css of [".x { color: #fff; }\n", ".x { color: white; }\n", ".x { box-shadow: 0 0 4px rgb(0 0 0 / .5); }\n"]) {
     assert.ok((await styleRules("app/assets/css/components/bad.css", css)).length > 0, css);
   }
   assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { color: var(--sk-ink); background: color-mix(in oklab, var(--sk-ground) 92%, transparent); }\n"), []);
-  assert.deepEqual(await styleRules("app/assets/css/theme/skins/any.css", 'html[data-skin="any"] { --sk-ink: #1b2236; }\n'), []);   // a skin is where colours are written
+  for (const css of ['html[data-style="any"] { --sk-elevation: 3px 3px 0 0 #ff48b0; }\n', 'html[data-style="any"] { --sk-elevation: 3px 3px 0 0 rgb(255 72 176 / .55); }\n', 'html[data-style="any"] { --sk-elevation: 3px 3px 0 0 pink; }\n']) {
+    assert.ok((await styleRules("app/assets/css/theme/styles/bad.css", css)).length > 0, css);
+  }
+  assert.deepEqual(await styleRules("app/assets/css/theme/styles/good.css", 'html[data-style="any"] { --sk-elevation: 3px 3px 0 0 color-mix(in oklab, var(--sk-cast) 55%, transparent); }\n'), []);   // a style draws with the palette's colours
+  assert.deepEqual(await styleRules("app/assets/css/theme/palettes/any.css", 'html[data-palette="any"] { --sk-ink: #1b2236; }\n'), []);   // a palette is where colours are written
 });
 
 test("an animation that loops forever is refused, anywhere in the CSS; one that plays and stops is not", async () => {
   for (const [path, css] of [
     ["app/assets/css/components/bad.css", ".x { animation: spin 1s linear infinite; }\n"],
     ["app/assets/css/components/bad.css", ".x { animation-iteration-count: infinite; }\n"],
-    ["app/assets/css/theme/skins/any.css", 'html[data-skin="any"] body { animation: glow 4s ease-in-out infinite alternate; }\n'],
+    ["app/assets/css/theme/palettes/any.css", 'html[data-palette="any"] body { animation: glow 4s ease-in-out infinite alternate; }\n'],
+    ["app/assets/css/theme/styles/any.css", 'html[data-style="any"] body { animation: glow 4s ease-in-out infinite alternate; }\n'],
   ]) {
     assert.ok((await styleRules(path, css)).includes("declaration-property-value-disallowed-list"), css);
   }
