@@ -30,6 +30,12 @@ export function boardStateLineText(l: BoardStateLine | undefined): string {
   return [places, l.paused ? "en pause" : "", l.queue.length ? `${l.queue.length} en file` : ""].filter(Boolean).join(" · ");
 }
 
+/** The state a column's limit is drawn for: one the board works at; none for an end state, nor for one it does not name (the columns and the states are two reads, which may differ a moment). */
+export function boardLimitedState(states: readonly BoardState[], id: string): BoardState | undefined {
+  const s = states.find((x) => x.id === id);
+  return s && !s.end ? s : undefined;
+}
+
 /** A state's limit as the chip in its column's head says it, short: the cards placed over its places, and what is in line; empty when it has none. */
 export function boardStateChip(l: BoardStateLine | undefined): string {
   if (!l) return "";
