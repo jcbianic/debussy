@@ -360,7 +360,8 @@ def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
         Agent(ORCHESTRATOR_ROLE, instructions=ORCHESTRATION, function="orchestrator"),
         Agent(ORCHESTRATOR_ROLE, instructions="Fais avancer la carte.", model="sonnet"),
     )
-    assert o.brief.startswith("## Le board « Auto » (`auto`)")
+    assert o.brief.startswith("## Le board « Auto » (`auto`)") and "debussy board show --id auto --workflow" in o.brief
+    assert "--card-type work" in o.brief
     assert world.boards.workdir("auto") == str(world.folder.parent)  # the instance's repository, until its clone is there
     world.remote("acme/produit")
     where = world.boards.clone("auto").path
@@ -1505,3 +1506,16 @@ def test_what_waited_on_a_full_master_is_handed_to_its_relief_by_the_pass(world)
     assert d.master.id != first.session and [a.archived for a in d.conversations] == [False, True]
     assert world.agent.launches[-1][0].prompt.endswith("Et la carte 3 ?")
     assert [x.text for x in d.journal if x.kind == "handover"] == ["master-b : Fait."]
+
+
+def test_the_workflow_and_a_card_type_are_read_from_the_active_definition(world):
+    world.define("auto", GATED)
+    w = world.boards.workflow("auto")
+    assert w.board == "auto" and w.text.startswith("## Le board « Auto » (`auto`)") and "- `work` work : framing → build" in w.text
+    g = world.boards.card_type("auto")
+    assert (g.board, g.type) == ("auto", "work") and "## Le type de carte « work » (`work`)" in g.text and "Verdict de cadrage" in g.text
+    assert world.boards.card_type("auto", "work") == g
+    assert kind_of(lambda: world.boards.card_type("auto", "nope")) == (Kind.NOT_FOUND, "TYPE")
+    assert kind_of(lambda: world.boards.workflow("z")) == (Kind.NOT_FOUND, "UNKNOWN")
+    world.define("plain", TWO)
+    assert kind_of(lambda: world.boards.card_type("plain")) == (Kind.NOT_FOUND, "TYPE")  # TWO declares no card type

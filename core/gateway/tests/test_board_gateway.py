@@ -214,3 +214,14 @@ def test_a_boards_routines_are_read_run_and_switched(client, world):
     assert client.put("/boards/b/routines/nowhere", json={"on": True}).status_code == 404
     assert client.put("/boards/b/routines/hygiene", json={}).status_code == 422
     assert client.get("/boards/zz/routines").status_code == 404
+
+
+def test_the_workflow_and_a_card_type_are_served_from_the_active_definition(client, world):
+    world.define("livraison", FLOW)
+    w = client.get("/boards/livraison/workflow").json()
+    assert w["board"] == "livraison" and "## Le board « Flux »" in w["text"]
+    t = client.get("/boards/livraison/card-type").json()
+    assert (t["type"], "## Le type de carte" in t["text"]) == ("card", True)
+    assert client.get("/boards/livraison/card-type", params={"type": "card"}).json() == t
+    assert client.get("/boards/livraison/card-type", params={"type": "nope"}).status_code == 404
+    assert client.get("/boards/nope/workflow").status_code == 404
