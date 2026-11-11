@@ -88,6 +88,17 @@ def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
     assert client.get("/cards/board/ghost/waiting").status_code == 404
 
 
+def test_what_a_board_has_cost_and_delivered_is_served(client, world):
+    world.define("auto", AUTO)
+    assert client.get("/cards/board/auto/stats").json() == {
+        "board": "auto", "cost_24h_usd": 0, "cost_7d_usd": 0, "cost_usd": 0, "budget_per_card_usd": None,
+        "delivery_median_s": None, "failure_rate": None, "delivered": 0, "failed": 0, "running": 0,
+    }  # fmt: skip
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.get("/cards/board/auto/stats").json()["running"] == 1
+    assert client.get("/cards/board/ghost/stats").status_code == 404
+
+
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
     world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
     client.post("/cards", json={"title": "T", "board": "auto"})

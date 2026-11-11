@@ -92,6 +92,7 @@ from debussy.board import (
 from debussy.card import git
 from debussy.card import journal as j
 from debussy.card import model as d
+from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words
 from debussy.card.model import CardEntry, Choice, Deposit, Entry, Reply, applicable
@@ -107,6 +108,7 @@ from debussy.card.views import (
     Ask,
     AwaitingCard,
     AwaitingCards,
+    BoardStats,
     CardActivity,
     CardChange,
     CardColumn,
@@ -896,6 +898,31 @@ class Cards:
                 if p.activity.word in ("asks", "awaits")
             ]
         return AwaitingCards(cards=sorted(waits, key=lambda a: (a.word != "asks", a.since, a.card.id)))
+
+    def stats(self, board: str) -> BoardStats:
+        """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
+        the runs of the sessions they own and of their sub-sessions, read as the clock says now. From the ledger alone: no file, no
+        process; the console reads it when its fold opens and on a slow tick, never with the cards."""
+        rules = self._boards.rules(board)
+        with self._lock:
+            found = self._store.listed(board=board, archived=None)
+            owners = [f"card:{c.id}" for c in found]
+            direct = self._sessions.find(owners=owners, archived=None) if owners else []
+        assignments = self._agents.owned_by(owners)
+        seen: builtins.list[st.Seen] = []
+        runs: builtins.list[tuple[str, float]] = []
+        for c in found:
+            o = f"card:{c.id}"
+            mine: dict[tuple[str, int], tuple[str, float]] = {}
+            for s in [*(s for s in direct if s.owner == o), *assignments[o].sessions]:
+                for x in self._sessions.tree(s.id).sessions:
+                    mine.update({(x.id, r.n): (r.started_at, r.cost_usd or 0.0) for r in x.runs})
+            outcome = rules.cards.outcome(c.state)
+            if c.archived_at and not outcome:
+                continue  # put aside before its end: neither delivered nor failed, nor under way
+            runs.extend(mine.values())
+            seen.append(st.Seen(outcome, c.created_at, c.state_at, round(sum(cost for _, cost in mine.values()), 6)))
+        return BoardStats.of(board, st.tally(seen, runs, self._clock()))
 
     def waiting(self, board: str) -> WaitingCards:
         """What waits on the board, every card not archived (the 500 newest) whose activity is `queued` or `unstarted`, each with its

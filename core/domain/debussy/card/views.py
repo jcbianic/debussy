@@ -23,6 +23,7 @@ from debussy.board import (
     StepView,
     WaitingView,
 )
+from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.model import CardEntry, issue_url
 from debussy.kernel.caller import key, shown
@@ -575,6 +576,40 @@ class WaitingCards(View):
 
     board: str
     cards: list[WaitingCard]
+
+
+class BoardStats(View):
+    """What a board has cost and delivered, from its cards' sessions' runs and its journal's stamps: `cost_24h_usd`, `cost_7d_usd`,
+    `cost_usd` (for ever) the cost of the runs started within each window; `budget_per_card_usd` the mean cost of a card that ended;
+    `delivery_median_s` the median seconds from a card's birth to its success, the Director's wait included, and `failure_rate` the
+    share of cards that ended in failure, both over the last 30 days; `delivered`, `failed`, `running` the cards by outcome. None:
+    nothing to draw it from."""
+
+    board: str
+    cost_24h_usd: float
+    cost_7d_usd: float
+    cost_usd: float
+    budget_per_card_usd: float | None = None
+    delivery_median_s: int | None = None
+    failure_rate: float | None = None
+    delivered: int
+    failed: int
+    running: int
+
+    @classmethod
+    def of(cls, board: str, t: st.Tally) -> BoardStats:
+        return cls(
+            board=board,
+            cost_24h_usd=t.cost_24h,
+            cost_7d_usd=t.cost_7d,
+            cost_usd=t.cost,
+            budget_per_card_usd=t.budget_per_card,
+            delivery_median_s=t.delivery_median,
+            failure_rate=t.failure_rate,
+            delivered=t.delivered,
+            failed=t.failed,
+            running=t.running,
+        )
 
 
 class CardCounts(View):

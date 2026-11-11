@@ -9,6 +9,7 @@ POST   /cards/arm                               {board, group?, issue, type?}  a
 GET    /cards/board/{board}?query=              a board's cards not archived (those that match `query`) in its columns, each with its moves: every other state, and
                                                  why refused; `turns`: its capacity, who works and who waits for a place
 GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a master), or nothing
+GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
 GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
@@ -51,6 +52,7 @@ from debussy.card import (
     ArmableIssues,
     Ask,
     AwaitingCards,
+    BoardStats,
     CardCounts,
     CardDetail,
     CardDiff,
@@ -138,6 +140,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/awaiting", response_model=AwaitingCards)
     def awaiting_cards() -> AwaitingCards:
         return bricks().cards.awaiting()
+
+    @r.get("/board/{board}/stats", response_model=BoardStats)
+    def board_stats(board: str) -> BoardStats:
+        return bricks().cards.stats(board)
 
     @r.get("/board/{board}/waiting", response_model=WaitingCards)
     def waiting_cards(board: str) -> WaitingCards:

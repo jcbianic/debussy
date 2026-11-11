@@ -13,8 +13,18 @@ const open = async (capacity = 1) => {
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/cards/board/b1", cards(capacity));
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [] as ReturnType<typeof wait>[] });
+  gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
   return mountComposable(() => useBoard(ref("b1")));
 };
+
+test("the figures are read apart from the cards: once, and not again when the cards are", async () => {
+  const { result, unmount } = await open();
+  assert.equal(result.stats.value?.board, "b1");
+  const reads = gateway.to("GET /api/cards/board/b1/stats").length;
+  await result.refresh();
+  assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, reads);
+  await unmount();
+});
 
 test("the capacity is set to the value asked and the board read again follows it", async () => {
   const { result, unmount } = await open();
