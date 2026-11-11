@@ -3,8 +3,8 @@ write on any. Through the interface, on an in-memory ledger shared with `Session
 
 import pytest
 
-from debussy.board import SetCapacity
 from debussy.agent import AssignmentTell, Birth
+from debussy.board import SetCapacity
 from debussy.card import Answer, Comment, Decide, NewCard, Write
 from debussy.card.model import own_card
 from debussy.kernel.caller import DIRECTOR, Caller, engine
