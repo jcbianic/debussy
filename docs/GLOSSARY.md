@@ -409,8 +409,10 @@ in the manifest: the keys are born of the shots. The **version** of a captures t
 when the shots are deposited: two deposits at the same commit are one version, a new commit opens a new one, and a decision on the type
 closes it (a deposit with no known commit is refused). The brick pairs, in each version, the last shot of each (key, config, side) and
 says what is missing; the console compares the same key, config and side of two commits, or sweeps a curtain between a pair's two sides.
-A **comment**, a line of the journal of the core's kind `comment`, is made on one capture and told to the orchestrator; it moves
-nothing. French: *captures*, *clé*, *config*, *côté*, *commentaire*.
+A **feedback** (*retour*), a line of the journal of the core's kind `comment`, is made on one capture (so at its commit) and told to the
+orchestrator; it is a text, a verdict (`validated`, the Director's alone, for the capture's key and config at that commit), or both,
+and the Director sends several at once, all or none, told in one message. It moves nothing. French: *captures*, *clé*, *config*,
+*côté*, *commentaire*, *retour*, *valider*.
 _Avoid_: Screenshot set, proof, evidence
 
 **Questionnaire**:
