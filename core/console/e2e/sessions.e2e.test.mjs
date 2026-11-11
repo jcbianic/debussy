@@ -1990,12 +1990,12 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
 
 test("the header's capacity card shows the runs over the cap on any page, and its popover sets the cap", async () => {
   for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs
-  await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the card gives way to the crumbs
+  await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the pill gives way to the crumbs
   await page.goto(`${BASE}/account`);   // a page that is not the Sessions'
-  const card = page.locator("[data-test=capacity-pill]");
-  await card.waitFor();
-  assert.match(await card.getAttribute("title"), /0 session\(s\) en cours sur 4/);
-  await card.click();
+  const pill = page.locator("[data-test=capacity-pill]");
+  await pill.waitFor();
+  assert.match(await pill.getAttribute("title"), /0 session\(s\) en cours sur 4/);
+  await pill.click();
   const cap = page.locator("[data-test=capacity-cap]");
   assert.equal((await cap.innerText()).trim(), "4");
   await page.click("[data-test=capacity-more]");
