@@ -288,6 +288,7 @@ class State:
     master_after: int = (
         0  # minutes a card must have stayed in the state before its stage master is told (ADR 0040, D3 amended); 0: on entry
     )
+    demandable: tuple[str, ...] = ()  # the artifact types the Director may demand for the entry into it (ADR 0044, D4); none: none
 
 
 @dataclass(frozen=True)
