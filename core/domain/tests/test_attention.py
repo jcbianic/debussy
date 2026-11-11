@@ -9,10 +9,11 @@ from debussy.instance.attention import attention
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import remote_head, url
 from debussy.instance.update import UpdateCheck
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.settings import Settings
-from debussy.session import Tell
+from debussy.session import SetCeilings, Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
 
@@ -39,6 +40,20 @@ def test_a_fresh_instance_waits_for_its_session_and_nothing_else(world, demo, tm
     assert (a.kind, a.tone, a.act) == ("no_session", "info", "start")
     k.start("")
     assert kinds(k) == []  # its session started: nothing waits
+
+
+def test_a_reached_budget_waits_for_the_director(world, demo, tmp_path):
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    assert "budget" not in kinds(k)  # no budget: nothing to reach
+    world.sessions.set_ceilings(SetCeilings(budget_usd=1.0), DIRECTOR)
+    t = world.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w", model="sonnet")))
+    world.agent.finish(t.run, cost=1.5)
+    world.sessions.sweep()
+    [a] = [a for a in k.state().attention if a.kind == "budget"]
+    assert (a.tone, a.act, a.text) == ("warn", "", "Budget atteint : les messages attendent")
+    world.sessions.set_ceilings(SetCeilings(no_budget=True), DIRECTOR)
+    assert "budget" not in kinds(k)  # the gate opened: the line goes
 
 
 def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo, tmp_path):
@@ -76,9 +91,18 @@ def test_an_installed_debussy_behind_is_said_without_an_act(world, demo, tmp_pat
 def test_a_dev_instance_is_behind_by_commits():
     u = UpdateCheck(by="commit", running="a1", latest="c3", behind=["b2", "c3"], source="origin/v5", checked_at="t")
     i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
-    [a] = attention(instance=i, updatable=True, problem="", changed=[], sessions=[], cycle=Phase(), paused=False, update=u, product=None)[
-        :1
-    ]
+    [a] = attention(
+        instance=i,
+        updatable=True,
+        problem="",
+        changed=[],
+        sessions=[],
+        cycle=Phase(),
+        paused=False,
+        budget_held=False,
+        update=u,
+        product=None,
+    )[:1]
     assert (a.kind, a.text, a.detail, a.act) == ("behind", "2 commits de Debussy à tirer sur origin/v5", "dernier : c3", "update")
 
 

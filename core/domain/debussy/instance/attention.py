@@ -7,6 +7,7 @@
         not_restarted   bad    the last restart or update failed               —
         session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
+        budget          warn   the sessions' budget is reached: messages wait  —
         unreachable     warn   the Product does not answer                     check (again)
         no_product      warn   the instance has no Product                     start
         behind          warn   a newer Debussy is there to take                update (from a checkout; installed: none yet)
@@ -40,7 +41,9 @@ class Change(View):
 
 
 class Attention(View):
-    kind: Literal["unreadable", "not_restarted", "session_failed", "paused", "unreachable", "no_product", "behind", "changed", "no_session"]
+    kind: Literal[
+        "unreadable", "not_restarted", "session_failed", "paused", "budget", "unreachable", "no_product", "behind", "changed", "no_session"
+    ]
     tone: Literal["bad", "warn", "info"]
     text: str
     detail: str = ""
@@ -87,6 +90,7 @@ def attention(
     sessions: list[SessionView],
     cycle: Phase,
     paused: bool,
+    budget_held: bool,
     update: UpdateCheck | None,
     product: ProductCheck | None,
 ) -> list[Attention]:
@@ -125,6 +129,15 @@ def attention(
                 tone="warn",
                 text="Debussy est en pause",
                 detail="rien de nouveau ne démarre tant que le fichier PAUSE est dans son état",
+            )
+        )
+    if budget_held:
+        out.append(
+            Attention(
+                kind="budget",
+                tone="warn",
+                text="Budget atteint : les messages attendent",
+                detail="dépensé = runs terminés ; relevez le budget ou changez de période dans le rail des Sessions",
             )
         )
     if instance.product is None:
