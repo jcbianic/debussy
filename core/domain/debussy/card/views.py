@@ -388,10 +388,12 @@ class Decided(View):
 
 
 class ArtifactFile(View):
-    """Where an artifact's file is kept, and the name it was deposited with: what the gateway serves."""
+    """Where an artifact's file is kept, the name it was deposited with, and the form of its type (what it is: the gateway says how
+    it is served)."""
 
     path: str
     name: str
+    form: str
 
 
 class LinkState(View):

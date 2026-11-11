@@ -342,7 +342,7 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 A file or a link deposited on a card, of a type its card type declares (`[[types.artifacts]]`); a file is copied where Debussy keeps
 its state (`<runtime>/media/cards/<id>/`), a link's address stays in the journal line, which is where it is written. A deposit
 replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
-**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, or **captures** (a proof plan, then its screenshots; ADR 0033). A **version** of a type is one deposit (one call, one or several files);
+**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, **captures** (a proof plan, then its screenshots; ADR 0033), or a **prototype** (ADR 0045). A **version** of a type is one deposit (one call, one or several files);
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
 declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
@@ -359,6 +359,14 @@ An artifact whose type's form is `link`: an https address (a pull request, a tic
 closed) is read on demand and never kept: it would go stale. A link GitHub cannot say anything of is shown without a state.
 French: *lien*.
 _Avoid_: PR (a pull request is one kind of link, not a form of its own)
+
+**Prototype**:
+An artifact whose type's form is `prototype` (ADR 0045): one self-contained HTML page (UTF-8, 200 KB at most, its script and style inside),
+which the console plays in an isolated frame with no origin (`sandbox="allow-scripts"`, never `allow-same-origin`), served with a policy
+that lets it run and make no network request. The frame speaks to the page only by `postMessage`; a message it sends (a **choice**, an
+answer to a question of a questionnaire deposited before, or a **note**, a line of the journal of the kind `prototype-answer`) is only a
+**proposal**, which the Director confirms before anything is written; it opens nothing (ADR 0021, D4). French: *prototype*, *cadre*.
+_Avoid_: Mockup, demo (a demo is a kind of artifact a board may ask for, not a form)
 
 **Captures**:
 An artifact type whose form is `captures` (ADR 0033): a deposit, one version, is a **manifest** (a TOML) and the images it describes.
@@ -557,6 +565,12 @@ How a board groups its states: a column holds one or more states, each state is 
 of a card's **course** and of the board's workflow, where its states are the small steps; a board that declares no column has one per
 state, and stays flat. The console also draws the columns side by side.
 _Avoid_: Lane, swimlane
+
+**Workflow**:
+How the console draws a board's definition: its states and the `from` between them (the returns too), grouped by **column**, each column a
+zone of the drawing that folds into one box, its links in or out then one per pair of columns. It is a drawing, not a thing a card follows
+(its **path** is) nor a synonym of the **board**.
+_Avoid_: Flow, pipeline
 
 **Master**:
 The post a board gives to watch over it as a whole, its **Board Master**, held by the agents its file names (the core's:

@@ -133,6 +133,14 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     assert pin["tool"]["uv"]["package"] is False
 
 
+def test_a_new_definition_shows_the_ports_commented_so_the_key_is_found_and_the_defaults_hold(tmp_path):
+    folder = tmp_path / "acme"
+    made = init(folder, "Acme", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git")
+    text = (folder / FILE).read_text()
+    assert "# [ports]\n# gateway = 3151\n# console = 3150\n" in text
+    assert "ports" not in tomllib.loads(text) and made.instance.ports.model_dump() == {"gateway": 3151, "console": 3150}
+
+
 def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_defined(tmp_path):
     (tmp_path / "pyproject.toml").write_text("# mine\n")
     made = init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
@@ -288,6 +296,60 @@ def test_a_bad_priority_is_invalid_and_says_where(tmp_path, table):
     with pytest.raises(DomainError) as e:
         read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "priority" in e.value.why
+
+
+def test_the_ports_are_optional_and_default_to_the_gateway_3151_and_the_console_3150(tmp_path):
+    assert read(define(tmp_path)).ports.model_dump() == {"gateway": 3151, "console": 3150}
+
+
+def test_the_ports_are_read_one_by_one_the_other_keeps_its_default(tmp_path):
+    assert read(define(tmp_path, TOML + "[ports]\ngateway = 3251\nconsole = 3250\n")).ports.model_dump() == {
+        "gateway": 3251,
+        "console": 3250,
+    }
+    assert read(define(tmp_path, TOML + "[ports]\nconsole = 3250\n")).ports.model_dump() == {"gateway": 3151, "console": 3250}
+
+
+def test_the_ports_are_a_field_of_the_instance_the_console_is_given(tmp_path):
+    assert read(define(tmp_path)).model_dump()["ports"] == {"gateway": 3151, "console": 3150}
+
+
+@pytest.mark.parametrize(
+    ("table", "named"),
+    [
+        ("ports = 3", "ports"),
+        ("[ports]\nweb = 3000", "web"),
+        ("[ports]\ngateway = 0", "ports.gateway"),
+        ("[ports]\nconsole = 65536", "ports.console"),
+        ("[ports]\ngateway = -1", "ports.gateway"),
+        ("[ports]\ngateway = '3251'", "ports.gateway"),
+        ("[ports]\ngateway = true", "ports.gateway"),
+        ("[ports]\ngateway = 3000\nconsole = 3000", "ports"),
+        ("[ports]\ngateway = 3150", "ports"),  # the console's default
+    ],
+)
+def test_a_bad_ports_table_is_invalid_and_names_the_key(tmp_path, table, named):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and named in e.value.why
+
+
+def test_one_port_that_meets_the_other_s_default_says_so_and_asks_for_the_other_key(tmp_path):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + "[ports]\ngateway = 3150\n"))
+    assert e.value.why.endswith("ports.gateway : 3150 est déjà le port par défaut de console ; donnez aussi ports.console")
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + "[ports]\nconsole = 3151\n"))
+    assert e.value.why.endswith("ports.console : 3151 est déjà le port par défaut de gateway ; donnez aussi ports.gateway")
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + "[ports]\ngateway = 3000\nconsole = 3000\n"))
+    assert e.value.why.endswith("ports : le gateway et la console ne peuvent pas écouter sur le même port (3000)")
+
+
+def test_the_instance_knows_which_ports_its_file_wrote_even_at_their_default(tmp_path):
+    assert read(define(tmp_path)).ports_written == frozenset()
+    assert read(define(tmp_path, TOML + "[ports]\ngateway = 3151\n")).ports_written == {"gateway"}
+    assert "ports_written" not in read(define(tmp_path)).model_dump()  # the console is not told
 
 
 def test_the_relief_threshold_is_70_percent_by_default_a_model_s_over_it_a_post_s_over_both(tmp_path):

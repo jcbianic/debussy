@@ -20,7 +20,7 @@ brick and show what it returns; they hold no rule. How to run Debussy and its ch
 The three Python packages form one uv workspace (`pyproject.toml`). Each package keeps its tests beside it (`domain/tests`, …), run
 on a fake agent and an in-memory ledger. `uv run pytest --cov` runs them all, with the extensions' tests, and fails under 95 % of
 lines and branches covered. A brick wires its own adapters (`wire(ledger, settings)`, reading its `DEBUSSY_*` variables from the
-environment); the ports are `debussy start`'s (`DEBUSSY_GATEWAY_PORT`, `DEBUSSY_CONSOLE_PORT`).
+environment); the ports are `debussy start`'s: an option, `DEBUSSY_GATEWAY_PORT` and `DEBUSSY_CONSOLE_PORT`, then the instance's `[ports]` (`debussy.toml`), then 3151 and 3150.
 
 A brick lives in four places, always the same: `domain/debussy/<brick>/`, `cli/debussy_cli/<brick>.py`,
 `gateway/debussy_gateway/<brick>.py` and `console/layers/<brick>/`. Its name also goes in the import contracts
