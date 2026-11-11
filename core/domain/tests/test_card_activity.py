@@ -464,10 +464,6 @@ def test_a_cards_diff_is_what_its_branch_changed_even_when_its_sessions_edited_t
 # ---- how many cards await the Director, by board (the sidebar's badge)
 
 
-def _awaiting_by_board(w):
-    return {b: n for b, n in w.cards.counts().awaiting.items()}
-
-
 def test_counts_tell_how_many_cards_await_the_director_on_each_board(act, tmp_path):
     act.define("act2", ACT)
     a, b, quiet, failed, archived, other = (new(act), new(act), new(act), new(act), new(act), new(act, board="act2"))
