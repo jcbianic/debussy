@@ -12,11 +12,11 @@ import sqlite3
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from dataclasses import fields, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
-from debussy.session.model import Event, Listed, Message, Owner, Run, SessionEntry
+from debussy.session.model import Event, Listed, Message, Owner, Period, Run, SessionEntry
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -127,6 +127,12 @@ SCHEMA_V7 = """
 # 42. session_ceilings: the caps on this machine's runs, set from the console (one row; no row, or a NULL cap: the environment's).
 SCHEMA_V8 = """
     CREATE TABLE session_ceilings (id INTEGER PRIMARY KEY CHECK (id = 1), cap INTEGER CHECK (cap BETWEEN 1 AND 99));
+"""
+
+# 43. session_ceilings.budget_usd, budget_period: the budget over a sliding period (both NULL, or no row: no budget).
+SCHEMA_V9 = """
+    ALTER TABLE session_ceilings ADD COLUMN budget_usd REAL CHECK (budget_usd > 0);
+    ALTER TABLE session_ceilings ADD COLUMN budget_period TEXT CHECK (budget_period IN ('day', 'week', 'month'));
 """
 
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
@@ -395,6 +401,19 @@ class SessionStore:
 
     def set_ceiling_cap(self, cap: int | None) -> None:
         self._db.execute("INSERT INTO session_ceilings (id, cap) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET cap = excluded.cap", (cap,))
+
+    def ceiling_budget(self) -> tuple[float, Period] | None:
+        """The budget that was set, in dollars over its sliding period, or None: no budget."""
+        row = self._db.execute("SELECT budget_usd, budget_period FROM session_ceilings WHERE id = 1").fetchone()
+        return None if row is None or row[0] is None else (row[0], cast(Period, row[1]))  # one of the periods: the CHECK of the column
+
+    def set_ceiling_budget(self, budget: tuple[float, str] | None) -> None:
+        usd, period = budget or (None, None)
+        self._db.execute(
+            "INSERT INTO session_ceilings (id, budget_usd, budget_period) VALUES (1, ?, ?)"
+            " ON CONFLICT(id) DO UPDATE SET budget_usd = excluded.budget_usd, budget_period = excluded.budget_period",
+            (usd, period),
+        )
 
     # ----------------------------------------------------------------------------------------------------------------- runs
 

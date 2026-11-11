@@ -28,10 +28,15 @@ ne les copie pas) ; 0 ne serait pas un plafond mais une pause, que le Directeur 
 `CHECK (cap BETWEEN 1 AND 99)` de la migration, qui est la **borne dure** : une migration ne se réécrit pas, changer une borne en demande une nouvelle.
 `DEBUSSY_CAP` est tenue aux mêmes bornes : hors d'elles, `wire` refuse de démarrer et nomme la variable.
 
-**D5. Le budget (décidé ici, livré par une tranche suivante).** Un montant en dollars sur une période glissante (24 h, 7 j, 30 j), pour
+**D5. Le budget (livré par la carte 62, tranche 3).** Un montant en dollars sur une période glissante (24 h, 7 j, 30 j), pour
 l'instance seule, appliqué par une porte douce `BUDGET` après `PAUSE` et `CAPACITY` : le message est gardé, la passe le livre quand le montant
 est relevé, levé, ou que la fenêtre se vide. Il s'appuie sur `runs.cost_usd`, que Claude Code ne dit qu'à la fin d'un run : le dépassement
 est borné par ce qui tourne déjà, et rien n'est interrompu. Pas de budget par board ni par carte : Session ne les connaît pas (ADR 0016).
+Livré : la table `session_ceilings` gagne `budget_usd` et `budget_period` (`SCHEMA_V9` ; les deux nuls, ou pas de ligne : aucun budget, rien ne change à la mise à jour) ;
+la période se dit `day`, `week` ou `month` (1, 7, 30 jours glissants, `day` quand elle n'est pas dite), le montant est d'au moins un centime. `spent` somme
+`runs.cost_usd` des runs commencés dans la fenêtre : un seul calcul par passe et par `tell`, sous le verrou, jamais pendant un appel au runner ; un run compte tout
+entier à son départ, pour rien tant qu'il n'a pas dit son coût. La porte dit : « budget atteint : 12,40 $ dépensés sur 24 h pour 10 $ : en attente » ; l'écran
+(tranche 4) dira que la dépense compte les runs terminés.
 
 ## Écarté
 

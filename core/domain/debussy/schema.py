@@ -58,6 +58,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V7,  # 40. agent_proposals: what a learning proposes of an agent's file, for the Director to accept or refuse
     agent.SCHEMA_V8,  # 41. assignment_ended: where the Agent brick's pass read the runs that ended up to
     session.SCHEMA_V8,  # 42. session_ceilings: the caps on this machine's runs, set from the console (ADR 0046)
+    session.SCHEMA_V9,  # 43. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0046, D5)
 )
 
 
