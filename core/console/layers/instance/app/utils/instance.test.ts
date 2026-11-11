@@ -11,7 +11,7 @@ const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ by: "tag", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
 const commits = (behind: string[]): UpdateCheck =>
   check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
-const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo" };
+const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", ports: { gateway: 3151, console: 3150 } };
 const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", dev: null, updatable: false, ...o });
 
 test("the verdict of a check: nothing published, up to date, or behind", () => {
@@ -101,9 +101,16 @@ test("where Debussy runs from, in a word, and the Product's page", () => {
 
 test("the definition's facts mark the fields a restart would change", () => {
   const facts = instanceDefinitionFacts({ ...demo, name: "Démo II" }, [{ field: "name", running: "Démo", defined: "Démo II" }]);
-  assert.deepEqual(facts.map((f) => f.label), ["Nom", "Id", "Version", "Product", "Icône"]);   // the mode is this machine's, not the file's
+  assert.deepEqual(facts.map((f) => f.label), ["Nom", "Id", "Version", "Product", "Icône", "Ports (debussy.toml)"]);   // the mode is this machine's, not the file's
   assert.deepEqual(facts.filter((f) => f.changed).map((f) => f.value), ["Démo II"]);
   assert.equal(facts[4]!.value, "");   // no icon: BaseFacts shows « — »
+  assert.equal(facts.find((f) => f.label === "Ports (debussy.toml)")!.value, "gateway 3151 · console 3150");
+});
+
+test("the ports are one fact, marked when the file moves one of them", () => {
+  const moved = { ...demo, ports: { gateway: 3251, console: 3150 } };
+  const facts = instanceDefinitionFacts(moved, [{ field: "ports", running: "gateway 3151 · console 3150", defined: "gateway 3251 · console 3150" }]);
+  assert.deepEqual(facts.filter((f) => f.changed).map((f) => [f.label, f.value]), [["Ports (debussy.toml)", "gateway 3251 · console 3150"]]);
 });
 
 test("the last restart or update, in a line", () => {
