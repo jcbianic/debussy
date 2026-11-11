@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The board's repository (its own, or the instance's Product) and its clone on this machine: where it is, whether it is made, a way to
-// designate another path (empty: Debussy's) and a way to make it. Presenter: the page holds the path (v-model) and acts.
+// designate another path (empty: Debussy's) and a way to make it; none for a post's board, which the core refuses a repository (ADR 0050). Presenter: the page holds the path (v-model) and acts.
 import type { BoardClone, BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: BoardView; clone: BoardClone; busy: boolean; failure: string }>();
@@ -13,7 +13,7 @@ const facts = computed(() => [
 </script>
 
 <template>
-  <BaseFold title="Dépôt" icon="i-lucide-git-branch">
+  <BaseFold v-if="!boardIsPost(board)" title="Dépôt" icon="i-lucide-git-branch">
     <BaseFacts :facts="facts" data-test="board-repository" />
     <p class="board-none" data-test="board-clone">{{ boardCloneText(clone) }}</p>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-clone-error">{{ failure }}</BaseNotice>

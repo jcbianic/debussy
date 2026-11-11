@@ -43,3 +43,9 @@ test("a path is designated through the page's model, and a refusal is shown", as
   assert.deepEqual(emitted.designate, [[]]);
   assert.match(find("[data-test=board-clone-error]")!.textContent!, /absolu/);
 });
+
+test("a post's board has no repository section: the core refuses it one", async () => {
+  const { find } = await mount(Repository, props({ board: { ...board("", false), model: "poste", master: null } }));
+  assert.equal(find("[data-test=board-repository]"), null);
+  assert.equal(find("[data-test=board-clone-path]"), null);
+});
