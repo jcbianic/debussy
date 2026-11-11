@@ -1,8 +1,8 @@
 // An open card: its read (read again and again) and its acts (change its state or its type, archive it, unarchive it, decide,
 // ask for artifacts for a step ahead, answer a question of a questionnaire, answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
 // The detail page speaks to the gateway only through here.
-import type { CardAnswer, CardChoice, CardComment, CardReply } from "../utils/cards";
-import { emptyCardWrite } from "../utils/cards";
+import type { CardAnswer, CardChoice, CardComment, CardPrototypeMessage, CardReply } from "../utils/cards";
+import { CARD_PROTOTYPE_NOTE, emptyCardWrite } from "../utils/cards";
 import type { Schemas } from "~/utils/gateway.gen";
 
 export function useCard(id: Ref<string>) {
@@ -25,6 +25,14 @@ export function useCard(id: Ref<string>) {
   const demand = (ask: Schemas["Ask"]) => asking.run(async () => { await api.demand(id.value, ask); await refresh(); });
   const answering = useAct();
   const answer = (a: CardAnswer) => answering.run(async () => { await api.answer(id.value, a); await refresh(); });
+  const prototyping = useAct();
+  /** What a prototype proposed, sent once the Director confirmed it: a choice is an answer to the questionnaire it names, a note a line of
+   *  the journal; the core refuses what the questionnaire or the board does not know, and its why is in `prototyping.failure`. */
+  const prototyped = (m: CardPrototypeMessage) => prototyping.run(async () => {
+    if (m.type === "choice") await api.answer(id.value, { artifact: m.artifact, question: m.question, option: m.option, note: m.note ?? "" });
+    else await api.write(id.value, { kind: CARD_PROTOTYPE_NOTE, text: m.text });
+    await refresh();
+  });
   const commenting = useAct();
   const comment = (c: CardComment) => commenting.run(async () => { await api.comment(id.value, c); await refresh(); });
   const replying = useAct();
@@ -48,5 +56,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
+  return { ready, data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
 }
