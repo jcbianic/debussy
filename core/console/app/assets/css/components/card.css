@@ -131,6 +131,8 @@
 .page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
 .page__main > .card-dash:has(.card-foot) { flex: 1; }
 .card-ask { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)) var(--sk-docked); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-ask__card { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
+.card-ask__title { min-width: 0; overflow: hidden; color: var(--sk-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .card-decision { display: flex; flex-direction: column; gap: 8px; }
 .card-decision-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 14px; }
 .card-decision-title small { color: var(--sk-ink2); font-size: 12.5px; }

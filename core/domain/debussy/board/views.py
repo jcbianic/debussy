@@ -56,15 +56,16 @@ class SetCapacity(BaseModel):
 
 
 class SetPause(BaseModel):
-    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused."""
+    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused. With no
+    `state`, the board itself: while it is paused, it starts no card in line and opens no routine (ADR 0048)."""
 
-    state: str
     paused: bool
+    state: str = ""  # empty: the board's own pause
 
 
 class PauseView(View):
     board: str
-    state: str
+    state: str = ""  # empty: the board's own
     paused: bool
 
 
@@ -454,6 +455,7 @@ class BoardView(View):
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
+    paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
@@ -465,6 +467,7 @@ class BoardView(View):
         capacity: int = 0,
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
+        paused: bool = False,
     ) -> BoardView:
         return cls(
             id=b.id,
@@ -479,6 +482,7 @@ class BoardView(View):
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
+            paused=paused,
             problem=problem,
         )
 
@@ -493,9 +497,10 @@ class BoardView(View):
         capacity: int = 0,
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
+        paused: bool = False,
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps; `capacity`, `state_capacity` and `state_pause`: its capacities and pauses, which it keeps too."""
+        groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps too."""
         return cls(
             id=b.id,
             name=x.name,
@@ -512,6 +517,7 @@ class BoardView(View):
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
+            paused=paused,
             master=PostView.of(x.master),
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],

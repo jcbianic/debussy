@@ -157,6 +157,15 @@ def walk(w, tmp_path):
     w.cards.set_state("1", "build", ORCHESTRATOR)
 
 
+def test_a_card_carries_the_icon_of_its_board_the_default_one_or_the_one_it_declares(auto, world):
+    assert auto.cards.get("1").board_icon == "kanban"  # the board's default look
+    world.define("loud", SELF.replace('name = "Auto"', 'name = "Loud"\nicon = "rocket"'))
+    world.cards.create(NewCard(title="Le bruit", board="loud"))
+    assert world.cards.get("2").board_icon == "rocket"
+    world.cards.create(NewCard(title="Hors board"))
+    assert world.cards.get("3").board_icon == ""  # on no board: none, as for its name
+
+
 def test_a_board_without_columns_has_a_stage_per_state_with_the_cards_visits(auto, tmp_path):
     walk(auto, tmp_path)
     c = auto.cards.get("1")
