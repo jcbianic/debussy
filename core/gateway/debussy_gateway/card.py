@@ -71,6 +71,10 @@ from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.session import Upload
 
+# A deposited file is shown, never run: opened on its own, an HTML or SVG a session wrote runs no script in the console's origin,
+# where the Director's cookie is sent.
+ISOLATED = {"Content-Security-Policy": "sandbox; default-src 'none'", "X-Content-Type-Options": "nosniff"}
+
 
 class To(BaseModel):
     to: str
@@ -183,7 +187,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:
         f = bricks().cards.artifact(id, n)
-        return FileResponse(f.path, filename=f.name, content_disposition_type="inline")
+        return FileResponse(f.path, filename=f.name, content_disposition_type="inline", headers=ISOLATED)
 
     @r.get("/{id}/links", response_model=CardLinks)
     def card_links(id: str) -> CardLinks:
