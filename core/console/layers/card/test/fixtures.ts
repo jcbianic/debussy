@@ -24,6 +24,14 @@ export const QUESTIONS: CardShelf = {
     { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
   ] })] }],
 };
+/** Every question answered: one with an option and a note, one free text (no option). */
+export const QUESTIONS_DONE: CardShelf = {
+  ...QUESTIONS, open: 0, questions: 2, answered: 2,
+  versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
+    QUESTIONS.versions[0]!.deposits[0]!.questions[0]!,
+    { ...QUESTIONS.versions[0]!.deposits[0]!.questions[1]!, answer: { option: "", label: "", note: "Par priorité.", at: "", actor: "director", actor_name: "director" } },
+  ] })] }],
+};
 /** « mobile » (not answered) and « pourquoi », asked only when « mobile » is answered « drop ». */
 export const BRANCHING: CardShelf = {
   ...QUESTIONS,
@@ -32,6 +40,11 @@ export const BRANCHING: CardShelf = {
     { id: "pourquoi", text: "Pourquoi la retirer ?", context: "", recommend: "", why: "", options: [{ id: "wide", label: "Trop large" }, { id: "ugly", label: "Peu lisible" }], after: { question: "mobile", option: "drop" }, asked: false, answer: null },
     { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
   ] })] }],
+};
+/** `BRANCHING` answered: « mobile » is « keep », so « pourquoi » is not asked. */
+export const BRANCHING_DONE: CardShelf = {
+  ...BRANCHING, open: 0, questions: 2, answered: 2,
+  versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(30, "questions", "questions.toml", { questions: BRANCHING.versions[0]!.deposits[0]!.questions.map((q) => q.asked ? { ...q, answer: { option: q.options[0]!.id, label: q.options[0]!.label, note: "", at: "", actor: "director", actor_name: "director" } } : q) })] }],
 };
 export const PR_URL = "https://github.com/acme/produit/pull/12";
 export const PR: CardShelf = {
