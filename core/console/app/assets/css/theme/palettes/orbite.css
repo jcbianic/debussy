@@ -1,30 +1,12 @@
-/* Skin « orbite »: futuristic, dark first. Panels of glass (translucent, blurred) over a deep ground lit by two glows and ruled by a
-   grid; a cyan → violet → pink gradient for what is active, which glows; wide titles (Unbounded), labels spaced out like a HUD. */
-html[data-skin="orbite"] {
-  --sk-font-ui: "Space Grotesk", system-ui, sans-serif;
-  --sk-font-display: "Unbounded", "Space Grotesk", system-ui, sans-serif;
-  --sk-font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --sk-radius: 14px;
-  --sk-density: 1.1;
-  --sk-title-weight: 500;
-  --sk-title-tracking: -0.02em;
-  /* shape, depth and texture: a box's border, a pill's rounding, the labels, the title, what floats, the ground's backdrop, a
-     panel's elevation, glass and corners, a key's lip, the accent's fill and its glow. */
-  --sk-stroke: 1px; --sk-round: 99px;
-  --sk-font-label: var(--sk-font-mono); --sk-label-tracking: .22em; --sk-title-size: 24px; --sk-title-case: none;
-  --sk-float: #ffffff;
-  --sk-backdrop:
-    radial-gradient(60% 50% at 100% 0%, rgb(91 61 245 / .18), transparent 70%),
-    radial-gradient(50% 45% at 0% 100%, rgb(14 165 233 / .16), transparent 70%),
-    linear-gradient(rgb(10 15 44 / .05) 1px, transparent 1px) 0 0 / 28px 28px,
-    linear-gradient(90deg, rgb(10 15 44 / .05) 1px, transparent 1px) 0 0 / 28px 28px,
-    var(--sk-ground);
-  --sk-elevation: inset 0 1px 0 rgb(255 255 255 / .8), 0 14px 36px -18px rgb(30 40 110 / .4);
-  --sk-glass: blur(18px) saturate(160%);
-  --sk-panel-radius: var(--sk-radius); --sk-key-depth: 0px; --sk-key-edge: transparent;
-  --sk-accent-fill: linear-gradient(120deg, #0e7490, #5b3df5 55%, #a21caf);
-  --sk-glow: 0 6px 22px -6px rgb(91 61 245 / .55);
-
+/* Palette « orbite »: cyan, violet and pink on a deep night, translucent surfaces (glass, if its style gives them one), and the colours of its glows.
+   A palette is its colours, in both modes, and nothing else: no shape (that is the style's, theme/styles/). Besides the surfaces, the inks
+   and the roles, it gives the colours a style draws with: --sk-float (what floats, opaque), --sk-accent-fill and --sk-glow (the accent's
+   fill and its glow), --sk-key-edge (a key's lip), --sk-cast (what a panel casts: a hard offset or a soft shadow), --sk-hilite (a lit
+   edge), --sk-texture (the lines of a grid, the dots) and --sk-aura-a/-b (the glows of a backdrop). */
+html[data-palette="orbite"] {
+  --sk-float: #ffffff; --sk-accent-fill: linear-gradient(120deg, #0e7490, #5b3df5 55%, #a21caf); --sk-glow: 0 6px 22px -6px rgb(91 61 245 / .55);
+  --sk-key-edge: rgb(0 0 0 / .22); --sk-cast: rgb(30 40 110 / .4); --sk-hilite: rgb(255 255 255 / .8);
+  --sk-texture: rgb(10 15 44 / .05); --sk-aura-a: rgb(91 61 245 / .18); --sk-aura-b: rgb(14 165 233 / .16);
   /* light: a clean lab, frosted */
   --sk-ground: #eef1fa; --sk-surface: rgb(255 255 255 / .62); --sk-sunk: rgb(205 213 238 / .55); --sk-raised: rgb(255 255 255 / .82);
   --sk-docked: #f8f9fe; /* opaque: what is docked at a page's foot hides what scrolls under it */
@@ -44,17 +26,10 @@ html[data-skin="orbite"] {
   --sk-tint-red: #be2449; --sk-tint-orange: #b0470d; --sk-tint-yellow: #845d00; --sk-tint-green: #04724f; --sk-tint-teal: #0e7490; --sk-tint-blue: #1d5bc9; --sk-tint-violet: #5b3df5; --sk-tint-pink: #a21caf; --sk-tint-on: #ffffff;
   color-scheme: light;
 }
-html.dark[data-skin="orbite"] {
-  --sk-float: #0d1126;
-  --sk-backdrop:
-    radial-gradient(55% 45% at 100% 0%, rgb(139 123 255 / .28), transparent 70%),
-    radial-gradient(45% 40% at 0% 100%, rgb(62 230 255 / .17), transparent 70%),
-    linear-gradient(rgb(150 170 255 / .055) 1px, transparent 1px) 0 0 / 28px 28px,
-    linear-gradient(90deg, rgb(150 170 255 / .055) 1px, transparent 1px) 0 0 / 28px 28px,
-    var(--sk-ground);
-  --sk-elevation: inset 0 1px 0 rgb(255 255 255 / .08), 0 18px 40px -18px rgb(0 0 0 / .85);
-  --sk-accent-fill: linear-gradient(120deg, #3ee6ff, #8b7bff 55%, #ff6bd6);
-  --sk-glow: 0 0 0 1px rgb(62 230 255 / .35), 0 0 24px rgb(62 230 255 / .3);
+html.dark[data-palette="orbite"] {
+  --sk-float: #0d1126; --sk-accent-fill: linear-gradient(120deg, #3ee6ff, #8b7bff 55%, #ff6bd6); --sk-glow: 0 0 0 1px rgb(62 230 255 / .35), 0 0 24px rgb(62 230 255 / .3);
+  --sk-key-edge: rgb(0 0 0 / .4); --sk-cast: rgb(0 0 0 / .85); --sk-hilite: rgb(255 255 255 / .08);
+  --sk-texture: rgb(150 170 255 / .055); --sk-aura-a: rgb(139 123 255 / .28); --sk-aura-b: rgb(62 230 255 / .17);
   --sk-rail-ok: #4dffb0; --sk-rail-warn: #ffc560; --sk-rail-bad: #ff6b8b; --sk-rail-info: #6aa8ff;
   --sk-human-on: #1a0414; --sk-logo-tile: #eaf0ff; --sk-bad-solid: #ff6b8b; --sk-bad-on: #1a0409; --sk-scrim: rgb(0 0 0 / .65); --sk-shadow: rgb(0 0 0 / .5);
   --sk-ground: #04050d; --sk-surface: rgb(18 22 46 / .6); --sk-sunk: rgb(0 0 0 / .35); --sk-raised: rgb(32 38 74 / .55);

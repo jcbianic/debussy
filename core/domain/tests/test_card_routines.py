@@ -4,7 +4,7 @@ the interface, on an in-memory ledger and a clock a test sets (`world.at`)."""
 
 import pytest
 
-from debussy.board import SetCapacity
+from debussy.board import SetCapacity, SetPause
 from debussy.card import NewCard
 from debussy.card.store import CardStore
 from debussy.kernel.errors import DomainError, Kind, refused
@@ -164,6 +164,15 @@ def test_nothing_opens_while_debussy_is_paused_and_the_routine_is_due_when_it_is
     hyg.paused = True
     assert opened(hyg) == [] and state(hyg).held == "paused"
     hyg.paused = False
+    assert len(opened(hyg)) == 1
+
+
+def test_nothing_opens_while_the_board_is_paused_and_the_routine_goes_on_when_it_is_resumed(hyg):
+    hyg.boards.set_pause("hyg", SetPause(paused=True))
+    assert opened(hyg) == []
+    s = state(hyg)
+    assert (s.held, s.why) == ("paused", "le board est en pause")
+    hyg.boards.set_pause("hyg", SetPause(paused=False))
     assert len(opened(hyg)) == 1
 
 

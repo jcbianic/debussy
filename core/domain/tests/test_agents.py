@@ -653,6 +653,64 @@ def test_a_face_that_leaves_the_repository_or_is_no_image_is_refused(world, tmp_
     assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
 
 
+# ---- its persona in a conversation: read from the owner of a session
+
+
+def played(world, name="lead-7", role="lead"):
+    tell(world, name, "go", Birth(role=role, owner="ticket:7"))
+    return world.assignments.get(name).assignment
+
+
+def test_the_persona_of_an_assignment_is_its_agents_name_face_and_function_read_from_its_file_today(world):
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead"),), functions=("chief",)
+    )
+    declare(world, "lead", 'function = "chief"\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')
+    a = played(world)
+    p = world.assignments.persona(world.sessions.get("lead-7").session.owner)
+    assert (p.id, p.name, p.has_face, p.function) == ("lead", "Ravel", True, "chief")
+    assert world.assignments.persona(a.key) == p
+    declare(world, "lead", '[persona]\nname = "Satie"\n')  # the file of today: no migration, the reading changes
+    p = world.assignments.persona(a.key)
+    assert (p.name, p.has_face, p.function) == ("Satie", False, "")
+
+
+def test_an_agent_without_a_persona_is_shown_by_its_id_with_no_face_and_no_function(world):
+    a = played(world)
+    p = world.assignments.persona(a.key)
+    assert (p.id, p.name, p.has_face, p.function) == ("lead", "lead", False, "")
+
+
+def test_an_agent_the_core_declares_has_a_persona_without_a_file_and_a_file_that_does_not_read_gives_the_cores(world):
+    world.assignments = agent_brick.Assignments(
+        world.ledger,
+        world.sessions,
+        agents=world.folder.parent / "agents",
+        core=(Agent("lead", function="chief", persona=Persona(name="Chef")),),
+        functions=("chief",),
+    )
+    a = played(world)
+    p = world.assignments.persona(a.key)
+    assert (p.name, p.function, p.has_face) == ("Chef", "chief", False)
+    declare(world, "lead", "modele = 1\n")  # does not read: it is read as the core declares it, nothing raised
+    assert world.assignments.persona(a.key) == p
+
+
+def test_an_archived_assignment_still_has_its_persona(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\n')
+    told = tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
+    world.sessions.archive(told.session)
+    a = world.assignments.get("lead-7").assignment
+    assert a.archived and world.assignments.persona(a.key).name == "Ravel"
+
+
+def test_an_owner_that_is_no_assignment_has_no_persona_and_an_assignment_there_is_none_of_is_not_found(world):
+    played(world)
+    for owner in ("director", "session:x", "ticket:7", "lead-7", ""):
+        assert world.assignments.persona(owner) is None  # no agent owns it: nobody to show, nothing wrong
+    assert kind_of(lambda: world.assignments.persona("assignment:99")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
 # ---- the agents of a post compared on its assignments (ADR 0042, D9)
 
 
