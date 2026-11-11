@@ -72,6 +72,7 @@ from debussy.board.views import (
     BoardListing,
     BoardView,
     CapacityView,
+    CardTypeText,
     Checked,
     CloneView,
     FileView,
@@ -89,6 +90,7 @@ from debussy.board.views import (
     Synced,
     Unloaded,
     Workflow,
+    WorkflowText,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
@@ -630,11 +632,38 @@ class Boards:
         """The board's rules, its active definition read once from the ledger alone (no file, nothing started): `cards` judges a card
         on its facts. A board still being written by its author session is not there yet, and says so; refused when its definition
         no longer reads."""
+        id, x = self._active(board)
+        return Rules.of(id, x, self._chance)
+
+    def _active(self, board: str) -> tuple[str, definition.Definition]:
+        """The board's id and its active definition, read from the ledger alone; refused as `rules` is."""
         with self._lock:
             if self._store.board(d.key(board)) is None and (authors := self._authors(board)):
                 raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {authors[0].name}) : pas encore de carte")
             b = self._need(board)
-        return Rules.of(b.id, _read(b), self._chance)
+        return b.id, _read(b)
+
+    def workflow(self, board: str) -> WorkflowText:
+        """The board's workflow in words (its states, whence each is entered, what it takes, its card types), from its active
+        definition alone: what the orchestrator of a card reads first (`debussy board show --workflow`)."""
+        id, x = self._active(board)
+        return WorkflowText(board=id, text=prompts.workflow(id, x))
+
+    def card_type(self, board: str, type: str = "") -> CardTypeText:
+        """A card type of the board in words (its artifacts, decisions, journal kinds), the first when `type` is empty, from its
+        active definition alone; refused when the board has no such type."""
+        id, x = self._active(board)
+        if not type.strip():
+            if not x.cards.types:
+                raise not_found("TYPE", f"le board « {x.name} » n'a pas encore de type de carte")
+            t = x.cards.types[0]
+        else:
+            found = next((y for y in x.cards.types if y.id == type.strip()), None)
+            if found is None:
+                known = ", ".join(y.id for y in x.cards.types) or "aucun"
+                raise not_found("TYPE", f"le board « {x.name} » n'a pas de type de carte {type.strip()!r} : {known}")
+            t = found
+        return CardTypeText(board=id, type=t.id, text=prompts.card_type(t))
 
     def issues(self, board: str, group: str = "") -> IssueListing:
         """The issues of one of the board's groups ("" its first), in its repository, read on GitHub now with the lock released: a read
