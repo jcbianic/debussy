@@ -2,7 +2,7 @@
 brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
 valid text of its file (a file edited into a mistake leaves the board on it); `board_clones`, the path designated for a board's clone,
 a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
-`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_issue_groups`, a board's issue groups and
+`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_pause`, a board paused, since when, set on this machine too; `board_issue_groups`, a board's issue groups and
 their filters, set on this machine too (ADR 0029), in the order they were first set; `board_journal`, the append-only journal of each
 board, each line typed and signed. The file's machinery is the kernel's `Ledger`.
 
@@ -59,6 +59,12 @@ SCHEMA_V8 = """
 
 SCHEMA_V7 = """
     CREATE TABLE board_state_pause (board TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, state));
+"""
+
+# A board's pause (ADR 0044): since when it starts no card nor routine, set on this machine too, beside its capacity, which it leaves as it is; a
+# board with no row is not paused.
+SCHEMA_V9 = """
+    CREATE TABLE board_pause (board TEXT PRIMARY KEY, since TEXT NOT NULL);
 """
 
 # A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
@@ -133,6 +139,18 @@ class BoardStore:
             )
         else:
             self._db.execute("DELETE FROM board_capacity WHERE board=?", (id,))
+
+    def board_paused(self, id: str) -> str:
+        """Since when the board is paused (a time of the clock), or "" when it is not."""
+        r = self._db.execute("SELECT since FROM board_pause WHERE board=?", (id,)).fetchone()
+        return str(r[0]) if r else ""
+
+    def set_board_pause(self, id: str, since: str) -> None:
+        """The board paused since `since`; an empty `since` lifts the pause. A pause already there keeps its time."""
+        if since:
+            self._db.execute("INSERT OR IGNORE INTO board_pause (board, since) VALUES (?, ?)", (id, since))
+        else:
+            self._db.execute("DELETE FROM board_pause WHERE board=?", (id,))
 
     def state_capacity(self, id: str) -> dict[str, int]:
         """How many cards the board lets be at each of its states at once, for the states that have a limit."""

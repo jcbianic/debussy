@@ -55,6 +55,7 @@ MIGRATIONS: tuple[str, ...] = (
     lane.SCHEMA_V3,  # 37. lane_cards: which cards a lane holds, an index of its journal
     agent.SCHEMA_V5,  # 38. assignments.threshold: the threshold of the post an assignment was born at
     agent.SCHEMA_V6,  # 39. assignments.relief: its post relieves it at its threshold, rather than it starting a new session
+    board.SCHEMA_V9,  # 40. board_pause: a board paused, since when, this machine's
 )
 
 
