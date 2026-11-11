@@ -62,6 +62,10 @@ whose grammar is this module's:
                                         # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
                                         # prototype (one self-contained HTML page the console plays in an isolated frame)
                                         # or link (an https address, a PR, a ticket); see the Card brick
+    optional = false                    # optional: true: a card may never carry it, and no entry or decision may ask for it
+    description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
+                                        # orchestrator reads it under the artifact in `board show --card-type`, with a demand and
+                                        # with the refusal of an entry that asks for it; `card show` prints it
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` or `on` may ask for it
     interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire): a deposit of
@@ -177,6 +181,7 @@ from debussy.board.model import (
     CORE_AGENTS,
     CORE_KINDS,
     DEFAULT_ICON,
+    DESCRIPTION_MAX,
     DIRECTOR_ONLY,
     EVERY,
     EVERY_MAX,
@@ -264,6 +269,48 @@ def _held(at: str, post: Post, known: Mapping[str, str], nowhere: str) -> None:
                 f"{at} : l'agent {id!r} n'est pas de la fonction {post.function} (la sienne : {known[id] or 'aucune'}) ; un poste ne"
                 f' prend que des agents de sa fonction : function = "{post.function}", dans sa déclaration',
             )
+
+
+def describe(text: str, changes: Mapping[str, str]) -> str:
+    """The file `text` with the keys of its `[board]` table set to `changes` (a key to its text; an empty text removes the key, which
+    goes back to its default), the rest of the file as it was. A key the table lacks is added at its end."""
+    lines = text.splitlines(keepends=True)
+    keys: dict[str, tuple[int, int]] = {}  # each key of the table: its first line, past its last
+    start = end = quote = None
+    key = ""
+    for n, line in enumerate(lines):
+        head = line.strip()
+        if quote is None and head.startswith("["):
+            if start is not None:
+                break
+            start = n + 1 if head.split("#")[0].strip() == "[board]" else None
+            continue
+        if start is None:
+            continue
+        if quote is None and "=" in head and not head.startswith("#"):
+            key = head.split("=", 1)[0].strip()
+            keys[key] = (n, n + 1)
+        elif key and (quote is not None):
+            keys[key] = (keys[key][0], n + 1)
+        for mark in ('"""', "'''"):
+            if line.count(mark) % 2:
+                quote = None if quote == mark else quote or mark
+        if (head and not head.startswith("#")) or quote:
+            end = n + 1
+    if start is None:
+        raise invalid("DEFINITION", "le fichier n'a pas de tableau [board] : un board en a un, avec son nom")
+    at = end or start
+    out: list[str] = []
+    skipping = {n for k in changes if k in keys for n in range(*keys[k])}
+    for n, line in enumerate(lines):
+        for k in changes:
+            if k in keys and keys[k][0] == n and changes[k]:
+                out.append(f"{k} = {json.dumps(changes[k], ensure_ascii=False)}\n")
+        if n not in skipping:
+            out.append(line)
+        if n + 1 == at:
+            out += [f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in changes.items() if k not in keys and v]
+    return "".join(out)
 
 
 def starter(name: str) -> str:
@@ -726,7 +773,7 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
@@ -735,7 +782,18 @@ class _Reader:
         interactive = a.get("interactive", "always" if form == "questionnaire" else "never")
         if interactive not in INTERACTIVES:
             raise self.bad(f"{at}.interactive", f"{', '.join(INTERACTIVES[:-1])} ou {INTERACTIVES[-1]}, pas {interactive!r}")
-        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at), interactive)
+        description = self.text(a.get("description", ""), f"{at}.description", one_line=False)
+        if len(description) > DESCRIPTION_MAX:
+            raise self.bad(f"{at}.description", f"{DESCRIPTION_MAX} caractères au plus")
+        return ArtifactType(
+            id,
+            self.label(a.get("label"), id, f"{at}.label"),
+            group,
+            form,
+            self.flag(a, "optional", at),
+            interactive,
+            description=description,
+        )
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
         """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the

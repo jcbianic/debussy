@@ -83,6 +83,9 @@ def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...
             *([cards] if cards else []),
             f"Le board lui-même et son journal : `debussy board show --id {id}` ; ce que tu constates ou décides pour le board, "
             f'note-le à son journal : `debussy board note --id {id} "…"`.',
+            "",
+            "Après ta première réponse, donne un titre à cette conversation, en quelques mots sur une ligne : "
+            '`debussy session annotate --title "…"`. Retitre-la quand le sujet change.',
         ]
     )
 
@@ -246,7 +249,10 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
             "optional": " (interactif si tu le déposes avec `--interactive` : le verdict attend le retour du Directeur)",
             "always": " (interactif : son dépôt suspend le verdict jusqu'à la réponse du Directeur)",
         }
-        lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") + suspends.get(a.interactive, "") for a in t.artifacts]
+        for a in t.artifacts:
+            lines.append(f"- `{a.id}` {a.label}" + shown.get(a.form, "") + suspends.get(a.interactive, ""))
+            if a.description:
+                lines.append("  " + a.description.replace("\n", "\n  "))
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
         if any(a.form == "captures" for a in t.artifacts):
