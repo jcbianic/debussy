@@ -8,7 +8,7 @@ const NOW = Date.parse("2026-01-01T12:00:00Z");
 const session = (id: string, name: string, status = "done") => ({ id, name, status, pending: 0, role: "", archived: false }) as unknown as BoardMaster;
 const conversation = (name: string, born_at: string, archived = false) =>
   ({ name, born_at, archived, current: session(`id-${name}`, name, "running") }) as unknown as BoardConversation;
-const detail = (master: BoardMaster | null, conversations: BoardConversation[]) => ({ board: { id: "flux" }, master, conversations }) as unknown as BoardDetail;
+const detail = (master: BoardMaster | null, conversations: BoardConversation[]) => ({ board: { id: "flux", master: { function: "board-master", agents: [] } }, master, conversations }) as unknown as BoardDetail;
 
 test("the master leads the rail: its page, its status, then its three most recent conversations that are not archived, each with its age", async () => {
   const master = session("m1", "master-flux");
@@ -48,4 +48,11 @@ test("when an agent plays the master, its persona is above its session", async (
   const without = await mount(MasterRail, { detail: detail(master, []), now: NOW, persona: null });
   assert.equal(without.find("[data-test=persona]"), null);
   assert.equal(without.find("[data-test=board-master] a")!.textContent, "master-flux");
+});
+
+test("a board without a master, a post's, has no Master section to speak in", async () => {
+  const d = detail(null, []);
+  const { find } = await mount(MasterRail, { detail: { ...d, board: { ...d.board, master: null } }, now: NOW });
+  assert.equal(find("[data-test=board-conversation-new]"), null);
+  assert.equal(find(".board-none"), null);
 });

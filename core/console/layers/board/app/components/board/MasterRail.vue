@@ -11,7 +11,7 @@ const recent = computed(() => boardRecentConversations(props.detail.conversation
 </script>
 
 <template>
-  <BaseFold title="Master" icon="i-lucide-crown">
+  <BaseFold v-if="detail.board.master" title="Master" icon="i-lucide-crown">
     <BasePersona v-if="detail.master && persona" :persona="persona">
       <p class="board-master" data-test="board-master">
         <SessionLink :session="detail.master" />

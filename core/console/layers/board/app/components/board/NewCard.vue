@@ -5,7 +5,7 @@
 // `top` is above the fields.
 import type { BoardCardType, BoardState, NewBoardCard } from "../../utils/boards";
 
-const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: BoardCardType[]; states?: BoardState[]; born?: string; trigger?: string }>(), { types: () => [], states: () => [], born: "", trigger: "Nouvelle carte" });
+const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: BoardCardType[]; states?: BoardState[]; born?: string; trigger?: string; title?: string }>(), { types: () => [], states: () => [], born: "", trigger: "Nouvelle carte", title: "Nouvelle carte" });
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<NewBoardCard>("form", { required: true });
 function set(field: "title" | "brief" | "type", v: string | number) {
@@ -23,7 +23,7 @@ defineEmits<{ submit: [] }>();
 </script>
 
 <template>
-  <BaseFormDialog v-model:open="open" title="Nouvelle carte" :trigger="trigger" submit="Poser" :busy="busy" :error="error" :ready="!!form.title.trim()" data-test="board-new-card" @submit="$emit('submit')">
+  <BaseFormDialog v-model:open="open" :title="title" :trigger="trigger" submit="Poser" :busy="busy" :error="error" :ready="!!form.title.trim()" data-test="board-new-card" @submit="$emit('submit')">
     <slot name="top" />
     <UFormField label="Titre" required :help="`ce qui est à faire, en quelques mots ; elle naît ${where}`"><UInput :model-value="form.title" class="field-wide" autofocus data-test="board-new-card-title" @update:model-value="(v) => set('title', v)" /></UFormField>
     <UFormField v-if="types.length > 1" label="Type">
