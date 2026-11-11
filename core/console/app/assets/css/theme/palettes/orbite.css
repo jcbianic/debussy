@@ -1,0 +1,50 @@
+/* Palette « orbite »: cyan, violet and pink on a deep night, translucent surfaces (glass, if its style gives them one), and the colours of its glows.
+   A palette is its colours, in both modes, and nothing else: no shape (that is the style's, theme/styles/). Besides the surfaces, the inks
+   and the roles, it gives the colours a style draws with: --sk-float (what floats, opaque), --sk-accent-fill and --sk-glow (the accent's
+   fill and its glow), --sk-key-edge (a key's lip), --sk-cast (what a panel casts: a hard offset or a soft shadow), --sk-hilite (a lit
+   edge), --sk-texture (the lines of a grid, the dots) and --sk-aura-a/-b (the glows of a backdrop). */
+html[data-palette="orbite"] {
+  --sk-float: #ffffff; --sk-accent-fill: linear-gradient(120deg, #0e7490, #5b3df5 55%, #a21caf); --sk-glow: 0 6px 22px -6px rgb(91 61 245 / .55);
+  --sk-key-edge: rgb(0 0 0 / .22); --sk-cast: rgb(30 40 110 / .4); --sk-hilite: rgb(255 255 255 / .8);
+  --sk-texture: rgb(10 15 44 / .05); --sk-aura-a: rgb(91 61 245 / .18); --sk-aura-b: rgb(14 165 233 / .16);
+  /* light: a clean lab, frosted */
+  --sk-ground: #eef1fa; --sk-surface: rgb(255 255 255 / .62); --sk-sunk: rgb(205 213 238 / .55); --sk-raised: rgb(255 255 255 / .82);
+  --sk-docked: #f8f9fe; /* opaque: what is docked at a page's foot hides what scrolls under it */
+  --sk-ink: #0a0f2c; --sk-ink2: #363e62; --sk-ink3: #4b5378;
+  --sk-line: rgb(30 40 110 / .13); --sk-line2: rgb(30 40 110 / .26);
+  --sk-accent: #5b3df5; --sk-on-accent: #ffffff;
+  --sk-human: #a21caf; --sk-human-bg: rgb(162 28 175 / .1);
+  --sk-ok: #04724f; --sk-warn: #995500; --sk-bad: #be2449; --sk-info: #1d5bc9;
+  --sk-rail-bg: rgb(255 255 255 / .45); --sk-rail-ink: #0a0f2c; --sk-rail-ink2: #3a4268; --sk-rail-line: rgb(30 40 110 / .12); --sk-rail-on: rgb(91 61 245 / .1);
+  --sk-rail-ok: #04724f; --sk-rail-warn: #995500; --sk-rail-bad: #be2449; --sk-rail-info: #1d5bc9;
+  --sk-human-on: #ffffff; --sk-logo-tile: #ffffff; --sk-bad-solid: #be2449; --sk-bad-on: #ffffff; --sk-scrim: rgb(10 15 44 / .45); --sk-shadow: rgb(30 40 110 / .3);
+  --sk-logo-ring: rgb(91 61 245 / .25); --sk-drawer-shadow: rgb(10 15 44 / .4);
+  /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
+  --sk-role-director: #363e62; --sk-role-none: #5c6490;
+  --sk-role-1: #5b3df5; --sk-role-2: #a21caf; --sk-role-3: #0e7490; --sk-role-4: #1d5bc9; --sk-role-5: #04724f; --sk-role-6: #be2449; --sk-role-7: #845d00;
+  /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
+  --sk-tint-red: #be2449; --sk-tint-orange: #b0470d; --sk-tint-yellow: #845d00; --sk-tint-green: #04724f; --sk-tint-teal: #0e7490; --sk-tint-blue: #1d5bc9; --sk-tint-violet: #5b3df5; --sk-tint-pink: #a21caf; --sk-tint-on: #ffffff;
+  color-scheme: light;
+}
+html.dark[data-palette="orbite"] {
+  --sk-float: #0d1126; --sk-accent-fill: linear-gradient(120deg, #3ee6ff, #8b7bff 55%, #ff6bd6); --sk-glow: 0 0 0 1px rgb(62 230 255 / .35), 0 0 24px rgb(62 230 255 / .3);
+  --sk-key-edge: rgb(0 0 0 / .4); --sk-cast: rgb(0 0 0 / .85); --sk-hilite: rgb(255 255 255 / .08);
+  --sk-texture: rgb(150 170 255 / .055); --sk-aura-a: rgb(139 123 255 / .28); --sk-aura-b: rgb(62 230 255 / .17);
+  --sk-rail-ok: #4dffb0; --sk-rail-warn: #ffc560; --sk-rail-bad: #ff6b8b; --sk-rail-info: #6aa8ff;
+  --sk-human-on: #1a0414; --sk-logo-tile: #eaf0ff; --sk-bad-solid: #ff6b8b; --sk-bad-on: #1a0409; --sk-scrim: rgb(0 0 0 / .65); --sk-shadow: rgb(0 0 0 / .5);
+  --sk-ground: #04050d; --sk-surface: rgb(18 22 46 / .6); --sk-sunk: rgb(0 0 0 / .35); --sk-raised: rgb(32 38 74 / .55);
+  --sk-docked: #151a38; /* opaque: what is docked at a page's foot hides what scrolls under it */
+  --sk-ink: #eaf0ff; --sk-ink2: #a9b3dc; --sk-ink3: #8a95c2;
+  --sk-line: rgb(150 170 255 / .14); --sk-line2: rgb(150 170 255 / .28);
+  --sk-accent: #3ee6ff; --sk-on-accent: #03101a;
+  --sk-human: #ff6bd6; --sk-human-bg: rgb(255 107 214 / .12);
+  --sk-ok: #4dffb0; --sk-warn: #ffc560; --sk-bad: #ff6b8b; --sk-info: #6aa8ff;
+  --sk-rail-bg: rgb(6 8 20 / .5); --sk-rail-ink: #eaf0ff; --sk-rail-ink2: #9aa5d2; --sk-rail-line: rgb(150 170 255 / .12); --sk-rail-on: rgb(62 230 255 / .1);
+  --sk-logo-ring: rgb(62 230 255 / .35); --sk-drawer-shadow: rgb(0 0 0 / .7);
+  /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
+  --sk-role-director: #a9b3dc; --sk-role-none: #8a95c2;
+  --sk-role-1: #3ee6ff; --sk-role-2: #ff6bd6; --sk-role-3: #8b7bff; --sk-role-4: #6aa8ff; --sk-role-5: #4dffb0; --sk-role-6: #ff8a5c; --sk-role-7: #ffd75e;
+  /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
+  --sk-tint-red: #ff6b8b; --sk-tint-orange: #ff8a5c; --sk-tint-yellow: #ffd75e; --sk-tint-green: #4dffb0; --sk-tint-teal: #3ee6ff; --sk-tint-blue: #6aa8ff; --sk-tint-violet: #8b7bff; --sk-tint-pink: #ff6bd6; --sk-tint-on: #04050d;
+  color-scheme: dark;
+}

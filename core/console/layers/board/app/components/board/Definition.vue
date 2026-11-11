@@ -52,9 +52,11 @@ defineEmits<{ save: []; reset: [] }>();
 [[types.journal]]             id, label, by = "director" ou "session", answers = "…"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)
 [agents.chef]                 instructions, skills, allowed_tools, disallowed_tools, model, effort   (chef : l'id d'un agent ;
                               il complète, champ à champ, celui de l'instance, agents/chef.toml, et celui du core)
-                              function = "board-master"   (le poste qu'il peut tenir : board-master, stage-master, orchestrator, lane-master)
+                              function = "board-master"   (le poste qu'il peut tenir : board-master, stage-master, task-master, orchestrator, lane-master)
 [agents.chef.persona]         name, face, personality   (qui l'agent dit être ; face : une image du dépôt de l'instance)
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
+[watch]                       master = "…", stalled = "30m" (1m à 7d), pool = 5 (1 à 20)   (les task masters : prévenus d'une carte dont l'orchestrateur
+                              s'est arrêté sans un mot, depuis plus de stalled ; chacun garde pool cartes au plus ; master : le poste de Task Master)
 [[routines]]                  id, label, every = "30m" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)
 [routines.when]               quota = "ok" ou "warn" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)
 [[lanes.states]]              id, label, start, from, end   (le cycle de ses lanes, lu comme celui des cartes, sans fold ; sans : aucune lane)

@@ -1,5 +1,5 @@
 /* The Lane brick's look: a board's lanes (a table whose id leads to the lane's page) and a lane's page, from top to bottom: its brief
-   and its journal. Colours only through the skins' tokens (--sk-*). */
+   and its journal. Colours only through the palette's tokens (--sk-*). */
 .lane-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .lane-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -15,3 +15,17 @@
 .lane-journal time { color: var(--sk-ink2); font-size: 12px; }
 .lane-journal p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lane-journal li[data-kind="opened"] p { color: var(--sk-ink2); }
+
+/* LaneCards: the lane's cards in the board's columns, the whole width; a small heading above, like the other sections. */
+.lane-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.lane-cards h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+
+/* LaneRoster: the cards the lane holds in its rail, a number, a title that gives way, a way out. */
+.lane-roster { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.lane-roster li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.lane-roster__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* LaneAdd: the cards of the board a lane may take, one tick each. */
+.lane-add__cards { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.lane-add__cards small { color: var(--sk-ink2); }
+.lane-add__none { margin: 0; color: var(--sk-ink2); font-size: 13px; }

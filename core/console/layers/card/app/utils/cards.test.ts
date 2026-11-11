@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardDuration, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -75,14 +75,13 @@ test("a journal's read names its scope, whose lines and how many", () => {
 });
 
 test("a time spent is said short", () => {
-  assert.deepEqual([0, 30, 3060, 14_940, 136_800, 86_400].map(cardDuration), ["—", "1 min", "51 min", "4 h 09", "1 j 14 h", "1 j"]);
   assert.equal(cardStepText({ visits: [], seconds: 0 }), "—");
   assert.equal(cardStepText({ visits: [{ entered: "", left: null }, { entered: "", left: "" }], seconds: 3600 }), "2 passages · 1 h 00");
   assert.equal(cardStepText({ visits: [{ entered: "", left: null }], seconds: 60 }), "1 passage · 1 min");
 });
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
-  type, label: type, form: "file", count: ids.length, awaited: false, open: 0,
+  type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0,
   versions: ids.length ? [{ n: 1, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", comments: [] })) }] : [],
   ...more,
 });
@@ -101,6 +100,23 @@ test("a card's page opens on what waits for the Director, else on what was depos
   assert.equal(cardTab("journal", groups(shelf("demo", [7]))), "journal");
   assert.equal(cardTab("timeline", groups(shelf("demo", [7]))), "timeline");   // the journal told as time, a tab every card has
 });
+
+test("a prototype with no answer opens the page on the prototype, and an answer awaited puts it before a verdict awaited", () => {
+  const proto = (decision: boolean) => shelf("proto", [4], { form: "prototype", versions: [{ n: 1, proofs: [], decision: decision ? ({} as never) : null, deposits: shelf("proto", [4]).versions[0]!.deposits }] });
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(false))), "proto");
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(true))), "proto");   // deposited last, as before
+  assert.equal(cardDefaultTab(groups(shelf("demo", [7]), shelf("framing", [3], { awaited: true }), proto(false))), "proto");
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), proto(true), shelf("demo", [9]))), "framing");   // a prototype already answered has no priority
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), shelf("questions", [5], { form: "questionnaire", open: 1 }))), "questions");   // the answer first
+});
+
+test("an answer is awaited while a questionnaire has open questions: the shelves that wait and their open questions", () => {
+  assert.deepEqual(cardAnswerAwaited(groups(shelf("framing", [3]))), []);
+  const q = shelf("questions", [5], { form: "questionnaire", open: 2 });
+  assert.deepEqual(cardAnswerAwaited(groups(shelf("framing", [3]), q)), [q]);
+  assert.deepEqual(cardAnswerAwaited(groups(shelf("questions", [5], { form: "questionnaire", open: 0 }))), []);
+});
+
 
 test("an optional type the page does not carry has no tab: asking for it lands on the default tab, and it is never the default", () => {
   const hidden = groups(shelf("demo", [7]));   // « screens » is optional and has no deposit: the page does not send it
@@ -253,4 +269,72 @@ test("a session of a card is drawn under its card, under its board; a board's ma
   assert.deepEqual(sessionHomeCrumbs({ card: 0, card_title: "", board: "self", board_name: "" }, "maitre"), [{ label: "self", to: "/boards/self" }, { label: "maitre" }]);
   assert.equal(sessionHomeCrumbs({ card: 0, card_title: "", board: "", board_name: "" }, "libre"), undefined);
   assert.equal(sessionHomeCrumbs(null, "libre"), undefined);
+});
+
+const demand = (type: string, more = {}) => ({ state: "validation", state_label: "À valider", type, type_label: type, required: true, deposited: false, missing: true, always: false, description: "", ...more });
+
+test("a type of artifact asked for says how, and whether it is deposited, on its tab; a type nobody asked for says nothing", () => {
+  const demands = [demand("shots"), demand("proto", { required: false, missing: false }), demand("plan", { deposited: true, missing: false })];
+  assert.equal(cardDemandMark(demands, "shots"), "demandé · obligatoire · manquant");
+  assert.equal(cardDemandMark(demands, "proto"), "demandé · facultatif · manquant");
+  assert.equal(cardDemandMark(demands, "plan"), "demandé · obligatoire · déposé");
+  assert.equal(cardDemandMark(demands, "demo"), "");
+});
+
+test("when a type is asked for several steps, the one still missing is the one said", () => {
+  const demands = [demand("shots", { deposited: true, missing: false }), demand("shots", { state: "landing" })];
+  assert.equal(cardDemandMark(demands, "shots"), "demandé · obligatoire · manquant");
+});
+
+test("a demand is told with its step, and that the board asks for the type too (a deposit after the demand is still needed)", () => {
+  assert.equal(cardDemandText(demand("shots", { type_label: "Les captures" })), "Les captures · obligatoire · manquant · pour À valider");
+  assert.equal(cardDemandText(demand("shots", { type_label: "Le cadrage", deposited: true, missing: false, always: true })), "Le cadrage · obligatoire · déposé · pour À valider · dépôt après la demande exigé aussi par le board");
+});
+
+test("a board's icon is drawn as Lucide's", () => {
+  assert.equal(cardBoardIcon("rocket"), "i-lucide-rocket");
+});
+
+test("a prototype says a choice (with a note, or not) or a note, and nothing else: what is not one is none", () => {
+  const choice = { type: "choice", artifact: 12, question: "tri", option: "a" };
+  assert.deepEqual(cardPrototypeMessage(choice), choice);
+  assert.deepEqual(cardPrototypeMessage({ ...choice, note: "Plutôt celle-ci" }), { ...choice, note: "Plutôt celle-ci" });
+  assert.deepEqual(cardPrototypeMessage({ type: "note", text: "Trop dense" }), { type: "note", text: "Trop dense" });
+  const none = [
+    null, "choice", 3, [], {}, { type: "other" }, { type: "note" }, { type: "note", text: "  " }, { type: "note", text: 3 }, { type: "note", text: "x", extra: 1 },
+    { ...choice, extra: 1 }, { ...choice, artifact: "12" }, { ...choice, artifact: 0 }, { ...choice, artifact: 1.5 }, { ...choice, question: "" }, { ...choice, option: 7 },
+    { ...choice, note: 4 }, { ...choice, option: "x".repeat(201) }, { ...choice, note: "x".repeat(4001) }, { type: "note", text: "x".repeat(4001) },
+  ];
+  for (const m of none) assert.equal(cardPrototypeMessage(m), null, JSON.stringify(m)?.slice(0, 60));
+});
+
+test("a proposal of a prototype is said with the questionnaire's own words, by the ids when it is not found, and a note as a note", () => {
+  const shelf = { versions: [{ deposits: [{ id: 12, questions: [{ id: "tri", text: "Quel tri ?", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }] }] }] }] };
+  const groups = [{ label: "Cadrage", types: [shelf] }] as unknown as CardGroup[];
+  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 12, question: "tri", option: "c" }, groups), "Le prototype propose : réponse « Création » à « Quel tri ? »");
+  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 12, question: "tri", option: "a", note: "Plus clair" }, groups), "Le prototype propose : réponse « Activité » à « Quel tri ? », avec la note « Plus clair »");
+  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 99, question: "tri", option: "c" }, groups), "Le prototype propose : réponse « c » à « tri »");
+  assert.equal(cardPrototypeProposal({ type: "note", text: "Trop dense" }, groups), "Le prototype propose d'écrire cette note au journal : « Trop dense »");
+});
+
+test("a message of the orchestrator not read opens the talk, unless an answer or a verdict awaits, which come first; a `?vue=` is always obeyed", () => {
+  const verdict = groups(shelf("framing", [3], { awaited: true }), shelf("demo", [7]));
+  assert.equal(cardDefaultTab(groups(shelf("demo", [7])), true), CARD_TALK_TAB);
+  assert.equal(cardDefaultTab(groups(shelf("demo", [7])), false), "demo");
+  assert.equal(cardDefaultTab(verdict, true), "framing");
+  assert.equal(cardDefaultTab(groups(shelf("q", [5], { form: "questionnaire", open: 1 })), true), "q");   // an answer asked comes first
+  assert.equal(cardDefaultTab([], true), CARD_TALK_TAB);
+  assert.equal(cardTab(undefined, groups(shelf("demo", [7])), CARD_TALK_TAB), CARD_TALK_TAB);   // the fallback the page froze when it opened
+  assert.equal(cardTab("demo", groups(shelf("demo", [7])), CARD_TALK_TAB), "demo");
+});
+
+test("the pieces of a verdict are the types it is taken on, once each, as the board names them", () => {
+  const g = groups(shelf("framing", [3]), shelf("prototype", [4]), shelf("demo", [7]));
+  const on = (...types: string[]) => ({ deposits: types.map((type) => ({ type })) }) as never;
+  assert.deepEqual(cardVerdictPieces([on("framing", "prototype"), on("framing")], g).map((p) => p.type), ["framing", "prototype"]);
+  assert.deepEqual(cardVerdictPieces([on("ailleurs")], g), []);
+  assert.deepEqual(cardVerdictPieces([], g), []);
+  assert.equal(cardTalkUnread(3, 2), true);
+  assert.equal(cardTalkUnread(2, 2), false);
+  assert.equal(cardTalkUnread(undefined, 0), false);
 });

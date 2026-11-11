@@ -1,7 +1,8 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
-    debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--json]
-        a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`
+    debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
+        a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
+        artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card issues --board B [--group G] [--json]
         the issues of one of the board's groups (default: its first), read on GitHub now, each with the card armed from it
     debussy card arm --board B --issue N [--group G] [--type T] [--json]
@@ -23,18 +24,27 @@
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
-    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--json]
+    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--interactive] [--json]
         the file F, or the https address U (a pull request, a ticket; X its title), deposited on the card as an artifact of type T (its
-        board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it
+        board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it.
+        --interactive: the deposit suspends the verdict until it is answered (exit 2 for a type its board does not declare interactive)
     debussy card links --id N [--json]
         what GitHub says now of the links deposited on the card (open, merged, closed; none when it cannot say): read on demand
-    debussy card decide --id N --decision D --option O [--note TEXT] [--json]
-        a decision its board declares taken on the card; told to its orchestrator
+    debussy card decide --id N --decision D --option O [--note TEXT] [--ask TYPE[:optional] … [--for S]] [--json]
+        a decision its board declares taken on the card; told to its orchestrator. --ask: a demand written with it (see `card demand`),
+        both or neither
+    debussy card demand --id N --ask TYPE[:optional] … [--for S] [--json]
+        the Director's demand for a step ahead of the card (S; default: the next one of its type's path): artifacts of its type, each
+        required (the board keeps the card out of the step until it is deposited after the demand) or `:optional` (asked, never in the
+        way); the last demand of a step replaces the one before. Told to its orchestrator (exit 3 for a session)
     debussy card write --id N --kind K [--to L] TEXT… | --file F [--json]
         a line of a kind its type declares written to its journal; told to its orchestrator. A kind that answers another (card show
         lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--json]
-        an answer to a question of the questionnaire deposited at line L of its journal; told to its orchestrator, it moves nothing
+    debussy card answer --id N --batch FILE [--json]
+        an answer to a question of the questionnaire deposited at line L of its journal (an option, a note, or both: a note alone is a
+        free answer), or several in one go (--batch: a JSON file, a list of {artifact, question, option, note}), all or none, a
+        journal line each; told to its orchestrator once, it moves nothing
     debussy card tell --id N TEXT… | --prompt-file F [--json]
         a message to its orchestrator (the first one makes it born, if it has none)
     debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
@@ -52,6 +62,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from pydantic import TypeAdapter, ValidationError
 
 from debussy.card import (
     Answer,
@@ -59,6 +70,7 @@ from debussy.card import (
     Arm,
     ArmableIssue,
     ArmableIssues,
+    Ask,
     AwaitingCards,
     CardActivity,
     CardDetail,
@@ -78,7 +90,7 @@ from debussy.card import (
 )
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
 
 app = typer.Typer(
     help=(
@@ -89,6 +101,27 @@ app = typer.Typer(
 )
 
 Id = Annotated[str, typer.Option("--id", help="A card: its number.")]
+AskTypes = Annotated[
+    list[str] | None,
+    typer.Option("--ask", help="An artifact type asked for a step ahead, `TYPE` (required) or `TYPE:optional`; repeat it."),
+]
+AskFor = Annotated[str, typer.Option("--for", help="The step the demand aims at, a state ahead of the card (default: the next one).")]
+
+
+def asked(ask: list[str] | None, to: str) -> Ask | None:
+    """The demand `--ask TYPE[:optional]` (repeated) and `--for S` make, None when nothing is asked; `--for` goes with `--ask`."""
+    if not ask:
+        if to:
+            raise invalid("ASK", "--for names the step of a demand: give --ask TYPE[:optional]")
+        return None
+    required: list[str] = []
+    optional: list[str] = []
+    for x in ask:
+        type, _, how = x.partition(":")
+        if how not in ("", "optional"):
+            raise invalid("ASK", f"--ask TYPE or TYPE:optional, not {x!r}")
+        (optional if how else required).append(type)
+    return Ask(to=to, required=required, optional=optional)
 
 
 def line(c: CardView) -> str:
@@ -96,10 +129,17 @@ def line(c: CardView) -> str:
 
 
 def activity_lines(a: CardActivity) -> list[str]:
-    """What the card is doing now: its activity since when, late or not, its sessions at work and what they cost; its last progress."""
+    """What the card is doing now: its activity since when, late or stalled or not, its sessions at work and what they cost; its last progress."""
     working = f"  {a.active} session(s) at work" if a.active else ""
     waiting = f"  in line, n° {a.turn}" if a.turn else ""
-    lines = [f"activity {a.word} since {a.since}" + waiting + ("  late" if a.late else "") + working + f"  {a.cost_usd:.2f} $"]
+    lines = [
+        f"activity {a.word} since {a.since}"
+        + waiting
+        + ("  late" if a.late else "")
+        + ("  stalled" if a.stalled else "")
+        + working
+        + f"  {a.cost_usd:.2f} $"
+    ]
     return lines + ([f"progress {a.progress_at}  {a.progress}"] if a.progress else [])
 
 
@@ -112,12 +152,14 @@ def create(
     board: Annotated[str, typer.Option(help="The board it sits on, by name (fixed at creation).")] = "",
     state: Annotated[str, typer.Option(help="Its first state, a word.")] = "",
     type: Annotated[str, typer.Option("--type", help="Its card type, one its board declares (default: the board's first).")] = "",
+    ask: AskTypes = None,
+    to: AskFor = "",
     as_json: Json = False,
 ) -> None:
     """Create a card."""
     if brief_file is not None:
         brief = read_text(brief_file)
-    req = NewCard.model_validate({"title": title, "brief": brief, "board": board, "state": state, "type": type})
+    req = NewCard.model_validate({"title": title, "brief": brief, "board": board, "state": state, "type": type, "ask": asked(ask, to)})
     debussy = wiring.debussy()
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"created {c.id} « {c.title} »")
 
@@ -183,7 +225,9 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append("stray: off its type's path; its board's master puts it back")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
         lines += [f"may not become {t.type}: {t.refused}" if t.refused else f"may become {t.type}" for t in d.retypes]
-        lines.append("course " + "  ".join(f"{s.state}{'*' if s.status == 'current' else ''} {len(s.visits)}x" for s in d.course))
+        for g in d.course:  # a line per stage (a column of the board), then its states with the visits
+            states = "  ".join(f"{s.state}{'*' if s.status == 'current' else ''} {len(s.visits)}x" for s in g.steps)
+            lines.append(f"course {g.stage}{'*' if g.status == 'current' else ''}: {states}")
         for x in d.awaited:
             options = ", ".join(f"{o.id} ({o.label})" + (" with a note" if o.note else "") for o in x.options)
             lines.append(f"awaits the decision {x.id} « {x.label} »" + (" of the Director" if x.by else "") + f": {options}")
@@ -205,6 +249,9 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"its journal takes (card write): {kinds}")
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
+        lines += [
+            f"shelf {t.type}  {t.label}: {t.description}" for g in d.groups for t in g.types if t.description and not t.count
+        ]  # what an empty shelf is waiting for
         for a in d.artifacts:
             lines.append(
                 f"artifact {a.id}  {a.label}: {a.name}" + (f"  {a.url}" if a.url and a.url != a.name else "") + f"  by {a.actor_name}"
@@ -213,6 +260,13 @@ def show(id: Id = "", as_json: Json = False) -> None:
                 answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
                 lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
+        for want in d.demands:
+            lines.append(
+                f"demand {want.state}: {want.type_label} {'required' if want.required else 'optional'}, {'deposited' if want.deposited else 'missing'}"
+                + ("  (the board asks it anyway)" if want.always else "")
+            )
+            if want.description:
+                lines.append(f"  {want.description}")
         lines += [
             f"{e.at}  {e.actor_name:<20} {e.kind:<8} "
             + (f"{e.label}: " if e.label else "")
@@ -245,16 +299,6 @@ def timeline(id: Id = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().cards.timeline(_needed(id)), as_json, text)
-
-
-def duration(s: int) -> str:
-    """Seconds in words: `45s`, `12m`, `1h05`, `2d03h`."""
-    if s < 60:
-        return f"{s}s"
-    m = s // 60
-    if m < 60:
-        return f"{m}m"
-    return f"{m // 60}h{m % 60:02d}" if m < 1440 else f"{m // 1440}d{m % 1440 // 60:02d}h"
 
 
 def split_text(x: TimeSplit) -> str:
@@ -298,10 +342,10 @@ def list_(
 @app.command()
 @guarded
 def awaiting(as_json: Json = False) -> None:
-    """The cards that await the Director, on every board, the longest wait first."""
+    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each."""
 
     def text(waits: AwaitingCards) -> str:
-        rows = [f"{line(a.card)}  since {a.since}" + ("  late" if a.late else "") for a in waits.cards]
+        rows = [f"{line(a.card)}  {a.word} since {a.since}" + ("  late" if a.late else "") for a in waits.cards]
         return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
 
     output(wiring.debussy().cards.awaiting(), as_json, text)
@@ -351,13 +395,20 @@ def artifact(
     ] = None,
     url: Annotated[str, typer.Option("--url", help="The https address to deposit, for a type that is a link.")] = "",
     title: Annotated[str, typer.Option("--title", help="The title of a link, on one line (default: its address).")] = "",
+    interactive: Annotated[
+        bool,
+        typer.Option(
+            "--interactive",
+            help="The deposit waits for an answer: the verdict is not asked until it is answered and the pieces are deposited again.",
+        ),
+    ] = False,
     as_json: Json = False,
 ) -> None:
     """Deposit files, or a link, on a card, as one version of an artifact type its board declares."""
     if not type or not (file or url):
         raise invalid("ARTIFACT", "give --type, and --file or --url")
     debussy = wiring.debussy()
-    for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title):
+    for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
 
 
@@ -379,10 +430,12 @@ def decide(
     decision: Annotated[str, typer.Option("--decision", help="The decision, which the card's board declares.")] = "",
     option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
     note: Annotated[str, typer.Option("--note", help="A note, for the orchestrator (some options ask for one).")] = "",
+    ask: AskTypes = None,
+    to: AskFor = "",
     as_json: Json = False,
 ) -> None:
-    """Take a decision on a card; it is told to its orchestrator."""
-    req = Decide.model_validate({"decision": decision, "option": option, "note": note})
+    """Take a decision on a card, with a demand for its next step if asked; it is told to its orchestrator."""
+    req = Decide.model_validate({"decision": decision, "option": option, "note": note, "ask": asked(ask, to)})
     debussy = wiring.debussy()
 
     def text(x: Decided) -> str:
@@ -390,6 +443,22 @@ def decide(
         return f"decided {x.taken.text}" + (" (green)" if x.taken.green else "") + (f"  {told}" if told else "")
 
     output(debussy.cards.decide(_needed(id), req, caller_of(debussy)), as_json, text)
+
+
+@app.command()
+@guarded
+def demand(id: Id = "", ask: AskTypes = None, to: AskFor = "", as_json: Json = False) -> None:
+    """Ask for artifacts for a step ahead of a card, each required or optional; it is told to its orchestrator. The Director alone."""
+    req = asked(ask, to)
+    if req is None:
+        raise invalid("ASK", "give --ask TYPE[:optional]")
+    debussy = wiring.debussy()
+
+    def shown(w: Written) -> str:
+        told = f"told to the orchestrator ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
+        return f"demanded {w.entry.id} {w.entry.text}" + (f"  {told}" if told else "")
+
+    output(debussy.cards.demand(_needed(id), req, caller_of(debussy)), as_json, shown)
 
 
 @app.command()
@@ -427,16 +496,28 @@ def answer(
     ] = 0,
     question: Annotated[str, typer.Option("--question", help="The question, by its id.")] = "",
     option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
-    note: Annotated[str, typer.Option("--note", help="A note, for the orchestrator (with an option, or alone).")] = "",
+    note: Annotated[str, typer.Option("--note", help="A note, for the orchestrator (with an option, or alone: a free answer).")] = "",
+    batch: Annotated[
+        Path | None, typer.Option("--batch", help="Several answers in one go: a JSON file, a list of {artifact, question, option, note}.")
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """Answer a question of a questionnaire deposited on a card; it is told to its orchestrator, and moves nothing."""
-    req = Answer.model_validate({"artifact": artifact, "question": question, "option": option, "note": note})
+    """Answer questions of a questionnaire deposited on a card (one, or a --batch); the orchestrator is told once, and nothing moves."""
+    req: Answer | list[Answer]
+    if batch is not None:
+        try:
+            req = TypeAdapter(list[Answer]).validate_json(read_text(batch))
+        except ValidationError as e:
+            raise invalid("BATCH", f"--batch : une liste JSON de {{artifact, question, option, note}} : {e.errors()[0]['msg']}") from None
+    else:
+        req = Answer.model_validate({"artifact": artifact, "question": question, "option": option, "note": note})
     debussy = wiring.debussy()
 
     def text(x: Answered) -> str:
         told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
-        return f"answered {x.text}" + (f"  {told}" if told else "")
+        if x.count == 1:
+            return f"answered {x.text}" + (f"  {told}" if told else "")
+        return "\n".join([f"answered {x.count}:", *(f"  {t}" for t in x.text.split("\n")), *([told] if told else [])])
 
     output(debussy.cards.answer(_needed(id), req, caller_of(debussy)), as_json, text)
 

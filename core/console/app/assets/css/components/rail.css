@@ -16,6 +16,13 @@
 .rail__link { display: flex; width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sk-radius); color: var(--sk-rail-ink2); text-decoration: none; position: relative; }
 .rail[data-collapsed] .rail__link { justify-content: center; padding: 9px 0; }
 .rail__link:hover, .rail__link[aria-current] { background: var(--sk-rail-on); color: var(--sk-rail-ink); }
+/* A paused entry (a board held): dimmed, on one line, with its resume button beside it. */
+.rail__row { display: flex; align-items: center; position: relative; }
+.rail__row > :first-child { flex: 1; min-width: 0; }
+.rail__row[data-paused] .rail__link { opacity: .55; padding-block: 4px; }
+.rail__row[data-paused] .rail__link:hover { opacity: 1; }
+.rail__resume { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-left: 4px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-rail-ink); cursor: pointer; }
+.rail__resume:hover { background: var(--sk-rail-on); }
 .rail__img { width: 18px; height: 18px; flex: none; border-radius: 4px; object-fit: contain; }
 .rail__text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .rail__text b { font-weight: 500; font-size: 14px; }

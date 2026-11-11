@@ -64,6 +64,12 @@ ASKING = Facts(state="building", type="idea", lines=(Line(3, "question"),))  # a
 CALM = Facts(state="building", type="idea")
 
 
+def _rules(world, text: str) -> Rules:
+    world.define("other", text)
+    rules: Rules = world.boards.rules("other")
+    return rules
+
+
 @pytest.fixture
 def rules(world) -> Rules:
     world.define("doing", DOING)
@@ -107,8 +113,8 @@ def test_a_card_is_doing_what_its_sessions_and_its_orchestrator_say(rules, works
     assert doing(rules, CALM, works).word == word
 
 
-def test_a_card_awaits_the_director_only_for_what_he_alone_takes_or_may_answer(rules):
-    assert doing(rules, AWAITING).word == "awaits" and doing(rules, ASKING).word == "awaits"
+def test_a_card_awaits_a_verdict_only_for_what_he_alone_takes_and_asks_an_answer_for_a_line_he_may_answer(rules):
+    assert doing(rules, AWAITING).word == "awaits" and doing(rules, ASKING).word == "asks"
     assert [x.id for x in rules.cards.awaited(CALM)] == ["check"] and doing(rules, CALM).word == "idle"  # a session may take « check »
     only_a_session = Facts(state="building", type="idea", decisions={"framing": ("go", 6)}, deposits={"framing": 5})
     assert doing(rules, only_a_session).word == "idle"  # « framing » is taken: nothing waits for him
@@ -124,15 +130,65 @@ def test_the_board_says_whether_a_failed_orchestrator_comes_before_the_directors
     assert doing(world.boards.rules("failing"), AWAITING).word == "awaits"  # its orchestrator did not fail
 
 
+def test_a_card_never_awaits_both_asks_comes_before_awaits(rules):
+    both = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"),))
+    assert doing(rules, both).word == "asks"  # its verdict waits for the last answer
+    answered = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"), Line(8, "answer", 3)))
+    assert doing(rules, answered).word == "awaits"  # the answer came: the verdict is awaited
+
+
+def test_the_board_s_order_puts_a_failed_orchestrator_against_asks_as_against_awaits(world):
+    failed = Works(orchestrated=True, orchestrator_status="failed", started_at=RAN[0], ended_at=RAN[1])
+    assert doing(_rules(world, DOING), ASKING, failed).word == "asks"
+    assert doing(_rules(world, DOING + '\n[activity]\nfirst = "failed"\n'), ASKING, failed).word == "failed"
+
+
+def asking(rules: Rules, facts: Facts = CALM, works: Works = RESTING, now: str = NOW, opened=(3,)) -> Doing:
+    cards = rules.cards
+    return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now, opened=opened)
+
+
+@pytest.mark.parametrize(
+    ("works", "word"),
+    [
+        (RESTING, "asks"),
+        (Works(orchestrated=True, orchestrator_status="held"), "asks"),
+        (Works(orchestrated=True), "asks"),
+        (Works(), "asks"),
+        (Works(orchestrated=True, orchestrator_status="running", active=1), "asks"),  # a reply is due, whatever the work (ADR 0023, D16)
+        (Works(orchestrated=True, turn=2), "asks"),
+        (Works(orchestrated=True, orchestrator_status="failed"), "asks"),  # `first = "awaits"`, the default
+    ],
+)
+def test_open_questions_make_a_card_ask_before_its_work_and_its_failure(rules, works, word):
+    assert asking(rules, CALM, works).word == word
+
+
+def test_open_questions_come_before_the_verdict_they_hold_back(rules):
+    assert asking(rules, AWAITING).word == "asks"  # the verdict waits for the last answer
+    assert asking(rules, ASKING).word == "asks"
+
+
+def test_a_card_that_asks_is_dated_by_its_earliest_open_question_and_is_late_as_the_board_says(world, rules):
+    assert asking(rules, opened=(8, 3)) == Doing("asks", AT[3], False)
+    assert asking(rules, opened=(99,)).since == ENTERED  # a line `at` does not hold dates nothing
+    world.define("late", DOING + "\n[activity]\nlate = 1\n")
+    assert asking(world.boards.rules("late"), now="2027-01-01T00:00:00Z").late is True
+
+
 # ---- since when
 
 
-def test_a_card_that_awaits_has_awaited_since_the_earliest_of_its_decisions_and_its_waiting_lines(rules):
+def test_a_card_asks_since_its_earliest_waiting_line_and_awaits_since_its_decision_or_the_last_answer(rules):
     assert doing(rules, AWAITING).since == AT[5]  # since the last deposit its decision is taken on
     assert doing(rules, ASKING).since == AT[3]  # since the line was written
     both = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"),))
-    assert doing(rules, both).since == AT[3]
+    assert doing(rules, both) == Doing("asks", AT[3], False)
     assert doing(rules, Facts(state="building", type="idea", deposits={"framing": 8}, lines=(Line(3, "question"),))).since == AT[3]
+    answered = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"), Line(8, "answer", 3)))
+    assert doing(rules, answered) == Doing("awaits", AT[8], False)  # the verdict is awaited once the last answer is in
+    early = Facts(state="building", type="idea", deposits={"framing": 8}, lines=(Line(3, "question"), Line(5, "answer", 3)))
+    assert doing(rules, early).since == AT[8]  # a deposit after the answer: since the deposit
     assert (
         doing(rules, Facts(state="building", type="idea", lines=(Line(99, "question"),))).since == ENTERED
     )  # a line not in `at`: left out
@@ -163,7 +219,7 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(world
     late = world.boards.rules("late")
     assert not doing(late, AWAITING, now="2026-11-09T10:34:59Z").late  # 29 minutes and 59 seconds
     assert doing(late, AWAITING, now="2026-11-09T10:35:00Z").late and doing(late, AWAITING).late  # 30 minutes
-    assert doing(late, ASKING, now="2026-11-09T10:33:00Z").late  # a waiting line is dated like a decision awaited, and the threshold holds
+    assert doing(late, ASKING, now="2026-11-09T10:33:00Z").late  # one threshold weighs both words: a waiting line is dated like a decision
     assert not doing(late, CALM).late  # it awaits no one
 
 
@@ -191,12 +247,16 @@ def test_a_card_on_no_board_has_no_end_state_awaits_first_and_is_never_late():
 # ---- the rule that says since when it awaits, pure
 
 
-def test_since_when_a_card_awaits_is_the_earliest_of_its_decisions_and_its_waiting_lines():
+def test_since_when_a_card_awaits_is_the_earliest_of_its_decisions_not_before_the_last_answer():
     at = {3: "10:03", 5: "10:05", 8: "10:08"}
-    since = lambda on=(), deposits=None, lines=(): m.awaiting_since(on, deposits or {}, at, "10:00", lines)  # noqa: E731
+    since = lambda on=(), deposits=None, replies=(): m.awaiting_since(on, deposits or {}, at, "10:00", replies)  # noqa: E731
     assert since() == ""  # nothing awaited
     assert since([["framing"]], {"framing": 5}) == "10:05" and since([[]]) == "10:00"  # a decision on nothing: the card's entry
-    assert since([["framing"]], {"framing": 5}, lines=[8]) == "10:05"
-    assert since([["framing"]], {"framing": 8}, lines=[3]) == "10:03"
-    assert since(lines=[8, 5]) == "10:05"
-    assert since(lines=[99]) == ""  # a line the journal does not hold is left out
+    assert since([["framing"]], {"framing": 5}, replies=[8]) == "10:08"  # the last answer came after
+    assert since([["framing"]], {"framing": 8}, replies=[3]) == "10:08"
+    assert since([["framing"]], {"framing": 5}, replies=[99]) == "10:05"  # a line the journal does not hold is left out
+
+
+def test_since_when_a_card_asks_is_its_earliest_waiting_line():
+    at = {3: "10:03", 5: "10:05"}
+    assert m.asking_since([5, 3], at) == "10:03" and m.asking_since([], at) == "" and m.asking_since([99], at) == ""

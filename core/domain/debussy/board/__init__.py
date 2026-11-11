@@ -21,6 +21,7 @@ another brick, an extension):
     boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
     boards.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.state_capacity("livraison")
     boards.set_pause("livraison", SetPause(state="landing", paused=True))   # no card is placed at it any more; boards.state_pause("livraison")
+    boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.paused("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine
@@ -45,11 +46,18 @@ another brick, an extension):
     rules.lanes                                  # (`CycleRules`, the same verbs) the cycle of its lanes, judging a lane on its facts, which gain the
                                                  # states of its cards and of the lanes that land in it (`Facts.cards`, `.lanes`); `rules.lanes.type()`
                                                  # is refused when the board declares no lane type (ADR 0024, D3)
+    boards.workflow("livraison")                 # (`WorkflowText`) its states, whence each is entered, what it takes, its card types, in words
+    boards.card_type("livraison", "idea")        # (`CardTypeText`) one card type in words ("" the first): artifacts, decisions, journal; both
+                                                 # from the active definition alone, what an orchestrator is sent to read, not told
     boards.workdir("livraison")                  # where its cards' orchestrators work: its clone once there, else the instance's
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
-    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each
+    rules.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
+    rules.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
+    rules.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
+    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each,
+                                                 # the last demand for each state
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
@@ -57,11 +65,12 @@ another brick, an extension):
     Issue, IssueGroup, Pull             what the seams that read GitHub take and give (`Boards(github=…, pulls=…)`, fakes in the tests)
     boards.is_pull(url)                 whether a link is a pull request of GitHub
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
-    FUNCTIONS                           the posts a board gives (board-master, stage-master, orchestrator, lane-master), the words of
+    read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
+    FUNCTIONS                           the posts a board gives (board-master, stage-master, task-master, orchestrator, lane-master), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V8                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V9                 its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -78,6 +87,7 @@ from collections.abc import Callable
 from debussy.agent import Assignments
 from debussy.board.files import FOLDER, BoardFiles
 from debussy.board.github import Gh
+from debussy.board.grammar import post as read_post
 from debussy.board.model import (
     AUTHOR_ROLE,
     AWAITS,
@@ -94,15 +104,18 @@ from debussy.board.model import (
     Issue,
     IssueGroup,
     Line,
+    Post,
     Pull,
     Works,
     checked_id,
     checked_state,
     fold,
 )
+from debussy.board.poste import ENTRY as REQUEST_ENTRY
+from debussy.board.poste import INSTANCE as POSTE_INSTANCE
 from debussy.board.rules import Rules, core_agents
 from debussy.board.service import Boards
-from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
+from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
 from debussy.board.views import (
     CAPACITY_MAX,
     ArtifactTypeView,
@@ -112,10 +125,14 @@ from debussy.board.views import (
     BoardListing,
     BoardView,
     CapacityView,
+    CardTypeText,
     CardTypeView,
     Checked,
     CloneView,
+    ColumnView,
     DecisionView,
+    DemandedView,
+    Describe,
     Designate,
     FileView,
     GroupIssues,
@@ -133,8 +150,10 @@ from debussy.board.views import (
     SetCapacity,
     SetPause,
     StateView,
+    StepView,
     Synced,
     WaitingView,
+    WorkflowText,
 )
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -176,6 +195,8 @@ __all__ = [
     "ICONS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
+    "POSTE_INSTANCE",
+    "REQUEST_ENTRY",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
@@ -184,6 +205,7 @@ __all__ = [
     "SCHEMA_V6",
     "SCHEMA_V7",
     "SCHEMA_V8",
+    "SCHEMA_V9",
     "ActivityWord",
     "ArtifactTypeView",
     "BoardDetail",
@@ -194,10 +216,14 @@ __all__ = [
     "BoardView",
     "Boards",
     "CapacityView",
+    "CardTypeText",
     "CardTypeView",
     "Checked",
     "CloneView",
+    "ColumnView",
     "DecisionView",
+    "DemandedView",
+    "Describe",
     "Designate",
     "Doing",
     "Facts",
@@ -215,6 +241,7 @@ __all__ = [
     "NewType",
     "Orchestration",
     "PauseView",
+    "Post",
     "Pull",
     "RetypeView",
     "RoutineView",
@@ -222,12 +249,15 @@ __all__ = [
     "SetCapacity",
     "SetPause",
     "StateView",
+    "StepView",
     "Synced",
     "WaitingView",
+    "WorkflowText",
     "Works",
     "checked_id",
     "checked_state",
     "core_agents",
     "fold",
+    "read_post",
     "wire",
 ]

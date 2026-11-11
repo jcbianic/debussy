@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
-// (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
+// (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, palette, style and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below when it has one (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
 // own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance. And the keyboard
 // (ADR 0031): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
@@ -9,6 +9,7 @@
 const bricks: ComputedRef<NavItem | NavItem[]>[] = [useSessionNav(), useBoardNav(), useAgentNav(), useObservabilityNav()];
 const nav = computed(() => bricks.flatMap((b) => b.value));   // a brick gives one entry, or several (a board defined, an entry)
 
+const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
 const route = useRoute();
 const crumbNames = useCrumbNames();   // what a page calls a value of its route (useCrumbName)
@@ -16,13 +17,15 @@ const trail = useCrumbTrail();   // the trail a page draws itself (useCrumbs), f
 const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "sessions-key" ? String(route.params.key) : ""));   // a session of a card: Board › Carte › Session
 const crumbs = computed(() => (trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value)));
 
-const { skin, skins } = useSkin();
+const { palette: colours, palettes, style, styles } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
 provideObservabilityCounts({ Cartes: useCardCount(), Affectations: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
 const { host } = useHost();   // the header's card: the machine at a glance, its measures in a popover
+const { capacity } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
+const ceilings = useSessionCeilings();
 const { quota, reload: reloadQuota } = useAccountQuota({ look: true });
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });   // read when the quota's popover opens
 const leave = () => logout().then(() => reloadQuota());   // the header's card: the account's quota, read again by the probe when it is stale
@@ -30,6 +33,7 @@ const leave = () => logout().then(() => reloadQuota());   // the header's card: 
 // and whom the console runs for: the brand, the tab's title and its favicon are the instance's (Debussy's when it runs bare).
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
+const master = useInstanceMaster();   // the header's master pill: the subjects (the page Instance's read, shared) and the persona on duty
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
@@ -54,6 +58,7 @@ const bound = useKeymap({
   chosen: () => shortcuts.value?.chosen,
 });
 const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
+await master.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
 </script>
 
@@ -61,11 +66,11 @@ await settledReads();   // what the header and the sidebar draw is read before t
   <div class="shell" :data-collapsed="collapsed || undefined">
     <a href="#main" class="shell__skip">Aller au contenu</a>
     <AppSidebar :items="navWithKeys(nav, bound)" :brand="brand" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
-                :fold-keys="commandKbds(bound, 'sidebar')" @toggle="toggle" @close="drawer.open.value = false">
+                :fold-keys="commandKbds(bound, 'sidebar')" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
       <template #foot>
         <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppAppearance v-model:skin="skin" v-model:mode="mode" :skins="skins" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" :palettes="palettes" :styles="styles" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
       </template>
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
@@ -73,8 +78,11 @@ await settledReads();   // what the header and the sidebar draw is read before t
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
                  :palette-keys="commandKbds(bound, 'palette')" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools>
+          <SessionCapacityCard :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
+          <InstanceMasterPill v-model="master.draft.value" :sessions="master.sessions.value" :persona="master.persona.value" :busy="master.starting.value"
+                              :failure="master.startFailure.value" :now="now" @start="master.start" />
           <InstanceUpdatePill :about="about ?? null" :update="update" :now="now" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" />
         </template>

@@ -55,16 +55,27 @@ class SetCapacity(BaseModel):
     state: str = ""  # empty: the board's own capacity
 
 
-class SetPause(BaseModel):
-    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused."""
+class Describe(BaseModel):
+    """What the Director changes of a board's own words: its name, its description, its icon, its colour; what is not given stays as it
+    is, an empty icon or colour goes back to its default."""
 
-    state: str
+    name: str | None = Field(default=None, min_length=1)
+    description: str | None = None
+    icon: str | None = None
+    color: str | None = None
+
+
+class SetPause(BaseModel):
+    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused. With no
+    `state`, the board itself: while it is paused, it starts no card in line and opens no routine (ADR 0048)."""
+
     paused: bool
+    state: str = ""  # empty: the board's own pause
 
 
 class PauseView(View):
     board: str
-    state: str
+    state: str = ""  # empty: the board's own
     paused: bool
 
 
@@ -118,6 +129,7 @@ class StateView(View):
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
     master: PostView | None = None  # its Stage Master's post (ADR 0040, 0042); None: none
+    demandable: list[str] = []  # the artifact types the Director may demand for entering it (ADR 0044, D4); empty: none
 
     @classmethod
     def of(cls, s: d.State, x: definition.Cycle) -> StateView:
@@ -130,6 +142,7 @@ class StateView(View):
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
             master=PostView.of(s.master) if s.master else None,
+            demandable=list(s.demandable),
         )
 
 
@@ -140,6 +153,14 @@ class MoveView(View):
     state: str
     label: str
     refused: str = ""
+
+
+class StepView(View):
+    """A state of a card's board, as a step a demand may aim at: its id, its label and the artifact types that may be demanded for it."""
+
+    state: str
+    label: str
+    demandable: list[str] = []
 
 
 class RetypeView(View):
@@ -167,10 +188,14 @@ class ArtifactTypeView(View):
     group: str = ""  # the category the console files it under; empty: none
     form: str = "file"  # file, questionnaire, link or captures
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit
+    interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
+    description: str = ""  # what it must hold; empty: the board says nothing
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
-        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional)
+        return cls(
+            id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, interactive=a.interactive, description=a.description
+        )
 
 
 class OptionView(View):
@@ -230,6 +255,19 @@ class RoutineView(View):
     @classmethod
     def of(cls, r: definition.Routine) -> RoutineView:
         return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
+
+
+class WatchView(View):
+    """The board's watch (ADR 0046): the post of its task masters, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
+    card must have stood still, unexplained, to be told to one."""
+
+    master: PostView
+    pool: int
+    stalled: int
+
+    @classmethod
+    def of(cls, w: d.Watch) -> WatchView:
+        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled)
 
 
 class JournalKindView(View):
@@ -383,6 +421,32 @@ class Allowed(View):
     green: bool = False
 
 
+class Asked(View):
+    """A demand a card may be given, as its board names it: the state it aims at and its label, the artifact types it asks (ids), those
+    required and those optional."""
+
+    state: str
+    label: str
+    required: list[str]
+    optional: list[str]
+    briefs: list[str] = []  # what each type asked that has a description must hold, a line each: « Label » : description
+
+
+class DemandedView(View):
+    """An artifact type demanded for a state of a card, with the labels its board gives: whether it is required, deposited after the
+    demand, missing (required and not deposited), and asked by the board anyway (`always`)."""
+
+    state: str
+    state_label: str
+    type: str
+    type_label: str
+    required: bool
+    deposited: bool
+    missing: bool
+    always: bool
+    description: str = ""  # what the type must hold (its board's)
+
+
 class Orchestration(View):
     """What a card of the board is given as its orchestrator, from the board's rules alone: its role, the core's declaration of it and
     the board's (the instance's comes between, the Agent brick's to read), and what it is told first before its card. Where it works is
@@ -393,6 +457,9 @@ class Orchestration(View):
     over: Agent | None = None
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
+    threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
+    pool: int = 0  # a task master's: the cards it keeps at most
+    stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
 
 
 class BoardView(View):
@@ -412,16 +479,19 @@ class BoardView(View):
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
-    master: PostView = PostView.of(d.MASTER_POST)
+    master: PostView | None = PostView.of(d.MASTER_POST)  # its Board Master's post; None: it has none (`master = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
+    watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
+    model: str = ""  # the core's model its file takes (`poste`: a post's board, ADR 0051); empty: it declares its own definition
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
+    paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
@@ -433,6 +503,7 @@ class BoardView(View):
         capacity: int = 0,
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
+        paused: bool = False,
     ) -> BoardView:
         return cls(
             id=b.id,
@@ -447,6 +518,7 @@ class BoardView(View):
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
+            paused=paused,
             problem=problem,
         )
 
@@ -461,9 +533,10 @@ class BoardView(View):
         capacity: int = 0,
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
+        paused: bool = False,
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps; `capacity`, `state_capacity` and `state_pause`: its capacities and pauses, which it keeps too."""
+        groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps too."""
         return cls(
             id=b.id,
             name=x.name,
@@ -480,13 +553,16 @@ class BoardView(View):
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
-            master=PostView.of(x.master),
+            paused=paused,
+            master=PostView.of(x.master) if x.master else None,
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
+            watch=WatchView.of(x.watch) if x.watch else None,
             repository=x.repository or product,
             product=not x.repository and bool(product),
             icon=x.icon,
             color=x.color,
+            model=x.model,
         )
 
 
@@ -507,6 +583,23 @@ class FileView(View):
     status: FileStatus
     problem: str = ""
     text: str = ""  # what the file holds ("" when missing)
+
+
+class WorkflowText(View):
+    """A board's workflow in words, for a session: its cards' states in order, whence each is entered and what it takes, and its card
+    types (`Boards.workflow`)."""
+
+    board: str
+    text: str
+
+
+class CardTypeText(View):
+    """A card type in words, for a session: what its cards carry and what their journal takes (`Boards.card_type`); `type` is the
+    one asked for, the first when none was named."""
+
+    board: str
+    type: str
+    text: str
 
 
 class BoardLineView(View):
@@ -564,11 +657,12 @@ class BoardListing(View):
 
 
 class WorkflowState(View):
-    """A state placed in the workflow: its `rank` (its column), the `line` of its `[[states]]` header in the text (0: not found), what
+    """A state placed in the workflow: its `stage` (the column it is in), its `rank` (its place along the graph), the `line` of its `[[states]]` header in the text (0: not found), what
     it takes to enter (`needs`, in words), whether a card may come to it from anywhere, and the card types whose path goes through it."""
 
     id: str
     label: str
+    stage: str
     start: bool
     end: Literal["", "success", "failure"]
     rank: int
@@ -587,6 +681,14 @@ class WorkflowEdge(View):
     back: bool
 
 
+class WorkflowStage(View):
+    """A column of the board, the big step of the workflow: its states, the small ones, in order."""
+
+    id: str
+    label: str
+    states: list[str]
+
+
 class WorkflowType(View):
     """A card type and its path, the states it goes through."""
 
@@ -596,15 +698,29 @@ class WorkflowType(View):
 
 
 class Workflow(View):
-    """A board's definition as a graph to draw: its states placed, the `from` between them, the paths of its card types."""
+    """A board's definition as a graph to draw: its states placed, the `from` between them, the paths of its card types; and, one
+    level up, its columns as stages and the edges between them, one per pair of stages (the types of all the edges it gathers, `back`
+    when it goes to an earlier stage; an edge inside a stage is not one). A board whose columns hold one state each (a board with no column) is `flat`."""
 
     states: list[WorkflowState]
     edges: list[WorkflowEdge]
+    stages: list[WorkflowStage]
+    stage_edges: list[WorkflowEdge]
+    flat: bool  # every stage holds one state or none: there is nothing to group, the console draws no zone
     types: list[WorkflowType]
 
     @classmethod
-    def of(cls, x: definition.Cycle, text: str) -> Workflow:
+    def of(cls, board: definition.Definition, text: str) -> Workflow:
+        x = board.cards
         ranks, edges = x.workflow()
+        stage_of = {s: c.id for c in board.columns for s in c.states}
+        place = {c.id: i for i, c in enumerate(board.columns)}
+        gathered: dict[tuple[str, str], list[str]] = {}
+        for e in edges:
+            a, b = stage_of[e.source], stage_of[e.target]
+            if a != b:
+                types = gathered.setdefault((a, b), [])
+                types.extend(t for t in e.types if t not in types)
         lines = definition.state_lines(text)
         found = lines if len(lines) == len(x.states) else [0] * len(x.states)
         return cls(
@@ -612,6 +728,7 @@ class Workflow(View):
                 WorkflowState(
                     id=s.id,
                     label=s.label,
+                    stage=stage_of[s.id],
                     start=s.id == x.start,
                     end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
                     rank=ranks[s.id],
@@ -623,6 +740,9 @@ class Workflow(View):
                 for i, s in enumerate(x.states)
             ],
             edges=[WorkflowEdge(source=e.source, target=e.target, types=list(e.types), back=e.back) for e in edges],
+            stages=[WorkflowStage(id=c.id, label=c.label, states=list(c.states)) for c in board.columns],
+            flat=all(len(c.states) <= 1 for c in board.columns),
+            stage_edges=[WorkflowEdge(source=a, target=b, types=types, back=place[a] > place[b]) for (a, b), types in gathered.items()],
             types=[WorkflowType(id=t.id, label=t.label, states=list(t.states) or [s.id for s in x.states]) for t in x.types],
         )
 
@@ -637,14 +757,18 @@ class Checked(View):
 
 
 class Synced(View):
-    """What the pass did with the boards' files: the boards it registered (a new valid file) and those whose definition it adopted."""
+    """What the pass did with the boards' files: the boards it registered (a new valid file) and those whose definition it adopted;
+    and the reliefs of their posts it relieved, by name (ADR 0042, D5)."""
 
     registered: list[str] = []
     adopted: list[str] = []
+    relieved: list[str] = []
 
 
 class BoardLimits(View):
-    """The most a caller may type where the console asks it, the rules' own numbers: a board's id. The gateway serves them, so the
+    """The most a caller may type where the console asks it, the rules' own numbers and choices: a board's id, its icons and its colours. The gateway serves them, so the
     console never copies them."""
 
     id: int = d.ID_MAX
+    icons: list[str] = list(d.ICONS)  # those a board may take for its icon (Lucide's names)
+    colors: list[str] = list(d.COLORS)  # those a board may take for its colour

@@ -3,7 +3,7 @@
 // shows as it is, without giving it a meaning: its board admits or refuses a state (in the domain); the card carries the judgement
 // (its moves), and the console greys out a refused state.
 import type { Schemas } from "~/utils/gateway.gen";
-import { shortTime, usd } from "../../../../app/utils/format.ts";
+import { lasting, shortTime, usd } from "../../../../app/utils/format.ts";
 
 export type CardView = Schemas["CardView"];
 /** A line of a card's journal, as a person reads it: its card, the state it was at, who wrote it, its data. */
@@ -12,7 +12,7 @@ export type CardLine = Schemas["JournalLine"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
-/** A card that awaits the Director, since when; the brick lists them, the longest wait first. */
+/** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
@@ -29,7 +29,20 @@ export type CardJournalKind = Schemas["JournalKindView"];
 export type CardWrite = { kind: string; text: string; to?: number };
 export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
-export type CardChoice = { decision: string; option: string; note: string };
+export type CardChoice = { decision: string; option: string; note: string; ask?: Schemas["Ask"] };
+
+/** An artifact type the Director asked for, a step of the card, as its board reads it now (required, deposited, missing). */
+export type CardDemand = Schemas["DemandedView"];
+/** A type of artifact asked for, as its tab says it: « demandé · obligatoire · manquant »; empty when nobody asked. Asked for several
+ *  steps, the one still missing is said. */
+export function cardDemandMark(demands: readonly CardDemand[], type: string): string {
+  const of = demands.filter((d) => d.type === type);
+  const d = of.find((x) => x.missing) ?? of.at(-1);
+  return d ? `demandé · ${d.required ? "obligatoire" : "facultatif"} · ${d.deposited ? "déposé" : "manquant"}` : "";
+}
+/** A demand in a line: the type, how, whether deposited, the step, and that the board asks for it anyway. */
+export const cardDemandText = (d: CardDemand) =>
+  [d.type_label, d.required ? "obligatoire" : "facultatif", d.deposited ? "déposé" : "manquant", `pour ${d.state_label}`, ...(d.always ? ["dépôt après la demande exigé aussi par le board"] : [])].join(" · ");
 /** The list of every card, whatever its board: a tab of the Observabilité page. */
 export const CARDS_LIST = "/observability/cards";
 
@@ -42,13 +55,15 @@ export type CardWaitingLine = Schemas["WaitingLine"];
 export type CardReply = { kind: string; to: number; text: string };
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
 export type CardStep = Schemas["CourseStep"];
+/** A big step of the course, a column of its board: its states as steps, the time spent in all of them. */
+export type CardStage = Schemas["CourseStage"];
 /** A category of artifacts (its board's `group`) and its types. */
 export type CardGroup = Schemas["ArtifactGroup"];
 /** A type of artifact on the card: its versions, whether a decision awaits on it, its open questions. */
 export type CardShelf = Schemas["ArtifactsOfType"];
 export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
-/** What the Director answers to a question of a questionnaire: an option, a note, or both. */
+/** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
 
 export type CardProof = Schemas["ProofView"];
@@ -89,39 +104,52 @@ export const CARD_TALK_TAB = "echange";
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
 export const CARD_TIMELINE_TAB = "timeline";
 
-/** A time spent, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
-export function cardDuration(seconds: number): string {
-  if (!(seconds > 0)) return "—";
-  const m = Math.max(1, Math.round(seconds / 60));
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} h ${String(m % 60).padStart(2, "0")}`;
-  return `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ""}`;
-}
-
 /** The seconds since a stamp of the ledger, at `now` (ms); none for a stamp that cannot be read. */
 export const cardAge = (iso: string, now: number) => Math.max(0, (now - Date.parse(iso)) / 1000) || 0;
 
 /** A step of the course, under its label: « 2 passages · 1 j 14 h »; « — » when the card never went. */
 export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
   if (!s.visits.length) return "—";
-  return `${s.visits.length} passage${s.visits.length > 1 ? "s" : ""} · ${cardDuration(s.seconds)}`;
+  return `${s.visits.length} passage${s.visits.length > 1 ? "s" : ""} · ${lasting(s.seconds)}`;
 }
 
-/** The tab a card's page opens on: the type a decision awaits, else a questionnaire with open questions, else the type deposited
- *  last, else its journal. */
-export function cardDefaultTab(groups: readonly CardGroup[]): string {
+/** A stage of the course, under its label: the time spent in its states; « — » when the card never went. */
+export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string => (g.status === "never" ? "—" : lasting(g.seconds));
+
+/** The types of artifact that wait for an answer: a questionnaire whose current version has open questions. The detail says no more
+ *  (a prototype's free note is a line of the journal, tied to no version), so a prototype awaits nothing here. */
+export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => groups.flatMap((g) => g.types).filter((s) => s.open > 0);
+
+/** The tab a card's page opens on: the type that asks for an answer (open questions, a prototype whose version is not yet decided),
+ *  else the type a decision awaits, else the talk when its orchestrator said something not read yet, else the type deposited last,
+ *  else its journal. */
+export function cardDefaultTab(groups: readonly CardGroup[], unread = false): string {
   const shelves = groups.flatMap((g) => g.types);
   const last = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((d) => d.id)));
   const deposited = shelves.filter((s) => s.count > 0).sort((a, b) => last(b) - last(a));
-  return (shelves.find((s) => s.awaited && s.count > 0) ?? shelves.find((s) => s.open > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
+  const prototype = shelves.find((s) => s.form === "prototype" && s.count > 0 && s.versions.at(-1)?.decision === null);
+  const asked = cardAnswerAwaited(groups)[0] ?? prototype ?? shelves.find((s) => s.awaited && s.count > 0);
+  if (!asked && unread) return CARD_TALK_TAB;
+  return (asked ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
 }
 
-/** The tab `?vue=` asks for when the card has it, else its default one. */
-export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
+/** The tab `?vue=` asks for when the card has it, else `fallback` (by default the card's default tab). */
+export function cardTab(asked: unknown, groups: readonly CardGroup[], fallback = cardDefaultTab(groups)): string {
   const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
-  return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
+  return typeof asked === "string" && ids.includes(asked) ? asked : fallback;
 }
+
+/** The pieces of the verdict a card awaits: the types of the deposits its decisions are taken on, once each, in the order they come,
+ *  as its board names them: what the page puts in a row above its panel. */
+export function cardVerdictPieces(awaited: readonly Pick<CardAwaited, "deposits">[], groups: readonly CardGroup[]): { type: string; label: string; count: number }[] {
+  const shelves = groups.flatMap((g) => g.types);
+  const types = [...new Set(awaited.flatMap((x) => x.deposits.map((d) => d.type)))];
+  return types.flatMap((type) => { const t = shelves.find((s) => s.type === type); return t ? [{ type, label: t.label, count: t.count }] : []; });
+}
+
+/** Whether the orchestrator ran more than the Director has seen (`seen`: the runs it had when its talk was last open). */
+export const cardTalkUnread = (runs: number | undefined, seen: number) => (runs ?? 0) > seen;
+
 /** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
 export function cardTabLabel(tab: string, groups: readonly CardGroup[]): string {
   const fixed: Record<string, string> = { [CARD_JOURNAL_TAB]: "Journal", [CARD_DIFF_TAB]: "Diff", [CARD_TIMELINE_TAB]: "Chronologie", [CARD_TALK_TAB]: "Échange" };
@@ -325,16 +353,16 @@ export type CardSaid = { text: string; bold?: boolean }[];
  * awaited, and, once it is over, how its time was shared (the parts at zero are left out). */
 export function cardTimelineSummary(t: CardTimelineView, outcome = ""): CardSaid {
   const head = outcome === "success" ? "Livrée en " : outcome === "failure" ? "Fermée après " : t.live ? "En cours depuis " : "Archivée après ";
-  const out: CardSaid = [{ text: head }, { text: cardDuration(t.total_s), bold: true }];
+  const out: CardSaid = [{ text: head }, { text: lasting(t.total_s), bold: true }];
   if (t.cost_usd > 0) out.push({ text: ", " }, { text: usd(t.cost_usd), bold: true });
   out.push({ text: "." });
-  if (t.waiting_s > 0) out.push({ text: " Elle t'attend depuis " }, { text: cardDuration(t.waiting_s), bold: true }, { text: "." });
+  if (t.waiting_s > 0) out.push({ text: " Elle t'attend depuis " }, { text: lasting(t.waiting_s), bold: true }, { text: "." });
   if (!outcome && t.live) return out;
   const pct = cardSplitPct(t.split);
   const bits = ([["attendu ta réponse ", "wait_s"], ["travaillé ", "work_s"], ["attendu le système ", "system_s"]] as const).filter(([, k]) => t.split[k] > 0);
   if (!bits.length) return out;
   out.push({ text: " Elle a " });
-  bits.forEach(([text, k], i) => out.push({ text: i === 0 ? text : i === bits.length - 1 ? ` et ${text}` : `, ${text}` }, { text: cardDuration(t.split[k]), bold: true }, { text: ` (${pct[k]} %)` }));
+  bits.forEach(([text, k], i) => out.push({ text: i === 0 ? text : i === bits.length - 1 ? ` et ${text}` : `, ${text}` }, { text: lasting(t.split[k]), bold: true }, { text: ` (${pct[k]} %)` }));
   out.push({ text: "." });
   return out;
 }
@@ -343,7 +371,7 @@ export function cardTimelineSummary(t: CardTimelineView, outcome = ""): CardSaid
 export function cardWaitHint(t: CardTimelineView): string {
   const waits = t.phases.flatMap((p) => p.rows).filter((r) => r.kind === "wait");
   if (!waits.length) return "";
-  return `${plural(waits.length, "attente", "attentes")}, la plus longue ${cardDuration(Math.max(...waits.map((r) => r.seconds)))}`;
+  return `${plural(waits.length, "attente", "attentes")}, la plus longue ${lasting(Math.max(...waits.map((r) => r.seconds)))}`;
 }
 
 /** A kind of friction, as a chip: its words, its tone, its icon. */
@@ -385,3 +413,40 @@ export function cardRowIcon(r: CardRow): string {
   return cardLineIcon(r);
 }
 
+/** The icon a card's board draws, from its name (Lucide's, as the view gives it: callers draw none for an empty name). */
+export const cardBoardIcon = (icon: string) => `i-lucide-${icon}`;
+
+/** What a prototype's frame may say to the page: a choice among the options of a questionnaire (its line, the question, the option, a note
+ *  with it), or a note on its own. The core checks them against the questionnaire, as it does an answer of the Director. */
+export type CardPrototypeMessage =
+  | { type: "choice"; artifact: number; question: string; option: string; note?: string }
+  | { type: "note"; text: string };
+/** The kind of journal line a note outside any question is written as: the type of the card's board declares it, the Director writes it.
+ *  The word is also in the invite the Board brick gives a session that writes a prototype (`PROTOTYPE`, board/model.py): change both. */
+export const CARD_PROTOTYPE_NOTE = "prototype-answer";
+const PROTOTYPE_ID_MAX = 200;      // an option or a question is a word
+const PROTOTYPE_TEXT_MAX = 4000;   // a note: the core refuses a longer one itself; this only keeps an absurd message from being sent
+
+const protoString = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
+/** The message a prototype's frame sent, if it is one of the two above: exactly their fields, each of its kind and at most so long;
+ *  anything else (an unknown field, another type, a text too long) is none, so that the page ignores it. Nothing else is decided here. */
+export function cardPrototypeMessage(data: unknown): CardPrototypeMessage | null {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return null;
+  const m = data as Record<string, unknown>;
+  const only = (...keys: string[]) => Object.keys(m).every((k) => keys.includes(k));
+  if (m.type === "note") return only("type", "text") && protoString(m.text, PROTOTYPE_TEXT_MAX) && m.text.trim() ? { type: "note", text: m.text } : null;
+  if (m.type !== "choice" || !only("type", "artifact", "question", "option", "note")) return null;
+  if (!Number.isSafeInteger(m.artifact) || (m.artifact as number) < 1) return null;
+  if (!protoString(m.question, PROTOTYPE_ID_MAX) || !protoString(m.option, PROTOTYPE_ID_MAX) || !m.question || !m.option) return null;
+  if (m.note !== undefined && !protoString(m.note, PROTOTYPE_TEXT_MAX)) return null;
+  return { type: "choice", artifact: m.artifact as number, question: m.question, option: m.option, ...(m.note !== undefined && { note: m.note }) };
+}
+
+/** What a prototype proposes, said to the Director who confirms it: the answer with the question and the option as the questionnaire says
+ *  them (by their ids when the questionnaire is not found), or the note. */
+export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly CardGroup[]): string {
+  if (m.type === "note") return `Le prototype propose d'écrire cette note au journal : « ${m.text} »`;
+  const asked = groups.flatMap((g) => g.types).flatMap((t) => t.versions).flatMap((v) => v.deposits).find((d) => d.id === m.artifact)?.questions.find((q) => q.id === m.question);
+  const option = asked?.options.find((o) => o.id === m.option)?.label ?? m.option;
+  return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
+}

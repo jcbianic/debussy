@@ -26,7 +26,7 @@ cd core && uv sync          # once: the three Python packages and the `debussy` 
 ```
 
 ```bash
-uv run debussy start        # everything, for an instance: the ledger and its migrations, the gateway :3151, the console :3150
+uv run debussy start        # everything, for an instance: the ledger and its migrations, the gateway :3151, the console :3150 (an instance moves them in its `debussy.toml`, `[ports]`)
 ```
 
 ```bash

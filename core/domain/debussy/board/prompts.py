@@ -1,6 +1,6 @@
 """prompts: what the Board brick tells its agents first, pure: the master of a board (`brief`, and when its file no longer reads,
 `unreadable` and `repair`), the author of a board (`author_prompt`) and of a card type (`type_prompt`), the orchestrator of a card
-(`orchestration`) and of a lane (`lane_orchestration`), and the stage master of a state (`stage`); each after the instructions of its role
+(`orchestration`, which sends it to `workflow` and `card_type`, the board's two reads) and of a lane (`lane_orchestration`), and the stage master of a state (`stage`); each after the instructions of its role
 (`INSTRUCTIONS`, `AUTHORING`, `ORCHESTRATION`, `LANE_ORCHESTRATION`). In French, as the Director reads them. The board is described
 in a few lines from its definition (`definition.Definition`); the grammar given to an author is `grammar`'s docstring."""
 
@@ -43,7 +43,23 @@ LANE_ORCHESTRATION = (
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
     ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
-    " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
+    " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte. Un questionnaire est interactif : son"
+    " dépôt suspend le verdict tant qu'une question n'a pas de réponse ; après la réponse, redépose les pièces du verdict."
+)
+
+PROTOTYPE = (
+    "Un prototype se dépose comme un seul fichier `.html`, en UTF-8, de 200 Ko au plus : une page autonome (son script et son style"
+    " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans requête réseau (ni fetch, ni ressource, ni script"
+    ' externes), sans accès à la console. Le Directeur l\'essaie, et la page lui propose une réponse par `parent.postMessage(message, "*")`'
+    " (la cible est `*` : un cadre isolé n'a pas d'origine, et n'envoie que des données) : un choix, `{type: \"choice\", artifact: <la"
+    ' ligne du questionnaire que tu as déposé avant>, question: "<id>", option: "<id>", note: "…"}` (la note est facultative), qui'
+    ' répond à la question de ce questionnaire ; ou une note libre, `{type: "note", text: "…"}`, une ligne `prototype-answer` du journal'
+    " (si le type de ta carte la déclare). `question` et `option` font 200 caractères au plus, une note 4000 ; un autre message est ignoré."
+    " Rien n'est écrit sur le seul message : la console montre au Directeur ce que le prototype propose, et le retour ne part qu'à son clic"
+    " sur Envoyer. Un seul message attend à la fois, le dernier remplace le précédent : n'en envoie pas deux d'affilée. La page ne sait"
+    " pas si son message a été accepté ou refusé (le refus du core n'est montré qu'au Directeur) : ne bâtis pas sur un accusé. Chaque retour"
+    " envoyé t'est dit par un message ; le dernier compte ; il ne déplace pas la carte. Dépose-le avec l'indicateur « interactive » du dépôt (voir l'aide de `card artifact`) quand tu attends le"
+    " retour du Directeur : le verdict est suspendu jusqu'à son choix ou sa note, puis redépose les pièces du verdict."
 )
 
 CAPTURES = (
@@ -67,14 +83,35 @@ def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...
             *([cards] if cards else []),
             f"Le board lui-même et son journal : `debussy board show --id {id}` ; ce que tu constates ou décides pour le board, "
             f'note-le à son journal : `debussy board note --id {id} "…"`.',
+            "",
+            "Après ta première réponse, donne un titre à cette conversation, en quelques mots sur une ligne : "
+            '`debussy session annotate --title "…"`. Retitre-la quand le sujet change.',
         ]
     )
 
 
 def orchestration(id: str, d: Definition, t: CardType) -> str:
-    """What the orchestrator of a card of type `t` is told first, before its card, its role saying what it is (ADR 0032): the board in a
-    few lines, and its type: what its card carries and what its journal takes."""
-    return "\n".join([*_described(id, d), "", *_typed(t)])
+    """What the orchestrator of a card of type `t` is told first, before its card, its role saying what it is (ADR 0032): not the board,
+    but how to find its bearings at the start of its assignment, with two commands (`workflow` and `card_type` say what they print)."""
+    return "\n".join(
+        [
+            f"## Le board « {d.name} » (`{id}`)",
+            "",
+            "Au début de ton assignation, oriente-toi avec deux commandes :",
+            f"- `debussy board show --id {id} --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;",
+            f"- `debussy board show --id {id} --card-type {t.id}` : le type de ta carte (`{t.id}`), ce qu'elle porte et ce que prend son journal.",
+        ]
+    )
+
+
+def workflow(id: str, d: Definition) -> str:
+    """The board's workflow for a session: its cards' states in order, whence each is entered and what it takes, and its card types."""
+    return "\n".join(_described(id, d))
+
+
+def card_type(t: CardType) -> str:
+    """A card type for a session: what its cards carry (artifacts, decisions) and what their journal takes."""
+    return "\n".join(_typed(t))
 
 
 def stage(id: str, d: Definition, state: str) -> str:
@@ -85,6 +122,35 @@ def stage(id: str, d: Definition, state: str) -> str:
             *_described(id, d),
             "",
             f"Tu es le stage master de l'état `{state}` : tu es prévenu de chaque carte qui y entre, et des cartes qui y sont déjà.",
+        ]
+    )
+
+
+def task_master(id: str, d: Definition, pool: int) -> str:
+    """What a task master is told first, before its first card, its role saying what it is (ADR 0046): the board in a few lines and
+    what it does: it keeps up to `pool` cards, is told of each that stopped without a word, and asks its orchestrator to say why. The
+    commands it needs are in each message, written by the Card brick: this brief names none."""
+    return "\n".join(
+        [
+            *_described(id, d),
+            "",
+            f"Tu es un task master de ce board : tu gardes jusqu'à {pool} cartes et tu es prévenu de chacune qui s'est arrêtée sans un mot.",
+            "Chaque message te dit la carte, depuis quand elle est arrêtée et les commandes pour la relire et la relancer : relis-la, puis"
+            " demande à son orchestrateur de dire pourquoi. Tu ne déplaces aucune carte et tu ne décides de rien à la place du Directeur.",
+        ]
+    )
+
+
+def handover(name: str, said: str) -> str:
+    """What a relief is told first, after its brief: whom it relieves, and the handover the one that leaves wrote in the board's
+    journal (ADR 0042, D5)."""
+    return "\n".join(
+        [
+            f"Tu prends la relève de {name}, dont le contexte s'est rempli. Sa passation, au journal du board :",
+            "",
+            said,
+            "",
+            "Tout ce que le board a vécu est dans son journal : `debussy board show`.",
         ]
     )
 
@@ -173,12 +239,26 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
     lines = [f"## Le type de {noun} « {t.label} » (`{t.id}`)"]
     if t.artifacts:
         lines += ["", f"Ses artefacts (des fichiers, ou des liens, déposés sur une {noun}) :"]
-        shown = {"questionnaire": " (un questionnaire)", "link": " (un lien : `--url`, pas `--file`)", "captures": " (des captures)"}
-        lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
+        shown = {
+            "questionnaire": " (un questionnaire)",
+            "link": " (un lien : `--url`, pas `--file`)",
+            "captures": " (des captures)",
+            "prototype": " (un prototype)",
+        }
+        suspends = {
+            "optional": " (interactif si tu le déposes avec l'indicateur « interactive » du dépôt : le verdict attend le retour du Directeur)",
+            "always": " (interactif : son dépôt suspend le verdict jusqu'à la réponse du Directeur)",
+        }
+        for a in t.artifacts:
+            lines.append(f"- `{a.id}` {a.label}" + shown.get(a.form, "") + suspends.get(a.interactive, ""))
+            if a.description:
+                lines.append("  " + a.description.replace("\n", "\n  "))
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
         if any(a.form == "captures" for a in t.artifacts):
             lines += [CAPTURES]
+        if any(a.form == "prototype" for a in t.artifacts):
+            lines += [PROTOTYPE]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:

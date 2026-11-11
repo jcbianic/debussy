@@ -30,13 +30,26 @@ WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact
 OTHERS = "Autres artefacts"  # the group of the artifacts no state asks for, when the others are filed by stage
 LANE_BRANCH = "lane"  # the prefix of a lane's branch when its type names none: `lane/<id>`
 LABEL_MAX = 60
+DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
 MASTER_ROLE = "board-master"
 AUTHOR_ROLE = "board-author"  # the session that writes a new board's file, in the instance's repository
 ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
 LANE_ORCHESTRATOR_ROLE = "lane-orchestrator"  # the session a lane owns (ADR 0024, D4)
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-BOARD_MASTER, LANE_MASTER, STAGE_MASTER, ORCHESTRATOR = "board-master", "lane-master", "stage-master", "orchestrator"
-FUNCTIONS = (BOARD_MASTER, LANE_MASTER, STAGE_MASTER, ORCHESTRATOR)  # the posts a board gives, an agent's function among them (ADR 0042)
+BOARD_MASTER, LANE_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
+    "board-master",
+    "lane-master",
+    "stage-master",
+    "task-master",
+    "orchestrator",
+)
+FUNCTIONS = (
+    BOARD_MASTER,
+    LANE_MASTER,
+    STAGE_MASTER,
+    TASK_MASTER,
+    ORCHESTRATOR,
+)  # the posts a board gives, an agent's function among them (ADR 0042)
 CORE_AGENTS = {
     MASTER_ROLE: BOARD_MASTER,
     AUTHOR_ROLE: "",  # no post: the board's author is born to write its file
@@ -55,21 +68,29 @@ CORE_KINDS = (
     "unarchived",
     "artifact",
     "decision",
+    "demand",
     "reply",
     "comment",
     "progress",
 )  # the kinds the Card brick writes itself
-AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
+AWAITS, FAILED = (
+    "awaits",
+    "failed",
+)  # what `[activity] first` says comes first: "awaits" is « à toi » (a card that asks or awaits), ADR 0023
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
+STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose orchestrator stopped without a word, a watch's matter (ADR 0046)
+WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says no `pool`
+POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
-type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
+type ActivityWord = Literal["done", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
-FORMS = ("file", "questionnaire", "link", "captures")  # an artifact type's `form`
+FORMS = ("file", "questionnaire", "link", "captures", "prototype")  # an artifact type's `form`
+INTERACTIVES = ("never", "optional", "always")  # an artifact type's `interactive`: whether a deposit of it may suspend the verdict
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
-# skin of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
+# palette of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
 ICONS = (
     *("kanban", "rocket", "package", "truck", "ship", "target", "flag", "trophy", "zap"),
     *("lightbulb", "sparkles", "puzzle", "gem"),
@@ -116,7 +137,40 @@ class AllLanes:
     states: tuple[str, ...]
 
 
-type Condition = Deposited | Decided | AllCards | AllLanes
+@dataclass(frozen=True)
+class Demanded:
+    """`{ demanded = true }`: every artifact the Director demanded for the entry into this state, as required, was deposited after the
+    demand. A card's condition only; it holds when nothing was demanded for the state. It adds to the board's other conditions."""
+
+
+type Condition = Deposited | Decided | AllCards | AllLanes | Demanded
+
+
+@dataclass(frozen=True)
+class Demand:
+    """What the Director demanded for the entry into a state: the place of the line that says it (the last demand of a state replaces
+    the one before) and the types of artifact it asks, those a card needs (`required`) and those it only shows (`optional`)."""
+
+    place: int
+    required: tuple[str, ...] = ()
+    optional: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Wanted:
+    """An artifact type demanded for a state, as a card shows it: whether it is `required`, whether it was `deposited` after the
+    demand, whether the board asks for it anyway (`always`: a condition of the state names it)."""
+
+    state: str
+    type: str
+    required: bool
+    deposited: bool
+    always: bool
+
+    @property
+    def missing(self) -> bool:
+        """It is required and still not deposited."""
+        return self.required and not self.deposited
 
 
 @dataclass(frozen=True)
@@ -138,10 +192,13 @@ class Facts:
     state: str = ""
     deposits: dict[str, int] = field(default_factory=dict)
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
+    demands: dict[str, Demand] = field(default_factory=dict)  # the last demand for each state, by the state (`Demanded`)
     type: str = ""  # its card type (a lane's, for a lane); empty: the board's first
     lines: tuple[Line, ...] = ()
     cards: tuple[str, ...] = ()  # a lane's: the state of each of its cards, not archived; empty for a card
     lanes: tuple[str, ...] = ()  # a lane's: the state of each lane, not archived, that lands in it; empty for a card
+    interactive_at: int = 0  # the place of the last interactive deposit (0: none); a verdict is asked on pieces deposited after it
+    unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
 
 
 class Journaled(Protocol):
@@ -156,12 +213,15 @@ class Journaled(Protocol):
     def data(self) -> Mapping[str, str]: ...
 
 
-def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
+def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]], dict[str, Demand]]:
     """What a board reads of a journal, in its order: the place of the last deposit of each type of artifact (a line of kind `artifact`,
-    its data's `type`), and the last decision taken of each (a line of kind `decision`: its data's `decision`, `option`), with its place.
-    A line not yet placed in the journal is left out. They are `Facts.deposits` and `Facts.decisions`."""
+    its data's `type`), the last decision taken of each (a line of kind `decision`: its data's `decision`, `option`), with its place,
+    and the last demand for each state (a line of kind `demand`: its data's `for`, and `required` and `optional`, each a list of
+    types separated by spaces). A line not yet placed in the journal is left out. They are `Facts.deposits`, `Facts.decisions` and
+    `Facts.demands`."""
     deposits: dict[str, int] = {}
     decisions: dict[str, tuple[str, int]] = {}
+    demands: dict[str, Demand] = {}
     for e in lines:
         if e.id is None:
             continue
@@ -169,7 +229,9 @@ def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[st
             deposits[e.data["type"]] = e.id
         elif e.kind == "decision":
             decisions[e.data["decision"]] = (e.data["option"], e.id)
-    return deposits, decisions
+        elif e.kind == "demand":
+            demands[e.data["for"]] = Demand(e.id, tuple(e.data["required"].split()), tuple(e.data["optional"].split()))
+    return deposits, decisions, demands
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board
@@ -190,6 +252,7 @@ class Post:
 
     function: str
     agents: tuple[tuple[str, int], ...]
+    threshold: int = 0  # its own threshold, in percent of its sessions' window (ADR 0042, D6); 0: none, its model's or the instance's
 
     def draw(self, chance: Draw) -> str:
         """The agent an assignment of this post is given, drawn by `chance` among its agents by their weights."""
@@ -201,6 +264,17 @@ class Post:
         """Each agent's share of the post's assignments, in percent (rounded: they may not add up to 100)."""
         total = sum(w for _, w in self.agents)
         return {a: round(100 * w / total) for a, w in self.agents}
+
+
+HANDOVER_MAX = 1500  # how much of the end of its last run a relief that leaves writes as its handover
+
+
+def handed_over(result: str) -> str:
+    """The handover a relief that leaves writes in its owner's journal (ADR 0042, D5): the end of its last run, its last words."""
+    said = result.strip()
+    if len(said) > HANDOVER_MAX:
+        said = "…" + said[-HANDOVER_MAX:]
+    return said or "(son dernier run n'a rien dit)"
 
 
 MASTER_POST = Post(BOARD_MASTER, ((MASTER_ROLE, 1),))  # a board's Board Master when its file names none: the core's agent
@@ -218,6 +292,23 @@ class State:
     master_after: int = (
         0  # minutes a card must have stayed in the state before its stage master is told (ADR 0040, D3 amended); 0: on entry
     )
+    demandable: tuple[str, ...] = ()  # the artifact types the Director may demand for the entry into it (ADR 0044, D4); none: none
+
+
+@dataclass(frozen=True)
+class Watch:
+    """A board's watch (ADR 0046): the post of its task masters, `stalled` the minutes a card must have stood still, unexplained, to be
+    told to one of them, and `pool` the cards each keeps at most."""
+
+    master: Post
+    stalled: int
+    pool: int = WATCH_POOL
+
+    def stalls(self, word: str, since: str, spoke: str, now: str) -> bool:
+        """Whether a card doing `word` since `since` is stalled at `now` (ADR 0046, D2): its orchestrator stopped (`STOPPED`) at least
+        `stalled` minutes ago, and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type
+        declares; empty: none) was written since. No state's name enters it."""
+        return word in STOPPED and minutes(since, now) >= self.stalled and not (spoke and seconds(since, spoke) > 0)
 
 
 @dataclass(frozen=True)
@@ -232,8 +323,15 @@ class ArtifactType:
     id: str
     label: str
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
-    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, or captures (a proof plan, then screenshots)
+    form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, captures (a proof plan, then screenshots), or a prototype (one HTML page, played apart)
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit, and no entry or decision may ask for it
+    interactive: str = "never"  # INTERACTIVES: "always" suspends the verdict at each deposit, "optional" when deposited with the flag
+    description: str = ""  # what it must hold, in a few lines of free text (DESCRIPTION_MAX): told to the orchestrator when it is asked for
+
+
+def brief(a: ArtifactType) -> str:
+    """What a type of artifact must hold, as a line for a session: « Label » : description (empty: it has none)."""
+    return f"« {a.label} » : {a.description}" if a.description else ""
 
 
 @dataclass(frozen=True)
@@ -384,24 +482,27 @@ class Works:
     """What a card tells its board of the agent that makes it move forward and of its sessions, for its activity (`Activity.doing`):
     whether its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator_status`; empty: it has none)
     and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
-    (`active`), and its place in its board's queue (`turn`; 0: it waits for none)."""
+    (`active`), how many sub-sessions of its sessions have a message waiting (`sub_waiting`) and its place in its board's queue (`turn`; 0: it waits
+    for none)."""
 
     orchestrated: bool = False
     orchestrator_status: str = ""
     started_at: str = ""
     ended_at: str = ""
     active: int = 0
+    sub_waiting: int = 0
     turn: int = 0
 
 
 @dataclass(frozen=True)
 class Doing:
     """What a card is doing now: its activity (`word`), since when (a stamp) and whether it has awaited the Director longer than its
-    board allows (`late`)."""
+    board allows (`late`), and whether it is stalled."""
 
     word: ActivityWord
     since: str
     late: bool = False
+    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046, D2)
 
 
 @dataclass(frozen=True)
@@ -420,55 +521,71 @@ class Activity:
         works: Works,
         on: Sequence[Sequence[str]],
         lines: Sequence[int],
+        replies: Sequence[int] = (),
         deposits: Mapping[str, int],
         at: Mapping[int, str],
         entered: str,
         now: str,
+        questions: Sequence[int] = (),
     ) -> Doing:
         """What a card is doing now (`activity`), since when and whether it is late at `now`. `end`: it is at an end state of its
-        cycle. It awaits the Director for each decision only he takes (`on`: the artifact types it is taken on, one list a decision)
-        and each waiting line he may answer (`lines`: its place in the journal); `awaiting_since` dates the wait from `deposits`
-        and `at`. A wait is `late` once it has lasted this board's `late` minutes. `entered`: when it entered its state, what an
+        cycle. It asks the Director an answer for each waiting line he may answer (`lines`: its place in the journal; `asking_since`
+        dates it from `at`), and for each open question of a questionnaire (`questions`: their places, v5 ADR 0023 D15), and awaits his verdict for each decision only he takes (`on`: the artifact types it is taken on, one list
+        a decision; `awaiting_since` dates it from `deposits` and `at`, not before the last of the `replies`, the answers it was
+        given). It never does both: it asks first. A wait is `late` once it has lasted this board's `late` minutes, whichever word. `entered`: when it entered its state, what an
         activity with no date of its own is since."""
-        waits = bool(on or lines)
-        awaiting = awaiting_since(on, deposits, at, entered, lines)
+        asked = [*lines, *questions]
+        asking = asking_since(asked, at)
+        awaiting = awaiting_since(on, deposits, at, entered, replies)
         word = activity(
             end=end,
-            awaits=waits,
+            asks=bool(asked),
+            awaits=bool(on),
             failed_first=self.first == FAILED,
             orchestrated=works.orchestrated,
             orchestrator=works.orchestrator_status,
             active=works.active,
             turn=works.turn,
+            sub_waiting=works.sub_waiting,
         )
         rested = works.ended_at or works.started_at
-        since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}
-        return Doing(word, since.get(word) or entered, waits and bool(self.late) and minutes(awaiting, now) >= self.late)
+        since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
+        return Doing(word, since, word in ("asks", "awaits") and bool(self.late) and minutes(since, now) >= self.late)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
 
 
 def activity(
-    *, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0
+    *,
+    end: bool,
+    asks: bool = False,
+    awaits: bool,
+    failed_first: bool,
+    orchestrated: bool,
+    orchestrator: str,
+    active: int,
+    turn: int = 0,
+    sub_waiting: int = 0,
 ) -> ActivityWord:
-    """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
-    Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
-    order its board says; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn (`turn`, its place in
-    the line: its board is full, or its state), or when a soft gate holds its orchestrator; `unstarted` when its type gives
-    it an orchestrator it does not have; `idle` when its orchestrator rests; `manual` when its type gives it none. `orchestrator` is
-    its orchestrator's status, empty when it has none."""
+    """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `asks` (a waiting line the
+    Director may answer: ADR 0024, D13), `awaits` (a decision he alone takes) and `failed` (its orchestrator failed or was lost): a
+    card that asks is never said to await, and its board says whether `failed` comes before them both; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
+    (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its orchestrator, or when a session below
+    its own has a message waiting (`sub_waiting`); `unstarted` when its type gives it an orchestrator it does not have; `idle` when its
+    orchestrator rests; `manual` when its type gives it none. `orchestrator` is its orchestrator's status, empty when it has none."""
     if end:
         return "done"
-    pair: list[tuple[ActivityWord, bool]] = [("awaits", awaits), ("failed", orchestrator in ("failed", "lost"))]
-    for word, holds in reversed(pair) if failed_first else pair:
+    you: list[tuple[ActivityWord, bool]] = [("asks", asks), ("awaits", awaits)]
+    failed: tuple[ActivityWord, bool] = ("failed", orchestrator in ("failed", "lost"))
+    for word, holds in [failed, *you] if failed_first else [*you, failed]:
         if holds:
             return word
     if turn:
         return "queued"
     if active:
         return "running"
-    if orchestrator == "held":
+    if orchestrator == "held" or sub_waiting:
         return "queued"
     if orchestrator:
         return "idle"
@@ -476,13 +593,19 @@ def activity(
 
 
 def awaiting_since(
-    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, lines: Iterable[int] = ()
+    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, replies: Iterable[int] = ()
 ) -> str:
-    """Since when a card awaits the Director, the earliest of what it awaits (empty: nothing): for each decision, the last deposit of
-    the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none); for each waiting line (`lines`), when it
-    was written. `deposits` and `lines` are journal places, `at` their stamps; a line `at` does not hold is left out."""
-    since = [max((at[deposits[a]] for a in x), default=default) for x in on]
-    return min([*since, *(at[n] for n in lines if n in at)], default="")
+    """Since when a card awaits the Director's verdict, the earliest of what it awaits (empty: nothing): for each decision, the last
+    deposit of the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none), and not before the last
+    answer it was given (`replies`). `deposits` and `replies` are journal places, `at` their stamps; a line `at` does not hold is left out."""
+    last = max((at[n] for n in replies if n in at), default="")
+    return min((max(last, *(at[deposits[a]] for a in x)) if x else max(last, default) for x in on), default="")
+
+
+def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
+    """Since when a card asks the Director an answer: the earliest of the waiting `lines` (journal places, `at` their stamps; empty:
+    none; a line `at` does not hold is left out)."""
+    return min((at[n] for n in lines if n in at), default="")
 
 
 def minutes(since: str, now: str) -> float:
@@ -578,8 +701,16 @@ def green(x: Decision, f: Facts) -> bool:
     return o is not None and o.green and all(f.deposits.get(a, 0) < at for a in x.on)
 
 
-def holds(t: CardType, c: Condition, f: Facts) -> bool:
-    """A condition on a card of type `t`; one that reads what `t` does not declare does not concern it, and holds."""
+def lacking(t: CardType, f: Facts, to: str) -> tuple[str, ...]:
+    """The artifact types demanded as required for the entry into `to` that the card still lacks: those `t` declares and that were
+    not deposited after the demand."""
+    ask = f.demands.get(to)
+    return tuple(a for a in ask.required if t.artifact(a) is not None and f.deposits.get(a, 0) < ask.place) if ask else ()
+
+
+def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
+    """A condition on a card of type `t` entering the state `to`; one that reads what `t` does not declare does not concern it, and
+    holds."""
     match c:
         case Deposited(type=a):
             return t.artifact(a) is None or a in f.deposits
@@ -590,6 +721,8 @@ def holds(t: CardType, c: Condition, f: Facts) -> bool:
             return all(c in ss for c in f.cards)
         case AllLanes(states=ss):
             return all(c in ss for c in f.lanes)
+        case Demanded():
+            return not lacking(t, f, to)
 
 
 def may_write(k: JournalKind, author: str) -> bool:

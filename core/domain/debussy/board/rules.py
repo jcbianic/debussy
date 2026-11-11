@@ -8,7 +8,7 @@ stays outside the pure rules' import contract."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 from debussy.agent import Agent, parse_agent
@@ -17,15 +17,18 @@ from debussy.board import model as d
 from debussy.board.views import (
     Allowed,
     ArtifactTypeView,
+    Asked,
     CardTypeView,
     ColumnView,
     DecisionView,
+    DemandedView,
     JournalKindView,
     MoveView,
     Orchestration,
     RetypeView,
     RoutineView,
     StateView,
+    StepView,
     WaitingView,
 )
 from debussy.kernel.errors import DomainError, invalid, refused
@@ -50,7 +53,7 @@ def core_agents() -> tuple[Agent, ...]:
 def declared(x: definition.Definition, id: str) -> Agent | None:
     """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
     table = x.agent(id)
-    return parse_agent(id, table, f"agents.{id}", d.FUNCTIONS) if table is not None else None
+    return parse_agent(id, table, f"agents.{id}", d.FUNCTIONS, line=False) if table is not None else None
 
 
 def agents_read(x: definition.Definition) -> definition.Definition:
@@ -83,6 +86,11 @@ class CycleRules:
     def board_name(self) -> str:
         """The name of the board these rules are read from."""
         return self._x.name
+
+    @property
+    def board_icon(self) -> str:
+        """The icon of the board these rules are read from (a name of Lucide's)."""
+        return self._x.icon
 
     @property
     def start(self) -> str:
@@ -140,22 +148,72 @@ class CycleRules:
         at: Mapping[int, str],
         entered: str,
         now: str,
+        spoke: str = "",
+        opened: Sequence[int] = (),
     ) -> d.Doing:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
-        `done` at an end state of this cycle; the Director's wait is made of the decisions only he takes among those it `awaited` and
-        the lines it `asked` that he may answer (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
+        `done` at an end state of this cycle; it `asks` for the lines it `asked` that he may answer and `awaits`
+        the decisions only he takes among those it `awaited` (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
         its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
-        is the board's (`[activity]`), not the cycle's (ADR 0024, D14)."""
-        return self._x.activity.doing(
+        is the board's (`[activity]`), not the cycle's (ADR 0024, D14). `spoke`: when the card last said where it is, or wrote a line of a
+        kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop. `opened`:
+        the places of a questionnaire's open questions, which the card's brick reads: the card `asks` (an interactive session is
+        awaited, no verdict), unless something that comes first holds."""
+        doing = self._x.activity.doing(
             end=bool(self._cycle.outcome(facts.state)),
             works=works,
             on=[x.on for x in awaited if x.by == d.DIRECTOR_ONLY],
             lines=[w.id for w in asked if w.answerable],
+            questions=opened,
+            replies=[x.id for x in facts.lines if x.to],
             deposits=facts.deposits,
             at=at,
             entered=entered,
             now=now,
         )
+        watch = self._x.watch
+        return replace(doing, stalled=watch.stalls(doing.word, doing.since, spoke, now)) if watch else doing
+
+    @property
+    def watched(self) -> bool:
+        """Whether the board watches its cards (ADR 0046): it has task masters, and a card's `stalled` is worth computing."""
+        return self._x.watch is not None
+
+    def kinds(self, facts: d.Facts) -> tuple[str, ...]:
+        """The kinds of line the card's own type declares: a line of one says where the card is, as `progress` does."""
+        return tuple(k.id for k in self._cycle.type_of(facts).journal)
+
+    def demand(self, facts: d.Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> Asked:
+        """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`definition.Cycle.demand`)."""
+        state, need, wish = self._cycle.demand(facts, to, required, optional)
+        label = next(s.label for s in self._cycle.states if s.id == state)
+        t = self._cycle.type_of(facts)
+        briefs = [b for x in (*need, *wish) if (a := t.artifact(x)) is not None and (b := d.brief(a))]
+        return Asked(state=state, label=label, required=list(need), optional=list(wish), briefs=briefs)
+
+    def ask_steps(self, facts: d.Facts) -> list[StepView]:
+        """The steps a demand may aim at for the card (`definition.Cycle.ask_steps`), with their labels."""
+        return [StepView(state=s.id, label=s.label, demandable=list(s.demandable)) for s in self._cycle.ask_steps(facts)]
+
+    def demands(self, facts: d.Facts) -> list[DemandedView]:
+        """The artifacts demanded for the card, state by state, with whether each is required, deposited, missing (`definition.Cycle.demands`)."""
+        labels = {s.id: s.label for s in self._cycle.states}
+        types = {a.id: a.label for t in self._cycle.types for a in t.artifacts}
+        own = {a.id: a.description for a in self._cycle.type_of(facts).artifacts}
+        return [
+            DemandedView(
+                state=w.state,
+                state_label=labels[w.state],
+                type=w.type,
+                type_label=types.get(w.type, w.type),
+                required=w.required,
+                deposited=w.deposited,
+                missing=w.missing,
+                always=w.always,
+                description=own.get(w.type, ""),
+            )
+            for w in self._cycle.demands(facts)
+        ]
 
     def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
         """The kinds of line an author of this kind may write to the card's journal on its own: not those that answer another, which
@@ -200,6 +258,10 @@ class CycleRules:
         """How a card at `state` has finished: "success", "failure", or "" (in progress) (`definition.Cycle.outcome`)."""
         return self._cycle.outcome(state)
 
+    def post(self, type: str = "") -> str:
+        """What a person reads of the post of the orchestrator of a type of the board ("" its first) (`definition.Cycle.post`)."""
+        return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))
+
     def on_path(self, facts: d.Facts) -> bool:
         """Whether the card stands on its type's path: its type declared, its state on the path (a stray or a card off its type, not)."""
         t = self._cycle.type_of(facts)
@@ -222,7 +284,9 @@ class CycleRules:
             return None
         role = t.orchestrator.draw(self._chance)
         brief = self._briefed(self._board, self._x, t)
-        return Orchestration(role=role, default=core_agent(role), over=declared(self._x, role), brief=brief)
+        return Orchestration(
+            role=role, default=core_agent(role), over=declared(self._x, role), brief=brief, threshold=t.orchestrator.threshold
+        )
 
     def stage(self, state: str) -> Orchestration | None:
         """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
@@ -231,7 +295,31 @@ class CycleRules:
         if s is None or s.master is None:
             return None
         brief, role = prompts.stage(self._board, self._x, state), s.master.draw(self._chance)
-        return Orchestration(role=role, default=core_agent(role), over=declared(self._x, role), brief=brief, after=s.master_after)
+        return Orchestration(
+            role=role,
+            default=core_agent(role),
+            over=declared(self._x, role),
+            brief=brief,
+            after=s.master_after,
+            threshold=s.master.threshold,
+        )
+
+    def watch(self) -> Orchestration | None:
+        """What a task master is given (its agent, drawn by the watch's post, its brief, its pool and its threshold), or None when the
+        board has no watch (ADR 0046). Where it works is no rule: the board's `workdir`."""
+        w = self._x.watch
+        if w is None:
+            return None
+        role = w.master.draw(self._chance)
+        return Orchestration(
+            role=role,
+            default=core_agent(role),
+            over=declared(self._x, role),
+            brief=prompts.task_master(self._board, self._x, w.pool),
+            threshold=w.master.threshold,
+            pool=w.pool,
+            stalled=w.stalled,
+        )
 
 
 @dataclass(frozen=True)

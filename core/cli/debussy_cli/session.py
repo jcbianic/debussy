@@ -24,6 +24,11 @@
         without --name, the declared session. Prints `annotated <name> « <title> »`
     debussy session list [-a] [--status S] [--owner O] [--role R] [--thread T] [--limit N] [--json]
         the sessions not archived, newest first (-a: the archived ones too), then the capacity
+    debussy session ceilings [--cap N | --reset-cap] [--budget USD [--period day|week|month] | --no-budget] [--json]
+        the cap on the runs at once on this machine, and where it comes from (ledger, env, default), and the budget; with --cap N (1 to 99)
+        the Director sets it, the next decision reads it with no restart; --reset-cap hands it back to DEBUSSY_CAP, else 4. --budget USD
+        holds what would start once the runs started over a sliding day (default), week or month cost that much (--period); --no-budget
+        lifts it. A session reads them, never sets them
     debussy session stop --name N [--reason R]       interrupt the live run, the reason kept on it; the session stays
     debussy session archive --name N [--reason R]    out of the default lists, its name free; still wakeable by its uuid
     debussy session sweep                            the engine's pass
@@ -40,7 +45,7 @@ from typing import Annotated
 import typer
 
 from debussy.kernel.errors import invalid, not_found
-from debussy.session import STATUSES, Attachment, Detail, Listing, Start, Tell, Trace, TrailLine, Tree, TreeNode
+from debussy.session import STATUSES, Attachment, Detail, Listing, SetCeilings, Start, Tell, Trace, TrailLine, Tree, TreeNode
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text
 
@@ -189,6 +194,11 @@ def list_(
 
     def text(listing: Listing) -> str:
         c = listing.capacity
+        budget = (  # what the runs of its period cost against it, when one is set
+            f", budget ${c.spent:.2f}/${c.budget_usd:.2f} ({c.period})" + (" HELD" if c.budget_held else "")
+            if c.budget_usd is not None
+            else ""
+        )
         rows = [
             f"{s.id[:8]}  {s.name:<24} {s.status:<9} {s.owner_name:<16} {s.role or '-':<12} {s.thread or '-':<14}"
             f" runs {s.runs:<3} pending {s.pending:<2} ${s.cost_usd:.4f}" + ("  archived" if s.archived else "")
@@ -196,7 +206,11 @@ def list_(
         ]
         page = [f"-- showing {len(listing.sessions)} of {listing.total}"] if len(listing.sessions) != listing.total else []
         return "\n".join(
-            [*rows, *page, f"-- {c.running}/{c.cap} running, {c.waiting} message(s) waiting" + (", PAUSE" if c.paused else "")]
+            [
+                *rows,
+                *page,
+                f"-- {c.running}/{c.cap} running, {c.waiting} message(s) waiting" + (", PAUSE" if c.paused else "") + budget,
+            ]
         )
 
     sessions = wiring.debussy().sessions
@@ -206,6 +220,36 @@ def list_(
         ),
         as_json,
         text,
+    )
+
+
+@app.command()
+@guarded
+def ceilings(
+    cap: Annotated[int | None, typer.Option("--cap", help="Set the cap on the runs at once (1 to 99).")] = None,
+    reset_cap: Annotated[bool, typer.Option("--reset-cap", help="Hand the cap back to DEBUSSY_CAP, else 4.")] = False,
+    budget: Annotated[float | None, typer.Option("--budget", help="Set the budget, in dollars, over --period (day when none).")] = None,
+    period: Annotated[str | None, typer.Option("--period", help="The sliding window of the budget: day, week or month.")] = None,
+    no_budget: Annotated[bool, typer.Option("--no-budget", help="Lift the budget.")] = False,
+    as_json: Json = False,
+) -> None:
+    """The ceilings on this machine's runs (the cap, the budget); with an option, the Director sets them."""
+    debussy = wiring.debussy()
+    sessions = debussy.sessions
+    shown = (
+        sessions.set_ceilings(
+            SetCeilings(cap=cap, reset_cap=reset_cap, budget_usd=budget, period=period, no_budget=no_budget), caller_of(debussy)
+        )
+        if any((cap is not None, reset_cap, budget is not None, period is not None, no_budget))
+        else sessions.ceilings()
+    )
+    output(
+        shown,
+        as_json,
+        lambda c: (
+            f"cap {c.cap} ({c.cap_source}), from {c.cap_min} to {c.cap_max}"
+            + (f"; budget ${c.spent:.2f} of ${c.budget_usd:.2f} over {c.period}" if c.budget_usd is not None else "; no budget")
+        ),
     )
 
 
@@ -338,4 +382,4 @@ def archive(name: Name = "", reason: Reason = "", as_json: Json = False) -> None
 def sweep(as_json: Json = False) -> None:
     """The engine's pass: settle the runs whose process ended, deliver what waits."""
     d = wiring.debussy()
-    output(d.sessions.sweep(d.ranking()), as_json, lambda x: f"settled {x.settled}, delivered {x.delivered}")
+    output(d.sessions.sweep(d.ranking(), d.renewal), as_json, lambda x: f"settled {x.settled}, delivered {x.delivered}")

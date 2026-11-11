@@ -30,12 +30,17 @@ export type Phase = Required<Schemas["Phase"]>;
 export type ProductCheck = Schemas["ProductCheck"];
 /** A session of the instance. */
 export type InstanceSession = Schemas["SessionView"];
+/** The instance's master as the assignments say it (GET /assignments/instance-master): its key names its persona. */
+export type InstanceMaster = Schemas["AssignmentDetail"];
 /** What starting a session of the instance returns (POST /instance/sessions). */
 export type InstanceTold = Schemas["Told"];
 /** The console's shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read at each ask), or why they do not read. */
 export type InstanceShortcuts = Schemas["Shortcuts"];
 /** A command of the console as a session of the instance is told it, to edit the shortcuts. */
 export type InstanceConsoleCommand = Schemas["ConsoleCommand"];
+
+/** How the Director is shown in a conversation: their name, and whether they have an image (GET /api/director/avatar). */
+export type DirectorPersona = Schemas["Persona"];
 
 export interface Fact { label: string; value: string; mono?: boolean; changed?: boolean }
 
@@ -139,6 +144,7 @@ export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] 
     { label: "Version", value: i.version, mono: true, changed: changed.has("version") },
     { label: "Product", value: i.product ?? "", mono: true, changed: changed.has("product") },
     { label: "Icône", value: i.icon ?? "", mono: true, changed: changed.has("icon") },
+    { label: "Ports (debussy.toml)", value: `gateway ${i.ports.gateway} · console ${i.ports.console}`, mono: true, changed: changed.has("ports") },
   ];
 }
 
@@ -236,4 +242,20 @@ export function instanceShortcutsSaid(s: InstanceShortcuts | null | undefined): 
   if (s.problem) return `Les tables [shortcuts] ne se lisent pas : la console garde ses touches. ${s.problem}`;
   const n = Object.keys(s.chosen).length;
   return n ? `${n} commande${n > 1 ? "s" : ""} aux touches choisies par l'instance` : "Les touches de la console : l'instance n'en choisit aucune";
+}
+
+/** What the master's pill says of the instance's subjects: the sessions at work, and the messages waiting for them. */
+export function masterWork(sessions: readonly InstanceSession[]): { running: number; pending: number } {
+  return {
+    running: sessions.filter((s) => s.status === "running" || s.status === "starting").length,
+    pending: sessions.reduce((n, s) => n + s.pending, 0),
+  };
+}
+
+/** The pill's words: « à démarrer » until a subject has made the master born, then what is at work, or that it rests. */
+export function masterText(sessions: readonly InstanceSession[]): string {
+  if (!sessions.length) return "à démarrer";
+  const { running, pending } = masterWork(sessions);
+  const parts = [running ? `${running} en cours` : "", pending ? `${pending} en attente` : ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "au repos";
 }

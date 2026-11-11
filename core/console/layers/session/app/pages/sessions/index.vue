@@ -15,6 +15,12 @@ const now = useNow();
 const tree = computed(() => isTree(state.value));
 useCommands(() => sessionPageActs(bounds.value.page, bounds.value.pages, table.setPage));   // n, p: the next page, the previous one (ADR 0031)
 
+// The ceilings, in the rail; the palette's command opens that section, and the rail with it when it is a panel or folded.
+const ceilings = useSessionCeilings();
+const ceilingsOpen = ref(true);
+const aside = useAside();
+useCommands(() => ({ "session.ceilings": () => { ceilingsOpen.value = true; aside.folded.value = false; aside.open.value = true; } }));
+
 const creation = useSessionCreation();
 async function create() {
   const id = await creation.submit();
@@ -42,6 +48,9 @@ async function create() {
     </template>
 
     <template #rail>
+      <BaseFold v-if="ceilings.ceilings.value" v-model:open="ceilingsOpen" title="Plafonds" icon="i-lucide-gauge">
+        <SessionCeilings :ceilings="ceilings.ceilings.value" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" @budget="ceilings.setBudget" @no-budget="ceilings.clearBudget" />
+      </BaseFold>
       <SessionPeek v-if="selected" :session="selected" :sub-sessions="open.has(selected.id) ? (subs[selected.id] ?? []) : undefined" :now="now"
                    @close="table.select(selected.id)" @select="table.select" @toggle="table.toggle" />
       <SessionState v-else-if="listing" :summary="listing.summary" :capacity="listing.capacity" :status="state.status" @filter="table.setStatus" />

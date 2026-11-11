@@ -25,6 +25,13 @@ export type Trace = Schemas["Trace"];
 export type TracedRun = Schemas["TracedRun"];
 export type TraceStep = Schemas["TraceStep"];
 export type Capacity = Schemas["Capacity"];
+/** The caps on the runs at once, where the cap comes from and its bounds; and what sets it (`PUT /sessions/ceilings`). */
+export type Ceilings = Schemas["Ceilings"];
+export type SetCeilings = Schemas["SetCeilings"];
+export type Period = Ceilings["period"];
+/** The sliding windows of a budget as a person reads them: display only, the domain holds the rule (`session.model.PERIODS`, the ids `Period`). */
+export const PERIODS: readonly { id: Period; label: string }[] = [{ id: "day", label: "24 h" }, { id: "week", label: "7 j" }, { id: "month", label: "30 j" }];
+export const periodLabel = (period: Period) => PERIODS.find((p) => p.id === period)?.label ?? period;
 /** The state of every session, whatever the page: how many (not archived) in each status, what the runs cost. */
 export type Summary = Schemas["Summary"];
 export type Listing = Schemas["Listing"];
@@ -136,13 +143,14 @@ export const sessionActs = (show: (t: SessionTab) => void, step?: (by: number) =
   "session.link.next": step && (() => step(1)), "session.link.previous": step && (() => step(-1)),
 });
 
-/** The sessions' table's commands: the next page (n) and the previous one (p). */
+/** The sessions' table's commands: the next page (n) and the previous one (p), and the ceilings, which the rail shows. */
 export const SESSIONS_COMMANDS: PageCommands = { page: "Sessions", list: [
   { id: "sessions.page.next", label: "Page suivante", icon: "i-lucide-chevron-right", keys: ["n"] },
   { id: "sessions.page.previous", label: "Page précédente", icon: "i-lucide-chevron-left", keys: ["p"] },
+  { id: "session.ceilings", label: "Plafonds de sessions", icon: "i-lucide-gauge" },   // no key of its own: the instance may choose one (ADR 0031)
 ] };
 
-/** Their acts, when there is such a page. */
+/** Their acts, when there is such a page (the page gives `session.ceilings` its own: it opens the rail's section). */
 export const sessionPageActs = (page: number, pages: number, show: (page: number) => void) => ({
   "sessions.page.next": page < pages ? () => show(page + 1) : undefined,
   "sessions.page.previous": page > 1 ? () => show(page - 1) : undefined,

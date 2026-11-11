@@ -4,6 +4,7 @@ import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import NewCard from "./NewCard.vue";
 
+const ASK = { to: "", picks: {} };
 const fill = async (el: Element | null, value: string) => {
   (el as HTMLInputElement).value = value;
   el!.dispatchEvent(new Event("input"));
@@ -13,41 +14,99 @@ const fill = async (el: Element | null, value: string) => {
 test("a card's form updates the page's model, field by field, and is sent once it has a title", async () => {
   const forms: unknown[] = [];
   const { find, set, emitted } = await mount(NewCard, {
-    busy: false, error: "", open: true, form: { title: "", brief: "", type: "" }, "onUpdate:form": (f: unknown) => forms.push(f),
+    busy: false, error: "", open: true, form: { title: "", brief: "", type: "", ask: ASK }, "onUpdate:form": (f: unknown) => forms.push(f),
   });
   const send = find("button[type=submit]") as HTMLButtonElement;
   assert.equal(send.disabled, true);   // no title, nothing to send
   await fill(find("[data-test=board-new-card-title]"), "Le tableau");
-  assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "", type: "" });
-  await set({ form: { title: "Le tableau", brief: "", type: "" } });
+  assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "", type: "", ask: ASK });
+  await set({ form: { title: "Le tableau", brief: "", type: "", ask: ASK } });
   await fill(find("[data-test=board-new-card-brief]"), "Une page.");
-  assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "Une page.", type: "" });
+  assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "Une page.", type: "", ask: ASK });
   assert.equal(send.disabled, false);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.submit, [[]]);
 });
 
 test("the gateway's refusal is shown in the form", async () => {
-  const { find } = await mount(NewCard, { busy: false, error: "titre trop long", open: true, form: { title: "x", brief: "", type: "" } });
+  const { find } = await mount(NewCard, { busy: false, error: "titre trop long", open: true, form: { title: "x", brief: "", type: "", ask: ASK } });
   assert.equal(find("[role=alert]")!.textContent, "titre trop long");
 });
 
 test("a board with several card types offers them, the first being the default", async () => {
   const forms: unknown[] = [];
   const types = [{ id: "idea", label: "Idée" }, { id: "fix", label: "Correction" }].map((x) => ({ ...x, artifacts: [], decisions: [], journal: [], orchestrator: null }));
-  const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "" }, types: types.slice(0, 1) });
+  const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", ask: ASK }, types: types.slice(0, 1) });
   assert.equal(find("[data-test=board-new-card-type]"), null); // one type: nothing to choose
   await set({ types, "onUpdate:form": (f: unknown) => forms.push(f) });
   const select = find("[data-test=board-new-card-type]") as HTMLSelectElement;
   assert.deepEqual([...select.options].map((o) => [o.value, o.textContent]), [["", "Idée"], ["fix", "Correction"]]);
   select.value = "fix";
   select.dispatchEvent(new Event("change"));
-  assert.deepEqual(forms.at(-1), { title: "", brief: "", type: "fix" });
+  assert.deepEqual(forms.at(-1), { title: "", brief: "", type: "fix", ask: ASK });
 });
 
 test("the form says in which state the card is born", async () => {
-  const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "" }, born: "Cadrage" });
+  const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", ask: ASK }, born: "Cadrage" });
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /dans l'état « Cadrage »/);
   await set({ born: "" });
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /état de naissance du board/);
+});
+
+const STATES = [
+  { id: "idea", label: "Idée", start: true, demandable: [] },
+  { id: "build", label: "Construction", demandable: ["proto", "shots"] },
+  { id: "review", label: "Revue", demandable: ["shots"] },
+  { id: "done", label: "Livrée", demandable: [] },
+].map((s) => ({ start: false, sources: null, when: "", end: "", fold: false, master: null, ...s }));
+const ARTIFACTS = [{ id: "proto", label: "Le prototype" }, { id: "shots", label: "Les captures" }, { id: "plan", label: "Le plan" }];
+const idea = { id: "idea", label: "Idée", states: ["idea", "build", "review", "done"], birth: "idea", artifacts: ARTIFACTS, decisions: [], journal: [], orchestrator: null };
+const asks = (find: (s: string) => Element | null) => ["proto", "shots", "plan"].filter((t) => find(`[data-test=ask-${t}]`));
+
+test("what may be demanded for the step after the card's birth, and that alone, can be asked; the pick goes up in the form", async () => {
+  const forms: unknown[] = [];
+  const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", ask: { to: "build", picks: {} } }, types: [idea], states: STATES, "onUpdate:form": (f: unknown) => forms.push(f) });
+  assert.match(find("[data-test=ask]")!.textContent!, /Pour une étape à venir/);
+  (find("[data-test=ask-toggle]") as HTMLButtonElement).click();   // folded by default
+  await nextTick();
+  assert.deepEqual([...(find("[data-test=ask-step]") as HTMLSelectElement).options].map((o) => o.value), ["build", "review"]);   // ahead of its birth, offering something
+  assert.deepEqual(asks(find), ["proto", "shots"]);   // `plan` is declared by the type, but no step makes it demandable
+  (find("[data-test=ask-proto]")!.querySelectorAll("button")[0] as HTMLButtonElement).click();
+  assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "", ask: { to: "build", picks: { proto: "optional" } } });
+});
+
+test("the steps are those of the card type's path after its birth, not the board's", async () => {
+  const late = { ...idea, id: "late", states: ["idea", "review", "done"] };   // this type skips `build`
+  const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "late", ask: ASK }, types: [idea, late], states: STATES });
+  (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.deepEqual([...(find("[data-test=ask-step]") as HTMLSelectElement).options].map((o) => o.value), ["review"]);
+  assert.deepEqual(asks(find), ["shots"]);
+});
+
+test("a board whose states make nothing demandable offers no demand", async () => {
+  const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", ask: ASK }, types: [idea], states: STATES.map((s) => ({ ...s, demandable: [] })) });
+  assert.equal(find("[data-test=ask]"), null);
+});
+
+test("a board whose card type declares no artifact offers no demand", async () => {
+  const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", ask: ASK } });
+  assert.equal(find("[data-test=ask]"), null);
+});
+
+test("what was asked is forgotten when the card's type changes: the other type may not declare it", async () => {
+  const forms: unknown[] = [];
+  const types = [{ id: "idea", label: "Idée", artifacts: [{ id: "proto", label: "Le prototype" }] }, { id: "fix", label: "Correction", artifacts: [{ id: "patch", label: "Le correctif" }] }]
+    .map((x) => ({ ...x, states: ["idea", "build"], birth: "idea", decisions: [], journal: [], orchestrator: null }));
+  const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", ask: { to: "build", picks: { proto: "required" } } }, types, states: STATES, "onUpdate:form": (f: unknown) => forms.push(f) });
+  const select = find("[data-test=board-new-card-type]") as HTMLSelectElement;
+  select.value = "fix";
+  select.dispatchEvent(new Event("change"));
+  assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "fix", ask: ASK });
+});
+
+test("a request's form takes its words from the page: its trigger and its title", async () => {
+  const { find } = await mount(NewCard, { busy: false, error: "", open: false, form: { title: "", brief: "", type: "", ask: ASK }, trigger: "Nouvelle requête", title: "Nouvelle requête" });
+  assert.match(find("[data-test=board-new-card]")!.textContent!, /Nouvelle requête/);
+  assert.doesNotMatch(find("[data-test=board-new-card]")!.textContent!, /Nouvelle carte/);
 });

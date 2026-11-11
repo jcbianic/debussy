@@ -28,6 +28,16 @@ export function duration(start: string, end: string | null, now: number = Date.n
   return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
 }
 
+/** A time spent, in seconds, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
+export function lasting(seconds: number): string {
+  if (!(seconds > 0)) return "—";
+  const m = Math.max(1, Math.round(seconds / 60));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ${String(m % 60).padStart(2, "0")}`;
+  return `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ""}`;
+}
+
 /** A number of tokens, short: « 950 », « 118.4k », « 1.0M ». */
 export const tokens = (n: number) => (n < 1000 ? String(n) : n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(1)}M`);
 
