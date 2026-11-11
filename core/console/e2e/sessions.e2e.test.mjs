@@ -1232,8 +1232,6 @@ test("a board's master has several conversations: a new one is begun, each is re
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {
   const shots = "/tmp/card9/demo";
   mkdirSync(shots, { recursive: true });
-  await page.goto(`${BASE}/login#${key}`);   // the door: the test stands alone
-  await page.waitForURL(/\/sessions$/);
   await page.goto(`${BASE}/organisation/hr`);
   const open = page.locator("[data-test=agent-talk-open]");
   await open.waitFor();
