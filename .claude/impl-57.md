@@ -104,3 +104,13 @@ complet rejoué : **92 pass, 2 fail** (les deux claviers).
 
 ## Ce qui reste
 Retargeter les PR comme dit (T1 sur `v5`, chaque suivante sur la précédente), les ouvrir ; non fait (demandé : rien de poussé).
+
+## Remise à jour de la pile sur `origin/v5` (`c4f95b0f`, #441 comprise)
+De bas en haut, par fusions, sans force push : v5 → T1 (propre) → -calcul (propre) → -garde (conflits `schema.py`, `schema.lock`,
+`card/service.py` : imports) → -console (conflits de fixtures TS et d'e2e). **Migration** : `board.SCHEMA_V9` (v5, « 42 ») puis la nôtre en
+dernier, **43**, ligne ajoutée à la fin de `schema.lock`, aucune ligne existante touchée. **ADR 0046** : libre sur v5 (0044, 0045, 0047, 0048
+pris), gardé. **ADR 0047** (carte propre) : `_watch` tourne avec l'appelant moteur, et la session d'un task master a pour owner `board:<id>` :
+toutes deux hors de la règle (0047, D1/D5), donc `_tell_agent`/`_watch` inchangés ; une phrase l'ajoute à l'ADR 0046 (T1, remontée).
+Vérifié à chaque branche : ruff, mypy, pytest (T1 1932, -calcul 1945, -garde 1956, -console 1956 passés).
+`uv run debussy test` en bloc sur la tête : ruff, format, lint-imports, mypy, pytest (99,22 %), `pnpm lint`, `pnpm test` (776), typecheck,
+build verts ; e2e 96 pass, 2 fail : les deux claviers propres à v5 (identiques).
