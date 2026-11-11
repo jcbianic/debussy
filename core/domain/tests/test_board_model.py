@@ -823,6 +823,20 @@ def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
     assert [s.id for s in grammar.parse(grammar.starter("B")).cards.states if s.end] == ["done"]
 
 
+def test_a_card_whose_sub_session_waits_for_a_place_is_queued_unless_something_runs_or_comes_first():
+    def word(*, waiting=1, active=0, orchestrator="idle", awaits=False, end=False):
+        return m.activity(
+            end=end, awaits=awaits, failed_first=False, orchestrated=True, orchestrator=orchestrator, active=active, waiting=waiting
+        )
+
+    assert word() == "queued"
+    assert word(active=1) == "running"
+    assert word(waiting=0) == "idle"
+    assert word(awaits=True) == "awaits"
+    assert word(orchestrator="failed") == "failed"
+    assert word(end=True) == "done"
+
+
 @pytest.mark.parametrize(
     ("text", "where"),
     [

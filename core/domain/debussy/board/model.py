@@ -436,13 +436,15 @@ class Works:
     """What a card tells its board of the agent that makes it move forward and of its sessions, for its activity (`Activity.doing`):
     whether its type gives it an orchestrator (`orchestrated`), that orchestrator's status (`orchestrator_status`; empty: it has none)
     and when its last run started and ended (empty: none, or still going), how many of its sessions, or of their trees, are in a run
-    (`active`), and its place in its board's queue (`turn`; 0: it waits for none)."""
+    (`active`), how many sub-sessions of its sessions wait for a place (`waiting`) and its place in its board's queue (`turn`; 0: it waits
+    for none)."""
 
     orchestrated: bool = False
     orchestrator_status: str = ""
     started_at: str = ""
     ended_at: str = ""
     active: int = 0
+    waiting: int = 0
     turn: int = 0
 
 
@@ -492,6 +494,7 @@ class Activity:
             orchestrator=works.orchestrator_status,
             active=works.active,
             turn=works.turn,
+            waiting=works.waiting,
         )
         rested = works.ended_at or works.started_at
         since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}
@@ -502,12 +505,13 @@ class Activity:
 
 
 def activity(
-    *, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0
+    *, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0, waiting: int = 0
 ) -> ActivityWord:
     """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
     Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
     order its board says; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn (`turn`, its place in
-    the line: its board is full, or its state), or when a soft gate holds its orchestrator; `unstarted` when its type gives
+    the line: its board is full, or its state), when a soft gate holds its orchestrator, or when a sub-session of its sessions waits
+    for a place (`waiting`); `unstarted` when its type gives
     it an orchestrator it does not have; `idle` when its orchestrator rests; `manual` when its type gives it none. `orchestrator` is
     its orchestrator's status, empty when it has none."""
     if end:
@@ -520,7 +524,7 @@ def activity(
         return "queued"
     if active:
         return "running"
-    if orchestrator == "held":
+    if orchestrator == "held" or waiting:
         return "queued"
     if orchestrator:
         return "idle"
