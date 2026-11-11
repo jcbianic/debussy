@@ -12,7 +12,7 @@ export type CardLine = Schemas["JournalLine"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
-/** A card that awaits the Director, since when; the brick lists them, the longest wait first. */
+/** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
@@ -121,27 +121,35 @@ export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string 
 export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => groups.flatMap((g) => g.types).filter((s) => s.open > 0);
 
 /** The tab a card's page opens on: the type that asks for an answer (open questions, a prototype whose version is not yet decided),
- *  else the type a decision awaits, else the type deposited last, else its journal. */
-export function cardDefaultTab(groups: readonly CardGroup[]): string {
+ *  else the type a decision awaits, else the talk when its orchestrator said something not read yet, else the type deposited last,
+ *  else its journal. */
+export function cardDefaultTab(groups: readonly CardGroup[], unread = false): string {
   const shelves = groups.flatMap((g) => g.types);
   const last = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((d) => d.id)));
   const deposited = shelves.filter((s) => s.count > 0).sort((a, b) => last(b) - last(a));
   const prototype = shelves.find((s) => s.form === "prototype" && s.count > 0 && s.versions.at(-1)?.decision === null);
-  return (cardAnswerAwaited(groups)[0] ?? prototype ?? shelves.find((s) => s.awaited && s.count > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
+  const asked = cardAnswerAwaited(groups)[0] ?? prototype ?? shelves.find((s) => s.awaited && s.count > 0);
+  if (!asked && unread) return CARD_TALK_TAB;
+  return (asked ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
 }
 
-/** The cards that await the Director in the order he is led through them: those that await an answer first (they unblock verdicts),
- *  then those that await a verdict, each group by the longest wait. `answering` says which card awaits an answer. */
-export function cardAwaitingOrder(cards: readonly CardAwaiting[], answering: (a: CardAwaiting) => boolean): CardAwaiting[] {
-  const rank = (a: CardAwaiting) => (answering(a) ? 0 : 1);
-  return [...cards].sort((a, b) => rank(a) - rank(b) || a.since.localeCompare(b.since) || a.card.id - b.card.id);
-}
-
-/** The tab `?vue=` asks for when the card has it, else its default one. */
-export function cardTab(asked: unknown, groups: readonly CardGroup[]): string {
+/** The tab `?vue=` asks for when the card has it, else `fallback` (by default the card's default tab). */
+export function cardTab(asked: unknown, groups: readonly CardGroup[], fallback = cardDefaultTab(groups)): string {
   const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
-  return typeof asked === "string" && ids.includes(asked) ? asked : cardDefaultTab(groups);
+  return typeof asked === "string" && ids.includes(asked) ? asked : fallback;
 }
+
+/** The pieces of the verdict a card awaits: the types of the deposits its decisions are taken on, once each, in the order they come,
+ *  as its board names them: what the page puts in a row above its panel. */
+export function cardVerdictPieces(awaited: readonly Pick<CardAwaited, "deposits">[], groups: readonly CardGroup[]): { type: string; label: string; count: number }[] {
+  const shelves = groups.flatMap((g) => g.types);
+  const types = [...new Set(awaited.flatMap((x) => x.deposits.map((d) => d.type)))];
+  return types.flatMap((type) => { const t = shelves.find((s) => s.type === type); return t ? [{ type, label: t.label, count: t.count }] : []; });
+}
+
+/** Whether the orchestrator ran more than the Director has seen (`seen`: the runs it had when its talk was last open). */
+export const cardTalkUnread = (runs: number | undefined, seen: number) => (runs ?? 0) > seen;
+
 /** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
 export function cardTabLabel(tab: string, groups: readonly CardGroup[]): string {
   const fixed: Record<string, string> = { [CARD_JOURNAL_TAB]: "Journal", [CARD_DIFF_TAB]: "Diff", [CARD_TIMELINE_TAB]: "Chronologie", [CARD_TALK_TAB]: "Échange" };
