@@ -22,6 +22,10 @@ whose grammar is this module's:
                                         # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
                                         # its long form says its threshold too: { agents = <any of the three>, threshold = 60 }, in
                                         # percent of its sessions' context window, over its model's and the instance's ([relief])
+                                        # `master = false` says it has none: `board tell` is refused, nobody is woken for it
+    model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0050) whole: its states, its
+                                        # type `requete`, no master. The file then says only name, description, icon and color; any other
+                                        # key or table is the model's, refused (the models: poste)
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
@@ -161,6 +165,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
+from debussy.board import poste
 from debussy.board.definition import Cycle, Definition, Routine
 from debussy.board.model import (
     AWAITS,
@@ -333,6 +338,8 @@ class _Reader:
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
         self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "watch"})
         head = self.table(data.get("board"), "board")
+        if "model" in head:
+            data, head = self.modeled(data, head)
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
@@ -343,7 +350,7 @@ class _Reader:
         color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
         cards = self.cycle(name, data, "")
         columns = self.columns(data.get("columns"), cards.states)
-        master = self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
+        master = None if head.get("master") is False else self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
         activity = self.activity(data.get("activity", {}))
         agents = self.agents(data.get("agents", {}))
         lanes = (
@@ -354,6 +361,23 @@ class _Reader:
         routines = self.routines(data.get("routines", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
         return Definition(name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, watch)
+
+    def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        """The document of a file that takes a model (ADR 0050): the model's, with the look the file keeps for itself (`poste.OWN`);
+        anything else the file says is the model's, refused."""
+        model = head["model"]
+        if not isinstance(model, str):
+            raise self.bad("board.model", f"le nom d'un modèle, un texte : {', '.join(poste.MODELS)}")
+        if model not in poste.MODELS:
+            raise self.bad("board.model", f"modèle inconnu {model!r} (connus : {', '.join(poste.MODELS)})")
+        own = {"model", *poste.OWN}
+        for at, found in [*(("board." + k, k) for k in head if k not in own), *((k, k) for k in data if k != "board")]:
+            raise self.bad(at, f"ce board prend le modèle {model} : {found} est celle du modèle, rien à y dire")
+        if "name" not in head:
+            raise self.bad("board.name", "le nom que la console montre, obligatoire")
+        document = tomllib.loads(poste.MODELS[model])
+        look = {k: v for k, v in head.items() if k in poste.OWN}
+        return document, {**document["board"], **look}
 
     def cycle(self, name: str, data: dict[str, Any], at: str, *, lane: bool = False) -> Cycle:
         """The cycle of the cards (the file's root, `at` empty) or of the lanes (`[lanes]`, `at` its place): its types, then its states,
