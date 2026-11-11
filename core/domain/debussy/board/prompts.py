@@ -63,11 +63,12 @@ PROTOTYPE = (
 )
 
 CAPTURES = (
-    "Des captures se déposent en un seul dépôt, une version : un fichier TOML, le manifeste, et les images qu'il décrit. Le manifeste est le"
-    " plan de preuves que tu écris avec le Directeur : des `[[keys]]` (`id`, `label`, `expect` : ce qu'on doit voir sur la capture, et"
-    ' `configs` : les combinaisons attendues, `"axe=valeur,…"`), `[axes]` si elles varient (`axe = ["valeur", …]`), et un `[[shots]]` par'
-    " image (`file`, `key`, `config`, `side` : before ou after, `ref` : le commit ou la branche dont elle est tirée). Un dépôt sans `[[shots]]`"
-    " ne pose que le plan : ce qui manque se voit. Le Directeur commente une capture ; chaque commentaire t'est dit par un message."
+    "Des captures se déposent par un fichier TOML, le manifeste, et les images qu'il décrit : un `[[shots]]` par image (`file`, `key` : un"
+    " mot, la clé de l'écran ; `description` : une ligne, ce qu'elle montre ; `side` : before ou after ; facultatifs : `config`, `\"axe=valeur,…\"`,"
+    " `expect` : ce qu'on doit y voir, `ref` : le commit ou la branche dont elle est tirée). Debussy lie le dépôt au commit où est la"
+    " branche de la carte (`card-<n>`, dans le clone du board), qu'il faut donc avoir commité avant : deux dépôts au même commit sont une"
+    " seule version, un commit nouveau en ouvre une autre ; sans branche, le dépôt est refusé. Le Directeur commente une capture ; chaque"
+    " commentaire t'est dit par un message."
 )
 
 

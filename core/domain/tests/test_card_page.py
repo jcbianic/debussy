@@ -650,31 +650,20 @@ def test_an_answer_to_a_question_that_is_not_asked_is_refused_and_a_batch_counts
 SHOTS = SELF.replace(
     '[[types.artifacts]]\nid = "demo"',
     '[[types.artifacts]]\nid = "screens"\nlabel = "Les écrans"\ngroup = "Revue"\nform = "captures"\n\n[[types.artifacts]]\nid = "demo"',
+).replace(
+    '[[states]]\nid = "framing"',
+    '[[types.decisions]]\nid = "screens"\nlabel = "Les écrans"\non = ["screens"]\nby = "director"\n'
+    'options = [{ id = "ok", label = "Validé", green = true }]\n\n[[states]]\nid = "framing"',
+    1,
 )
-
-PLAN = """
-[axes]
-device = ["mobile", "desktop"]
-theme = ["light", "dark"]
-
-[[keys]]
-id = "home"
-label = "Accueil"
-expect = "La colonne Activité tient sans déborder."
-configs = ["theme=dark,device=mobile", "device=desktop,theme=light"]
-
-[[keys]]
-id = "empty"
-label = "Vide"
-expect = "Le message d'absence de carte."
-configs = ["device=mobile,theme=light"]
-"""
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
 
 
-def shot(file, key="home", config="device=mobile,theme=dark", side="after", ref="card-16"):
-    return f'\n[[shots]]\nfile = "{file}"\nkey = "{key}"\nconfig = "{config}"\nside = "{side}"\nref = "{ref}"\n'
+def shot(file, key="home", description="Accueil", side="after", **more):
+    more = {k: v for k, v in {"config": "", "expect": "", "ref": "", **more}.items() if v}
+    extra = "".join(f'{k} = "{v}"\n' for k, v in more.items())
+    return f'\n[[shots]]\nfile = "{file}"\nkey = "{key}"\ndescription = "{description}"\nside = "{side}"\n{extra}'
 
 
 @pytest.fixture
@@ -684,7 +673,7 @@ def shots(world):
     return world
 
 
-def put(w, tmp_path, manifest=PLAN, images=(), body=PNG, type="screens"):
+def put(w, tmp_path, manifest, images=("a.png",), body=PNG, type="screens"):
     """One captures deposit: a manifest and its images (`images`: the names of its files, drawn alike)."""
     m = tmp_path / "plan.toml"
     m.write_text(manifest)
@@ -695,87 +684,112 @@ def put(w, tmp_path, manifest=PLAN, images=(), body=PNG, type="screens"):
     return w.cards.deposit_set("1", type, files, ORCHESTRATOR)
 
 
-def test_a_manifest_alone_is_a_plan_whose_every_proof_is_missing(shots, tmp_path):
-    [plan] = put(shots, tmp_path)
-    assert plan.plan and plan.key == "" and shelves(shots)["screens"].form == "captures"
-    [v] = shelves(shots)["screens"].versions
-    assert [(p.key, p.config, p.expect[:10], p.before, p.after) for p in v.proofs] == [
-        ("home", "device=mobile,theme=dark", "La colonne", None, None),
-        ("home", "device=desktop,theme=light", "La colonne", None, None),
-        ("empty", "device=mobile,theme=light", "Le message", None, None),
-    ]
+def versions(w):
+    return shelves(w)["screens"].versions
 
 
-def test_captures_are_paired_by_key_and_config_within_their_version(shots, tmp_path):
-    manifest = (
-        PLAN
-        + shot("v5.png", side="before", ref="v5")
-        + shot("a.png", config="theme=dark, device=mobile")
-        + shot("b.png", config="device=desktop,theme=light")
+def test_two_deposits_at_one_commit_are_one_version_paired_by_key_and_config(shots, tmp_path):
+    head = shots.commit()
+    [before] = put(shots, tmp_path, shot("v5.png", side="before", ref="v5", config="theme=dark, device=mobile"), ["v5.png"])
+    after, desktop = put(
+        shots,
+        tmp_path,
+        shot("a.png", config="device=mobile,theme=dark") + shot("b.png", key="empty", description="Vide"),
+        ["a.png", "b.png"],
     )
-    _, before, after, desktop = put(shots, tmp_path, manifest, ["v5.png", "a.png", "b.png"])
     assert (before.key, before.config, before.side, before.ref) == ("home", "device=mobile,theme=dark", "before", "v5")
-    assert (after.config, after.ref, desktop.config) == ("device=mobile,theme=dark", "card-16", "device=desktop,theme=light")
-    [home, home_desktop, empty] = shelves(shots)["screens"].versions[-1].proofs
-    assert (home.before.id, home.before.ref, home.after.id) == (before.id, "v5", after.id)
-    assert (home_desktop.before, home_desktop.after.id, empty.after) == (None, desktop.id, None)
-    put(shots, tmp_path)  # a next version asks again: nothing is paired there
-    v1, v2 = shelves(shots)["screens"].versions
-    assert [p.after is not None for p in v1.proofs] == [True, True, False] and [p.after for p in v2.proofs] == [None] * 3
+    assert (after.description, after.commit, after.ref, desktop.ref) == ("Accueil", head, head[:7], head[:7])
+    [v] = versions(shots)
+    assert (v.commit, v.commit_at != "") == (head, True)
+    [home, empty] = v.proofs
+    assert (home.key, home.label, home.config, home.before.id, home.after.id) == (
+        "home",
+        "Accueil",
+        "device=mobile,theme=dark",
+        before.id,
+        after.id,
+    )
+    assert (empty.key, empty.config, empty.before, empty.after.id) == ("empty", "", None, desktop.id)
+
+
+def test_a_before_capture_without_ref_comes_from_the_default_branch_and_the_last_capture_wins(shots, tmp_path):
+    shots.commit()
+    [first] = put(shots, tmp_path, shot("a.png", side="before"))
+    [second] = put(shots, tmp_path, shot("a.png", side="before", description="Accueil, repris", ref="v5"))
+    assert (first.ref, second.ref) == ("origin/HEAD", "v5")
+    [v] = versions(shots)
+    assert len(v.deposits) == 2 and [(p.label, p.before.id) for p in v.proofs] == [("Accueil, repris", second.id)]
+
+
+def test_a_new_commit_opens_a_new_version_that_asks_nothing_of_the_last(shots, tmp_path):
+    first = shots.commit("un")
+    put(shots, tmp_path, shot("a.png"))
+    second = shots.commit("deux")
+    put(shots, tmp_path, shot("a.png"))
+    v1, v2 = versions(shots)
+    assert (v1.n, v1.commit, v2.n, v2.commit) == (1, first, 2, second) and first != second
+    assert [p.after is not None for p in v1.proofs + v2.proofs] == [True, True]
+
+
+def test_a_decision_on_the_type_closes_the_version_even_at_the_same_commit(shots, tmp_path):
+    shots.commit()
+    put(shots, tmp_path, shot("a.png"))
+    shots.cards.decide("1", Decide(decision="screens", option="ok"), DIRECTOR)
+    put(shots, tmp_path, shot("a.png"))
+    v1, v2 = versions(shots)
+    assert v1.decision is not None and v2.decision is None
+
+
+def test_a_deposit_with_no_commit_to_tie_it_to_is_refused_and_leaves_nothing(shots, tmp_path):
+    assert kind_of(lambda: put(shots, tmp_path, shot("a.png"))) == (Kind.NOT_FOUND, "COMMIT")  # no repository, no branch
+    shots.commit(card=2)
+    with pytest.raises(DomainError) as e:
+        put(shots, tmp_path, shot("a.png"))
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "COMMIT") and "carte 1" in e.value.why
+    assert shots.cards.get("1").artifacts == [] and not shots.media.exists()
+
+
+def test_the_manifest_itself_is_not_a_line_of_the_journal(shots, tmp_path):
+    shots.commit()
+    lines = put(shots, tmp_path, shot("a.png") + shot("b.png", key="b"), ["a.png", "b.png"])
+    assert [a.name for a in lines] == ["a.png", "b.png"] and all(a.key for a in lines)
 
 
 def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_path):
-    refuse = lambda manifest, images=(), **kw: kind_of(lambda: put(shots, tmp_path, manifest, images, **kw))  # noqa: E731
-    one = ["a.png"]
-    assert refuse(PLAN + shot("a.png", key="ailleurs"), one) == (Kind.INVALID, "KEY")
-    assert refuse(PLAN + shot("a.png", config="device=mobile"), one) == (Kind.INVALID, "CONFIG")
-    assert refuse(PLAN + shot("a.png", config="device=tablet,theme=dark"), one) == (Kind.INVALID, "CONFIG")
-    assert refuse(PLAN + shot("a.png", config="device=mobile,theme=light"), one) == (Kind.INVALID, "CONFIG")  # not asked for home
-    assert refuse(PLAN + shot("a.png", side="avant"), one) == (Kind.INVALID, "SIDE")
-    assert refuse(PLAN + shot("a.png", ref="une branche"), one) == (Kind.INVALID, "REF")
-    assert refuse(PLAN + shot("absent.png"), one) == (Kind.INVALID, "SHOT")
-    assert refuse(PLAN + shot("a.png"), one, body=b"pas une image") == (Kind.INVALID, "IMAGE")
-    assert refuse(PLAN, one) == (Kind.INVALID, "PLAN")  # an image no shot describes
-    assert refuse(PLAN + shot("a.png") + shot("a.png"), one) == (Kind.INVALID, "PLAN")
-    assert refuse(PLAN + '\n[[shots]]\nfile = "a.png"\nfoo = 1\n', one) == (Kind.INVALID, "PLAN")
-    assert refuse(PLAN + "shots = 3", one) == (Kind.INVALID, "PLAN")
+    shots.commit()
+    refuse = lambda manifest, images=("a.png",), **kw: kind_of(lambda: put(shots, tmp_path, manifest, images, **kw))  # noqa: E731
+    assert refuse(shot("a.png", key="Ailleurs")) == (Kind.INVALID, "KEY")
+    assert refuse(shot("a.png").replace('key = "home"\n', "")) == (Kind.INVALID, "KEY")
+    assert refuse(shot("a.png", description="")) == (Kind.INVALID, "DESCRIPTION")
+    assert refuse(shot("a.png", description="x" * 121)) == (Kind.INVALID, "DESCRIPTION")
+    assert refuse(shot("a.png").replace('side = "after"\n', "")) == (Kind.INVALID, "SIDE")
+    assert refuse(shot("a.png", side="avant")) == (Kind.INVALID, "SIDE")
+    assert refuse(shot("a.png", config="device")) == (Kind.INVALID, "CONFIG")
+    assert refuse(shot("a.png", ref="une branche")) == (Kind.INVALID, "REF")
+    assert refuse(shot("absent.png")) == (Kind.INVALID, "SHOT")
+    assert refuse(shot("a.png"), body=b"pas une image") == (Kind.INVALID, "IMAGE")
+    assert refuse("") == (Kind.INVALID, "SHOT")  # a manifest with no capture means nothing
+    assert refuse(shot("a.png") + shot("a.png")) == (Kind.INVALID, "PLAN")
+    assert refuse(shot("a.png") + shot("b.png", key="b"), ["a.png", "b.png", "c.png"]) == (Kind.INVALID, "PLAN")  # c.png: no shot
+    assert refuse(shot("a.png") + '\n[[shots]]\nfile = "a.png"\nfoo = 1\n') == (Kind.INVALID, "PLAN")
+    assert refuse(shot("a.png") + "shots = 3") == (Kind.INVALID, "PLAN")
     assert refuse("pas du toml = =", ()) == (Kind.INVALID, "PLAN")
+    for old in ("[axes]\ndevice = ['a']\n", "[[keys]]\nid = 'home'\n"):  # the board declares the axes now; keys are born of captures
+        with pytest.raises(DomainError) as e:
+            put(shots, tmp_path, old + shot("a.png"))
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "PLAN") and "board" in e.value.why
     f, g = tmp_path / "a.png", tmp_path / "b.toml"
     f.write_bytes(PNG)
-    g.write_text(PLAN)
+    g.write_text(shot("a.png"))
     h = tmp_path / "sub"
     h.mkdir()
     (h / "a.png").write_bytes(PNG)
     deposit = lambda files: kind_of(lambda: shots.cards.deposit_set("1", "screens", files, ORCHESTRATOR))  # noqa: E731
     assert deposit([f]) == (Kind.INVALID, "MANIFEST") and deposit([g, g.with_name("c.toml")]) == (Kind.INVALID, "MANIFEST")
     assert deposit([g, f, h / "a.png"]) == (Kind.INVALID, "SHOT")  # two files of one name
-    g.write_text(PLAN + shot("absent.png"))
+    g.write_text(shot("absent.png"))
     assert deposit([g, tmp_path / "absent.png"]) == (Kind.NOT_FOUND, "FILE")
     assert shots.cards.get("1").artifacts == [] and not shots.media.exists()
-
-
-@pytest.mark.parametrize(
-    ("text", "where"),
-    [
-        ("[x]", "clé inconnue 'x'"),
-        ("axes = 3\n[[keys]]", "axes"),
-        ("", "au moins une clé"),
-        ("[axes]\nDevice = ['a']\n[[keys]]\nid='a'", "axes.Device"),
-        ("[axes]\nd = []\n[[keys]]\nid='a'", "axes.d"),
-        ("[[keys]]\nid = 'A'\nlabel = 'l'\nexpect = 'e'", "keys[0].id"),
-        ("[[keys]]\nid = 'a'\nlabel = 'l'", "keys[0].expect"),
-        ("[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\nfoo = 1", "keys[0].foo"),
-        ("[axes]\nd = ['a']\n[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'", "keys[0].configs"),
-        ("[axes]\nd = ['a']\n[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\nconfigs = ['d=z']", "valeur 'z'"),
-        ("[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\nconfigs = ['', '']", "les mêmes"),
-        ("[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\n[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'", "a est demandée deux fois"),
-        ("[[keys]]\nid = 'a'\nlabel = 'l'\nexpect = 'e'\n" * 51, "50 clés"),
-    ],
-)
-def test_a_plan_mistake_is_refused_with_its_place(text, where):
-    with pytest.raises(DomainError) as e:
-        d.manifest(text, [])
-    assert e.value.kind == Kind.INVALID and where in e.value.why
 
 
 def test_an_image_is_told_by_its_first_bytes():
@@ -784,20 +798,21 @@ def test_an_image_is_told_by_its_first_bytes():
 
 
 def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_path):
-    _, capture = put(shots, tmp_path, PLAN + shot("a.png"), ["a.png"])
+    shots.commit()
+    [capture] = put(shots, tmp_path, shot("a.png"))
     told = shots.cards.comment("1", Comment(artifact=capture.id, text="  Le bandeau déborde. "), DIRECTOR)
     assert (told.text, told.told) == ("Le bandeau déborde.", "queued")
     assert shots.sessions.get("card-1").messages[-1].body.startswith("Commentaire sur une capture de ta carte 1 « Le tri » (a.png)")
-    [c] = shelves(shots)["screens"].versions[-1].proofs[0].after.comments
+    [c] = versions(shots)[-1].proofs[0].after.comments
     assert (c.text, c.actor_name) == ("Le bandeau déborde.", "director")
     assert shots.cards.get("1").journal[-1].kind == "comment"
     assert shots.cards.comment("1", Comment(artifact=capture.id, text="ok"), ORCHESTRATOR).told == ""
 
 
 def test_a_comment_is_refused_with_why(shots, tmp_path):
-    plan, capture = put(shots, tmp_path, PLAN + shot("a.png"), ["a.png"])
+    shots.commit()
+    [capture] = put(shots, tmp_path, shot("a.png"))
     comment = lambda **kw: shots.cards.comment("1", Comment(**{"artifact": capture.id, "text": "ok", **kw}), DIRECTOR)  # noqa: E731
-    assert kind_of(lambda: comment(artifact=plan.id)) == (Kind.NOT_FOUND, "CAPTURE")
     assert kind_of(lambda: comment(artifact=999)) == (Kind.NOT_FOUND, "CAPTURE")
     assert kind_of(lambda: comment(text="x" * 301)) == (Kind.INVALID, "TEXT")
     shots.cards.archive("1", DIRECTOR, "fini")
