@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
+import { boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null });
 const BOARD: BoardView = {
@@ -57,7 +57,7 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux", keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }]).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([]), []);
-  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "" });
+  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "", ask: { to: "", picks: {} } });
 });
 
 test("a board's repository and its clone, in words", () => {
@@ -246,4 +246,11 @@ test("a line of a text is its span, for the editor's cursor", () => {
   assert.deepEqual(boardLineSpan("ab\ncde\nf", 1), [0, 2]);
   assert.equal(boardLineSpan("ab", 0), null);
   assert.equal(boardLineSpan("ab", 2), null);
+});
+
+test("a card is sent with its board, its type and, when something is asked for its next step, the demand", () => {
+  const card = { title: " Le tableau ", brief: " Une page. ", type: "fix", ask: { to: "", picks: {} } };
+  assert.deepEqual(toBoardCardRequest("self", card), { title: "Le tableau", brief: "Une page.", board: "self", type: "fix" });   // nothing asked: no demand
+  const asked = { ...card, ask: { to: "", picks: { framing: "required", proto: "optional" } } } as const;
+  assert.deepEqual(toBoardCardRequest("self", asked).ask, { to: "", required: ["framing"], optional: ["proto"] });
 });

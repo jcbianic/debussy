@@ -1,15 +1,16 @@
 """journal: a card's journal, read in one place. It touches no file, no process, no ledger: it is handed the lines the ledger holds (and
 what their boards call their words, and the parties' names) and returns what the card shows of them, the brick's views. A line's data
-is written and read here, and nowhere else, but for the three keys the board folds (`board.fold`: an artifact's `type`, a decision's
-`decision` and `option`): they are written here and read there.
+is written and read here, and nowhere else, but for the keys the board folds (`board.fold`: an artifact's `type`, a decision's
+`decision` and `option`, a demand's `for`, `required` and `optional`): they are written here and read there.
 
 The **journal** is the ordered, append-only list of what happened to a card, each line typed and signed by who declared it: the only
 truth about the card. Each line keeps the state the card was at once it was written (the one a `state` line enters), so a journal is
 read at any scope: a card's, a board's (the lines of its cards), a state's (the lines written while a card was at one state of a board),
 the instance's (every card's line). Lines always come in the journal's order.
 
-    deposit(…) / decision(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a question
-                                                   answered, of a kind its type declares (naming the line it answers: `to`)
+    deposit(…) / decision(…) / demand(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a demand
+                                                   for a step, of a question answered, of a kind its type declares (naming the line
+                                                   it answers: `to`)
     deposited(line) / chosen(line) / replied(line) / answered(line)   what such a line holds, typed
     facts(state, lines)                            what a board reads of a card: its last deposit of each type, its last decision of each,
                                                    and its lines, each with its kind and the place of the line it answers
@@ -33,7 +34,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from debussy.board import ArtifactTypeView, DecisionView, Facts, Line, WaitingView, fold
+from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
 from debussy.card.model import CardEntry, Choice, Deposit, Entry, EntryKind, Plan, Proof, Question, Reply, Shot
 from debussy.card.views import (
     AnswerView,
@@ -42,6 +43,7 @@ from debussy.card.views import (
     ArtifactView,
     AwaitedView,
     CommentView,
+    CourseStage,
     CourseStep,
     DecisionTaken,
     JournalLine,
@@ -55,16 +57,22 @@ from debussy.card.views import (
 from debussy.kernel import clock
 from debussy.kernel.caller import Caller, key, shown
 
+OFF_BOARD = (
+    "off-board",
+    "Hors du board",
+)  # the id and the label of the stage of the states a card went to that its board no longer declares
+
 WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision")
 
 
 @dataclass(frozen=True)
 class Words:
-    """What a card's board and its type declare now, as the journal reads it: the board's states (in order, with their labels), the
-    type's types of artifact (in order, with their label, group and form), what each of its decisions is taken on, and the kinds of line
+    """What a card's board and its type declare now, as the journal reads it: the board's states (in order, with their labels) and the
+    columns that group them (its course's big steps), the type's types of artifact (in order, with their label, group and form), what each of its decisions is taken on, and the kinds of line
     its journal takes (ADR 0022), by their labels. A word they do not declare (any more) is shown as it is."""
 
     states: Mapping[str, str] = field(default_factory=dict)
+    columns: Sequence[ColumnView] = ()
     types: Sequence[ArtifactTypeView] = ()
     decisions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     kinds: Mapping[str, str] = field(default_factory=dict)
@@ -98,6 +106,13 @@ def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str
     """The line of a decision taken on a card: `text`, the decision and its option in words, as the board names them now."""
     data = {"decision": c.decision, "option": c.option, "note": c.note, "green": "1" if c.green else ""}
     return Entry(card, at, actor, "decision", text, data=data, state=state)
+
+
+def demand(card: int, at: str, actor: Caller, text: str, to: str, required: Sequence[str], optional: Sequence[str], state: str) -> Entry:
+    """The line of a demand: `text`, the step it aims at (`to`) and the artifacts asked of it in words; the types required and optional,
+    each a list of words separated by spaces, as the board folds them."""
+    data = {"for": to, "required": " ".join(required), "optional": " ".join(optional)}
+    return Entry(card, at, actor, "demand", text, data=data, state=state)
 
 
 def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -> Entry:
@@ -172,12 +187,13 @@ def _question_of(x: dict[str, Any]) -> Question:
 
 def facts(state: str, lines: Iterable[Entry], type: str = "") -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
-    of each (its option, its place), and its lines (each with its kind and the place of the line it answers), by the journal's order.
-    The board folds the deposits and the decisions (`board.fold`); the card says which line answers which."""
+    of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it
+    answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
+    line answers which."""
     found = list(lines)
-    deposits, decisions = fold(found)
+    deposits, decisions, demands = fold(found)
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
-    return Facts(state=state, type=type, deposits=deposits, decisions=decisions, lines=placed)
+    return Facts(state=state, type=type, deposits=deposits, decisions=decisions, demands=demands, lines=placed)
 
 
 def artifacts(lines: Iterable[Entry], words: Words, names: Mapping[str, str] | None = None) -> list[ArtifactView]:
@@ -353,21 +369,32 @@ def since(lines: Iterable[Entry]) -> str:
     return next((e.at for e in reversed(list(lines)) if e.kind == "state"), "")
 
 
-def course(lines: Iterable[Entry], words: Words, state: str, now: str) -> list[CourseStep]:
-    """The card's course on its board: each state it declares, in order (and those the card went to that it no longer declares, after),
-    with the card's visits (from its `state` lines), the time it spent there (to `now` for the current one), and whether it is there,
-    was there, or never went."""
+def course(lines: Iterable[Entry], words: Words, state: str, now: str) -> list[CourseStage]:
+    """The card's course on its board: a stage per column, in order, each with its states as steps (and the states the card went to
+    that its board no longer declares, in a last stage), the card's visits (from its `state` lines), the time it spent there (to `now`
+    for the current one), and whether it is there, was there, or never went. A stage is current, visited or never as its steps say."""
     moves = [e for e in lines if e.kind == "state"]
     visits: dict[str, list[Visit]] = {}
     for i, e in enumerate(moves):
         visits.setdefault(e.text, []).append(Visit(entered=e.at, left=moves[i + 1].at if i + 1 < len(moves) else None))
-    order = [*words.states, *(s for s in visits if s not in words.states)]
-    out: list[CourseStep] = []
-    for s in order:
+
+    def step(s: str) -> CourseStep:
         v = visits.get(s, [])
         status: Literal["current", "visited", "never"] = "current" if s == state else "visited" if v else "never"
-        seconds = sum(_seconds(x.entered, x.left or now) for x in v)
-        out.append(CourseStep(state=s, label=words.states.get(s, s), status=status, visits=v, seconds=seconds))
+        return CourseStep(
+            state=s, label=words.states.get(s, s), status=status, visits=v, seconds=sum(_seconds(x.entered, x.left or now) for x in v)
+        )
+
+    def stage(id: str, label: str, states: Iterable[str]) -> CourseStage:
+        steps = [step(s) for s in states]
+        status: Literal["current", "visited", "never"] = (
+            "current" if any(s.status == "current" for s in steps) else "visited" if any(s.visits for s in steps) else "never"
+        )
+        return CourseStage(stage=id, label=label, status=status, seconds=sum(s.seconds for s in steps), steps=steps)
+
+    out = [stage(c.id, c.label, c.states) for c in words.columns]
+    if strays := [s for s in visits if s not in words.states]:
+        out.append(stage(*OFF_BOARD, strays))
     return out
 
 

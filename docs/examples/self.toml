@@ -15,19 +15,19 @@ label = "Cadrage"
 id = "build"
 label = "Construction"
 from = ["framing", "validation"]
-when = { decision = "framing" }
+when = [{ decision = "framing" }, { demanded = true }]
 
 [[states]]
 id = "validation"
 label = "À valider"
 from = ["build"]
-when = { artifact = "demo" }
+when = [{ artifact = "demo" }, { demanded = true }]
 
 [[states]]
 id = "landing"
 label = "Atterrissage"
 from = ["validation"]
-when = [{ decision = "validation" }, { artifact = "pr" }]
+when = [{ decision = "validation" }, { artifact = "pr" }, { demanded = true }]
 
 [[states]]
 id = "delivered"
@@ -135,6 +135,13 @@ id = "answer"
 label = "Réponse du Directeur"
 by = "director"
 answers = "question"
+
+# Le retour d'un prototype (artefact de forme `prototype`) : une note libre, hors de toute question, que le Directeur écrit depuis le cadre.
+# Un choix, lui, répond à un questionnaire déposé avant : il n'a pas besoin de genre.
+[[types.journal]]
+id = "prototype-answer"
+label = "Retour sur un prototype"
+by = "director"
 
 [agents.card-orchestrator]
 instructions = """

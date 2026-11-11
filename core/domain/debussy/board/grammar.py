@@ -57,7 +57,8 @@ whose grammar is this module's:
     label = "Le changement"
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
     form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
-                                        # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for)
+                                        # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
+                                        # prototype (one self-contained HTML page the console plays in an isolated frame)
                                         # or link (an https address, a PR, a ticket); see the Card brick
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` or `on` may ask for it
@@ -136,11 +137,13 @@ and its function is the post's: a Board Master, a Stage Master, an Orchestrator,
 or adopted, given what the core and the instance declare (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
-A condition (`when`) is one of two forms, naming what at least one card type (a lane type, for a lane) declares, and concerning only
-the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
-`{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after the last deposit of
-each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator reads it and
-moves the card (ADR 0021, 0022).
+A condition (`when`) is one of three forms, the first two naming what at least one card type (a lane type, for a lane) declares, and
+concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
+deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
+the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator
+reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
+required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
+conditions, never replaces them (ADR 0044).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
 the board's repository on GitHub by their filters (`IssueGroup`, checked by `checked_group`); a card is **armed** from one of them."""
@@ -193,6 +196,7 @@ from debussy.board.model import (
     Condition,
     Decided,
     Decision,
+    Demanded,
     Deposited,
     JournalKind,
     Option,
@@ -511,9 +515,15 @@ class _Reader:
     def condition(self, value: Any, at: str) -> Condition:
         c = self.table(value, at)
         lane = {"cards", "lanes"} & c.keys()
-        if len(c) != 1 or not ({"artifact", "decision"} & c.keys() or lane):
-            more = " ou { cards = [...] } ou { lanes = [...] }" if self.lane else ""
+        if len(c) != 1 or not ({"artifact", "decision", "demanded"} & c.keys() or lane):
+            more = " ou { cards = [...] } ou { lanes = [...] }" if self.lane else " ou { demanded = true }"
             raise self.bad(at, f'une condition est {{ artifact = "<type>" }} ou {{ decision = "<id>" }}{more}')
+        if "demanded" in c:
+            if self.lane:
+                raise self.bad(f"{at}.demanded", "n'existe que pour une carte : [[states]]")
+            if c["demanded"] is not True:
+                raise self.bad(f"{at}.demanded", "true : les artefacts demandés pour entrer dans cet état")
+            return Demanded()
         if lane and not self.lane:
             raise self.bad(f"{at}.{next(iter(lane))}", "n'existe que pour une lane : [[lanes.states]]")
         if "cards" in c:

@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from typing import Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import seconds
 from debussy.kernel.errors import invalid, not_found, refused
 
 type RunStatus = Literal["starting", "running", "done", "failed", "stopped", "lost"]
@@ -328,16 +329,30 @@ def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
 RESULT_TOLD = 1500  # how much of a sub-session's result its owner is told; the rest is in its run
 
 
+def result_end(run: Run) -> str:
+    """The end of a run's result, what its owner is told of it (`RESULT_TOLD` characters at most); the rest is in its run."""
+    result = run.result.strip()
+    return "…" + result[-RESULT_TOLD:] if len(result) > RESULT_TOLD else result
+
+
 def ended_note(name: str, run: Run) -> str:
     """What the owner of a sub-session is told when one of its runs ends: which, how, the end of its result, and where to read it all."""
-    result = run.result.strip()
-    if len(result) > RESULT_TOLD:
-        result = "…" + result[-RESULT_TOLD:]
+    result = result_end(run)
     lines = [f"La sous-session {name} a fini son run {run.n} : {run.status}."]
     if result:
         lines += ["", result]
     lines += ["", f"Tout ce qu'elle a fait : `debussy session show --name {name}`."]
     return "\n".join(lines)
+
+
+LAUNCH_S = 30  # how long a run may wait for its process before the pass calls it lost: a launch takes a moment, not this
+
+
+def launching(r: Run, at: str) -> bool:
+    """Whether the run is still being launched at `at`: written `starting` with no pid yet, its launcher (a thread of this process or
+    another process) about to write its pid or its failure. The pass leaves it to its launcher, `LAUNCH_S` at most: no process to
+    observe is not a lost one yet."""
+    return r.status == "starting" and r.pid is None and seconds(r.started_at, at) <= LAUNCH_S
 
 
 def settled(alive: bool, exit_code: int | None, error: bool) -> RunStatus:
