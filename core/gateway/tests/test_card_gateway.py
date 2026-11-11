@@ -295,7 +295,7 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
     head = world.commit()
     [shot] = world.cards.deposit_set("1", "screens", [plan, png])
     ok = client.post("/cards/1/comments", json={"artifact": shot.id, "text": "Le bandeau déborde."})
-    assert ok.status_code == 200 and ok.json()["text"] == "Le bandeau déborde."
+    assert ok.status_code == 200 and ok.json()["text"].endswith("« Le bandeau déborde. »")
     [screens] = [t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens"]
     [version] = screens["versions"]
     assert version["commit"] == head
@@ -307,6 +307,14 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
         None,
     )
     assert client.post("/cards/1/comments", json={"artifact": 99, "text": "x"}).status_code == 404
+    batch = client.post("/cards/1/comments", json=[{"artifact": shot.id, "validated": True}, {"artifact": shot.id, "text": "Vu"}])
+    assert batch.status_code == 200 and batch.json()["count"] == 2
+    assert (
+        client.post("/cards/1/comments", json=[{"artifact": shot.id, "validated": True}, {"artifact": 99, "text": "x"}]).status_code == 404
+    )
+    assert client.post("/cards/1/comments", json=[{"artifact": shot.id}]).status_code == 422  # neither a text nor a verdict
+    [version] = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens")["versions"]
+    assert version["validated"] == 1 and version["proofs"][0]["validated"] and len(version["proofs"][0]["before"]["comments"]) == 3
 
 
 def test_a_cards_diff_is_what_its_sessions_changed(client, world):

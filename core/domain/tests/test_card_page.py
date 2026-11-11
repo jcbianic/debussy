@@ -798,12 +798,17 @@ def test_an_image_is_told_by_its_first_bytes():
 
 def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_path):
     shots.commit()
-    [capture] = put(shots, tmp_path, shot("a.png"))
+    [capture] = put(shots, tmp_path, shot("a.png", config="device=mobile,theme=dark"))
     told = shots.cards.comment("1", Comment(artifact=capture.id, text="  Le bandeau déborde. "), DIRECTOR)
-    assert (told.text, told.told) == ("Le bandeau déborde.", "queued")
-    assert shots.sessions.get("card-1").messages[-1].body.startswith("Commentaire sur une capture de ta carte 1 « Le tri » (a.png)")
+    assert (told.count, told.told) == (1, "queued")
+    body = shots.sessions.get("card-1").messages[-1].body
+    assert (
+        body.startswith("Retour sur ta carte 1 « Le tri »")
+        and "home · device=mobile,theme=dark" in body
+        and "« Le bandeau déborde. »" in body
+    )
     [c] = versions(shots)[-1].proofs[0].after.comments
-    assert (c.text, c.actor_name) == ("Le bandeau déborde.", "director")
+    assert (c.text, c.actor_name, c.validated) == ("Le bandeau déborde.", "director", False)
     assert shots.cards.get("1").journal[-1].kind == "comment"
     assert shots.cards.comment("1", Comment(artifact=capture.id, text="ok"), ORCHESTRATOR).told == ""
 
@@ -814,8 +819,91 @@ def test_a_comment_is_refused_with_why(shots, tmp_path):
     comment = lambda **kw: shots.cards.comment("1", Comment(**{"artifact": capture.id, "text": "ok", **kw}), DIRECTOR)  # noqa: E731
     assert kind_of(lambda: comment(artifact=999)) == (Kind.NOT_FOUND, "CAPTURE")
     assert kind_of(lambda: comment(text="x" * 301)) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: comment(text="  ")) == (Kind.INVALID, "COMMENT")  # neither a text nor a verdict
+    assert kind_of(lambda: shots.cards.comment("1", [], DIRECTOR)) == (Kind.INVALID, "COMMENT")
     shots.cards.archive("1", DIRECTOR, "fini")
     assert kind_of(lambda: comment()) == (Kind.REFUSED, "ARCHIVED")
+
+
+def feedback_put(w, tmp_path):
+    """Two keys, one of them in two configs, at one commit: the captures' places."""
+    w.commit()
+    return [
+        c.id
+        for c in put(
+            w,
+            tmp_path,
+            shot("a.png", config="device=mobile,theme=dark")
+            + shot("b.png", config="device=desktop,theme=light")
+            + shot("c.png", key="empty", description="Vide"),
+            ["a.png", "b.png", "c.png"],
+        )
+    ]
+
+
+def test_a_batch_of_verdicts_and_comments_is_written_whole_and_told_once(shots, tmp_path):
+    a, b, c = feedback_put(shots, tmp_path)
+    shots.sessions.get("card-1")  # the orchestrator exists: the deposit woke it
+    sent = len(shots.sessions.get("card-1").messages)
+    out = shots.cards.comment(
+        "1",
+        [Comment(artifact=a, validated=True), Comment(artifact=b, text="Trop bas."), Comment(artifact=c, text="Vu", validated=True)],
+        DIRECTOR,
+    )
+    assert out.count == 3 and out.told == "queued"
+    messages = shots.sessions.get("card-1").messages
+    assert len(messages) == sent + 1  # one message for the batch
+    body = messages[-1].body
+    assert "home · device=mobile,theme=dark" in body and ": validée" in body and "« Trop bas. »" in body and "validée, « Vu »" in body
+    assert [x.kind for x in shots.cards.get("1").journal[-3:]] == ["comment"] * 3
+    proofs = {(p.key, p.config): p for p in versions(shots)[-1].proofs}
+    assert [p.validated for p in proofs.values()] == [True, False, True]
+    assert versions(shots)[-1].validated == 2
+
+
+def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path):
+    a, b, _ = feedback_put(shots, tmp_path)
+    before = shots.cards.journal(card="1").model_dump()
+    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, validated=True), Comment(artifact=999, text="x")], DIRECTOR)) == (
+        Kind.NOT_FOUND,
+        "CAPTURE",
+    )
+    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, validated=True), Comment(artifact=b)], DIRECTOR)) == (
+        Kind.INVALID,
+        "COMMENT",
+    )
+    assert shots.cards.journal(card="1").model_dump() == before
+
+
+def test_a_verdict_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots, tmp_path):
+    a, b, _ = feedback_put(shots, tmp_path)
+    before = shots.cards.journal(card="1").model_dump()
+    assert kind_of(
+        lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, validated=True)], ORCHESTRATOR)
+    ) == (
+        Kind.REFUSED,
+        "NOT_YOURS",
+    )
+    assert shots.cards.journal(card="1").model_dump() == before
+    assert shots.cards.comment("1", Comment(artifact=a, text="Un mot"), ORCHESTRATOR).count == 1  # a text stays open to it
+
+
+def test_a_verdict_holds_for_the_commit_of_its_capture_alone(shots, tmp_path):
+    [a, *_] = feedback_put(shots, tmp_path)
+    shots.cards.comment("1", Comment(artifact=a, validated=True), DIRECTOR)
+    shots.commit("more")
+    put(shots, tmp_path, shot("a.png", config="device=mobile,theme=dark"))
+    first, second = versions(shots)
+    assert (first.validated, second.validated) == (1, 0)
+    assert [p.validated for p in second.proofs] == [False]
+
+
+def test_the_last_verdict_counts_whichever_side_it_was_given_on(shots, tmp_path):
+    shots.commit()
+    before, _ = put(shots, tmp_path, shot("v.png", side="before", ref="v5") + shot("a.png"), ["v.png", "a.png"])
+    shots.cards.comment("1", Comment(artifact=before.id, validated=True), DIRECTOR)
+    [p] = versions(shots)[-1].proofs
+    assert p.validated and versions(shots)[-1].validated == 1
 
 
 def test_a_config_is_refused_whole_with_what_is_allowed_and_whole_or_nothing(shots, tmp_path):
