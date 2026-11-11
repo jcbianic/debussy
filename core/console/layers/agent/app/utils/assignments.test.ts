@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentFaceUrl, agentPath, agentProposalDecision, agentProposalMakes, agentTab, agentTabQuery, agentTabs,
+  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, agentProposalDecision, agentProposalMakes, agentTab, agentTabQuery, agentTabs,
   comparedOutcomes, comparedRows, emptyLearning, toLearningRequest,
 } from "./assignments.ts";
 import type { ComparedAgent, PostComparison } from "./assignments.ts";
 
-test("an agent's page is at its id, its face beside it, both escaped", () => {
+test("an agent's page is at its id, escaped", () => {
   assert.equal(agentPath("lead"), "/organisation/lead");
-  assert.equal(agentFaceUrl("a b"), "/api/agents/a%20b/face");
+  assert.equal(agentPath("a b"), "/organisation/a%20b");
 });
 
 test("its view is in the URL: its assignments by default, its instructions or its versions when asked", () => {

@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ref } from "vue";
+import { gateway, mountComposable, tick, startEach } from "../../test/composable.ts";
+import { usePersona } from "./usePersona.ts";
+
+startEach(import.meta.url);
+
+const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+const route = (owner: string) => `GET /api/assignments/${encodeURIComponent(owner)}/persona`;
+
+test("the persona of an owner is read once, and never read again", async () => {
+  gateway.on(route("assignment:1"), ravel);
+  const { result, unmount } = await mountComposable(() => usePersona(() => "assignment:1"));
+  assert.deepEqual(result.persona.value, ravel);
+  await tick(10_000);
+  assert.equal(gateway.to(route("assignment:1")).length, 1);
+  await unmount();
+});
+
+test("no owner yet reads nothing; the owner, once known, is read; another owner is read in its turn", async () => {
+  gateway.on(route("assignment:1"), ravel);
+  gateway.on(route("assignment:2"), { ...ravel, id: "scout", name: "Satie" });
+  const owner = ref("");
+  const { result, unmount } = await mountComposable(() => usePersona(owner));
+  const shown = () => result.persona.value?.name ?? null;
+  assert.equal(gateway.calls.length, 0);
+  assert.equal(shown(), null);
+  owner.value = "assignment:1";
+  await tick(0);
+  assert.equal(shown(), "Ravel");
+  owner.value = "assignment:2";
+  await tick(0);
+  assert.equal(shown(), "Satie");
+  assert.equal(gateway.calls.length, 2);
+  await unmount();
+});
+
+test("an owner no agent is (the Director's, a sub-session's) has no persona: null is the answer, and a failed read says as much", async () => {
+  gateway.on(route("director"), null);
+  const { result, unmount } = await mountComposable(() => usePersona(() => "director"));
+  assert.equal(result.persona.value, null);
+  assert.equal(gateway.to(route("director")).length, 1);
+  await tick(10_000);
+  assert.equal(gateway.to(route("director")).length, 1);
+  await unmount();
+  const failing = await mountComposable(() => usePersona(() => "assignment:9"));   // no route: the fake gateway fails the read
+  assert.equal(failing.result.persona.value, null);
+  await failing.unmount();
+});
