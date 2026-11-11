@@ -32,6 +32,7 @@ from debussy.board.model import (
     Post,
     State,
     Waiting,
+    Watch,
     holds,
     may_write,
 )
@@ -363,6 +364,7 @@ class Definition:
     # agents by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
     lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
     routines: tuple[Routine, ...] = ()
+    watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0044); None: no task master
 
     def agent(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""
@@ -374,6 +376,7 @@ class Definition:
         found += [(stage_post(s.label), s.master) for s in self.cards.states if s.master]
         found += [(self.cards.post(t), t.orchestrator) for t in self.cards.types if t.orchestrator]
         found += [(self.lanes.post(t), t.orchestrator) for t in self.lanes.types if t.orchestrator]
+        found += [("Task Master", self.watch.master)] if self.watch else []
         return found
 
 
