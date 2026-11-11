@@ -101,7 +101,12 @@ session : une garde contre l'erreur, jamais une frontière, ADR 0018). La liste 
 **La console** (livrée, tranche 8b, `console/layers/queue/`) : l'onglet **File** de la page Observabilité, comme Machine et Quota (la meta `observability` de sa page) : ce qui tourne (depuis quand, le délai
 restant avant son timeout), ce qui attend (son rang et pourquoi, dit par la brique : la console ne le recalcule pas), l'historique récent, la sortie du job choisi et « Annuler » en deux étapes. La liste
 est relue toutes les 5 s (le grand livre seul, et une réponse identique n'est pas redessinée) ; la sortie, un verbe à part, est lue par son offset quand un job est choisi, quand son état change (sa fin
-apporte les dernières lignes) et tant qu'il tourne, jamais au tic d'un job qui ne tourne pas. Les modèles de Queue ont leur nom (`QueueCeilings`, `SetQueueCeilings`) : ceux de Session, `Ceilings`
+apporte les dernières lignes) et tant qu'il tourne, jamais au tic d'un job qui ne tourne pas. **Le rail et l'instance** (livrés, tranche 8c) : le rail de l'onglet File lit les réglages d'instance (plafond, délai en minutes, niveau qui retient, chacun avec son origine, ses bornes lues de la
+passerelle) et le Directeur les règle ou rend la main à l'environnement ; une session ne passe pas par la console. Ce que **l'instance** dit au Directeur : une ligne `queue_held` (ton `warn`,
+sans acte) quand la machine retient la file, c'est-à-dire qu'un job attend et que la dernière passe a vu la machine au niveau qui retient (`Queue.held`, la mémoire et le grand livre, rien d'extérieur :
+la page de l'instance est sondée) ; `build.py` la lui remet (`queue_held=`), l'instance ne nomme pas Queue.
+
+Les modèles de Queue ont leur nom (`QueueCeilings`, `SetQueueCeilings`) : ceux de Session, `Ceilings`
 et `SetCeilings`, les masquaient dans le contrat OpenAPI.
 
 ## Le découpage
