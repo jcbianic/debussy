@@ -79,6 +79,27 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
     assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"]] == [1]
 
 
+def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
+    world.define("auto", AUTO)
+    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": []}
+    world.paused = True  # the pass is held: the card's orchestrator is not started
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    waits = client.get("/cards/board/auto/waiting").json()["cards"]
+    assert [(w["card"], w["title"], w["reason"], w["rank"]) for w in waits] == [(1, "T", "start", 0)] and waits[0]["since"]
+    assert client.get("/cards/board/ghost/waiting").status_code == 404
+
+
+def test_what_a_board_has_cost_and_delivered_is_served(client, world):
+    world.define("auto", AUTO)
+    assert client.get("/cards/board/auto/stats").json() == {
+        "board": "auto", "cost_24h_usd": 0, "cost_7d_usd": 0, "cost_usd": 0, "budget_per_card_usd": None,
+        "delivery_median_s": None, "failure_rate": None, "delivered": 0, "failed": 0, "running": 0,
+    }  # fmt: skip
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.get("/cards/board/auto/stats").json()["running"] == 1
+    assert client.get("/cards/board/ghost/stats").status_code == 404
+
+
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
     world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
     client.post("/cards", json={"title": "T", "board": "auto"})
@@ -94,10 +115,10 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
 
 def test_the_cards_of_every_board_are_counted_by_state(client, world):
     world.add_board("self", "todo", "draft")
-    assert client.get("/cards/counts").json() == {"boards": {}}
+    assert client.get("/cards/counts").json() == {"boards": {}, "awaiting": {}}
     client.post("/cards", json={"title": "Un", "board": "self"})
     client.post("/cards", json={"title": "Deux", "board": "self"})
-    assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}}
+    assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}, "awaiting": {}}
 
 
 def test_a_journal_is_read_at_a_scope(client, world):
@@ -172,6 +193,10 @@ def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
     assert client.post("/cards/1/answers", json=[mine, {**mine, "option": "z"}]).status_code == 422  # one is wrong: none is written
     assert client.post("/cards/1/answers", json=[]).status_code == 422
     assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "reply"]) == 3
+    closed = client.post("/cards/1/answers", json={"answers": [mine], "closing": "Voilà."})
+    assert closed.status_code == 200 and closed.json()["count"] == 1
+    assert [e["text"] for e in client.get("/cards/1").json()["journal"] if e["kind"] == "closing"] == ["Voilà."]
+    assert client.post("/cards/1/answers", json={"answers": []}).status_code == 422
 
 
 def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(client, world, tmp_path):

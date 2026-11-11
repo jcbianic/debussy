@@ -32,7 +32,7 @@ from debussy.kernel.text import TITLE_MAX
 
 # what the core writes, by its verbs
 type EntryKind = Literal[
-    "created", "type", "state", "archived", "unarchived", "artifact", "decision", "demand", "reply", "comment", "progress"
+    "created", "type", "state", "archived", "unarchived", "artifact", "decision", "demand", "reply", "closing", "comment", "progress"
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)

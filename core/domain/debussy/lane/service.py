@@ -16,6 +16,8 @@
   cards(key)              the cards it holds, placed in the columns of its board (`Cards.on_board(board, only=…)`)
   archive(key, caller, reason)  the Director's act: out of the default lists, its state no longer changes; kept with its journal, which
                           says who and why. Idempotent: the first archiving stays; its orchestrator is told, if it has one
+  progress(key, text, caller)  where the lane is, in a few words on one line: a line of the core's kind `progress` in its journal, the last
+                          one shown with its activity; refused on an archived lane
   tell(key, text, caller) a message to the lane's orchestrator, an agent the lane owns (`lane:<id>`, named `lane-<id>`); when it has none,
                           the message makes it born, if the lane's type declares one, and starts it on what it is told first: its board's
                           words, the lane, its cards and the commands (`model.briefed`). Nothing else starts it: a lane opened to park
@@ -36,7 +38,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import Boards, Facts, MoveView, Orchestration, Rules, checked_id, checked_state
+from debussy.board import Boards, Facts, MoveView, Orchestration, Rules, Works, checked_id, checked_state
 from debussy.card import Cards, CardsOnBoard, CardView
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
@@ -46,8 +48,8 @@ from debussy.kernel.text import checked_text, checked_title
 from debussy.lane import model as d
 from debussy.lane.model import Entry, Held, LaneEntry
 from debussy.lane.store import LaneStore
-from debussy.lane.views import CardTold, LaneDetail, LaneLine, LaneListing, LaneRoster, LaneView, NewLane, Woken
-from debussy.session import Sessions, Told
+from debussy.lane.views import CardTold, LaneActivity, LaneDetail, LaneLine, LaneListing, LaneRoster, LaneView, NewLane, Woken
+from debussy.session import Sessions, SessionView, Told
 
 
 class Lanes:
@@ -126,6 +128,17 @@ class Lanes:
         if first:  # the first archiving only, once it is committed: a refusal (the pause) does not undo it
             self._tell_orchestrator(archived, d.archived_text(archived, reason.strip()), caller)
         return self._view(archived)
+
+    def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> LaneLine:
+        """Where the lane is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with its
+        activity. Refused on an archived lane."""
+        said = checked_title(text, required=True)
+        with self._lock, self._store.transaction():
+            lane = self._need(key)
+            d.movable(lane)
+            e = self._store.write(Entry(lane.id, self._clock(), caller, "progress", said))
+            names = self._sessions.names(x.ref for x in [caller] if x.kind == "session")
+        return LaneLine.of(e, names)
 
     def join(self, key: str, cards: Sequence[int], caller: Caller = DIRECTOR, move: bool = False) -> LaneRoster:
         """Cards of the lane's board join it, in one transaction with a `joined` line each: all or none (a card of another board, an
@@ -245,17 +258,28 @@ class Lanes:
             lane = self._need(key)
             journal = self._store.journal(lane.id)
             names = self._sessions.names(e.actor.ref for e in journal if e.actor.kind == "session")  # a party is shown by its name
+            direct = self._sessions.find(owner=d.owner(lane.id), archived=None)  # given to it by hand, outside an agent
+        owned = self._agents.owned(d.owner(lane.id))
+        sessions = sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True)
         rules = self._rules(lane.board)
         type = rules.lanes.type_of(Facts(type=lane.type)) if rules else None
         moves: list[MoveView] = []
-        if rules and lane.archived_at is None:  # its board's judgement, while it is not archived and the board reads
-            with self._lock:
-                facts = self._facts(lane)
-            moves = rules.lanes.moves(facts)
         with self._lock:
+            facts = self._facts(lane)
             held = self._store.holds(lane.id)
+        if rules and lane.archived_at is None:  # its board's judgement, while it is not archived and the board reads
+            moves = rules.lanes.moves(facts)
         return LaneDetail(
-            lane=LaneView.of(lane, _labels(rules)), type=type, journal=[LaneLine.of(e, names) for e in journal], moves=moves, cards=held
+            lane=LaneView.of(lane, _labels(rules)),
+            activity=self._activity(
+                lane, journal, facts, sessions, owned.current(), rules, type is not None and type.orchestrator is not None
+            ),
+            sessions=sessions,
+            orchestrator=owned.current(),
+            type=type,
+            journal=[LaneLine.of(e, names) for e in journal],
+            moves=moves,
+            cards=held,
         )
 
     def cards(self, key: str) -> CardsOnBoard:
@@ -291,6 +315,42 @@ class Lanes:
         held = self._store.holds(lane.id)
         states = tuple(c.state for c in self._cards.list(ids=held).cards) if held else ()
         return Facts(state=lane.state, type=lane.type, cards=states, lanes=tuple(self._store.landing_in(lane.id)))
+
+    def _activity(
+        self,
+        lane: LaneEntry,
+        journal: Sequence[Entry],
+        facts: Facts,
+        owned: Sequence[SessionView],
+        orchestrator: SessionView | None,
+        rules: Rules | None,
+        orchestrated: bool,
+    ) -> LaneActivity:
+        """What the lane is doing now (ADR 0023): its orchestrator, its sessions and their trees, and its progress, given to its board's
+        rules, which weigh it as they weigh a card (`rules.lanes.doing`). Nothing in its journal yet makes it await the Director."""
+        active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
+        waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
+        works = Works(
+            orchestrated=orchestrated,
+            orchestrator_status="held" if waiting else orchestrator.status if orchestrator is not None else "",
+            started_at=orchestrator.started_at if orchestrator is not None else "",
+            ended_at=(orchestrator.ended_at or "") if orchestrator is not None else "",
+            active=active,
+        )
+        entered = next((e.at for e in reversed(journal) if e.kind in ("state", "opened")), lane.created_at)
+        doing = (rules if rules is not None else Rules.none()).lanes.doing(facts, [], [], works, at={}, entered=entered, now=self._clock())
+        said = next((e for e in reversed(journal) if e.kind == "progress"), None)
+        return LaneActivity(
+            word=doing.word,
+            since=doing.since,
+            late=doing.late,
+            orchestrator=orchestrator.id if orchestrator is not None else "",
+            orchestrator_name=orchestrator.name if orchestrator is not None else "",
+            active=active,
+            cost_usd=round(sum(s.tree_cost_usd for s in owned), 6),
+            progress=said.text if said is not None else "",
+            progress_at=said.at if said is not None else "",
+        )
 
     def _orchestrator(self, lane: str) -> AssignmentView | None:
         """The lane's orchestrator: the agent it owns, whatever its role, the one not archived first."""
