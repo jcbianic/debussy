@@ -9,7 +9,8 @@ const props = defineProps<{ ceilings: Ceilings; busy: boolean; error: string }>(
 defineEmits<{ set: [cap: number]; reset: []; budget: [usd: number, period: Period]; "no-budget": [] }>();
 const amount = ref<string | number>(props.ceilings.budget_usd ?? "");
 const period = ref<Period>(props.ceilings.period);
-watch(() => [props.ceilings.budget_usd, props.ceilings.period] as const, ([usd, p]) => { amount.value = usd ?? ""; period.value = p; });
+// Two sources, compared one by one: a poll that only changes `spent` leaves what the Director is typing alone.
+watch([() => props.ceilings.budget_usd, () => props.ceilings.period], ([usd, p]) => { amount.value = usd ?? ""; period.value = p; });
 const usd = computed(() => (String(amount.value).trim() === "" ? NaN : Number(amount.value)));
 const valid = computed(() => usd.value >= props.ceilings.budget_min);
 const SOURCES = { ledger: "réglé ici", env: "valeur de l'environnement", default: "valeur par défaut" } as const;

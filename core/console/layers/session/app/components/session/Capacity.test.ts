@@ -21,7 +21,7 @@ test("under the budget it says spent over the ceiling and the period, neutral, w
   const { find } = await draw({ budget_usd: 10, period: "week", spent: 3.5 });
   const line = find("[data-test=capacity-budget]")!;
   assert.match(line.textContent ?? "", /budget \$3\.50 \/ \$10\.00 \(7 j\)/);
-  assert.match(line.getAttribute("title") ?? "", /dépensé = runs terminés/);
+  assert.match(find("[data-test=capacity-budget-note]")!.textContent ?? "", /dépensé = runs terminés/);   // said on screen, not in a tooltip
   assert.equal(find("[data-test=capacity-budget-held]"), null);
 });
 
@@ -29,4 +29,9 @@ test("a reached budget is a warning", async () => {
   const { find } = await draw({ budget_usd: 10, spent: 10, budget_held: true });
   assert.match(find("[data-test=capacity-budget]")!.textContent ?? "", /\$10\.00 \/ \$10\.00 \(24 h\)/);
   assert.ok(find("[data-test=capacity-budget-held]"));
+});
+
+test("a period the console does not know is shown as the domain named it", async () => {
+  const { find } = await draw({ budget_usd: 10, period: "year" as never });
+  assert.match(find("[data-test=capacity-budget]")!.textContent ?? "", /\(year\)/);
 });

@@ -75,3 +75,13 @@ test("lifting the budget sends no_budget", async () => {
   assert.equal(result.ceilings.value?.budget_usd, null);
   await unmount();
 });
+
+test("a budget refused keeps the gateway's French message, and the budget as it was", async () => {
+  gateway.on("GET /api/sessions/ceilings", { ...ceilings(4, "default"), budget_usd: 5 });
+  gateway.on("PUT /api/sessions/ceilings", () => { throw gateway.failure(422, "le budget est d'au moins 0,01 $"); });
+  const { result, unmount } = await open();
+  assert.equal(await result.setBudget(0, "day"), false);
+  assert.match(result.failure.value, /au moins 0,01/);
+  assert.equal(result.ceilings.value?.budget_usd, 5);
+  await unmount();
+});

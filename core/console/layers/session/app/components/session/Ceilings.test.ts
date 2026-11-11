@@ -85,3 +85,30 @@ test("a busy act holds the budget's buttons", async () => {
   assert.equal(button(find, "ceilings-budget-set")!.disabled, true);
   assert.equal(button(find, "ceilings-no-budget")!.disabled, true);
 });
+
+test("a poll that only changes what was spent leaves the typed budget alone; one that changes the budget replaces it", async () => {
+  const m = await mount(Ceilings, props({ ceilings: { ...CEILINGS, budget_usd: 10, spent: 1 } }));
+  type(m.find("[data-test=ceilings-budget]")!, "25");
+  type(m.find("[data-test=ceilings-period]")!, "month");
+  await m.set({ ceilings: { ...CEILINGS, budget_usd: 10, spent: 2 } });
+  assert.equal((m.find("[data-test=ceilings-budget]") as HTMLInputElement).value, "25");
+  assert.equal((m.find("[data-test=ceilings-period]") as HTMLSelectElement).value, "month");
+  await m.set({ ceilings: { ...CEILINGS, budget_usd: 30, period: "week", spent: 2 } });
+  assert.equal((m.find("[data-test=ceilings-budget]") as HTMLInputElement).value, "30");
+  assert.equal((m.find("[data-test=ceilings-period]") as HTMLSelectElement).value, "week");
+});
+
+test("a budget emptied or below the least is never asked, even by Enter; a budget lifted empties the field", async () => {
+  const m = await mount(Ceilings, props({ ceilings: { ...CEILINGS, budget_usd: 10 } }));
+  type(m.find("[data-test=ceilings-budget]")!, "");
+  await new Promise((r) => setTimeout(r));
+  m.find("[data-test=ceilings-budget-form]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.equal(m.emitted.budget, undefined);
+  await m.set({ ceilings: { ...CEILINGS, budget_usd: null } });
+  assert.equal((m.find("[data-test=ceilings-budget]") as HTMLInputElement).value, "");
+});
+
+test("a refused budget is shown by the same notice as a refused cap", async () => {
+  const { find } = await mount(Ceilings, props({ error: "INVALID: le budget est d'au moins 0,01 $" }));
+  assert.match(find("[data-test=ceilings-error]")!.textContent ?? "", /au moins 0,01/);
+});
