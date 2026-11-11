@@ -45,6 +45,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const setStateCapacity = (state: string, value: number) => capacitating.run(async () => { await api.capacity(id.value, value, state); await refresh(); });
   /** One of the board's states paused or resumed: the cards read again; a refusal is in `capacitating.failure`. */
   const setStatePause = (state: string, paused: boolean) => capacitating.run(async () => { await api.pause(id.value, state, paused); await refresh(); });
+  /** One of the board's presets applied (ADR 0053): the board and its cards read again, and the boards' list; a refusal is in `capacitating.failure`. */
+  const applyPreset = (name: string) => capacitating.run(async () => { await api.applyPreset(id.value, name); await Promise.all([refresh(), boards.refresh()]); });
   const moving = useAct();
   const adding = useAct();
   const telling = useAct();
@@ -108,7 +110,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready, routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, note, noting, addNote, looking, look, describing, editLook, describe,
   };
 }

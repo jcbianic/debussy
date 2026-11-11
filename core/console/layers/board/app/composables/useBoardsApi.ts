@@ -42,6 +42,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
     gateway<Schemas["CapacityView"]>(`${at(id)}/capacity`, { method: "PUT", body: state ? { value, state } : { value } }),
   /** A state paused, or resumed: no card is placed at it that was not there when it was paused (ADR 0037); this machine's, kept by the ledger. */
   pause: (id: string, state: string, paused: boolean) => gateway<Schemas["PauseView"]>(`${at(id)}/pause`, { method: "PUT", body: { state, paused } }),
+  /** One of the board's presets applied at once (ADR 0053): its capacities and its states' pauses set together; answers the board. */
+  applyPreset: (id: string, name: string) => gateway<BoardView>(`${at(id)}/preset`, { method: "PUT", body: { name } }),
   /** The board's routines, each where it is: its last card, when it is due, what holds it back. The quota is read for it: apart from the cards. */
   routines: (id: string) => gateway<Schemas["Routines"]>(`${at(id)}/routines`),
   /** A routine's card opened now, whatever holds it back. */
