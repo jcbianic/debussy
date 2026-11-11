@@ -78,3 +78,17 @@ def test_only_the_session_of_an_assignment_delegates(line):
 
 def test_a_delegation_says_to_which_agent_in_words_agent_knows():
     assert kind_of(lambda: Delegation(to="Satie Erik", text="x"))[:2] == (Kind.INVALID, "AGENT")
+
+
+def test_an_agents_page_says_the_delegations_its_assignments_gave_and_those_it_received_each_with_its_current_session(line):
+    ravel = playing(line, "ravel")
+    told = line.assignments.delegate(Delegation(to="satie", name="relecture", text="Relis."), ravel)
+    page = line.assignments.agent("ravel")
+    assert [(g.name, g.role, g.owner_name, g.current.id if g.current else "") for g in page.given] == [
+        ("relecture", "satie", "ravel-7", told.session)
+    ]
+    assert page.received == []
+    satie = line.assignments.agent("satie")
+    assert ([r.name for r in satie.received], satie.given) == (["relecture"], [])
+    playing(line, "satie", owner="ticket:8")  # an assignment that is no delegation: not received
+    assert [r.name for r in line.assignments.agent("satie").received] == ["relecture"]
