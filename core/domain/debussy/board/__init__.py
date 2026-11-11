@@ -19,6 +19,7 @@ another brick, an extension):
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its master, started on the first message; the journal keeps it
     boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
+    boards.set_queue_share("livraison", SetQueueShare(value=1), caller); boards.queue_share("livraison")   # how many of its jobs the queue runs at once (0: none)
     boards.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.state_capacity("livraison")
     boards.set_pause("livraison", SetPause(state="landing", paused=True))   # no card is placed at it any more; boards.state_pause("livraison")
     boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.paused("livraison")
@@ -70,7 +71,7 @@ another brick, an extension):
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
-    SCHEMA_V1…SCHEMA_V9                 its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V10                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
     DEBUSSY_GH                          the `gh` executable that reads the issues on GitHub, logged in on this machine (default: gh)
 
@@ -114,7 +115,18 @@ from debussy.board.model import (
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.rules import Rules, core_agents
 from debussy.board.service import Boards
-from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
+from debussy.board.store import (
+    SCHEMA_V1,
+    SCHEMA_V2,
+    SCHEMA_V3,
+    SCHEMA_V4,
+    SCHEMA_V5,
+    SCHEMA_V6,
+    SCHEMA_V7,
+    SCHEMA_V8,
+    SCHEMA_V9,
+    SCHEMA_V10,
+)
 from debussy.board.views import (
     CAPACITY_MAX,
     ArtifactTypeView,
@@ -144,10 +156,12 @@ from debussy.board.views import (
     NewType,
     Orchestration,
     PauseView,
+    QueueShareView,
     RetypeView,
     RoutineView,
     SetCapacity,
     SetPause,
+    SetQueueShare,
     StateView,
     StepView,
     Synced,
@@ -204,6 +218,7 @@ __all__ = [
     "SCHEMA_V7",
     "SCHEMA_V8",
     "SCHEMA_V9",
+    "SCHEMA_V10",
     "ActivityWord",
     "ArtifactTypeView",
     "BoardDetail",
@@ -241,11 +256,13 @@ __all__ = [
     "PauseView",
     "Post",
     "Pull",
+    "QueueShareView",
     "RetypeView",
     "RoutineView",
     "Rules",
     "SetCapacity",
     "SetPause",
+    "SetQueueShare",
     "StateView",
     "StepView",
     "Synced",

@@ -55,6 +55,13 @@ class SetCapacity(BaseModel):
     state: str = ""  # empty: the board's own capacity
 
 
+class SetQueueShare(BaseModel):
+    """A board's share of the queue, set: how many of the jobs its sessions ask to run may run at once, from 0 (none: only the instance's cap)
+    to `CAPACITY_MAX`."""
+
+    value: int = Field(ge=0, le=CAPACITY_MAX)
+
+
 class Describe(BaseModel):
     """What the Director changes of a board's own words: its name, its description, its icon, its colour; what is not given stays as it
     is, an empty icon or colour goes back to its default."""
@@ -83,6 +90,11 @@ class CapacityView(View):
     board: str
     capacity: int = 0  # 0: no limit
     state: str = ""  # empty: the board's own
+
+
+class QueueShareView(View):
+    board: str
+    share: int = 0  # 0: none, only the instance's cap holds its jobs
 
 
 class NewType(BaseModel):

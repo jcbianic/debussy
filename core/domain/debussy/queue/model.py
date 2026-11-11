@@ -7,6 +7,7 @@ may start now (ADR 0052).
     TIMEOUT_*        how long a job that asks for no timeout may run, in seconds: 30 minutes by default, 1 minute to 24 hours (the job's own
                      `timeout_s` is what it was born with)
     HOLD_AT          the level of the machine from which the line holds: `warn` or `bad` (`bad` by default)
+    Terms            what the owner's group asks of its jobs, as the composition root reads it: a group (a board's id) and its share
     Pressure         how loaded the machine is, as the composition root reads it for the queue: a level and, in words, what is loaded
     baseline(env)    the ceilings the code and the environment give (`DEBUSSY_QUEUE_CAP`, `_TIMEOUT`, `_HOLD_AT`), the ledger's come over them
     START_GRACE      how long a claimed job may wait for its pid before it is lost, in seconds
@@ -115,9 +116,18 @@ class Pressure:
 
 
 @dataclass(frozen=True)
+class Terms:
+    """What an owner's group asks of its jobs: the `group` it belongs to (a board's id; empty: none) and the `share` of the jobs running at
+    once that the group may have (0: none, only the instance's cap). Copied on each job when it is queued."""
+
+    group: str = ""
+    share: int = 0
+
+
+@dataclass(frozen=True)
 class Facts:
     """What decides a start: PAUSE is set, how many jobs run, the instance's cap, the machine's pressure and the level the line holds at,
-    and how many jobs this pass has started already."""
+    how many jobs this pass has started already, and for a job of a group: how many of the group run and the share the job was born with."""
 
     paused: bool = False
     running: int = 0
@@ -125,6 +135,9 @@ class Facts:
     machine: Pressure = Pressure()
     hold_at: str = HOLD_DEFAULT
     started: int = 0
+    group: str = ""
+    group_running: int = 0
+    group_share: int = 0
 
 
 @dataclass(frozen=True)
@@ -148,12 +161,18 @@ type Verdict = Go | Held | Refused
 
 
 def admit(f: Facts) -> Verdict:
-    """The first gate that objects wins: the pause refuses; a full queue holds; a machine as loaded as the line holds at holds; a machine at
+    """The first gate that objects wins: the pause refuses; a full queue holds; a group at its share holds (and only its own jobs: the
+    ones behind may pass); a machine as loaded as the line holds at holds; a machine at
     `warn` (the line holding at `bad`) lets one job start per pass, its reading being no fresher than the Host's last sample."""
     if f.paused:
         return Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
     if f.running >= f.cap:
         return Held("CAPACITY", f"{f.running} job{'s' if f.running > 1 else ''} en cours sur {f.cap} : en attente d'une place")
+    if f.group and f.group_share and f.group_running >= f.group_share:
+        return Held(
+            "GROUP",
+            f"{f.group_running} job{'s' if f.group_running > 1 else ''} du groupe « {f.group} » en cours sur {f.group_share} : en attente d'une place",
+        )
     level = LEVELS.index(f.machine.level)
     if level and level >= LEVELS.index("warn" if f.hold_at == "warn" else "bad"):
         return Held("MACHINE", f"machine saturée : {f.machine.why} : en attente")

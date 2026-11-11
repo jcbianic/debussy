@@ -1,9 +1,9 @@
 """store: the Queue brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`): its jobs. It writes only
 its own table, `jobs`.
 
-    store.add(...)      a job, queued; its id
+    store.add(...)      a job, queued, with the group and the share it was born with; its id
     store.jobs()        every job, in the order it was asked
-    store.running()     the jobs that run; store.next_queued() the first that waits
+    store.running()     the jobs that run; store.queued() those that wait, in the order they were asked
     store.get(id)       a job, or None
     store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid) (False: it is no longer running)
     store.ceilings()    the ceilings the Director set (a row of `queue_ceilings`, or None); store.set_ceiling(name, value|None)
@@ -35,6 +35,11 @@ SCHEMA_V2 = """
       timeout_s INTEGER CHECK (timeout_s BETWEEN 60 AND 86400), hold_at TEXT CHECK (hold_at IN ('warn', 'bad')));
 """
 
+# The terms of a job's group, copied when it was queued (a board's id and its share of the jobs running at once; empty and 0: none).
+SCHEMA_V3 = """
+    ALTER TABLE jobs ADD COLUMN group_share INTEGER NOT NULL DEFAULT 0;
+"""
+
 _CEILING_COLUMNS = {"cap": "cap", "timeout": "timeout_s", "hold_at": "hold_at"}  # what the Director names, the column that holds it
 
 
@@ -47,10 +52,10 @@ class QueueStore:
         """One write transaction on the ledger (BEGIN IMMEDIATE), kept whole or not at all."""
         return self._ledger.transaction()
 
-    def add(self, owner: str, command: str, cwd: str, requested_at: str, timeout_s: int) -> int:
+    def add(self, owner: str, command: str, cwd: str, requested_at: str, timeout_s: int, group: str = "", share: int = 0) -> int:
         cursor = self._db.execute(
-            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s) VALUES (?, ?, ?, 'queued', ?, ?)",
-            (owner, command, cwd, requested_at, timeout_s),
+            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share) VALUES (?, ?, ?, 'queued', ?, ?, ?, ?)",
+            (owner, command, cwd, requested_at, timeout_s, group, share),
         )
         assert cursor.lastrowid is not None
         return cursor.lastrowid
@@ -75,9 +80,8 @@ class QueueStore:
     def running(self) -> list[sqlite3.Row]:
         return self._db.execute("SELECT * FROM jobs WHERE state = 'running' ORDER BY id").fetchall()
 
-    def next_queued(self) -> sqlite3.Row | None:
-        row: sqlite3.Row | None = self._db.execute("SELECT * FROM jobs WHERE state = 'queued' ORDER BY id LIMIT 1").fetchone()
-        return row
+    def queued(self) -> list[sqlite3.Row]:
+        return self._db.execute("SELECT * FROM jobs WHERE state = 'queued' ORDER BY id").fetchall()
 
     def claim(self, id: int, at: str) -> bool:
         return (

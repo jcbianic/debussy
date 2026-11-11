@@ -29,6 +29,7 @@
         say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--json]
         the path of the board's clone on this machine, absolute; without --path, none: Debussy's, in the instance's runtime
+    debussy board queue-share --id ID [--value N] [--json]      how many of the board's jobs the queue lets run at once (0: none); the Director's
     debussy board capacity --id ID [--state S] [--value N] [--pause | --resume] [--json]
         how many of the board's cards may work at once: --value N sets it (0: no limit), without it only says it, with the cards at
         work and those that wait their turn; --pause holds the board (it starts no card in line and opens no routine, the cards at
@@ -76,8 +77,10 @@ from debussy.board import (
     IssueGroups,
     NewBoard,
     NewType,
+    QueueShareView,
     SetCapacity,
     SetPause,
+    SetQueueShare,
     StateView,
 )
 from debussy.card import Routines, RoutineState, StateLineView, TurnsView
@@ -386,6 +389,30 @@ def capacity(
         output(on.state_lines.get(state, StateLineView()), as_json, lambda x: state_line_text(key, state, x))
     else:
         output(on.turns, as_json, lambda t: turns_text(key, t))
+
+
+def share_text(x: QueueShareView) -> str:
+    return f"queue share {x.board}: " + (f"{x.share} job(s) at once" if x.share else "none (only the instance's cap)")
+
+
+@app.command("queue-share")
+@guarded
+def queue_share(
+    id: Id = "",
+    value: Annotated[
+        int | None, typer.Option(help="How many of the board's jobs the queue lets run at once, 0 for none (without: only say it).")
+    ] = None,
+    as_json: Json = False,
+) -> None:
+    """Set a board's share of the queue (the most of its sessions' `debussy run` jobs that run at once; the instance's cap holds besides),
+    or say it. The Director's: a session is refused."""
+    debussy = wiring.debussy()
+    key = _needed(id)
+    if value is not None:
+        view = debussy.boards.set_queue_share(key, SetQueueShare(value=value), caller_of(debussy))
+    else:
+        view = QueueShareView(board=key, share=debussy.boards.queue_share(key))
+    output(view, as_json, share_text)
 
 
 def state_line_text(id: str, state: str, x: StateLineView) -> str:

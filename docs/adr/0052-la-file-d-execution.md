@@ -48,6 +48,14 @@ tant que rien n'est réglé) est celle de la brique Queue. Précédence de l'ADR
 `hold_at` n'est que stocké et lu : la porte du niveau de Host est la tranche 5. Ce que le board peut déclarer par-dessus (une part, un délai, un seuil)
 est la tranche 6 ; le délai d'un job reste borné par son seul `--timeout` (au moins une seconde), non par un plafond d'instance.
 
+**D5 bis. La part d'un board est dans le grand livre** (livré, tranche 6), non dans `boards/<id>.toml` : comme la capacité d'un board (ADR 0034 D1), le Directeur la
+retouche souvent et le fichier est versionné. Board détient le réglage (table `board_queue_share`, `Boards.set_queue_share` / `queue_share`, `debussy board queue-share`,
+le Directeur seul, de 0 à 99, 0 pour rien) ; Queue ne lit aucun board : `build.py` lui remet `queue_terms(cards, boards)`, un rappel `owner -> Terms(group, share)` composé de
+Session et de Card (`Cards.home` : la carte, ou le board dont le maître est la session) et de Board (la part). Les termes sont **copiés sur le job au dépôt** (`group_key` et
+`group_share`, `SCHEMA_V3`) : un job garde ceux de son dépôt, et le callback est appelé sans le verrou du grand livre. La passe retient un job dont le groupe a atteint sa
+part, **en plus** du plafond d'instance (qui parle d'abord : une part au-dessus du plafond ne le dépasse jamais) ; un job ainsi retenu ne bloque pas ceux qui le suivent
+(un autre board, un propriétaire sans board), qui passent. Un propriétaire sans board, le Directeur ou une session inconnue n'ont que le plafond d'instance.
+
 **D6. Délai : celui du job** (`timeout_s`, que `--timeout` fixe ; à défaut, le réglage d'instance de D5, copié sur la ligne au dépôt : un job garde le sien). À l'échéance le job est `expired` ; à l'annulation comme à
 l'échéance, SIGTERM au groupe, puis SIGKILL après un répit de 5 s s'il reste des survivants, et la disparition du groupe est vérifiée. Un
 processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à sable. Livré (tranche 3) : le délai est celui du job (`timeout_s`) ; un job
@@ -55,7 +63,7 @@ en attente annulé ne démarre jamais ; un job marqué `cancelled` ou `expired` 
 pendant le répit (chevauchement borné) ; un job réservé dont le démarrage n'aboutit pas est perdu après une minute.
 
 **D7. Contraindre les sessions : la consigne, un hook `PreToolUse` sur `Bash`, et `debussy test` / l'e2e qui se mettent eux-mêmes en file** quand
-`DEBUSSY_SESSION_ID` est posé : la voie la plus courte devient la voie sûre. Le hook (sa pose par le runner, ce qu'il refuse) : précisé dans les tranches
+`DEBUSSY_SESSION_ID` est posé : la voie la plus courte devient la voie sûre. Le hook (sa pose par le runner, ce qu'il fait d'une commande lourde : la mettre en file à la place de la session en réécrivant la commande, à vérifier) : précisé dans les tranches
 suivantes ; filtrer des chaînes de commande se contourne (`sh -c`, un script), il reste donc un garde-fou. **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de lancer `node --test`
 elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est jamais présentée comme une frontière.
 
@@ -66,7 +74,7 @@ elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est ja
 ## Le découpage
 
 1. Le squelette, cette ADR et les mots *Job* et *File* du glossaire (livré ici). 2. Le cœur : modèle, `submit`/`get`, la passe, le superviseur,
-`run --` bloquant. 3. L'annulation et le délai. 4. La capacité et le délai configurables. 5. La porte du niveau machine. 6. La passerelle et la console. 7. L'adoption :
+`run --` bloquant. 3. L'annulation et le délai. 4. La capacité et le délai configurables. 5. La porte du niveau machine. 6. La part d'un board (grand livre). 7. La passerelle et la console. 8. L'adoption :
 consignes, `debussy test` et l'e2e par la file.
 
 ## Écarté

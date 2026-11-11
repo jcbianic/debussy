@@ -63,6 +63,8 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
     queue.SCHEMA_V1,  # 46. jobs: the long commands asked to run, in line (ADR 0052)
     queue.SCHEMA_V2,  # 47. queue_ceilings: the cap, the default timeout and the holding level, the Director's to set (ADR 0052)
+    board.SCHEMA_V10,  # 48. board_queue_share: how many of a board's jobs the queue lets run at once, this machine's (ADR 0052)
+    queue.SCHEMA_V3,  # 49. jobs.group_share: the share of its group's jobs running at once that a job was born with (ADR 0052)
 )
 
 
