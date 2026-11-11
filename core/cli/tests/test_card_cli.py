@@ -445,6 +445,12 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     ]
     assert len(world.sessions.get("card-1").messages) == before + 1
     assert json.loads(cli("card", "answer", "--id", "1", "--batch", str(batch), "--json").output)["count"] == 2
+    closing = lambda: [e.text for e in world.cards.get("1").journal if e.kind == "closing"]  # noqa: E731
+    assert cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "a", "--closing", "Merci.").exit_code == 0
+    batch.write_text(json.dumps({"answers": [{"artifact": 3, "question": "tri", "option": "c"}], "closing": "Dans le fichier."}))
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 0
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch), "--closing", "En option.").exit_code == 0  # the option wins
+    assert closing() == ["Merci.", "Dans le fichier.", "En option."]
     batch.write_text(json.dumps([{"artifact": 3, "question": "tri", "option": "z"}]))
     assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2  # all or none
     batch.write_text("{pas une liste")

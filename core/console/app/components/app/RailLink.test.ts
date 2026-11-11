@@ -75,3 +75,14 @@ test("a live entry has no resume button", async () => {
   const { find } = await mount(RailLink, { item, path: "/", collapsed: false });
   assert.equal(find("[data-test=nav-instance-resume]"), null);
 });
+
+test("a badge says what it counts to a screen reader, and wears its tone", async () => {
+  const { find, set } = await mount(RailLink, { item: { ...item, hint: "4 carte(s)", badge: 2, badgeLabel: "2 cartes vous attendent", badgeTone: "warn" }, path: "/", collapsed: false });
+  const badge = find("[data-test=nav-instance-badge]")!;
+  assert.equal(badge.querySelector(".sr-only")!.textContent, "2 cartes vous attendent");
+  assert.equal(badge.getAttribute("data-tone"), "warn");
+  await set({ collapsed: true });
+  assert.equal(find("[data-test=nav-instance-badge]")!.textContent!.includes("2"), true);   // folded, the badge stays on the icon
+  await set({ item: { ...item, badgeTone: undefined } });
+  assert.equal(find("[data-test=nav-instance-badge]")!.getAttribute("data-tone"), null);
+});
