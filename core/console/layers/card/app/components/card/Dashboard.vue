@@ -21,7 +21,7 @@ const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; dec
 const talkView = ref<"chat" | "tree">("chat");
 const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
-const focused = computed(() => props.detail.course.find((s) => s.state === props.focus)?.label ?? props.focus);
+const focused = computed(() => props.detail.course.flatMap((g) => g.steps).find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
 const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.waiting)));
 </script>

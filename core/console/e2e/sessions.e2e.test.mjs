@@ -1386,7 +1386,8 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(await page.locator("[data-test=chip]").count(), 0, "sent: the chip is gone");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-sent.png") });   // for a demo, not a check
   await page.click("[data-test=card-tab-demo]");
-  assert.match(await page.locator("[data-test=card-course]").innerText(), /En revue\s+1 passage/);
+  await page.locator("[data-test=card-course] [data-test=card-stage-review] header", { hasText: "En revue" }).waitFor();
+  await page.locator("[data-test=card-step-review][title*='1 passage']").waitFor();
   await page.locator("[data-test=card-decision-since]").waitFor();
   // A line of a kind its type declares, written from the rail: its journal says it, with its label.
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
