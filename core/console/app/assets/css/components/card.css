@@ -45,6 +45,8 @@
 .card-tab[aria-selected="true"] { background: var(--sk-raised); box-shadow: inset 2px 0 0 var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
 .card-tab[data-empty] { opacity: .65; }
 .card-tab__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-tab__ask { flex: none; display: inline-flex; color: var(--sk-ink2); font-size: 13px; }
+.card-tab__ask[data-missing] { color: var(--sk-human); }
 .card-tab__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-human); }
 .card-tab--talk { border: var(--sk-stroke) solid var(--sk-line); background: var(--sk-raised); color: var(--sk-ink); font-weight: 600; }
 .card-tab__live { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); }
@@ -256,3 +258,7 @@
   .timeline__rows li > :nth-child(n + 4) { grid-column: 3; justify-self: start; }
 }
 .timeline__more { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
+
+/* CardRail's demands: what the Director asked for, a line each; one still missing is marked. */
+.card-demands { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12.5px; color: var(--sk-ink2); }
+.card-demands li[data-missing] { color: var(--sk-ink); font-weight: 600; }
