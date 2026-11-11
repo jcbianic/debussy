@@ -4,7 +4,8 @@ GET  /assignments?owner=&role=&archived=&all=&limit=&offset=    the assignments 
                                                             how many match
 GET  /assignments/{key}                                          an assignment (its name or `assignment:<id>`): its current session, all its sessions
 GET  /assignments/{key}/persona                                  who speaks in a session whose owner is `key`: its agent's name, face and function,
-                                                            a read of its file, which the console reads once; 404 when `key` is no assignment
+                                                            a read of its file, which the console reads once; null when no agent owns it (the Director, a
+                                                            session), 404 when it names an assignment there is none of
 GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its
                                                             assignments and what they cost: a read of files, which the console reads once
 GET  /agents/{id}                                           one agent: its identity, its assignments each with its version, its versions,
@@ -52,8 +53,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def get_assignment(key: str) -> AssignmentDetail:
         return bricks().assignments.get(key)
 
-    @r.get("/assignments/{key}/persona", response_model=AgentPersona)
-    def assignment_persona(key: str) -> AgentPersona:
+    @r.get("/assignments/{key}/persona", response_model=AgentPersona | None)
+    def assignment_persona(key: str) -> AgentPersona | None:
         return bricks().assignments.persona(key)
 
     @r.get("/agents", response_model=AgentListing)

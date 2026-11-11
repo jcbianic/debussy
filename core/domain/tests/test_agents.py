@@ -704,10 +704,11 @@ def test_an_archived_assignment_still_has_its_persona(world):
     assert a.archived and world.assignments.persona(a.key).name == "Ravel"
 
 
-def test_what_is_not_an_assignment_has_no_persona(world):
+def test_an_owner_that_is_no_assignment_has_no_persona_and_an_assignment_there_is_none_of_is_not_found(world):
     played(world)
-    for owner in ("director", "session:x", "ticket:7", "assignment:99", ""):
-        assert kind_of(lambda owner=owner: world.assignments.persona(owner))[0] == Kind.NOT_FOUND
+    for owner in ("director", "session:x", "ticket:7", "lead-7", ""):
+        assert world.assignments.persona(owner) is None  # no agent owns it: nobody to show, nothing wrong
+    assert kind_of(lambda: world.assignments.persona("assignment:99")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 # ---- the agents of a post compared on its assignments (ADR 0042, D9)

@@ -436,13 +436,14 @@ class Assignments:
             raise not_found("NO_FACE", f"{face} : aucun fichier de ce nom dans le dépôt de l'instance")
         return path
 
-    def persona(self, key: str) -> AgentPersona:
-        """The persona of the agent an assignment plays (`key`, what a session's owner says), read from its file today: what a
-        conversation shows of who speaks. NOT_FOUND when `key` is no `assignment:<id>`. A file that does not read gives the core's."""
-        if not key.startswith("assignment:"):
-            raise not_found("UNKNOWN", f"{key!r} n'est pas une affectation")
+    def persona(self, owner: str) -> AgentPersona | None:
+        """The persona of the agent that owns a session (`owner`, what its view says), read from its file today: what a conversation
+        shows of who speaks. None when no agent does (the Director, a session, a brick above's own); NOT_FOUND when it names an
+        assignment there is none of. A file that does not read gives the core's."""
+        if not owner.startswith("assignment:"):
+            return None
         with self._lock:
-            role = self._need(key).entry.role
+            role = self._need(owner).entry.role
         core, mine, _ = self._declarations(role)
         return AgentPersona.of(role, core, mine)
 
