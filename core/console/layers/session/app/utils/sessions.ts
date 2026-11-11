@@ -28,6 +28,10 @@ export type Capacity = Schemas["Capacity"];
 /** The caps on the runs at once, where the cap comes from and its bounds; and what sets it (`PUT /sessions/ceilings`). */
 export type Ceilings = Schemas["Ceilings"];
 export type SetCeilings = Schemas["SetCeilings"];
+export type Period = Ceilings["period"];
+/** The sliding windows of a budget as a person reads them: display only, the domain holds the rule (`session.model.PERIODS`, the ids `Period`). */
+export const PERIODS: readonly { id: Period; label: string }[] = [{ id: "day", label: "24 h" }, { id: "week", label: "7 j" }, { id: "month", label: "30 j" }];
+export const periodLabel = (period: Period) => PERIODS.find((p) => p.id === period)?.label ?? period;
 /** The state of every session, whatever the page: how many (not archived) in each status, what the runs cost. */
 export type Summary = Schemas["Summary"];
 export type Listing = Schemas["Listing"];

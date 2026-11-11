@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Ceilings from "./Ceilings.vue";
 
-const CEILINGS = { cap: 4, cap_source: "ledger" as const, cap_min: 1, cap_max: 99 };
+const CEILINGS = { cap: 4, cap_source: "ledger" as const, cap_min: 1, cap_max: 99, budget_usd: null, period: "day" as const, spent: 0, budget_min: 0.01 };
 const props = (more = {}) => ({ ceilings: CEILINGS, busy: false, error: "", ...more });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -48,4 +48,67 @@ test("a refusal is shown as the gateway worded it", async () => {
   assert.match(find("[data-test=ceilings-error]")!.textContent ?? "", /seul le Directeur/);
   const none = await mount(Ceilings, props());
   assert.equal(none.find("[data-test=ceilings-error]"), null);
+});
+
+const type = (el: Element, value: string) => { (el as HTMLInputElement).value = value; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+
+test("a budget typed with its period is asked; the period is 24 h, 7 j or 30 j", async () => {
+  const { find, findAll, emitted } = await mount(Ceilings, props());
+  assert.deepEqual(findAll("[data-test=ceilings-period] option").map((o) => o.textContent), ["24 h", "7 j", "30 j"]);
+  type(find("[data-test=ceilings-budget]")!, "12.5");
+  type(find("[data-test=ceilings-period]")!, "week");
+  await new Promise((r) => setTimeout(r));   // the form re-reads what was typed
+  button(find, "ceilings-budget-set")!.click();
+  assert.deepEqual(emitted.budget, [[12.5, "week"]]);
+});
+
+test("a budget below the least, or none typed, is not asked", async () => {
+  const { find } = await mount(Ceilings, props());
+  assert.equal(button(find, "ceilings-budget-set")!.disabled, true);
+  type(find("[data-test=ceilings-budget]")!, "0");
+  await new Promise((r) => setTimeout(r));
+  assert.equal(button(find, "ceilings-budget-set")!.disabled, true);
+});
+
+test("a budget in force is drawn in its field, and can be lifted with « Sans budget »; with none there is nothing to lift", async () => {
+  const set = await mount(Ceilings, props({ ceilings: { ...CEILINGS, budget_usd: 20, period: "month", spent: 3 } }));
+  assert.equal((set.find("[data-test=ceilings-budget]") as HTMLInputElement).value, "20");
+  assert.equal((set.find("[data-test=ceilings-period]") as HTMLSelectElement).value, "month");
+  button(set.find, "ceilings-no-budget")!.click();
+  assert.equal(set.emitted["no-budget"]?.length, 1);
+  const none = await mount(Ceilings, props());
+  assert.equal(button(none.find, "ceilings-no-budget"), null);
+});
+
+test("a busy act holds the budget's buttons", async () => {
+  const { find } = await mount(Ceilings, props({ busy: true, ceilings: { ...CEILINGS, budget_usd: 20 } }));
+  assert.equal(button(find, "ceilings-budget-set")!.disabled, true);
+  assert.equal(button(find, "ceilings-no-budget")!.disabled, true);
+});
+
+test("a poll that only changes what was spent leaves the typed budget alone; one that changes the budget replaces it", async () => {
+  const m = await mount(Ceilings, props({ ceilings: { ...CEILINGS, budget_usd: 10, spent: 1 } }));
+  type(m.find("[data-test=ceilings-budget]")!, "25");
+  type(m.find("[data-test=ceilings-period]")!, "month");
+  await m.set({ ceilings: { ...CEILINGS, budget_usd: 10, spent: 2 } });
+  assert.equal((m.find("[data-test=ceilings-budget]") as HTMLInputElement).value, "25");
+  assert.equal((m.find("[data-test=ceilings-period]") as HTMLSelectElement).value, "month");
+  await m.set({ ceilings: { ...CEILINGS, budget_usd: 30, period: "week", spent: 2 } });
+  assert.equal((m.find("[data-test=ceilings-budget]") as HTMLInputElement).value, "30");
+  assert.equal((m.find("[data-test=ceilings-period]") as HTMLSelectElement).value, "week");
+});
+
+test("a budget emptied or below the least is never asked, even by Enter; a budget lifted empties the field", async () => {
+  const m = await mount(Ceilings, props({ ceilings: { ...CEILINGS, budget_usd: 10 } }));
+  type(m.find("[data-test=ceilings-budget]")!, "");
+  await new Promise((r) => setTimeout(r));
+  m.find("[data-test=ceilings-budget-form]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.equal(m.emitted.budget, undefined);
+  await m.set({ ceilings: { ...CEILINGS, budget_usd: null } });
+  assert.equal((m.find("[data-test=ceilings-budget]") as HTMLInputElement).value, "");
+});
+
+test("a refused budget is shown by the same notice as a refused cap", async () => {
+  const { find } = await mount(Ceilings, props({ error: "INVALID: le budget est d'au moins 0,01 $" }));
+  assert.match(find("[data-test=ceilings-error]")!.textContent ?? "", /au moins 0,01/);
 });

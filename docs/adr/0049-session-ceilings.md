@@ -35,8 +35,14 @@ est borné par ce qui tourne déjà, et rien n'est interrompu. Pas de budget par
 Livré : la table `session_ceilings` gagne `budget_usd` et `budget_period` (`SCHEMA_V9` ; les deux nuls, ou pas de ligne : aucun budget, rien ne change à la mise à jour) ;
 la période se dit `day`, `week` ou `month` (1, 7, 30 jours glissants, `day` quand elle n'est pas dite), le montant est d'au moins un centime. `spent` somme
 `runs.cost_usd` des runs commencés dans la fenêtre : un seul calcul par passe et par `tell`, sous le verrou, jamais pendant un appel au runner ; un run compte tout
-entier à son départ, pour rien tant qu'il n'a pas dit son coût. La porte dit : « budget atteint : 12,40 $ dépensés sur 24 h pour 10 $ : en attente » ; l'écran
-(tranche 4) dira que la dépense compte les runs terminés.
+entier à son départ, pour rien tant qu'il n'a pas dit son coût. La porte dit : « budget atteint : 12,40 $ dépensés sur 24 h pour 10 $ : en attente ». Le montant est arrondi au
+centime à l'écriture (10,004 devient 10), pour que la porte et ses mots parlent du même nombre.
+Livré aussi (tranche 4) : le rail des Sessions pose le budget (montant, période, « Sans budget ») et dit à l'écran que la dépense compte les runs terminés ; l'instance lit
+`Sessions.capacity().budget_held` (`Upkeep`, puis `Keeper`: Instance lit Session, jamais l'inverse) et ajoute à ce qui attend le Directeur une ligne « Budget atteint : rien de
+nouveau ne démarre » (ton `warn`, sans acte : il relève ou lève le budget dans le rail).
+Voulu : une période seule n'est pas réglable (`{"period": "week"}` est `INVALID CEILINGS`) : changer la période d'un budget redit le montant, comme le fait le formulaire. Le journal
+d'un message gardé ne porte pas le code de la porte (`BUDGET` pas plus que `CAPACITY`) : c'est le `why` qui dit pourquoi il attend.
+Non mesuré : `capacity()`, `ceilings()` et l'état de l'instance refont la somme de `runs` à chaque lecture, sans index sur `runs(started_at)` ; il viendra (une migration) si la mesure sur une base réelle le demande.
 
 ## Écarté
 

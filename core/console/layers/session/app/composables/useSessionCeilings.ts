@@ -1,7 +1,7 @@
-// The ceilings on the runs at once (the cap, where it comes from, its bounds), read again and again, and set by the Director: the cap
+// The ceilings on the runs (the cap at once, where it comes from, its bounds; the budget over a period), read again and again, and set by the Director: the cap
 // asked is applied by the gateway to the next decision, so the badge's capacity is read again at once. A refusal keeps the gateway's
 // French message in `failure`, and the cap as it was.
-import type { SetCeilings } from "../utils/sessions";
+import type { Period, SetCeilings } from "../utils/sessions";
 
 export function useSessionCeilings() {
   const api = useSessionsApi();
@@ -19,5 +19,10 @@ export function useSessionCeilings() {
   /** Hands the cap back to the environment's (`DEBUSSY_CAP`, or the default). */
   const reset = () => send({ reset_cap: true });
 
-  return { ceilings, error, busy, failure, set, reset, refresh };
+  /** Sets the budget: dollars over a sliding period. */
+  const setBudget = (budget_usd: number, period: Period) => send({ budget_usd, period });
+  /** Lifts the budget. */
+  const clearBudget = () => send({ no_budget: true });
+
+  return { ceilings, error, busy, failure, set, reset, setBudget, clearBudget, refresh };
 }
