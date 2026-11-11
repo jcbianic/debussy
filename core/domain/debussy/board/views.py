@@ -56,15 +56,16 @@ class SetCapacity(BaseModel):
 
 
 class SetPause(BaseModel):
-    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused."""
+    """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused. With no
+    `state`, the board itself: while it is paused, it starts no card in line and opens no routine (ADR 0048)."""
 
-    state: str
     paused: bool
+    state: str = ""  # empty: the board's own pause
 
 
 class PauseView(View):
     board: str
-    state: str
+    state: str = ""  # empty: the board's own
     paused: bool
 
 
@@ -237,6 +238,19 @@ class RoutineView(View):
     @classmethod
     def of(cls, r: definition.Routine) -> RoutineView:
         return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
+
+
+class WatchView(View):
+    """The board's watch (ADR 0046): the post of its task masters, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
+    card must have stood still, unexplained, to be told to one."""
+
+    master: PostView
+    pool: int
+    stalled: int
+
+    @classmethod
+    def of(cls, w: d.Watch) -> WatchView:
+        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled)
 
 
 class JournalKindView(View):
@@ -425,6 +439,8 @@ class Orchestration(View):
     brief: str
     after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
+    pool: int = 0  # a task master's: the cards it keeps at most
+    stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
 
 
 class BoardView(View):
@@ -447,6 +463,7 @@ class BoardView(View):
     master: PostView = PostView.of(d.MASTER_POST)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
+    watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
     repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
@@ -454,6 +471,7 @@ class BoardView(View):
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
+    paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
@@ -465,6 +483,7 @@ class BoardView(View):
         capacity: int = 0,
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
+        paused: bool = False,
     ) -> BoardView:
         return cls(
             id=b.id,
@@ -479,6 +498,7 @@ class BoardView(View):
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
+            paused=paused,
             problem=problem,
         )
 
@@ -493,9 +513,10 @@ class BoardView(View):
         capacity: int = 0,
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
+        paused: bool = False,
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps; `capacity`, `state_capacity` and `state_pause`: its capacities and pauses, which it keeps too."""
+        groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps too."""
         return cls(
             id=b.id,
             name=x.name,
@@ -512,9 +533,11 @@ class BoardView(View):
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
+            paused=paused,
             master=PostView.of(x.master),
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
+            watch=WatchView.of(x.watch) if x.watch else None,
             repository=x.repository or product,
             product=not x.repository and bool(product),
             icon=x.icon,

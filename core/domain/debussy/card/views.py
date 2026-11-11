@@ -423,13 +423,14 @@ class DepositCount(View):
 
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
-    whether it has awaited the Director longer than its board allows (`late`), its orchestrator (its session's id, what a link
+    whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), its orchestrator (its session's id, what a link
     follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
     types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
 
     word: ActivityWord
     since: str = ""
     late: bool = False
+    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0046)
     orchestrator: str = ""
     orchestrator_name: str = ""
     active: int = 0
@@ -451,6 +452,7 @@ class CardDetail(View):
 
     card: CardView
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
+    board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
     activity: CardActivity
     journal: list[JournalLine]
     sessions: list[SessionView]
@@ -563,11 +565,13 @@ class CardColumn(View):
 
 class TurnsView(View):
     """A board's capacity held against its cards (what its page shows): the capacity (0: no limit), the cards at work (by number, the
-    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first)."""
+    one that awaits the Director keeps its place) and those that wait their turn (by number, the next to start first). A board
+    that is `paused` (ADR 0048) starts none of them: they all queue, its capacity as it was."""
 
     capacity: int = 0
     active: list[int] = []
     queue: list[int] = []
+    paused: bool = False
 
 
 class Released(View):

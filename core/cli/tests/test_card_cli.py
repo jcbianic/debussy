@@ -80,6 +80,16 @@ def test_inside_a_session_the_caller_is_that_session(world, cli):
     assert "by orch  created" in shown and f"orch{' ' * 16} created" in shown and t.session not in shown
 
 
+def test_a_session_of_a_card_is_refused_with_exit_3_on_another_card(world, cli):
+    cli("card", "create", "--title", "Une")
+    cli("card", "create", "--title", "Deux")
+    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
+    assert cli("card", "state", "--id", "1", "--to", "draft", env=mine).exit_code == 0
+    r = cli("card", "state", "--id", "2", "--to", "draft", env=mine)
+    assert r.exit_code == 3 and "NOT_YOURS" in r.output and "carte 1" in r.output and "carte 2" in r.output
+    assert cli("card", "state", "--id", "2", "--to", "draft").exit_code == 0  # the Director, with no session, is not held
+
+
 def test_json_output(cli):
     out = json.loads(cli("card", "create", "--title", "T", "--json").output)
     assert out["id"] == 1 and out["title"] == "T"
@@ -185,6 +195,18 @@ def test_progress_and_relaunch(world, cli):
     world.sessions.sweep()
     assert cli("card", "relaunch", "--id", "1").output.strip() == "resumed card-1 run 2"
     assert cli("card", "relaunch").exit_code == 2  # no --id
+
+
+def test_a_card_stalled_says_so(world, cli):
+    watch = '[agents.gardien]\nfunction = "task-master"\ninstructions = "go"\n[watch]\nmaster = "gardien"\nstalled = "10m"\n'
+    world.define("auto", AUTO + watch)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    world.at = "2026-11-08T10:00:00Z"
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert "activity idle since 2026-11-08T10:00:00Z  0.00 $" in cli("card", "show", "--id", "1").output
+    world.at = "2026-11-08T10:10:00Z"
+    assert "activity idle since 2026-11-08T10:00:00Z  stalled  0.00 $" in cli("card", "show", "--id", "1").output
 
 
 def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):

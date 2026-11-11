@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from debussy.kernel.instance import FILE, Instance
+from debussy.kernel.instance import FILE, Instance, Ports
 from debussy.kernel.views import View
 
 if TYPE_CHECKING:
@@ -28,7 +28,8 @@ if TYPE_CHECKING:
     from debussy.instance.update import UpdateCheck
     from debussy.session import SessionView
 
-FIELDS = ("id", "name", "version", "icon", "product", "master")  # what a person writes in `[instance]`; `folder` is where it was found
+# the fields of the definition a restart applies: `[instance]`'s, and `ports`, which `[ports]` writes; `folder` is where it was found
+FIELDS = ("id", "name", "version", "icon", "product", "ports", "master")
 
 Act = Literal["", "restart", "update", "start", "open", "check"]
 
@@ -52,6 +53,8 @@ class Attention(View):
 def _value(v: object) -> str | None:
     if v is None:
         return None
+    if isinstance(v, Ports):
+        return f"gateway {v.gateway} · console {v.console}"
     return str(v).lower() if isinstance(v, bool) else str(v)
 
 

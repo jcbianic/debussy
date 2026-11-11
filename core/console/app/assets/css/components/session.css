@@ -1,5 +1,5 @@
 /* What belongs to the Session brick alone (layers/session/app/components/session/). The rest of its look comes from the base
-   components (base.css). The colours come from the skin's tokens, never from a component. */
+   components (base.css). The colours come from the palette's tokens, never from a component. */
 
 /* SessionStatus: the status and the messages that wait; in a table, pills of the same width. */
 .sess-pending { margin-left: 6px; font: 600 11px var(--sk-font-mono); color: var(--sk-warn); }
@@ -76,10 +76,7 @@
 .chat__seen { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ink3); font-size: 11px; }
 .chat__tick { color: var(--sk-ok); }
 .chat__said[data-state="waiting"] .chat__seen { color: var(--sk-accent); font-weight: 500; }
-.chat__agent { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.chat__who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--sk-ink3); font-size: 12px; }
-.chat__who > b { color: var(--sk-ink); font-size: 13px; font-weight: 600; }
-.chat__mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sk-ink); color: var(--sk-ground); }
+.chat__agent { min-width: 0; }
 .chat__none { color: var(--sk-ink3); }
 .chat__down { position: absolute; right: 16px; bottom: 120px; box-shadow: 0 4px 14px var(--sk-shadow); }
 .chat__footer { padding-top: 10px; border-top: 1px solid var(--sk-line); }
@@ -166,7 +163,7 @@
 .sess-list li[data-idle] { opacity: .55; }
 
 /* SessionSequence: the sequence of a tree (a lifeline per session, time going down). The colour slot of a party's role (`data-hue`,
-   `roleHue` in sessionTree.ts: the Director, none, or 1 to ROLE_HUES) picks one of the skin's --sk-role-* tokens; `--sk-role` is that
+   `roleHue` in sessionTree.ts: the Director, none, or 1 to ROLE_HUES) picks one of the palette's --sk-role-* tokens; `--sk-role` is that
    colour for everything inside the element. No role name is known here: a role is a free word. */
 [data-hue] { --sk-role: var(--sk-role-none); }
 [data-hue="director"] { --sk-role: var(--sk-role-director); }

@@ -20,7 +20,7 @@ another brick, an extension):
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
     sessions.find(owner="ticket:12", role="lead")    # the sessions a brick above asks for, no more (no count, no capacity)
     sessions.capacity()        # the runs going, the cap, what waits, the pause
-    sessions.ceilings()        # the cap on the runs and where it comes from (`set_ceilings`, the Director's: ADR 0046)
+    sessions.ceilings()        # the cap on the runs and where it comes from (`set_ceilings`, the Director's: ADR 0049)
     sessions.ended(cursor)     # the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next one
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None

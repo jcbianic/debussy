@@ -9,7 +9,7 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
   held(owner, role)          the session an owner holds in a role, or None: what a tell addressed by owner and role speaks to
   capacity()                 the runs going, the cap, what waits, the pause
-  ceilings()                 the cap on the runs and where it comes from: the ledger's, else `DEBUSSY_CAP`, else 4 (ADR 0046)
+  ceilings()                 the cap on the runs and where it comes from: the ledger's, else `DEBUSSY_CAP`, else 4 (ADR 0049)
   set_ceilings(req, caller)  the Director's: set the cap, or hand it back to the environment's; the next decision reads it
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
@@ -411,7 +411,7 @@ class Sessions:
 
     def set_ceilings(self, req: SetCeilings, caller: Caller = DIRECTOR) -> Ceilings:
         """Set the cap on the runs of the machine, or hand it back to the environment's (`reset_cap`): the Director's, read by the next
-        decision with no restart. Lowering it stops no run; it holds what would start (ADR 0046)."""
+        decision with no restart. Lowering it stops no run; it holds what would start (ADR 0049)."""
         ceilings_director_only(caller)
         if (req.cap is None) == (not req.reset_cap):
             raise invalid("CEILINGS", "un plafond à régler : un `cap`, ou `reset_cap`, pas les deux ni aucun")
