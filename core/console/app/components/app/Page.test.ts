@@ -18,15 +18,33 @@ class FakeObserver {
 }
 const seen = (isIntersecting: boolean, bottom: number) => observers.at(-1)!.notify([{ isIntersecting, boundingClientRect: { bottom } }]);
 const slots = { title: () => h("span", "Un titre") };
-// The document as the page reads it: its height, the window's, the scroll, and the header's own height.
+// The document as the page reads it: its height, the window's, the scroll, and the header's own height. All of it is the test's own for
+// as long as it runs (`pnpm test` shares one process between files): what it redefines is put back as it was after each test.
 const HEAD = 90;
-const document_ = (scrollHeight: number, scrollY = 30) => {
-  Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: scrollHeight });
-  for (const [k, value] of Object.entries({ innerHeight: 800, scrollY })) Object.defineProperty(window, k, { configurable: true, value });
+type Held = { target: object; key: string; was: PropertyDescriptor | undefined };
+const held: Held[] = [];
+const define = (target: object, key: string, descriptor: PropertyDescriptor) => {
+  if (!held.some((h) => h.target === target && h.key === key)) held.push({ target, key, was: Object.getOwnPropertyDescriptor(target, key) });
+  Object.defineProperty(target, key, { configurable: true, ...descriptor });
 };
-const install = () => { (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver; document_(2000); };
-Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get() { return (this as HTMLElement).classList.contains("page-head") ? HEAD : 0; } });
-afterEach(() => { observers.length = 0; delete (globalThis as Record<string, unknown>).IntersectionObserver; });
+const document_ = (scrollHeight: number, scrollY = 30) => {
+  define(document.documentElement, "scrollHeight", { value: scrollHeight });
+  define(window, "innerHeight", { value: 800 });
+  define(window, "scrollY", { value: scrollY });
+};
+const install = () => {
+  (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver;
+  define(HTMLElement.prototype, "offsetHeight", { get() { return (this as HTMLElement).classList.contains("page-head") ? HEAD : 0; } });
+  document_(2000);
+};
+afterEach(() => {
+  observers.length = 0;
+  delete (globalThis as Record<string, unknown>).IntersectionObserver;
+  for (const { target, key, was } of held.splice(0).reverse()) {
+    if (was) Object.defineProperty(target, key, was);
+    else Reflect.deleteProperty(target, key);
+  }
+});
 
 test("the header turns compact when what sits above it leaves by the top, and unfolds when it comes back", async () => {
   install();
