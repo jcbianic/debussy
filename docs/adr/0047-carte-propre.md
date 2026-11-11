@@ -16,7 +16,8 @@ motifs de commande (`Bash(debussy card state *)`), jamais de la carte que vise `
 (`model.own_card`) ; sinon `refused`, `NOT_YOURS`, exit 3, un `why` qui dit la carte propre et la carte visée. `home` remonte déjà les
 owners (sous-sessions, affectation, `card:<n>`), donc l'orchestrateur et ses délégués (`--owner card:m`) sont bornés sans rien
 déclarer. Card seule peut dire « cette session est d'une carte » : Session et Agent ne la nomment pas (ADR 0016). Seuls les appelants
-`session` sont bornés ; le Directeur et le moteur (balayage, routines) passent.
+`session` sont bornés ; le Directeur, le moteur (balayage, routines) et une session que le registre ne connaît pas (aucune carte)
+passent.
 
 **D2. Une garde contre l'erreur, jamais une frontière.** L'appelant est déclaré (`DEBUSSY_SESSION_ID`), jamais prouvé (ADR 0018) : une
 session qui veut sortir de sa carte le peut. Le refus et le glossaire le disent ; la garde évite l'erreur de carte.

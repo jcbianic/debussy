@@ -140,7 +140,7 @@ from debussy.card.views import (
 )
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now, shifted
-from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
@@ -1021,8 +1021,15 @@ class Cards:
 
     def _own(self, key: str, caller: Caller) -> None:
         """A session whose home is a card writes on that card alone (`model.own_card`): read before the lock, the home reads the sessions."""
-        if caller.kind == "session":
-            d.own_card(self.home(caller.ref).card, d.key(key))
+        if caller.kind != "session":
+            return
+        try:
+            home = self.home(caller.ref).card
+        except DomainError as e:
+            if e.kind != Kind.NOT_FOUND:
+                raise
+            return  # a session the ledger does not know belongs to no card: it is held to none
+        d.own_card(home, d.key(key))
 
     def _announce(self, board: str, caller: Caller) -> None:
         """Each card in line at a state of the board is told once, by its orchestrator's messages, its rank and who holds the place; one
