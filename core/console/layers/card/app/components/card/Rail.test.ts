@@ -113,7 +113,7 @@ test("on no board, a card is given a state by a word", async () => {
 const pressed = (find: (s: string) => Element | null, type: string) =>
   [...find(`[data-test=ask-${type}]`)!.querySelectorAll("button")].find((b) => b.getAttribute("aria-pressed") === "true")!.textContent;
 const ofType = { id: "work", label: "Carte", states: ["todo", "validation"], artifacts: [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }] };
-const asking = (more: Partial<CardDetail> = {}): CardDetail => ({ ...detail(null, "flux"), type: ofType as never, ask_steps: [{ state: "validation", label: "À valider" }], ...more });
+const asking = (more: Partial<CardDetail> = {}): CardDetail => ({ ...detail(null, "flux"), type: ofType as never, ask_steps: [{ state: "validation", label: "À valider", demandable: ["shots", "proto"] }], ...more });
 
 test("the demands of a card are listed, each with how it is asked, whether it is deposited, and its step", async () => {
   const demands = [
@@ -134,7 +134,7 @@ test("a demand is made from the rail at any time: types, a step, then « Demande
   (find("[data-test=ask-shots]")!.querySelectorAll("button")[2] as HTMLButtonElement).click();
   await set({});
   const step = find("[data-test=ask-step]") as HTMLSelectElement;
-  assert.deepEqual([...step.options].map((o) => o.value), ["", "validation"]);   // the path but the state it is at (todo)
+  assert.deepEqual([...step.options].map((o) => o.value), ["validation"]);   // the path but the state it is at (todo)
   step.value = "validation";
   step.dispatchEvent(new Event("change"));
   await set({});

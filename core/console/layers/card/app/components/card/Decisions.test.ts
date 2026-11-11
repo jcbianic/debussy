@@ -53,11 +53,11 @@ test("the main button is the green option until a note is written, then the one 
 });
 
 const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }];
-const steps = [{ state: "validation", label: "À valider" }];
+const steps = [{ state: "validation", label: "À valider", demandable: ["shots", "proto"] }];
 
 test("a decision with nothing asked for the next step goes up as it is", async () => {
   const { find, emitted } = await mount(Decisions, { ...BASE, types, steps });
-  assert.match(find("[data-test=ask]")!.textContent!, /Pour l'étape suivante/);
+  assert.match(find("[data-test=ask]")!.textContent!, /Pour une étape à venir/);
   (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
 });

@@ -2,12 +2,12 @@
 // The decisions a card awaits, as its board names them, held at the foot of its page: each says on which deposits it is taken (a
 // click opens their tab, `open`), since when it awaits, and offers its options (a green one opens the way, the others go back to its
 // orchestrator with their note). An option that asks for a note is chosen once it is written, and then is the main button, the green one stepping back. The card computes what it awaits;
-// this draws it and says what was chosen, with what the Director asks for the next step (BaseAsk: artifacts, required or optional).
+// this draws it and says what was chosen, with what the Director asks for the next step (BaseAsk: the artifacts its step makes demandable, required or optional).
 // The band stays on screen when the page has scrolled, so it says first whose decisions they are: the card's number and title, with its board's icon.
 import type { CardAwaited, CardChoice, CardView } from "../../utils/cards";
 
 withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string }[]; card: Pick<CardView, "id" | "title">; boardIcon?: string }>(),
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; card: Pick<CardView, "id" | "title">; boardIcon?: string }>(),
   { types: () => [], steps: () => [], boardIcon: "" },
 );
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
