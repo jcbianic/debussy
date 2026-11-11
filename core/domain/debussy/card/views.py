@@ -306,7 +306,7 @@ class VersionView(View):
 
 class ArtifactsOfType(View):
     """A type of artifact its board declares, as the card holds it: its label, its form, how many files were deposited, its versions
-    (oldest first), whether a decision awaited is taken on it, and how many questions of its current version are open."""
+    (oldest first), whether a decision awaited is taken on it, and how many questions of its current version are asked (`questions`), answered (`answered`, a free answer included) and open."""
 
     type: str
     label: str
@@ -315,6 +315,8 @@ class ArtifactsOfType(View):
     count: int = 0
     awaited: bool = False
     open: int = 0
+    questions: int = 0
+    answered: int = 0
     versions: list[VersionView] = []
 
 
@@ -379,6 +381,13 @@ class Answer(BaseModel):
     question: str = Field(min_length=1)
     option: str = ""
     note: str = ""
+
+
+class Answers(BaseModel):
+    """A batch of answers with a closing word for the card's orchestrator, said once for all of them (empty: none)."""
+
+    answers: list[Answer]
+    closing: str = ""
 
 
 class Answered(View):
@@ -613,9 +622,11 @@ class BoardStats(View):
 
 
 class CardCounts(View):
-    """How many cards not archived each board has, by state (`{board: {state: count}}`): what the console's sidebar draws."""
+    """How many cards not archived each board has, by state (`{board: {state: count}}`), and how many of them await the Director (`awaiting`, a board with none or paused
+    absent): what the console's sidebar draws."""
 
     boards: dict[str, dict[str, int]]
+    awaiting: dict[str, int]
 
 
 class CardsAtState(View):
