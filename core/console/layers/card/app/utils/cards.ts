@@ -101,7 +101,7 @@ export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
 }
 
 /** A stage of the course, under its label: the time spent in its states; « — » when the card never went. */
-export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string => (g.status === "never" ? "—" : cardDuration(g.seconds));
+export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string => (g.status === "never" ? "—" : lasting(g.seconds));
 
 /** The tab a card's page opens on: the type a decision awaits, else a questionnaire with open questions, else the type deposited
  *  last, else its journal. */
