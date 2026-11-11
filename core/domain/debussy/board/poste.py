@@ -44,6 +44,7 @@ end = "failure"
 fold = true
 """
 
+ENTRY = "cadrage"  # where a request is born and reopened: entering it wakes the post
 MODELS = {NAME: TEXT}  # by the name a file gives to `model`
 OWN = ("name", "description", "icon", "color")  # what a file that takes a model still says: its look; the rest is the model's
 
