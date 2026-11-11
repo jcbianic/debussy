@@ -9,6 +9,8 @@ POST   /cards/arm                               {board, group?, issue, type?}  a
 GET    /cards/board/{board}?query=              a board's cards not archived (those that match `query`) in its columns, each with its moves: every other state, and
                                                  why refused; `turns`: its capacity, who works and who waits for a place
 GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a master), or nothing
+GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
+GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
 GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
 GET    /cards/journal?card=&board=&state=&actor=&before=&limit=
@@ -27,9 +29,9 @@ POST   /cards/{id}/comments                     {artifact, text}  a comment on a
 POST   /cards/{id}/review                       {path, line, side?, text} or a list of them  comments on lines of the diff of its branch, a
                                                  journal line each (all or none), told to its orchestrator in one message; 422 for a
                                                  file or line not in the diff; it moves nothing
-POST   /cards/{id}/answers                      {artifact, question, option?, note?} or a list of them  answers to questions of a
+POST   /cards/{id}/answers                      {artifact, question, option?, note?}, a list of them, or {answers, closing?}  answers to questions of a
                                                  questionnaire on it, a journal line each (all or none), told to its orchestrator in one
-                                                 message; an option, a note or both: a note alone is a free answer; it moves nothing
+                                                 message, a closing word at its end; an option, a note or both: a note alone is a free answer; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline, never with the right to run a script (a prototype: its own, apart)
 GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
 POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
@@ -49,10 +51,12 @@ from debussy.build import Debussy
 from debussy.card import (
     Answer,
     Answered,
+    Answers,
     Arm,
     ArmableIssues,
     Ask,
     AwaitingCards,
+    BoardStats,
     CardCounts,
     CardDetail,
     CardDiff,
@@ -70,6 +74,7 @@ from debussy.card import (
     Reviewed,
     SessionHome,
     Timeline,
+    WaitingCards,
     Write,
     Written,
 )
@@ -142,6 +147,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def awaiting_cards() -> AwaitingCards:
         return bricks().cards.awaiting()
 
+    @r.get("/board/{board}/stats", response_model=BoardStats)
+    def board_stats(board: str) -> BoardStats:
+        return bricks().cards.stats(board)
+
+    @r.get("/board/{board}/waiting", response_model=WaitingCards)
+    def waiting_cards(board: str) -> WaitingCards:
+        return bricks().cards.waiting(board)
+
     @r.get("/journal", response_model=JournalPage)
     def card_journal(card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100) -> JournalPage:
         return bricks().cards.journal(card=card, board=board, state=state, actor=actor, before=before, limit=limit)
@@ -191,7 +204,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.demand(id, body, DIRECTOR)
 
     @r.post("/{id}/answers", response_model=Answered)
-    def answer_card(id: str, body: Answer | list[Answer]) -> Answered:
+    def answer_card(id: str, body: Answer | list[Answer] | Answers) -> Answered:
+        if isinstance(body, Answers):
+            return bricks().cards.answer(id, body.answers, DIRECTOR, body.closing)
         return bricks().cards.answer(id, body, DIRECTOR)
 
     @r.post("/{id}/comments", response_model=Commented)

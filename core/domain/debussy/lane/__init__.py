@@ -18,6 +18,7 @@ another brick, an extension):
     lanes.archive("1.8.0", DIRECTOR, "livrée")      # the Director's act: out of the default lists, its state no longer changes
 
     lanes.tell("1.8.0", "Prépare le scope", caller)  # a message to its orchestrator, which it is born with when it has none: the first starts it
+    lanes.progress("1.8.0", "Le scope est posé", caller)  # one line of where it is: the last is shown with its activity
     lanes.sweep()                                   # Woken: the lanes whose orchestrator was told what its cards and landing lanes did
 
     wire(ledger, settings, sessions, boards, cards, agents)  the brick on the ledger, above the Card brick (it reads and tells its cards), the
@@ -36,7 +37,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.lane.service import Lanes
 from debussy.lane.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
-from debussy.lane.views import LaneDetail, LaneListing, LaneRoster, LaneView, NewLane, Woken
+from debussy.lane.views import LaneDetail, LaneLine, LaneListing, LaneRoster, LaneView, NewLane, Woken
 from debussy.session import Sessions
 
 
@@ -52,6 +53,7 @@ __all__ = [
     "SCHEMA_V3",
     "SCHEMA_V4",
     "LaneDetail",
+    "LaneLine",
     "LaneListing",
     "LaneRoster",
     "LaneView",

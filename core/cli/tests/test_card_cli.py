@@ -349,6 +349,28 @@ def test_journal_reads_a_card_a_board_a_state_or_every_card(world, cli):
     assert cli("card", "journal", "--limit", "0").exit_code == 2
 
 
+def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, cli):
+    world.define("auto", AUTO)
+    assert cli("card", "waiting").exit_code == 2
+    assert cli("card", "waiting", "--board", "auto").output.strip() == "-- 0 card(s) wait on auto"
+    world.paused = True  # the pass is held: the card is born, its orchestrator not started
+    cli("card", "create", "--title", "Le tableau", "--board", "auto")
+    out = cli("card", "waiting", "--board", "auto").output
+    assert "start" in out and "Le tableau" in out and out.rstrip().endswith("-- 1 card(s) wait on auto")
+    waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["cards"]
+    assert [(w["card"], w["reason"]) for w in waits] == [(1, "start")]
+
+
+def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):
+    world.define("auto", AUTO)
+    assert cli("card", "stats").exit_code == 2
+    out = cli("card", "stats", "--board", "auto").output
+    assert "per card   -" in out and "delivery   -" in out and "0 delivered, 0 failed, 0 under way" in out
+    cli("card", "create", "--title", "Le tableau", "--board", "auto")
+    stats = json.loads(cli("card", "stats", "--board", "auto", "--json").output)
+    assert (stats["board"], stats["running"], stats["delivery_median_s"]) == ("auto", 1, None)
+
+
 def test_awaiting_lists_the_cards_that_await_the_director(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "Le tableau", "--board", "auto")
@@ -424,6 +446,12 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     ]
     assert len(world.sessions.get("card-1").messages) == before + 1
     assert json.loads(cli("card", "answer", "--id", "1", "--batch", str(batch), "--json").output)["count"] == 2
+    closing = lambda: [e.text for e in world.cards.get("1").journal if e.kind == "closing"]  # noqa: E731
+    assert cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "a", "--closing", "Merci.").exit_code == 0
+    batch.write_text(json.dumps({"answers": [{"artifact": 3, "question": "tri", "option": "c"}], "closing": "Dans le fichier."}))
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 0
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch), "--closing", "En option.").exit_code == 0  # the option wins
+    assert closing() == ["Merci.", "Dans le fichier.", "En option."]
     batch.write_text(json.dumps([{"artifact": 3, "question": "tri", "option": "z"}]))
     assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2  # all or none
     batch.write_text("{pas une liste")

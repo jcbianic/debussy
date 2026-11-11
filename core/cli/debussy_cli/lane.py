@@ -18,6 +18,8 @@ debussy lane join --id I --card N [--card M …] [--move] [--json]
 debussy lane leave --id I --card N [--card M …] [--json]
     the Director's act (exit 3 for a session): cards leave the lane (exit 1 if one is not there), their orchestrators are told to aim at
     the default branch again. Prints `left <id>: <cards>`
+debussy lane progress --id I TEXT [--json]
+    where the lane is, in a few words on one line, for its journal (exit 3 on an archived lane); the last one is what is shown of it
 debussy lane tell [TEXT…] --id I [--prompt-file F] [--json]
     say something to the lane's orchestrator, an agent the lane owns; when it has none, the message makes it born and starts it on its
     board's words, the lane and its cards (exit 1 if the lane's type declares none). Nothing else starts it
@@ -92,6 +94,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"board {x.board}  type {x.type}  state {x.state}  created {x.created_at}",
             f"lands in {lands(x)}  branch {x.branch}",
         ]
+        lines += [f"doing {d.activity.word}" + (f"  orchestrator {d.activity.orchestrator_name}" if d.activity.orchestrator else "")]
+        lines += [f"progress {d.activity.progress}"] if d.activity.progress else []
         lines += [f"cards {' '.join(str(c) for c in d.cards)}"] if d.cards else []
         lines += [f"archived {x.archived_at}"] if x.archived_at else []
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
@@ -127,6 +131,18 @@ def state(
     """Change a lane's state if its board admits it; the journal says who and when."""
     debussy = wiring.debussy()
     output(debussy.lanes.set_state(_needed(id), to, caller_of(debussy)), as_json, lambda x: f"state {x.id} {x.state}")
+
+
+@app.command()
+@guarded
+def progress(
+    text: Annotated[list[str] | None, typer.Argument(help="Where the lane is, in a few words on one line.")] = None,
+    id: Id = "",
+    as_json: Json = False,
+) -> None:
+    """Say where the lane is, in one line, for its journal; the Director reads it on the board."""
+    debussy = wiring.debussy()
+    output(debussy.lanes.progress(_needed(id), " ".join(text or []), caller_of(debussy)), as_json, lambda x: f"progress {id}: {x.text}")
 
 
 @app.command()

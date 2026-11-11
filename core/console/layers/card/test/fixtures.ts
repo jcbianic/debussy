@@ -5,23 +5,31 @@ import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf, CardWai
 const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", comments: [], ...more });
 
 export const FRAMING: CardShelf = {
-  type: "framing", label: "Le cadrage", form: "file", description: "", count: 2, awaited: false, open: 0,
+  type: "framing", label: "Le cadrage", form: "file", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [
     { n: 1, proofs: [], deposits: [deposit(3, "framing", "cadrage.md")], decision: { id: 4, decision: "framing", option: "revise", text: "Verdict de cadrage : Réviser", green: false, note: "Garde le tri actuel.", at: "", actor: "director", actor_name: "director" } },
     { n: 2, proofs: [], deposits: [deposit(5, "framing", "cadrage.md")], decision: { id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "", actor: "director", actor_name: "director" } },
   ],
 };
 export const DEMO: CardShelf = {
-  type: "demo", label: "La démo", form: "file", description: "", count: 2, awaited: true, open: 0,
+  type: "demo", label: "La démo", form: "file", description: "", count: 2, awaited: true, open: 0, questions: 0, answered: 0,
   versions: [{ n: 1, proofs: [], deposits: [deposit(8, "demo", "avant.png"), deposit(9, "demo", "apres.png")], decision: null }],
 };
 export const QUESTIONS: CardShelf = {
-  type: "questions", label: "Questions", form: "questionnaire", description: "", count: 1, awaited: false, open: 1,
+  type: "questions", label: "Questions", form: "questionnaire", description: "", count: 1, awaited: false, open: 1, questions: 2, answered: 1,
   versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
     { id: "mobile", text: "Garder la colonne ?", context: "Elle prend 30 %.", recommend: "keep", why: "Elle sert à trier.",
       options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }], after: null, asked: true,
       answer: { option: "drop", label: "La retirer", note: "Trop large.", at: "", actor: "director", actor_name: "director" } },
     { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
+  ] })] }],
+};
+/** Every question answered: one with an option and a note, one free text (no option). */
+export const QUESTIONS_DONE: CardShelf = {
+  ...QUESTIONS, open: 0, questions: 2, answered: 2,
+  versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
+    QUESTIONS.versions[0]!.deposits[0]!.questions[0]!,
+    { ...QUESTIONS.versions[0]!.deposits[0]!.questions[1]!, answer: { option: "", label: "", note: "Par priorité.", at: "", actor: "director", actor_name: "director" } },
   ] })] }],
 };
 /** « mobile » (not answered) and « pourquoi », asked only when « mobile » is answered « drop ». */
@@ -33,9 +41,14 @@ export const BRANCHING: CardShelf = {
     { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
   ] })] }],
 };
+/** `BRANCHING` answered: « mobile » is « keep », so « pourquoi » is not asked. */
+export const BRANCHING_DONE: CardShelf = {
+  ...BRANCHING, open: 0, questions: 2, answered: 2,
+  versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(30, "questions", "questions.toml", { questions: BRANCHING.versions[0]!.deposits[0]!.questions.map((q) => q.asked ? { ...q, answer: { option: q.options[0]!.id, label: q.options[0]!.label, note: "", at: "", actor: "director", actor_name: "director" } } : q) })] }],
+};
 export const PR_URL = "https://github.com/acme/produit/pull/12";
 export const PR: CardShelf = {
-  type: "pr", label: "La PR", form: "link", description: "", count: 2, awaited: false, open: 0,
+  type: "pr", label: "La PR", form: "link", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [{ n: 1, proofs: [], deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL }), deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null }],
 };
 export const GROUPS: CardGroup[] = [{ label: "Cadrage", types: [FRAMING, QUESTIONS] }, { label: "Revue", types: [DEMO] }];
@@ -65,7 +78,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
 
 const shot = (id: number, side: string, ref: string, more = {}) => deposit(id, "screens", `${side}.png`, { key: "board", config: "device=mobile,theme=dark", side, ref, ...more });
 export const CAPTURES: CardShelf = {
-  type: "screens", label: "Les écrans", form: "captures", description: "", count: 3, awaited: false, open: 0,
+  type: "screens", label: "Les écrans", form: "captures", description: "", count: 3, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [{
     n: 1, decision: null, deposits: [deposit(20, "screens", "plan.toml", { plan: true })],
     proofs: [

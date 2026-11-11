@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from conftest import card_branch, touching
+from debussy.board import SetPause
 from debussy.card import Decide, NewCard, ReviewComment
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -554,3 +555,61 @@ def test_a_card_without_a_branch_is_refused_and_an_archived_one_too(act):
 def test_the_orchestrator_reviewing_is_not_told_its_own_review(reviewed):
     w, c = reviewed
     assert w.cards.review(c, rc(), ORCHESTRATOR).told == ""
+
+
+# ---- how many cards await the Director, by board (the sidebar's badge)
+
+
+def test_counts_tell_how_many_cards_await_the_director_on_each_board(act, tmp_path):
+    act.define("act2", ACT)
+    a, b, quiet, failed, archived, other = (new(act), new(act), new(act), new(act), new(act), new(act, board="act2"))
+    for c in (a, b, archived, other):
+        deposit(act, c, tmp_path)
+    end_run(act, "card-4", rc=1, error=True)  # `failed` is not waiting for the Director
+    act.cards.archive(archived, DIRECTOR, "en double")
+    counts = act.cards.counts()
+    assert counts.awaiting == {"act": 2, "act2": 1}
+    assert int(quiet) not in [x.card.id for x in act.cards.awaiting().cards] and int(failed) not in [
+        x.card.id for x in act.cards.awaiting().cards
+    ]
+
+
+def test_a_board_with_no_card_awaiting_the_director_is_absent_from_the_counts(act):
+    new(act)
+    assert act.cards.counts().awaiting == {}
+
+
+def test_a_board_that_no_longer_reads_has_no_badge_and_no_error(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    act.outdate("act", ACT + '[[decisions]]\nid = "go"\n')
+    assert act.cards.counts().awaiting == {}
+
+
+def test_a_paused_board_has_no_badge_and_lists_no_card_until_it_resumes(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    act.boards.set_pause("act", SetPause(paused=True))
+    assert act.cards.counts().awaiting == {} and act.cards.awaiting().cards == []
+    act.boards.set_pause("act", SetPause(paused=False))
+    assert act.cards.counts().awaiting == {"act": 1} and [a.card.id for a in act.cards.awaiting().cards] == [int(c)]
+
+
+def test_the_pause_of_a_state_or_of_debussy_removes_no_badge(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    act.boards.set_pause("act", SetPause(state="framing", paused=True))
+    act.paused = True
+    assert act.cards.counts().awaiting == {"act": 1}
+    act.paused = False
+
+
+def test_the_counts_and_the_list_of_cards_that_await_agree_on_every_board(act, tmp_path):
+    act.define("act2", ACT)
+    for c in (new(act), new(act), new(act, board="act2")):
+        deposit(act, c, tmp_path)
+    new(act)
+    counts = act.cards.counts().awaiting
+    listed = act.cards.awaiting().cards
+    for board in ("act", "act2"):
+        assert counts.get(board, 0) == len([a for a in listed if a.card.board == board])
