@@ -261,6 +261,48 @@ def _held(at: str, post: Post, known: Mapping[str, str], nowhere: str) -> None:
             )
 
 
+def describe(text: str, changes: Mapping[str, str]) -> str:
+    """The file `text` with the keys of its `[board]` table set to `changes` (a key to its text; an empty text removes the key, which
+    goes back to its default), the rest of the file as it was. A key the table lacks is added at its end."""
+    lines = text.splitlines(keepends=True)
+    keys: dict[str, tuple[int, int]] = {}  # each key of the table: its first line, past its last
+    start = end = quote = None
+    key = ""
+    for n, line in enumerate(lines):
+        head = line.strip()
+        if quote is None and head.startswith("["):
+            if start is not None:
+                break
+            start = n + 1 if head.split("#")[0].strip() == "[board]" else None
+            continue
+        if start is None:
+            continue
+        if quote is None and "=" in head and not head.startswith("#"):
+            key = head.split("=", 1)[0].strip()
+            keys[key] = (n, n + 1)
+        elif key and (quote is not None):
+            keys[key] = (keys[key][0], n + 1)
+        for mark in ('"""', "'''"):
+            if line.count(mark) % 2:
+                quote = None if quote == mark else quote or mark
+        if (head and not head.startswith("#")) or quote:
+            end = n + 1
+    if start is None:
+        raise invalid("DEFINITION", "le fichier n'a pas de tableau [board] : un board en a un, avec son nom")
+    at = end or start
+    out: list[str] = []
+    skipping = {n for k in changes if k in keys for n in range(*keys[k])}
+    for n, line in enumerate(lines):
+        for k in changes:
+            if k in keys and keys[k][0] == n and changes[k]:
+                out.append(f"{k} = {json.dumps(changes[k], ensure_ascii=False)}\n")
+        if n not in skipping:
+            out.append(line)
+        if n + 1 == at:
+            out += [f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in changes.items() if k not in keys and v]
+    return "".join(out)
+
+
 def starter(name: str) -> str:
     """The definition a new board starts from when none is given: three states, a card going forward or back one step, the last a
     success, a column each, and one card type through them all. Meant to be edited."""

@@ -1092,7 +1092,6 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=board-sessions] a", { hasText: "author-flux" }).waitFor();   // the session that configured it
   await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
   await page.waitForURL(/\/boards\/flux$/);
-  await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
@@ -1138,7 +1137,33 @@ test("a card is put on the board in its first state, and dragged to the states i
   await page.locator("[data-test=board-state-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-doing]"));   // from todo, the starter allows doing only
   await page.locator("[data-test=board-state-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
-  assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
+  assert.equal((await page.locator("[data-test=board-open-count]").innerText()).trim(), "1");   // the badge: the cards not at an end
+});
+
+test("a board's header docks at the height of its rail, in the same panel", async () => {
+  const docks = await page.evaluate(() => {
+    const top = (sel) => getComputedStyle(document.querySelector(sel)).top;
+    const look = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.borderTopWidth, c.borderTopLeftRadius]; };
+    return { head: top(".page-head"), rail: top(".page__rail"), looks: [look(".page-head"), look(".page__rail")] };
+  });
+  assert.equal(docks.head, docks.rail);
+  assert.deepEqual(docks.looks[0], docks.looks[1]);
+});
+
+test("a board's name and description are edited from its page, and the sidebar and the header show them", async () => {
+  await page.click("[data-test=board-edit-open]");
+  await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux revu");
+  await page.fill("[data-test=board-edit-description] textarea, textarea[data-test=board-edit-description]", "Ce que le flux fait, en deux mots.");
+  await page.locator("[data-test=board-edit-color]").selectOption("blue");
+  await page.click("button[type=submit]:has-text('Enregistrer')");
+  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux revu" }).waitFor();
+  await page.locator("[data-test=board-description]", { hasText: "Ce que le flux fait" }).waitFor();
+  await page.locator("h1", { hasText: "Le flux revu" }).waitFor();
+  await page.click("[data-test=board-edit-open]");   // put back as it was: the next tests read the name
+  await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux");
+  await page.click("button[type=submit]:has-text('Enregistrer')");
+  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).waitFor();
+  await page.locator("h1", { hasText: /^\s*Le flux\s*\d*\s*$/ }).waitFor();
 });
 
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {
@@ -2620,11 +2645,11 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   const near = await flips();
   assert.ok(near.n <= 1, `the header flipped ${near.n} times on a page 30 px too tall`);
   assert.equal(near.compact, false, "a page 30 px too tall stays as it is: a shorter header would bring its sentinel back into view");
-  // Just past the room the guard asks for (the header is ~95 px tall, and the sentinel leaves at a scroll of ~20): it turns compact, once.
-  await overflowing(120);
+  // Just past the room the guard asks for (the header is ~111 px tall, a panel, and the sentinel leaves at a scroll of ~20): it turns compact, once.
+  await overflowing(150);
   await atTop();
   const edge = await flips();
-  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 120 px too tall`);
+  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 150 px too tall`);
   assert.ok(edge.compact);
   // Well over the header's height: it turns compact, under the bar, and stays so.
   await overflowing(400);
@@ -2632,7 +2657,7 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   const far = await flips();
   assert.equal(far.n, 1);
   assert.ok(far.compact);
-  assert.equal(far.top, 52);
+  assert.equal(far.top, 68);   // docked where the rail docks
   assert.ok(far.head <= 56, `the compact header is ${far.head} px tall: scroll-padding-top (page.css) assumes 56`);
   // Stopped just past the threshold (3 px past the scroll at which the sentinel leaves), on that long page, for as long as a reader may stop: the
   // browser's scroll anchoring must not bring the sentinel back as the header shortens (a drift of a few px is allowed, a flip is not).
