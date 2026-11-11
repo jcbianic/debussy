@@ -137,7 +137,7 @@ test("a session's page declares a command per tab (c, a) and the links' steps (j
 });
 
 test("the sessions' table declares the next page (n) and the previous one (p), each acting when there is one", () => {
-  assert.deepEqual(SESSIONS_COMMANDS.list.map((c) => [c.id, c.keys]), [["sessions.page.next", ["n"]], ["sessions.page.previous", ["p"]]]);
+  assert.deepEqual(SESSIONS_COMMANDS.list.map((c) => [c.id, c.keys]), [["sessions.page.next", ["n"]], ["sessions.page.previous", ["p"]], ["session.ceilings", undefined]]);
   const shown: number[] = [];
   const acting = (page: number, pages: number) => Object.entries(sessionPageActs(page, pages, (p) => shown.push(p))).filter(([, a]) => a).map(([id]) => id);
   assert.deepEqual(acting(1, 1), []);

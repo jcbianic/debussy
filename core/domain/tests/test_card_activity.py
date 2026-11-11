@@ -10,7 +10,7 @@ from conftest import touching
 from debussy.card import Decide, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import Start, Tell
+from debussy.session import SetCeilings, Start, Tell
 
 ACT = """
 [board]
@@ -194,6 +194,17 @@ def test_a_card_whose_orchestrator_a_soft_gate_holds_is_queued(act):
     d = act.cards.get(c)
     assert d.orchestrator is not None and d.orchestrator.status == "held"
     assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.started_at)
+
+
+def test_a_card_whose_orchestrator_the_budget_holds_is_queued(act):
+    spent = act.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w")))
+    act.agent.finish(spent.run, cost=5.0)
+    act.sessions.sweep()
+    act.sessions.set_ceilings(SetCeilings(budget_usd=5), DIRECTOR)  # the budget is reached: no run starts
+    c = new(act)
+    d = act.cards.get(c)
+    assert d.orchestrator is not None and d.orchestrator.status == "held"
+    assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.started_at)  # read as the capacity's hold, no new rule in Card
 
 
 def test_a_failed_orchestrator_relaunched_while_the_capacity_is_full_is_queued(act):

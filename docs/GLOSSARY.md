@@ -227,8 +227,16 @@ core computes it as it computes *late*, with the Card brick's clock; it is never
 _Avoid_: Stuck, blocked (a gate holds a card), late (that is the Director's wait), dead
 
 **Capacity**:
-The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate.
+The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate. Its *cap* is a setting of the ledger,
+the Director's to change from the console with no restart (`DEBUSSY_CAP` is only its first value, ADR 0049); lowering it stops no run.
 _Avoid_: Pool, saturation, slots
+
+**Budget**:
+The dollars the runs of the instance may cost over a sliding period (24 hours, 7 days or 30 days), set by the Director with no restart; none
+is set until the Director sets one. Once the runs started within the period have cost that much, a message that would start a run is held,
+and the pass delivers it when the budget is raised or lifted or the period empties: a soft gate, `BUDGET`, after PAUSE and the capacity.
+A run counts from its start and says its cost at its end, so what is going on is not yet spent and no run is stopped (ADR 0049).
+_Avoid_: Quota (the account's, Claude Code's), limit, spend cap
 
 **Priority**:
 The order in which sessions that wait for a place are served, as the instance declares it (`[priority]` of its `debussy.toml`): by

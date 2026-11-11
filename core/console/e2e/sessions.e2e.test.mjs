@@ -1900,6 +1900,54 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
 });
 
+test("the cap on the runs at once is set from the Sessions' rail: with one place, a second message is held by CAPACITY, and raising the cap delivers it", async () => {
+  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs: the places are free
+  await page.goto(`${BASE}/sessions`);
+  const cap = page.locator("[data-test=ceilings-cap]");
+  await cap.waitFor();
+  assert.equal((await cap.innerText()).trim(), "4");
+  await page.locator("[data-test=ceilings-source]", { hasText: "valeur par défaut" }).waitFor();
+  for (const n of [3, 2, 1]) { await page.click("[data-test=ceilings-less]"); await cap.getByText(String(n), { exact: true }).waitFor(); }
+  await page.locator("[data-test=ceilings-source]", { hasText: "réglé ici" }).waitFor();
+  await page.locator("[data-test=ceilings-less]").waitFor({ state: "attached" });
+  assert.equal(await page.locator("[data-test=ceilings-less]").isDisabled(), true, "the minus stops at the bound the gateway gives");
+  assert.equal((await (await gateway("/sessions/ceilings")).json()).cap, 1, "the ledger has it");
+  // "[lent]" keeps a run going for 6 s: it holds the one place, so the second session's message waits.
+  const create = (name, text) => gateway("/sessions", { method: "POST", headers: json, body: JSON.stringify({ name, text, start: { cwd: tmp, owner: "director" } }) }).then((r) => r.json());
+  assert.equal((await create("plafond-un", "tiens la place [lent]")).outcome, "started");
+  const second = await create("plafond-deux", "attends ton tour");
+  assert.equal(second.outcome, "held");
+  assert.match(second.why, /en attente d.une place/);
+  await page.locator("[data-test=capacity]", { hasText: "1 message(s) en attente" }).waitFor({ timeout: 20000 });   // the badge reads it again
+  await page.click("[data-test=ceilings-more]");   // raising the cap delivers what was held, without a restart
+  await cap.getByText("2", { exact: true }).waitFor();
+  await page.locator("[data-test=capacity]", { hasText: "0 message(s) en attente" }).waitFor({ timeout: 20000 });
+  await page.getByRole("button", { name: "Remettre la valeur de l'environnement" }).click();   // the instance's own value again, for the tests that follow
+  await page.locator("[data-test=ceilings-source]", { hasText: "valeur par défaut" }).waitFor();
+  assert.equal((await cap.innerText()).trim(), "4");
+});
+
+test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, a reached budget holds the message and waits for the Director on the instance's page, and « Sans budget » lifts it", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.locator("[data-test=ceilings-budget]").fill("0.01");   // a cent: the fake claude's runs cost 0.03 each, the ones before count too
+  await page.selectOption("[data-test=ceilings-period]", "week");
+  await page.click("[data-test=ceilings-budget-set]");
+  await page.locator("[data-test=ceilings-no-budget]").waitFor();
+  await page.locator("[data-test=capacity-budget]", { hasText: "(7 j)" }).waitFor({ timeout: 20000 });
+  const create = (name, text) => gateway("/sessions", { method: "POST", headers: json, body: JSON.stringify({ name, text, start: { cwd: tmp, owner: "director" } }) }).then((r) => r.json());
+  const held = await create("budget-un", "attends le budget");
+  assert.equal(held.outcome, "held");
+  assert.match(held.why, /budget atteint/);
+  await page.locator("[data-test=capacity-budget-held]").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("[data-test=capacity-budget]").innerText(), /budget \$\d+\.\d\d \/ \$0\.01 \(7 j\)/);
+  await page.goto(`${BASE}/instance`);
+  await page.locator("[data-test=attention-budget]", { hasText: "Budget atteint : rien de nouveau ne démarre" }).waitFor({ timeout: 20000 });
+  await page.goto(`${BASE}/sessions`);
+  await page.click("[data-test=ceilings-no-budget]");   // lifting it delivers what was held, and the line goes
+  await page.locator("[data-test=capacity-budget]").waitFor({ state: "detached", timeout: 20000 });
+  assert.equal((await (await gateway("/sessions/ceilings")).json()).budget_usd, null);
+});
+
 test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
   writeFileSync(join(instance, "boards", "capacite.toml"),
     '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
