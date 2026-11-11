@@ -24,6 +24,7 @@ PUT    /boards/{id}/routines/{routine}       {on}  the routine switched on or of
 PUT    /boards/{id}/capacity        {value}  how many of its cards may work at once (0: no limit; 0 to 99, else 422), the ledger's
 POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
 POST   /boards/{id}/journal          {text}  a note in its journal, signed by the Director (201)
+PUT    /boards/{id}/preset          {name}  one of its presets applied at once (ADR 0053; 404 PRESET), the ledger's; answers the board
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
 POST   /boards/{id}/clone            its clone made where it belongs, if none is there (`git clone` of its repository); 409 CLONE
 PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?}  one of its issue groups set (kept by the ledger)
@@ -37,9 +38,10 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from debussy.board import (
+    ApplyPreset,
     BoardDetail,
     BoardLineView,
     BoardListing,
@@ -76,6 +78,10 @@ class Say(Text):
     conversation: str = ""
     new: bool = False
     files: list[Upload] = []
+
+
+class Named(BaseModel):
+    name: str = Field(min_length=1)
 
 
 class Switch(BaseModel):
@@ -142,6 +148,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/{id}/capacity", response_model=CapacityView)
     def set_capacity(id: str, body: SetCapacity) -> CapacityView:
         return bricks().boards.set_capacity(id, body, DIRECTOR)
+
+    @r.put("/{id}/preset", response_model=BoardView)
+    def apply_preset(id: str, body: Named) -> BoardView:
+        return bricks().boards.apply_preset(id, ApplyPreset(preset=body.name), DIRECTOR)
 
     @r.put("/{id}/pause", response_model=PauseView)
     def set_pause(id: str, body: SetPause) -> PauseView:

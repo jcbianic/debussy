@@ -364,6 +364,25 @@ fold = true  # ses cartes s'affichent repliées sur une ligne par défaut (le le
 id = "carte"
 label = "Carte"
 
+# Les presets d'allure : un jeu nommé de réglages, que le Directeur pose d'un geste (debussy board preset). Un preset pose ce qu'il
+# nomme : la capacité du board (0 : sans limite), celle de ses états, les états en pause (les autres sont repris) ; jamais la
+# pause du board. Ils s'appliquent à cette machine : le fichier n'est pas réécrit. Décommentez-les et adaptez-les.
+# [[presets]]
+# id = "cadrage"
+# label = "Cadrage"
+# [presets.states]
+# doing = 1
+# [presets.paused]
+# states = ["doing"]
+#
+# [[presets]]
+# id = "construction"
+# label = "Construction"
+# [presets.states]
+# doing = 0
+# [presets.paused]
+# states = []
+
 # Le master du board : un agent que le board possède, qui veille sur lui tout entier. Son agent, board-master, est celui du core ;
 # le board le complète ici (ses instructions, son modèle, son persona…), champ à champ.
 [agents.board-master]
