@@ -49,7 +49,7 @@ class Swept(View):
     expired: int = 0
 
 
-class Ceilings(View):
+class QueueCeilings(View):
     """The instance's ceilings: the cap on the jobs running at once, the timeout a job gets when it asks for none (seconds), the level of
     the machine that holds the line, each with where it comes from (`ledger`: the Director set it; `env`; `default`), and the bounds they
     may be set within, so the console never copies them."""
@@ -66,7 +66,7 @@ class Ceilings(View):
     hold_at_source: d.Source
 
 
-class SetCeilings(BaseModel):
+class SetQueueCeilings(BaseModel):
     """A ceiling set: `cap`, `timeout_s`, `hold_at`; and what is handed back to the environment's (else the code's), by name, in `reset`
     (`cap`, `timeout`, `hold_at`). At least one thing, and no ceiling both set and handed back."""
 

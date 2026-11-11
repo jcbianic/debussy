@@ -2796,6 +2796,35 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.keyboard.press("Escape");
 });
 
+test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", async () => {
+  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  try {
+    assert.equal(run("sleep", "120").status, 0);
+    assert.equal(run("sleep", "121").status, 0);
+    await page.goto(`${BASE}/observability`);
+    await page.locator("[data-test=tab-File]").click();   // the tab the queue's layer declares beside Machine and Quota
+    const running = page.locator("[data-test=queue-working] [data-test=queue-job-1]");
+    const waiting = page.locator("[data-test=queue-waiting] [data-test=queue-job-2]");
+    await running.waitFor();
+    assert.match(await running.innerText(), /sleep 120/);
+    await waiting.waitFor();
+    assert.match(await waiting.innerText(), /1 job en cours sur 1 : en attente d'une place/);
+    await waiting.click();   // its output: it has not begun
+    await page.locator("[data-test=queue-output-empty]").getByText("Il n'a pas commencé.").waitFor();
+    await waiting.locator("[data-test=queue-cancel]").click();   // confirmed in a second step
+    await waiting.locator("[data-test=queue-cancel-confirm]").click();
+    const gone = page.locator("[data-test=queue-history] [data-test=queue-job-2]");
+    await gone.waitFor();
+    assert.match(await gone.innerText(), /annulé/);
+    await running.locator("[data-test=queue-cancel]").click();
+    await running.locator("[data-test=queue-cancel-confirm]").click();
+    await page.locator("[data-test=queue-history] [data-test=queue-job-1]").waitFor();   // its process group is stopped first (5 s at most)
+    assert.deepEqual((await (await gateway("/queue/jobs")).json()).map((j) => j.state), ["cancelled", "cancelled"]);
+  } finally {   // whatever the test left, a job that still runs is stopped
+    for (const id of [1, 2]) await gateway(`/queue/jobs/${id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
+  }
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {

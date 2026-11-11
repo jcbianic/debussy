@@ -319,3 +319,15 @@ def test_a_job_is_cancelled_by_its_owner_or_the_director_and_by_no_other_session
     assert world.queue.cancel(second.id, DIRECTOR).state == "cancelled"  # the Director's, whoever owns it
     third = world.queue.submit(["c"], "/w", DIRECTOR)
     assert world.queue.cancel(third.id, Caller("engine", "sweep")).state == "cancelled"  # the engine is no session
+
+
+def test_the_list_keeps_the_jobs_that_wait_or_run_and_the_last_few_that_ended(world):
+    for _ in range(4):
+        world.queue.submit(["x"], "/w", DIRECTOR)  # each ends at once: four done
+        world.queue.sweep()
+    world.executor.stay = True
+    running = world.queue.submit(["r"], "/w", DIRECTOR)
+    waiting = world.queue.submit(["w"], "/w", DIRECTOR)
+    assert [j.id for j in world.queue.list(history=2)] == [3, 4, running.id, waiting.id]
+    assert [j.id for j in world.queue.list(history=0)] == [running.id, waiting.id]
+    assert len(world.queue.list()) == 6 and len(world.queue.list(history=99)) == 6

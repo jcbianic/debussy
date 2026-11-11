@@ -306,6 +306,14 @@ class World:
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
+        for verb in (
+            "start",
+            "alive",
+            "exit_code",
+            "output",
+            "stop",
+        ):  # processes and files: never with the ledger's lock held, noted when touched
+            setattr(self.executor, verb, outside(ledger, f"the queue's {verb}", getattr(self.executor, verb)))
         self.queue = Queue(ledger, self.executor, paused=lambda: self.paused, clock=clock, sleep=lambda s: None)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
