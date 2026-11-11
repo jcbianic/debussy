@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.board import model
+from debussy.board import grammar
 from debussy.instance.scaffold import entries, in_checkout, init
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -257,15 +257,21 @@ def test_any_debussy_reads_the_checkout_from_the_ledger_s_file_without_migrating
 
 def test_the_priority_is_optional_and_orders_nothing_by_default(tmp_path):
     p = read(define(tmp_path)).priority
-    assert (p.roles, p.boards, p.states) == ((), (), ()) and p.rank("any", "any", "any") == (0, 0, 0)
+    assert (p.functions, p.boards, p.states) == ((), (), ()) and p.rank("any", "any", "any") == (0, 0, 0)
 
 
-def test_the_priority_ranks_by_role_then_board_then_state_what_it_does_not_name_comes_last(tmp_path):
-    text = TOML + '[priority]\nroles = ["board-master", "card-orchestrator"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
+def test_the_priority_ranks_by_function_then_board_then_state_what_it_does_not_name_comes_last(tmp_path):
+    text = TOML + '[priority]\nfunctions = ["board-master", "orchestrator"]\nboards = ["a", "b"]\nstates = ["landing"]\n'
     p = read(define(tmp_path, text)).priority
     assert p.rank("board-master", "b", "") == (0, 1, 1)
-    assert p.rank("card-orchestrator", "a", "landing") == (1, 0, 0)
-    assert p.rank("unknown", "c", "build") == (2, 2, 1)
+    assert p.rank("orchestrator", "a", "landing") == (1, 0, 0)
+    assert p.rank("", "c", "build") == (2, 2, 1)  # an agent without a function comes after those the list names
+
+
+def test_the_priority_by_role_no_longer_reads_and_says_where_to_write(tmp_path):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + '[priority]\nroles = ["board-master"]\n'))
+    assert e.value.code == "BAD_INSTANCE" and "[priority] roles ne se lit plus" in e.value.why and "functions" in e.value.why
 
 
 @pytest.mark.parametrize(
@@ -273,8 +279,8 @@ def test_the_priority_ranks_by_role_then_board_then_state_what_it_does_not_name_
     [
         "priority = 3",
         "[priority]\nteams = []",
-        "[priority]\nroles = 'board-master'",
-        "[priority]\nroles = [1]",
+        "[priority]\nfunctions = 'board-master'",
+        "[priority]\nfunctions = [1]",
         "[priority]\nboards = ['a', 'a']",
     ],
 )
@@ -284,10 +290,37 @@ def test_a_bad_priority_is_invalid_and_says_where(tmp_path, table):
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "priority" in e.value.why
 
 
+def test_the_relief_threshold_is_70_percent_by_default_a_model_s_over_it_a_post_s_over_both(tmp_path):
+    r = read(define(tmp_path)).relief
+    assert (r.threshold, r.of("opus"), r.of("opus", post=50)) == (70, 70, 50)
+    text = TOML + "[relief]\nthreshold = 80\nmodels = { opus = 60, sonnet = 75 }\n"
+    r = read(define(tmp_path, text)).relief
+    assert (r.of("sonnet"), r.of("haiku"), r.of(""), r.of("opus", post=90)) == (75, 80, 80, 90)
+    assert r.of("claude-opus-5-5") == 60  # a model as Claude Code serves it: by the word it holds
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "relief = 3",
+        "[relief]\nthreshold = 0",
+        "[relief]\nthreshold = 101",
+        "[relief]\nthreshold = '70'",
+        "[relief]\nmodels = { opus = true }",
+        "[relief]\nmodels = 60",
+        "[relief]\nlevel = 70",
+    ],
+)
+def test_a_bad_relief_is_invalid_and_says_where(tmp_path, table):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "relief" in e.value.why
+
+
 def test_init_ships_the_meta_board_and_keeps_one_already_there(tmp_path):
     made = init(tmp_path / "a", "Acme", "acme/app", debussy="0.0.0", upstream="u")
     text = (made.instance.folder / "boards" / "meta.toml").read_text(encoding="utf-8")
-    board = model.parse(text)
+    board = grammar.parse(text)
     assert board.name == "Meta" and board.repository == "" and board.cards.states[0].id == "framing"
     (tmp_path / "b" / "boards").mkdir(parents=True)
     (tmp_path / "b" / "boards" / "meta.toml").write_text("# mine\n")

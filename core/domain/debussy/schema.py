@@ -50,6 +50,13 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V6,  # 32. messages.files: the files attached to a message, kept in the media
     agent.SCHEMA_V3,  # 33. agents become assignments: the table, and the kind `assignment` of the owner of their sessions
     lane.SCHEMA_V2,  # 34. lanes.archived_at: when a lane was archived
+    session.SCHEMA_V7,  # 35. sessions.context_used, context_window, context_model: how full its context was at its last run's end
+    agent.SCHEMA_V4,  # 36. assignments.agent: the agent an assignment was born of, whole, from which its version is read
+    lane.SCHEMA_V3,  # 37. lane_cards: which cards a lane holds, an index of its journal
+    agent.SCHEMA_V5,  # 38. assignments.threshold: the threshold of the post an assignment was born at
+    agent.SCHEMA_V6,  # 39. assignments.relief: its post relieves it at its threshold, rather than it starting a new session
+    agent.SCHEMA_V7,  # 40. agent_proposals: what a learning proposes of an agent's file, for the Director to accept or refuse
+    agent.SCHEMA_V8,  # 41. assignment_ended: where the Agent brick's pass read the runs that ended up to
 )
 
 

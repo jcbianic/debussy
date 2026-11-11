@@ -2,6 +2,9 @@
 // app/utils/gateway.gen.ts) and the display rules. Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the
 // board's columns; how a card and its moves are drawn is shared with every page that draws a board's cards (app/utils/tile.ts).
 import type { Schemas } from "~/utils/gateway.gen";
+// A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
+import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
+import type { AskForm } from "../../../../app/utils/ask.ts";
 import type { Destination } from "~/utils/keys";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
 import type { PlacedCard } from "~/utils/tile";
@@ -117,8 +120,14 @@ export const boardUnreadableText = (b: Pick<BoardView, "problem">): string =>
   b.problem ? `Sa définition ne se lit plus (${b.problem}). Ses cartes attendent qu'elle soit réparée : corrigez son fichier, ou demandez à son master (panneau Board) de vous y aider.` : "";
 
 /** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
-export interface NewBoardCard { title: string; brief: string; type: string }
-export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "" });
+export interface NewBoardCard { title: string; brief: string; type: string; ask: AskForm }
+export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "", ask: emptyAsk() });
+
+/** What is sent to put a card on a board: its text trimmed, and the demand for its next step when something is asked. */
+export function toBoardCardRequest(board: string, card: NewBoardCard): Schemas["NewCard"] {
+  const ask = askBody(card.ask);
+  return { title: card.title.trim(), brief: card.brief.trim(), board, type: card.type, ...(ask ? { ask } : {}) };
+}
 
 /** The form of a card type asked of a board (POST /boards/{id}/types): its master writes it in the board's file (ADR 0030). */
 export interface NewBoardType { id: string; label: string; brief: string }
@@ -267,6 +276,7 @@ export function boardLineText(x: BoardLine): string {
   if (x.kind === "created") return `a enregistré le board « ${x.text} »`;
   if (x.kind === "defined") return x.text ? `a adopté une définition : états ${x.text}` : "a adopté une définition";
   if (x.kind === "told") return `a dit au master : ${x.text}`;
+  if (x.kind === "handover") return `a passé la main à sa relève : ${x.text}`;   // a relief of a post that leaves (ADR 0042, D5)
   return `a noté : ${x.text}`;
 }
 
@@ -307,6 +317,7 @@ export type BoardChecked = Schemas["Checked"];
 export type BoardFlow = Schemas["Workflow"];
 export type WorkflowState = Schemas["WorkflowState"];
 export type WorkflowEdge = Schemas["WorkflowEdge"];
+export type WorkflowStage = Schemas["WorkflowStage"];
 
 /** The line `line` (from 1) of a text, as the span of its characters, for an editor to select; null when the text has no such line. */
 export function boardLineSpan(text: string, line: number): [number, number] | null {

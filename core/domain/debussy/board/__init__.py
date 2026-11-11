@@ -2,7 +2,7 @@
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
 kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
-`model`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
+`grammar`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for its **clone**, a git clone of its repository on
 this machine (Debussy's, in the instance's runtime, when none is), its **issue groups**, the issues of its repository on GitHub,
 by their filters, that a card may be armed from (both this machine's, never in the file), and its **journal**, what happened to it,
@@ -49,7 +49,11 @@ another brick, an extension):
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
-    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each
+    rules.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
+    rules.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
+    rules.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
+    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each,
+                                                 # the last demand for each state
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
@@ -57,6 +61,9 @@ another brick, an extension):
     Issue, IssueGroup, Pull             what the seams that read GitHub take and give (`Boards(github=…, pulls=…)`, fakes in the tests)
     boards.is_pull(url)                 whether a link is a pull request of GitHub
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
+    read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
+    FUNCTIONS                           the posts a board gives (board-master, stage-master, orchestrator, lane-master), the words of
+                                         an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
                                          Agent and Session; `cards`: what its master is told of a board's cards, the Card brick's words
     SCHEMA_V1…SCHEMA_V8                 its tables, entries of the one ledger's migrations (`debussy.schema`)
@@ -76,12 +83,14 @@ from collections.abc import Callable
 from debussy.agent import Assignments
 from debussy.board.files import FOLDER, BoardFiles
 from debussy.board.github import Gh
+from debussy.board.grammar import post as read_post
 from debussy.board.model import (
     AUTHOR_ROLE,
     AWAITS,
     COLORS,
     CORE_KINDS,
     DIRECTOR_ONLY,
+    FUNCTIONS,
     ICONS,
     MASTER_ROLE,
     ORCHESTRATOR_ROLE,
@@ -91,6 +100,7 @@ from debussy.board.model import (
     Issue,
     IssueGroup,
     Line,
+    Post,
     Pull,
     Works,
     checked_id,
@@ -112,7 +122,9 @@ from debussy.board.views import (
     CardTypeView,
     Checked,
     CloneView,
+    ColumnView,
     DecisionView,
+    DemandedView,
     Designate,
     FileView,
     GroupIssues,
@@ -130,6 +142,7 @@ from debussy.board.views import (
     SetCapacity,
     SetPause,
     StateView,
+    StepView,
     Synced,
     WaitingView,
 )
@@ -169,6 +182,7 @@ __all__ = [
     "COLORS",
     "CORE_KINDS",
     "DIRECTOR_ONLY",
+    "FUNCTIONS",
     "ICONS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
@@ -193,7 +207,9 @@ __all__ = [
     "CardTypeView",
     "Checked",
     "CloneView",
+    "ColumnView",
     "DecisionView",
+    "DemandedView",
     "Designate",
     "Doing",
     "Facts",
@@ -211,6 +227,7 @@ __all__ = [
     "NewType",
     "Orchestration",
     "PauseView",
+    "Post",
     "Pull",
     "RetypeView",
     "RoutineView",
@@ -218,6 +235,7 @@ __all__ = [
     "SetCapacity",
     "SetPause",
     "StateView",
+    "StepView",
     "Synced",
     "WaitingView",
     "Works",
@@ -225,5 +243,6 @@ __all__ = [
     "checked_state",
     "core_agents",
     "fold",
+    "read_post",
     "wire",
 ]

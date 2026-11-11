@@ -1,0 +1,94 @@
+"""A delegation through the line of the agents (ADR 0042, D2, D7; ADR 0028, « Ce qui suit », 2), through `Assignments`: a session of an
+assignment asks an agent below its own in the line for a piece of work, an assignment born of that agent and owned by its own. The
+owners are made up (`ticket:7`): Agent names no brick above it."""
+
+import pytest
+
+from debussy.agent import AssignmentTell, Birth, Delegation
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Start, Tell
+
+LINE = {"ravel": "", "satie": "ravel", "poulenc": "satie", "faure": ""}  # each agent and its chief
+
+
+def kind_of(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code, e.value.why
+
+
+@pytest.fixture
+def line(world):
+    folder = world.folder.parent / "agents"
+    folder.mkdir()
+    for id, chief in LINE.items():
+        (folder / f"{id}.toml").write_text(f'reports_to = "{chief}"\n' if chief else "")
+    return world
+
+
+def playing(w, agent, owner="ticket:7"):
+    """A session of an assignment of `agent`, as the caller it is when it runs the CLI."""
+    told = w.assignments.tell(AssignmentTell(name=f"{agent}-7", text="go", birth=Birth(role=agent, owner=owner, cwd="/w")))
+    return Caller("session", told.session)
+
+
+def test_a_session_delegates_to_an_agent_under_its_own_born_owned_by_its_assignment_told_the_brief_then_the_text(line):
+    ravel = playing(line, "ravel")
+    told = line.assignments.delegate(Delegation(to="satie", brief="Relis la PR 12.", text="Dis-moi ce qui manque."), ravel)
+    assert told.outcome == "started"
+    d = line.assignments.get(told.name).assignment
+    owner = line.assignments.get("ravel-7").assignment
+    assert (d.role, d.owner, d.owner_name, d.requester, d.cwd) == ("satie", owner.key, "ravel-7", ravel.ref, "/w")
+    s = line.sessions.get(told.session)
+    assert (s.session.owner, s.session.role) == (d.key, "satie")
+    assert s.messages[0].body == "Relis la PR 12.\n\n---\n\nDis-moi ce qui manque."
+
+
+def test_it_delegates_further_down_its_line_and_by_a_name_it_speaks_to_the_same_delegation_again(line):
+    ravel = playing(line, "ravel")
+    first = line.assignments.delegate(Delegation(to="poulenc", name="relecture", title="Relecture", text="Relis."), ravel)
+    again = line.assignments.delegate(Delegation(to="poulenc", name="relecture", text="Et la suite ?"), ravel)
+    assert (first.name, again.name, again.session) == ("relecture", "relecture", first.session)
+    assert line.assignments.list(role="poulenc").total == 1
+    assert line.assignments.get("relecture").assignment.title == "Relecture"
+
+
+def test_an_agent_out_of_its_line_is_refused_saying_whom_it_may_delegate_to(line):
+    satie = playing(line, "satie")
+    for agent in ("faure", "ravel", "nobody"):  # another line, its chief, no agent at all
+        kind, code, why = kind_of(lambda a=agent: line.assignments.delegate(Delegation(to=a, text="x"), satie))
+        assert (kind, code) == (Kind.REFUSED, "OUT_OF_LINE")
+        assert f"{agent} n'est pas sous satie" in why and "poulenc" in why
+    assert line.assignments.list(owner=line.assignments.get("satie-7").assignment.key).total == 0
+
+
+def test_an_agent_with_nobody_under_it_delegates_to_nobody(line):
+    for agent in ("poulenc", "faure"):
+        kind, code, why = kind_of(lambda a=agent: line.assignments.delegate(Delegation(to="ravel", text="x"), playing(line, a)))
+        assert (kind, code) == (Kind.REFUSED, "NO_LINE") and f"{agent} n'a personne sous lui" in why
+
+
+def test_only_the_session_of_an_assignment_delegates(line):
+    assert kind_of(lambda: line.assignments.delegate(Delegation(to="satie", text="x"), DIRECTOR))[:2] == (Kind.REFUSED, "NOT_A_SESSION")
+    alone = line.sessions.tell(Tell(name="seule", text="x", start=Start()))
+    kind, code, why = kind_of(lambda: line.assignments.delegate(Delegation(to="satie", text="x"), Caller("session", alone.session)))
+    assert (kind, code) == (Kind.REFUSED, "NO_ASSIGNMENT") and "seule" in why
+
+
+def test_a_delegation_says_to_which_agent_in_words_agent_knows():
+    assert kind_of(lambda: Delegation(to="Satie Erik", text="x"))[:2] == (Kind.INVALID, "AGENT")
+
+
+def test_an_agents_page_says_the_delegations_its_assignments_gave_and_those_it_received_each_with_its_current_session(line):
+    ravel = playing(line, "ravel")
+    told = line.assignments.delegate(Delegation(to="satie", name="relecture", text="Relis."), ravel)
+    page = line.assignments.agent("ravel")
+    assert [(g.name, g.role, g.owner_name, g.current.id if g.current else "") for g in page.given] == [
+        ("relecture", "satie", "ravel-7", told.session)
+    ]
+    assert page.received == []
+    satie = line.assignments.agent("satie")
+    assert ([r.name for r in satie.received], satie.given) == (["relecture"], [])
+    playing(line, "satie", owner="ticket:8")  # an assignment that is no delegation: not received
+    assert [r.name for r in line.assignments.agent("satie").received] == ["relecture"]

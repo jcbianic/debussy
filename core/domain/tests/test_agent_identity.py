@@ -57,6 +57,30 @@ def test_what_a_role_cannot_be_is_refused_saying_where():
     assert why({"persona": {"personality": ""}}).startswith("agents/lead.toml.persona.personality")
 
 
+def test_an_agent_says_its_department_and_who_it_reports_to_and_neither_changes_its_version():
+    r = parse_agent("satie", {"department": " Tech ", "reports_to": "ravel"}, "agents/satie.toml")
+    assert (r.department, r.reports_to) == ("Tech", "ravel")
+    assert r.args() == Agent("satie").args()  # where an agent sits says nothing to Claude Code
+    assert Agent("satie", department="Tech").over(Agent("satie", reports_to="ravel")) == r
+
+
+def test_a_department_or_a_chief_one_file_can_tell_wrong_is_refused():
+    assert why({"department": "deux\nlignes"}).startswith("agents/lead.toml.department : un texte d'une ligne")
+    assert why({"department": "D" * 61}).startswith("agents/lead.toml.department")
+    assert why({"reports_to": "Ravel"}).startswith("agents/lead.toml.reports_to : l'id d'un agent")
+    assert why({"reports_to": "lead"}) == "agents/lead.toml.reports_to : un agent ne rend pas compte à lui-même"
+
+
+def test_a_board_writes_neither_the_department_nor_the_line_of_an_agent():
+    for key in ("department", "reports_to"):
+        with pytest.raises(DomainError) as e:
+            parse_agent("lead", {key: "x"}, "agents.lead", line=False)
+        assert e.value.why == (
+            f"agents.lead.{key} : le département et la ligne d'un agent s'écrivent dans son fichier, agents/lead.toml de l'instance :"
+            " un agent n'a qu'une ligne (ADR 0042, D7)"
+        )
+
+
 def test_a_role_completes_another_field_by_field_each_field_written_replacing_the_one_below_whole():
     below = parse_agent("lead", FULL, "x")
     above = Agent("lead", skills=(), model="sonnet", persona=Persona(name="Satie"))
@@ -89,3 +113,25 @@ def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_
     assert args[5] == "Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes."
     assert Agent("lead").args() == []
     assert Agent("lead", instructions="Tu mènes.").args() == ["--append-system-prompt", "Tu mènes."]
+
+
+# ---- its function: the post it may hold (ADR 0042, D4)
+
+FUNCTIONS = ("chief", "runner")  # made-up words: the bricks above give theirs
+
+
+def test_an_agent_declares_one_function_among_those_it_is_given_and_a_declaration_above_replaces_it():
+    assert parse_agent("lead", {"function": "chief"}, "x", FUNCTIONS).function == "chief"
+    assert parse_agent("lead", {}, "x", FUNCTIONS).function is None  # none: it holds no post
+    assert Agent("lead", function="chief").over(Agent("lead", function="runner")).function == "runner"
+    assert Agent("lead", function="chief").over(Agent("lead")).function == "chief"
+    assert "--agents" not in Agent("lead", function="chief").args()  # Debussy's word, not Claude Code's
+
+
+def test_a_function_that_is_not_one_of_those_given_is_refused_saying_which_are():
+    with pytest.raises(DomainError) as e:
+        parse_agent("lead", {"function": "boss"}, "agents/lead.toml", FUNCTIONS)
+    assert e.value.why == "agents/lead.toml.function : une fonction parmi chief, runner, pas 'boss'"
+    with pytest.raises(DomainError) as e:
+        parse_agent("lead", {"function": ["chief"]}, "agents/lead.toml", FUNCTIONS)
+    assert e.value.why.startswith("agents/lead.toml.function : une fonction parmi")

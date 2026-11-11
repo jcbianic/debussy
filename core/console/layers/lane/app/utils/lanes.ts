@@ -8,6 +8,12 @@ export type LaneDetail = Schemas["LaneDetail"];
 export type LaneListing = Schemas["LaneListing"];
 export type LaneLine = Schemas["LaneLine"];
 export type NewLaneRequest = Schemas["NewLane"];
+/** What the brick answers when cards join or leave: the cards the lane holds now, and who was told of each. */
+export type LaneRoster = Schemas["LaneRoster"];
+/** The cards a lane holds, placed in the columns of its board (the board's page, narrowed to them). */
+export type LaneBoardCards = Schemas["CardsOnBoard"];
+/** A card of the board, as the list gives it. */
+export type LaneCard = Schemas["CardView"];
 /** A lane type of a board, as the brick lists it (the first is the default). */
 export type LaneType = Schemas["CardTypeView"];
 
@@ -46,6 +52,18 @@ export const lanesArchivedQuery = (on: boolean): Record<string, string> => (on ?
 export function laneLineText(l: LaneLine): string {
   if (l.kind === "opened") return `a ouvert la lane « ${l.text} »`;
   if (l.kind === "state") return `a passé la lane à ${l.text}`;
+  if (l.kind === "joined") return `a fait entrer la carte ${l.text}`;
+  if (l.kind === "left") return `a fait sortir la carte ${l.text}`;
   if (l.kind === "archived") return l.text ? `a archivé la lane : ${l.text}` : "a archivé la lane";
   return `${l.kind} : ${l.text}`;
 }
+
+/** The cards a lane holds, flat, as its board's columns placed them (then those off their path): where the rail lists them. */
+export const laneHeld = (on: LaneBoardCards | null): LaneCard[] =>
+  on ? [...on.columns.flatMap((c) => c.states.flatMap((s) => s.cards)), ...on.strays].map((p) => p.card) : [];
+
+/** The cards of the board a lane may take: those it does not hold yet (the list leaves out the archived ones). */
+export const laneCandidates = (cards: LaneCard[], held: number[]): LaneCard[] => cards.filter((c) => !held.includes(c.id));
+
+/** The cards whose orchestrator the brick could not tell, with its reason: the card joined or left all the same. */
+export const laneNotTold = (r: LaneRoster): string[] => r.told.filter((t) => t.why).map((t) => `carte ${t.card} : ${t.why}`);

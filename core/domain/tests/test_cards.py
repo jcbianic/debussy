@@ -178,6 +178,44 @@ def test_a_board_search_keeps_the_cards_whose_title_brief_or_number_match(world)
     assert titles(query="rien") == [] and world.cards.on_board("self", query="rien").total == 0
 
 
+def test_the_list_may_be_narrowed_to_the_cards_named(world):
+    world.add_board("self", "draft")
+    a, b, c = (card(world, t, board="self") for t in ("A", "B", "C"))
+    assert [x.title for x in world.cards.list(ids=[a.id, c.id]).cards] == ["C", "A"]
+    assert world.cards.list(ids=[a.id, c.id]).total == 2
+    assert world.cards.list(ids=[a.id, 999]).total == 1  # a number that is no card is left out
+    assert world.cards.list(ids=[]).cards == [] and world.cards.list(ids=[]).total == 0  # none named: none
+    world.cards.archive(str(b.id))
+    assert [x.title for x in world.cards.list(ids=[a.id, b.id]).cards] == ["A"]  # the archived ones stay out, as by default
+    assert world.cards.list(ids=[a.id, b.id], archived=None).total == 2
+    assert [x.title for x in world.cards.list(ids=[a.id, c.id], limit=1).cards] == ["C"]
+
+
+def test_a_board_shows_only_the_cards_named_and_past_the_default_cap(world):
+    world.add_board("self", "draft")
+    world.add_board("garden", "draft")
+    a, b = card(world, "A", board="self"), card(world, "B", board="self")
+    other = card(world, "Ailleurs", board="garden")
+
+    def titles(**kw):
+        on = world.cards.on_board("self", **kw)
+        return sorted(c.card.title for col in on.columns for s in col.states for c in s.cards), on.total
+
+    assert titles(only=[b.id]) == (["B"], 1)
+    assert titles(only=[a.id, b.id, other.id]) == (["A", "B"], 2)  # a card of another board is not on this one
+    assert titles(only=[]) == ([], 0)
+    assert titles(only=[a.id], query="B") == ([], 0)  # the search narrows it further
+    assert titles() == (["A", "B"], 2)
+
+
+def test_a_board_page_of_named_cards_has_no_cap(world):
+    world.add_board("self", "draft")
+    made = [card(world, f"C{i}", board="self").id for i in range(503)]
+    on = world.cards.on_board("self", only=made)
+    assert sum(col.count for col in on.columns) == 503 and on.total == 503
+    assert sum(col.count for col in world.cards.on_board("self").columns) == 500
+
+
 # ---- set_state
 
 
@@ -524,3 +562,25 @@ def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_master_puts_back(w
     assert world.cards.set_state(str(c.id), "dropped").state == "dropped"  # a stray goes anywhere on its path
     assert world.cards.on_board("flux").strays == [] and not world.cards.get(str(c.id)).stray
     assert "debussy card type --id N --to <type>" in card_brick.commands_on_board("flux")
+
+
+# ---- its orchestrator changes session at its post's threshold (ADR 0042, D5, D6)
+
+
+def test_a_card_s_orchestrator_is_born_with_its_post_s_threshold_and_changes_session_at_it_staying_one_agent(world):
+    world.define(
+        "self",
+        '[board]\nname = "Self"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nlabel = "Carte"\n'
+        'orchestrator = { agents = "card-orchestrator", threshold = 50 }\n',
+    )
+    c = card(world, board="self")
+    first = world.cards.get(str(c.id)).orchestrator
+    world.agent.usage(world.sessions.get(first.id).runs[-1].id, used=110_000, window=200_000)  # 55 %: under 70, past its post's 50
+    world.agent.finish(world.sessions.get(first.id).runs[-1].id, result="Cadrage écrit.")
+    world.sessions.sweep()
+    world.cards.tell(str(c.id), "Et la suite ?")
+    d = world.cards.get(str(c.id))
+    assert d.orchestrator.id != first.id and d.orchestrator.name == first.name
+    assert len(world.assignments.owned(f"card:{c.id}").assignments) == 1  # the card stays one agent's
+    assert world.assignments.renewal(d.orchestrator.owner, d.orchestrator.role).at == 0.5
+    assert "Cadrage écrit." in world.agent.launches[-1][0].prompt
