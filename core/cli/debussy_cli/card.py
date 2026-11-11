@@ -3,6 +3,8 @@
     debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
         a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
+    debussy card waiting --board B [--json]
+        what waits on a board, each card with its reason, its rank and since when
     debussy card issues --board B [--group G] [--json]
         the issues of one of the board's groups (default: its first), read on GitHub now, each with the card armed from it
     debussy card arm --board B --issue N [--group G] [--type T] [--json]
@@ -84,6 +86,7 @@ from debussy.card import (
     Timeline,
     TimelineRow,
     TimeSplit,
+    WaitingCards,
     Write,
     Written,
 )
@@ -343,6 +346,20 @@ def awaiting(as_json: Json = False) -> None:
         return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
 
     output(wiring.debussy().cards.awaiting(), as_json, text)
+
+
+@app.command()
+@guarded
+def waiting(board: Board = "", as_json: Json = False) -> None:
+    """The cards of a board that wait, whatever the reason (`capacity`, `start`, `state`, `paused`, `gate`): those in the board's queue first, by rank, then the oldest."""
+    if not board:
+        raise invalid("BOARD", "give --board")
+
+    def text(waits: WaitingCards) -> str:
+        rows = [f"{w.card:>4}  {w.reason:<9} {'n° ' + str(w.rank) if w.rank else '-':<5} since {w.since}  {w.title}" for w in waits.cards]
+        return "\n".join([*rows, f"-- {len(waits.cards)} card(s) wait on {waits.board}"])
+
+    output(wiring.debussy().cards.waiting(board), as_json, text)
 
 
 @app.command()
