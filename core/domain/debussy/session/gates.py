@@ -9,14 +9,20 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from debussy.session.model import PERIODS
+
 
 @dataclass(frozen=True)
 class Facts:
-    """What the machine says: PAUSE is set, how many runs are live, the cap on live runs."""
+    """What the machine says: PAUSE is set, how many runs are live, the cap on live runs, and the budget (none: no gate) with what the
+    runs of its sliding `period` cost so far."""
 
     paused: bool = False
     running: int = 0
     cap: int = 4
+    budget: float | None = None
+    period: str = "day"
+    spent: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -47,8 +53,24 @@ def _capacity(f: Facts) -> Held | None:
     return Held("CAPACITY", f"{f.running} sessions en cours sur {f.cap} : en attente d'une place") if f.running >= f.cap else None
 
 
+def budget_reached(budget: float | None, spent: float) -> bool:
+    return budget is not None and spent >= budget
+
+
+def _dollars(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",").removesuffix(",00") + " $"
+
+
+def _budget(f: Facts) -> Held | None:
+    if f.budget is None or not budget_reached(f.budget, f.spent):  # the first test only narrows the type
+        return None
+    return Held(
+        "BUDGET", f"budget atteint : {_dollars(f.spent)} dépensés sur {PERIODS[f.period][1]} pour {_dollars(f.budget)} : en attente"
+    )
+
+
 HARD: tuple[Callable[[Facts], Refused | None], ...] = (_paused,)
-SOFT: tuple[Callable[[Facts], Held | None], ...] = (_capacity,)
+SOFT: tuple[Callable[[Facts], Held | None], ...] = (_capacity, _budget)
 
 
 def admit(f: Facts) -> Verdict:

@@ -89,7 +89,7 @@ test("the list is « filtered » only when a search, a status or the archived re
 
 const v = (name: string, o: Partial<SessionView> = {}): SessionView => ({
   id: `id-${name}`, name, status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", owner_name: "director", requester: "director", requester_name: "director", role: "", thread: "",
-  cwd: "", model: "", effort: "", cost_usd: 0, runs: 1, pending: 0, sub_sessions: 0, tree_active: 0, tree_cost_usd: 0, archived: false, title: "", archived_reason: "", context: null, ...o,
+  cwd: "", model: "", effort: "", cost_usd: 0, runs: 1, pending: 0, sub_sessions: 0, tree_active: 0, tree_pending: 0, tree_cost_usd: 0, archived: false, title: "", archived_reason: "", context: null, ...o,
 });
 
 test("the tree: each root, then the sub-sessions of the open ones under it, one step further", () => {
@@ -137,7 +137,7 @@ test("a session's page declares a command per tab (c, a) and the links' steps (j
 });
 
 test("the sessions' table declares the next page (n) and the previous one (p), each acting when there is one", () => {
-  assert.deepEqual(SESSIONS_COMMANDS.list.map((c) => [c.id, c.keys]), [["sessions.page.next", ["n"]], ["sessions.page.previous", ["p"]]]);
+  assert.deepEqual(SESSIONS_COMMANDS.list.map((c) => [c.id, c.keys]), [["sessions.page.next", ["n"]], ["sessions.page.previous", ["p"]], ["session.ceilings", undefined]]);
   const shown: number[] = [];
   const acting = (page: number, pages: number) => Object.entries(sessionPageActs(page, pages, (p) => shown.push(p))).filter(([, a]) => a).map(([id]) => id);
   assert.deepEqual(acting(1, 1), []);

@@ -146,6 +146,7 @@ class Keeper:
             sessions=st.sessions,
             cycle=st.phase,
             paused=st.paused,
+            budget_held=st.budget_held,
             update=self._now().last,
             product=self._product,
         )

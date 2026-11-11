@@ -24,7 +24,15 @@ def door(gateway, credentials, monkeypatch):
 
 
 def test_without_a_session_every_route_but_health_and_director_answers_401(door):
-    for method, path in (("get", "/sessions"), ("post", "/sessions"), ("get", "/instance"), ("get", "/nowhere"), ("get", "/docs")):
+    for method, path in (
+        ("get", "/sessions"),
+        ("post", "/sessions"),
+        ("get", "/sessions/ceilings"),
+        ("put", "/sessions/ceilings"),
+        ("get", "/instance"),
+        ("get", "/nowhere"),
+        ("get", "/docs"),
+    ):
         r = door.request(method, path, json={"name": "a", "text": "x"})
         assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED" and r.json()["detail"], path
     assert door.get("/health").json() == {"ok": True}

@@ -38,6 +38,7 @@ def test_bare_there_is_nothing_to_keep(world):
         "changes": [],
         "phase": {"state": "nothing", "kind": None, "asked_at": "", "done_at": None, "why": "", "debussy": ""},
         "paused": False,
+        "budget_held": False,
         "product": None,
         "attention": [],  # bare, nothing waits
     }

@@ -197,6 +197,18 @@ def test_progress_and_relaunch(world, cli):
     assert cli("card", "relaunch").exit_code == 2  # no --id
 
 
+def test_a_card_stalled_says_so(world, cli):
+    watch = '[agents.gardien]\nfunction = "task-master"\ninstructions = "go"\n[watch]\nmaster = "gardien"\nstalled = "10m"\n'
+    world.define("auto", AUTO + watch)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    world.at = "2026-11-08T10:00:00Z"
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert "activity idle since 2026-11-08T10:00:00Z  0.00 $" in cli("card", "show", "--id", "1").output
+    world.at = "2026-11-08T10:10:00Z"
+    assert "activity idle since 2026-11-08T10:00:00Z  stalled  0.00 $" in cli("card", "show", "--id", "1").output
+
+
 def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")

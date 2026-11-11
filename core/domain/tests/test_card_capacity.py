@@ -7,7 +7,9 @@ import pytest
 from debussy.board import SetCapacity, SetPause
 from debussy.card import NewCard
 from debussy.card import model as d
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Start, Tell
 
 CAP = """
 [board]
@@ -241,3 +243,22 @@ def test_a_card_at_rest_is_woken_by_a_message_while_the_board_is_paused(cap):
     cap.cards.tell(str(first), "reprends")  # a message is no barrier (ADR 0034), nor is the pause: it holds what is new, not a card at work
     assert turns(cap) == (2, [first, second], [third])
     assert cap.cards.sweep().started == [] and cap.cards.on_board("cap").turns.paused is True
+
+
+def test_a_card_whose_sub_session_waits_for_a_place_holds_one(cap):
+    capacity(cap, 1)
+    first, second = new(cap), new(cap)  # the second waits its turn
+    rest(cap, first)
+    for name in "abcd":  # the host is full
+        cap.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    cap.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"session:card-{first}", cwd="/w")), Caller("session", f"card-{first}"))
+    assert turns(cap) == (1, [first], [second])  # its sub-session waits: the card is not at rest, and keeps its place
+    assert cap.cards.sweep().started == []
+
+
+def test_a_card_at_rest_with_no_sub_session_waiting_leaves_its_place_to_the_next(cap):
+    capacity(cap, 1)
+    first, second = new(cap), new(cap)
+    rest(cap, first)
+    assert turns(cap) == (1, [], [])  # nothing waits below it: it holds no place, the second is the next the pass starts
+    assert cap.cards.sweep().started == [second]

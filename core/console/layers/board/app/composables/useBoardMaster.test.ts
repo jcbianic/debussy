@@ -93,3 +93,14 @@ test("archiving a conversation archives its session, then reads the board again,
   assert.equal(gateway.to("POST /api/sessions/s1/archive").length, 1);
   await unmount();
 });
+
+test("its conversation carries the persona of the master's agent", async () => {
+  const ravel = { id: "board-master", name: "Ravel", has_face: true, function: "board-master" };
+  gateway.on("GET /api/sessions/s1", { ...session("done"), session: { id: "s1", name: "master-flux", status: "done", owner: "assignment:2" } });
+  gateway.on("GET /api/assignments/assignment%3A2/persona", ravel);
+  const { result, unmount } = await mountComposable(() => useBoardMaster(board([talk("master-flux", "s1")]), noop));
+  result.open.value = true;
+  await tick(0);
+  assert.deepEqual(result.chat.value?.persona, ravel);
+  await unmount();
+});

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictFloat, StrictInt, field_validator
 
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
@@ -211,6 +211,7 @@ class SessionView(View):
     pending: int = 0
     sub_sessions: int = 0  # its sub-sessions not archived
     tree_active: int = 0  # the sessions below it, at any depth, in a run now (archived ones too)
+    tree_pending: int = 0  # the sessions below it, at any depth, with a message waiting (archived ones too)
     tree_cost_usd: float = 0.0  # what its whole tree cost, itself included
     archived: bool = False
     archived_reason: str = ""
@@ -245,6 +246,7 @@ class SessionView(View):
             pending=x.pending,
             sub_sessions=x.sub_sessions,
             tree_active=x.tree_active,
+            tree_pending=x.tree_pending,
             tree_cost_usd=x.tree_cost,
             archived=s.archived,
             archived_reason=s.archived_reason,
@@ -346,6 +348,37 @@ class Capacity(View):
     cap: int
     waiting: int
     paused: bool = False
+    budget_usd: float | None = None  # the budget over `period`, none when none is set
+    period: d.Period = "day"
+    spent: float = 0.0  # what the runs started within `period` cost: those that ended (a run says its cost at its end); 0 with no budget
+    budget_held: bool = False  # the BUDGET gate holds what would start
+
+
+class Ceilings(View):
+    """The ceilings on this machine's runs: the cap that governs the CAPACITY gate, where it comes from (`ledger`: the Director set it;
+    `env`: `DEBUSSY_CAP`; `default`: 4), the budget that governs the BUDGET gate, and the bounds a caller may set them within, so the
+    console never copies them."""
+
+    cap: int
+    cap_source: d.CapSource
+    cap_min: int = d.CAP_MIN
+    cap_max: int = d.CAP_MAX
+    budget_usd: float | None = None  # dollars over `period` that the BUDGET gate lets the runs cost; none: no budget
+    period: d.Period = "day"  # the sliding window of the budget: 24 h, 7 d, 30 d
+    spent: float = 0.0  # what the runs started within `period` cost (0 with no budget)
+    budget_min: float = d.BUDGET_MIN
+
+
+class SetCeilings(BaseModel):
+    """A ceiling set. The cap: `cap`, from `CAP_MIN` to `CAP_MAX`, or `reset_cap` to hand it back to the environment's. The budget:
+    `budget_usd` (at least `BUDGET_MIN`) over a `period` (`day` when none is said), or `no_budget` to lift it. Each pair is one or the
+    other, and at least one thing is set."""
+
+    cap: StrictInt | None = None  # strict: `true` is not a cap of 1
+    reset_cap: bool = False
+    budget_usd: StrictFloat | None = None
+    period: str | None = None
+    no_budget: bool = False
 
 
 class Summary(View):
