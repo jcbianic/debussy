@@ -4,15 +4,12 @@
 // is a generic agent. Presenter: the read of the persona is the page's.
 import type { Persona } from "~/utils/persona";
 
-const props = defineProps<{ persona: Persona | null }>();
-const broken = ref(false);
-watch(() => props.persona?.id, () => { broken.value = false; });
+defineProps<{ persona: Persona | null }>();
 </script>
 
 <template>
   <div class="persona" data-test="persona">
-    <img v-if="persona?.has_face && !broken" class="persona__face" :src="agentFaceUrl(persona.id)" alt="" @error="broken = true">
-    <span v-else class="persona__face persona__initial" aria-hidden="true">{{ personaInitial(persona) }}</span>
+    <BasePersonaFace :persona="persona" />
     <div class="persona__main">
       <div class="persona__head">
         <b>{{ personaName(persona) }}</b>

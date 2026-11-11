@@ -290,7 +290,8 @@ class Cycle:
     def demand(self, f: Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
         """What a demand for the card's next step may be, or the refusal says why: the state it aims at (`to`; "" the next state of the
         card type's path), which lies ahead of the card on that path, and the types of artifact it asks (each once), at least one, each
-        declared by the card's type and asked required or optional, not both; the state must apply demands (`{ demanded = true }`), else they would never count. Returns the state and the required and optional types."""
+        declared by the card's type and asked required or optional, not both; each one of the state's `demandable` (ADR 0044, D4: a state with
+        none is asked nothing, and declaring some makes it apply demands). Returns the state and the required and optional types."""
         t = self.type_of(f)
         asked = (*dict.fromkeys(required), *dict.fromkeys(optional))
         if not asked:
@@ -310,17 +311,19 @@ class Cycle:
         if (to or (ahead[0] if ahead else "")) not in ahead:
             raise invalid("STEP", f"une demande vise une étape à venir : {', '.join(ahead) or 'aucune'}")
         step = self.state(to or ahead[0])
-        if step is None or not any(isinstance(c, Demanded) for c in step.when):
-            raise invalid("DEMAND", f"l'état « {to or ahead[0]} » n'applique pas les demandes : le board n'y met pas {{ demanded = true }}")
+        if step is None or not step.demandable:
+            raise invalid("DEMAND", f"l'état « {to or ahead[0]} » ne se laisse rien demander : le board n'y déclare pas de demandable")
+        if out := [a for a in asked if a not in step.demandable]:
+            raise invalid("DEMAND", f"« {out[0]} » ne se demande pas pour l'état « {step.id} » : {', '.join(step.demandable)}")
         return step.id, tuple(dict.fromkeys(required)), tuple(dict.fromkeys(optional))
 
     def ask_steps(self, f: Facts) -> tuple[State, ...]:
-        """The states a demand may aim at for this card: those ahead of it on its type's path that apply demands (`{ demanded = true }`),
+        """The states a demand may aim at for this card: those ahead of it on its type's path that declare `demandable` types,
         in the path's order; none for a card off its path."""
         t = self.type_of(f)
         path = [s for s in self.states if self.on_path(t, s.id)]
         here = next((i for i, s in enumerate(path) if s.id == f.state), None)
-        return () if here is None else tuple(s for s in path[here + 1 :] if any(isinstance(c, Demanded) for c in s.when))
+        return () if here is None else tuple(s for s in path[here + 1 :] if s.demandable)
 
     def demands(self, f: Facts) -> list[Wanted]:
         """The artifact types demanded for the card, state by state in the board's order, each required or not, deposited after the

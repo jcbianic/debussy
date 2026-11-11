@@ -119,6 +119,7 @@ class StateView(View):
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
     master: PostView | None = None  # its Stage Master's post (ADR 0040, 0042); None: none
+    demandable: list[str] = []  # the artifact types the Director may demand for entering it (ADR 0044, D4); empty: none
 
     @classmethod
     def of(cls, s: d.State, x: definition.Cycle) -> StateView:
@@ -131,6 +132,7 @@ class StateView(View):
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
             master=PostView.of(s.master) if s.master else None,
+            demandable=list(s.demandable),
         )
 
 
@@ -144,10 +146,11 @@ class MoveView(View):
 
 
 class StepView(View):
-    """A state of a card's board, as a step a demand may aim at: its id and its label."""
+    """A state of a card's board, as a step a demand may aim at: its id, its label and the artifact types that may be demanded for it."""
 
     state: str
     label: str
+    demandable: list[str] = []
 
 
 class RetypeView(View):
