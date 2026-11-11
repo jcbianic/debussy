@@ -61,7 +61,8 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task master that keeps a stalled card, and the stop it was last told of (ADR 0046)
     session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
     session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
-    queue.SCHEMA_V1,  # 46. jobs: the long commands asked to run, in line (ADR 0052)
+    lane.SCHEMA_V4,  # 46. lanes.seen: the last state of a lane settled toward the orchestrator of the lane it lands in
+    queue.SCHEMA_V1,  # 47. jobs: the long commands asked to run, in line (ADR 0052)
 )
 
 
