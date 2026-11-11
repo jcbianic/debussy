@@ -22,7 +22,7 @@ test("a run says its number, how long, its turns and its cost, and marks what it
 test("the agent's answer is drawn as markdown in its bubble, what it did folded beside its name", async () => {
   const { find } = await mount(Run, { session: "s", run: run(), now });
   assert.equal(find("[data-side=in] .md strong")?.textContent, "fait");
-  assert.match(find(".chat__who [data-test=work]")?.textContent ?? "", /Travail.*1 remarque/);
+  assert.match(find(".persona__head [data-test=work]")?.textContent ?? "", /Travail.*1 remarque/);
 });
 
 test("a failed run tints its line and its bubble; a live one types until it answers", async () => {
@@ -37,4 +37,21 @@ test("a failed run tints its line and its bubble; a live one types until it answ
 test("a run ended without an answer says its status", async () => {
   const { find } = await mount(Run, { session: "s", run: run({ status: "lost", failed: true, result: "" }), now });
   assert.equal(find(".chat__none")?.textContent, "lost");
+});
+
+const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+
+test("the agent is its persona: its face, its name and function, the time its run ended and its work, above its bubble", async () => {
+  const { find } = await mount(Run, { session: "s", run: run(), persona: ravel, now });
+  assert.equal(find(".chat__agent img.persona__face")?.getAttribute("src"), "/api/agents/lead/face");
+  assert.match(find(".persona__head")?.textContent ?? "", /Ravel\s*·\s*orchestrator.*14:31.*Travail/);
+  assert.equal(find(".persona__body [data-side=in] .md strong")?.textContent, "fait");
+});
+
+test("a run still going has no time yet; with no persona the agent stays generic", async () => {
+  const live = await mount(Run, { session: "s", run: run({ status: "running", live: true, end: null, cost: null, result: "" }), persona: ravel, now });
+  assert.doesNotMatch(live.find(".persona__head")?.textContent ?? "", /\d\d:\d\d/);
+  const none = await mount(Run, { session: "s", run: run(), now });
+  assert.match(none.find(".persona__head")?.textContent ?? "", /^\s*Agent/);
+  assert.equal(none.find("img"), null);
 });

@@ -7,7 +7,7 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false,
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 

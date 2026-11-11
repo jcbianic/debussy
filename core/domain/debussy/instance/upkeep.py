@@ -66,6 +66,7 @@ class UpkeepState(View):
         default_factory=Phase
     )  # where the restart and update cycle is (asked, going, done, failed), and how the last one went
     paused: bool = False  # <runtime>/PAUSE: nothing new starts
+    budget_held: bool = False  # the sessions' budget is reached: what would start waits (`Sessions.capacity`)
     product: ProductCheck | None = None  # the Product's last check (`Keeper.product`)
     attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
 
@@ -146,6 +147,7 @@ class Upkeep:
             sessions=self._sessions.find(role=ROLE, limit=SHOWN),
             phase=self._cycle.phase(),
             paused=self._paused(),
+            budget_held=self._sessions.capacity().budget_held,
         )
         if self._instance is None:
             return st

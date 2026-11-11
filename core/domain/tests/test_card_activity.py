@@ -10,7 +10,7 @@ from conftest import touching
 from debussy.card import Decide, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import Start, Tell
+from debussy.session import SetCeilings, Start, Tell
 
 ACT = """
 [board]
@@ -196,6 +196,17 @@ def test_a_card_whose_orchestrator_a_soft_gate_holds_is_queued(act):
     assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.started_at)
 
 
+def test_a_card_whose_orchestrator_the_budget_holds_is_queued(act):
+    spent = act.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w")))
+    act.agent.finish(spent.run, cost=5.0)
+    act.sessions.sweep()
+    act.sessions.set_ceilings(SetCeilings(budget_usd=5), DIRECTOR)  # the budget is reached: no run starts
+    c = new(act)
+    d = act.cards.get(c)
+    assert d.orchestrator is not None and d.orchestrator.status == "held"
+    assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.started_at)  # read as the capacity's hold, no new rule in Card
+
+
 def test_a_failed_orchestrator_relaunched_while_the_capacity_is_full_is_queued(act):
     c = new(act)
     end_run(act, rc=1, error=True)
@@ -237,6 +248,36 @@ def test_what_an_orchestrator_delegates_counts_for_its_card(act):
     act.sessions.sweep()
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active, a.cost_usd) == ("running", 1, 0.75)
+
+
+def test_a_card_whose_sub_session_waits_for_a_place_is_queued_not_idle(act):
+    c = new(act)
+    end_run(act, cost=0.25)  # the orchestrator rests
+    for name in "abcd":  # the capacity is full
+        act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    assert helper.outcome == "held"
+    ended = act.cards.get(c).orchestrator.ended_at
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert (a.word, a.active, a.since) == (
+            "queued",
+            0,
+            ended,
+        )  # dated from its orchestrator's rest: the sub-session's wait has no stamp here
+    act.agent.finish(act.sessions.get("a").runs[-1].id)
+    act.sessions.sweep()  # a place frees up: the sub-session runs
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert (a.word, a.active) == ("running", 1)
+
+
+def test_a_failed_orchestrator_keeps_its_card_failed_while_a_sub_session_waits(act):
+    c = new(act)
+    end_run(act, rc=1, error=True)
+    for name in "abcd":  # the capacity is full
+        act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert a.word == "failed"  # ADR 0023, D3: the order of the failure holds, the waiting sub-session does not change it
 
 
 # ---- progress and relaunching

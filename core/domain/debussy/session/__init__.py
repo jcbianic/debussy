@@ -19,7 +19,8 @@ another brick, an extension):
     sessions.trail("demo", limit=20)   # its trail, newest first: every act on it, who declared it, how it went (a refusal too)
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
     sessions.find(owner="ticket:12", role="lead")    # the sessions a brick above asks for, no more (no count, no capacity)
-    sessions.capacity()        # the runs going, the cap, what waits, the pause
+    sessions.capacity()        # the runs going, the cap, what waits, the pause, the budget and what it holds
+    sessions.ceilings()        # the cap on the runs and where it comes from, the budget (`set_ceilings`, the Director's: ADR 0049)
     sessions.ended(cursor)     # the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next one
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
@@ -29,7 +30,7 @@ another brick, an extension):
 
     wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
-    SCHEMA_V1…SCHEMA_V7       its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V9       its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), stream.py (what a stream-json
@@ -51,20 +52,22 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
-from debussy.session.model import Effort
+from debussy.session.model import Effort, env_cap
 from debussy.session.runner import ClaudeLocal
 from debussy.session.service import Rank, Sessions
-from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
+from debussy.session.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
 from debussy.session.stream import parse_stream
 from debussy.session.views import (
     Archived,
     Attachment,
+    Ceilings,
     Detail,
     Listing,
     RateWindowView,
     Renewal,
     SessionLimits,
     SessionView,
+    SetCeilings,
     Start,
     Stopped,
     Swept,
@@ -97,7 +100,8 @@ def wire(ledger: Ledger, settings: Settings) -> Sessions:
         runner,
         media=settings.runtime / "media" / "sessions",
         model=env.get("DEBUSSY_MODEL", "sonnet"),
-        cap=int(env.get("DEBUSSY_CAP", "4")),
+        cap=env_cap(env.get("DEBUSSY_CAP", "4")),
+        cap_from_env="DEBUSSY_CAP" in env,
         paused=settings.paused,
     )
 
@@ -110,9 +114,12 @@ __all__ = [
     "SCHEMA_V5",
     "SCHEMA_V6",
     "SCHEMA_V7",
+    "SCHEMA_V8",
+    "SCHEMA_V9",
     "STATUSES",
     "Archived",
     "Attachment",
+    "Ceilings",
     "Detail",
     "Effort",
     "FakeAgent",
@@ -123,6 +130,7 @@ __all__ = [
     "SessionLimits",
     "SessionView",
     "Sessions",
+    "SetCeilings",
     "Start",
     "Stopped",
     "Swept",

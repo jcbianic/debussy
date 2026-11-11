@@ -103,6 +103,21 @@ def stage(id: str, d: Definition, state: str) -> str:
     )
 
 
+def task_master(id: str, d: Definition, pool: int) -> str:
+    """What a task master is told first, before its first card, its role saying what it is (ADR 0046): the board in a few lines and
+    what it does: it keeps up to `pool` cards, is told of each that stopped without a word, and asks its orchestrator to say why. The
+    commands it needs are in each message, written by the Card brick: this brief names none."""
+    return "\n".join(
+        [
+            *_described(id, d),
+            "",
+            f"Tu es un task master de ce board : tu gardes jusqu'à {pool} cartes et tu es prévenu de chacune qui s'est arrêtée sans un mot.",
+            "Chaque message te dit la carte, depuis quand elle est arrêtée et les commandes pour la relire et la relancer : relis-la, puis"
+            " demande à son orchestrateur de dire pourquoi. Tu ne déplaces aucune carte et tu ne décides de rien à la place du Directeur.",
+        ]
+    )
+
+
 def handover(name: str, said: str) -> str:
     """What a relief is told first, after its brief: whom it relieves, and the handover the one that leaves wrote in the board's
     journal (ADR 0042, D5)."""
