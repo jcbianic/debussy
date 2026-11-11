@@ -413,7 +413,8 @@ _Avoid_: Screenshot set, proof, evidence
 **Questionnaire**:
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
 the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
-both; an answer is a line of the journal, told to the orchestrator, and moves nothing (ADR 0025). French: *questionnaire*.
+both (a note alone is a free answer, valid for any question), alone or in a batch; an answer is a line of the journal, a batch told to the
+orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question awaits the Director (ADR 0025). French: *questionnaire*.
 _Avoid_: Form, survey, poll
 
 **Course**:

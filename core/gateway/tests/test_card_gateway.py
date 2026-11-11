@@ -156,6 +156,22 @@ def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_p
     assert deposit.id != questions.id
 
 
+def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
+    world.define("auto", AUTO + '[[types.artifacts]]\nid = "questions"\nform = "questionnaire"\n')
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    q = tmp_path / "q.toml"
+    q.write_text(QUESTIONS)
+    asked = world.cards.deposit("1", "questions", q)
+    free = client.post("/cards/1/answers", json={"artifact": asked.id, "question": "tri", "note": "Autre tri."})
+    assert free.status_code == 200 and free.json()["text"] == "Quel tri ? : Autre tri." and free.json()["count"] == 1
+    mine = {"artifact": asked.id, "question": "tri", "option": "c"}
+    sent = client.post("/cards/1/answers", json=[mine, {"artifact": asked.id, "question": "tri", "note": "Finalement."}])
+    assert sent.status_code == 200 and sent.json()["count"] == 2 and sent.json()["text"].count("\n") == 1
+    assert client.post("/cards/1/answers", json=[mine, {**mine, "option": "z"}]).status_code == 422  # one is wrong: none is written
+    assert client.post("/cards/1/answers", json=[]).status_code == 422
+    assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "reply"]) == 3
+
+
 def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(client, world, tmp_path):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})

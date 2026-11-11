@@ -116,13 +116,18 @@ export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
 /** A stage of the course, under its label: the time spent in its states; « — » when the card never went. */
 export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string => (g.status === "never" ? "—" : lasting(g.seconds));
 
-/** The tab a card's page opens on: the type a decision awaits, else a questionnaire with open questions, else the type deposited
- *  last, else its journal. */
+/** The types of artifact that wait for an answer: a questionnaire whose current version has open questions. The detail says no more
+ *  (a prototype's free note is a line of the journal, tied to no version), so a prototype awaits nothing here. */
+export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => groups.flatMap((g) => g.types).filter((s) => s.open > 0);
+
+/** The tab a card's page opens on: the type that asks for an answer (open questions, a prototype whose version is not yet decided),
+ *  else the type a decision awaits, else the type deposited last, else its journal. */
 export function cardDefaultTab(groups: readonly CardGroup[]): string {
   const shelves = groups.flatMap((g) => g.types);
   const last = (s: CardShelf) => Math.max(0, ...s.versions.flatMap((v) => v.deposits.map((d) => d.id)));
   const deposited = shelves.filter((s) => s.count > 0).sort((a, b) => last(b) - last(a));
-  return (shelves.find((s) => s.awaited && s.count > 0) ?? shelves.find((s) => s.open > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
+  const prototype = shelves.find((s) => s.form === "prototype" && s.count > 0 && s.versions.at(-1)?.decision === null);
+  return (cardAnswerAwaited(groups)[0] ?? prototype ?? shelves.find((s) => s.awaited && s.count > 0) ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
 }
 
 /** The tab `?vue=` asks for when the card has it, else its default one. */

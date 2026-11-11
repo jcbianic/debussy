@@ -32,3 +32,12 @@ test("when no other card awaits on the board, there is no next one", async () =>
   assert.equal(result.next.value, undefined);
   await unmount();
 });
+
+test("the order the brick lists them in (answers asked first) is kept on the open card's board", async () => {
+  gateway.on("GET /api/cards/awaiting", { cards: [waits(2, "debussy"), waits(3, "debussy")] });
+  const { result, unmount } = await mountComposable(() => useCardAwaiting(ref("9"), () => "debussy"));
+  await settle();
+  assert.deepEqual(result.others.value.map((a) => a.card.id), [2, 3]);
+  assert.equal(result.next.value?.card.id, 2);
+  await unmount();
+});
