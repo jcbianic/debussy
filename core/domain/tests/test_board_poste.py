@@ -134,7 +134,7 @@ def test_a_board_that_takes_the_model_is_a_board_whose_master_nobody_speaks_to(w
     assert kind_of(lambda: world.boards.tell("poste-instance", "bonjour")) == (Kind.REFUSED, "NO_MASTER")
 
 
-# ---- the boards of the posts, written by the pass (ADR 0050, D5)
+# ---- the boards of the posts, written by the pass (ADR 0051, D5)
 
 TWO = '[board]\nname = "Livraison"\n[[types]]\nid = "carte"\n[[states]]\nid = "todo"\n'
 

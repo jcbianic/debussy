@@ -325,7 +325,7 @@ FOR_TESTS = {
 }
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
-    "board": {"addressee"},  # whose requests a post's board holds: Card's wake-up reads it (ADR 0050, the next slice)
+    "board": {"addressee"},  # whose requests a post's board holds: Card's wake-up reads it (ADR 0051, the next slice)
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
 
 
