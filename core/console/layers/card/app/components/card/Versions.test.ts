@@ -77,8 +77,9 @@ test("a diff is drawn with its additions, removals and hunks tinted, and stays o
 
 test("a prototype is played in a frame, with its link kept below it to open it alone; a markdown is not", async () => {
   const proto = { ...DEMO, type: "maquette", form: "prototype", versions: [{ ...DEMO.versions[0]!, deposits: [{ ...DEMO.versions[0]!.deposits[0]!, id: 21, name: "variantes.html" }] }] };
-  const { find, findAll } = await mount(Versions, { shelf: proto, card: 1, texts: {} });
+  const { find, findAll, emitted } = await mount(Versions, { shelf: proto, card: 1, texts: {} });
   assert.deepEqual([findAll("iframe").length, find("iframe")!.getAttribute("src"), find("iframe")!.getAttribute("sandbox")], [1, "/api/cards/1/artifacts/21", "allow-scripts"]);
   assert.equal(find("figcaption a")!.getAttribute("href"), "/api/cards/1/artifacts/21");
+  assert.deepEqual(emitted.frame?.map(([el, on]) => [el === find("iframe"), on]), [[true, true]]);   // its frame is said to the page
   assert.equal((await mount(Versions, { shelf: FRAMING, card: 1, texts: {} })).find("iframe"), null);
 });
