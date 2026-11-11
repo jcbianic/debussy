@@ -47,6 +47,9 @@ its verbs:
   works(agent)                  the work of each orchestrator post an agent holds (ADR 0042, D9): a card type of a board, its holders,
                                 and each card of that type with its outcome and the Director's interventions; the Agent brick compares
 
+A session whose home is a card (`home`) writes on that card alone: any other write verb is refused (`NOT_YOURS`, ADR 0047); reading,
+creating a card and the engine's own writes are free.
+
 The core gives a state no meaning (`model`): a card's board does, by its rules (`Boards.rules`, its active definition read once a
 verb). A card on a board is born in the board's first state and enters another only when its board admits it (`rules.cards.admit`: a
 state it declares, from where the card is, what it takes to enter holding on what the card gathered from its journal, its deposits and
@@ -804,8 +807,8 @@ class Cards:
 
     def home(self, session: str) -> SessionHome:
         """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
-        played it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when it is no one's but the Director's, or of a brick Card
-        does not read (`lane:<id>`: kept, never looked into)."""
+        played it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when it is no one's but the
+        Director's, or of a brick Card does not read (`<kind>:<ref>`, kept and never looked into)."""
         owner, seen = self._sessions.get(session).session.owner, {session}
         while owner not in seen and ":" not in owner and owner not in ("director", "external"):  # a session owner is its bare id
             seen.add(owner)

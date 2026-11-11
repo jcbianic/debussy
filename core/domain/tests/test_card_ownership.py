@@ -197,8 +197,8 @@ def test_a_session_of_no_card_writes_on_any(two):
         assert not held_to_its_card(two, "2", Caller("session", s), "progress")
 
 
-def test_the_home_of_a_session_owned_by_a_lane_is_no_card_and_does_not_fail(two):
-    direct = two.sessions.tell(Tell(name="merge", text="x", start=Start(owner="lane:3", cwd="/w")))
+def test_the_home_of_a_session_owned_by_another_brick_is_no_card_and_does_not_fail(two):
+    direct = two.sessions.tell(Tell(name="merge", text="x", start=Start(owner="ticket:3", cwd="/w")))
     sub = two.sessions.tell(Tell(name="sous-merge", text="x", start=Start(owner=f"session:{direct.session}", cwd="/w")))
     for s in (direct.session, sub.session):
         assert two.cards.home(s).card == 0

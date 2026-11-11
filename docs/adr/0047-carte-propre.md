@@ -1,0 +1,42 @@
+# ADR 0047 — La carte propre : une session de carte n'écrit que sur sa carte
+
+**Statut** : proposé (2026-11-11), en attente de la relecture du Directeur. Vient de la carte 64 « Permissions d'un agent limitées à son
+affectation ». Précise l'ADR 0018 (l'identité est déclarée, jamais prouvée) pour les verbes d'écriture de la brique Card, et s'appuie
+sur l'ADR 0042 (l'orchestrateur de carte est une affectation dont l'owner est `card:<n>`).
+
+## Le problème
+
+L'orchestrateur de la carte N doit lire tout le board et n'écrire que sur la carte N. Le fichier de l'agent ne parle que d'outils et de
+motifs de commande (`Bash(debussy card state *)`), jamais de la carte que vise `--id` : le motif vaut pour toute carte, et une erreur
+(la mauvaise carte) passe.
+
+## Les décisions
+
+**D1. La règle est dans la brique Card, dérivée de l'owner.** Une session dont `Cards.home` est une carte `m` n'écrit que sur `m`
+(`model.own_card`) ; sinon `refused`, `NOT_YOURS`, exit 3, un `why` qui dit la carte propre et la carte visée. `home` remonte déjà les
+owners (sous-sessions, affectation, `card:<n>`), donc l'orchestrateur et ses délégués (`--owner card:m`) sont bornés sans rien
+déclarer. Card seule peut dire « cette session est d'une carte » : Session et Agent ne la nomment pas (ADR 0016). Seuls les appelants
+`session` sont bornés ; le Directeur et le moteur (balayage, routines) passent.
+
+**D2. Une garde contre l'erreur, jamais une frontière.** L'appelant est déclaré (`DEBUSSY_SESSION_ID`), jamais prouvé (ADR 0018) : une
+session qui veut sortir de sa carte le peut. Le refus et le glossaire le disent ; la garde évite l'erreur de carte.
+
+**D3. Aucun effet sur la version de l'agent.** La règle ne s'écrit ni dans `agents/<id>.toml` ni dans le poste : `model.VERSIONED` et le
+`fingerprint` ne bougent pas, et la règle vaut aussitôt pour les orchestrateurs déjà nés (aucune migration). Si le Directeur voulait un
+jour dire la portée dans le fichier, ce serait un champ **hors** `VERSIONED`, comme le modèle et l'effort : un amendement de l'ADR 0042 D2.
+
+**D4. Les verbes gardés, et ce qui reste libre.** Gardés, en tête du verbe public et avant le verrou (`home` lit le registre des
+sessions) : `set_state`, `set_type`, `archive`, `unarchive`, `deposit_set` (donc `deposit`), `decide`, `write`, `answer`, `comment`,
+`tell`, `relaunch`, `progress`. Libres : les lectures ; `create`, `arm` et les routines (créer une carte n'est pas écrire sur une
+autre ; à resserrer plus tard si le Directeur le veut) ; les écritures que fait la brique elle-même chez d'autres cartes quand l'une
+change d'état (la file d'attente, l'étage). `card tell` vers une autre carte est refusé : la coordination passe par le Directeur ou par
+le master. Un refus n'écrit rien au journal de la carte visée : l'`exit 3` de l'appelant suffit.
+
+**D5. Hors de la règle.** `session create --owner`, `board`, `lane`, `instance` (leurs motifs d'outils, dans le fichier de l'agent, hors
+du core) ; les masters (board, lane, instance, stage master) et un agent sous une lane, dont `home` n'est pas une carte. La portée
+d'un agent de merge (« les cartes de ma lane ») est une règle de Lane, au-dessus de Card, qui ne nomme jamais la lane
+(`test_the_card_names_no_lane`) : elle viendra avec lui, sur la même forme.
+
+**D6. `home` ne plante plus sur un owner qu'il ne lit pas.** Sa remontée s'arrêtait sur une liste de genres connus ; une session posée
+directement sous `lane:<id>` ou `instance:<id>` faisait `not_found` et aurait bloqué un master. Elle ne remonte plus que d'une session à
+l'autre (un owner de session n'a pas de `:`) et s'arrête sur tout le reste, sans nommer aucune brique.
