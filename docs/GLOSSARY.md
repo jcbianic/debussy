@@ -533,7 +533,7 @@ _Avoid_: Workflow, pipeline, project, kanban
 
 **Post board** (*Board de poste*):
 A board whose file says only `model = "poste"` (a name, and if it likes a description, an icon, a colour): its whole definition is the core's
-**post model**, the same for every post, and it has no **master** (`master = false`). Its cards are the **requests** made of a post (the
+**post model**, the same for every post (three columns: framing, under way, and a last one that holds both end states, *fait* and *sans-suite*, which stay two states), and it has no **master** (`master = false`). Its cards are the **requests** made of a post (the
 Instance Master's, or a Board Master's). The model is not in the file: it evolves with the core, and the file never needs rewriting
 (ADR 0050). French: *board de poste*.
 _Avoid_: Inbox, queue, ticket board
