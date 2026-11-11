@@ -1519,3 +1519,107 @@ def test_the_workflow_and_a_card_type_are_read_from_the_active_definition(world)
     assert kind_of(lambda: world.boards.workflow("z")) == (Kind.NOT_FOUND, "UNKNOWN")
     world.define("plain", TWO)
     assert kind_of(lambda: world.boards.card_type("plain")) == (Kind.NOT_FOUND, "TYPE")  # TWO declares no card type
+
+
+# ---- groups and the self board (card 38)
+
+SELF = TWO.replace('name = "Deux"', 'name = "Deux"\nself = true')
+
+
+def ordered(world, **page):
+    return [b.id for b in world.boards.list(**page).boards]
+
+
+def test_without_groups_the_boards_are_listed_by_id_as_they_were(world):
+    for id in ("c", "a", "b"):
+        world.define(id, TWO)
+    assert ordered(world) == ["a", "b", "c"]
+    assert [(b.group, b.group_rank) for b in world.boards.list().boards] == [("", 0)] * 3
+
+
+def test_the_groups_order_the_boards_the_unnamed_ones_come_last_by_id(world):
+    for id in ("a", "b", "c", "d", "e"):
+        world.define(id, TWO)
+    world.groups = (("Famille", ("d", "b")), ("", ("e",)), ("Autre", ("ghost",)))  # a group of no board, a board unknown: left out
+    listed = world.boards.list().boards
+    assert [b.id for b in listed] == ["d", "b", "e", "a", "c"]
+    assert [(b.group, b.group_rank) for b in listed] == [("Famille", 0), ("Famille", 0), ("", 1), ("", 3), ("", 3)]
+
+
+def test_the_ungrouped_boards_are_one_group_after_the_named_ones(world):
+    world.define("a", TWO)
+    world.define("b", TWO)
+    world.groups = (("X", ("b",)),)
+    last = world.boards.list().boards[-1]
+    assert (last.id, last.group, last.group_rank) == ("a", "", 1)  # after the groups the file names, whatever their number
+
+
+def test_a_page_keeps_the_groups_order_and_a_query_narrows_it(world):
+    for id in ("a", "b", "c"):
+        world.define(id, TWO)
+    world.groups = (("", ("c",)), ("", ("b",)))
+    assert ordered(world) == ["c", "b", "a"]
+    assert ordered(world, limit=2) == ["c", "b"] and ordered(world, limit=2, offset=2) == ["a"]
+    listing = world.boards.list(query="a", limit=1)
+    assert [b.id for b in listing.boards] == ["a"] and listing.total == 1
+
+
+def test_a_board_says_the_group_it_is_in_when_got(world):
+    world.define("a", TWO)
+    world.groups = (("Famille", ("a",)),)
+    b = world.boards.get("a").board
+    assert (b.group, b.group_rank, b.is_self) == ("Famille", 0, False)
+
+
+def test_a_board_is_self_when_its_file_says_so(world):
+    assert world.define("a", SELF).is_self is True
+    assert world.define("b", TWO).is_self is False
+    assert [b.is_self for b in world.boards.list().boards] == [True, False]
+
+
+def test_self_must_be_true_or_false(world):
+    assert kind_of(lambda: world.boards.check(TWO.replace('name = "Deux"', 'name = "Deux"\nself = "oui"')))[0] == Kind.INVALID
+
+
+def test_a_second_self_board_is_refused_naming_both(world):
+    world.define("a", SELF)
+    world.define("b", TWO)
+    with pytest.raises(DomainError) as e:
+        world.boards.edit("b", SELF)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "SELF") and "a" in e.value.why and "b" in e.value.why
+    assert world.boards.get("b").definition == TWO
+    assert world.boards.edit("a", SELF.replace("Deux", "Un")).name == "Un"  # the self board edits itself freely
+
+
+def test_a_second_self_file_is_left_aside_by_the_pass_and_says_why(world):
+    world.define("a", SELF)
+    (world.folder / "b.toml").write_text(SELF)
+    world.boards.sync()  # the pass leaves it unregistered
+    assert ordered(world) == ["a"]
+    assert [u.id for u in world.boards.list().unloaded] == ["b"] and "a" in world.boards.list().unloaded[0].problem
+
+
+def test_a_board_that_was_self_may_stop_being_so_for_another(world):
+    world.define("a", SELF)
+    world.boards.edit("a", TWO)
+    assert world.boards.edit("a", SELF).is_self
+
+
+def test_wire_reads_the_groups_of_the_instances_file_at_each_ask_and_none_while_it_does_not_read(world, tmp_path):
+    inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0")
+    boards = wire(
+        open_ledger(":memory:"),
+        Settings(home=None, runtime=tmp_path / "r", instance=inst),
+        world.sessions,
+        world.assignments,
+        cards=commands_on_board,
+    )
+    (tmp_path / "boards").mkdir()
+    for id in ("a", "b"):
+        (tmp_path / "boards" / f"{id}.toml").write_text(TWO)
+    boards.sync()
+    head = '[instance]\nid = "i"\nname = "Inst"\nversion = "0.1.0"\n'
+    (tmp_path / "debussy.toml").write_text(head + '[[groups]]\nname = "G"\nboards = ["b"]\n')
+    assert [(b.id, b.group) for b in boards.list().boards] == [("b", "G"), ("a", "")]  # no restart
+    (tmp_path / "debussy.toml").write_text(head + "[[groups]]\nboards = 3\n")
+    assert [(b.id, b.group) for b in boards.list().boards] == [("a", ""), ("b", "")]

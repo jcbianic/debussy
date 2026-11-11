@@ -531,6 +531,21 @@ of boards, and a board exists in an instance only. Creating one is asking an ass
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
 
+**Board group**:
+How an instance sets its boards in order for the Director: a list of boards, with an optional name, in the order the instance gives
+(`[[groups]]` of its `debussy.toml`). The groups come in the order of the file, the boards of a group in the order of its list;
+the boards no group names come last, together, by id. A choice of presentation, the instance's, read at each ask, which the
+console and the CLI draw and which gives a board no right (a board is in one group at most). Not an **issue group**, nor a
+department of agents. French: *groupe de boards*.
+_Avoid_: Folder, category, family, team, swimlane
+
+**Self board**:
+The board of the instance itself, the one its file declares with `self = true`: what the instance does to move its own work
+forward, as opposed to the boards that move a Product forward. Declared, never inferred (the Product is what the instance moves
+forward, not its own repository); one at most in an instance, which the Board brick holds (a second is refused, naming both). The
+console marks it with a capsule. French: *board self*.
+_Avoid_: Own board, main board, default board, home
+
 **Issue group**:
 Issues of a board's repository on GitHub, named in advance by their filters: their state (open, closed or both), whom they are
 assigned to (`@me` by default), their milestone. A board has one or more, kept by the ledger and set from its configuration, this

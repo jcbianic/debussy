@@ -409,3 +409,21 @@ def test_show_workflow_and_card_type_print_what_an_orchestrator_reads(world, cli
     assert json.loads(cli("board", "show", "--id", "flux", "--card-type", "work", "--json").output)["type"] == "work"
     assert cli("board", "show", "--id", "flux", "--card-type", "nope").exit_code == 1
     assert cli("board", "show", "--id", "flux", "--workflow", "--definition").exit_code == 2
+
+
+def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(world, cli):
+    for id in ("a", "b", "c"):
+        world.define(id, LIVRAISON.replace('name = "Livraison"', f'name = "Board {id}"' + ("\nself = true" if id == "b" else "")))
+    world.groups = (("Famille", ("c", "a")),)
+    rows = cli("board", "list").output.splitlines()
+    assert [r.split()[0] for r in rows[:3]] == ["c", "a", "b"]
+    assert "[Famille]" in rows[0] and "[Famille]" in rows[1] and "[" not in rows[2] and "(self)" in rows[2] and "(self)" not in rows[0]
+    listed = json.loads(cli("board", "list", "--json").output)["boards"]
+    assert [(b["id"], b["group"], b["group_rank"], b["is_self"]) for b in listed] == [
+        ("c", "Famille", 0, False),
+        ("a", "Famille", 0, False),
+        ("b", "", 1, True),
+    ]
+    assert "group Famille" in cli("board", "show", "--id", "a").output
+    shown = cli("board", "show", "--id", "b").output
+    assert "the instance's own board (self)" in shown and "group" not in shown

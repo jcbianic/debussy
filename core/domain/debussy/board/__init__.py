@@ -83,6 +83,7 @@ Refusals are `kernel.errors.DomainError`s."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from debussy.agent import Assignments
 from debussy.board.files import FOLDER, BoardFiles
@@ -152,9 +153,20 @@ from debussy.board.views import (
     WaitingView,
     WorkflowText,
 )
+from debussy.kernel.errors import DomainError
+from debussy.kernel.instance import Group
+from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
+
+
+def _groups_of(folder: Path) -> tuple[Group, ...]:
+    """The instance's `[[groups]]` as its file says them now (read at each ask: no restart); none while the file does not read."""
+    try:
+        return read_instance(folder).groups
+    except DomainError:
+        return ()
 
 
 def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: Assignments, *, cards: Callable[[str], str]) -> Boards:
@@ -175,6 +187,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
         instance=inst.name,
         product=inst.product or "",
         clones_at=settings.runtime / "clones",
+        groups=lambda: _groups_of(inst.folder),
         cards=cards,
         github=gh.issues,
         pulls=gh.pull,
