@@ -87,6 +87,7 @@
 .master-pill:hover, .master-pill:focus-visible { background: var(--sk-sunk); }
 .master-pill__crown { color: var(--sk-accent); }
 .master-pill__none { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
+.master-pill__waiting { color: var(--sk-accent); font-size: 12px; font-weight: 600; }
 
 /* BoardMaster: the conversation with a master, in a panel wide enough for two columns: the conversations at the left (BoardTalks), the chat
    at the right, which fills the height. Under the width of the page's rail the list folds above the chat. */

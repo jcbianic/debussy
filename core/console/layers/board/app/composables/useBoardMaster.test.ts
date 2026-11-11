@@ -104,3 +104,41 @@ test("its conversation carries the persona of the master's agent", async () => {
   assert.deepEqual(result.chat.value?.persona, ravel);
   await unmount();
 });
+
+test("the conversations are walked in the order they are drawn: [ goes to the one above, ] to the one below, and stops at the ends", async () => {
+  gateway.on("GET /api/sessions/s1", session("done", "s1"));
+  gateway.on("GET /api/sessions/s2", session("done", "s2"));
+  gateway.on("GET /api/sessions/s3", session("done", "s3"));
+  const detail = board([talk("master-flux.3", "s3"), talk("master-flux.2", "s2", true), talk("master-flux", "s1")], null);
+  const { result, unmount } = await mountComposable(() => useBoardMaster(detail, noop));
+  assert.deepEqual(result.walkable.value.map((c) => c.name), ["master-flux.3", "master-flux"]);   // the archived ones are left out unless asked
+  result.step(1);   // nothing is shown yet: the first one
+  assert.equal(result.selected.value, "master-flux.3");
+  result.step(-1);
+  assert.equal(result.selected.value, "master-flux.3");
+  result.step(1);
+  assert.equal(result.selected.value, "master-flux");
+  result.step(1);
+  assert.equal(result.selected.value, "master-flux");
+  result.archived.value = true;
+  result.step(-1);
+  assert.equal(result.selected.value, "master-flux.2");
+  assert.equal(result.target.value?.conversation, "master-flux.2");
+  await unmount();
+});
+
+test("walking from a new conversation leaves it and shows the first conversation", async () => {
+  const { result, unmount } = await mountComposable(() => useBoardMaster(board([talk("master-flux.2", "s2"), talk("master-flux", "s1")]), noop));
+  result.begin();
+  result.step(1);
+  assert.deepEqual([result.fresh.value, result.selected.value], [false, "master-flux.2"]);
+  await unmount();
+});
+
+test("it counts the conversations that wait: messages told to a live one, or a session held for a place; the archived ones never", async () => {
+  const waiting = (name: string, status: string, pending: number, archived = false) => ({ name, archived, current: { id: name, name, status, pending } });
+  const detail = board([waiting("a", "running", 2), waiting("b", "held", 0), waiting("c", "done", 0), waiting("d", "running", 3, true), { name: "e", archived: false, current: null }] as never);
+  const { result, unmount } = await mountComposable(() => useBoardMaster(detail, noop));
+  assert.equal(result.waiting.value, 2);
+  await unmount();
+});

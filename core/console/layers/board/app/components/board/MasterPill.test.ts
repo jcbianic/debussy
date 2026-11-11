@@ -8,7 +8,7 @@ const board = { id: "flux", name: "Le flux" } as BoardView;
 const master = { id: "s1", name: "master-flux", status: "running", pending: 2 } as BoardMaster;
 
 test("a master's pill is its word, its status and what waits for it; a click asks to open the conversation", async () => {
-  const { find, emitted } = await mount(MasterPill, { board, master });
+  const { find, emitted } = await mount(MasterPill, { board, master, waiting: 0 });
   const pill = find("[data-test=board-master-pill]") as HTMLButtonElement;
   assert.equal(pill.querySelector(".master-pill__label")!.textContent, "Master");
   assert.equal(pill.querySelector("[data-icon=i-lucide-crown]") !== null, true);
@@ -20,9 +20,18 @@ test("a master's pill is its word, its status and what waits for it; a click ask
 });
 
 test("a board with no master yet says the first message starts it", async () => {
-  const { find } = await mount(MasterPill, { board, master: null });
+  const { find } = await mount(MasterPill, { board, master: null, waiting: 0 });
   const pill = find("[data-test=board-master-pill]")!;
   assert.equal(pill.querySelector("[data-test=status]"), null);
   assert.match(pill.textContent!, /Master\s*à démarrer/);
   assert.equal(pill.getAttribute("title"), "Démarrer le master du board Le flux");
+});
+
+test("the pill says how many conversations wait for the master, and nothing when none does", async () => {
+  const none = await mount(MasterPill, { board, master, waiting: 0 });
+  assert.equal(none.find("[data-test=board-master-waiting]"), null);
+  const one = await mount(MasterPill, { board, master, waiting: 1 });
+  assert.equal(one.find("[data-test=board-master-waiting]")!.textContent, "1 attend");
+  const two = await mount(MasterPill, { board, master, waiting: 2 });
+  assert.equal(two.find("[data-test=board-master-waiting]")!.textContent, "2 attendent");
 });

@@ -16,6 +16,10 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
   const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : detail.value?.master ?? null));
   /** The name of the conversation shown ("": a new one, or none yet). */
   const selected = computed(() => (fresh.value ? "" : picked.value || conversations.value.find((c) => !!c.current && c.current.id === session.value?.id)?.name || ""));
+  /** The conversations in the order the panel draws them (newest first; the archived ones when asked): what `[` and `]` walk. */
+  const walkable = computed(() => conversations.value.filter((c) => archived.value || !c.archived));
+  /** How many conversations wait: messages told to a live one, or a session held for a place. Counted on what the board already says. */
+  const waiting = computed(() => conversations.value.filter((c) => !c.archived && !!c.current && (c.current.pending > 0 || c.current.status === "held")).length);
   /** Who a message from the panel is for. */
   const target = computed<BoardTalk | undefined>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : undefined));
 
@@ -35,6 +39,13 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
   const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, persona.value) : null));
   /** Show a conversation of the board's. */
   const pick = (name: string) => { picked.value = name; fresh.value = false; };
+  /** Show the conversation `by` rows below the one shown (above when negative), stopping at the ends; with none shown, the first. */
+  const step = (by: number) => {
+    const rows = walkable.value;
+    const at = rows.findIndex((c) => c.name === selected.value);
+    const next = rows[at < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, at + by))];
+    if (next) pick(next.name);
+  };
   /** Begin another one: its first message makes it born. */
   const begin = () => { fresh.value = true; };
   /** Read again now: after a message told to a conversation outside the panel. */
@@ -52,5 +63,5 @@ export function useBoardMaster(detail: Ref<BoardDetail | null | undefined>, relo
     if (picked.value === name) picked.value = "";
     await reload();
   });
-  return { open, fresh, conversations, selected, session, target, archived, archiving, chat, pick, begin, refresh, told, archive };
+  return { open, fresh, conversations, walkable, waiting, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
 }

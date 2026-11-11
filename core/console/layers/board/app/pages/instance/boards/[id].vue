@@ -4,7 +4,9 @@
 // in the rail, its facts, its states and their rules, the sessions that configure it (its master, spoken to from here, and its author),
 // its repository and its clone. Its master has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.
-definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }] });
+import { BOARD_COMMANDS } from "../../../utils/boards";
+
+definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
@@ -15,6 +17,8 @@ const talk = useBoardMaster(data, c.refresh);
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
 const tellRail = async () => { if (await c.tell()) await talk.refresh(); };
 await c.ready;
+// Its commands' acts (ADR 0031): the previous and the next conversation with its master, while the panel is open with two or more.
+useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration`) });
 </script>
 
@@ -29,7 +33,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       </BaseMeta>
     </template>
     <template #actions>
-      <BoardMasterPill :board="data.board" :master="data.master ?? null" @open="talk.open.value = true" />
+      <BoardMasterPill :board="data.board" :master="data.master ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" label="Relire le fichier" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" label="Ses cartes" data-test="board-open" />
     </template>

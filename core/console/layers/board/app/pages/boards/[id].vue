@@ -9,9 +9,9 @@
 // them or those written at one of its states). A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its master to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present.
-import type { BoardTab } from "../../utils/boards";
+import { BOARD_COMMANDS, type BoardTab } from "../../utils/boards";
 
-definePageMeta({ crumbs: [{ param: "id" }] });
+definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const router = useRouter();
 const id = computed(() => String(route.params.id));
@@ -34,6 +34,8 @@ const sessionTo = (key: string) => sessionPath({ id: key });
 // Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
 const talk = useBoardMaster(data, b.refresh);
 const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(); };
+// Its commands' acts (ADR 0031; its meta declares them): the previous and the next conversation, while the panel is open with two or more.
+useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
 const tellRail = async () => { if (await b.tell()) await talk.refresh(); };
 await Promise.all([b.ready, journal.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
@@ -50,7 +52,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BoardCapacity v-if="!data.board.problem" :turns="turns" :awaiting="awaiting" :busy="capacitating.busy.value" @set="setCapacity" @pause="setBoardPause" />
     </template>
     <template #actions>
-      <BoardMasterPill :board="data.board" :master="data.master ?? null" @open="talk.open.value = true" />
+      <BoardMasterPill :board="data.board" :master="data.master ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <BaseSearch v-if="!data.board.problem && tab === 'cards'" v-model="search" label="Chercher une carte du board" placeholder="Titre, brief, numéro…" data-test="board-search" />
       <BaseSegmented :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab" @update:model-value="showTab" />
       <UButton v-if="!data.board.problem && tab === 'cards'" :icon="dense ? 'i-lucide-unfold-vertical' : 'i-lucide-fold-vertical'" :label="dense ? 'Déplier les cartes' : 'Replier les cartes'" color="neutral" variant="outline" data-test="board-dense" @click="foldAll" />

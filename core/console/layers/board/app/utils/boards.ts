@@ -5,7 +5,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 // A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
 import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
 import type { AskForm } from "../../../../app/utils/ask.ts";
-import type { Destination } from "~/utils/keys";
+import type { Destination, PageCommands } from "~/utils/keys";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
 import type { PlacedCard } from "~/utils/tile";
 
@@ -320,6 +320,16 @@ export const boardSearchQuery = (text: string): Record<string, string> => (text.
 export const boardMasterText = (b: Pick<BoardView, "name">, master: Pick<Schemas["SessionView"], "name"> | null): string =>
   master ? `Parler au master du board ${b.name} (${master.name})` : `Démarrer le master du board ${b.name}`;
 
+/** The board page's commands (ADR 0031): the previous and the next conversation with its master, while its panel is open. */
+export const BOARD_COMMANDS: PageCommands = { page: "Board", list: [
+  { id: "board.talk.previous", label: "Conversation précédente avec le master", icon: "i-lucide-chevron-up", keys: ["["] },
+  { id: "board.talk.next", label: "Conversation suivante avec le master", icon: "i-lucide-chevron-down", keys: ["]"] },
+] };
+
+/** Their acts: a step through the conversations (`step`, given while there is one to go to). */
+export const boardActs = (step: ((by: number) => void) | undefined) => ({
+  "board.talk.previous": step && (() => step(-1)), "board.talk.next": step && (() => step(1)),
+});
 
 /** A draft read as a board (POST /boards/check): its workflow, the graph the configuration page draws. */
 export type BoardChecked = Schemas["Checked"];
