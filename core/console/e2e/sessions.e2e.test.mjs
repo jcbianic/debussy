@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { cleanEnv } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
@@ -66,7 +67,7 @@ before(async () => {
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
-    ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
+    ...cleanEnv(process.env), DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
@@ -1997,12 +1998,12 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
 
 test("the header's capacity card shows the runs over the cap on any page, and its popover sets the cap", async () => {
   for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs
-  await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the card gives way to the crumbs
+  await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the pill gives way to the crumbs
   await page.goto(`${BASE}/account`);   // a page that is not the Sessions'
-  const card = page.locator("[data-test=capacity-pill]");
-  await card.waitFor();
-  assert.match(await card.getAttribute("title"), /0 session\(s\) en cours sur 4/);
-  await card.click();
+  const pill = page.locator("[data-test=capacity-pill]");
+  await pill.waitFor();
+  assert.match(await pill.getAttribute("title"), /0 session\(s\) en cours sur 4/);
+  await pill.click();
   const cap = page.locator("[data-test=capacity-cap]");
   assert.equal((await cap.innerText()).trim(), "4");
   await page.click("[data-test=capacity-more]");
