@@ -26,7 +26,7 @@ export const QUESTIONS: CardShelf = {
 };
 /** Every question answered: one with an option and a note, one free text (no option). */
 export const QUESTIONS_DONE: CardShelf = {
-  ...QUESTIONS, open: 0,
+  ...QUESTIONS, open: 0, questions: 2, answered: 2,
   versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
     QUESTIONS.versions[0]!.deposits[0]!.questions[0]!,
     { ...QUESTIONS.versions[0]!.deposits[0]!.questions[1]!, answer: { option: "", label: "", note: "Par priorité.", at: "", actor: "director", actor_name: "director" } },
@@ -43,7 +43,7 @@ export const BRANCHING: CardShelf = {
 };
 /** `BRANCHING` answered: « mobile » is « keep », so « pourquoi » is not asked. */
 export const BRANCHING_DONE: CardShelf = {
-  ...BRANCHING, open: 0,
+  ...BRANCHING, open: 0, questions: 2, answered: 2,
   versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(30, "questions", "questions.toml", { questions: BRANCHING.versions[0]!.deposits[0]!.questions.map((q) => q.asked ? { ...q, answer: { option: q.options[0]!.id, label: q.options[0]!.label, note: "", at: "", actor: "director", actor_name: "director" } } : q) })] }],
 };
 export const PR_URL = "https://github.com/acme/produit/pull/12";
