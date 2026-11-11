@@ -2,6 +2,7 @@
 
 import json
 
+from conftest import card_branch
 from debussy.board import GroupIssues, Issue, Pull
 from debussy.card import TimelineRow
 from debussy.session import Start, Tell
@@ -579,3 +580,34 @@ def test_interactive_flags_a_deposit_the_board_allows_to_be_interactive(world, t
     assert cli("card", "artifact", "--id", "1", "--type", "maquette", "--file", str(page), "--interactive").exit_code == 0
     shown = cli("board", "show", "--id", "flux", "--card-type", "c").output
     assert "`maquette` Maquette (un prototype) (interactif si tu le déposes avec l'indicateur « interactive » du dépôt" in shown
+
+
+def test_a_review_comments_lines_of_the_diff_alone_or_in_a_batch_and_the_orchestrator_is_told_once(world, tmp_path, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    card_branch(world, "1")
+    before = len(world.sessions.get("card-1").messages)
+    one = cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2", "Pourquoi", "deux", "?")
+    assert one.exit_code == 0 and one.output.startswith("reviewed 1  told to the orchestrator (")
+    batch = tmp_path / "r.json"
+    batch.write_text(json.dumps([{"path": "a.py", "line": 2, "text": "Ici"}, {"path": "a.py", "line": 2, "side": "old", "text": "Là"}]))
+    assert json.loads(cli("card", "review", "--id", "1", "--batch", str(batch), "--json").output)["count"] == 2
+    assert len(world.sessions.get("card-1").messages) == before + 2  # one message for the one comment, one for the batch
+    assert "a.py:2 : Pourquoi deux ?" in cli("card", "show", "--id", "1").output
+    batch.write_text(json.dumps([{"path": "a.py", "line": 2, "text": "Ici"}, {"path": "a.py", "line": 9, "text": "Hors diff"}]))
+    assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 2  # a line outside the diff: all or none
+    batch.write_text("{pas une liste")
+    assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 2
+    assert cli("card", "review", "--id", "1", "--batch", str(batch), "--path", "a.py").exit_code == 2
+    assert cli("card", "review", "--id", "1", "--batch", str(tmp_path / "absent.json")).exit_code == 1
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2").exit_code == 2  # no text
+    assert cli("card", "review", "--id", "7", "--path", "a.py", "--line", "2", "x").exit_code == 1
+
+
+def test_the_orchestrator_of_another_card_cannot_review(world, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    cli("card", "create", "--title", "U", "--board", "ask")
+    card_branch(world, "2")
+    mine = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    assert cli("card", "review", "--id", "2", "--path", "a.py", "--line", "2", "x", env=mine).exit_code == 3

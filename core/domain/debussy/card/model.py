@@ -182,6 +182,7 @@ SIDES = ("before", "after")
 _REF = re.compile(r"[A-Za-z0-9._/@+-]{1,100}")
 _IMAGES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")  # what an image starts with (WebP: RIFF…WEBP, below)
 TEXT_MAX = 300
+REVIEW_MAX = 100  # comments of one review
 _WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 

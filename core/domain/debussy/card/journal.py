@@ -11,6 +11,8 @@ the instance's (every card's line). Lines always come in the journal's order.
     deposit(…) / decision(…) / demand(…) / answer(…) / written(…)   the line of an artifact deposited, of a decision taken, of a demand
                                                    for a step, of a question answered, of a kind its type declares (naming the line
                                                    it answers: `to`)
+    commented(…) / reviews(lines, files, names) / review_message(…)   the line of a comment (on a capture, or on a line of the diff),
+                                                   the comments made on the lines of each file of the diff, what a review tells
     deposited(line) / chosen(line) / replied(line) / answered(line)   what such a line holds, typed
     facts(state, lines)                            what a board reads of a card: its last deposit of each type, its last decision of each,
                                                    and its lines, each with its kind and the place of the line it answers
@@ -36,7 +38,9 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
+from debussy.card import patch
 from debussy.card.model import CardEntry, Choice, Deposit, Entry, EntryKind, Plan, Proof, Question, Reply, Shot, applicable
+from debussy.card.patch import FilePatch
 from debussy.card.views import (
     AnswerView,
     ArtifactGroup,
@@ -47,6 +51,7 @@ from debussy.card.views import (
     CourseStage,
     CourseStep,
     DecisionTaken,
+    DiffComment,
     JournalLine,
     ProofView,
     QuestionAfter,
@@ -162,9 +167,58 @@ def answered(e: Entry) -> int:
     return int(e.data.get("to") or 0)
 
 
-def commented(card: int, at: str, actor: Caller, text: str, artifact: int, state: str) -> Entry:
-    """The line of a comment on a capture (its kind: `comment`): `text`, the comment; `artifact`, the capture's line."""
-    return Entry(card, at, actor, "comment", text, data={"artifact": str(artifact)}, state=state)
+@dataclass(frozen=True)
+class Spot:
+    """A line of the card's diff a comment is made on: the file, the line's number on `side`, its text (`anchor`) and the branch's last
+    commit when it was made, so that the comment stays readable when the diff moves."""
+
+    path: str
+    line: int
+    side: Literal["new", "old"]
+    anchor: str
+    commit: str
+
+
+def commented(card: int, at: str, actor: Caller, text: str, target: int | Spot, state: str) -> Entry:
+    """The line of a comment (its kind: `comment`): `text`, the comment; `target`, the line of the capture it is made on, or the line of
+    the diff (a line of the diff reads `path:line : comment`, its comment alone in `comment`)."""
+    if isinstance(target, int):
+        return Entry(card, at, actor, "comment", text, data={"artifact": str(target)}, state=state)
+    data = {"path": target.path, "line": str(target.line), "side": target.side, "anchor": target.anchor, "commit": target.commit}
+    return Entry(card, at, actor, "comment", f"{target.path}:{target.line} : {text}", data={**data, "comment": text}, state=state)
+
+
+def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[str, str]) -> dict[str, list[DiffComment]]:
+    """The comments made on lines of the diff, by file, in the journal's order. One whose line is no longer in the diff (the branch
+    moved) is `outdated`; one whose file is no longer in it is not shown here (it stays in the journal)."""
+    found: dict[str, list[DiffComment]] = {f.path: [] for f in files}
+    for e in lines:
+        if e.kind != "comment" or "path" not in e.data or e.data["path"] not in found:
+            continue
+        x, side = e.data, e.data["side"]
+        here = patch.locate(list(files), x["path"], "new" if side == "new" else "old", int(x["line"]))
+        outdated = here is None or here[1].text != x["anchor"]
+        found[x["path"]].append(
+            DiffComment(
+                line=int(x["line"]),
+                side="new" if side == "new" else "old",
+                text=x["comment"],
+                at=e.at,
+                actor=key(e.actor),
+                actor_name=shown(e.actor, names),
+                anchor=x["anchor"],
+                outdated=outdated,
+            )
+        )
+    return found
+
+
+def review_message(card: int, title: str, branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) -> str:
+    """What a review tells the card's orchestrator, in one message: each comment as `path:line` and its text, grouped by file in the
+    diff's order (`spots` come in it); a removed line says so."""
+    lines = [f"Revue de ta carte {card} « {title} », sur la branche {branch} ({commit}) :"]
+    lines += [f"- `{s.path}:{s.line}`{' (ligne supprimée)' if s.side == 'old' else ''} : {text}" for s, text in spots]
+    return "\n".join(lines)
 
 
 def _plan_data(p: Plan) -> dict[str, Any]:
@@ -255,7 +309,7 @@ def _notes(lines: Iterable[Entry], names: Mapping[str, str]) -> Notes:
     found = list(lines)
     comments: dict[int, list[CommentView]] = {}
     for e in found:
-        if e.kind == "comment":
+        if e.kind == "comment" and "artifact" in e.data:
             comments.setdefault(int(e.data["artifact"]), []).append(
                 CommentView(text=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names))
             )

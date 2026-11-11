@@ -337,7 +337,7 @@ _Avoid_: Ticket, task, issue, proposal
 **Own card**:
 The card a session belongs to (`Cards.home`): its owners followed up to the root, then the card that owns it, its orchestrator's or a
 delegate's (`--owner card:12`). A session writes on its own card alone: any other write verb (`state`, `type`, `archive`, `artifact`,
-`decide`, `write`, `answer`, `comment`, `tell`, `relaunch`, `progress`) is refused (`NOT_YOURS`, exit 3), and nothing is written in the
+`decide`, `write`, `answer`, `comment`, `review`, `tell`, `relaunch`, `progress`) is refused (`NOT_YOURS`, exit 3), and nothing is written in the
 refused card's journal. Reading any card, and creating or arming one, stay free; the Director, the engine and a session that belongs to
 no card (a master, an agent under a lane) are not held to one. Declared, never proven (ADR 0018, 0047): it guards against a mistake.
 French: *carte propre*.
@@ -409,6 +409,14 @@ the two sides of a (key, config) in each version and says what is missing. A **c
 `comment`, is made on one capture and told to the orchestrator; it moves nothing. French: *captures*, *plan de preuves*, *clé*, *config*,
 *côté*, *commentaire*.
 _Avoid_: Screenshot set, proof, evidence
+
+**Review comment**:
+A comment on one line of the diff of a card's branch (ADR 0052): a line of the journal of the core's kind `comment`, with the file
+(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the line's text and the branch's last
+commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
+orchestrator in one message grouped by file, and checked against the diff as read now. It is no verdict: no gate, no change of state or
+activity. French: *commentaire de revue*, *revue*, *ancre*, *côté*.
+_Avoid_: Annotation, inline comment, code review (a verdict)
 
 **Questionnaire**:
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and

@@ -2,7 +2,8 @@
 the card (`card-<n>` or `card-<n>-…`, the newest if several). What the card's sessions did through `Bash` leaves no `Edit` in their
 stream, but it leaves commits. The text is read here and understood by `patch`.
 
-    branch_diff(repo, card)   the card's branch and its diff, three lines of context; ("", "") if it has no branch"""
+    branch_diff(repo, card)   the card's branch and its diff, three lines of context; ("", "") if it has no branch
+    head(repo, branch)        the short id of the branch's last commit; empty if git cannot say"""
 
 from __future__ import annotations
 
@@ -26,3 +27,7 @@ def branch_diff(repo: Path, card: int) -> tuple[str, str]:
     if not branch:
         return "", ""
     return branch, _git(repo, "diff", "--no-color", "-U3", f"origin/HEAD...{branch}")
+
+
+def head(repo: Path, branch: str) -> str:
+    return _git(repo, "rev-parse", "--short", branch).strip()
