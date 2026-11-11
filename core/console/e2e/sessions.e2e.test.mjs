@@ -1018,7 +1018,7 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   assert.equal(await page.locator("[data-test=nav-board-self-mark]").getAttribute("data-tint"), "teal");
   await page.locator("[data-test=board-mark][data-tint=teal][data-size=l]").waitFor();
   const tile = await page.locator("[data-test=board-mark]").evaluate((m) => [getComputedStyle(m).backgroundColor, m.querySelector(".mark__icon").getBoundingClientRect().width]);
-  assert.notEqual(tile[0], "rgba(0, 0, 0, 0)");   // a tint of the skin, not transparent
+  assert.notEqual(tile[0], "rgba(0, 0, 0, 0)");   // a tint of the palette, not transparent
   assert.ok(tile[1] > 0);   // its icon drawn
   await page.locator("[data-test=board-columns]").waitFor();
   await page.locator("[data-test=page-rail] [data-test=board-rules]", { hasText: "Brouillon" }).waitFor();   // its states and their rules, beside its cards

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The front's composition root: the only part of the shell that knows the bricks. It composes their navigation, resolves the crumbs the page declares
-// (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, skin and mode, rail's panel) and passes it as props. Adding a brick: its layer in
+// (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, palette, style and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below when it has one (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
 // own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance. And the keyboard
 // (ADR 0031): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
@@ -16,7 +16,7 @@ const trail = useCrumbTrail();   // the trail a page draws itself (useCrumbs), f
 const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "sessions-key" ? String(route.params.key) : ""));   // a session of a card: Board › Carte › Session
 const crumbs = computed(() => (trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value)));
 
-const { skin, skins } = useSkin();
+const { palette, palettes, style, styles } = useAppearance();
 const { mode, modes } = useMode();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
@@ -65,7 +65,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
       <template #foot>
         <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppAppearance v-model:skin="skin" v-model:mode="mode" :skins="skins" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppAppearance v-model:palette="palette" v-model:style="style" v-model:mode="mode" :palettes="palettes" :styles="styles" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
       </template>
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />

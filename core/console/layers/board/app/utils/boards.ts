@@ -74,7 +74,7 @@ export function boardCloneText(c: BoardClone): string {
 }
 
 /** A board's icon as the console draws it: the board names one of Lucide's (among those its brick knows, `model.ICONS`). With its
- * colour (`color`, a tint of the skins; empty: none), its look, which tells it apart at a glance. */
+ * colour (`color`, a tint of the palettes; empty: none), its look, which tells it apart at a glance. */
 export const boardIcon = (b: Pick<BoardView, "icon">) => `i-lucide-${b.icon}`;
 
 /** A board's page, its cards: each has its own, which its entry in the sidebar opens. */

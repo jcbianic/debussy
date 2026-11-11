@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// The console's appearance, at the foot of the sidebar: the skin and the mode (Auto, Clair, Sombre), in a panel opened by a button. The
-// lists and the values come from the layout (useSkin, useMode); with the sidebar folded, the button is only an icon.
-defineProps<{ skins: readonly { id: SkinId; label: string; hint?: string }[]; modes: readonly { id: ModeId; label: string; hint?: string }[]; collapsed: boolean }>();
-const skin = defineModel<SkinId>("skin", { required: true });
+// The console's appearance, at the foot of the sidebar: the palette, the style and the mode (Auto, Clair, Sombre), in a panel
+// opened by a button. The lists and the values come from the layout (useAppearance, useMode); with the sidebar folded, the button is only an icon.
+defineProps<{ palettes: readonly { id: PaletteId; label: string; hint?: string }[]; styles: readonly { id: StyleId; label: string; hint?: string }[]; modes: readonly { id: ModeId; label: string; hint?: string }[]; collapsed: boolean }>();
+const palette = defineModel<PaletteId>("palette", { required: true });
+const style = defineModel<StyleId>("style", { required: true });
 const mode = defineModel<ModeId>("mode", { required: true });
 </script>
 
@@ -14,8 +15,10 @@ const mode = defineModel<ModeId>("mode", { required: true });
     </button>
     <template #content>
       <div class="appearance">
-        <span class="appearance__label">Skin</span>
-        <BaseSegmented v-model="skin" :options="skins" label="Skin" data-test="skin" />
+        <span class="appearance__label">Palette</span>
+        <BaseSegmented v-model="palette" :options="palettes" label="Palette" data-test="palette" />
+        <span class="appearance__label">Style</span>
+        <BaseSegmented v-model="style" :options="styles" label="Style" data-test="style" />
         <span class="appearance__label">Mode</span>
         <BaseSegmented v-model="mode" :options="modes" label="Mode" data-test="mode" />
       </div>
