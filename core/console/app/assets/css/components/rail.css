@@ -19,9 +19,8 @@
 /* A paused entry (a board held): dimmed, on one line, with its resume button beside it. */
 .rail__row { display: flex; align-items: center; position: relative; }
 .rail__row > :first-child { flex: 1; min-width: 0; }
-.rail__row[data-paused] .rail__link { opacity: .55; }
+.rail__row[data-paused] .rail__link { opacity: .55; padding-block: 4px; }
 .rail__row[data-paused] .rail__link:hover { opacity: 1; }
-.rail__row[data-paused] .rail__link { padding-block: 4px; }
 .rail__resume { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-left: 4px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-rail-ink); cursor: pointer; }
 .rail__resume:hover { background: var(--sk-rail-on); }
 .rail__img { width: 18px; height: 18px; flex: none; border-radius: 4px; object-fit: contain; }
