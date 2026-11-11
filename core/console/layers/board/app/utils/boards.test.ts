@@ -7,7 +7,7 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {},
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -132,12 +132,17 @@ test("a type asked of the board needs an id and is sent trimmed", () => {
   assert.deepEqual(toBoardTypeRequest({ id: " analyse ", label: " Analyse ", brief: " Une question. " }), { id: "analyse", label: "Analyse", brief: "Une question." });
 });
 
-const TURNS = { capacity: 3, active: [1, 2], queue: [4, 5] };
+const TURNS = { capacity: 3, active: [1, 2], queue: [4, 5], paused: false };
 test("a capacity is said as the places taken over the places it has and what waits; without a limit, only who works", () => {
   assert.equal(boardCapacityText(TURNS), "2 / 3 actives · 2 en file");
-  assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [] }), "1 / 3 actives");
-  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [] }), "Capacité : aucune");
-  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [] }), "Capacité : aucune · 2 actives");
+  assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [], paused: false }), "1 / 3 actives");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [], paused: false }), "Capacité : aucune");
+  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [], paused: false }), "Capacité : aucune · 2 actives");
+});
+
+test("a paused board says so before its capacity, which stays readable", () => {
+  assert.equal(boardCapacityText({ ...TURNS, paused: true }), "En pause · 2 / 3 actives · 2 en file");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [4], paused: true }), "En pause · Capacité : aucune");
 });
 
 test("the cards that await the Director, and the cards in line in the brick's order, are read from the board's cards", () => {

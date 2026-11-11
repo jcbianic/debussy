@@ -29,13 +29,15 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
   const count = computed(() => cards.data.value?.total ?? 0);
-  const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [] });
+  const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [], paused: false });
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
   const awaiting = computed(() => boardAwaiting(cards.data.value));
   const inLine = computed(() => boardInLine(cards.data.value));
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });
+  /** The board paused or resumed (no state named): the cards read again; its capacity is as it was; a refusal is in `capacitating.failure`. */
+  const setBoardPause = (paused: boolean) => capacitating.run(async () => { await api.pause(id.value, "", paused); await refresh(); });
   /** The capacity of one of the board's states set to `value` (0: no limit): the cards read again; a refusal is in `capacitating.failure`. */
   const setStateCapacity = (state: string, value: number) => capacitating.run(async () => { await api.capacity(id.value, value, state); await refresh(); });
   /** One of the board's states paused or resumed: the cards read again; a refusal is in `capacitating.failure`. */
@@ -96,7 +98,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready, routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, note, noting, addNote,
   };
 }

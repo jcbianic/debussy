@@ -14,7 +14,7 @@ export type BoardListing = Schemas["BoardListing"];
 export type BoardPending = Schemas["Pending"];
 /** A board's cards in its columns, each with its moves (computed by the brick, GET /cards/board/{id}). */
 export type BoardCards = Schemas["CardsOnBoard"];
-/** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number. */
+/** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number, and whether it is paused. */
 export type BoardTurns = Schemas["TurnsView"];
 
 /** A board's capacity for one of its states held against the cards at it: the capacity (0: no limit), the cards that have a place and those in line. */
@@ -246,10 +246,12 @@ export function boardRoutineAsks(r: BoardRoutine["routine"]): string {
   return [quota, places].filter(Boolean).join(" · ");
 }
 
-/** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. */
+/** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. A
+ * paused board says so first: its capacity is not changed by it, and stays readable. */
 export function boardCapacityText(t: BoardTurns): string {
   const waiting = t.queue.length ? ` · ${t.queue.length} en file` : "";
-  return t.capacity ? `${t.active.length} / ${t.capacity} actives${waiting}` : `Capacité : aucune${t.active.length ? ` · ${t.active.length} actives` : ""}`;
+  const places = t.capacity ? `${t.active.length} / ${t.capacity} actives${waiting}` : `Capacité : aucune${t.active.length ? ` · ${t.active.length} actives` : ""}`;
+  return t.paused ? `En pause · ${places}` : places;
 }
 
 /** The cards of the board that await the Director, by number: their place in the board's capacity is drawn with a ring. */
