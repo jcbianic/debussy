@@ -1505,7 +1505,11 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["ORCHESTRATEUR", "CADRAGE", "REVUE", "OBSERVABILITÉ"]);
   await page.click("[data-test=card-tab-questions]");
   await page.click("[data-test=card-answer-tri-a]");
-  await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
+  await page.click("[data-test=card-next]");   // the recap: nothing is sent before it
+  await page.click("[data-test=card-send]");
+  await page.locator("[data-test=card-done]").waitFor();   // every question has an answer: read only
+  await page.locator("[data-test=card-answered-tri]", { hasText: "director a répondu : Activité" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-send]").count(), 0);
   assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
 });
 
