@@ -73,6 +73,7 @@ CORE_KINDS = (
 )  # the kinds the Card brick writes itself
 AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
+STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose orchestrator stopped without a word, a watch's matter (ADR 0045)
 WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says no `pool`
 POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 
@@ -255,6 +256,12 @@ class Watch:
     stalled: int
     pool: int = WATCH_POOL
 
+    def stalls(self, word: str, since: str, spoke: str, now: str) -> bool:
+        """Whether a card doing `word` since `since` is stalled at `now` (ADR 0045, D2): its orchestrator stopped (`STOPPED`) at least
+        `stalled` minutes ago, and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type
+        declares; empty: none) was written since. No state's name enters it."""
+        return word in STOPPED and minutes(since, now) >= self.stalled and not (spoke and seconds(since, spoke) > 0)
+
 
 @dataclass(frozen=True)
 class Column:
@@ -433,11 +440,12 @@ class Works:
 @dataclass(frozen=True)
 class Doing:
     """What a card is doing now: its activity (`word`), since when (a stamp) and whether it has awaited the Director longer than its
-    board allows (`late`)."""
+    board allows (`late`), and whether it is stalled."""
 
     word: ActivityWord
     since: str
     late: bool = False
+    stalled: bool = False  # its orchestrator stopped without a word for longer than its board's watch allows (ADR 0045, D2)
 
 
 @dataclass(frozen=True)

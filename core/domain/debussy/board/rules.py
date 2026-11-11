@@ -8,7 +8,7 @@ stays outside the pure rules' import contract."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 from debussy.agent import Agent, parse_agent
@@ -140,13 +140,15 @@ class CycleRules:
         at: Mapping[int, str],
         entered: str,
         now: str,
+        spoke: str = "",
     ) -> d.Doing:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
         `done` at an end state of this cycle; the Director's wait is made of the decisions only he takes among those it `awaited` and
         the lines it `asked` that he may answer (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
         its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
-        is the board's (`[activity]`), not the cycle's (ADR 0024, D14)."""
-        return self._x.activity.doing(
+        is the board's (`[activity]`), not the cycle's (ADR 0024, D14). `spoke`: when the card last said where it is, or wrote a line of a
+        kind its type declares (`kinds`): it is `stalled` by the board's watch (ADR 0045) unless that is later than its stop."""
+        doing = self._x.activity.doing(
             end=bool(self._cycle.outcome(facts.state)),
             works=works,
             on=[x.on for x in awaited if x.by == d.DIRECTOR_ONLY],
@@ -156,6 +158,18 @@ class CycleRules:
             entered=entered,
             now=now,
         )
+        watch = self._x.watch
+        return replace(doing, stalled=watch.stalls(doing.word, doing.since, spoke, now)) if watch else doing
+
+    @property
+    def watched(self) -> bool:
+        """Whether the board watches its cards (ADR 0045): it has task masters, and a card's `stalled` is worth computing."""
+        return self._x.watch is not None
+
+    @property
+    def kinds(self) -> tuple[str, ...]:
+        """The kinds of line the cycle's types declare, sorted: a line of one says where a card is, as `progress` does."""
+        return tuple(sorted({k.id for t in self._cycle.types for k in t.journal}))
 
     def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
         """The kinds of line an author of this kind may write to the card's journal on its own: not those that answer another, which

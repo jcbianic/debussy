@@ -476,6 +476,8 @@ class Cards:
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
+        kinds = ("progress", *(rules.cards.kinds if rules else ()))
+        spoke = next((e.at for e in reversed(journal) if e.kind in kinds), "")  # what explains a stop (ADR 0045)
         turn = self._line(c.board, rules)[0].rank(c.id) if rules and orchestrator is None else 0  # waits its board's capacity
         paused = False
         if rules and not turn and c.archived_at is None:  # or its state's
@@ -485,7 +487,7 @@ class Cards:
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
         doing = self._activity(
-            c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn, paused
+            c, journal, facts, sessions, orchestrator, rules, t, awaited, asked, said[-1] if said else None, now, turn, paused, spoke
         )
         return CardDetail(
             card=CardView.of(c, names),
@@ -598,6 +600,7 @@ class Cards:
             total = self._store.counted(board=board, query=query, ids=only)
             weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
             said = self._store.progress(c.id for c in found)
+            spoke = self._store.spoken((c.id for c in found), ("progress", *rules.cards.kinds)) if rules.cards.watched else {}
             names = self._names(c.requester for c in found)
             owners = [f"card:{c.id}" for c in found]
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
@@ -629,6 +632,7 @@ class Cards:
                     now,
                     turns.rank(c.id) or (lines[c.state].rank(c.id) if c.state in lines else 0),
                     not turns.rank(c.id) and c.state in lines and lines[c.state].paused and bool(lines[c.state].rank(c.id)),
+                    spoke.get(c.id, ""),
                 ),
                 moves=rules.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1086,11 +1090,13 @@ class Cards:
         now: str,
         turn: int = 0,
         paused: bool = False,
+        spoke: str = "",
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's orchestrator, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's rules, which weigh it (`rules.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
-        lines that wait; `facts` are read from it. `rules`: its board's (None: on no board)."""
+        lines that wait; `facts` are read from it. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
+        (ADR 0045). `rules`: its board's (None: on no board)."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at
@@ -1105,11 +1111,14 @@ class Cards:
             turn=turn,
         )
         at = {e.id: e.at for e in journal if e.id is not None}
-        doing = (rules if rules is not None else Rules.none()).cards.doing(facts, awaited, asked, works, at=at, entered=entered, now=now)
+        doing = (rules if rules is not None else Rules.none()).cards.doing(
+            facts, awaited, asked, works, at=at, entered=entered, now=now, spoke=spoke
+        )
         return CardActivity(
             word=doing.word,
             since=doing.since,
             late=doing.late,
+            stalled=doing.stalled,
             orchestrator=orchestrator.id if orchestrator is not None else "",
             orchestrator_name=orchestrator.name if orchestrator is not None else "",
             active=active,
