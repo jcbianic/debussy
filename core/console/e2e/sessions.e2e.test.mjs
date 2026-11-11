@@ -2487,7 +2487,7 @@ test("a board that declares no lane type opens no lane, and the form says why", 
   errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
 });
 
-// A board whose steps ask what the Director demanded (`{ demanded = true }`, ADR 0044): its verdict opens « Construction », which
+// A board whose steps ask what the Director demanded (`demandable`, ADR 0044): its verdict opens « Construction », which
 // also waits for what the card was created with; « À valider » waits for what the verdict asked.
 const DEMANDES = `
 [board]
@@ -2517,12 +2517,13 @@ label = "Cadrage"
 id = "build"
 label = "Construction"
 from = ["framing"]
-when = [{ decision = "framing" }, { demanded = true }]
+when = { decision = "framing" }
+demandable = ["framing", "proto"]
 [[states]]
 id = "validation"
 label = "À valider"
 from = ["build"]
-when = { demanded = true }
+demandable = ["shots"]
 `;
 
 test("the Director asks for artifacts step by step, and the board keeps the card out of a step until the required ones are deposited", async () => {
@@ -2556,8 +2557,8 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await verdict.waitFor();
   await shot("3-verdict-replie");
   await verdict.locator("[data-test=ask-toggle]").click();
+  await verdict.locator("[data-test=ask-step]").selectOption("validation");   // the captures are demandable for « À valider » alone
   await verdict.locator("[data-test=ask-shots] .ask__lock").click();
-  await verdict.locator("[data-test=ask-step]").selectOption("validation");
   await shot("3-verdict");
   await page.click("[data-test=card-option-framing-go]");
   await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
