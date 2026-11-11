@@ -95,6 +95,8 @@ def deposit(card: int, at: str, actor: Caller, name: str, d: Deposit, state: str
         data["url"] = d.url
     if d.set:
         data["set"] = d.set
+    if d.interactive:
+        data["interactive"] = "1"
     if d.questions:
         data["questions"] = json.dumps([_question_data(q) for q in d.questions], ensure_ascii=False)
     if d.plan:
@@ -133,7 +135,16 @@ def deposited(e: Entry) -> Deposit:
     x = e.data
     plan = _plan_of(json.loads(x["plan"])) if "plan" in x else None
     shot = Shot(x["key"], x["config"], x["side"], x["ref"]) if "key" in x else None
-    return Deposit(type=x["type"], file=x["file"], questions=questions, set=x.get("set", ""), url=x.get("url", ""), plan=plan, shot=shot)
+    return Deposit(
+        type=x["type"],
+        file=x["file"],
+        questions=questions,
+        set=x.get("set", ""),
+        url=x.get("url", ""),
+        plan=plan,
+        shot=shot,
+        interactive=bool(x.get("interactive")),
+    )
 
 
 def chosen(e: Entry) -> Choice:
@@ -199,7 +210,28 @@ def facts(state: str, lines: Iterable[Entry], type: str = "") -> Facts:
     found = list(lines)
     deposits, decisions, demands = fold(found)
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
-    return Facts(state=state, type=type, deposits=deposits, decisions=decisions, demands=demands, lines=placed)
+    at, open_ = _interactive(found, deposits)
+    return Facts(
+        state=state, type=type, deposits=deposits, decisions=decisions, demands=demands, lines=placed, interactive_at=at, unresolved=open_
+    )
+
+
+def _interactive(lines: Sequence[Entry], deposits: Mapping[str, int]) -> tuple[int, tuple[str, ...]]:
+    """What suspends a verdict: the place of the last interactive deposit, and the types whose last deposit is interactive and not
+    answered yet. A questionnaire is answered when each question it asks has an answer; any other deposit, when a line that answers
+    (an answer to a question, a `prototype-answer`) comes after it."""
+    flagged = {e.id: e for e in lines if e.kind == "artifact" and e.id is not None and e.data.get("interactive")}
+    replies = [e.id for e in lines if e.id is not None and e.kind in ("reply", "prototype-answer")]
+    chosen = {n: options_chosen(lines, n) for n in flagged}
+    open_: list[str] = []
+    for type, n in deposits.items():
+        if (e := flagged.get(n)) is None:
+            continue
+        questions = deposited(e).questions
+        waits = any(q.id not in chosen[n] for q in applicable(questions, chosen[n])) if questions else not any(r > n for r in replies)
+        if waits:
+            open_.append(type)
+    return max(flagged, default=0), tuple(open_)
 
 
 def artifacts(lines: Iterable[Entry], words: Words, names: Mapping[str, str] | None = None) -> list[ArtifactView]:
@@ -334,6 +366,7 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
             type=t,
             label=a.label if a else t,
             form=a.form if a else "file",
+            description=a.description if a else "",
             count=count,
             awaited=t in asked,
             open=open,

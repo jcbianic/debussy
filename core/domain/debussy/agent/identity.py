@@ -14,6 +14,7 @@ field, a field written replacing the one below whole. Every key is known; anothe
     department = "Tech"                      # a label that groups the organisation for the Director
     reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
     function = "<word>"                      # optional: the post it may hold, one of the words the bricks above give (ADR 0042, D4)
+    conversation = true                      # optional: the Director may converse with it from its page (ADR 0050); unwritten: no
 
     [persona]                                # optional: who the agent presents itself as
     name = "Ravel"
@@ -70,6 +71,7 @@ class Agent:
     function: str | None = None  # the post it may hold (ADR 0042, D4): a word of the bricks above, never Claude Code's
     department: str | None = None
     reports_to: str | None = None  # the id of the agent it reports to
+    conversation: bool | None = None  # whether the Director may converse with it from its page (ADR 0050)
     persona: Persona = Persona()
 
     def over(self, other: Agent | None) -> Agent:
@@ -133,7 +135,7 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
         raise bad("", f"l'id d'un agent est un mot en minuscules (lead), pas {id!r}") from None
     if not isinstance(table, dict):
         raise bad("", "une table est attendue")
-    known = {"instructions", "model", "effort", "function", "persona", *LISTS, *LINE}
+    known = {"instructions", "model", "effort", "function", "conversation", "persona", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
     if not line and (written := [k for k in LINE if k in table]):
@@ -159,6 +161,9 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
     function = table.get("function")
     if function is not None and function not in functions:
         raise bad(".function", f"une fonction parmi {', '.join(functions)}, pas {function!r}")
+    conversation = table.get("conversation")
+    if conversation is not None and not isinstance(conversation, bool):
+        raise bad(".conversation", "true ou false est attendu")
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
@@ -179,6 +184,7 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, l
         function=function,
         department=department,
         reports_to=chief,
+        conversation=conversation,
         persona=_persona(table.get("persona", {}), bad),
     )
 

@@ -55,7 +55,7 @@ les décisions prises. La console ne fait que les dessiner.
 `Cards.answer` accepte une réponse ou plusieurs (`POST /cards/{id}/answers` : un objet ou une liste ; `debussy card answer --batch FILE`) :
 une ligne `reply` par question, écrites ensemble ou pas du tout, et **un seul** message à l'orchestrateur. Une réponse libre (une
 note, sans option) vaut réponse à toute question, avec ou sans options. Tant qu'une question de la version courante d'un questionnaire
-(le dernier dépôt de son type) n'a pas de réponse, la carte demande : activité `asks` (ADR 0023, D15 : une séance interactive est
+(le dernier dépôt de son type) n'a pas de réponse, la carte demande : activité `asks` (ADR 0023, D15 et D16 : une réponse est due, avant le verdict ; une séance interactive est
 attendue, pas un verdict), datée de la plus ancienne question ouverte ; elle cesse quand tout est répondu. Ce n'est **pas** un gate : aucun
 déplacement n'en dépend, et l'ADR 0044 ou le board restent seuls à en poser.
 

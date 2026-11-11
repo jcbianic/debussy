@@ -16,6 +16,9 @@
         the agents of each post it holds compared on the post's assignments, by agent and by version, always with their number
     debussy agent learn --name ID [--among version|last|all] [--last N] [--json]
         the Director asks an agent to learn from its assignments: a learning born, an assignment of `hr` that reads them
+    debussy agent talk --id ID [--conversation N] [--new] [--json] TEXT…
+        the Director says something to any agent declared, in one of its conversations (by default the newest not archived), which
+        acts in the instance's repository with its own tools; prints `<outcome> <name> run <n>`
     debussy agent propose --file PATH|- --why TEXT [--json]
         inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
     debussy agent accept|refuse --name ID --proposal N [--json]
@@ -264,6 +267,24 @@ def learn(
     debussy = wiring.debussy()
     told = debussy.assignments.learn(name.strip(), Learning(among=among, last=last), caller_of(debussy))
     output(told, as_json, lambda t: f"learning {t.name} {t.outcome}")
+
+
+@agents.command("talk")
+@guarded
+def talk(
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
+    name: AgentId = "",
+    conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the agent.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Say something to an agent, in one of its conversations (by default the newest not archived; the first message opens it): it
+    acts in the instance's repository with its own tools. The Director's act: refused inside a session."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --id <id>")
+    debussy = wiring.debussy()
+    told = debussy.assignments.converse(name.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
 @agents.command("propose")
