@@ -9,6 +9,9 @@ GET    /boards/{id}                  one board: its active definition, its clone
                                      reads
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
                                      folder: the console reads it when it shows it, not on every tick
+GET    /boards/{id}/workflow         its states, whence each is entered, what it takes, its card types, in words (`text`), from its active
+                                     definition alone; 409 UNREADABLE
+GET    /boards/{id}/card-type?type=  one card type in words (the first when `type` is empty; 404 TYPE), likewise
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text, conversation?, new?}  a message to its master, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
@@ -41,6 +44,7 @@ from debussy.board import (
     BoardListing,
     BoardView,
     CapacityView,
+    CardTypeText,
     Checked,
     CloneView,
     Designate,
@@ -52,6 +56,7 @@ from debussy.board import (
     PauseView,
     SetCapacity,
     SetPause,
+    WorkflowText,
 )
 from debussy.build import Debussy
 from debussy.card import CardView, Routines, RoutineState
@@ -97,6 +102,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/file", response_model=FileView)
     def board_file(id: str) -> FileView:
         return bricks().boards.file(id)
+
+    @r.get("/{id}/workflow", response_model=WorkflowText)
+    def board_workflow(id: str) -> WorkflowText:
+        return bricks().boards.workflow(id)
+
+    @r.get("/{id}/card-type", response_model=CardTypeText)
+    def board_card_type(id: str, type: str = "") -> CardTypeText:
+        return bricks().boards.card_type(id, type)
 
     @r.put("/{id}/definition", response_model=BoardView)
     def edit_board(id: str, body: Text) -> BoardView:
