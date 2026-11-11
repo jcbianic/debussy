@@ -8,7 +8,7 @@ import type { CardAnswer, CardChange, CardChoice, CardComment, CardDetail, CardJ
 
 const props = defineProps<{
   detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; timeline?: CardTimelineView | null; chat?: Chat | null; tree?: Tree | null;
-  telling?: boolean; told?: string;
+  telling?: boolean; told?: string; unread?: boolean;
   lines: readonly CardLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; replying?: boolean; replyFailure?: string;
@@ -24,6 +24,7 @@ const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree"
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.flatMap((g) => g.steps).find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
+const pieces = computed(() => cardVerdictPieces(props.detail.awaited, props.detail.groups));
 // While an answer is awaited the verdict is held back: the Director chooses first.
 const expected = computed(() => cardAnswerAwaited(props.detail.groups));
 const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.waiting)));
@@ -38,8 +39,9 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
       <span class="card-totals__wait">Attente du Directeur <b>{{ lasting(detail.waited) }}</b><template v-if="waiting"> + {{ lasting(waiting) }} en cours</template></span>
       <span>Sessions <b>{{ detail.sessions.length }}</b></span>
     </p>
+    <CardPieces v-if="pieces.length && !expected.length" :pieces="pieces" :active="tab" @select="(t) => emit('tab', t)" />
     <div class="card-split" :data-wide="tab === CARD_TALK_TAB || undefined">
-      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :live="!!detail.orchestrator && isOngoing(detail.orchestrator.status)" :demands="detail.demands" @select="(t) => emit('tab', t)" />
+      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :unread="unread" :live="!!detail.orchestrator && isOngoing(detail.orchestrator.status)" :demands="detail.demands" @select="(t) => emit('tab', t)" />
       <section class="card-panel" role="tabpanel" data-test="card-panel">
         <template v-if="shelf">
           <header class="card-panel__head">
