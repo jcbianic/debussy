@@ -70,7 +70,10 @@ def checked_cap(cap: int, what: str = "le plafond de sessions") -> int:
 
 
 def checked_budget(usd: float, period: str | None) -> tuple[float, str]:
-    """The budget a caller gave (dollars over a sliding `period`, `day` when none is said), or an invalid request."""
+    """The budget a caller gave, rounded to the cent (the gate and its `why` speak in cents), over a sliding `period` (`day` when none
+    is said), or an invalid request."""
+    if math.isfinite(usd):
+        usd = round(usd, 2)
     if not math.isfinite(usd) or usd < BUDGET_MIN:
         raise invalid("BUDGET", f"le budget est d'au moins {BUDGET_MIN:.2f} $, pas {usd}".replace(".", ","))
     if (period := period or "day") not in PERIODS:

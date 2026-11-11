@@ -53,8 +53,8 @@ def _capacity(f: Facts) -> Held | None:
     return Held("CAPACITY", f"{f.running} sessions en cours sur {f.cap} : en attente d'une place") if f.running >= f.cap else None
 
 
-def budget_reached(f: Facts) -> bool:
-    return f.budget is not None and f.spent >= f.budget
+def budget_reached(budget: float | None, spent: float) -> bool:
+    return budget is not None and spent >= budget
 
 
 def _dollars(x: float) -> str:
@@ -62,7 +62,7 @@ def _dollars(x: float) -> str:
 
 
 def _budget(f: Facts) -> Held | None:
-    if f.budget is None or not budget_reached(f):  # the first test only narrows the type
+    if f.budget is None or not budget_reached(f.budget, f.spent):  # the first test only narrows the type
         return None
     return Held(
         "BUDGET", f"budget atteint : {_dollars(f.spent)} dépensés sur {PERIODS[f.period][1]} pour {_dollars(f.budget)} : en attente"
