@@ -7,7 +7,7 @@ export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
   const { data } = card;
-  const waiting = useCardAwaiting(id);
+  const waiting = useCardAwaiting(id, () => data.value?.card.board);
   const focus = ref<string | null>(null);
   watch(id, () => { focus.value = null; });
   const journal = useCardJournal(() => ({ card: id.value, state: focus.value ?? undefined }), { changed: () => data.value?.journal.length });
@@ -40,7 +40,7 @@ export function useCardPage(id: Ref<string>) {
     if (done) await talk.refresh();
     return done;
   };
-  /** Decided, the Director is led to the card that has waited longest, if one waits; else the card stays. */
+  /** Decided, the Director is led to the card that has waited longest on the same board, if one waits; else the card stays. */
   const decide: typeof card.decide = async (choice) => {
     const done = await card.decide(choice);
     if (done) {

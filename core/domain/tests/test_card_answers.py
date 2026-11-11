@@ -143,11 +143,9 @@ def test_a_line_the_director_may_answer_makes_the_card_await_him_until_it_is_ans
     )
     assert [k.id for k in d.writable] == ["phase"]  # an answer is written through the line it answers, not on its own
     first = ask.sessions.get("card-1").messages[0].body  # and the orchestrator is told how to name it
-    assert (
-        "répond à `question` (`--to` : la place de la ligne)" in first
-        and "attend une réponse (`answer`)" in first
-        and "[--to <n>]" in first
-    )
+    typed = ask.boards.card_type("ask").text  # the type says how a line is named, read by the command the orchestrator is sent to
+    assert "répond à `question` (`--to` : la place de la ligne)" in typed and "attend une réponse (`answer`)" in typed
+    assert "[--to <n>]" in first and "debussy board show --id ask --card-type" in first
     assert (d.activity.word, d.activity.since) == ("awaits", q.at)  # its orchestrator runs: the Director comes first
     assert (placed(ask, c).activity.word, placed(ask, c).activity.since) == ("awaits", q.at)  # the board draws the same word
     answered = put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
