@@ -9,7 +9,7 @@ const detail = (archived_at: string | null, board = ""): CardDetail => ({
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0,
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [],
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -108,4 +108,69 @@ test("on no board, a card is given a state by a word", async () => {
   await new Promise((r) => setTimeout(r));
   find("[data-test=card-state-submit]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.state, [["idee"]]);
+});
+
+const pressed = (find: (s: string) => Element | null, type: string) =>
+  [...find(`[data-test=ask-${type}]`)!.querySelectorAll("button")].find((b) => b.getAttribute("aria-pressed") === "true")!.textContent;
+const ofType = { id: "work", label: "Carte", states: ["todo", "validation"], artifacts: [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }] };
+const asking = (more: Partial<CardDetail> = {}): CardDetail => ({ ...detail(null, "flux"), type: ofType as never, ask_steps: [{ state: "validation", label: "À valider" }], ...more });
+
+test("the demands of a card are listed, each with how it is asked, whether it is deposited, and its step", async () => {
+  const demands = [
+    { state: "validation", state_label: "À valider", type: "shots", type_label: "Les captures", required: true, deposited: false, missing: true, always: false },
+    { state: "validation", state_label: "À valider", type: "proto", type_label: "Le prototype", required: false, deposited: true, missing: false, always: false },
+  ];
+  const { find, findAll, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  assert.equal(find("[data-test=card-demands]"), null);   // nothing asked yet
+  await set({ detail: asking({ demands }) });
+  assert.deepEqual(findAll("[data-test=card-demands] li").map((li) => li.textContent), ["Les captures · obligatoire · manquant · pour À valider", "Le prototype · facultatif · déposé · pour À valider"]);
+  assert.equal(findAll("[data-test=card-demands] li")[0]!.getAttribute("data-missing"), "true");
+});
+
+test("a demand is made from the rail at any time: types, a step, then « Demander »; nothing picked, nothing to send", async () => {
+  const { find, emitted, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  const send = () => find("[data-test=card-demand-submit]") as HTMLButtonElement;
+  assert.ok(send().disabled);
+  (find("[data-test=ask-shots]")!.querySelectorAll("button")[2] as HTMLButtonElement).click();
+  await set({});
+  const step = find("[data-test=ask-step]") as HTMLSelectElement;
+  assert.deepEqual([...step.options].map((o) => o.value), ["", "validation"]);   // the path but the state it is at (todo)
+  step.value = "validation";
+  step.dispatchEvent(new Event("change"));
+  await set({});
+  send().click();
+  assert.deepEqual(emitted.demand, [[{ to: "validation", required: ["shots"], optional: [] }]]);
+  assert.equal(pressed(find, "shots"), "Obligatoire");   // kept until the demand is done: a refusal leaves it to be corrected
+  await set({ asking: true });
+  assert.ok(send().disabled);   // the demand's own wait (a loading button is disabled)
+  await set({ asking: false });
+  assert.equal(pressed(find, "shots"), "Non");   // done: the form is empty again
+});
+
+test("a demand the board refuses stays in the form, with its reason", async () => {
+  const { find, set } = await mount(Rail, { detail: asking(), busy: false, failure: "" });
+  (find("[data-test=ask-shots]")!.querySelectorAll("button")[2] as HTMLButtonElement).click();
+  await set({});
+  await set({ asking: true });
+  await set({ asking: false, askFailure: "une demande vise une étape à venir" });
+  assert.equal(pressed(find, "shots"), "Obligatoire");
+  assert.match(find("[data-test=card-demand-failure]")!.textContent!, /étape à venir/);
+});
+
+test("nothing picked, nothing is sent even from the keyboard; another act of the rail does not hold the demand", async () => {
+  const { find, emitted, set } = await mount(Rail, { detail: asking(), busy: true, failure: "" });
+  find("[data-test=card-demand-submit]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.equal(emitted.demand, undefined);
+  (find("[data-test=ask-shots]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  await set({});
+  assert.equal((find("[data-test=card-demand-submit]") as HTMLButtonElement).disabled, false);   // the rail's busy is not the demand's
+});
+
+test("no demand from the rail for a card off a board, an archived one, or a type that declares no artifact", async () => {
+  const { find, set } = await mount(Rail, { detail: { ...asking(), card: { ...asking().card, board: "" } }, busy: false, failure: "" });
+  assert.equal(find("[data-test=card-demand-submit]"), null);
+  await set({ detail: asking({ card: { ...asking().card, archived_at: "2026-11-09T10:00:00Z" } }) });
+  assert.equal(find("[data-test=card-demand-submit]"), null);
+  await set({ detail: asking({ type: { ...ofType, artifacts: [] } as never }) });
+  assert.equal(find("[data-test=card-demand-submit]"), null);
 });

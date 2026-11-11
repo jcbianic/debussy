@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { AWAITED, detail } from "../../../test/fixtures.ts";
 import Decisions from "./Decisions.vue";
@@ -49,4 +50,42 @@ test("the main button is the green option until a note is written, then the one 
   await Promise.resolve();
   await Promise.resolve();
   assert.ok(solid("fix") && !solid("ok"));
+});
+
+const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }];
+const steps = [{ state: "validation", label: "À valider" }];
+
+test("a decision with nothing asked for the next step goes up as it is", async () => {
+  const { find, emitted } = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", types, steps });
+  assert.match(find("[data-test=ask]")!.textContent!, /Pour l'étape suivante/);
+  (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
+});
+
+test("what is asked for the next step goes up with the decision, and the block is empty again", async () => {
+  const { find, emitted } = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", types, steps });
+  (find("[data-test=ask-shots]")!.querySelectorAll("button")[2] as HTMLButtonElement).click();
+  await nextTick();
+  (find("[data-test=ask-proto]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  await nextTick();
+  const step = find("[data-test=ask-step]") as HTMLSelectElement;
+  step.value = "validation";
+  step.dispatchEvent(new Event("change"));
+  await nextTick();
+  (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "", ask: { to: "validation", required: ["shots"], optional: ["proto"] } }]);
+  await Promise.resolve();
+  const pressed = (t: string) => [...find(`[data-test=ask-${t}]`)!.querySelectorAll("button")].find((b) => b.getAttribute("aria-pressed") === "true")!.textContent;
+  assert.equal(pressed("shots"), "Non");
+});
+
+test("a pick taken back asks nothing: the decision goes up without a demand", async () => {
+  const { find, emitted } = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", types, steps });
+  const buttons = () => find("[data-test=ask-shots]")!.querySelectorAll("button");
+  (buttons()[2] as HTMLButtonElement).click();
+  await nextTick();
+  (buttons()[0] as HTMLButtonElement).click();
+  await nextTick();
+  (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
 });

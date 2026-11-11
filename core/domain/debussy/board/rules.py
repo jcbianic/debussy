@@ -17,15 +17,18 @@ from debussy.board import model as d
 from debussy.board.views import (
     Allowed,
     ArtifactTypeView,
+    Asked,
     CardTypeView,
     ColumnView,
     DecisionView,
+    DemandedView,
     JournalKindView,
     MoveView,
     Orchestration,
     RetypeView,
     RoutineView,
     StateView,
+    StepView,
     WaitingView,
 )
 from debussy.kernel.errors import DomainError, invalid, refused
@@ -161,6 +164,34 @@ class CycleRules:
             entered=entered,
             now=now,
         )
+
+    def demand(self, facts: d.Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> Asked:
+        """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`definition.Cycle.demand`)."""
+        state, need, wish = self._cycle.demand(facts, to, required, optional)
+        label = next(s.label for s in self._cycle.states if s.id == state)
+        return Asked(state=state, label=label, required=list(need), optional=list(wish))
+
+    def ask_steps(self, facts: d.Facts) -> list[StepView]:
+        """The steps a demand may aim at for the card (`definition.Cycle.ask_steps`), with their labels."""
+        return [StepView(state=s.id, label=s.label) for s in self._cycle.ask_steps(facts)]
+
+    def demands(self, facts: d.Facts) -> list[DemandedView]:
+        """The artifacts demanded for the card, state by state, with whether each is required, deposited, missing (`definition.Cycle.demands`)."""
+        labels = {s.id: s.label for s in self._cycle.states}
+        types = {a.id: a.label for t in self._cycle.types for a in t.artifacts}
+        return [
+            DemandedView(
+                state=w.state,
+                state_label=labels[w.state],
+                type=w.type,
+                type_label=types.get(w.type, w.type),
+                required=w.required,
+                deposited=w.deposited,
+                missing=w.missing,
+                always=w.always,
+            )
+            for w in self._cycle.demands(facts)
+        ]
 
     def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
         """The kinds of line an author of this kind may write to the card's journal on its own: not those that answer another, which
