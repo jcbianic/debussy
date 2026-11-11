@@ -1,4 +1,4 @@
-# ADR 0050 — La file d'exécution : une brique pour les commandes longues
+# ADR 0051 — La file d'exécution : une brique pour les commandes longues
 
 **Statut** : proposé (2026-11-11), cadrage de la carte 23 validé par le Directeur (« Go », et « `debussy test` me semble une bonne approche »).
 Ce premier jet n'en livre que le squelette ; chaque décision ci-dessous est livrée par la tranche qui l'écrit. S'appuie sur l'ADR 0014 (les

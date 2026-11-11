@@ -30,7 +30,7 @@ CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["import
 
 NOT_BRICKS = {"kernel", "instance"}  # what every brick shares; a module, not a brick (the instance, ADR 0015: one table, its mode here)
 MODULES = ["instance"]
-NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0050)
+NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0051)
 
 
 def bricks() -> list[str]:

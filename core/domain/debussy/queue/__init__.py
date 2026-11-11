@@ -1,4 +1,4 @@
-"""queue: the Queue brick, the line of the long commands the instance's sessions ask to run (ADR 0050): a job, its owner, its state,
+"""queue: the Queue brick, the line of the long commands the instance's sessions ask to run (ADR 0051): a job, its owner, its state,
 its place in line. It names no other brick, and reads none (Session's runs are not its jobs): its owners are opaque keys.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,

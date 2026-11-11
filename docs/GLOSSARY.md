@@ -311,7 +311,7 @@ _Avoid_: Limit, quota (the account's), capacity (a host's, a board's)
 **Queue**:
 The line of the long commands an instance's sessions and its Director ask to run (`pnpm e2e`, `debussy test`, a build), as its brick holds
 it: each waits its turn, runs when a place is free, and is kept with its output and its return code. It names no brick: its owners are
-opaque keys, and it reads neither Session's runs nor Host's machine (ADR 0050). Declared, never proven: nothing stops a session from running
+opaque keys, and it reads neither Session's runs nor Host's machine (ADR 0051). Declared, never proven: nothing stops a session from running
 a command itself (ADR 0018). French: *file*.
 _Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at once; a board's and Session's are theirs)
 
@@ -374,7 +374,7 @@ _Avoid_: Log, history, card log
 **Waiting line**:
 A line of a card's journal of a kind another kind answers (`answers`), until a line of the kind that answers it names it by its place
 (`to`; one answer to a line). The card says the lines that wait: the one the Director may answer, by the `by` of the answering kind,
-counts among what the card awaits from him and makes its activity *awaits*; one that only a session may answer does not. The core knows
+counts among what the card waits for from him and makes its activity *asks*; one that only a session may answer does not. The core knows
 only this form, never what a line asks, and a line opens no condition. It is not a questionnaire's question, which an answer of the
 core's kind `reply` settles, an avis (ADR 0025). French: *ligne qui attend*.
 _Avoid_: Question (what a type may call its kind), pending, open (said of a questionnaire's questions)
@@ -428,7 +428,7 @@ _Avoid_: Screenshot set, proof, evidence
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
 the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
 both (a note alone is a free answer, valid for any question), alone or in a batch; an answer is a line of the journal, a batch told to the
-orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question *asks*: an interactive session is awaited, no verdict (ADR 0023, D15; ADR 0025). A
+orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question *asks*: a reply is due, and the verdict waits for the last one (ADR 0023, D15 and D16; ADR 0025). A
 question may follow an option of an earlier one (`after`): it is **asked** only when that option was chosen; a question not asked is not
 open, and an answer to it is refused (ADR 0025, D2 bis). French: *questionnaire*.
 _Avoid_: Form, survey, poll
@@ -489,16 +489,16 @@ the card is; the last one is what is shown of a card at work. French: *avancemen
 _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
-What a card is doing now, in one word the core computes from its state, what it awaits (the decisions the Director alone takes, the
-waiting lines he may answer) and its assignments' sessions: *done*, *awaits* (the Director's verdict), *failed*, *running*, *asks* (a questionnaire has open questions: an interactive session is
-awaited, and the answers go to its orchestrator's queue; it comes after the work), *queued* (a gate holds its orchestrator, or its board
-is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
+the decisions he alone takes) and its assignments' sessions: *done*, *asks* (an answer from the Director), *awaits* (his verdict;
+never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
+its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
 **Capacity**:
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
-orchestrator has a session and it is neither at an end state nor archived; one that awaits the Director keeps its place. A card put on
+orchestrator has a session and it is neither at an end state nor archived; one that asks or awaits the Director keeps its place. A card put on
 a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
 cards at work stops none (ADR 0034). A board may give a **state** one too (ADR 0036): at most that many cards at it at once, the
 others stay at it in its line. A state may also be **paused** (ADR 0037): no card is placed at it that was not there when it was paused,
@@ -584,7 +584,8 @@ What the Director asks for a step of a card, one step at a time: at its creation
 card type declares) he wants for a step ahead, each **required** or **optional**. It is a line of the card's journal (kind `demand`),
 never rewritten; the last demand for a step replaces the one before, and demands for different steps stand together. A board that
 names `{ demanded = true }` in a state keeps the card out of it until each required artifact is deposited after the demand; an
-optional one is shown, never in the way. A demand aims only at a state that names that condition. It adds to the board's own
+optional one is shown, never in the way. A demand aims only at a state that declares the types it may ask (`demandable = [...]`,
+which also applies the demands there), and names only those; a state with none is asked nothing. It adds to the board's own
 conditions (a note the board always asks for stays asked, and a type the board already asks for must also be deposited after the
 demand), never lifts them. French: *demande*.
 _Avoid_: Request (a message, a `Tell`), requirement, order
