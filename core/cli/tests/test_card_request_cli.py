@@ -1,4 +1,4 @@
-"""A request made from a session, end to end through the CLI (ADR 0050): any caller makes one on a post's board, the post is told, and its
+"""A request made from a session, end to end through the CLI (ADR 0051): any caller makes one on a post's board, the post is told, and its
 master reads and moves its requests with `card list|state`."""
 
 from debussy.session import Start, Tell

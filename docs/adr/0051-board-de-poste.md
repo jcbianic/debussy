@@ -1,4 +1,4 @@
-# ADR 0050 — Le board de poste : un modèle du core, que le fichier d'un board prend par son nom
+# ADR 0051 — Le board de poste : un modèle du core, que le fichier d'un board prend par son nom
 
 **Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Vient de la carte 30 : un poste (ADR 0042, D3) donne des
 affectations à ses agents, mais on ne peut ni lui adresser une demande ni suivre ce qu'il a à faire. Cette décision pose le modèle et

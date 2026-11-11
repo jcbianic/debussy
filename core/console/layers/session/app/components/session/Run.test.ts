@@ -44,14 +44,38 @@ const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrat
 test("the agent is its persona: its face, its name and function, the time its run ended and its work, above its bubble", async () => {
   const { find } = await mount(Run, { session: "s", run: run(), persona: ravel, now });
   assert.equal(find(".chat__agent img.persona__face")?.getAttribute("src"), "/api/agents/lead/face");
-  assert.match(find(".persona__head")?.textContent ?? "", /Ravel\s*·\s*orchestrator.*14:31.*Travail/);
+  assert.match(find(".chat__agent .persona__head")?.textContent ?? "", /Ravel\s*·\s*orchestrator.*14:31.*Travail/);
   assert.equal(find(".persona__body [data-side=in] .md strong")?.textContent, "fait");
 });
 
 test("a run still going has no time yet; with no persona the agent stays generic", async () => {
   const live = await mount(Run, { session: "s", run: run({ status: "running", live: true, end: null, cost: null, result: "" }), persona: ravel, now });
-  assert.doesNotMatch(live.find(".persona__head")?.textContent ?? "", /\d\d:\d\d/);
+  assert.doesNotMatch(live.find(".chat__agent .persona__head")?.textContent ?? "", /\d\d:\d\d/);
   const none = await mount(Run, { session: "s", run: run(), now });
-  assert.match(none.find(".persona__head")?.textContent ?? "", /^\s*Agent/);
-  assert.equal(none.find("img"), null);
+  assert.match(none.find(".chat__agent .persona__head")?.textContent ?? "", /^\s*Agent/);
+  assert.equal(none.find(".chat__agent img"), null);
+});
+
+test("what was asked is drawn by its sender: the Director to the right by their name and image, an agent to the left in a third bubble", async () => {
+  const lead = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+  const said = { ...asked, id: 2, sender: "s9", sender_name: "alpha", body: "Passe-moi le brief." };
+  const who = { director: { name: "jc", has_avatar: true }, agents: { s9: lead } };
+  const { find, findAll } = await mount(Run, { session: "s", run: run({ asked: [asked, said] }), now, who });
+  const [mine, theirs] = findAll(".chat__said");
+  assert.equal(mine?.getAttribute("data-side"), "right");
+  assert.match(mine?.querySelector(".persona__head")?.textContent ?? "", /jc/);
+  assert.equal(mine?.querySelector("img")?.getAttribute("src"), "/api/director/avatar");
+  assert.equal(mine?.querySelector("[data-test=bubble]")?.getAttribute("data-side"), "out");
+  assert.equal(theirs?.getAttribute("data-side"), "left");
+  assert.match(theirs?.querySelector(".persona__head")?.textContent ?? "", /Ravel\s*·\s*orchestrator/);
+  assert.equal(theirs?.querySelector("[data-test=bubble]")?.getAttribute("data-side"), "other");
+  assert.match(theirs?.querySelector(".chat__seen")?.textContent ?? "", /alpha · .* · lu par ce run/);
+  assert.equal(find("[data-side=in]")?.getAttribute("data-side"), "in");   // the answer keeps its own
+});
+
+test("the engine speaks as « Moteur », at the left", async () => {
+  const engine = { ...asked, sender: "engine:sweep", sender_name: "engine:sweep" };
+  const { find } = await mount(Run, { session: "s", run: run({ asked: [engine] }), now });
+  assert.match(find(".chat__said .persona__head")?.textContent ?? "", /Moteur/);
+  assert.equal(find(".chat__said")?.getAttribute("data-side"), "left");
 });
