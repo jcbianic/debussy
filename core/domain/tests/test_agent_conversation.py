@@ -1,0 +1,100 @@
+"""The Director talks with any agent, from its page (ADR 0050): a conversation is an assignment of the agent's role owned by the
+Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository. Through `Assignments`' interface, on the World's
+ledger (a FakeAgent runs nothing)."""
+
+import pytest
+
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+def declare(world, id="air"):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / f"{id}.toml").write_text('instructions = "Tu crées des agents."\n')
+
+
+def test_a_first_message_opens_a_conversation_owned_by_the_director_in_the_instances_repository(world):
+    declare(world)
+    told = world.assignments.converse("air", "Crée un agent", DIRECTOR)
+    assert told.outcome == "started"
+    [talk] = world.assignments.agent("air").conversations
+    assert (talk.name, talk.role, talk.owner, talk.cwd) == ("talk-air", "air", "director", str(world.folder.parent))
+    assert talk.current is not None
+    assert world.sessions.get(talk.current.id).messages[0].body == "Crée un agent"
+
+
+def test_the_next_message_goes_to_the_newest_conversation_not_archived(world):
+    declare(world)
+    world.assignments.converse("air", "un", DIRECTOR)
+    world.assignments.converse("air", "deux", DIRECTOR)
+    [talk] = world.assignments.agent("air").conversations
+    assert talk.current is not None
+    assert [m.body for m in world.sessions.get(talk.current.id).messages] == ["un", "deux"]
+    assert world.assignments.agent("air").conversation == talk
+
+
+def test_new_opens_another_conversation_and_names_follow(world):
+    declare(world)
+    world.assignments.converse("air", "un", DIRECTOR)
+    world.assignments.converse("air", "deux", DIRECTOR, new=True)
+    world.assignments.converse("air", "trois", DIRECTOR, new=True)
+    assert [c.name for c in world.assignments.agent("air").conversations] == ["talk-air.3", "talk-air.2", "talk-air"]
+
+
+def test_a_conversation_is_named_to_speak_to_it_and_an_unknown_one_is_not_found(world):
+    declare(world)
+    world.assignments.converse("air", "un", DIRECTOR)
+    world.assignments.converse("air", "deux", DIRECTOR, new=True)
+    world.assignments.converse("air", "trois", DIRECTOR, conversation="talk-air")
+    first = next(c for c in world.assignments.agent("air").conversations if c.name == "talk-air")
+    assert first.current is not None
+    assert [m.body for m in world.sessions.get(first.current.id).messages] == ["un", "trois"]
+    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR, conversation="talk-air.9")) == ("not_found", "CONVERSATION")
+
+
+def test_an_archived_conversation_frees_the_default_and_its_name(world):
+    declare(world)
+    world.assignments.converse("air", "un", DIRECTOR)
+    [talk] = world.assignments.agent("air").conversations
+    assert talk.current is not None
+    world.sessions.archive(talk.current.id)
+    world.assignments.converse("air", "deux", DIRECTOR)
+    newest, former = world.assignments.agent("air").conversations
+    assert (newest.name, newest.archived, former.name) == ("talk-air", False, "talk-air")
+
+
+def test_the_conversations_of_an_agent_are_not_those_of_another(world):
+    declare(world)
+    declare(world, "air-2")
+    world.assignments.converse("air", "un", DIRECTOR)
+    world.assignments.converse("air-2", "deux", DIRECTOR)
+    assert [c.name for c in world.assignments.agent("air").conversations] == ["talk-air"]
+    assert [c.name for c in world.assignments.agent("air-2").conversations] == ["talk-air-2"]
+
+
+def test_only_the_director_converses_a_session_is_refused(world):
+    declare(world)
+    assert refusal(lambda: world.assignments.converse("air", "x", Caller("session", "s1"))) == ("refused", "DIRECTOR")
+
+
+def test_an_agent_nobody_declares_is_not_found(world):
+    assert refusal(lambda: world.assignments.converse("nobody", "x", DIRECTOR)) == ("not_found", "UNKNOWN")
+
+
+def test_an_empty_message_is_invalid(world):
+    declare(world)
+    assert refusal(lambda: world.assignments.converse("air", "  ", DIRECTOR))[0] == "invalid"
+
+
+def test_while_debussy_is_paused_nothing_is_born(world):
+    declare(world)
+    world.paused = True
+    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR)) == ("refused", "PAUSED")
+    assert world.assignments.agent("air").conversations == []

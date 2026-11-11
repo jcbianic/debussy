@@ -473,3 +473,5 @@ class AgentDetail(View):
     comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
     learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
     proposals: list[AgentProposal] = []  # what they proposed, newest first
+    conversations: list[AssignmentView] = []  # the Director's conversations with it, newest first (ADR 0050)
+    conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived

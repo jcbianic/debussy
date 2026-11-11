@@ -1,6 +1,8 @@
 """service: `Assignments`, the deep module of the Agent brick. Its table and the sessions it starts sit behind its verbs:
 
   learn(id, req, caller)     the Director asks an agent to learn from the assignments `req` chooses: a learning born (`learning.py`)
+  converse(id, text, caller) the Director talks with an agent, in its conversations (`talk-<id>`…): an assignment of its role owned by the
+                             Director, working in the instance's repository (ADR 0050); the Director's act, not while paused
   propose(file, why, caller) a learning's session proposes the file of the agent it studies, kept for the Director to decide
   decide(id, n, accept)      the Director accepts it (its file written in the instance's repository) or refuses it
   relieve(key, req, why)     a relief relieved: a new assignment born, told the text and what waited; the former one archived
@@ -86,6 +88,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.text import checked_text, clipped_title
 from debussy.session import Attachment, Effort, Renewal, Sessions, SessionView, Start, Tell, Told
 
 
@@ -248,6 +251,39 @@ class Assignments:
         )
         return self.tell(AssignmentTell(birth=birth), caller)
 
+    def converse(self, id: str, text: str, caller: Caller = DIRECTOR, *, conversation: str = "", new: bool = False) -> Told:
+        """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the master's: ADR 0039): an
+        assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
+        it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
+        one if `new`; by default the newest not archived, else a new one. The Director's act alone, refused while Debussy is paused."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur converse avec un agent, depuis sa page (ADR 0050)")
+        d.checked_agent(id)
+        checked_text(text)
+        core, mine, error = self._declarations(id)
+        talks = [a for a in self.list(owner="director", role=id, archived=None).assignments if d.is_talk(a.name, id)]
+        if core is None and mine is None and not error and not self.list(role=id, archived=None).total:
+            raise not_found("UNKNOWN", f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue")
+        if self._sessions.capacity().paused:
+            raise refused("PAUSED", "Debussy est en pause : la conversation reprendra avec lui")
+        held = None
+        if not new:
+            held = next((a for a in talks if a.name == conversation), None) if conversation else _live(talks)
+            if conversation and held is None:
+                raise not_found("CONVERSATION", f"pas de conversation {conversation!r} avec l'agent {id!r}")
+        if held is not None:
+            return self.tell(AssignmentTell(name=held.key, text=text), caller)
+        name = next(n for n in (d.talk_name(id, i) for i in range(1, len(talks) + 3)) if all(a.name != n or a.archived for a in talks))
+        agent = (core or Agent(id)).over(mine)
+        birth = Birth(
+            role=id,
+            owner="director",
+            title=clipped_title(f"Conversation avec {agent.persona.name or id}"),
+            cwd=str(self._agents.parent) if self._agents is not None else "",
+            default=core,
+        )
+        return self.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
+
     def propose(self, file: str, why: str, caller: Caller) -> AgentProposal:
         """A new version of the file of the agent a learning studies, proposed by that learning's session (the caller: the agent is
         derived, never claimed), kept for the Director to decide: `file` whole, as `agents/<id>.toml` would be, and `why`. Refused to
@@ -376,6 +412,11 @@ class Assignments:
         learnings = self.owned(learning.owner(id)).assignments
         with self._lock:
             proposed = self._store.proposals(id)
+        talks = [
+            self._shown(a, names, d.held(of.get(_own(a), []), id))
+            for a in held
+            if a.entry.owner.kind == "director" and d.is_talk(a.entry.name, id)
+        ]
         return AgentDetail(
             agent=known.view(id, held),
             posts=posts,
@@ -387,6 +428,8 @@ class Assignments:
             received=[self._shown(a, names, d.held(of.get(_own(a), []), id)) for a in held if a.entry.owner.kind == "assignment"],
             comparisons=self.compared(id).posts,
             learnings=learnings,
+            conversations=talks,
+            conversation=_live(talks),
             proposals=[*self._proposals(id, proposed, {x.id: x for x in learnings})],
         )
 
@@ -711,6 +754,11 @@ class _Organisation:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost, and its place in the line."""
         core, mine, error = self.declared[id]
         return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self.names)
+
+
+def _live(talks: Sequence[AssignmentView]) -> AssignmentView | None:
+    """The conversation a message reaches by default: the newest not archived."""
+    return next((a for a in talks if not a.archived), None)
 
 
 def _own(a: Listed) -> str:

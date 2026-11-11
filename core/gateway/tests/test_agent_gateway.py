@@ -141,3 +141,17 @@ def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignm
     assert client.get("/assignments/director/persona").json() is None  # no agent owns it: 200, nobody to show
     assert client.get("/assignments/ticket:7/persona").json() is None
     assert client.get("/assignments/assignment:99/persona").status_code == 404
+
+def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "air.toml").write_text('instructions = "Tu crées des agents."\n')
+    r = client.post("/agents/air/conversations", json={"text": "Crée un agent"})
+    assert (r.status_code, r.json()["name"]) == (201, "talk-air")
+    assert client.post("/agents/air/conversations", json={"text": "bis", "new": True}).json()["name"] == "talk-air.2"
+    assert client.post("/agents/air/conversations", json={"text": "re", "conversation": "talk-air"}).json()["name"] == "talk-air"
+    assert [c["name"] for c in client.get("/agents/air").json()["conversations"]] == ["talk-air.2", "talk-air"]
+    assert client.post("/agents/air/conversations", json={"text": "x", "conversation": "zz"}).status_code == 404
+    assert client.post("/agents/ghost/conversations", json={"text": "x"}).status_code == 404
+    assert client.post("/agents/air/conversations", json={"text": " "}).status_code == 422
+    world.paused = True
+    assert client.post("/agents/air/conversations", json={"text": "x"}).status_code == 409
