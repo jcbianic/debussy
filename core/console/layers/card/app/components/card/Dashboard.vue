@@ -18,7 +18,7 @@ const props = defineProps<{
 const who = defineModel<CardJournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswer[]]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
 const talkView = ref<"chat" | "tree">("chat");
 const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
