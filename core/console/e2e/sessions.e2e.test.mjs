@@ -2603,11 +2603,11 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   const near = await flips();
   assert.ok(near.n <= 1, `the header flipped ${near.n} times on a page 30 px too tall`);
   assert.equal(near.compact, false, "a page 30 px too tall stays as it is: a shorter header would bring its sentinel back into view");
-  // Just past the room the guard asks for (the header is ~95 px tall, and the sentinel leaves at a scroll of ~20): it turns compact, once.
-  await overflowing(120);
+  // Just past the room the guard asks for (the header is ~111 px tall, a panel, and the sentinel leaves at a scroll of ~20): it turns compact, once.
+  await overflowing(150);
   await atTop();
   const edge = await flips();
-  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 120 px too tall`);
+  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 150 px too tall`);
   assert.ok(edge.compact);
   // Well over the header's height: it turns compact, under the bar, and stays so.
   await overflowing(400);
@@ -2615,7 +2615,7 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   const far = await flips();
   assert.equal(far.n, 1);
   assert.ok(far.compact);
-  assert.equal(far.top, 52);
+  assert.equal(far.top, 68);   // docked where the rail docks
   assert.ok(far.head <= 56, `the compact header is ${far.head} px tall: scroll-padding-top (page.css) assumes 56`);
   // Stopped just past the threshold (3 px past the scroll at which the sentinel leaves), on that long page, for as long as a reader may stop: the
   // browser's scroll anchoring must not bring the sentinel back as the header shortens (a drift of a few px is allowed, a flip is not).
