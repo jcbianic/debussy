@@ -230,3 +230,14 @@ def test_a_paused_board_whose_cards_have_no_orchestrator_has_nobody_in_line(cap)
     halt(cap, board="plain")
     assert new(cap, "plain")  # a card with no orchestrator takes no place: nothing to hold
     assert cap.cards.on_board("plain").turns.paused is True and cap.cards.on_board("plain").turns.queue == []
+
+
+def test_a_card_at_rest_is_woken_by_a_message_while_the_board_is_paused(cap):
+    capacity(cap, 2)
+    first, second = new(cap), new(cap)
+    rest(cap, first)
+    halt(cap)
+    third = new(cap)
+    cap.cards.tell(str(first), "reprends")  # a message is no barrier (ADR 0034), nor is the pause: it holds what is new, not a card at work
+    assert turns(cap) == (2, [first, second], [third])
+    assert cap.cards.sweep().started == [] and cap.cards.on_board("cap").turns.paused is True
