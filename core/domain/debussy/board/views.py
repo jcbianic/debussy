@@ -193,7 +193,9 @@ class ArtifactTypeView(View):
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
-        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, interactive=a.interactive, description=a.description)
+        return cls(
+            id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, interactive=a.interactive, description=a.description
+        )
 
 
 class OptionView(View):
