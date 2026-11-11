@@ -1,0 +1,316 @@
+"""prompts: what the Board brick tells its agents first, pure: the master of a board (`brief`, and when its file no longer reads,
+`unreadable` and `repair`), the author of a board (`author_prompt`) and of a card type (`type_prompt`), the orchestrator of a card
+(`orchestration`) and of a lane (`lane_orchestration`), and the stage master of a state (`stage`); each after the instructions of its role
+(`INSTRUCTIONS`, `AUTHORING`, `ORCHESTRATION`, `LANE_ORCHESTRATION`). In French, as the Director reads them. The board is described
+in a few lines from its definition (`definition.Definition`); the grammar given to an author is `grammar`'s docstring."""
+
+from __future__ import annotations
+
+from debussy.board import grammar
+from debussy.board.definition import Cycle, Definition
+from debussy.board.grammar import starter
+from debussy.board.model import (
+    COLORS,
+    DIRECTOR_ONLY,
+    ICONS,
+    SESSION_ONLY,
+    CardType,
+    IssueGroup,
+    criteria,
+)
+
+INSTRUCTIONS = "Tu es le master de ce board : tu veilles sur lui tout entier, où en sont ses cartes et ce qui les retient, et tu en rends compte au Directeur."
+
+
+AUTHORING = (
+    "Tu es l'auteur d'un board de Debussy : tu écris son fichier dans le dépôt de l'instance, selon la grammaire d'un board, tu le"
+    " vérifies et tu le commites, sans toucher à rien d'autre."
+)
+
+
+ORCHESTRATION = (
+    "Tu es l'orchestrateur de cette carte : tu fais le travail qu'elle demande, en le déléguant à des sessions s'il le faut, tu déposes"
+    " ses artefacts, tu demandes les décisions qu'il lui faut et tu la fais avancer d'état en état."
+)
+
+
+LANE_ORCHESTRATION = (
+    "Tu es l'orchestrateur de cette lane : tu la fais avancer d'état en état, tu tiens ses cartes en mouvement par leurs orchestrateurs,"
+    " tu déposes ses artefacts, tu poses ses questions au Directeur et tu demandes les décisions qu'il lui faut, sans jamais décider à sa place."
+)
+
+
+QUESTIONNAIRE = (
+    "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
+    ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
+    " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
+)
+
+CAPTURES = (
+    "Des captures se déposent en un seul dépôt, une version : un fichier TOML, le manifeste, et les images qu'il décrit. Le manifeste est le"
+    " plan de preuves que tu écris avec le Directeur : des `[[keys]]` (`id`, `label`, `expect` : ce qu'on doit voir sur la capture, et"
+    ' `configs` : les combinaisons attendues, `"axe=valeur,…"`), `[axes]` si elles varient (`axe = ["valeur", …]`), et un `[[shots]]` par'
+    " image (`file`, `key`, `config`, `side` : before ou after, `ref` : le commit ou la branche dont elle est tirée). Un dépôt sans `[[shots]]`"
+    " ne pose que le plan : ce qui manque se voit. Le Directeur commente une capture ; chaque commentaire t'est dit par un message."
+)
+
+
+def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...] = ()) -> str:
+    """What a board's master is told first, its role saying what it is (ADR 0032): the board in a few lines (and its issue groups, which
+    the ledger keeps), how it reads and moves the cards (`cards`, in the Card brick's words: the board names no card command), and how it
+    reads the board."""
+    return "\n".join(
+        [
+            *_described(id, d),
+            *_grouped(groups),
+            "",
+            *([cards] if cards else []),
+            f"Le board lui-même et son journal : `debussy board show --id {id}` ; ce que tu constates ou décides pour le board, "
+            f'note-le à son journal : `debussy board note --id {id} "…"`.',
+        ]
+    )
+
+
+def orchestration(id: str, d: Definition, t: CardType) -> str:
+    """What the orchestrator of a card of type `t` is told first, before its card, its role saying what it is (ADR 0032): the board in a
+    few lines, and its type: what its card carries and what its journal takes."""
+    return "\n".join([*_described(id, d), "", *_typed(t)])
+
+
+def stage(id: str, d: Definition, state: str) -> str:
+    """What the stage master of a state is told first, before its first card, its role saying what it is (ADR 0040): the board in a few
+    lines and the state it watches, which it hears of each card that enters."""
+    return "\n".join(
+        [
+            *_described(id, d),
+            "",
+            f"Tu es le stage master de l'état `{state}` : tu es prévenu de chaque carte qui y entre, et des cartes qui y sont déjà.",
+        ]
+    )
+
+
+def handover(name: str, said: str) -> str:
+    """What a relief is told first, after its brief: whom it relieves, and the handover the one that leaves wrote in the board's
+    journal (ADR 0042, D5)."""
+    return "\n".join(
+        [
+            f"Tu prends la relève de {name}, dont le contexte s'est rempli. Sa passation, au journal du board :",
+            "",
+            said,
+            "",
+            "Tout ce que le board a vécu est dans son journal : `debussy board show`.",
+        ]
+    )
+
+
+def lane_orchestration(id: str, d: Definition, t: CardType) -> str:
+    """What the orchestrator of a lane of type `t` is told first, before its lane, its role saying what it is: the board in a few
+    lines (its cards' states, which its lane's cards go through), the cycle of its lanes, and its type: where its branch is named, what
+    wakes it, what its lane carries and what its journal takes."""
+    wakes = ", ".join(t.wake) or "tous"
+    return "\n".join(
+        [
+            *_described(id, d),
+            "",
+            *_cycled(d.lanes),
+            "",
+            *_typed(t, "lane"),
+            "",
+            f"Sa branche est `{t.branch}/<id de la lane>` ; tu es réveillé par les cartes qui entrent dans l'un de ces états : {wakes}.",
+        ]
+    )
+
+
+def _cycled(c: Cycle) -> list[str]:
+    """The cycle of the lanes for a session: its states (whence, what it takes to enter), and its types of lane."""
+    lines = ["Les états d'une lane, dans l'ordre :"]
+    for s in c.states:
+        line = f"- `{s.id}` {s.label}" + (" (une lane y naît)" if s.id == c.start else "")
+        line += {"success": " (une lane y a fini, réussie)", "failure": " (une lane y a fini, échouée)"}.get(s.end, "")
+        if s.sources is not None:
+            line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
+        if s.when:
+            line += f" ; il faut {' et '.join(c.describe(x) for x in s.when)}"
+        lines.append(line)
+    lines += ["", "Ses types de lane :"]
+    for x in c.types:
+        own = "".join(f" ; {st} depuis {', '.join(w) or 'aucun état'}" for st, w in x.sources)
+        lines.append(f"- `{x.id}` {x.label} : {' → '.join(x.states)}{own}")
+    return lines
+
+
+def _described(id: str, d: Definition) -> list[str]:
+    """The board for a session: its cards' states (whence, what it takes to enter), and its card types."""
+    lines = [f"## Le board « {d.name} » (`{id}`)"]
+    if d.description:
+        lines += [d.description]
+    lines += ["", "Ses états, dans l'ordre :"]
+    for s in d.cards.states:
+        line = f"- `{s.id}` {s.label}" + (" (une carte y naît)" if s.id == d.cards.start else "")
+        line += {"success": " (une carte y a fini, réussie)", "failure": " (une carte y a fini, échouée)"}.get(s.end, "")
+        line += " (ses cartes s'affichent repliées)" if s.fold else ""
+        if s.master:
+            held = ", ".join(a for a, _ in s.master.agents)
+            line += f" (son stage master, {held}, est prévenu de chaque carte qui y entre"
+            line += f", une fois qu'elle y est restée {s.master_after} min)" if s.master_after else ")"
+        if s.sources is not None:
+            line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
+        if s.when:
+            line += f" ; il faut {' et '.join(d.cards.describe(c) for c in s.when)}"
+        lines.append(line)
+    if not d.cards.types:
+        return [*lines, "", "Pas encore de type de carte : aucune carte ne s'y pose (`debussy board type` en demande un)."]
+    lines += ["", "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :"]
+    for x in d.cards.types:
+        own = "".join(f" ; {st} depuis {', '.join(w) or 'aucun état'}" for st, w in x.sources)
+        lines.append(f"- `{x.id}` {x.label} : {' → '.join(x.states)}{own}")
+    return lines
+
+
+def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
+    """A board's issue groups for its master: each with its filters in words."""
+    if not groups:
+        return []
+    return [
+        "",
+        "Ses groupes d'issues (une carte s'arme depuis l'une d'elles) :",
+        *(f"- `{g.id}` {g.label} : {criteria(g)}" for g in groups),
+    ]
+
+
+_FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)"}
+
+
+def _typed(t: CardType, noun: str = "carte") -> list[str]:
+    """A card type (a lane type, `noun` "lane") for a session: its artifacts (a questionnaire said so, with its grammar), its decisions
+    and their options, its journal's kinds and who writes them."""
+    lines = [f"## Le type de {noun} « {t.label} » (`{t.id}`)"]
+    if t.artifacts:
+        lines += ["", f"Ses artefacts (des fichiers, ou des liens, déposés sur une {noun}) :"]
+        shown = {"questionnaire": " (un questionnaire)", "link": " (un lien : `--url`, pas `--file`)", "captures": " (des captures)"}
+        lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
+        if any(a.form == "questionnaire" for a in t.artifacts):
+            lines += [QUESTIONNAIRE]
+        if any(a.form == "captures" for a in t.artifacts):
+            lines += [CAPTURES]
+    if t.decisions:
+        lines += ["", "Ses décisions :"]
+        for x in t.decisions:
+            on = ", ".join(a.label for a in t.artifacts if a.id in x.on)
+            who = "le Directeur seul" if x.by == DIRECTOR_ONLY else "le Directeur ou une session"
+            options = ", ".join(
+                f"`{o.id}` {o.label}" + (" (verte)" if o.green else "") + (" (avec une note)" if o.note else "") for o in x.options
+            )
+            lines.append(f"- `{x.id}` {x.label}" + (f", sur {on}" if on else "") + f", prise par {who} : {options}")
+    if t.journal:
+        lines += ["", "Ce que son journal prend :"]
+        for k in t.journal:
+            who = {DIRECTOR_ONLY: "le Directeur seul", SESSION_ONLY: "une session seule"}.get(k.by, "le Directeur ou une session")
+            line = f"- `{k.id}` {k.label}, écrit par {who}"
+            if k.answers:
+                line += f" : répond à `{k.answers}` (`--to` : la place de la ligne)"
+            if answered := t.answering(k.id):
+                line += (" : " if not k.answers else " ; ") + "attend une réponse (" + ", ".join(f"`{a.id}`" for a in answered) + ")"
+            lines.append(line)
+    return lines
+
+
+def unreadable(id: str, problem: str) -> str:
+    """Why a board's active definition no longer reads, and how to see and check it: what its master is told before each message
+    while it does not read."""
+    path = f"boards/{id}.toml"
+    return (
+        f"Le board `{id}` ne se lit plus : sa définition active ne suit plus la grammaire de Debussy ({problem}). Ses cartes attendent"
+        f" qu'il soit réparé. Sa définition : `debussy board show --id {id} --definition` ; son fichier, `{path}`, se vérifie par"
+        f" `debussy board check --file {path}`, et Debussy l'adopte à sa prochaine passe dès qu'il se lit."
+    )
+
+
+def repair(id: str, problem: str) -> str:
+    """What the master of a board whose definition no longer reads is told first, in place of its brief: why, the grammar (this
+    module's), and how to repair the file with the Director, check it and commit it. Its file's instructions no longer read either:
+    its role is the core's."""
+    path = f"boards/{id}.toml"
+    return "\n".join(
+        [
+            unreadable(id, problem),
+            "",
+            "## La grammaire d'un board (TOML)",
+            _grammar(),
+            "",
+            "## Comment le réparer",
+            f"1. Lis `{path}` et dis au Directeur, en quelques lignes, ce qui ne se lit plus et ce que tu proposes d'y changer.",
+            f"2. Une fois d'accord, corrige `{path}` et vérifie-le : `debussy board check --file {path}` ; jusqu'à ce qu'il passe.",
+            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition réparée"`.',
+            "Ne touche à aucun autre fichier.",
+        ]
+    )
+
+
+def type_prompt(id: str, type: str, label: str, wanted: str) -> str:
+    """What a board's master is told when the Director asks for a card type: the entry to write in the board's file (the first type is
+    the home type, and stays so), what the Director wants, the grammar, how to check the file and to commit it."""
+    path = f"boards/{id}.toml"
+    return "\n".join(
+        [
+            f"Le Directeur demande un type de carte pour ce board : `{type}` (« {label} »). Écris-le dans `{path}`, avec lui si besoin.",
+            "",
+            "## Ce qu'il veut",
+            wanted.strip() or f"Un type « {label} » : propose-lui son chemin parmi les états du board et ce qu'une carte de ce type porte.",
+            "",
+            "## La grammaire d'un board (TOML)",
+            _grammar(),
+            "",
+            "## Comment faire",
+            f"1. Ajoute une entrée `[[types]]` à la fin de `{path}`, `id = \"{type}\"` : le premier type reste celui d'une carte qui n'en"
+            " nomme pas. Si son chemin demande un état que le board n'a pas, dis-le au Directeur avant de l'ajouter.",
+            f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
+            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : le type {type}"`.',
+            "4. Debussy l'adopte à sa prochaine passe. Réponds en quelques lignes : son chemin, et ce qu'une carte de ce type porte.",
+            "Ne touche à aucun autre fichier.",
+        ]
+    )
+
+
+def _grammar() -> str:
+    """The grammar of a board's file as `grammar`'s docstring writes it, for a session that writes one."""
+    return "\n".join(
+        line.removeprefix("    ") for line in (grammar.__doc__ or "").split("is this module's:", 1)[-1].strip("\n").splitlines()
+    )
+
+
+def author_prompt(id: str, name: str, brief: str, instance: str, repository: str = "") -> str:
+    """What the session that creates a board is told: the file to write in the instance's repository, what the Director wants (its
+    repository, when it is not the instance's Product), its look to choose, the grammar (`grammar`'s) with the starter as an example,
+    how to check the file, and to commit it."""
+    path = f"boards/{id}.toml"
+    return "\n".join(
+        [
+            f"Tu crées le board `{id}` (« {name} ») de l'instance {instance} : son fichier `{path}`, dans ce dépôt (ton dossier de travail).",
+            "",
+            "## Ce que le Directeur veut",
+            brief.strip() or f"Un board « {name} » : pars de l'exemple ci-dessous et ajuste-le à son nom.",
+            "",
+            f'Son dépôt : `{repository}` ; écris `repository = "{repository}"` dans `[board]`.'
+            if repository
+            else "Son dépôt est le Product de l'instance : n'écris pas `repository`.",
+            "",
+            "Donne-lui une allure dans `[board]`, une icône (`icon`) et une couleur (`color`) qui disent ce qu'il fait et le distinguent des"
+            " autres boards de l'instance (les fichiers de `boards/`) : le Directeur le repère d'un coup d'œil dans la console.",
+            f"Les icônes : {', '.join(ICONS)}.",
+            f"Les couleurs : {', '.join(COLORS)}.",
+            "",
+            "## La grammaire d'un board (TOML)",
+            _grammar(),
+            "",
+            "## Un exemple (la définition de départ)",
+            starter(name).rstrip(),
+            "",
+            "## Comment faire",
+            f"1. Écris `{path}` : son id est le nom du fichier, ne le change pas. Il a au moins un type de carte (`[[types]]`).",
+            f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
+            f'3. Commite-le seul sur la branche courante : `git add {path} && git commit -m "board {id} : sa définition"`.',
+            "4. Debussy l'enregistre de lui-même à sa prochaine passe. Réponds en quelques lignes : les états, d'où l'on entre dans chacun.",
+            "Ne touche à aucun autre fichier.",
+        ]
+    )

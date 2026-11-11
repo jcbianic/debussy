@@ -26,3 +26,23 @@ test("each assignment shows its role, whom it works for, its current session lea
   assert.match(keeper!.textContent!, /keeper[\s\S]*instance-master[\s\S]*instance:demo[\s\S]*aucune encore[\s\S]*\$0\.00/);
   assert.equal(keeper!.querySelector("a"), null);
 });
+
+test("on an agent's page, each assignment shows the version it was born of in place of its role, and an archived one says so", async () => {
+  const assignments = [{ ...assignment({}), version: 2 }, { ...assignment({ id: 2, key: "assignment:2", name: "lead-6", archived: true }), version: 1 }];
+  const { findAll } = await mount(Table, { assignments, version: true });
+  assert.deepEqual(findAll("th").map((th) => th.textContent), ["Affectation", "Version", "Pour", "Session courante", "Coût"]);
+  const [now, then] = findAll("[data-test=assignment-row]");
+  assert.match(now!.textContent!, /lead-7[\s\S]*v2[\s\S]*ticket:7/);
+  assert.doesNotMatch(now!.textContent!, /archivée/);
+  assert.match(then!.textContent!, /lead-6[\s\S]*archivée[\s\S]*v1/);
+});
+
+test("an assignment that changed session at its threshold says which of its sessions is the current one", async () => {
+  const assignments = [assignment({ sessions: 3 }), assignment({ id: 2, key: "assignment:2", name: "lead-8" })];
+  const { findAll } = await mount(Table, { assignments });
+  const [renewed, once] = findAll("[data-test=assignment-row]");
+  const said = renewed!.querySelector("[data-test=assignment-renewed]")!;
+  assert.equal(said.textContent!.trim(), "3ᵉ session");
+  assert.match(said.getAttribute("title")!, /changé de session 2 fois/);
+  assert.equal(once!.querySelector("[data-test=assignment-renewed]"), null);
+});

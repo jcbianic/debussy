@@ -5,31 +5,61 @@
     debussy assignment show --name N [--json]
         an assignment: its role, its owner, who asked for it, its current session and all its sessions, what they cost
     debussy agent list [--json]
-        every agent declared, by the core and by the instance's `agents/`: who declares it, its assignments and their cost
+        every agent declared, by the core and by the instance's `agents/`, or played: who declares it, its assignments and their cost
+    debussy agent show --name ID [--json]
+        an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions,
+        its learnings and what they proposed
+    debussy agent delegate --to ID [--brief B] [--name N] [--title T] [--json] TEXT…
+        from a session of an assignment: ask an agent below its own in the line (reports_to) for a piece of work, a delegation its
+        assignment owns; refused (3) out of the line. Prints `<outcome> <name> run <n>`
+    debussy agent compare --name ID [--json]
+        the agents of each post it holds compared on the post's assignments, by agent and by version, always with their number
+    debussy agent learn --name ID [--among version|last|all] [--last N] [--json]
+        the Director asks an agent to learn from its assignments: a learning born, an assignment of `hr` that reads them
+    debussy agent propose --file PATH|- --why TEXT [--json]
+        inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
+    debussy agent accept|refuse --name ID --proposal N [--json]
+        the Director's decision on a proposal: accepted, `agents/<id>.toml` is written in the instance's repository (to commit)
 
 An assignment is its name or its key (`--name assignment:3`). It is spoken to through the brick of its owner, which makes it born when it has
 to."""
 
 from __future__ import annotations
 
-from typing import Annotated
+import sys
+from pathlib import Path
+from typing import Annotated, Literal
 
 import typer
 
-from debussy.agent import AgentListing, AssignmentDetail, AssignmentListing, AssignmentView
+from debussy.agent import (
+    AgentComparisons,
+    AgentDetail,
+    AgentListing,
+    AgentProposal,
+    AssignmentDetail,
+    AssignmentListing,
+    AssignmentView,
+    Delegation,
+    Learning,
+    Tallied,
+)
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, guarded, output
+from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
 
-agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them.", no_args_is_help=True)
+agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 app = typer.Typer(help="Assignments: a role held for an owner, played by sessions. List them, read one.", no_args_is_help=True)
 
 Name = Annotated[str, typer.Option("--name", "--id", help="An assignment: its name, or its key (assignment:3).")]
+AgentId = Annotated[str, typer.Option("--name", "--id", help="An agent: its id, the name of its file in `agents/` (lead).")]
+NOBODY = "declared by nobody: neither the core nor the instance (its file is gone, or it is declared elsewhere)"
 
 
-def line(a: AssignmentView) -> str:
+def line(a: AssignmentView, what: str = "") -> str:
+    """An assignment on a line; `what`: the column after its name, its role unless said (an agent's page says its version there)."""
     session = f"{a.current.name} {a.current.status}" if a.current else "no session"
-    return f"{a.key:<9} {a.name:<20} {a.role:<18} for {a.owner_name:<16} {session}  ${a.cost_usd:.2f}" + (
+    return f"{a.key:<9} {a.name:<20} {what or a.role:<18} for {a.owner_name:<16} {session}  ${a.cost_usd:.2f}" + (
         "  archived" if a.archived else ""
     )
 
@@ -58,7 +88,8 @@ def list_(
 @app.command()
 @guarded
 def show(name: Name = "", as_json: Json = False) -> None:
-    """An assignment: its role, its owner, who asked for it, its current session and all its sessions, what they cost."""
+    """An assignment: its role, its owner, who asked for it, its current session and all its sessions, what they cost; how many times
+    it changed session at its threshold, and why each former one was archived."""
     if not name.strip():
         raise invalid("NAME", "donnez une affectation : --name <nom> ou --name assignment:<id>")
 
@@ -68,29 +99,210 @@ def show(name: Name = "", as_json: Json = False) -> None:
             f"{a.key}  {a.name}" + (f"  « {a.title} »" if a.title else "") + ("  archived" if a.archived else ""),
             f"role {a.role}  for {a.owner_name}  asked by {a.requester_name}  born {a.born_at}",
             f"model {a.model or '-'}  effort {a.effort or '-'}  in {a.cwd or '-'}  cost ${a.cost_usd:.2f}",
-            f"current session {a.current.name} {a.current.status}" if a.current else "no session yet: its first message starts one",
+            (f"current session {a.current.name} {a.current.status}" + _changed(a.sessions))
+            if a.current
+            else "no session yet: its first message starts one",
         ]
-        lines += [f"session {s.name} {s.status}  ${s.cost_usd:.2f}" + ("  archived" if s.archived else "") for s in d.sessions]
+        lines += [f"session {s.name} {s.status}  ${s.cost_usd:.2f}" + _archived(s.archived, s.archived_reason) for s in d.sessions]
         return "\n".join(lines)
 
     output(wiring.debussy().assignments.get(name), as_json, text)
+
+
+def _changed(sessions: int) -> str:
+    """How many times an assignment changed session at its threshold (ADR 0042, D5): one session each time."""
+    if sessions < 2:
+        return ""
+    nth = {2: "2nd", 3: "3rd"}.get(sessions, f"{sessions}th")
+    return f"  its {nth} session: it changed session {sessions - 1} time(s) at its threshold"
+
+
+def _archived(archived: bool, reason: str) -> str:
+    return (f"  archived: {reason}" if reason else "  archived") if archived else ""
 
 
 @agents.command("list")
 @guarded
 def list_agents(as_json: Json = False) -> None:
     """Every agent declared, by the core and by the instance's `agents/`: who declares it, its model and effort, how many assignments
-    have it and what they cost. A file that does not read, or one in the former `roles/`, is listed with why."""
+    have it and what they cost, its department. A file that does not read, or one in the former `roles/`, is listed with why, and so is
+    a chief that is no agent or a line that loops."""
 
     def text(listing: AgentListing) -> str:
         lines = []
         for r in listing.agents:
             lines.append(
                 f"{r.id:<20} {'+'.join(r.declared_by) or '-':<14} model {r.model or '-':<8} effort {r.effort or '-':<7}"
-                f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}" + (f"  as {r.name}" if r.name else "")
+                f" {r.assignments} assignment(s)  ${r.cost_usd:.2f}"
+                + (f"  as {r.name}" if r.name else "")
+                + (f"  in {r.department}" if r.department else "")
             )
-            if r.error:
-                lines.append(f"  ! {r.error}")
+            lines += [f"  ! {x}" for x in (r.error, r.line_error) if x]
         return "\n".join(lines) if lines else "no agent declared"
 
     output(wiring.debussy().assignments.agents(), as_json, text)
+
+
+@agents.command("show")
+@guarded
+def show_agent(name: AgentId = "", as_json: Json = False) -> None:
+    """An agent: who it presents itself as, its model and effort, its permissions, its department, whom it reports to and who reports to
+    it, its function and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
+    then its assignments
+    (archived ones too), each with the version of the agent it was born of, its versions, each with its assignments and their cost, and
+    its delegations: those its assignments gave (delegated to), those it received (delegated by).
+    An agent nobody declares is read by its assignments, and said so."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+
+    def text(d: AgentDetail) -> str:
+        a = d.agent
+        declared = f"declared by {'+'.join(a.declared_by)}" if a.declared_by else NOBODY
+        lines = [
+            f"{a.id}" + (f"  as {a.name}" if a.name else "") + f"  {declared}",
+            f"model {a.model or '-'}  effort {a.effort or '-'}  face {a.face or '-'}",
+            f"skills {', '.join(a.skills) or '-'}  tools {', '.join(a.allowed_tools) or 'all'}  never {', '.join(a.disallowed_tools) or '-'}",
+            f"department {a.department or '-'}  reports to "
+            + (f"{a.reports_to} ({a.reports_to_name})" if a.reports_to_name != a.reports_to else a.reports_to or "-")
+            + f"  reported to by {', '.join(r.id for r in a.reports) or '-'}",
+            f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
+            f"function {a.function or '-: it holds no post, it takes only delegations'}",
+            *[f"  ! {x}" for x in (a.error, a.line_error) if x],
+            *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
+            *[x for x in (a.personality.strip(), a.instructions) if x],
+        ]
+        lines += [line(x, f"v{x.version}") for x in d.assignments]
+        lines += [f"delegated to {x.role}  " + line(x) for x in d.given]
+        lines += [f"delegated by {x.owner_name}  " + line(x) for x in d.received]
+        lines += [
+            f"version {v.number}" + ("  declared" if v.declared else "") + f"  {v.assignments} assignment(s)  ${v.cost_usd:.2f}"
+            f"  since {v.since}  {v.fingerprint}"
+            for v in d.versions
+        ]
+        lines += [line(x, "learning") for x in d.learnings]
+        lines += [proposal(p) for p in d.proposals]
+        return "\n".join(lines)
+
+    output(wiring.debussy().assignments.agent(name.strip()), as_json, text)
+
+
+@agents.command()
+@guarded
+def delegate(
+    text: Annotated[list[str] | None, typer.Argument(help="What to ask (words joined), told after the brief.")] = None,
+    to: Annotated[str, typer.Option("--to", help="The agent asked: its id, below yours in the line (reports_to).")] = "",
+    brief: Annotated[str, typer.Option(help="What the delegation works on, told first to its first session.")] = "",
+    name: Annotated[str, typer.Option(help="The delegation's name, to speak to it again (default: one is given).")] = "",
+    title: Annotated[str, typer.Option(help="What its sessions are for, in a few words.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Delegate a piece of work, from the session of an assignment (DEBUSSY_SESSION_ID): an agent below yours in the line of the agents
+    (reports_to in its file, directly or further down) is given it, as an assignment your own owns; its first session is told the
+    brief, then the text, and works in your folder. Again with the same --name, the same delegation is told. Refused (3) to an agent
+    out of your line, to an agent with nobody under it, and outside the session of an assignment."""
+    debussy = wiring.debussy()
+    req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title)
+    told = debussy.assignments.delegate(req, caller_of(debussy))
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@agents.command("compare")
+@guarded
+def compare_agent(name: AgentId = "", as_json: Json = False) -> None:
+    """The agents of each post an agent holds compared on the post's assignments (ADR 0042, D9): for each agent, then each of its
+    versions, how many assignments, how many finished and how (their outcomes), and over the finished ones the mean of their cost (their
+    tree's, delegations included), of their duration (the time a run of their tree went) and of the Director's interventions. A post
+    it no longer holds is not compared; an agent the post no longer holds, whose assignments are there, has a weight of 0."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+
+    def tallied(x: Tallied) -> str:
+        how = ", ".join(f"{o} {n}" for o, n in x.outcomes.items())
+        done = f"{x.finished} finished" + (f" ({how})" if how else "")
+        means = f"  mean ${x.cost_usd:.2f}  {duration(x.work_s)}  {x.interventions:g} intervention(s)" if x.finished else ""
+        return f"{x.assignments} assignment(s), {done}{means}"
+
+    def text(c: AgentComparisons) -> str:
+        lines = []
+        for p in c.posts:
+            lines.append(f"{p.post}  on {p.scope_name} ({p.scope})")
+            for a in p.agents:
+                lines.append(f"  {a.agent}" + (f" as {a.name}" if a.name else "") + f"  weight {a.weight}  {a.share} %  {tallied(a)}")
+                lines += [f"    v{v.number}  {tallied(v)}" for v in a.versions]
+        return "\n".join(lines) if lines else "no post to compare: it holds none whose work is compared"
+
+    output(wiring.debussy().assignments.compared(name.strip()), as_json, text)
+
+
+DECIDED = {"": "waiting for the Director", "accepted": "accepted", "refused": "refused"}
+
+
+def proposal(p: AgentProposal) -> str:
+    """A proposal on a line: by which learning, what it changes of the agent's version, the Director's decision; then why."""
+    makes = f"a new version: {', '.join(p.changes)}" if p.version else "the same version"
+    return f"proposal {p.id}  by {p.assignment_name} ({p.assignment})  {p.proposed_at}  {makes}  {DECIDED[p.decision]}" + "".join(
+        f"\n  {x}" for x in (f"! {p.error}" if p.error else "", *p.why.splitlines()) if x
+    )
+
+
+@agents.command("learn")
+@guarded
+def learn(
+    name: AgentId = "",
+    among: Annotated[
+        Literal["version", "last", "all"],
+        typer.Option(help="Which assignments it reads: those born of its version now, the last ones (--last), or all."),
+    ] = "version",
+    last: Annotated[int, typer.Option(min=1, max=100, help="How many of the last ones.")] = 5,
+    as_json: Json = False,
+) -> None:
+    """Ask an agent to learn from its assignments (ADR 0042, D8): a learning is born, an assignment of `hr` owned by the agent, which
+    reads the assignments chosen and proposes a new version of its file for the Director to accept or refuse. The Director's act:
+    refused inside a session."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+    debussy = wiring.debussy()
+    told = debussy.assignments.learn(name.strip(), Learning(among=among, last=last), caller_of(debussy))
+    output(told, as_json, lambda t: f"learning {t.name} {t.outcome}")
+
+
+@agents.command("propose")
+@guarded
+def propose(
+    file: Annotated[str, typer.Option(help="The agent's file as it would be, whole: a path, or - to read it on stdin.")] = "",
+    why: Annotated[str, typer.Option(help="What it changes and why, citing the assignments each lesson comes from.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Inside a learning: propose the file of the agent it studies (`agents/<id>.toml`), whole, as it would be, and why. Kept and shown
+    on the agent's page against its file now, saying whether it makes a new version; refused when it does not read as an agent."""
+    if not file:
+        raise invalid("FILE", "donnez le fichier proposé : --file <chemin>, ou --file - pour le lire sur l'entrée")
+    text = sys.stdin.read() if file == "-" else read_text(Path(file))
+    debussy = wiring.debussy()
+    output(debussy.assignments.propose(text, why, caller_of(debussy)), as_json, proposal)
+
+
+Proposal = Annotated[int, typer.Option("--proposal", help="The proposal, by its number (`debussy agent show` lists them).")]
+
+
+def _decide(name: str, number: int, accept: bool, as_json: bool) -> None:
+    if not name.strip() or not number:
+        raise invalid("PROPOSAL", "donnez un agent et une proposition : --name <id> --proposal <n>")
+    debussy = wiring.debussy()
+    output(debussy.assignments.decide(name.strip(), number, accept, caller_of(debussy)), as_json, proposal)
+
+
+@agents.command("accept")
+@guarded
+def accept(name: AgentId = "", number: Proposal = 0, as_json: Json = False) -> None:
+    """Accept a proposal (ADR 0042, D8): its file is written as `agents/<id>.toml` in the instance's repository, which commits it; the
+    agent's next assignment is born of it. The Director's act: refused inside a session, and when the file changed since it was
+    proposed."""
+    _decide(name, number, True, as_json)
+
+
+@agents.command("refuse")
+@guarded
+def refuse(name: AgentId = "", number: Proposal = 0, as_json: Json = False) -> None:
+    """Refuse a proposal: nothing is written. The Director's act."""
+    _decide(name, number, False, as_json)

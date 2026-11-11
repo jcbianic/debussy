@@ -136,7 +136,7 @@ def test_the_purity_guard_bites():
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
 # per thing"): `x`, its key, what a link follows and a filter matches, and `x_name`, what a person reads (`kernel.caller.key`, `shown`).
-PARTIES = {"owner", "requester", "sender", "actor"}
+PARTIES = {"owner", "requester", "sender", "actor", "reports_to"}
 
 
 def views() -> list[type[BaseModel]]:
@@ -245,8 +245,9 @@ def test_the_command_guard_bites():
 NAMED_ABOVE = {
     # The card type's part of a board's prompts and the refusals of a journal line are Card's words, still written by Board: they move
     # into Card with the Board/Card rework (handed down by the composition root, as `card.commands_on_board` is).
-    ("domain/debussy/board/model.py", "--to"),
-    ("domain/debussy/board/model.py", "--url"),
+    ("domain/debussy/board/definition.py", "--to"),
+    ("domain/debussy/board/prompts.py", "--to"),
+    ("domain/debussy/board/prompts.py", "--url"),
 }
 
 

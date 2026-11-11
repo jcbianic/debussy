@@ -117,10 +117,18 @@ SCHEMA_V6 = """
     ALTER TABLE messages ADD COLUMN files TEXT NOT NULL DEFAULT '';
 """
 
+# 35. how full a session's context was at the end of its last run that said so: what it held, its model's window, the model served.
+SCHEMA_V7 = """
+    ALTER TABLE sessions ADD COLUMN context_used INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN context_window INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN context_model TEXT NOT NULL DEFAULT '';
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
 _PARTY: dict[str, type[Owner] | type[Caller]] = {"owner": Owner, "requester": Caller, "requested_by": Caller, "by": Caller, "actor": Caller}
+_PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _LIVE = "('starting', 'running')"
 _FROM = (
     " FROM sessions s"
@@ -172,8 +180,8 @@ def _where(
         terms.append("s.owner_kind=? AND s.owner_ref=?")
         args += [owner.kind, owner.ref]
     if owners:
-        terms.append("(" + " OR ".join("(s.owner_kind=? AND s.owner_ref=?)" for _ in owners) + ")")
-        args += [x for o in owners for x in (o.kind, o.ref)]
+        terms.append(f"(s.owner_kind, s.owner_ref) IN {_PAIRS}")  # one parameter: a chain of ORs stops at 1000
+        args.append(json.dumps([[o.kind, o.ref] for o in owners]))
     if roots:
         terms.append("s.owner_kind != 'session'")
     if archived is not None:
@@ -444,6 +452,24 @@ class SessionStore:
 
     def log(self, e: Event) -> None:
         self._db.execute(*_insert("events", _row(e)))
+
+    def settled(self, after: int) -> list[tuple[int, Run, SessionEntry]]:
+        """The runs settled after the line `after` of the trail (its id), in the order they were, each with that line's id and its session."""
+        rows = self._db.execute(
+            "SELECT e.id AS line, r.* FROM events e JOIN runs r ON r.id = e.run_id WHERE e.verb = 'settle' AND e.id > ? ORDER BY e.id",
+            (after,),
+        ).fetchall()
+        found = []
+        for row in rows:
+            run = _load(Run, row)
+            s = self.session(run.session)
+            assert s is not None  # a run's session is never deleted
+            found.append((int(row["line"]), run, s))
+        return found
+
+    def last_line(self) -> int:
+        """The id of the trail's last line, 0 when it has none."""
+        return int(self._db.execute("SELECT COALESCE(MAX(id), 0) FROM events").fetchone()[0])
 
     def events(self, session: str, limit: int = 0) -> list[Event]:
         """A session's trail, newest first; the latest `limit` lines (0: all)."""

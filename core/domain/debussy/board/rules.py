@@ -1,8 +1,8 @@
 """rules: what `Boards.rules` returns, a board's rules on its active definition read once, judging in the views that cross the brick's
-interface: `Rules.cards` judges a card on its facts (`model.Facts`) by the cycle of its cards (`model.Cycle`: its states, its end states
+interface: `Rules.cards` judges a card on its facts (`model.Facts`) by the cycle of its cards (`definition.Cycle`: its states, its end states
 among them, its card types), `Rules.columns` groups their states for the console, and `CycleRules.doing` weighs a card's activity by
 the board's `[activity]` (the board's, not the cycle's: ADR 0024, D14). A card asks for them once, then judges as often as it needs on what was
-read. The rules themselves are `model`'s; this module builds the brick's views, which name its store's entry and Session's view, so it
+read. The rules themselves are `definition`'s and `model`'s; this module builds the brick's views, which name its store's entry and Session's view, so it
 stays outside the pure rules' import contract."""
 
 from __future__ import annotations
@@ -12,48 +12,51 @@ from dataclasses import dataclass, field
 from functools import cached_property
 
 from debussy.agent import Agent, parse_agent
+from debussy.board import definition, prompts
 from debussy.board import model as d
 from debussy.board.views import (
     Allowed,
     ArtifactTypeView,
+    Asked,
     CardTypeView,
     ColumnView,
     DecisionView,
+    DemandedView,
     JournalKindView,
     MoveView,
     Orchestration,
     RetypeView,
     RoutineView,
     StateView,
+    StepView,
     WaitingView,
 )
 from debussy.kernel.errors import DomainError, invalid, refused
 
 
 def core_agent(id: str) -> Agent | None:
-    """The core's declaration of a role of a board's assignments, None for a role it does not declare (ADR 0032)."""
+    """The core's declaration of an agent of a board's assignments, with its function, None for one it does not declare (ADR 0032)."""
     said = {
-        d.MASTER_ROLE: d.INSTRUCTIONS,
-        d.AUTHOR_ROLE: d.AUTHORING,
-        d.ORCHESTRATOR_ROLE: d.ORCHESTRATION,
-        d.LANE_ORCHESTRATOR_ROLE: d.LANE_ORCHESTRATION,
+        d.MASTER_ROLE: prompts.INSTRUCTIONS,
+        d.AUTHOR_ROLE: prompts.AUTHORING,
+        d.ORCHESTRATOR_ROLE: prompts.ORCHESTRATION,
+        d.LANE_ORCHESTRATOR_ROLE: prompts.LANE_ORCHESTRATION,
     }.get(id)
-    return Agent(id, instructions=said) if said else None
+    return Agent(id, instructions=said, function=d.CORE_AGENTS[id] or None) if said else None
 
 
 def core_agents() -> tuple[Agent, ...]:
     """Every role the core declares for a board's assignments (what the Agent brick lists, handed down by `build.py`)."""
-    ids = (d.MASTER_ROLE, d.AUTHOR_ROLE, d.ORCHESTRATOR_ROLE, d.LANE_ORCHESTRATOR_ROLE)
-    return tuple(r for id in ids if (r := core_agent(id)) is not None)
+    return tuple(r for id in d.CORE_AGENTS if (r := core_agent(id)) is not None)
 
 
-def declared(x: d.Definition, id: str) -> Agent | None:
+def declared(x: definition.Definition, id: str) -> Agent | None:
     """What the board declares of the role `id`, read by the Agent brick's grammar; None when it declares nothing of it."""
     table = x.agent(id)
-    return parse_agent(id, table, f"agents.{id}") if table is not None else None
+    return parse_agent(id, table, f"agents.{id}", d.FUNCTIONS, line=False) if table is not None else None
 
 
-def agents_read(x: d.Definition) -> d.Definition:
+def agents_read(x: definition.Definition) -> definition.Definition:
     """`x`, once each role it declares reads by the Agent brick's grammar; else the first mistake, with its place."""
     for id, _ in x.agents:
         try:
@@ -64,19 +67,20 @@ def agents_read(x: d.Definition) -> d.Definition:
 
 
 class CycleRules:
-    """The rules of a board's cycle of cards, or of lanes, judging a card (a lane) on its facts (`model.Cycle`), in the interface's
+    """The rules of a board's cycle of cards, or of lanes, judging a card (a lane) on its facts (`definition.Cycle`), in the interface's
     views. Its states and its types are drawn once, however many it judges."""
 
     def __init__(
         self,
         board: str,
-        x: d.Definition,
-        cycle: d.Cycle,
-        briefed: Callable[[str, d.Definition, d.CardType], str] = d.orchestration,
+        x: definition.Definition,
+        cycle: definition.Cycle,
+        briefed: Callable[[str, definition.Definition, d.CardType], str] = prompts.orchestration,
+        chance: d.Draw = d.weighted,
     ):
         """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle judged; `briefed`:
-        what the orchestrator of a type of this cycle is told first."""
-        self._board, self._x, self._cycle, self._briefed = board, x, cycle, briefed
+        what the orchestrator of a type of this cycle is told first; `chance`: how a post draws the agent of an assignment."""
+        self._board, self._x, self._cycle, self._briefed, self._chance = board, x, cycle, briefed, chance
 
     @property
     def board_name(self) -> str:
@@ -98,7 +102,7 @@ class CycleRules:
         return {t.id: CardTypeView.of(t, self._cycle) for t in [*self._cycle.types, d.OFF]}
 
     def admit(self, facts: d.Facts, to: str) -> None:
-        """A card with these facts may enter `to`, or the refusal says why (`model.Cycle.admit`)."""
+        """A card with these facts may enter `to`, or the refusal says why (`definition.Cycle.admit`)."""
         self._cycle.admit(facts, to)
 
     def moves(self, facts: d.Facts) -> list[MoveView]:
@@ -107,26 +111,26 @@ class CycleRules:
         return [MoveView(state=s.id, label=s.label, refused=why) for s, why in self._cycle.moves(facts)]
 
     def awaited(self, facts: d.Facts) -> list[DecisionView]:
-        """The decisions the card awaits (`model.Cycle.awaited`)."""
+        """The decisions the card awaits (`definition.Cycle.awaited`)."""
         return [DecisionView.of(x) for x in self._cycle.awaited(facts)]
 
     def allow(self, facts: d.Facts, decision: str, option: str, note: str, director: bool) -> Allowed:
-        """A decision the card may be given, or refused (`model.Cycle.allow`)."""
+        """A decision the card may be given, or refused (`definition.Cycle.allow`)."""
         x, o = self._cycle.allow(facts, decision, option, note, director)
         return Allowed(decision=x.id, label=x.label, option=o.id, option_label=o.label, green=o.green)
 
     def allow_write(self, facts: d.Facts, kind: str, author: str, to: int = 0) -> JournalKindView:
         """A kind of line the card's journal takes from an author of this kind, naming the line it answers (`to`), or refused
-        (`model.Cycle.allow_write`)."""
+        (`definition.Cycle.allow_write`)."""
         return JournalKindView.of(self._cycle.allow_write(facts, kind, author, to))
 
     def waiting(self, facts: d.Facts) -> list[WaitingView]:
-        """The lines of the card's journal that wait for an answer (`model.Cycle.waiting`), in the journal's order."""
+        """The lines of the card's journal that wait for an answer (`definition.Cycle.waiting`), in the journal's order."""
         return [WaitingView.of(w) for w in self._cycle.waiting(facts)]
 
     @property
     def weighed(self) -> tuple[str, ...]:
-        """The kinds of line, besides the core's, that a card's journal is read for to know what waits (`model.Cycle.weighed`)."""
+        """The kinds of line, besides the core's, that a card's journal is read for to know what waits (`definition.Cycle.weighed`)."""
         return self._cycle.weighed
 
     def doing(
@@ -156,6 +160,34 @@ class CycleRules:
             now=now,
         )
 
+    def demand(self, facts: d.Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> Asked:
+        """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`definition.Cycle.demand`)."""
+        state, need, wish = self._cycle.demand(facts, to, required, optional)
+        label = next(s.label for s in self._cycle.states if s.id == state)
+        return Asked(state=state, label=label, required=list(need), optional=list(wish))
+
+    def ask_steps(self, facts: d.Facts) -> list[StepView]:
+        """The steps a demand may aim at for the card (`definition.Cycle.ask_steps`), with their labels."""
+        return [StepView(state=s.id, label=s.label) for s in self._cycle.ask_steps(facts)]
+
+    def demands(self, facts: d.Facts) -> list[DemandedView]:
+        """The artifacts demanded for the card, state by state, with whether each is required, deposited, missing (`definition.Cycle.demands`)."""
+        labels = {s.id: s.label for s in self._cycle.states}
+        types = {a.id: a.label for t in self._cycle.types for a in t.artifacts}
+        return [
+            DemandedView(
+                state=w.state,
+                state_label=labels[w.state],
+                type=w.type,
+                type_label=types.get(w.type, w.type),
+                required=w.required,
+                deposited=w.deposited,
+                missing=w.missing,
+                always=w.always,
+            )
+            for w in self._cycle.demands(facts)
+        ]
+
     def writable(self, facts: d.Facts, author: str) -> list[JournalKindView]:
         """The kinds of line an author of this kind may write to the card's journal on its own: not those that answer another, which
         name the line they answer (`waiting` says which lines, and with what the Director may answer them)."""
@@ -184,11 +216,11 @@ class CycleRules:
         return [self._types[t.id] for t in self._cycle.types]
 
     def type_of(self, facts: d.Facts) -> CardTypeView:
-        """The card's type: its own, or `OFF` ("" its id) once the board no longer declares it (`model.Cycle.type_of`)."""
+        """The card's type: its own, or `OFF` ("" its id) once the board no longer declares it (`definition.Cycle.type_of`)."""
         return self._types[self._cycle.type_of(facts).id]
 
     def retype(self, facts: d.Facts, to: str) -> CardTypeView:
-        """The type a card with these facts may take, or the refusal says why (`model.Cycle.retype`)."""
+        """The type a card with these facts may take, or the refusal says why (`definition.Cycle.retype`)."""
         return self._types[self._cycle.retype(facts, to).id]
 
     def retypes(self, facts: d.Facts) -> list[RetypeView]:
@@ -196,8 +228,12 @@ class CycleRules:
         return [RetypeView(type=t.id, label=t.label, refused=why) for t, why in self._cycle.retypes(facts)]
 
     def outcome(self, state: str) -> str:
-        """How a card at `state` has finished: "success", "failure", or "" (in progress) (`model.Cycle.outcome`)."""
+        """How a card at `state` has finished: "success", "failure", or "" (in progress) (`definition.Cycle.outcome`)."""
         return self._cycle.outcome(state)
+
+    def post(self, type: str = "") -> str:
+        """What a person reads of the post of the orchestrator of a type of the board ("" its first) (`definition.Cycle.post`)."""
+        return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))
 
     def on_path(self, facts: d.Facts) -> bool:
         """Whether the card stands on its type's path: its type declared, its state on the path (a stray or a card off its type, not)."""
@@ -214,23 +250,31 @@ class CycleRules:
         return ArtifactTypeView.of(a)
 
     def orchestration(self, type: str = "") -> Orchestration | None:
-        """What a card of this type is given as its orchestrator (its role, its brief), or None when its type gives none. Where it
-        works is no rule: the board's `workdir`."""
+        """What a card of this type is given as its orchestrator (its agent, drawn by its post, and its brief), or None when its type
+        gives none. Where it works is no rule: the board's `workdir`."""
         t = self._cycle.type_of(d.Facts(type=type))
-        if (role := t.orchestrator) is None:
+        if t.orchestrator is None:
             return None
+        role = t.orchestrator.draw(self._chance)
         brief = self._briefed(self._board, self._x, t)
-        return Orchestration(role=role, default=core_agent(role), over=declared(self._x, role), brief=brief)
+        return Orchestration(
+            role=role, default=core_agent(role), over=declared(self._x, role), brief=brief, threshold=t.orchestrator.threshold
+        )
 
     def stage(self, state: str) -> Orchestration | None:
-        """What the stage master of `state` is given (its role, its brief), or None when the state names none or is not the board's
-        (ADR 0040). Where it works is no rule: the board's `workdir`."""
+        """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
+        or is not the board's (ADR 0040). Where it works is no rule: the board's `workdir`."""
         s = next((s for s in self._cycle.states if s.id == state), None)
-        if s is None or not s.master:
+        if s is None or s.master is None:
             return None
-        brief = d.stage(self._board, self._x, state)
+        brief, role = prompts.stage(self._board, self._x, state), s.master.draw(self._chance)
         return Orchestration(
-            role=s.master, default=core_agent(s.master), over=declared(self._x, s.master), brief=brief, after=s.master_after
+            role=role,
+            default=core_agent(role),
+            over=declared(self._x, role),
+            brief=brief,
+            after=s.master_after,
+            threshold=s.master.threshold,
         )
 
 
@@ -246,11 +290,12 @@ class Rules:
     routines: list[RoutineView] = field(default_factory=list)
 
     @classmethod
-    def of(cls, board: str, x: d.Definition) -> Rules:
+    def of(cls, board: str, x: definition.Definition, chance: d.Draw = d.weighted) -> Rules:
+        """`chance`: how its posts draw the agent of an assignment."""
         return cls(
             columns=[ColumnView.of(c) for c in x.columns],
-            cards=CycleRules(board, x, x.cards),
-            lanes=CycleRules(board, x, x.lanes, d.lane_orchestration),
+            cards=CycleRules(board, x, x.cards, chance=chance),
+            lanes=CycleRules(board, x, x.lanes, prompts.lane_orchestration, chance),
             routines=[RoutineView.of(y) for y in x.routines],
         )
 
@@ -258,4 +303,4 @@ class Rules:
     def none(cls) -> Rules:
         """The rules of a card on no board: no state, so no end state, and the default weighing of activity (`awaits` first, never
         late). A board that does not read has none: asking its rules is refused."""
-        return cls.of("", d.Definition("", d.Cycle("", (), ""), ()))
+        return cls.of("", definition.Definition("", definition.Cycle("", (), ""), ()))
