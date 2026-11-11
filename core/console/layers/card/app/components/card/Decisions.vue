@@ -8,7 +8,7 @@ import type { CardAwaited, CardChoice, CardView } from "../../utils/cards";
 
 withDefaults(
   defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string }[]; card: Pick<CardView, "id" | "title">; boardIcon?: string }>(),
-  { types: () => [], steps: () => [] },
+  { types: () => [], steps: () => [], boardIcon: "" },
 );
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
 const notes = ref<Record<string, string>>({});
