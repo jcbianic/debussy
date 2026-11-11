@@ -1,0 +1,24 @@
+/* SessionCapacityCard: in the header beside the machine's card, the runs going over the cap at a glance, tinted by how full the instance is;
+   under 1320 px it gives way to the crumbs, which need the room (the sidebar's badge still says the runs). Its popover: the fill, the cap's setting, the way on. */
+.capacity-card { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); cursor: pointer; }
+.capacity-card:hover { border-color: var(--sk-ink3); color: var(--sk-ink); }
+.capacity-card__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); }
+.capacity-card[data-tone="warn"] .capacity-card__dot { background: var(--sk-warn); }
+.capacity-card[data-tone="bad"] .capacity-card__dot { background: var(--sk-bad); }
+.capacity-card__wait { color: var(--sk-warn); }
+@media (width < 1320px) { .capacity-card { display: none; } }
+
+.capacity-pop { display: grid; gap: 12px; width: min(320px, calc(100vw - 32px)); padding: 14px; }
+.capacity-pop__title { margin: 0; color: var(--sk-ink); font-size: 13px; font-weight: 600; }
+.capacity-pop__bar { width: 100%; height: 6px; }
+.capacity-pop__track { fill: var(--sk-sunk); }
+.capacity-pop__fill { fill: var(--sk-ok); }
+.capacity-pop__bar[data-tone="warn"] .capacity-pop__fill { fill: var(--sk-warn); }
+.capacity-pop__bar[data-tone="bad"] .capacity-pop__fill { fill: var(--sk-bad); }
+.capacity-pop__said { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.capacity-pop__held { margin: 0; color: var(--sk-warn); font-size: 12px; }
+.capacity-pop__set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.capacity-pop__cap { min-width: 2ch; text-align: center; font-weight: 600; }
+.capacity-pop__source { color: var(--sk-ink3); font-size: 12px; }
+.capacity-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
+.capacity-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }
