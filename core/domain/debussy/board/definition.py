@@ -426,6 +426,7 @@ class Definition:
     lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
     routines: tuple[Routine, ...] = ()
     watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0046); None: no task master
+    model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0050); empty: it declares its own definition
 
     def agent(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""

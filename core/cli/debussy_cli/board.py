@@ -260,7 +260,7 @@ def list_(
 
     def row(b: BoardView) -> str:
         shape = "unreadable" if b.problem else f"{len(b.states)} state(s)"
-        return f"{b.id:<20} {shape:>11}  {b.name}"
+        return f"{b.id:<20} {shape:>11}  {b.name}" + (f"  [model {b.model}]" if b.model else "")
 
     def text(listing: BoardListing) -> str:
         rows = [row(b) for b in listing.boards]

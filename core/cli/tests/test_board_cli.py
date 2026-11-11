@@ -83,7 +83,8 @@ def test_show_list_edit(world, tmp_path, cli, verb):
     cli("board", "edit", "--id", "livraison", "--file", str(f))
     assert "activity: failed first, late after 45 min awaiting the Director" in cli("board", "show", "--id", "livraison").output
     listed = cli("board", "list").output
-    assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 1 of 1 board(s)" in listed
+    assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 3 of 3 board(s)" in listed
+    assert "poste-master-livraison" in listed and "[model poste]" in listed
     assert json.loads(cli("board", "list", "-q", "zzz", "--json").output)["total"] == 0
 
 
@@ -107,7 +108,7 @@ def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_one
     (world.folder / "casse.toml").write_text("[board]\n")
     out = cli("board", "list").output
     assert "-- 0 of 0 board(s)" in out and "not a board:" in out and "casse.toml" in out
-    assert cli("board", "sync").output.strip() == "registered flux; adopted -"
+    assert cli("board", "sync").output.strip() == "registered flux, poste-instance, poste-master-flux; adopted -"
     assert cli("board", "sync").output.strip() == "registered -; adopted -"
     (world.folder / "flux.toml").write_text(FLOW + "\n# édité\n")
     assert "edited" not in cli("board", "show", "--id", "flux").output

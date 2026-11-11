@@ -17,7 +17,8 @@ def test_a_board_asked_for_starts_its_author_session_and_is_listed_as_pending(cl
 def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, world):
     world.define("livraison", FLOW)
     listing = client.get("/boards").json()
-    assert listing["total"] == 1 and listing["boards"][0]["id"] == "livraison"
+    assert listing["total"] == 3 and listing["boards"][0]["id"] == "livraison"
+    assert [b["model"] for b in listing["boards"]] == ["", "poste", "poste"]
     d = client.get("/boards/livraison").json()
     assert "file" not in d and d["definition"] == FLOW  # polled: it reads no file
     assert client.get("/boards/livraison/file").json()["status"] == "same"  # its own route
