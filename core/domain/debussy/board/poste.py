@@ -1,0 +1,73 @@
+"""poste: the model of a post's board (ADR 0051), pure. A board whose file says `model = "poste"` takes its whole definition from `TEXT`,
+the core's, the same for every post; its cards are the **requests** made of the post. `stub(name)` is the three-line file such a board
+starts from; `INSTANCE` and `master_of(board)` are the ids of the boards the core gives the posts, and `MODELS` the models a file may take."""
+
+from __future__ import annotations
+
+import json
+
+NAME = "poste"
+INSTANCE = "poste-instance"  # the board of the Instance Master's requests
+PREFIX = "poste-"  # what no board of the instance's own may begin with: the core's
+
+TEXT = """[board]
+name = "Requêtes"
+icon = "inbox"
+master = false
+
+[[types]]
+id = "requete"
+label = "Requête"
+
+[[states]]
+id = "cadrage"
+label = "Cadrage"
+from = ["en-cours", "sans-suite"]
+
+[[states]]
+id = "en-cours"
+label = "En cours"
+from = ["cadrage", "fait"]
+
+[[states]]
+id = "fait"
+label = "Fait"
+from = ["en-cours"]
+end = "success"
+fold = true
+
+[[states]]
+id = "sans-suite"
+label = "Sans suite"
+from = ["cadrage", "en-cours"]
+end = "failure"
+fold = true
+
+[[columns]]
+id = "cadrage"
+label = "Cadrage"
+states = ["cadrage"]
+
+[[columns]]
+id = "en-cours"
+label = "En cours"
+states = ["en-cours"]
+
+[[columns]]
+id = "termine"
+label = "Terminé"
+states = ["fait", "sans-suite"]
+"""
+
+MODELS = {NAME: TEXT}  # by the name a file gives to `model`
+OWN = ("name", "description", "icon", "color")  # what a file that takes a model still says: its look; the rest is the model's
+
+
+def master_of(board: str) -> str:
+    """The id of the board of `board`'s Board Master's requests."""
+    return f"{PREFIX}master-{board}"
+
+
+def stub(name: str) -> str:
+    """The file of a post's board: the model it takes and the name it is shown by."""
+    return f'[board]\nmodel = "{NAME}"\nname = {json.dumps(name, ensure_ascii=False)}\n'

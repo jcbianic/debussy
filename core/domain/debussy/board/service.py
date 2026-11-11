@@ -264,7 +264,7 @@ class Boards:
         self, key: str, text: str, caller: Caller, conversation: str = "", new: bool = False, files: list[Attachment] | None = None
     ) -> Told:
         """The message to the master, in the conversation it names, its agent born when there is none to speak to (to repair the
-        board's file, if it no longer reads)."""
+        board's file, if it no longer reads); refused when the board has no master."""
         if not files:
             checked_text(text)
         with self._lock:
@@ -272,6 +272,8 @@ class Boards:
             groups = tuple(self._store.groups(b.id))
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
+        if x is not None and x.master is None:
+            raise refused("NO_MASTER", f"le board {b.id} n'a pas de master (master = false dans son fichier) : personne à qui parler")
         name = x.name if x else b.name
         brief = prompts.brief(b.id, x, self._cards(b.id), groups) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""

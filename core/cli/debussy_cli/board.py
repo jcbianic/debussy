@@ -226,7 +226,10 @@ def show(
         if definition:
             return d.definition.rstrip()
         lines = [board_text(d.board), clone_text(d.clone)]
-        lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+        if d.board.master is None:
+            lines.append("master: no master (master = false)")
+        else:
+            lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
         if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
             lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]

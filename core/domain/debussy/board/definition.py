@@ -437,7 +437,7 @@ class Definition:
     cards: Cycle
     columns: tuple[Column, ...]
     description: str = ""
-    master: Post = MASTER_POST  # its Board Master's post (ADR 0042)
+    master: Post | None = MASTER_POST  # its Board Master's post (ADR 0042); None: `master = false`, it has none
     repository: str = ""  # owner/name; empty: the instance's Product
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
@@ -454,7 +454,7 @@ class Definition:
 
     def posts(self) -> list[tuple[str, Post]]:
         """Every post the board gives, in its file's order, each with what a person reads of it (ADR 0042, D3)."""
-        found = [("Board Master", self.master)]
+        found = [("Board Master", self.master)] if self.master else []
         found += [(stage_post(s.label), s.master) for s in self.cards.states if s.master]
         found += [(self.cards.post(t), t.orchestrator) for t in self.cards.types if t.orchestrator]
         found += [(self.lanes.post(t), t.orchestrator) for t in self.lanes.types if t.orchestrator]

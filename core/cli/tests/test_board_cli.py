@@ -411,6 +411,14 @@ def test_show_workflow_and_card_type_print_what_an_orchestrator_reads(world, cli
     assert cli("board", "show", "--id", "flux", "--workflow", "--definition").exit_code == 2
 
 
+def test_a_board_without_master_says_so_and_refuses_what_is_told_to_it(world, cli):
+    world.define("seul", '[board]\nname = "Seul"\nmaster = false\n[[states]]\nid = "todo"\n')
+    assert "master: no master" in cli("board", "show", "--id", "seul").output
+    r = cli("board", "tell", "--id", "seul", "bonjour")
+    assert r.exit_code == 3 and "NO_MASTER" in r.output
+    assert cli("board", "type", "--id", "seul", "--type", "analyse").exit_code == 3
+
+
 def test_set_changes_a_board_s_name_description_icon_and_colour_alone(world, cli):
     world.define("livraison", LIVRAISON)
     r = cli("board", "set", "--id", "livraison", "--name", "Livrer", "--description", "Ce qui part.", "--icon", "rocket", "--color", "")
