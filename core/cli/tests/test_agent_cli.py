@@ -297,8 +297,13 @@ def test_agent_costs_prints_what_a_session_costs_in_a_window_and_its_exit_codes(
         told = world.assignments.tell(AssignmentTell(name=f"lead-{n}", text="x", birth=Birth(role="lead", owner=f"ticket:{n}")))
         world.agent.finish(told.run, cost=cost)
         world.sessions.sweep()
+    world.at = "2026-11-10T11:00:00Z"
+    gave = world.assignments.tell(AssignmentTell(name="review", text="x", birth=Birth(role="reviewer", owner="assignment:1")))
+    world.agent.finish(gave.run, cost=1.0)
+    world.sessions.sweep()
     world.at = "2026-11-12T10:00:00Z"
     out = agent(world, monkeypatch, "costs", "--name", "lead", noun="agent").output.splitlines()
+    assert out[2:4] == ["own $4.00  delegated $1.00", "  to reviewer  1 delegation(s)  $1.00  mean $1.00  20%"]
     assert out[0] == "lead  2 session(s), 2026-10-14 to 2026-11-12"
     assert out[1] == "mean $2.00  median $2.00  p90 $2.80"
     assert out[-2:] == ["2026-11-09  1 session(s)  $1.00", "2026-11-10  1 session(s)  $3.00"]
