@@ -2,6 +2,7 @@
 
   learn(id, req, caller)     the Director asks an agent to learn from the assignments `req` chooses: a learning born (`learning.py`)
   propose(file, why, caller) a learning's session proposes the file of the agent it studies, kept for the Director to decide
+  decide(id, n, accept)      the Director accepts it (its file written in the instance's repository) or refuses it
   relieve(key, req, why)     a relief relieved: a new assignment born, told the text and what waited; the former one archived
   tell(req, caller)          a message to an agent, by its name; with a birth, the agent of that name, role and owner, born first if
                              there is none (then its first session started with its brief and the message); told through its current
@@ -176,15 +177,59 @@ class Assignments:
             raise invalid("WHY", "dites pourquoi : --why, ce que la proposition change et d'où vient chaque leçon")
         a = self._learning(caller)
         id = a.entry.owner.ref
-        try:
-            identity.parse(id, tomllib.loads(file), "la proposition", self._functions)
-        except tomllib.TOMLDecodeError as e:
-            raise invalid("BAD_AGENT", f"la proposition : {e}") from None
+        if self._parsed(id, file) is None:
+            raise invalid("BAD_AGENT", "la proposition : un fichier vide ne déclare rien")
         assert a.entry.id is not None
         entry = ProposalEntry(agent=id, assignment=a.entry.id, proposed_at=self._clock(), file=file, why=why.strip(), base=self._file(id))
         with self._lock, self._store.transaction():
             kept = self._store.propose(entry)
         [shown] = self._proposals(id, [kept], {a.entry.id: self._view(a)})
+        return shown
+
+    def decide(self, id: str, proposal: int, accept: bool, caller: Caller = DIRECTOR) -> AgentProposal:
+        """The Director's decision on what a learning of `id` proposed (ADR 0042, D8): accepted, its file is written in the instance's
+        repository (`agents/<id>.toml`, left for the instance to commit) and the next assignment of `id` is born of it; refused, nothing
+        is written. Refused to a session, to a proposal already decided, and to an acceptance when the file changed since it was
+        proposed (it would undo what the learning never read), when the proposal no longer reads, or when no instance runs."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur décide d'une proposition (ADR 0042, D8)")
+        d.checked_agent(id)
+        with self._lock:
+            found = next((p for p in self._store.proposals(id) if p.id == proposal), None)
+        if found is None:
+            raise not_found("PROPOSAL", f"pas de proposition {proposal} pour l'agent {id!r}")
+        if found.decision:
+            raise refused("DECIDED", f"la proposition {proposal} est déjà {'acceptée' if found.decision == 'accepted' else 'refusée'}")
+        if accept:
+            self._accepted(id, found)
+        with self._lock, self._store.transaction():
+            if not self._store.decide(proposal, "accepted" if accept else "refused", self._clock()):
+                raise refused("DECIDED", f"la proposition {proposal} vient d'être décidée")
+        return self._shown_proposal(id, proposal)
+
+    def _accepted(self, id: str, p: ProposalEntry) -> None:
+        """The file `p` proposes written as the agent's, once what it was proposed over is still there and it still reads."""
+        if self._agents is None:
+            raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
+        if self._file(id) != p.base:
+            raise refused(
+                "CHANGED",
+                f"{AGENTS}/{id}.toml a changé depuis la proposition : l'accepter défairait ce que la relecture n'a pas lu ;"
+                " refusez-la, et relancez l'apprentissage",
+            )
+        try:
+            self._parsed(id, p.file)
+        except DomainError as e:
+            raise refused("BAD_AGENT", e.why) from None
+        self._agents.mkdir(parents=True, exist_ok=True)
+        (self._agents / f"{id}.toml").write_text(p.file)
+
+    def _shown_proposal(self, id: str, proposal: int) -> AgentProposal:
+        """The proposal `proposal` of `id`, as the agent's page shows it."""
+        learnings = {x.id: x for x in self.owned(learning.owner(id)).assignments}
+        with self._lock:
+            [p] = [p for p in self._store.proposals(id) if p.id == proposal]
+        [shown] = self._proposals(id, [p], learnings)
         return shown
 
     # ------------------------------------------------------------------------------------------------------------------- reads
@@ -355,6 +400,16 @@ class Assignments:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         return path.read_text() if path is not None and path.is_file() else ""
 
+    def _parsed(self, id: str, text: str) -> Agent | None:
+        """The agent a file's text declares (a proposal's, or the one it is read against); None for no text; INVALID when it does not
+        read."""
+        if not text.strip():
+            return None
+        try:
+            return identity.parse(id, tomllib.loads(text), "la proposition", self._functions)
+        except tomllib.TOMLDecodeError as e:
+            raise invalid("BAD_AGENT", f"la proposition : {e}") from None
+
     def _learning(self, caller: Caller) -> Listed:
         """The learning the calling session plays (an assignment of `hr` owned by `agent:<id>`); refused to anyone else."""
         no = refused("LEARNING", "seule une affectation qui apprend propose une version d'un agent (debussy agent learn, ADR 0042, D8)")
@@ -368,18 +423,24 @@ class Assignments:
         return a
 
     def _proposals(self, id: str, proposed: Sequence[ProposalEntry], learnings: Mapping[int, AssignmentView]) -> Sequence[AgentProposal]:
-        """What the learnings of `id` proposed, against its file now: the diff, and what it changes of what makes a version of the
-        agent as the core and the instance declare it (a file that does not read now is said, and changes nothing)."""
+        """What the learnings of `id` proposed: one the Director has not decided against its file now, one decided against the file it
+        was proposed over (what it changed, or would have); the diff, and what it changes of what makes a version of the agent as the
+        core and the instance declare it (a file that does not read now is said, and changes nothing)."""
         core, mine, _ = self._declarations(id)
-        file, now = self._file(id), (core or Agent(id)).over(mine).kept()
+        file, base = self._file(id), core or Agent(id)
         shown = []
         for p in proposed:
             assert p.id is not None
+            against = p.base if p.decision else file
             try:
-                agent, error = identity.parse(id, tomllib.loads(p.file), "la proposition", self._functions), ""
+                agent, error = self._parsed(id, p.file), ""
             except DomainError as e:  # it read when proposed: what it names (a function) changed since
                 agent, error = None, e.why
-            changes = d.changed(now, (core or Agent(id)).over(agent).kept()) if agent is not None else []
+            try:
+                was = base.over(self._parsed(id, against)).kept()
+            except DomainError:  # the file it is read against does not read: the agent as declared now
+                was = base.over(mine).kept()
+            changes = d.changed(was, base.over(agent).kept()) if agent is not None else []
             a = learnings.get(p.assignment)
             shown.append(
                 AgentProposal(
@@ -390,7 +451,7 @@ class Assignments:
                     proposed_at=p.proposed_at,
                     why=p.why,
                     file=p.file,
-                    diff=learning.diff(file, p.file, f"{AGENTS}/{id}.toml"),
+                    diff=learning.diff(against, p.file, f"{AGENTS}/{id}.toml"),
                     changes=changes,
                     version=bool(changes),
                     error=error,
