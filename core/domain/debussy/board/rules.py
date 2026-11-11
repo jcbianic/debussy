@@ -182,7 +182,9 @@ class CycleRules:
         """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`definition.Cycle.demand`)."""
         state, need, wish = self._cycle.demand(facts, to, required, optional)
         label = next(s.label for s in self._cycle.states if s.id == state)
-        return Asked(state=state, label=label, required=list(need), optional=list(wish))
+        t = self._cycle.type_of(facts)
+        briefs = [b for x in (*need, *wish) if (a := t.artifact(x)) is not None and (b := d.brief(a))]
+        return Asked(state=state, label=label, required=list(need), optional=list(wish), briefs=briefs)
 
     def ask_steps(self, facts: d.Facts) -> list[StepView]:
         """The steps a demand may aim at for the card (`definition.Cycle.ask_steps`), with their labels."""
@@ -192,6 +194,7 @@ class CycleRules:
         """The artifacts demanded for the card, state by state, with whether each is required, deposited, missing (`definition.Cycle.demands`)."""
         labels = {s.id: s.label for s in self._cycle.states}
         types = {a.id: a.label for t in self._cycle.types for a in t.artifacts}
+        own = {a.id: a.description for a in self._cycle.type_of(facts).artifacts}
         return [
             DemandedView(
                 state=w.state,
@@ -202,6 +205,7 @@ class CycleRules:
                 deposited=w.deposited,
                 missing=w.missing,
                 always=w.always,
+                description=own.get(w.type, ""),
             )
             for w in self._cycle.demands(facts)
         ]

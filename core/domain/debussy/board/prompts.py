@@ -240,7 +240,10 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
             "captures": " (des captures)",
             "prototype": " (un prototype)",
         }
-        lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
+        for a in t.artifacts:
+            lines.append(f"- `{a.id}` {a.label}" + shown.get(a.form, ""))
+            if a.description:
+                lines.append("  " + a.description.replace("\n", "\n  "))
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
         if any(a.form == "captures" for a in t.artifacts):
