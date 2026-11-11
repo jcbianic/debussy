@@ -1205,6 +1205,7 @@ class Cards:
             t = rules.cards.type_of(Facts(type=c.type))
             found[(c.board, c.type)] = Words(
                 states={s.id: s.label for s in rules.cards.states},
+                columns=tuple(rules.columns),
                 types=tuple(t.artifacts),
                 decisions={x.id: tuple(x.on) for x in t.decisions},
                 kinds={k.id: k.label for k in t.journal},
