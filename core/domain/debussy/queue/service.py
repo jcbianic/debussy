@@ -7,7 +7,7 @@
   output(id, offset)                     what the job wrote from `offset` on, read from its file (a verb of its own, not polled)
   cancel(id)                             a waiting job never starts; a running one has its process group stopped
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
-                                         code's; the Director sets them, anyone reads, the next decision reads them (ADR 0051)
+                                         code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
                                          then as many starts as the cap allows
 

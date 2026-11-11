@@ -1,4 +1,4 @@
-"""The Queue brick's ceilings (ADR 0051): the cap on the jobs running at once, the timeout a job gets when it asks for none, and the level
+"""The Queue brick's ceilings (ADR 0052): the cap on the jobs running at once, the timeout a job gets when it asks for none, and the level
 of the machine that holds the line. The ledger's value, else the environment's, else the code's; the Director sets, anyone reads."""
 
 import sqlite3

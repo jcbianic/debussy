@@ -159,7 +159,7 @@ def test_a_state_the_model_does_not_name_is_refused_by_the_table():
         )
 
 
-# --- cancelling, the timeout, and a start that never ended (ADR 0051, D6)
+# --- cancelling, the timeout, and a start that never ended (ADR 0052, D6)
 
 
 def test_a_job_that_waits_and_is_cancelled_never_starts(world):
