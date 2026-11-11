@@ -31,7 +31,9 @@ from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.text import TITLE_MAX
 
 # what the core writes, by its verbs
-type EntryKind = Literal["created", "type", "state", "archived", "unarchived", "artifact", "decision", "reply", "comment", "progress"]
+type EntryKind = Literal[
+    "created", "type", "state", "archived", "unarchived", "artifact", "decision", "demand", "reply", "comment", "progress"
+]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
 LIFE: tuple[EntryKind, ...] = ("created", "archived", "unarchived")  # lines of its life, not of its work: no intervention
@@ -238,6 +240,23 @@ def _question(q: dict[str, Any], at: str) -> Question:
     if extra["recommend"] and extra["recommend"] not in {p[0] for p in pairs}:
         raise bad("recommend", f"{extra['recommend']!r} n'est pas une de ses options")
     return Question(id, text.strip(), tuple(pairs), extra["context"].strip(), extra["recommend"], extra["why"].strip())
+
+
+PROTOTYPE_MAX = 200_000  # bytes: a page with everything inline, no library
+
+
+def prototype(name: str, data: bytes) -> None:
+    """A prototype's file is checked: an HTML page (`.html`), UTF-8, `PROTOTYPE_MAX` bytes at most. Refused with its place otherwise."""
+    if not name.lower().endswith(".html"):
+        raise invalid("PROTOTYPE", f"{name} : un prototype est un fichier .html")
+    if len(data) > PROTOTYPE_MAX:
+        raise invalid(
+            "PROTOTYPE", f"{name} : un prototype fait {PROTOTYPE_MAX // 1000} Ko au plus (tout est dedans : script, style, images)"
+        )
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise invalid("PROTOTYPE", f"{name} : un prototype est en UTF-8") from None
 
 
 def is_image(head: bytes) -> bool:

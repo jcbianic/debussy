@@ -49,7 +49,11 @@ another brick, an extension):
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issues("livraison", "backlog")       # the issues of one of its issue groups, read on GitHub now: what a card is armed from
     checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
-    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each
+    rules.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
+    rules.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
+    rules.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
+    fold(lines)                                  # what a board reads of a journal (any brick's lines): the last deposit of each type, the last decision of each,
+                                                 # the last demand for each state
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     BoardLimits()                                # the most a caller may type where the console asks it: an id's length
@@ -118,7 +122,9 @@ from debussy.board.views import (
     CardTypeView,
     Checked,
     CloneView,
+    ColumnView,
     DecisionView,
+    DemandedView,
     Designate,
     FileView,
     GroupIssues,
@@ -136,6 +142,7 @@ from debussy.board.views import (
     SetCapacity,
     SetPause,
     StateView,
+    StepView,
     Synced,
     WaitingView,
 )
@@ -200,7 +207,9 @@ __all__ = [
     "CardTypeView",
     "Checked",
     "CloneView",
+    "ColumnView",
     "DecisionView",
+    "DemandedView",
     "Designate",
     "Doing",
     "Facts",
@@ -226,6 +235,7 @@ __all__ = [
     "SetCapacity",
     "SetPause",
     "StateView",
+    "StepView",
     "Synced",
     "WaitingView",
     "Works",

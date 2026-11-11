@@ -1,4 +1,4 @@
-"""A board's watch (ADR 0045, D3, D4): the pass tells the task masters, once per stop, of each card stalled; each keeps `pool` cards
+"""A board's watch (ADR 0046, D3, D4): the pass tells the task masters, once per stop, of each card stalled; each keeps `pool` cards
 at most, a new one is born when all are full, a card finished or archived frees its place. A message, never a barrier; one the pause
 refused is told by a later pass. Through the interface, on an in-memory ledger."""
 
