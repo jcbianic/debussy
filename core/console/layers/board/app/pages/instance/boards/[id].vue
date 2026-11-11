@@ -34,16 +34,17 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
     </template>
     <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
-      <BoardMasterPill :board="data.board" :master="data.master ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
+      <BoardMasterPill v-if="data.board.master" :board="data.board" :master="data.master ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" label="Relire le fichier" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" label="Ses cartes" data-test="board-open" />
     </template>
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
-    <BoardIssueGroups
+    <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ BOARD_POST_MODEL_TEXT }}</BaseNotice>
+    <BoardIssueGroups v-if="!boardIsPost(data.board)"
       v-model:form="groupForm" :groups="data.board.issues" :repository="data.board.repository" :busy="grouping.busy.value" :failure="grouping.failure.value"
       @set="c.setGroup" @remove="c.removeGroup"
     />
-    <div class="board-configure">
+    <div v-if="!boardIsPost(data.board)" class="board-configure">
       <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
       <BoardDefinition v-if="file" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
@@ -54,7 +55,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tellRail" />
       <BoardRepository v-model:path="path" :board="data.board" :clone="data.clone" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" @clone="c.clone" />
     </template>
-    <BoardMaster v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+    <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
   </AppPage>

@@ -35,6 +35,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: `${p
   <BaseFold title="Postes" icon="i-lucide-network">
     <div data-test="agent-posts">
       <BaseFacts :facts="[{ label: 'Fonction', value: agent.function, mono: true }, ...held]" />
+      <p v-for="p in posts.filter((x) => x.requests)" :key="`${p.scope} ${p.post}`"><NuxtLink :to="boardPath(p.requests)" class="agent-link" data-test="agent-post-requests">Requêtes · {{ p.post }}, {{ p.scope_name }}</NuxtLink></p>
       <BaseEmpty v-if="!agent.function">Aucune fonction : il ne tient aucun poste, il ne reçoit que des délégations.</BaseEmpty>
       <BaseEmpty v-else-if="!posts.length">Aucun poste ne le prend encore.</BaseEmpty>
     </div>

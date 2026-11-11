@@ -175,7 +175,12 @@ def test_a_full_board_is_read_whole():
 def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = grammar.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
     assert d.cards.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
-    assert (d.master.agents, d.agents) == (((m.MASTER_ROLE, 1),), ()) and d.repository == "" and d.cards.states[0].when == ()
+    assert (
+        d.master is not None
+        and (d.master.agents, d.agents) == (((m.MASTER_ROLE, 1),), ())
+        and d.repository == ""
+        and d.cards.states[0].when == ()
+    )
     assert d.cards.types == () and d.cards.type("") is None  # no type declared: the board takes no card (ADR 0030)
 
 
@@ -279,7 +284,9 @@ def test_a_board_puts_agents_at_its_posts_declared_by_it_the_instance_or_the_cor
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents={})
     assert e.value.why.startswith("types[0].orchestrator : l'agent 'dev-lead' n'est déclaré ni par le board ([agents.dev-lead])")
-    assert grammar.parse(text).master.agents == (("chef", 1),)  # an adopted definition: its agents are not checked again
+    assert (master := grammar.parse(text).master) is not None and master.agents == (
+        ("chef", 1),
+    )  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'orchestrator = "card-orchestrator"\n')
     assert grammar.parse(core, agents={}).cards.types[0].orchestrator == m.Post(m.ORCHESTRATOR, ((m.ORCHESTRATOR_ROLE, 1),))  # the core's
 
