@@ -29,3 +29,8 @@
 .lane-add__cards { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .lane-add__cards small { color: var(--sk-ink2); }
 .lane-add__none { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+
+/* LaneRail: its orchestrator and the sessions it owns. */
+.lane-orchestrator { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; }
+.lane-sessions { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.lane-sessions li { display: flex; align-items: center; gap: 8px; }
