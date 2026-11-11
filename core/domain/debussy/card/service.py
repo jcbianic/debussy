@@ -53,7 +53,7 @@ state it declares, from where the card is, what it takes to enter holding on wha
 its decisions); the moves a card is shown are its board's judgement of each state (`rules.cards.moves`), the same rule; its activity
 is weighed by its board's rules (`rules.cards.doing`: its end states, how the board weighs it). A board's capacity is how many of its
 cards work at once: a card whose orchestrator works (a run, a gate, a sub-session, a message to read) holds a place; one whose orchestrator rests holds none; a card born when the board is
-full is written whole but its orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`); a board paused waits all of them (ADR 0044). Its
+full is written whole but its orchestrator waits, in the order of the cards' numbers, for the pass to start it (`Turns`); a board paused waits all of them (ADR 0048). Its
 orchestrator works where its board says (`Boards.workdir`). The core moves no card of itself: its orchestrator does (ADR 0021). Every
 line of a journal is written and read through `journal`, which folds it into what the card shows. A card on no board takes any well-formed word. Each write reads what it
 decides on and writes in ONE transaction (BEGIN IMMEDIATE) under the ledger's lock, shared with the other bricks wired on the same

@@ -15,7 +15,7 @@
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   note(key, text, caller)   a line of its journal in the words of who writes it (its master, the Director)
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
-  set_pause(key, req, caller)   the board paused or resumed (ADR 0044), or one of its states (ADR 0037), kept by the ledger; paused(key)
+  set_pause(key, req, caller)   the board paused or resumed (ADR 0048), or one of its states (ADR 0037), kept by the ledger; paused(key)
                             and state_pause(key) read them
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
                             limit); capacity(key) and state_capacity(key) read them
@@ -453,7 +453,7 @@ class Boards:
         return held
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
-        """The board paused or resumed (ADR 0044), or one of its states (`req.state`, ADR 0037). A paused board starts no card in line
+        """The board paused or resumed (ADR 0048), or one of its states (`req.state`, ADR 0037). A paused board starts no card in line
         and opens no routine, its capacity untouched; the cards at work finish. A paused state places no card that was not there when
         it was paused. Kept by the ledger, the machine's, like the capacities; pausing what is paused keeps its first time."""
         del caller  # a setting of this machine, not of the instance's history

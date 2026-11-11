@@ -21,7 +21,7 @@ another brick, an extension):
     boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
     boards.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.state_capacity("livraison")
     boards.set_pause("livraison", SetPause(state="landing", paused=True))   # no card is placed at it any more; boards.state_pause("livraison")
-    boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0044); boards.paused("livraison")
+    boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.paused("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its master writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal
     boards.designate("livraison", "/srv/livraison", caller); boards.clone("livraison", caller)   # its clone on this machine

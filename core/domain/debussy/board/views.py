@@ -57,7 +57,7 @@ class SetCapacity(BaseModel):
 
 class SetPause(BaseModel):
     """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused. With no
-    `state`, the board itself: while it is paused, it starts no card in line and opens no routine (ADR 0044)."""
+    `state`, the board itself: while it is paused, it starts no card in line and opens no routine (ADR 0048)."""
 
     paused: bool
     state: str = ""  # empty: the board's own pause
@@ -424,7 +424,7 @@ class BoardView(View):
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
-    paused: bool = False  # the board is paused (ADR 0044): it starts no card in line, opens no routine; kept by the ledger
+    paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod

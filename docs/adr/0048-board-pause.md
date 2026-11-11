@@ -1,4 +1,4 @@
-# ADR 0044 — La pause d'un board : il ne démarre plus rien de nouveau, sa capacité reste ce qu'elle était
+# ADR 0048 — La pause d'un board : il ne démarre plus rien de nouveau, sa capacité reste ce qu'elle était
 
 **Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Vient de sa demande (carte 61) : une affordance dans la
 console pour mettre un board en pause puis revenir au réglage de capacité précédent, dont l'effet serait « le même que de passer en

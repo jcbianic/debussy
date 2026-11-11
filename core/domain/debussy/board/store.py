@@ -61,7 +61,7 @@ SCHEMA_V7 = """
     CREATE TABLE board_state_pause (board TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, state));
 """
 
-# A board's pause (ADR 0044): since when it starts no card nor routine, set on this machine too, beside its capacity, which it leaves as it is; a
+# A board's pause (ADR 0048): since when it starts no card nor routine, set on this machine too, beside its capacity, which it leaves as it is; a
 # board with no row is not paused.
 SCHEMA_V9 = """
     CREATE TABLE board_pause (board TEXT PRIMARY KEY, since TEXT NOT NULL);

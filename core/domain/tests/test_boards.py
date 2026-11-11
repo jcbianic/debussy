@@ -1218,7 +1218,7 @@ def test_a_capacity_out_of_its_rules_or_on_no_board_is_refused(world):
     assert world.boards.capacity("b") == 0
 
 
-# ---- pause: the board holds back what is new (ADR 0044), a flag of the machine kept beside its capacity
+# ---- pause: the board holds back what is new (ADR 0048), a flag of the machine kept beside its capacity
 
 
 def test_a_board_is_paused_and_resumed_without_touching_its_capacity_nor_its_states(world):
