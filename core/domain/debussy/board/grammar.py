@@ -66,6 +66,10 @@ whose grammar is this module's:
                                         # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
                                         # prototype (one self-contained HTML page the console plays in an isolated frame)
                                         # or link (an https address, a PR, a ticket); see the Card brick
+    optional = false                    # optional: true: a card may never carry it, and no entry or decision may ask for it
+    description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
+                                        # orchestrator reads it under the artifact in `board show --card-type`, with a demand and
+                                        # with the refusal of an entry that asks for it; `card show` prints it
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` or `on` may ask for it
 
@@ -178,6 +182,7 @@ from debussy.board.model import (
     CORE_AGENTS,
     CORE_KINDS,
     DEFAULT_ICON,
+    DESCRIPTION_MAX,
     DIRECTOR_ONLY,
     EVERY,
     EVERY_MAX,
@@ -790,13 +795,18 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional", "description"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
-        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at))
+        description = self.text(a.get("description", ""), f"{at}.description", one_line=False)
+        if len(description) > DESCRIPTION_MAX:
+            raise self.bad(f"{at}.description", f"{DESCRIPTION_MAX} caractères au plus")
+        return ArtifactType(
+            id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at), description=description
+        )
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
         """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the

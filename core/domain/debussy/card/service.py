@@ -431,7 +431,7 @@ class Cards:
         step = cycle.demand(facts, req.to.strip(), req.required, req.optional)
         labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
         words = [f"« {labels[a]} » (obligatoire)" for a in step.required] + [f"« {labels[a]} » (facultatif)" for a in step.optional]
-        text = f"pour « {step.label} » : {', '.join(words)}"
+        text = "\n".join([f"pour « {step.label} » : {', '.join(words)}", *step.briefs])
         return self._store.write(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
 
     def write(self, key: str, req: Write, caller: Caller = DIRECTOR) -> Written:

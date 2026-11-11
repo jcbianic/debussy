@@ -248,6 +248,9 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"its journal takes (card write): {kinds}")
         if c.brief:
             lines += ["", c.brief.rstrip(), ""]
+        lines += [
+            f"shelf {t.type}  {t.label}: {t.description}" for g in d.groups for t in g.types if t.description and not t.count
+        ]  # what an empty shelf is waiting for
         for a in d.artifacts:
             lines.append(
                 f"artifact {a.id}  {a.label}: {a.name}" + (f"  {a.url}" if a.url and a.url != a.name else "") + f"  by {a.actor_name}"
@@ -256,11 +259,13 @@ def show(id: Id = "", as_json: Json = False) -> None:
                 answered = f"answered {q.answer.label or '-'}" + (f": {q.answer.note}" if q.answer.note else "") if q.answer else "open"
                 lines.append(f"  question {q.id}  {q.text}  [{', '.join(o.id for o in q.options)}]  {answered}")
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
-        lines += [
-            f"demand {x.state}: {x.type_label} {'required' if x.required else 'optional'}, {'deposited' if x.deposited else 'missing'}"
-            + ("  (the board asks it anyway)" if x.always else "")
-            for x in d.demands
-        ]
+        for want in d.demands:
+            lines.append(
+                f"demand {want.state}: {want.type_label} {'required' if want.required else 'optional'}, {'deposited' if want.deposited else 'missing'}"
+                + ("  (the board asks it anyway)" if want.always else "")
+            )
+            if want.description:
+                lines.append(f"  {want.description}")
         lines += [
             f"{e.at}  {e.actor_name:<20} {e.kind:<8} "
             + (f"{e.label}: " if e.label else "")
