@@ -490,10 +490,11 @@ class Cards:
         words = self._words([c], {c.board: rules})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
-    def answer(self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR) -> Answered:
+    def answer(self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR, closing: str = "") -> Answered:
         """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
         answer, valid for any question), written in the journal, a line each, all or none, then told to its orchestrator in one
-        message, unless it answered itself. The last answer to a question counts; an answer moves nothing."""
+        message, unless it answered itself. A `closing` word (not blank) is written after them, a line of its own, and ends that message.
+        The last answer to a question counts; an answer moves nothing."""
         self._own(key, caller)
         batch = [req] if isinstance(req, Answer) else list(req)
         if not batch:
@@ -512,6 +513,9 @@ class Cards:
                 entries.append(
                     j.answer(c.id, self._clock(), caller, text, Reply(a.artifact, a.question, a.option, a.note.strip()), c.state)
                 )
+            word = closing.strip()
+            if word:
+                entries.append(j.closing(c.id, self._clock(), caller, word, c.state))
             for e in entries:
                 self._store.write(e)
         texts = [t for t, _ in said]
@@ -520,6 +524,8 @@ class Cards:
         else:
             lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
             body = f"Réponses sur ta carte {c.id} « {c.title} » :\n" + "\n".join(lines)
+        if word:
+            body += f"\nMessage du Directeur : {word}"
         told, why = self._tell_orchestrator(c, body, caller)
         return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
 
