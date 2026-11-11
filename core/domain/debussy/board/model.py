@@ -86,6 +86,7 @@ POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 type ActivityWord = Literal["done", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
 FORMS = ("file", "questionnaire", "link", "captures", "prototype")  # an artifact type's `form`
+INTERACTIVES = ("never", "optional", "always")  # an artifact type's `interactive`: whether a deposit of it may suspend the verdict
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
@@ -196,6 +197,8 @@ class Facts:
     lines: tuple[Line, ...] = ()
     cards: tuple[str, ...] = ()  # a lane's: the state of each of its cards, not archived; empty for a card
     lanes: tuple[str, ...] = ()  # a lane's: the state of each lane, not archived, that lands in it; empty for a card
+    interactive_at: int = 0  # the place of the last interactive deposit (0: none); a verdict is asked on pieces deposited after it
+    unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
 
 
 class Journaled(Protocol):
@@ -322,6 +325,7 @@ class ArtifactType:
     group: str = ""  # the category the console files it under, with the others of the same group; empty: none
     form: str = "file"  # FORMS: a file shown as it is, a questionnaire the Director answers question by question, a link, captures (a proof plan, then screenshots), or a prototype (one HTML page, played apart)
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit, and no entry or decision may ask for it
+    interactive: str = "never"  # INTERACTIVES: "always" suspends the verdict at each deposit, "optional" when deposited with the flag
     description: str = ""  # what it must hold, in a few lines of free text (DESCRIPTION_MAX): told to the orchestrator when it is asked for
 
 

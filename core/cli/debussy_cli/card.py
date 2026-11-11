@@ -24,9 +24,10 @@
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
-    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--json]
+    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--interactive] [--json]
         the file F, or the https address U (a pull request, a ticket; X its title), deposited on the card as an artifact of type T (its
-        board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it
+        board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it.
+        --interactive: the deposit suspends the verdict until it is answered (exit 2 for a type its board does not declare interactive)
     debussy card links --id N [--json]
         what GitHub says now of the links deposited on the card (open, merged, closed; none when it cannot say): read on demand
     debussy card decide --id N --decision D --option O [--note TEXT] [--ask TYPE[:optional] … [--for S]] [--json]
@@ -394,13 +395,20 @@ def artifact(
     ] = None,
     url: Annotated[str, typer.Option("--url", help="The https address to deposit, for a type that is a link.")] = "",
     title: Annotated[str, typer.Option("--title", help="The title of a link, on one line (default: its address).")] = "",
+    interactive: Annotated[
+        bool,
+        typer.Option(
+            "--interactive",
+            help="The deposit waits for an answer: the verdict is not asked until it is answered and the pieces are deposited again.",
+        ),
+    ] = False,
     as_json: Json = False,
 ) -> None:
     """Deposit files, or a link, on a card, as one version of an artifact type its board declares."""
     if not type or not (file or url):
         raise invalid("ARTIFACT", "give --type, and --file or --url")
     debussy = wiring.debussy()
-    for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title):
+    for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
 
 
