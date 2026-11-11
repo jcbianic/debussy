@@ -64,6 +64,10 @@ whose grammar is this module's:
                                         # or link (an https address, a PR, a ticket); see the Card brick
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` or `on` may ask for it
+    interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire): a deposit of
+                                        # it, flagged (`card artifact --interactive`) when optional, suspends the verdict until it is
+                                        # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
+                                        # verdict (its `on`) are deposited again after it
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -180,6 +184,7 @@ from debussy.board.model import (
     FAILED,
     FORMS,
     ICONS,
+    INTERACTIVES,
     LABEL_MAX,
     LANE_BRANCH,
     LANE_MASTER,
@@ -721,13 +726,16 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
-        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at))
+        interactive = a.get("interactive", "always" if form == "questionnaire" else "never")
+        if interactive not in INTERACTIVES:
+            raise self.bad(f"{at}.interactive", f"{', '.join(INTERACTIVES[:-1])} ou {INTERACTIVES[-1]}, pas {interactive!r}")
+        return ArtifactType(id, self.label(a.get("label"), id, f"{at}.label"), group, form, self.flag(a, "optional", at), interactive)
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
         """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the

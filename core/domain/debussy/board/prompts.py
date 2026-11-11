@@ -43,7 +43,8 @@ LANE_ORCHESTRATION = (
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
     ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
-    " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte."
+    " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte. Un questionnaire est interactif : son"
+    " dépôt suspend le verdict tant qu'une question n'a pas de réponse ; après la réponse, redépose les pièces du verdict."
 )
 
 PROTOTYPE = (
@@ -57,7 +58,8 @@ PROTOTYPE = (
     " Rien n'est écrit sur le seul message : la console montre au Directeur ce que le prototype propose, et le retour ne part qu'à son clic"
     " sur Envoyer. Un seul message attend à la fois, le dernier remplace le précédent : n'en envoie pas deux d'affilée. La page ne sait"
     " pas si son message a été accepté ou refusé (le refus du core n'est montré qu'au Directeur) : ne bâtis pas sur un accusé. Chaque retour"
-    " envoyé t'est dit par un message ; le dernier compte ; il ne déplace pas la carte."
+    " envoyé t'est dit par un message ; le dernier compte ; il ne déplace pas la carte. Dépose-le avec `--interactive` quand tu attends le"
+    " retour du Directeur : le verdict est suspendu jusqu'à son choix ou sa note, puis redépose les pièces du verdict."
 )
 
 CAPTURES = (
@@ -240,7 +242,11 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
             "captures": " (des captures)",
             "prototype": " (un prototype)",
         }
-        lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") for a in t.artifacts]
+        suspends = {
+            "optional": " (interactif si tu le déposes avec `--interactive` : le verdict attend le retour du Directeur)",
+            "always": " (interactif : son dépôt suspend le verdict jusqu'à la réponse du Directeur)",
+        }
+        lines += [f"- `{a.id}` {a.label}" + shown.get(a.form, "") + suspends.get(a.interactive, "") for a in t.artifacts]
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
         if any(a.form == "captures" for a in t.artifacts):
