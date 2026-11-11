@@ -16,7 +16,7 @@ export const DEMO: CardShelf = {
   versions: [{ n: 1, proofs: [], deposits: [deposit(8, "demo", "avant.png"), deposit(9, "demo", "apres.png")], decision: null }],
 };
 export const QUESTIONS: CardShelf = {
-  type: "questions", label: "Questions", form: "questionnaire", description: "", count: 1, awaited: false, open: 1, questions: 0, answered: 0,
+  type: "questions", label: "Questions", form: "questionnaire", description: "", count: 1, awaited: false, open: 1, questions: 2, answered: 1,
   versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
     { id: "mobile", text: "Garder la colonne ?", context: "Elle prend 30 %.", recommend: "keep", why: "Elle sert à trier.",
       options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }], after: null, asked: true,
