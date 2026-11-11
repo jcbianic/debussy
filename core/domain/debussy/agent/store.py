@@ -1,5 +1,6 @@
 """store: the Agent brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own tables, `assignments`: what an agent was born with, and `assignment_ended`: where its pass read up to. What its sessions say of it (how many, their
+brick's dataclasses. It writes only its own tables, `assignments` (what an agent was born with), `agent_proposals` (what a learning
+proposes) and `assignment_ended` (where its pass read the runs that ended up to). What its sessions say of it (how many, their
 cost, whether all are archived) is read from Session's table in a join, never kept twice; its current session is Session's to pick
 (`Sessions.held`).
 
@@ -16,7 +17,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.agent.model import AssignmentEntry, Listed, Owner
+from debussy.agent.model import AssignmentEntry, Listed, Owner, ProposalEntry
 from debussy.kernel.caller import Caller, CallerKind
 from debussy.kernel.sqlite import Ledger
 
@@ -84,8 +85,18 @@ SCHEMA_V6 = """
     ALTER TABLE assignments ADD COLUMN relief INTEGER NOT NULL DEFAULT 0;
 """
 
-# 7. where the pass read the runs that ended up to (`Sessions.ended`): the cursor it keeps, one row, none before its first pass.
+# 7. What a learning proposes (ADR 0042, D8): an agent's file whole, as it would be, and why, for the Director to accept or refuse; and
+# the file it was proposed over (`base`, '' when there was none), which an acceptance must still find.
 SCHEMA_V7 = """
+    CREATE TABLE agent_proposals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT NOT NULL, assignment INTEGER NOT NULL REFERENCES assignments(id),
+      proposed_at TEXT NOT NULL, file TEXT NOT NULL, why TEXT NOT NULL, base TEXT NOT NULL DEFAULT '',
+      decision TEXT NOT NULL DEFAULT '' CHECK (decision IN ('', 'accepted', 'refused')), decided_at TEXT NOT NULL DEFAULT '');
+    CREATE INDEX agent_proposals_agent ON agent_proposals(agent);
+"""
+
+# 8. Where the pass read the runs that ended up to (`Sessions.ended`): the cursor it keeps, one row, none before its first pass.
+SCHEMA_V8 = """
     CREATE TABLE assignment_ended (id INTEGER PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL);
 """
 
@@ -221,6 +232,31 @@ class AssignmentStore:
         self._db.execute(
             "INSERT INTO assignment_ended (id, cursor) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET cursor = excluded.cursor", (cursor,)
         )
+
+    def propose(self, p: ProposalEntry) -> ProposalEntry:
+        cur = self._db.execute(
+            "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why, base) VALUES (?, ?, ?, ?, ?, ?)",
+            (p.agent, p.assignment, p.proposed_at, p.file, p.why, p.base),
+        )
+        return replace(p, id=cur.lastrowid)
+
+    def proposals(self, agent: str) -> list[ProposalEntry]:
+        """What the learnings of `agent` proposed, newest first."""
+        rows = self._db.execute("SELECT * FROM agent_proposals WHERE agent = ? ORDER BY id DESC", (agent,))
+        return [
+            ProposalEntry(
+                agent=r["agent"],
+                assignment=r["assignment"],
+                proposed_at=r["proposed_at"],
+                file=r["file"],
+                why=r["why"],
+                base=r["base"],
+                decision=r["decision"],
+                decided_at=r["decided_at"],
+                id=r["id"],
+            )
+            for r in rows
+        ]
 
     def measured(self, ids: Sequence[int]) -> dict[int, tuple[float, list[tuple[str, str | None]]]]:
         """For each assignment, what its tree cost (its sessions, their sub-sessions, its delegations' at any depth) and its runs, as

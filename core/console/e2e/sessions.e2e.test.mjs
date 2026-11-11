@@ -1767,21 +1767,26 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.goto(`${BASE}/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
-  // its departments first: the core's agents bear none, one column (waited for: the URL changes before the page is drawn)
-  await page.locator("[data-test=org-department]").first().waitFor();
+  // its posts first: each board's Board Master, its agent and its share
+  await page.locator("[data-test=org-post]", { hasText: "Board Master" }).first().waitFor();
+  assert.match(await page.locator("[data-test=org-post]", { hasText: "Board Master" }).first().innerText(), /board-master[\s\S]*100 %/);
+  assert.match(await page.locator("[data-test=org-post]").first().innerText(), /^Instance Master[\s\S]*instance-master/);   // the instance's first
+  await page.keyboard.press("d");   // its departments: the core's agents bear none, one column
+  await page.waitForURL(/view=departments/);
+  await page.locator("[data-test=org-department]").first().waitFor();   // the URL changes before the view is drawn
   assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
   await page.keyboard.press("a");   // a command per view, kept in the URL
   await page.waitForURL(/view=tree/);
   await page.locator("[data-test=org-preview]").waitFor();
   await page.keyboard.press("c");
   await page.waitForURL(/view=constellation/);
-  assert.equal(await page.locator("[data-test=org-star]").count(), 6);
+  assert.equal(await page.locator("[data-test=org-star]").count(), 7);
   await page.keyboard.press("l");
   await page.waitForURL(/view=list/);
   await page.goto(`${BASE}/organisation`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
-  assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "instance", "instance-master", "lane-orchestrator"]);
+  assert.deepEqual(ids, ["board-author", "board-master", "card-orchestrator", "hr", "instance", "instance-master", "lane-orchestrator"]);
   assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
   await page.click("[data-test=agent-row] a:has-text('board-master')");
@@ -1797,6 +1802,13 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Master holds no orchestrator post
   await page.waitForURL(/view=comparison/);
   await page.getByText("Rien à comparer").waitFor();
+  // « Apprendre » (a command too): the Director chooses which assignments the agent RH reads; a learning is born, shown in its view
+  await page.keyboard.press("l");
+  await page.click("[data-test=agent-learn-among] button:has-text('Toutes')");
+  await page.click("button[type=submit]:has-text('Lancer')");
+  await page.waitForURL(/view=learning/);
+  await page.locator("[data-test=agent-learnings] [data-test=assignment-row]").first().waitFor();
+  assert.match(await page.locator("[data-test=agent-learnings]").innerText(), /hr-1/);
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {

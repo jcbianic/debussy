@@ -12,6 +12,9 @@ export type AgentDetail = Schemas["AgentDetail"];
 export type AgentPost = Schemas["AgentPost"];
 export type AgentAssignment = AgentDetail["assignments"][number];
 export type AgentVersion = AgentDetail["versions"][number];
+export type AgentProposal = AgentDetail["proposals"][number];
+export type Learning = Schemas["Learning"];
+export type LearningAmong = NonNullable<Learning["among"]>;
 export type PostComparison = Schemas["PostComparison"];
 export type ComparedAgent = Schemas["ComparedAgent"];
 
@@ -21,8 +24,8 @@ export const agentPath = (id: string) => `/organisation/${encodeURIComponent(id)
 /** Its face, as the gateway serves it from the instance's repository. */
 export const agentFaceUrl = (id: string) => `/api/agents/${encodeURIComponent(id)}/face`;
 
-export type AgentTab = "assignments" | "versions" | "comparison" | "instructions";
-const TABS: readonly AgentTab[] = ["assignments", "versions", "comparison", "instructions"];
+export type AgentTab = "assignments" | "versions" | "comparison" | "instructions" | "learning";
+const TABS: readonly AgentTab[] = ["assignments", "versions", "comparison", "instructions", "learning"];
 type AgentQuery = Record<string, string | (string | null)[] | null | undefined>;
 const first = (v: AgentQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
 
@@ -33,11 +36,12 @@ export const agentTab = (query: AgentQuery): AgentTab => TABS.find((t) => t === 
 export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab === "assignments" ? {} : { view: tab });
 
 /** The views of an agent's page, each list with its count. */
-export const agentTabs = (assignments: number, versions: number, posts: number): { id: AgentTab; label: string; hint: string }[] => [
+export const agentTabs = (assignments: number, versions: number, posts: number, proposals = 0): { id: AgentTab; label: string; hint: string }[] => [
   { id: "assignments", label: `Affectations · ${assignments}`, hint: "chacune avec la version de l'agent dont elle est née" },
   { id: "versions", label: `Versions · ${versions}`, hint: "ce que l'agent était à la naissance de ses affectations" },
   { id: "comparison", label: `Comparaison · ${posts}`, hint: "les agents de chacun de ses postes, comparés sur les affectations du poste" },
   { id: "instructions", label: "Instructions", hint: "ce qu'est l'agent, ajouté au prompt système de Claude Code" },
+  { id: "learning", label: `Apprentissage · ${proposals}`, hint: "ce que ses relectures ont proposé, contre son fichier d'aujourd'hui" },
 ];
 
 /** An agent page's commands (ADR 0031): a view each. The page declares them in its meta and gives them their acts (`agentActs`). */
@@ -46,12 +50,35 @@ export const AGENT_COMMANDS: PageCommands = { page: "Agent", list: [
   { id: "agent.versions", label: "Versions", icon: "i-lucide-history", keys: ["v"] },
   { id: "agent.comparison", label: "Comparaison", icon: "i-lucide-scale", keys: ["o"] },
   { id: "agent.instructions", label: "Instructions", icon: "i-lucide-scroll-text", keys: ["i"] },
+  { id: "agent.learning", label: "Apprentissage", icon: "i-lucide-graduation-cap", keys: ["p"] },
+  { id: "agent.learn", label: "Apprendre de ses affectations", icon: "i-lucide-sparkles", keys: ["l"] },
 ] };
 
-export const agentActs = (show: (t: AgentTab) => void) => ({
+export const agentActs = (show: (t: AgentTab) => void, learn: () => void) => ({
   "agent.assignments": () => show("assignments"), "agent.versions": () => show("versions"), "agent.comparison": () => show("comparison"),
-  "agent.instructions": () => show("instructions"),
+  "agent.instructions": () => show("instructions"), "agent.learning": () => show("learning"), "agent.learn": learn,
 });
+
+/** Which assignments a learning reads (ADR 0042, D8): what the Director chooses from, in the dialog. */
+export const LEARNING_AMONG: { id: LearningAmong; label: string }[] = [
+  { id: "version", label: "Depuis sa version" }, { id: "last", label: "Les dernières" }, { id: "all", label: "Toutes" },
+];
+
+/** The dialog's form before the Director touches it: the assignments born of its version now, five when it is the last ones. */
+export const emptyLearning = (): Required<Learning> => ({ among: "version", last: 5 });
+
+/** What the gateway is sent: the count only when it counts. */
+export const toLearningRequest = (f: Required<Learning>): Learning => (f.among === "last" ? { among: "last", last: f.last } : { among: f.among });
+
+const CHANGED: Record<string, string> = { instructions: "instructions", skills: "skills", allowed_tools: "outils permis", disallowed_tools: "outils interdits" };
+
+/** Whether a proposal makes a new version, and what of the agent it changes; or the same version. */
+export const agentProposalMakes = (p: Pick<AgentProposal, "version" | "changes">): string =>
+  p.version ? `Nouvelle version : ${p.changes.map((c) => CHANGED[c] ?? c).join(", ")}` : "Même version : ni ses instructions ni ses permissions ne changent";
+
+/** The Director's decision on a proposal, or that it waits for it. */
+export const agentProposalDecision = (decision: string): { label: string; tone: "warn" | "ok" | "neutral" } =>
+  decision === "accepted" ? { label: "acceptée", tone: "ok" } : decision === "refused" ? { label: "refusée", tone: "neutral" } : { label: "en attente du Directeur", tone: "warn" };
 
 /** A row of a post's comparison: an agent, then each of its versions under it, the figures the brick tallied (ADR 0042, D9). */
 export type ComparedRow = Omit<ComparedAgent, "versions" | "name"> & { key: string; label: string; version: number };

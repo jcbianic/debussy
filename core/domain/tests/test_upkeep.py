@@ -228,16 +228,17 @@ def test_the_master_is_drawn_from_the_instance_s_post_when_born_and_keeps_its_ag
     master = world.assignments.get(MASTER).assignment
     assert (master.name, master.role, master.owner) == (MASTER, "ravel", "instance:demo") and asked[0] == (["ravel", "satie"], [2, 1])
     assert [a.owner_name for a in world.assignments.list(role=ROLE).assignments] == [MASTER, MASTER]
-    assert [(p.scope, p.scope_name, p.post, p.function, p.weight, p.share) for p in kept.posts("ravel")] == [
-        ("instance:demo", "Démo", "Instance Master", "instance-master", 2, 67)
+    assert [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share, p.on_duty) for p in kept.posts()] == [
+        ("ravel", "instance:demo", "Démo", "Instance Master", "instance-master", 2, 67, True),  # its master, born of ravel
+        ("satie", "instance:demo", "Démo", "Instance Master", "instance-master", 1, 33, False),
     ]
-    assert kept.posts("faure") == []
 
 
 def test_without_a_post_the_master_is_the_cores_agent_and_holds_it_whole(world, kept):
+    assert [p.on_duty for p in kept.posts()] == [False]  # no master born yet: nobody on duty
     kept.start("x")
     assert world.assignments.get(MASTER).assignment.role == MASTER
-    assert [(p.post, p.share) for p in kept.posts(MASTER)] == [("Instance Master", 100)]
+    assert [(p.agent, p.post, p.share) for p in kept.posts()] == [(MASTER, "Instance Master", 100)]
 
 
 def test_a_post_that_takes_an_agent_of_another_function_does_not_read_and_says_why(world, tmp_path):
@@ -248,7 +249,7 @@ def test_a_post_that_takes_an_agent_of_another_function_does_not_read_and_says_w
         with pytest.raises(DomainError) as e:
             act()
         assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "instance.master" in e.value.why
-    assert kept.posts("ravel") == []  # what runs does not read: it shows no post
+    assert kept.posts() == []  # what runs does not read: it shows no post
 
 
 @pytest.mark.parametrize(
