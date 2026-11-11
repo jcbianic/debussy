@@ -263,8 +263,12 @@ class Cycle:
 
     def awaited(self, f: Facts) -> tuple[Decision, ...]:
         """The decisions a card awaits: of its type, asked by a condition of a state it may come to (by `from`), the artifacts they are
-        on deposited, and none taken since their last deposit. In the order its type declares them."""
+        on deposited, and none taken since their last deposit. In the order its type declares them. None while an interactive deposit
+        waits for its answer (`Facts.unresolved`), and a decision is awaited only on artifacts deposited after the last interactive
+        deposit (`Facts.interactive_at`): the answer opens nothing, the orchestrator deposits the pieces again."""
         t = self.type_of(f)
+        if f.unresolved:
+            return ()
         asked = {
             c.decision
             for s in self.states
@@ -274,7 +278,7 @@ class Cycle:
         }
         found: list[Decision] = []
         for x in t.decisions:
-            if x.id not in asked or any(a not in f.deposits for a in x.on):
+            if x.id not in asked or any(f.deposits.get(a, 0) < f.interactive_at or a not in f.deposits for a in x.on):
                 continue
             last = f.decisions.get(x.id)
             if last is None or last[1] < max((f.deposits[a] for a in x.on), default=0):

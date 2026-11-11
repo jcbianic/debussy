@@ -262,32 +262,50 @@ class Cards:
             return self._view(self._need(key))
 
     def deposit(
-        self, key: str, type: str, file: Path | None = None, caller: Caller = DIRECTOR, *, url: str = "", title: str = ""
+        self,
+        key: str,
+        type: str,
+        file: Path | None = None,
+        caller: Caller = DIRECTOR,
+        *,
+        url: str = "",
+        title: str = "",
+        interactive: bool = False,
     ) -> ArtifactView:
         """One file, or one link, deposited: a version of its type (see `deposit_set`)."""
-        return self.deposit_set(key, type, [file] if file else [], caller, url=url, title=title)[0]
+        return self.deposit_set(key, type, [file] if file else [], caller, url=url, title=title, interactive=interactive)[0]
 
     def deposit_set(
-        self, key: str, type: str, files: Sequence[Path], caller: Caller = DIRECTOR, *, url: str = "", title: str = ""
+        self,
+        key: str,
+        type: str,
+        files: Sequence[Path],
+        caller: Caller = DIRECTOR,
+        *,
+        url: str = "",
+        title: str = "",
+        interactive: bool = False,
     ) -> list[ArtifactView]:
         """`files`, or the link `url`, deposited on the card as artifacts of `type`, which its board declares: one version of that type.
         The type's form says which: a link takes an address (https, `URL_MAX` characters at most) and a title for its line (default:
         the address), the other forms files. Each file is copied into the media (with the lock released), then all are written in the
         journal, or none. A deposit replaces nothing; the last version of a type is the one the card shows. A questionnaire is read and
-        checked first: its questions go into its line."""
+        checked first: its questions go into its line. `interactive`: the deposit suspends the verdict until it is answered, which its
+        type allows (`interactive` optional or always; an always type is interactive with no flag), or it is refused."""
         self._own(key, caller)
         with self._lock:
             c = self._live(key)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = self._boards.rules(c.board).cards.artifact(Facts(type=c.type), type)
+        interactive = self._interactive(a, interactive)
         if a.form == "link":
             if files or not url.strip():
                 raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
             address = _checked_url(url)
             with self._lock, self._store.transaction():
                 c = self._live(key)
-                what = Deposit(a.id, "", url=address, set=uuid4().hex[:8])
+                what = Deposit(a.id, "", url=address, set=uuid4().hex[:8], interactive=interactive)
                 e = self._store.write(j.deposit(c.id, self._clock(), caller, checked_title(title) or address, what, c.state))
             return j.artifacts([e], Words(types=(a,)), self._names([caller]))
         if url.strip() or title.strip():
@@ -307,7 +325,12 @@ class Cards:
                 lines = [
                     self._store.write(
                         j.deposit(
-                            c.id, self._clock(), caller, f.name, Deposit(a.id, n, q, token, plan=plans.get(f), shot=shots.get(f)), c.state
+                            c.id,
+                            self._clock(),
+                            caller,
+                            f.name,
+                            Deposit(a.id, n, q, token, plan=plans.get(f), shot=shots.get(f), interactive=interactive),
+                            c.state,
                         )
                     )
                     for f, n, q in zip(files, names, asked, strict=True)
@@ -317,6 +340,15 @@ class Cards:
                 self._media.drop(c.id, n)
             raise
         return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
+
+    def _interactive(self, a: ArtifactTypeView, flag: bool) -> bool:
+        """Whether a deposit of type `a` is interactive: always for an `always` type, when flagged for an `optional` one, and the flag is
+        refused on a type that is never interactive."""
+        if flag and a.interactive == "never":
+            raise invalid(
+                "INTERACTIVE", f"« {a.label} » n'est pas interactif : le board ne le déclare pas (interactive = optional ou always)"
+            )
+        return a.interactive == "always" or flag
 
     def _captures(self, a: ArtifactTypeView, files: Sequence[Path]) -> tuple[dict[Path, d.Plan], dict[Path, d.Shot]]:
         """Of the form captures, a deposit is its manifest (one TOML: the plan and the captures it describes) and those images: each file
