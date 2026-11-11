@@ -33,7 +33,7 @@ const emit = defineEmits<{ select: [id: string] }>();
             <span class="card-tab__label">{{ t.label }}</span>
             <span v-if="cardDemandMark(demands, t.type)" class="card-tab__ask" role="img" :aria-label="cardDemandMark(demands, t.type)" :title="cardDemandMark(demands, t.type)" :data-missing="demands.some((d) => d.type === t.type && d.missing) || undefined"><UIcon name="i-lucide-hand-helping" /></span>
             <span v-if="t.awaited || t.open" class="card-tab__dot" :title="t.awaited ? 'Une décision attend' : `${t.open} question(s) ouverte(s)`" />
-            <span class="card-tab__count num">{{ t.count }}</span>
+            <span class="card-tab__count num" :data-test="`card-tab-count-${t.type}`">{{ t.form === "questionnaire" ? `${t.answered}/${t.questions}` : t.count }}</span>
           </button>
         </li>
       </ul>
