@@ -1387,6 +1387,9 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
   await page.locator("[data-test=card-versions] img").waitFor();
   assert.ok(await page.locator("[data-test=card-versions] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
+  assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
   // Its Diff tab: what its orchestrator's run changed (the fake `claude` edits notes.md and writes new.txt), each file folded into its diff.
   await page.click("[data-test=card-tab-diff]");
   await page.locator("[data-test=card-change]", { hasText: "notes.md" }).waitFor();
@@ -1474,6 +1477,19 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.click("[data-test=card-answer-tri-a]");
   await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
   assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
+});
+
+test("a card whose orchestrator ran opens on its talk until it is read, when no verdict has anything to show", async () => {
+  const r = await gateway(`/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un message à lire", board: "livraison" }),
+  });
+  const { id } = await r.json();
+  for (let i = 0; i < 100 && ((await (await gateway(`/cards/${id}`)).json()).orchestrator?.runs ?? 0) < 1; i++) await new Promise((r) => setTimeout(r, 200));   // its orchestrator has run
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await page.locator("[data-test=card-tab-talk][aria-selected=true]").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-unread-talk.png") });   // for a demo, not a check
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);   // read since: it opens on the journal
+  await page.locator("[data-test=card-tab-journal][aria-selected=true]").waitFor();
 });
 
 test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", async () => {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { QUESTIONS } from "../../../test/fixtures.ts";
+import { BRANCHING, QUESTIONS } from "../../../test/fixtures.ts";
 import Questionnaire from "./Questionnaire.vue";
 
 const props = { shelf: QUESTIONS, busy: false, failure: "" };
@@ -73,4 +73,39 @@ test("an older deposit stays below, read only, and a refusal is shown", async ()
 test("a questionnaire with no question deposited says so", async () => {
   const { find } = await mount(Questionnaire, { ...props, shelf: { ...QUESTIONS, count: 0, versions: [] } });
   assert.match(find("[data-test=card-questionnaire]")!.textContent!, /Aucune question n'est posée\./);
+});
+
+test("a question that follows an option shows when the draft chose it, and the progress counts the questions asked", async () => {
+  const { find, emitted } = await mount(Questionnaire, { ...props, shelf: BRANCHING });
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");   // « pourquoi » is not asked yet
+  await click(find("[data-test=card-answer-mobile-drop]"));
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 3");
+  await click(find("[data-test=card-next]"));
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 2 / 3");
+  assert.ok(find("[data-test=card-question-pourquoi]"));
+  await click(find("[data-test=card-answer-pourquoi-wide]"));
+  await click(find("[data-test=card-next]"));
+  await click(find("[data-test=card-answer-tri-a]"));
+  await click(find("[data-test=card-next]"));
+  await click(find("[data-test=card-prev]"));
+  await click(find("[data-test=card-prev]"));
+  await click(find("[data-test=card-prev]"));
+  await click(find("[data-test=card-answer-mobile-keep]"));   // the branch closes: « pourquoi » leaves the draft
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
+  await click(find("[data-test=card-next]"));
+  assert.ok(find("[data-test=card-question-tri]"));
+  await click(find("[data-test=card-next]"));
+  assert.equal(find("[data-test=card-recap-pourquoi]"), null);
+  await click(find("[data-test=card-send]"));
+  assert.deepEqual(emitted.answer, [[[
+    { artifact: 30, question: "mobile", option: "keep", note: "" },
+    { artifact: 30, question: "tri", option: "a", note: "" },
+  ]]]);
+});
+
+test("a free answer to the question it follows does not ask it", async () => {
+  const { find } = await mount(Questionnaire, { ...props, shelf: BRANCHING });
+  await click(find("[data-test=card-answer-other-mobile]"));
+  await type(find("[data-test=card-answer-note-mobile]"), "Ça dépend.");
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
 });
