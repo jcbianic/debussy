@@ -7,7 +7,8 @@
                                          polls it) and says only the capacity; `get` also reads the machine, to say that it is what holds a job
   wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
   output(id, offset)                     what the job wrote from `offset` on, read from its file (a verb of its own, not polled)
-  cancel(id)                             a waiting job never starts; a running one has its process group stopped
+  cancel(id, caller)                     a waiting job never starts; a running one has its process group stopped. Its owner's or the Director's:
+                                         another session is refused (NOT_YOURS), a guard against a mistake, never a boundary (ADR 0018)
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
                                          code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
@@ -117,11 +118,13 @@ class Queue:
         text, next_offset = self._executor.output(id, offset)
         return OutputView(text=text, offset=next_offset)
 
-    def cancel(self, id: int) -> JobView:
+    def cancel(self, id: int, caller: Caller = DIRECTOR) -> JobView:
         with self._lock, self._store.transaction():
             row = self._store.get(id)
             if row is None:
                 raise not_found("JOB", f"aucun job {id}")
+            if caller.kind == "session" and who.key(caller) != row["owner"]:
+                raise refused("NOT_YOURS", f"le job {id} n'est pas à cette session : seul son propriétaire, ou le Directeur, l'annule")
             if row["state"] not in ("queued", "running"):
                 raise refused("ENDED", f"le job {id} est déjà terminé")
             self._store.end(id, "cancelled", self._clock(), None, was=row["state"])

@@ -92,6 +92,12 @@ lancer `node --test` elle-même ; la file protège de l'oubli, pas d'une session
 (`--detach` rend l'id) ; `run list|show|cancel|output|ceilings`. La console liste ce qui tourne et ce qui attend, la raison de l'attente, la sortie
 (un verbe à part, `output`, hors de ce que la console sonde) et annule.
 
+**La passerelle** (livrée, tranche 8a, `gateway/queue.py`) : `GET /queue/jobs` (la liste que la console sonde : le grand livre seul, chaque job avec son rang et, de la capacité, pourquoi il attend),
+`GET /queue/jobs/{id}` (lit aussi la charge de la machine pour dire qu'elle retient : pas fait pour être sondé), `GET /queue/jobs/{id}/output?offset=` (la lecture du fichier, le verrou relâché),
+`POST /queue/jobs/{id}/cancel`, `GET|PUT /queue/ceilings` ; et, sur les routes d'un board, `GET|PUT /boards/{id}/queue-share` et `GET /boards/{id}/test` (ses étapes de test). Elle agit comme le Directeur
+(ADR 0027) : régler est à lui, une session qui passe par la CLI est refusée (`DIRECTOR_ONLY`, 409). Annuler est au **propriétaire du job ou au Directeur** (`NOT_YOURS`, 409/exit 3, pour une autre
+session : une garde contre l'erreur, jamais une frontière, ADR 0018). La liste n'est pas bornée : elle grossit avec l'historique, une pagination ou une purge viendra avec la console.
+
 ## Le découpage
 
 1. Le squelette, cette ADR et les mots *Job* et *File* du glossaire (livré ici). 2. Le cœur : modèle, `submit`/`get`, la passe, le superviseur,
