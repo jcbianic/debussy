@@ -1,5 +1,5 @@
 // An open card: its read (read again and again) and its acts (change its state or its type, archive it, unarchive it, decide,
-// ask for artifacts for a step ahead, answer a question of a questionnaire, answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
+// ask for artifacts for a step ahead, answer a questionnaire (all its answers in one send), answer a line that waits, comment a capture, write to its journal, tell its orchestrator).
 // The detail page speaks to the gateway only through here.
 import type { CardAnswer, CardChoice, CardComment, CardPrototypeMessage, CardReply } from "../utils/cards";
 import { CARD_PROTOTYPE_NOTE, emptyCardWrite } from "../utils/cards";
@@ -24,7 +24,7 @@ export function useCard(id: Ref<string>) {
   const asking = useAct();
   const demand = (ask: Schemas["Ask"]) => asking.run(async () => { await api.demand(id.value, ask); await refresh(); });
   const answering = useAct();
-  const answer = (a: CardAnswer) => answering.run(async () => { await api.answer(id.value, a); await refresh(); });
+  const answer = (a: CardAnswer | CardAnswer[]) => answering.run(async () => { await api.answer(id.value, a); await refresh(); });
   const prototyping = useAct();
   /** What a prototype proposed, sent once the Director confirmed it: a choice is an answer to the questionnaire it names, a note a line of
    *  the journal; the core refuses what the questionnaire or the board does not know, and its why is in `prototyping.failure`. */

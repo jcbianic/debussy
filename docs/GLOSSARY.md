@@ -413,7 +413,10 @@ _Avoid_: Screenshot set, proof, evidence
 **Questionnaire**:
 An artifact whose type's form is `questionnaire`: questions the orchestrator puts to the Director, each with its options, and
 the one it recommends and why, read and checked when it is deposited. The Director **answers** each question, an option, a note or
-both; an answer is a line of the journal, told to the orchestrator, and moves nothing (ADR 0025). French: *questionnaire*.
+both (a note alone is a free answer, valid for any question), alone or in a batch; an answer is a line of the journal, a batch told to the
+orchestrator once, and moves nothing; a card whose current questionnaire has an unanswered question *asks*: an interactive session is awaited, no verdict (ADR 0023, D15; ADR 0025). A
+question may follow an option of an earlier one (`after`): it is **asked** only when that option was chosen; a question not asked is not
+open, and an answer to it is refused (ADR 0025, D2 bis). French: *questionnaire*.
 _Avoid_: Form, survey, poll
 
 **Course**:
@@ -473,8 +476,9 @@ _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
 What a card is doing now, in one word the core computes from its state, what it awaits (the decisions the Director alone takes, the
-waiting lines he may answer) and its assignments' sessions: *done*, *awaits* (the Director), *failed*, *running*, *queued* (a gate holds
-its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+waiting lines he may answer) and its assignments' sessions: *done*, *awaits* (the Director's verdict), *failed*, *running*, *asks* (a questionnaire has open questions: an interactive session is
+awaited, and the answers go to its orchestrator's queue; it comes after the work), *queued* (a gate holds its orchestrator, or its board
+is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
@@ -580,7 +584,8 @@ What the Director asks for a step of a card, one step at a time: at its creation
 card type declares) he wants for a step ahead, each **required** or **optional**. It is a line of the card's journal (kind `demand`),
 never rewritten; the last demand for a step replaces the one before, and demands for different steps stand together. A board that
 names `{ demanded = true }` in a state keeps the card out of it until each required artifact is deposited after the demand; an
-optional one is shown, never in the way. A demand aims only at a state that names that condition. It adds to the board's own
+optional one is shown, never in the way. A demand aims only at a state that declares the types it may ask (`demandable = [...]`,
+which also applies the demands there), and names only those; a state with none is asked nothing. It adds to the board's own
 conditions (a note the board always asks for stays asked, and a type the board already asks for must also be deposited after the
 demand), never lifts them. French: *demande*.
 _Avoid_: Request (a message, a `Tell`), requirement, order

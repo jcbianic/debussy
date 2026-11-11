@@ -134,6 +134,7 @@ id = "review"
 [[states]]
 id = "delivered"
 when = [{ decision = "validation" }, { demanded = true }]
+demandable = ["demo", "pr"]
 [agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]
@@ -383,11 +384,48 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
+    assert "activity running since" in cli("card", "show", "--id", "1").output  # its orchestrator works: the answers go to its queue
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert "activity asks since 2026-" in cli("card", "show", "--id", "1").output  # an interactive session is awaited, no verdict
+    assert json.loads(cli("card", "awaiting", "--json").output)["cards"] == []  # the Director's queue is the verdicts'
     r = cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "a", "--note", "Comme partout.")
-    assert r.exit_code == 0 and r.output.strip() == "answered Quel tri ? : Activité  told to the orchestrator (queued)"
+    assert r.exit_code == 0 and r.output.strip() == "answered Quel tri ? : Activité  told to the orchestrator (resumed)"
     assert "  question tri  Quel tri ?  [a, c]  answered Activité: Comme partout." in cli("card", "show", "--id", "1").output
     assert cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "z").exit_code == 2
     assert cli("card", "answer", "--id", "1", "--artifact", "9", "--question", "tri", "--option", "a").exit_code == 1
+
+
+def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, tmp_path, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    f = tmp_path / "q.toml"
+    f.write_text(
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
+    )
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
+    free = cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--note", "Un tri à moi.")  # no option: a free answer
+    assert free.exit_code == 0 and free.output.startswith("answered Quel tri ? : Un tri à moi.")
+    before = len(world.sessions.get("card-1").messages)
+    batch = tmp_path / "a.json"
+    batch.write_text(
+        json.dumps([{"artifact": 3, "question": "tri", "option": "a"}, {"artifact": 3, "question": "col", "note": "Les miennes."}])
+    )
+    r = cli("card", "answer", "--id", "1", "--batch", str(batch))
+    assert r.exit_code == 0 and r.output.splitlines()[:3] == [
+        "answered 2:",
+        "  Quel tri ? : Activité",
+        "  Quelles colonnes ? : Les miennes.",
+    ]
+    assert len(world.sessions.get("card-1").messages) == before + 1
+    assert json.loads(cli("card", "answer", "--id", "1", "--batch", str(batch), "--json").output)["count"] == 2
+    batch.write_text(json.dumps([{"artifact": 3, "question": "tri", "option": "z"}]))
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2  # all or none
+    batch.write_text("{pas une liste")
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2
+    assert cli("card", "answer", "--id", "1", "--batch", str(tmp_path / "absent.json")).exit_code == 1
 
 
 ISSUES = '[board]\nname = "P"\n[[types]]\nid = "idea"\n[[types]]\nid = "fix"\n[[states]]\nid = "todo"\n'

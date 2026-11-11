@@ -1385,6 +1385,9 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   assert.equal(await page.locator("[data-test=card-tab-demo]").getAttribute("aria-selected"), "true");
   await page.locator("[data-test=card-versions] img").waitFor();
   assert.ok(await page.locator("[data-test=card-versions] img").evaluate((img) => img.naturalWidth === 1));   // served, and drawn
+  // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
+  assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
   // Its Diff tab: what its orchestrator's run changed (the fake `claude` edits notes.md and writes new.txt), each file folded into its diff.
   await page.click("[data-test=card-tab-diff]");
   await page.locator("[data-test=card-change]", { hasText: "notes.md" }).waitFor();
@@ -1472,6 +1475,19 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.click("[data-test=card-answer-tri-a]");
   await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
   assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
+});
+
+test("a card whose orchestrator ran opens on its talk until it is read, when no verdict has anything to show", async () => {
+  const r = await gateway(`/cards`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un message à lire", board: "livraison" }),
+  });
+  const { id } = await r.json();
+  for (let i = 0; i < 100 && ((await (await gateway(`/cards/${id}`)).json()).orchestrator?.runs ?? 0) < 1; i++) await new Promise((r) => setTimeout(r, 200));   // its orchestrator has run
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await page.locator("[data-test=card-tab-talk][aria-selected=true]").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-unread-talk.png") });   // for a demo, not a check
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);   // read since: it opens on the journal
+  await page.locator("[data-test=card-tab-journal][aria-selected=true]").waitFor();
 });
 
 test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", async () => {
@@ -1925,6 +1941,26 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
   await page.getByRole("button", { name: "Remettre la valeur de l'environnement" }).click();   // the instance's own value again, for the tests that follow
   await page.locator("[data-test=ceilings-source]", { hasText: "valeur par défaut" }).waitFor();
   assert.equal((await cap.innerText()).trim(), "4");
+});
+
+test("the header's capacity card shows the runs over the cap on any page, and its popover sets the cap", async () => {
+  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs
+  await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the card gives way to the crumbs
+  await page.goto(`${BASE}/account`);   // a page that is not the Sessions'
+  const card = page.locator("[data-test=capacity-card]");
+  await card.waitFor();
+  assert.match(await card.getAttribute("title"), /0 session\(s\) en cours sur 4/);
+  await card.click();
+  const cap = page.locator("[data-test=capacity-cap]");
+  assert.equal((await cap.innerText()).trim(), "4");
+  await page.click("[data-test=capacity-more]");
+  await cap.getByText("5", { exact: true }).waitFor();
+  await page.locator("[data-test=capacity-card][title*='sur 5']").waitFor();
+  assert.equal((await (await gateway("/sessions/ceilings")).json()).cap, 5, "the ledger has it");
+  await page.getByRole("button", { name: "Remettre la valeur de l'environnement" }).click();   // the instance's own value again, for the tests that follow
+  await page.locator("[data-test=capacity-card][title*='sur 4']").waitFor();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1200, height: 800 });
 });
 
 test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, a reached budget holds the message and waits for the Director on the instance's page, and « Sans budget » lifts it", async () => {
@@ -2451,7 +2487,7 @@ test("a board that declares no lane type opens no lane, and the form says why", 
   errors.splice(before).forEach((e) => assert.match(e, /status of 404/));
 });
 
-// A board whose steps ask what the Director demanded (`{ demanded = true }`, ADR 0044): its verdict opens « Construction », which
+// A board whose steps ask what the Director demanded (`demandable`, ADR 0044): its verdict opens « Construction », which
 // also waits for what the card was created with; « À valider » waits for what the verdict asked.
 const DEMANDES = `
 [board]
@@ -2481,12 +2517,13 @@ label = "Cadrage"
 id = "build"
 label = "Construction"
 from = ["framing"]
-when = [{ decision = "framing" }, { demanded = true }]
+when = { decision = "framing" }
+demandable = ["framing", "proto"]
 [[states]]
 id = "validation"
 label = "À valider"
 from = ["build"]
-when = { demanded = true }
+demandable = ["shots"]
 `;
 
 test("the Director asks for artifacts step by step, and the board keeps the card out of a step until the required ones are deposited", async () => {
@@ -2520,8 +2557,8 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await verdict.waitFor();
   await shot("3-verdict-replie");
   await verdict.locator("[data-test=ask-toggle]").click();
+  await verdict.locator("[data-test=ask-step]").selectOption("validation");   // the captures are demandable for « À valider » alone
   await verdict.locator("[data-test=ask-shots] .ask__lock").click();
-  await verdict.locator("[data-test=ask-step]").selectOption("validation");
   await shot("3-verdict");
   await page.click("[data-test=card-option-framing-go]");
   await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
