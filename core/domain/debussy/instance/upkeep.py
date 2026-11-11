@@ -39,7 +39,7 @@ from pathlib import Path
 from pydantic import Field
 
 from debussy.agent import Agent, AgentPost, Assignments, AssignmentTell, Birth
-from debussy.board import Post, read_post
+from debussy.board import POSTE_INSTANCE, Post, read_post
 from debussy.instance.attention import Attention, Change, changes
 from debussy.instance.cycle import Cycle, Phase
 from debussy.instance.product import ProductCheck
@@ -227,6 +227,7 @@ class Upkeep:
                 weight=w,
                 share=shares[a],
                 on_duty=a == duty,
+                requests=POSTE_INSTANCE,
             )
             for a, w in post.agents
         ]

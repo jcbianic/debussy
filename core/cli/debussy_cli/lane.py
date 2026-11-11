@@ -1,9 +1,10 @@
 """lane: the noun of the Lane brick. Each verb parses its options, calls `Lanes`, prints the view.
 
-debussy lane open --id I --board B --title T [--brief X] [--type T] [--destination D] [--json]
+debussy lane open --id I --board B --title T [--brief X] [--type T] [--destination D] [--message M] [--json]
     a new lane, the Director's act (exit 3 for a session): its id names its branch (`1.8.0`; not `1..8`, `1.8.` or `1.8.0.lock`), its
     board and lane type (default: the board's first) are fixed, it is born in the first state of its type's path and lands in the
-    trunk, or in the lane D of its board that lands in none. Prints `opened <id> « <title> »`
+    trunk, or in the lane D of its board that lands in none. With --message, its orchestrator is started on it (exit 1 if its type
+    declares none, and no lane is opened). Prints `opened <id> « <title> »`
 debussy lane show --id I [--json]
     a lane: its board, type, state, where it lands, its branch, its brief, where it may go (and why not) and its journal
 debussy lane list [--board B] [-a] [--json]
@@ -17,11 +18,17 @@ debussy lane join --id I --card N [--card M …] [--move] [--json]
 debussy lane leave --id I --card N [--card M …] [--json]
     the Director's act (exit 3 for a session): cards leave the lane (exit 1 if one is not there), their orchestrators are told to aim at
     the default branch again. Prints `left <id>: <cards>`
+debussy lane progress --id I TEXT [--json]
+    where the lane is, in a few words on one line, for its journal (exit 3 on an archived lane); the last one is what is shown of it
+debussy lane tell [TEXT…] --id I [--prompt-file F] [--json]
+    say something to the lane's orchestrator, an agent the lane owns; when it has none, the message makes it born and starts it on its
+    board's words, the lane and its cards (exit 1 if the lane's type declares none). Nothing else starts it
 debussy lane archive --id I [--reason R] [--json]
     the Director's act (exit 3 for a session): out of the default lists, its state no longer changes; the journal says who and why"""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -29,7 +36,7 @@ import typer
 from debussy.kernel.errors import invalid
 from debussy.lane import LaneDetail, LaneListing, LaneRoster, LaneView, NewLane
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, output
+from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
 app = typer.Typer(
     help="Lanes: open one on a board, read it, list them, change its state, bring cards in and out, archive it.", no_args_is_help=True
@@ -54,10 +61,13 @@ def open_(
     destination: Annotated[
         str, typer.Option(help="The lane it lands in, one of its board's that lands in none (default: the trunk).")
     ] = "",
+    message: Annotated[str, typer.Option(help="A first message for its orchestrator, which starts it.")] = "",
     as_json: Json = False,
 ) -> None:
     """Open a lane on a board (the Director's act)."""
-    req = NewLane.model_validate({"id": id, "board": board, "title": title, "brief": brief, "type": type, "destination": destination})
+    req = NewLane.model_validate(
+        {"id": id, "board": board, "title": title, "brief": brief, "type": type, "destination": destination, "message": message}
+    )
     debussy = wiring.debussy()
     output(debussy.lanes.open(req, caller_of(debussy)), as_json, lambda x: f"opened {x.id} « {x.title} »")
 
@@ -84,6 +94,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"board {x.board}  type {x.type}  state {x.state}  created {x.created_at}",
             f"lands in {lands(x)}  branch {x.branch}",
         ]
+        lines += [f"doing {d.activity.word}" + (f"  orchestrator {d.activity.orchestrator_name}" if d.activity.orchestrator else "")]
+        lines += [f"progress {d.activity.progress}"] if d.activity.progress else []
         lines += [f"cards {' '.join(str(c) for c in d.cards)}"] if d.cards else []
         lines += [f"archived {x.archived_at}"] if x.archived_at else []
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
@@ -119,6 +131,33 @@ def state(
     """Change a lane's state if its board admits it; the journal says who and when."""
     debussy = wiring.debussy()
     output(debussy.lanes.set_state(_needed(id), to, caller_of(debussy)), as_json, lambda x: f"state {x.id} {x.state}")
+
+
+@app.command()
+@guarded
+def progress(
+    text: Annotated[list[str] | None, typer.Argument(help="Where the lane is, in a few words on one line.")] = None,
+    id: Id = "",
+    as_json: Json = False,
+) -> None:
+    """Say where the lane is, in one line, for its journal; the Director reads it on the board."""
+    debussy = wiring.debussy()
+    output(debussy.lanes.progress(_needed(id), " ".join(text or []), caller_of(debussy)), as_json, lambda x: f"progress {id}: {x.text}")
+
+
+@app.command()
+@guarded
+def tell(
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined); or --prompt-file.")] = None,
+    id: Id = "",
+    prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Say something to the lane's orchestrator; when it has none, the message makes it born, an agent the lane owns."""
+    body = read_text(prompt_file) if prompt_file else " ".join(text or [])
+    debussy = wiring.debussy()
+    told = debussy.lanes.tell(_needed(id), body, caller_of(debussy))
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
 @app.command()

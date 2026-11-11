@@ -100,3 +100,25 @@ def test_cards_join_move_and_leave_a_lane_and_the_lane_serves_them_in_its_boards
     assert client.post("/lanes/1.8.0/join", json={"cards": []}).status_code == 422
     assert client.post("/lanes/1.8.0/join", json={}).status_code == 422
     assert client.get("/lanes/7.7.7/cards").status_code == 404
+
+
+def test_a_lane_is_told_and_says_where_it_is_and_its_page_shows_its_orchestrator(client, world):
+    from conftest import LANE_BOARD
+
+    board = LANE_BOARD.format(name="flux").replace('id = "release"\n', 'id = "release"\norchestrator = "chef"\n', 1)
+    world.define("flux", board + '[agents.chef]\nfunction = "lane-master"\ninstructions = "Tu fais avancer ta lane."\n')
+    client.post("/lanes", json={"id": "1.8.0", "board": "flux", "title": "La 1.8.0"})
+    assert client.get("/lanes/1.8.0").json()["orchestrator"] is None
+    told = client.post("/lanes/1.8.0/tell", json={"text": "Prépare le scope"})
+    assert told.status_code == 200 and told.json()["name"] == "lane-1.8.0"
+    page = client.get("/lanes/1.8.0").json()
+    assert page["orchestrator"]["name"] == "lane-1.8.0" and [s["name"] for s in page["sessions"]] == ["lane-1.8.0"]
+    said = client.post("/lanes/1.8.0/progress", json={"text": "Le scope est posé"})
+    assert said.status_code == 200 and said.json()["kind"] == "progress"
+    assert client.get("/lanes/1.8.0").json()["activity"]["progress"] == "Le scope est posé"
+    assert client.post("/lanes/1.8.0/tell", json={"text": " "}).status_code == 422
+    assert client.post("/lanes/7.7.7/tell", json={"text": "x"}).status_code == 404
+    client.post("/lanes", json={"id": "t", "board": "flux", "title": "T", "type": "feature"})
+    assert client.post("/lanes/t/tell", json={"text": "x"}).status_code == 404  # its type declares no orchestrator
+    client.post("/lanes/1.8.0/archive")
+    assert client.post("/lanes/1.8.0/progress", json={"text": "x"}).status_code == 409
