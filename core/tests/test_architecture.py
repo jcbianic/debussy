@@ -323,7 +323,10 @@ FOR_TESTS = {
     "account": set(),
     "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
 }
-VERBS_FOR_TESTS = {"card": {"deposit"}}  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
+VERBS_FOR_TESTS = {
+    "card": {"deposit"},
+    "board": {"addressee"},  # whose requests a post's board holds: Card's wake-up reads it (ADR 0051, the next slice)
+}  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
 
 
 def exported(module: str) -> list[str]:

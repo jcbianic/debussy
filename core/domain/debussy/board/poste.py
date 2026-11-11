@@ -71,3 +71,11 @@ def master_of(board: str) -> str:
 def stub(name: str) -> str:
     """The file of a post's board: the model it takes and the name it is shown by."""
     return f'[board]\nmodel = "{NAME}"\nname = {json.dumps(name, ensure_ascii=False)}\n'
+
+
+def addressee(board: str) -> tuple[str, str] | None:
+    """Whose requests the core's board `board` holds: `("instance", "")`, or `("master", <board>)` for a Board Master's; None for another id."""
+    if board == INSTANCE:
+        return ("instance", "")
+    head = master_of("")
+    return ("master", board.removeprefix(head)) if board.startswith(head) and len(board) > len(head) else None

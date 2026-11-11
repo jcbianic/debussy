@@ -393,6 +393,7 @@ class _Reader:
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
         self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "watch"})
         head = self.table(data.get("board"), "board")
+        model = head["model"] if isinstance(head.get("model"), str) else ""
         if "model" in head:
             data, head = self.modeled(data, head)
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
@@ -415,7 +416,9 @@ class _Reader:
         )
         routines = self.routines(data.get("routines", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
-        return Definition(name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, watch)
+        return Definition(
+            name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, watch, model
+        )
 
     def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
         """The document of a file that takes a model (ADR 0051): the model's, with the look the file keeps for itself (`poste.OWN`);
