@@ -3,12 +3,13 @@
 // click opens their tab, `open`), since when it awaits, and offers its options (a green one opens the way, the others go back to its
 // orchestrator with their note). An option that asks for a note is chosen once it is written, and then is the main button, the green one stepping back. The card computes what it awaits;
 // this draws it and says what was chosen, with what the Director asks for the next step (BaseAsk: artifacts, required or optional).
-// The band stays on screen when the page has scrolled, so it says first whose decisions they are: the card's number and title, with its board's icon.
+// The band stays on screen when the page has scrolled, so it says first whose decisions they are: one line of pills (its board, its
+// number, its state, the decision and how long it has awaited), then the card's title, large. Its buttons are as tall as the note they answer.
 import type { CardAwaited, CardChoice, CardView } from "../../utils/cards";
 
 withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string }[]; card: Pick<CardView, "id" | "title">; boardIcon?: string }>(),
-  { types: () => [], steps: () => [], boardIcon: "" },
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string }[]; card: Pick<CardView, "id" | "title" | "state">; boardIcon?: string; boardName?: string }>(),
+  { types: () => [], steps: () => [], boardIcon: "", boardName: "" },
 );
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
 const notes = ref<Record<string, string>>({});
@@ -23,26 +24,32 @@ function choose(decision: string, option: string) {
 
 <template>
   <section class="card-ask" aria-label="Ce qu'elle attend" data-test="card-decisions">
-    <p class="card-ask__card" data-test="card-decisions-card">
-      <UIcon v-if="boardIcon" :name="cardBoardIcon(boardIcon)" />
-      <span class="num">n° {{ card.id }}</span> · <span class="card-ask__title">{{ card.title }}</span>
-    </p>
+    <div class="card-ask__head" data-test="card-decisions-card">
+      <div class="card-ask__pills">
+        <span v-if="boardName || boardIcon" class="card-ask__pill" data-test="card-decisions-board"><UIcon v-if="boardIcon" :name="cardBoardIcon(boardIcon)" />{{ boardName }}</span>
+        <span class="card-ask__pill num" data-test="card-decisions-id">n° {{ card.id }}</span>
+        <span v-if="card.state" class="card-ask__pill card-ask__pill--state" data-test="card-decisions-state">{{ card.state }}</span>
+        <template v-for="x in decisions" :key="x.id">
+          <span class="card-decision-title" :data-decision-label="x.id">
+            <UIcon name="i-lucide-gavel" />
+            <b>{{ x.label }}</b>
+            <small v-if="x.deposits.length">sur
+              <button v-for="d in x.deposits" :key="d.id" type="button" class="card-link card-decision__on" @click="emit('open', d.type)">{{ d.name }}</button>
+            </small>
+            <small v-else-if="x.on.length">sur {{ x.on.join(", ") }}</small>
+            <small v-if="x.since" class="num" data-test="card-decision-since">· attendue depuis {{ lasting(x.waiting) }}</small>
+            <small v-if="x.by">· du Directeur</small>
+          </span>
+        </template>
+      </div>
+      <h2 class="card-ask__title" data-test="card-decisions-title">{{ card.title }}</h2>
+    </div>
     <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
-      <p class="card-decision-title">
-        <UIcon name="i-lucide-gavel" />
-        <b>{{ x.label }}</b>
-        <small v-if="x.deposits.length">sur
-          <button v-for="d in x.deposits" :key="d.id" type="button" class="card-link card-decision__on" @click="emit('open', d.type)">{{ d.name }}</button>
-        </small>
-        <small v-else-if="x.on.length">sur {{ x.on.join(", ") }}</small>
-        <small v-if="x.since" class="num" data-test="card-decision-since">· attendue depuis {{ lasting(x.waiting) }}</small>
-        <small v-if="x.by">· du Directeur</small>
-      </p>
       <div class="card-decision__act">
         <UTextarea v-model="notes[x.id]" class="field-wide" :rows="3" autoresize :maxrows="8" placeholder="Une note, pour l'orchestrateur" :data-test="`card-note-${x.id}`" />
         <div class="card-options">
           <UButton
-            v-for="o in x.options" :key="o.id" size="sm" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"
+            v-for="o in x.options" :key="o.id" size="xl" class="card-options__btn" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"
             :label="o.label" :loading="busy" :disabled="!cardCanChoose(o, notes[x.id] ?? '')" :data-test="`card-option-${x.id}-${o.id}`"
             @click="choose(x.id, o.id)"
           />
