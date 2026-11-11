@@ -437,7 +437,8 @@ class Assignments:
         return path
 
     def persona(self, owner: str) -> AgentPersona | None:
-        """The persona of the agent that owns a session (`owner`, what its view says), read from its file today: what a conversation
+        """The persona of the agent that owns a session (`owner`: the session view's `owner`, `assignment:<id>`; not an assignment's
+        name, which `get` also takes), read from its file today: what a conversation
         shows of who speaks. None when no agent does (the Director, a session, a brick above's own); NOT_FOUND when it names an
         assignment there is none of. A file that does not read gives the core's."""
         if not owner.startswith("assignment:"):
