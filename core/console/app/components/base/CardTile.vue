@@ -24,7 +24,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
-        <span v-if="a.word === 'awaits'" class="cardtile__pip" role="img" aria-label="À toi" />
+        <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active }}</span>
         <UIcon v-else :name="look.icon" class="icon-s" :aria-label="label" />
         <span v-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet." data-test="board-card-stalled">sans un mot</span>
@@ -69,7 +69,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
           <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === "start" ? "Démarrer" : "Relancer" }}
         </button>
         <NuxtLink v-else-if="look.act === 'open'" :to="to" class="cardtile__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />Ouvrir</NuxtLink>
-        <NuxtLink v-if="look.act === 'answer'" :to="to" class="cardtile__cell" data-kind="asks" data-test="board-answer"><UIcon name="i-lucide-message-circle" class="icon-s" />Répondre</NuxtLink>
+        <NuxtLink v-if="look.act === 'answer'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-answer"><UIcon name="i-lucide-message-circle-reply" class="icon-s" />Répondre</NuxtLink>
         <NuxtLink v-if="look.act === 'decide'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-decide"><UIcon name="i-lucide-gavel" class="icon-s" />Trancher</NuxtLink>
       </div>
     </template>
