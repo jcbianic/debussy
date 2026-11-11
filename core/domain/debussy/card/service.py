@@ -802,7 +802,7 @@ class Cards:
         state's outcome: "" until it is at an end state) and how many times the Director stepped in (`model.interventions`). From the
         ledger alone: what the Agent brick compares an agent's page on."""
         found = []
-        for board in dict.fromkeys(p.scope.removeprefix("board:") for p in self._boards.posts(agent)):
+        for board in dict.fromkeys(p.scope.removeprefix("board:") for p in self._boards.posts() if p.agent == agent):
             rules = self._boards.rules(board)  # it reads: `posts` gives none of a board that does not
             with self._lock:
                 cards = self._store.listed(board=board, archived=None)

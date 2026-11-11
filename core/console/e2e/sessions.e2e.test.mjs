@@ -1767,7 +1767,12 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.goto(`${BASE}/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
-  // its departments first: the core's agents bear none, one column
+  // its posts first: each board's Board Master, its agent and its share
+  await page.locator("[data-test=org-post]", { hasText: "Board Master" }).first().waitFor();
+  assert.match(await page.locator("[data-test=org-post]", { hasText: "Board Master" }).first().innerText(), /board-master[\s\S]*100 %/);
+  assert.match(await page.locator("[data-test=org-post]").first().innerText(), /^Instance Master[\s\S]*instance-master/);   // the instance's first
+  await page.keyboard.press("d");   // its departments: the core's agents bear none, one column
+  await page.waitForURL(/view=departments/);
   assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
   await page.keyboard.press("a");   // a command per view, kept in the URL
   await page.waitForURL(/view=tree/);
