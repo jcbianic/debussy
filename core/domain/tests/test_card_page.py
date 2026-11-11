@@ -411,10 +411,10 @@ def test_a_questionnaire_with_open_questions_makes_the_card_await_the_director_u
     assert auto.cards.get("1").activity.word != "awaits"
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):  # the card's page and its board's
-        assert (read().word, read().since) == ("awaits", q.at)
+        assert (read().word, read().since) == ("asks", q.at)
     assert [a.card.id for a in auto.cards.awaiting().cards] == [1]
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
-    assert placed_card(auto).activity.word == "awaits"  # one question is still open
+    assert placed_card(auto).activity.word == "asks"  # one question is still open
     auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
     assert auto.cards.get("1").activity.word != "awaits" and placed_card(auto).activity.word != "awaits"
     assert auto.cards.awaiting().cards == []
@@ -424,7 +424,7 @@ def test_a_questionnaire_with_open_questions_makes_the_card_await_the_director_u
 def test_only_the_current_version_of_a_questionnaire_makes_the_card_wait(auto, tmp_path):
     first = deposit(auto, "questions", tmp_path, "v1.toml", QUESTIONS)
     second = deposit(auto, "questions", tmp_path, "v2.toml", "[[questions]]" + QUESTIONS.split("[[questions]]")[1])
-    assert placed_card(auto).activity.word == "awaits"
+    assert placed_card(auto).activity.word == "asks"
     auto.cards.answer("1", Answer(artifact=second.id, question="mobile", option="keep"), DIRECTOR)
     assert placed_card(auto).activity.word != "awaits"  # the first version's open questions are no longer asked
     assert first.id != second.id
