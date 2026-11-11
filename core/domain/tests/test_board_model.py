@@ -849,7 +849,9 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_unless_something_r
     assert word(sub_waiting=0) == "idle"
     assert word(awaits=True) == "awaits"
     assert word(asks=True) == "asks" and word(asks=True, sub_waiting=0) == "asks"  # asking comes before the queue of a sub-session
-    assert word(asks=True, active=1) == "running" and word(asks=True, awaits=True) == "awaits"
+    assert (
+        word(asks=True, active=1) == "asks" and word(asks=True, awaits=True) == "asks"
+    )  # a reply is due before the work and the verdict (ADR 0023, D16)
     assert word(orchestrator="failed") == "failed"
     assert word(end=True) == "done"
 
@@ -1070,8 +1072,8 @@ def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_t
 ASKED = minimal(
     TYPE
     + '[[types.artifacts]]\nid = "framing"\n[[types.artifacts]]\nid = "shots"\nlabel = "Captures"\n[[types.artifacts]]\nid = "proto"\n',
-    states='[[states]]\nid = "framing"\n[[states]]\nid = "review"\nwhen = { demanded = true }\n'
-    '[[states]]\nid = "validation"\nwhen = [{ artifact = "framing" }, { demanded = true }]\n'
+    states='[[states]]\nid = "framing"\n[[states]]\nid = "review"\ndemandable = ["shots", "proto"]\n'
+    '[[states]]\nid = "validation"\nwhen = [{ artifact = "framing" }, { demanded = true }]\ndemandable = ["shots", "framing", "proto"]\n'
     '[[states]]\nid = "done"\n',
 )
 
@@ -1124,6 +1126,50 @@ def test_a_demand_adds_to_the_boards_rules_and_never_lifts_them():
     assert e.value.why == "pour entrer dans validation, il faut un artefact « framing »"
 
 
+def test_a_state_that_declares_demandable_applies_the_demands_once_and_one_that_does_not_asks_nothing():
+    by_id = {x.id: x for x in grammar.parse(ASKED).cards.states}
+    assert by_id["review"].demandable == ("shots", "proto")
+    assert by_id["review"].when == (m.Demanded(),)  # added: what may be demanded is applied
+    assert by_id["validation"].when == (m.Deposited("framing"), m.Demanded())  # written already: not doubled
+    assert by_id["framing"].demandable == () and by_id["done"].demandable == ()
+    with pytest.raises(DomainError) as e:  # a state that only applies demands, with nothing declared, offers no type
+        grammar.parse(ASKED.replace('demandable = ["shots", "proto"]', "when = { demanded = true }")).cards.demand(
+            Facts("framing", type="t"), "review", ["shots"], []
+        )
+    assert "ne se laisse rien demander" in e.value.why
+
+
+def test_a_demand_names_only_the_types_the_step_makes_demandable():
+    c = grammar.parse(ASKED).cards
+    assert c.demand(Facts("framing", type="t"), "review", ["shots"], ["proto"])[0] == "review"
+    with pytest.raises(DomainError) as e:
+        c.demand(Facts("framing", type="t"), "review", ["shots"], ["framing"])  # declared by the type, not demandable for `review`
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEMAND")
+    assert e.value.why == "« framing » ne se demande pas pour l'état « review » : shots, proto"
+
+
+@pytest.mark.parametrize(
+    ("value", "where"),
+    [
+        ('["plan"]', "states[1].demandable : 'plan' n'est pas un type d'artefact"),
+        ('["diff", "diff"]', "states[1].demandable : diff est déclaré deux fois"),
+        ("[]", "states[1].demandable : au moins un type d'artefact"),
+        ('"diff"', "states[1].demandable : une liste est attendue"),
+        ("[3]", "states[1].demandable"),
+    ],
+)
+def test_demandable_is_a_list_of_artifact_types_the_board_declares_once_each(value, where):
+    board = minimal(
+        TYPE + '[[types.artifacts]]\nid = "diff"\n', states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\ndemandable = {value}\n'
+    )
+    assert where in refused(board)
+
+
+def test_a_lane_state_has_no_demandable():
+    lanes = '[lanes]\n[[lanes.states]]\nid = "open"\ndemandable = ["x"]\n[[lanes.types]]\nid = "release"\n'
+    assert "lanes.states[0]" in refused(minimal(TYPE, states='[[states]]\nid = "a"\n') + lanes)
+
+
 @pytest.mark.parametrize(
     ("when", "where"),
     [
@@ -1152,7 +1198,8 @@ def test_a_demand_aims_at_the_next_state_of_the_path_unless_one_ahead_is_named()
         ("framing", "", ["shots"], ["shots"], "« shots » est demandé obligatoire et facultatif"),
         ("framing", "", ["plan"], [], "n'a pas de type d'artefact 'plan' : framing, shots, proto"),
         ("framing", "mars", ["shots"], [], "n'a pas d'état 'mars'"),
-        ("review", "done", ["shots"], [], "l'état « done » n'applique pas les demandes"),
+        ("review", "done", ["shots"], [], "l'état « done » ne se laisse rien demander"),
+        ("framing", "", ["shots"], ["plan"], "n'a pas de type d'artefact 'plan'"),
         ("review", "framing", ["shots"], [], "une demande vise une étape à venir : validation, done"),
         ("review", "review", ["shots"], [], "une demande vise une étape à venir"),
         ("done", "", ["shots"], [], "une demande vise une étape à venir : aucune"),
@@ -1179,7 +1226,10 @@ def test_the_demands_of_a_card_say_for_each_type_whether_it_is_required_deposite
 
 def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_apply_demands():
     c = grammar.parse(ASKED).cards
-    assert [s.id for s in c.ask_steps(Facts("framing", type="t"))] == ["review", "validation"]  # `done` applies none
+    assert [(s.id, s.demandable) for s in c.ask_steps(Facts("framing", type="t"))] == [
+        ("review", ("shots", "proto")),
+        ("validation", ("shots", "framing", "proto")),
+    ]  # `done` declares none
     assert [s.id for s in c.ask_steps(Facts("review", type="t"))] == ["validation"]  # `review` itself is where the card is
     assert c.ask_steps(Facts("validation", type="t")) == ()  # nothing ahead applies demands
     assert c.ask_steps(Facts("gone", type="t")) == ()  # a stray has no step to come

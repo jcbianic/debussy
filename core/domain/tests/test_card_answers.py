@@ -146,8 +146,8 @@ def test_a_line_the_director_may_answer_makes_the_card_await_him_until_it_is_ans
     typed = ask.boards.card_type("ask").text  # the type says how a line is named, read by the command the orchestrator is sent to
     assert "répond à `question` (`--to` : la place de la ligne)" in typed and "attend une réponse (`answer`)" in typed
     assert "[--to <n>]" in first and "debussy board show --id ask --card-type" in first
-    assert (d.activity.word, d.activity.since) == ("awaits", q.at)  # its orchestrator runs: the Director comes first
-    assert (placed(ask, c).activity.word, placed(ask, c).activity.since) == ("awaits", q.at)  # the board draws the same word
+    assert (d.activity.word, d.activity.since) == ("asks", q.at)  # its orchestrator runs: the Director comes first
+    assert (placed(ask, c).activity.word, placed(ask, c).activity.since) == ("asks", q.at)  # the board draws the same word
     answered = put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
     assert (answered.entry.kind, answered.entry.to, answered.entry.text) == ("answer", q.id, "Une seule.")
     assert ask.cards.get(c).waiting == [] and ask.cards.get(c).activity.word == "running"
@@ -180,10 +180,10 @@ def test_a_waiting_line_counts_next_to_the_decisions_since_the_earliest_of_them(
     q = put(ask, c).entry
     first = deposit(ask, c, tmp_path)
     assert q.at < first.at
-    assert (ask.cards.get(c).activity.word, ask.cards.get(c).activity.since) == ("awaits", q.at)
+    assert (ask.cards.get(c).activity.word, ask.cards.get(c).activity.since) == ("asks", q.at)
     ask.cards.decide(c, Decide(decision="framing", option="go"))  # the decision is taken: the question still waits
     a = placed(ask, c).activity
-    assert (a.word, a.since) == ("awaits", q.at)
+    assert (a.word, a.since) == ("asks", q.at)
     put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
     assert ask.cards.get(c).activity.word == "running"
     later = put(ask, c, "Et ensuite ?").entry
@@ -207,10 +207,17 @@ def test_the_directors_queue_lists_a_card_that_awaits_only_a_waiting_line_and_no
     c, quiet = new(ask), new(ask, "advice")
     q = put(ask, c).entry
     put(ask, quiet)  # only a session may answer this one
-    [waits] = ask.cards.awaiting().cards
-    assert (waits.card.id, waits.since, waits.late) == (int(c), q.at, False)
+    [waits] = ask.cards.awaiting().cards  # it asks: an answer is awaited
+    assert (waits.card.id, waits.word, waits.since, waits.late) == (int(c), "asks", q.at, False)
     put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
     assert ask.cards.awaiting().cards == []
+
+
+def test_the_directors_queue_lists_the_cards_that_ask_before_those_that_await(ask, tmp_path):
+    waiting, asking = new(ask), new(ask)
+    deposit(ask, waiting, tmp_path)  # awaits its verdict, the older wait
+    put(ask, asking)  # asks an answer, the younger wait
+    assert [(w.card.id, w.word) for w in ask.cards.awaiting().cards] == [(int(asking), "asks"), (int(waiting), "awaits")]
 
 
 def test_the_boards_threshold_makes_a_waiting_line_late(ask):
@@ -278,7 +285,7 @@ def test_a_board_edited_so_that_it_no_longer_declares_the_answering_kind_still_r
     d = ask.cards.get(c)
     assert [(w.id, [k.id for k in w.answerable]) for w in d.waiting] == [(q.id, ["verdict"])]  # reopened
     assert [(e.kind, e.label, e.to) for e in d.journal][-1] == ("answer", "", q.id)  # the old line is shown as it is
-    assert placed(ask, c).activity.word == "awaits"
+    assert placed(ask, c).activity.word == "asks"
     ask.define("ask", ASK.replace('answers = "question"\n', ""))  # no kind answers any more: nothing waits
     assert (ask.cards.get(c).waiting, ask.cards.get(c).activity.word) == ([], "running")
 
@@ -288,7 +295,7 @@ def test_two_answering_kinds_of_different_authors_offer_the_director_only_the_on
     q = put(ask, c).entry
     [line] = ask.cards.get(c).waiting
     assert (line.by, [k.id for k in line.answerable]) == ("", ["answer"])  # either may answer; the Director has one kind
-    assert ask.cards.get(c).activity.word == "awaits"
+    assert ask.cards.get(c).activity.word == "asks"
     assert put(ask, c, "Un avis.", kind="advice", caller=BOB, to=q.id).told == "queued"  # a session answers by the other
     assert ask.cards.get(c).waiting == []
     assert kind_of(lambda: put(ask, c, "Et moi.", kind="answer", caller=DIRECTOR, to=q.id)) == (Kind.REFUSED, "ANSWERED")
@@ -310,6 +317,6 @@ def test_today_a_line_a_session_asked_that_anyone_may_answer_awaits_the_director
     q = put(ask, c).entry  # the orchestrator's question
     [line] = ask.cards.get(c).waiting
     assert (line.by, [k.id for k in line.answerable]) == ("", ["answer"])
-    assert ask.cards.get(c).activity.word == "awaits"  # `by = ""` lets the Director write the answer: he is awaited, though a session may
+    assert ask.cards.get(c).activity.word == "asks"  # `by = ""` lets the Director write the answer: he is awaited, though a session may
     assert put(ask, c, "Je tranche.", kind="answer", to=q.id).told == ""  # the orchestrator answers itself: told to no one
     assert ask.cards.get(c).waiting == [] and ask.cards.get(c).activity.word == "running"

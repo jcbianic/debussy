@@ -36,6 +36,9 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.learn("lead", Learning(among="last", last=5))   # the Director asks an agent to learn from its assignments (ADR 0042,
                                   # D8): a learning born, an assignment of `hr` owned by `agent:lead`, told what lead is and what it did
+    assignments.converse("air", "Crée un agent", DIRECTOR, conversation="", new=False)   # the Director talks with any agent (ADR 0050): an
+                                  # assignment of its role owned by `director`, `talk-air`, `talk-air.2`…, in the instance's repository;
+                                  # read in `agent("air").conversations`
     assignments.propose(file, why, caller)   # the learning's session proposes lead's file whole, and why: kept for the Director, and
                                   # shown on lead's page (`agent(id).proposals`) against its file now
     assignments.decide("lead", 3, accept=True)   # the Director's decision: accepted, `agents/lead.toml` written (not committed)
