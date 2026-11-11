@@ -2,13 +2,14 @@
 // runs said and did, read again while a run goes) to the runs the conversation shows. A run carries what was asked of it (the messages
 // it read), its steps (what it said on the way and the tools it called, in order) and its answer; the messages not read yet wait apart.
 // Tested by `pnpm test`.
+import type { Persona } from "~/utils/persona";
 import { isRunning, statusTone, type Detail, type MessageView, type RunStatus, type RunView, type ToolView, type Trace, type TraceStep } from "./sessions.ts";
 
 export interface ChatRun {
   n: number; id: string; status: RunStatus; live: boolean; failed: boolean; start: string; end: string | null; cost: number | null;
   turns: number | null; asked: MessageView[]; steps: TraceStep[]; result: string;
 }
-export interface Chat { runs: ChatRun[]; queue: MessageView[]; last: ChatRun | null }
+export interface Chat { runs: ChatRun[]; queue: MessageView[]; last: ChatRun | null; persona?: Persona | null }
 
 /** « github · create_pull_request »: a tool's name as a person reads it, a connector's tool under its connector. */
 export const toolName = (name: string) => (/^mcp__[^_]/.test(name) ? name.slice(5).split("__").join(" · ") : name);
@@ -37,14 +38,14 @@ function outcome(r: RunView): string {
 }
 
 /** The conversation: a run per run of the ledger (the messages it read, its steps taken from the trace when it is there, its answer;
- * failed or lost, it failed), the queue apart. */
-export function buildChat(d: Detail, trace: Trace | null = null): Chat {
+ * failed or lost, it failed), the queue apart; `persona`: the agent that speaks in it, none when no agent owns the session. */
+export function buildChat(d: Detail, trace: Trace | null = null, persona: Persona | null = null): Chat {
   const traced = new Map((trace?.runs ?? []).map((r) => [r.id, r]));
   const runs = d.runs.map((r): ChatRun => ({
     n: r.n, id: r.id, status: r.status, live: isRunning(r.status), failed: statusTone(r.status) === "bad", start: r.started_at, end: r.ended_at,
     cost: r.cost_usd, turns: r.turns, asked: d.messages.filter((m) => m.run === r.id), steps: traced.get(r.id)?.steps ?? [], result: outcome(r),
   }));
-  return { runs, queue: d.messages.filter((m) => m.state === "pending"), last: runs[runs.length - 1] ?? null };
+  return { runs, queue: d.messages.filter((m) => m.state === "pending"), last: runs[runs.length - 1] ?? null, persona };
 }
 
 /** The current run from the scroll position: the last whose marker went past the top; at the very bottom, the last run. */

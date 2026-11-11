@@ -4,6 +4,7 @@ orchestrator is told; the board's condition `{ cards }` reads them."""
 import pytest
 
 from conftest import LANE_BOARD
+from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -63,6 +64,15 @@ def held(w, id):
 
 def journal(w, id):
     return [(x.kind, x.text) for x in w.lanes.get(id).journal if x.kind in ("joined", "left")]
+
+
+def test_a_merge_agent_owned_by_a_lane_belongs_to_no_card_and_writes_on_any(flux):
+    """The word `lane` is the Card brick's blind spot (its home reads no owner of a brick above): the agent's session is held to no card."""
+    lane(flux)
+    a = card(flux)
+    told = flux.assignments.tell(AssignmentTell(name="merge-1", text="go", birth=Birth(role="merge", owner="lane:1.8.0", cwd="/w")))
+    assert flux.cards.home(told.session).card == 0
+    assert flux.cards.progress(str(a), "Fusion en cours", Caller("session", told.session)).text == "Fusion en cours"
 
 
 # ---- join

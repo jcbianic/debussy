@@ -17,7 +17,7 @@ export type BoardListing = Schemas["BoardListing"];
 export type BoardPending = Schemas["Pending"];
 /** A board's cards in its columns, each with its moves (computed by the brick, GET /cards/board/{id}). */
 export type BoardCards = Schemas["CardsOnBoard"];
-/** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number. */
+/** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number, and whether it is paused. */
 export type BoardTurns = Schemas["TurnsView"];
 
 /** A board's capacity for one of its states held against the cards at it: the capacity (0: no limit), the cards that have a place and those in line. */
@@ -28,6 +28,12 @@ export function boardStateLineText(l: BoardStateLine | undefined): string {
   if (!l || (!l.capacity && !l.paused)) return "aucune limite";
   const places = l.capacity ? `${l.placed.length} / ${l.capacity} places` : "aucune limite";
   return [places, l.paused ? "en pause" : "", l.queue.length ? `${l.queue.length} en file` : ""].filter(Boolean).join(" · ");
+}
+
+/** The state a column's limit is drawn for: one the board works at; none for an end state, nor for one it does not name (the columns and the states are two reads, which may differ a moment). */
+export function boardLimitedState(states: readonly BoardState[], id: string): BoardState | undefined {
+  const s = states.find((x) => x.id === id);
+  return s && !s.end ? s : undefined;
 }
 
 /** A state's limit as the chip in its column's head says it, short: the cards placed over its places, and what is in line; empty when it has none. */
@@ -77,7 +83,7 @@ export function boardCloneText(c: BoardClone): string {
 }
 
 /** A board's icon as the console draws it: the board names one of Lucide's (among those its brick knows, `model.ICONS`). With its
- * colour (`color`, a tint of the skins; empty: none), its look, which tells it apart at a glance. */
+ * colour (`color`, a tint of the palettes; empty: none), its look, which tells it apart at a glance. */
 export const boardIcon = (b: Pick<BoardView, "icon">) => `i-lucide-${b.icon}`;
 
 /** A board's page, its cards: each has its own, which its entry in the sidebar opens. */
@@ -255,10 +261,12 @@ export function boardRoutineAsks(r: BoardRoutine["routine"]): string {
   return [quota, places].filter(Boolean).join(" · ");
 }
 
-/** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. */
+/** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. A
+ * paused board says so first: its capacity is not changed by it, and stays readable. */
 export function boardCapacityText(t: BoardTurns): string {
   const waiting = t.queue.length ? ` · ${t.queue.length} en file` : "";
-  return t.capacity ? `${t.active.length} / ${t.capacity} actives${waiting}` : `Capacité : aucune${t.active.length ? ` · ${t.active.length} actives` : ""}`;
+  const places = t.capacity ? `${t.active.length} / ${t.capacity} actives${waiting}` : `Capacité : aucune${t.active.length ? ` · ${t.active.length} actives` : ""}`;
+  return t.paused ? `En pause · ${places}` : places;
 }
 
 /** The cards of the board that await the Director, by number: their place in the board's capacity is drawn with a ring. */

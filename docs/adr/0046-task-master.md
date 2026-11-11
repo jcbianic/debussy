@@ -34,7 +34,8 @@ suit `ceil(arrêtées / pool)`. La garde finit quand la carte est à un état de
 suivant : une carte qui repart puis s'arrête de nouveau est redite), la carte, depuis quand, et les commandes pour la relire et la
 relancer ; la passe (`Cards.sweep`) dit ce que la pause avait refusé. Le task master juge, demande à l'orchestrateur de **dire pourquoi**
 (`debussy card relaunch`) ; sa ligne `progress` ou sa question lève le signalement. Il n'a d'autre droit que n'importe quelle session
-(ADR 0018) et ne déplace aucune carte. Son brief, écrit par Board, ne nomme aucune commande de carte : ce sont celles du message de Card.
+(ADR 0018) et ne déplace aucune carte. Sa session a pour owner `board:<id>`, hors de la règle de la carte propre
+(ADR 0047, D5) : `card relaunch` d'une carte quelconque lui est permis, la garde de Card ne borne que les sessions d'une carte. Son brief, écrit par Board, ne nomme aucune commande de carte : ce sont celles du message de Card.
 
 ## Ce qui n'est pas décidé
 

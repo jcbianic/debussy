@@ -130,7 +130,7 @@ def test_a_boards_capacity_is_set_read_with_who_waits(client, world):
     for title in ("un", "deux", "trois"):
         client.post("/cards", json={"title": title, "board": "b"})
     on = client.get("/cards/board/b").json()
-    assert on["turns"] == {"capacity": 1, "active": [1], "queue": [2, 3]}
+    assert on["turns"] == {"capacity": 1, "active": [1], "queue": [2, 3], "paused": False}
     queued = [p for col in on["columns"] for s in col["states"] for p in s["cards"] if p["activity"]["word"] == "queued"]
     assert sorted(p["activity"]["turn"] for p in queued) == [1, 2]
     assert client.put("/boards/b/capacity", json={"value": -1}).status_code == 422
@@ -160,6 +160,21 @@ def test_a_states_capacity_is_set_read_and_held_against_the_cards_at_it(client, 
     assert on["state_lines"] == {"doing": {"capacity": 1, "placed": [1], "queue": [2], "paused": False}}
     assert client.get("/cards/2").json()["activity"]["turn"] == 1
     assert client.put("/boards/b/capacity", json={"value": 1, "state": "nowhere"}).status_code == 422
+
+
+def test_a_board_is_paused_with_no_state_held_against_its_cards_and_resumed(client, world):
+    world.define("b", FLOW + 'orchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "go"\n')
+    assert client.put("/boards/b/capacity", json={"value": 2}).status_code == 200
+    assert client.put("/boards/b/pause", json={"paused": True}).json() == {"board": "b", "state": "", "paused": True}
+    assert client.get("/boards/b").json()["board"]["paused"] is True
+    assert client.get("/boards").json()["boards"][0]["paused"] is True
+    client.post("/cards", json={"title": "un", "board": "b"})
+    turns = client.get("/cards/board/b").json()["turns"]
+    assert (turns["capacity"], turns["paused"], turns["active"], turns["queue"]) == (2, True, [], [1])
+    assert client.put("/boards/b/pause", json={"paused": False}).json()["paused"] is False
+    assert client.get("/boards/b").json()["board"]["paused"] is False
+    assert client.put("/boards/b/pause", json={}).status_code == 422
+    assert client.put("/boards/zz/pause", json={"paused": True}).status_code == 404
 
 
 def test_a_state_is_paused_read_with_who_waits_and_resumed(client, world):
