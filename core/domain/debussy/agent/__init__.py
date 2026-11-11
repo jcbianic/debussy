@@ -35,6 +35,7 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # D8): a learning born, an assignment of `hr` owned by `agent:lead`, told what lead is and what it did
     assignments.propose(file, why, caller)   # the learning's session proposes lead's file whole, and why: kept for the Director, and
                                   # shown on lead's page (`agent(id).proposals`) against its file now
+    assignments.decide("lead", 3, accept=True)   # the Director's decision: accepted, `agents/lead.toml` written (not committed)
 
     wire(ledger, settings, sessions, core=, functions=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
                               the instance's agents in its `agents/`, the core's (its own, `hr`, and those of the bricks above),

@@ -10,6 +10,9 @@ GET  /agents/{id}                                           one agent: its ident
                                                             a read of its file, which the console reads once
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): a learning born; 409 when there is nothing to read
+POST /agents/{id}/proposals/{n}/accept                      the Director accepts a proposal: `agents/<id>.toml` written in the instance's
+                                                            repository; 409 when decided, or the file changed since it was proposed
+POST /agents/{id}/proposals/{n}/refuse                      the Director refuses it: nothing written
 GET  /agents/{id}/face                                      the image its persona names, in the instance's repository; 404 when it names
                                                             none or there is none, 422 when it names no image or a file outside
 
@@ -22,7 +25,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 
-from debussy.agent import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, Learning
+from debussy.agent import AgentDetail, AgentListing, AgentProposal, AssignmentDetail, AssignmentListing, Learning
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
@@ -58,6 +61,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
     def learn(id: str, body: Learning) -> Told:
         return bricks().assignments.learn(id, body, DIRECTOR)
+
+    @r.post("/agents/{id}/proposals/{n}/accept", response_model=AgentProposal)
+    def accept_proposal(id: str, n: int) -> AgentProposal:
+        return bricks().assignments.decide(id, n, True, DIRECTOR)
+
+    @r.post("/agents/{id}/proposals/{n}/refuse", response_model=AgentProposal)
+    def refuse_proposal(id: str, n: int) -> AgentProposal:
+        return bricks().assignments.decide(id, n, False, DIRECTOR)
 
     @r.get("/agents/{id}/face", response_class=FileResponse, responses={200: {"content": {"image/*": {}}}})
     def agent_face(id: str) -> FileResponse:

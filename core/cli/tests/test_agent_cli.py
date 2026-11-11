@@ -242,3 +242,21 @@ def test_propose_is_refused_outside_a_learning_and_says_what_is_missing(world, c
     r = cli("agent", "propose", "--file", "-", "--why", "x", input='instructions = "Tu testes."\n')
     assert r.exit_code == 3 and "seule une affectation qui apprend" in r.output
     assert cli("agent", "propose", "--file", str(tmp_path / "none.toml"), "--why", "x").exit_code == 1
+
+
+def test_accept_writes_the_agents_file_and_refuse_writes_nothing_the_directors_acts(world, cli):
+    learnt(world)
+    cli("agent", "learn", "--name", "lead", "--among", "all")
+    hr = {"DEBUSSY_SESSION_ID": world.sessions.get("hr-1").session.id}
+    for text in ('instructions = "Tu testes."\n', 'instructions = "Tu relis."\n'):
+        assert cli("agent", "propose", "--file", "-", "--why", "x", env=hr, input=text).exit_code == 0
+    r = cli("agent", "accept", "--name", "lead", "--proposal", "1", env=hr)
+    assert r.exit_code == 3 and "seul le Directeur" in r.output
+    r = cli("agent", "accept", "--name", "lead", "--proposal", "1")
+    assert r.exit_code == 0 and r.output.splitlines()[0].endswith("a new version: instructions  accepted")
+    assert (world.folder.parent / "agents" / "lead.toml").read_text() == 'instructions = "Tu testes."\n'
+    r = cli("agent", "accept", "--name", "lead", "--proposal", "2")  # proposed over the file the first one replaced
+    assert r.exit_code == 3 and "a changé depuis la proposition" in r.output
+    assert cli("agent", "refuse", "--name", "lead", "--proposal", "2").output.splitlines()[0].endswith("refused")
+    assert cli("agent", "refuse", "--name", "lead", "--proposal", "1").exit_code == 3  # decided
+    assert cli("agent", "accept", "--name", "lead").exit_code == 2

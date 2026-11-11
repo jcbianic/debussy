@@ -107,3 +107,20 @@ def test_an_agents_page_carries_the_comparison_of_each_post_it_holds(world, clie
         1,
         0,
     )
+
+
+def test_the_director_accepts_a_proposal_its_file_written_or_refuses_it(world, client):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "lead.toml").write_text('instructions = "Tu mènes."\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    hr = Caller("session", client.post("/agents/lead/learn", json={"among": "all"}).json()["session"])
+    first = world.assignments.propose('instructions = "Tu testes."\n', "Les tests.", hr)
+    second = world.assignments.propose('instructions = "Tu relis."\n', "La relecture.", hr)
+    r = client.post(f"/agents/lead/proposals/{second.id}/refuse")
+    assert (r.status_code, r.json()["decision"]) == (200, "refused")
+    r = client.post(f"/agents/lead/proposals/{first.id}/accept")
+    assert (r.status_code, r.json()["decision"]) == (200, "accepted")
+    assert (agents / "lead.toml").read_text() == 'instructions = "Tu testes."\n'
+    assert client.post(f"/agents/lead/proposals/{first.id}/accept").status_code == 409
+    assert client.post("/agents/lead/proposals/99/refuse").status_code == 404
