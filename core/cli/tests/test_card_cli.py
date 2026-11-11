@@ -578,4 +578,4 @@ def test_interactive_flags_a_deposit_the_board_allows_to_be_interactive(world, t
     assert cli("card", "artifact", "--id", "1", "--type", "notes", "--file", str(note), "--interactive").exit_code == 2  # never
     assert cli("card", "artifact", "--id", "1", "--type", "maquette", "--file", str(page), "--interactive").exit_code == 0
     shown = cli("board", "show", "--id", "flux", "--card-type", "c").output
-    assert "`maquette` Maquette (un prototype) (interactif si tu le déposes avec `--interactive`" in shown
+    assert "`maquette` Maquette (un prototype) (interactif si tu le déposes avec l'indicateur « interactive » du dépôt" in shown

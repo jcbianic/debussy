@@ -69,7 +69,7 @@ whose grammar is this module's:
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
                                         # and no `when` or `on` may ask for it
     interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire): a deposit of
-                                        # it, flagged (`card artifact --interactive`) when optional, suspends the verdict until it is
+                                        # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
                                         # verdict (its `on`) are deposited again after it
 

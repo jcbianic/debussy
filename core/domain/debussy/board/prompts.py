@@ -58,7 +58,7 @@ PROTOTYPE = (
     " Rien n'est écrit sur le seul message : la console montre au Directeur ce que le prototype propose, et le retour ne part qu'à son clic"
     " sur Envoyer. Un seul message attend à la fois, le dernier remplace le précédent : n'en envoie pas deux d'affilée. La page ne sait"
     " pas si son message a été accepté ou refusé (le refus du core n'est montré qu'au Directeur) : ne bâtis pas sur un accusé. Chaque retour"
-    " envoyé t'est dit par un message ; le dernier compte ; il ne déplace pas la carte. Dépose-le avec `--interactive` quand tu attends le"
+    " envoyé t'est dit par un message ; le dernier compte ; il ne déplace pas la carte. Dépose-le avec l'indicateur « interactive » du dépôt (voir l'aide de `card artifact`) quand tu attends le"
     " retour du Directeur : le verdict est suspendu jusqu'à son choix ou sa note, puis redépose les pièces du verdict."
 )
 
@@ -246,7 +246,7 @@ def _typed(t: CardType, noun: str = "carte") -> list[str]:
             "prototype": " (un prototype)",
         }
         suspends = {
-            "optional": " (interactif si tu le déposes avec `--interactive` : le verdict attend le retour du Directeur)",
+            "optional": " (interactif si tu le déposes avec l'indicateur « interactive » du dépôt : le verdict attend le retour du Directeur)",
             "always": " (interactif : son dépôt suspend le verdict jusqu'à la réponse du Directeur)",
         }
         for a in t.artifacts:
