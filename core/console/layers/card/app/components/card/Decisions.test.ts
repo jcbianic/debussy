@@ -56,14 +56,14 @@ const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le
 const steps = [{ state: "validation", label: "À valider" }];
 
 test("a decision with nothing asked for the next step goes up as it is", async () => {
-  const { find, emitted } = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", types, steps });
+  const { find, emitted } = await mount(Decisions, { ...BASE, types, steps });
   assert.match(find("[data-test=ask]")!.textContent!, /Pour l'étape suivante/);
   (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
 });
 
 test("what is asked for the next step goes up with the decision, and the block is empty again", async () => {
-  const { find, emitted } = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", types, steps });
+  const { find, emitted } = await mount(Decisions, { ...BASE, types, steps });
   (find("[data-test=ask-shots]")!.querySelectorAll("button")[2] as HTMLButtonElement).click();
   await nextTick();
   (find("[data-test=ask-proto]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
@@ -80,7 +80,7 @@ test("what is asked for the next step goes up with the decision, and the block i
 });
 
 test("a pick taken back asks nothing: the decision goes up without a demand", async () => {
-  const { find, emitted } = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", types, steps });
+  const { find, emitted } = await mount(Decisions, { ...BASE, types, steps });
   const buttons = () => find("[data-test=ask-shots]")!.querySelectorAll("button");
   (buttons()[2] as HTMLButtonElement).click();
   await nextTick();
