@@ -71,6 +71,7 @@ from debussy.card.store import (
 from debussy.card.views import (
     Answer,
     Answered,
+    Answers,
     Arm,
     ArmableIssue,
     ArmableIssues,
@@ -138,6 +139,7 @@ __all__ = [
     "SCHEMA_V11",
     "Answer",
     "Answered",
+    "Answers",
     "Arm",
     "ArmableIssue",
     "ArmableIssues",

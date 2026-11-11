@@ -69,6 +69,7 @@ CORE_KINDS = (
     "decision",
     "demand",
     "reply",
+    "closing",
     "comment",
     "progress",
 )  # the kinds the Card brick writes itself
