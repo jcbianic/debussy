@@ -1818,7 +1818,7 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   await page.goto(`${BASE}/sessions/hr-1`);
   await page.locator("[data-test=meta]").waitFor();
   await page.locator("[data-test=meta]:not(:has-text('rôle'))").waitFor();   // read once the session is, so after it
-  assert.match(await page.locator("[data-test=meta]").innerText(), /\bhr\b/);
+  assert.match(await page.locator("[data-test=meta]").innerText(), /(^|\n)hr(\n|$)/);   // its own line, not « owner hr-1 »
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
