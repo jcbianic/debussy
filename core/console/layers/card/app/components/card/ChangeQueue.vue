@@ -1,0 +1,41 @@
+<script setup lang="ts">
+// The review's queue, « En attente (n) »: each comment with its file and line, taken back (`discard`) or reworded (`amend`), and the
+// button that sends them all as one batch (`send`). What the gateway refused is said under it, the queue kept. Nothing is sent by itself.
+import type { CardReviewComment } from "../../utils/cards";
+
+defineProps<{ queue: readonly CardReviewComment[]; sending?: boolean; failure?: string }>();
+const emit = defineEmits<{ send: []; discard: [index: number]; amend: [index: number, text: string] }>();
+const editing = ref<number | null>(null);
+const draft = ref("");
+function edit(i: number, text: string) { editing.value = i; draft.value = text; }
+function save(i: number) {
+  const text = draft.value.trim();
+  if (text) emit("amend", i, text);
+  editing.value = null;
+}
+</script>
+
+<template>
+  <section class="card-queue" aria-label="Commentaires en attente" data-test="card-queue">
+    <h3 data-test="card-queue-title">En attente ({{ queue.length }})</h3>
+    <p v-if="!queue.length" class="card-queue__none">Aucun commentaire en file. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer le lot ».</p>
+    <ul v-else role="list">
+      <li v-for="(c, i) in queue" :key="i" data-test="card-queued">
+        <code class="mono">{{ c.path }}:{{ c.line }}</code>
+        <template v-if="editing === i">
+          <textarea v-model="draft" class="card-composer__text" aria-label="Modifier le commentaire" @keydown.esc="editing = null" />
+          <span class="card-queue__acts"><button type="button" data-test="card-queued-save" @click="save(i)">Enregistrer</button><button type="button" @click="editing = null">Annuler</button></span>
+        </template>
+        <template v-else>
+          <span>{{ c.text }}</span>
+          <span class="card-queue__acts">
+            <button type="button" data-test="card-queued-edit" @click="edit(i, c.text)">Modifier</button>
+            <button type="button" aria-label="Retirer ce commentaire" data-test="card-queued-discard" @click="emit('discard', i)">Retirer</button>
+          </span>
+        </template>
+      </li>
+    </ul>
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-unplug">{{ failure }}</BaseNotice>
+    <button type="button" class="card-composer__go" :disabled="!queue.length || sending" data-test="card-queue-send" @click="emit('send')">{{ sending ? "Envoi…" : "Envoyer le lot" }}</button>
+  </section>
+</template>

@@ -1,7 +1,7 @@
 // The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { CardAnswer, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardJournalPage, CardListing, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
+import type { CardAnswer, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardJournalPage, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
@@ -39,6 +39,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   answer: (id: string, body: CardAnswer | CardAnswer[]) => gateway<Schemas["Answered"]>(`${at(id)}/answers`, { method: "POST", body }),
   /** A comment on a capture deposited on it, told to its orchestrator; it moves nothing. */
   comment: (id: string, body: CardComment) => gateway<Schemas["Commented"]>(`${at(id)}/comments`, { method: "POST", body }),
+  /** Comments on lines of the diff, sent in one batch: a journal line each, one message to its orchestrator; it moves nothing. */
+  review: (id: string, body: CardReviewComment[]) => gateway<Schemas["Reviewed"]>(`${at(id)}/review`, { method: "POST", body }),
   /** A deposit's file, as text (a framing, a patch). */
   text: (id: string | number, artifact: number) => gateway<string>(cardArtifactUrl(Number(id), artifact), { responseType: "text" }),
   /** What GitHub says now of the links deposited on it: read on demand, the detail never carries it. */

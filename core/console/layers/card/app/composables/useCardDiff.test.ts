@@ -75,3 +75,80 @@ test("the branch read is kept, empty when the card has none", async () => {
   assert.deepEqual(result.files.value, []);
   await unmount();
 });
+
+const C1 = { path: "core/tri.py", line: 5, side: "new" as const, text: "un" };
+const C2 = { path: "notes.md", line: 1, side: "new" as const, text: "deux" };
+const store = new Map<string, string>();
+Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+  getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); },
+} });
+const queued = (card = "42") => JSON.parse(store.get(`debussy:card:${card}:review`) ?? "[]");
+
+test("queuing, rewording and taking back comments asks the gateway for nothing, and sessionStorage keeps them for this card alone", async () => {
+  store.clear();
+  read(CHANGES);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  result.enqueue(C1);
+  result.enqueue(C2);
+  result.enqueue({ ...C2, line: 2 });
+  result.amend(1, "deux bis");
+  result.discard(2);
+  await tick(0);
+  assert.deepEqual(result.queue.value.map((c) => c.text), ["un", "deux bis"]);
+  assert.deepEqual(queued().map((c: { text: string }) => c.text), ["un", "deux bis"]);
+  assert.deepEqual(queued("43"), []);
+  assert.equal(gateway.calls.filter((c) => c.method !== "GET").length, 0, "nothing before « Envoyer »");
+  await unmount();
+});
+
+test("a queue kept by a reload is read back, and another card starts with its own", async () => {
+  store.clear();
+  store.set("debussy:card:42:review", JSON.stringify([C1, { nope: 1 }]));
+  store.set("debussy:card:43:review", "not json");
+  read(CHANGES);
+  gateway.on("GET /api/cards/43/diff", { card: 43, branch: "card-43", files: CHANGES });
+  const id = ref("42");
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => id.value, () => true, () => 0));
+  await tick(0);
+  assert.deepEqual(result.queue.value, [C1]);
+  id.value = "43";
+  await tick(0);
+  assert.deepEqual(result.queue.value, []);
+  assert.deepEqual(queued("42"), [C1]);
+  await unmount();
+});
+
+test("sending puts the whole queue in one request, then empties it and the storage, and reads the diff again", async () => {
+  store.clear();
+  read(CHANGES);
+  gateway.on("POST /api/cards/42/review", { count: 2, told: "ok", why: "" });
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  result.enqueue(C1);
+  result.enqueue(C2);
+  assert.equal(await result.send(), true);
+  await tick(0);
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[C1, C2]]);
+  assert.deepEqual(result.queue.value, []);
+  assert.equal(store.has("debussy:card:42:review"), false);
+  assert.equal(gateway.to("GET /api/cards/42/diff").length, 2);
+  await unmount();
+});
+
+test("a refused batch keeps the queue and its storage and says why; an empty queue sends nothing", async () => {
+  store.clear();
+  read(CHANGES);
+  gateway.on("POST /api/cards/42/review", () => { throw gateway.failure(422, "Le fichier n'est pas dans le diff"); });
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  assert.equal(await result.send(), false);
+  assert.equal(gateway.to("POST /api/cards/42/review").length, 0);
+  result.enqueue(C1);
+  assert.equal(await result.send(), false);
+  await tick(0);
+  assert.match(result.sendFailure.value, /pas dans le diff/);
+  assert.deepEqual(result.queue.value, [C1]);
+  assert.deepEqual(queued(), [C1]);
+  await unmount();
+});
