@@ -7,7 +7,6 @@ import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
 import type { AskForm } from "../../../../app/utils/ask.ts";
 import type { Destination, PageCommands } from "~/utils/keys";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
-import type { PlacedCard } from "~/utils/tile";
 
 export type BoardState = Schemas["StateView"];
 export type BoardView = Schemas["BoardView"];
@@ -315,11 +314,19 @@ export function boardCapacityText(t: BoardTurns): string {
 export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
   (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "asks" || p.activity.word === "awaits").map((p) => p.card.id)));
 
-/** The cards in the board's line, the next to start first, as the brick numbered them. */
-export function boardInLine(cards: BoardCards | null | undefined): PlacedCard[] {
-  const placed = (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards));
-  return (cards?.turns.queue ?? []).flatMap((id) => placed.filter((p) => p.card.id === id));
-}
+export type BoardWaiting = Schemas["WaitingCard"];
+
+const BOARD_WAIT_REASONS: [BoardWaiting["reason"], string][] = [
+  ["capacity", "Board plein"],
+  ["start", "Démarrage à venir"],
+  ["state", "État plein"],
+  ["paused", "En pause"],
+  ["gate", "Retenue par une gate"],
+];
+
+/** What waits, grouped by reason in the order the Director reads them; the brick's order is kept in each group, and a reason with no card is left out. */
+export const boardWaitingGroups = (cards: BoardWaiting[]) =>
+  BOARD_WAIT_REASONS.map(([reason, label]) => ({ reason, label, cards: cards.filter((c) => c.reason === reason) })).filter((g) => g.cards.length);
 
 /** A journal line in words, after who signed it. */
 export function boardLineText(x: BoardLine): string {

@@ -135,6 +135,9 @@ from debussy.card.views import (
     StateLineView,
     Timeline,
     TurnsView,
+    WaitingCard,
+    WaitingCards,
+    WaitReason,
     Write,
     Written,
 )
@@ -887,6 +890,32 @@ class Cards:
                 if p.activity.word in ("asks", "awaits")
             ]
         return AwaitingCards(cards=sorted(waits, key=lambda a: (a.word != "asks", a.since, a.card.id)))
+
+    def waiting(self, board: str) -> WaitingCards:
+        """What waits on the board, every card not archived (the 500 newest) whose activity is `queued` or `unstarted`, each with its
+        reason: the board's queue (`capacity`, or `paused` when the board is), a full or paused state's line, a gate of Session on its
+        orchestrator, or a start the next pass gives it. Read by `on_board` without a search, so the board page's search never narrows
+        it; from the ledger alone, the console polls it."""
+        on = self.on_board(board)
+        full = set(on.turns.queue)
+        waits: builtins.list[WaitingCard] = []
+        for p in (*(p for col in on.columns for s in col.states for p in s.cards), *on.strays):
+            a = p.activity
+            if a.word not in ("queued", "unstarted"):
+                continue
+            reason: WaitReason
+            if a.paused or (p.card.id in full and on.turns.paused):
+                reason = "paused"
+            elif p.card.id in full:
+                reason = "capacity"
+            elif a.turn:
+                reason = "state"
+            else:
+                reason = "start" if a.word == "unstarted" else "gate"
+            waits.append(WaitingCard(card=p.card.id, title=p.card.title, reason=reason, rank=a.turn, since=a.since))
+        return WaitingCards(
+            board=board, cards=sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
+        )
 
     def journal(
         self, *, card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100
