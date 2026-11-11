@@ -36,6 +36,12 @@ SCHEMA_V3 = """
       PRIMARY KEY (lane_id, card));
     CREATE INDEX lane_cards_card ON lane_cards(card);
 """
+# `seen`: the last state of the lane (or `@archived`) settled toward the orchestrator of the lane it lands in, as `lane_cards.seen` is for
+# a card; a lane already there is settled at its state.
+SCHEMA_V4 = """
+    ALTER TABLE lanes ADD COLUMN seen TEXT NOT NULL DEFAULT '';
+    UPDATE lanes SET seen = CASE WHEN archived_at IS NULL THEN state ELSE '@archived' END;
+"""
 
 
 class LaneStore:
@@ -54,8 +60,9 @@ class LaneStore:
 
     def add_lane(self, lane: LaneEntry) -> None:
         self._db.execute(
-            "INSERT INTO lanes (id, board, type, title, brief, destination, branch, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (lane.id, lane.board, lane.type, lane.title, lane.brief, lane.destination, lane.branch, lane.state, lane.created_at),
+            "INSERT INTO lanes (id, board, type, title, brief, destination, branch, state, created_at, seen)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (lane.id, lane.board, lane.type, lane.title, lane.brief, lane.destination, lane.branch, lane.state, lane.created_at, lane.seen),
         )
 
     def set_state(self, id: str, state: str) -> None:
@@ -82,8 +89,30 @@ class LaneStore:
         )
         return {r["card"]: r["lane_id"] for r in rows}
 
-    def add_card(self, id: str, card: int) -> None:
-        self._db.execute("INSERT OR IGNORE INTO lane_cards (lane_id, card) VALUES (?, ?)", (id, card))
+    def add_card(self, id: str, card: int, seen: str = "") -> None:
+        self._db.execute("INSERT OR IGNORE INTO lane_cards (lane_id, card, seen) VALUES (?, ?, ?)", (id, card, seen))
+
+    def held(self) -> dict[str, dict[int, str]]:
+        """What each lane not archived holds, with each card's `seen` (the pass's read of the cards)."""
+        found: dict[str, dict[int, str]] = {}
+        rows = self._db.execute(
+            "SELECT c.lane_id, c.card, c.seen FROM lane_cards c JOIN lanes l ON l.id=c.lane_id WHERE l.archived_at IS NULL ORDER BY c.rowid"
+        )
+        for r in rows:
+            found.setdefault(r["lane_id"], {})[r["card"]] = r["seen"]
+        return found
+
+    def set_seen(self, id: str, cards: dict[int, str]) -> None:
+        """Each card settled at the state it is given (a card the lane no longer holds is left alone)."""
+        self._db.executemany("UPDATE lane_cards SET seen=? WHERE lane_id=? AND card=?", [(s, id, c) for c, s in cards.items()])
+
+    def landed(self) -> list[LaneEntry]:
+        """The lanes that land in another, those not archived and those archived since they were settled, oldest first."""
+        rows = self._db.execute("SELECT * FROM lanes WHERE destination!='' AND (archived_at IS NULL OR seen!='@archived') ORDER BY rowid")
+        return [_lane(r) for r in rows]
+
+    def set_lane_seen(self, lanes: dict[str, str]) -> None:
+        self._db.executemany("UPDATE lanes SET seen=? WHERE id=?", [(s, i) for i, s in lanes.items()])
 
     def remove_card(self, id: str, card: int) -> None:
         self._db.execute("DELETE FROM lane_cards WHERE lane_id=? AND card=?", (id, card))
