@@ -56,3 +56,12 @@ La brique Board valide `{ demanded = true }` et expose `Cycle.demand` / `Cycle.d
 (`card demand`, `--ask TYPE[:optional] [--for ÉTAPE]` sur `card create` et `card decide`) et la gateway (`POST /cards/{id}/demand`,
 `ask` dans la création et la décision) la portent. Le board `self` ajoute la condition aux états qu'on n'entre qu'après un gate. La
 console (tranche suivante) offre le sélecteur à la création, dans le formulaire du verdict, et marque les onglets d'artefacts.
+
+## Amendement (2026-11-11, carte 17) : ce qu'un état laisse demander
+
+**D4 amendée.** Un état déclare les types d'artefact qu'on peut y demander : `demandable = ["demo", …]` (`[[states]]`, une carte seulement, jamais
+une lane). Sans `demandable`, on n'y demande **rien** : plus de repli sur « tous les types du type de carte ». Déclarer `demandable`
+fait appliquer les demandes : la grammaire ajoute `{ demanded = true }` aux `when` de l'état s'il n'y est pas (écrit à la main, il reste
+accepté, sans doublon). Chaque id est un type d'artefact que le board déclare, une fois. `Cycle.demand` refuse (`invalid`, `DEMAND`) un type
+hors `demandable` de l'étape visée, et `ask_steps` ne garde que les étapes qui en déclarent. Les vues le disent (`StateView.demandable`,
+`StepView.demandable`) : la console ne propose que ces types pour l'étape visée et ne porte aucune règle.
