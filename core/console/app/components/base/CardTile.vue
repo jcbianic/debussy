@@ -69,6 +69,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
           <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === "start" ? "Démarrer" : "Relancer" }}
         </button>
         <NuxtLink v-else-if="look.act === 'open'" :to="to" class="cardtile__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />Ouvrir</NuxtLink>
+        <NuxtLink v-if="look.act === 'answer'" :to="to" class="cardtile__cell" data-kind="asks" data-test="board-answer"><UIcon name="i-lucide-message-circle" class="icon-s" />Répondre</NuxtLink>
         <NuxtLink v-if="look.act === 'decide'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-decide"><UIcon name="i-lucide-gavel" class="icon-s" />Trancher</NuxtLink>
       </div>
     </template>
