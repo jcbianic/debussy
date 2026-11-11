@@ -28,11 +28,11 @@ export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">): str
 };
 
 /** How the tile draws each activity the brick computes: its band's words and icon (a card that is done shows its state's label), and
- * the gesture its foot offers: decide (the Director's turn), relaunch (ask its orchestrator where it is), start (its orchestrator),
+ * the gesture its foot offers: answer (a reply is asked), decide (a verdict is), relaunch (ask its orchestrator where it is), start (its orchestrator),
  * or open the card. */
-const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act: "decide" | "relaunch" | "start" | "open" }> = {
+const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act: "decide" | "answer" | "relaunch" | "start" | "open" }> = {
   done: { label: "", icon: "i-lucide-circle-check", act: "open" },
-  asks: { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "decide" },
+  asks: { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" },
   awaits: { label: "Verdict attendu", icon: "i-lucide-hand", act: "decide" },
   failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
   running: { label: "En cours", icon: "i-lucide-activity", act: "open" },

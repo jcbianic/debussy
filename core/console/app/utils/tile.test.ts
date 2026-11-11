@@ -36,7 +36,7 @@ test("the lines that wait for the Director's answer are named after the decision
 
 test("each activity has its band's words and the one gesture the tile offers", () => {
   assert.deepEqual(tileActivity("awaits"), { label: "Verdict attendu", icon: "i-lucide-hand", act: "decide" });
-  assert.deepEqual(tileActivity("asks"), { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "decide" });
+  assert.deepEqual(tileActivity("asks"), { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" });
   assert.deepEqual(["failed", "idle", "unstarted", "running", "queued", "manual", "done"].map((w) => tileActivity(w as PlacedActivity["word"]).act),
     ["relaunch", "relaunch", "start", "open", "open", "open", "open"]);
   assert.equal(tileActivity("done").label, "");   // a card that is done shows its state's label

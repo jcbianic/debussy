@@ -60,7 +60,7 @@ test("a card that awaits only a line waiting for the Director's answer says whic
   const message = find("[data-test=board-card-message]")!;
   assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["asks", "attend : Question au Directeur"]);
   assert.equal(text(find("[data-test=board-card-band] b")), "Réponse attendue");
-  assert.equal(text(find("[data-test=board-decide]")), "Trancher");
+  assert.equal(text(find("[data-test=board-decide]")), "Répondre");   // a reply is asked: the foot says to answer, not to judge
 });
 
 test("a card whose orchestrator failed points to its session and offers to relaunch it; one without, to start it", async () => {
