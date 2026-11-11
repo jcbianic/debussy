@@ -63,7 +63,7 @@ export type CardGroup = Schemas["ArtifactGroup"];
 export type CardShelf = Schemas["ArtifactsOfType"];
 export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
-/** What the Director answers to a question of a questionnaire: an option, a note, or both. */
+/** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
 
 export type CardProof = Schemas["ProofView"];

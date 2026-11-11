@@ -4,34 +4,73 @@ import { mount } from "../../../../../test/mount.ts";
 import { QUESTIONS } from "../../../test/fixtures.ts";
 import Questionnaire from "./Questionnaire.vue";
 
-test("a questionnaire draws its questions, the recommended option, the last answer and its note; an open one is marked", async () => {
-  const { find } = await mount(Questionnaire, { shelf: QUESTIONS, busy: false, failure: "" });
+const props = { shelf: QUESTIONS, busy: false, failure: "" };
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const click = async (el: Element | null) => { (el as HTMLElement).click(); await tick(); };
+const type = async (el: Element | null, text: string) => { const t = el as HTMLTextAreaElement; t.value = text; t.dispatchEvent(new Event("input")); await tick(); };
+
+test("the questions come one by one with their progress, the recommended option and the answer already given", async () => {
+  const { find } = await mount(Questionnaire, props);
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
+  assert.equal(find("[data-test=card-question-tri]"), null);
   const mobile = find("[data-test=card-question-mobile]")!;
-  assert.match(mobile.textContent!, /Garder la colonne \?Elle prend 30 %\.director a répondu : La retirer/);
-  assert.equal(mobile.querySelector("blockquote")!.textContent, "Trop large.");
+  assert.match(mobile.textContent!, /Garder la colonne \?Elle prend 30 %\./);
   assert.equal(find("[data-test=card-answer-mobile-keep]")!.textContent, "La garder (conseillée)");
   assert.match(mobile.textContent!, /Conseillée : Elle sert à trier\./);
-  assert.equal(mobile.getAttribute("data-open"), null);
+  assert.equal(mobile.getAttribute("data-open"), null);   // answered already: the draft starts from it
+  assert.equal((find("[data-test=card-answer-note-mobile]") as HTMLTextAreaElement).value, "Trop large.");
+  assert.equal((find("[data-test=card-prev]") as HTMLButtonElement).disabled, true);
+  await click(find("[data-test=card-next]"));
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 2 / 2");
   assert.equal(find("[data-test=card-question-tri]")!.getAttribute("data-open"), "true");
+  await click(find("[data-test=card-prev]"));
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
 });
 
-test("the Director answers with an option and a note, or with the note alone", async () => {
-  const { find, findAll, emitted } = await mount(Questionnaire, { shelf: QUESTIONS, busy: false, failure: "" });
-  const note = find("[data-test=card-answer-note-tri]") as HTMLTextAreaElement;
-  note.value = " Comme partout. ";
-  note.dispatchEvent(new Event("input"));
-  await Promise.resolve();
-  (find("[data-test=card-answer-tri-a]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.answer?.at(-1), [{ artifact: 12, question: "tri", option: "a", note: "Comme partout." }]);
-  note.value = "Ni l'un ni l'autre.";
-  note.dispatchEvent(new Event("input"));
-  await Promise.resolve();
-  const alone = findAll("[data-test=card-question-tri] button").find((b) => b.textContent === "La note seule") as HTMLButtonElement;
-  alone.click();
-  assert.deepEqual(emitted.answer?.at(-1), [{ artifact: 12, question: "tri", option: "", note: "Ni l'un ni l'autre." }]);
+test("nothing is sent while the Director composes; the recap sends every answer at once, once all the questions have one", async () => {
+  const { find, emitted } = await mount(Questionnaire, props);
+  await click(find("[data-test=card-answer-mobile-keep]"));
+  await click(find("[data-test=card-next]"));
+  await type(find("[data-test=card-answer-note-tri]"), " Comme partout. ");
+  await click(find("[data-test=card-answer-tri-a]"));
+  await click(find("[data-test=card-next]"));
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Récapitulatif");
+  assert.match(find("[data-test=card-recap-tri]")!.textContent!, /Activité \(Comme partout\.\)/);
+  assert.equal(emitted.answer, undefined);
+  await click(find("[data-test=card-send]"));
+  assert.deepEqual(emitted.answer, [[[
+    { artifact: 12, question: "mobile", option: "keep", note: "Trop large." },
+    { artifact: 12, question: "tri", option: "a", note: "Comme partout." },
+  ]]]);
 });
 
-test("a questionnaire with no question deposited says so, and a refusal is shown", async () => {
-  const { find } = await mount(Questionnaire, { shelf: { ...QUESTIONS, count: 0, versions: [] }, busy: false, failure: "pas de question" });
-  assert.match(find("[data-test=card-questionnaire]")!.textContent!, /Aucune question n'est posée\..*pas de question/);
+test("« Autre… » is an answer on its own: its text, no option; the send waits for it", async () => {
+  const { find, emitted } = await mount(Questionnaire, props);
+  await click(find("[data-test=card-next]"));
+  await click(find("[data-test=card-next]"));
+  assert.equal((find("[data-test=card-send]") as HTMLButtonElement).disabled, true);   // « tri » has no answer
+  assert.match(find("[data-test=card-recap-tri]")!.textContent!, /Sans réponse/);
+  await click(find("[data-test=card-recap-tri] button"));   // « Modifier »
+  await click(find("[data-test=card-answer-other-tri]"));
+  await click(find("[data-test=card-next]"));
+  assert.equal((find("[data-test=card-send]") as HTMLButtonElement).disabled, true);   // « Autre… » with no text is no answer
+  await click(find("[data-test=card-recap-tri] button"));
+  await type(find("[data-test=card-answer-note-tri]"), "Ni l'un ni l'autre.");
+  await click(find("[data-test=card-next]"));
+  await click(find("[data-test=card-send]"));
+  assert.deepEqual((emitted.answer![0]![0] as unknown[]).at(-1), { artifact: 12, question: "tri", option: "", note: "Ni l'un ni l'autre." });
+});
+
+test("an older deposit stays below, read only, and a refusal is shown", async () => {
+  const older = QUESTIONS.versions[0]!;
+  const shelf = { ...QUESTIONS, versions: [older, { ...older, n: 2, deposits: [{ ...older.deposits[0]!, id: 20, questions: [{ ...older.deposits[0]!.questions[1]!, id: "x", text: "Et ensuite ?" }] }] }] };
+  const { find } = await mount(Questionnaire, { ...props, shelf, failure: "pas de question" });
+  assert.match(find("[data-test=card-question-x]")!.textContent!, /Et ensuite \?/);
+  assert.match(find("[data-test=card-past-12]")!.textContent!, /Garder la colonne \?.*director a répondu : La retirer.*Trop large\./);
+  assert.match(find("[data-test=card-questionnaire]")!.textContent!, /pas de question$/);
+});
+
+test("a questionnaire with no question deposited says so", async () => {
+  const { find } = await mount(Questionnaire, { ...props, shelf: { ...QUESTIONS, count: 0, versions: [] } });
+  assert.match(find("[data-test=card-questionnaire]")!.textContent!, /Aucune question n'est posée\./);
 });
