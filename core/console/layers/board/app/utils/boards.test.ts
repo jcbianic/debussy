@@ -57,10 +57,22 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux", keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }]).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([]), []);
-  const paused = boardNavItems([{ ...BOARD, paused: true }], { flux: { todo: 2 } })[0]!;   // folded to a line: no hint, no pipeline
+  const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } })[0]!;   // folded to a line: no hint, no pipeline
   assert.deepEqual([paused.paused, paused.hint, paused.pipeline], [true, "", undefined]);
   assert.equal(boardNavItems([{ ...UNREADABLE, paused: true }])[0]!.paused, undefined);   // an unreadable one says that first
   assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "", ask: { to: "", picks: {} } });
+});
+
+test("a board whose cards await the Director wears their number as a warning badge, and none when there is none to wait or to say", () => {
+  const counts = (awaiting: Record<string, number>) => ({ boards: { flux: { todo: 3 } }, awaiting });
+  const [one] = boardNavItems([BOARD], counts({ flux: 1 }));
+  assert.deepEqual([one!.badge, one!.badgeLabel, one!.badgeTone], [1, "1 carte vous attend", "warn"]);
+  assert.equal(boardNavItems([BOARD], counts({ flux: 2 }))[0]!.badgeLabel, "2 cartes vous attendent");
+  assert.equal(boardNavItems([BOARD], counts({}))[0]!.badge, undefined);   // none waits: no badge at 0
+  assert.equal(boardNavItems([BOARD], counts({ flux: 0 }))[0]!.badge, undefined);
+  assert.equal(boardNavItems([BOARD], null)[0]!.badge, undefined);   // not read yet
+  assert.equal(boardNavItems([UNREADABLE], counts({ flux: 2 }))[0]!.badge, undefined);   // a board that does not read
+  assert.equal(boardNavItems([{ ...BOARD, paused: true }], counts({ flux: 2 }))[0]!.badge, undefined);   // a paused board, dimmed on one line
 });
 
 test("a board's repository and its clone, in words", () => {
@@ -81,15 +93,15 @@ test("a board's cards are spread by state in its columns' order, empty states in
 });
 
 test("a board whose cards are counted shows how many and how they are spread; the others keep a plain entry", () => {
-  const [flux] = boardNavItems([BOARD], { flux: { todo: 2, doing: 1, gone: 1 } });   // a card at a state no column shows counts in the total
+  const [flux] = boardNavItems([BOARD], { boards: { flux: { todo: 2, doing: 1, gone: 1 } }, awaiting: {} });   // a card at a state no column shows counts in the total
   assert.equal(flux!.hint, "4 carte(s)");
   assert.deepEqual(flux!.pipeline!.map((s) => s.n), [2, 1]);
-  const [empty] = boardNavItems([BOARD], {});   // counted, no card yet
+  const [empty] = boardNavItems([BOARD], { boards: {}, awaiting: {} });   // counted, no card yet
   assert.equal(empty!.hint, "0 carte(s)");
   assert.deepEqual(empty!.pipeline!.map((s) => s.n), [0, 0]);
   assert.equal(boardNavItems([BOARD])[0]!.pipeline, undefined);   // not counted (yet, or the read failed)
-  assert.equal(boardNavItems([UNREADABLE], { flux: { todo: 1 } })[0]!.hint, "définition illisible");
-  assert.equal(boardNavItems([UNREADABLE], { flux: { todo: 1 } })[0]!.pipeline, undefined);
+  assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } })[0]!.hint, "définition illisible");
+  assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } })[0]!.pipeline, undefined);
 });
 
 test("a board's look is its icon, Lucide's, on a tile of its colour in its entry when it has one", () => {
