@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardAwaitingOrder, cardStepText, cardTab, cardArtifactUrl, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB } from "./cards.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card is seen in its board, and among the cards when it has none", () => {
@@ -99,6 +99,30 @@ test("a card's page opens on what waits for the Director, else on what was depos
   assert.equal(cardTab("diff", groups(shelf("demo", [7]))), "diff");   // the card's own tab, whatever its board declares
   assert.equal(cardTab("journal", groups(shelf("demo", [7]))), "journal");
   assert.equal(cardTab("timeline", groups(shelf("demo", [7]))), "timeline");   // the journal told as time, a tab every card has
+});
+
+test("a prototype with no answer opens the page on the prototype, and an answer awaited puts it before a verdict awaited", () => {
+  const proto = (decision: boolean) => shelf("proto", [4], { form: "prototype", versions: [{ n: 1, proofs: [], decision: decision ? ({} as never) : null, deposits: shelf("proto", [4]).versions[0]!.deposits }] });
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(false))), "proto");
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(true))), "proto");   // deposited last, as before
+  assert.equal(cardDefaultTab(groups(shelf("demo", [7]), shelf("framing", [3], { awaited: true }), proto(false))), "proto");
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), proto(true), shelf("demo", [9]))), "framing");   // a prototype already answered has no priority
+  assert.equal(cardDefaultTab(groups(shelf("framing", [3], { awaited: true }), shelf("questions", [5], { form: "questionnaire", open: 1 }))), "questions");   // the answer first
+});
+
+test("an answer is awaited while a questionnaire has open questions: the shelves that wait and their open questions", () => {
+  assert.deepEqual(cardAnswerAwaited(groups(shelf("framing", [3]))), []);
+  const q = shelf("questions", [5], { form: "questionnaire", open: 2 });
+  assert.deepEqual(cardAnswerAwaited(groups(shelf("framing", [3]), q)), [q]);
+  assert.deepEqual(cardAnswerAwaited(groups(shelf("questions", [5], { form: "questionnaire", open: 0 }))), []);
+});
+
+test("the cards that await an answer come before those that await a verdict, each group by the longest wait", () => {
+  const a = (id: number, since: string) => ({ card: { id }, since, late: false }) as never;
+  const cards = [a(1, "2026-11-01"), a(2, "2026-11-03"), a(3, "2026-11-02"), a(4, "2026-11-04")];
+  const answering = (x: { card: { id: number } }) => x.card.id === 2 || x.card.id === 4;
+  assert.deepEqual(cardAwaitingOrder(cards, answering).map((x) => x.card.id), [2, 4, 1, 3]);   // 2 and 4 first, though 1 waited longest
+  assert.deepEqual(cardAwaitingOrder(cards, () => false).map((x) => x.card.id), [1, 3, 2, 4]);   // nothing known: by the longest wait
 });
 
 test("an optional type the page does not carry has no tab: asking for it lands on the default tab, and it is never the default", () => {
@@ -300,12 +324,12 @@ test("a proposal of a prototype is said with the questionnaire's own words, by t
   assert.equal(cardPrototypeProposal({ type: "note", text: "Trop dense" }, groups), "Le prototype propose d'écrire cette note au journal : « Trop dense »");
 });
 
-test("a message of the orchestrator not read opens the talk, unless a verdict awaits, which comes first; a `?vue=` is always obeyed", () => {
+test("a message of the orchestrator not read opens the talk, unless an answer or a verdict awaits, which come first; a `?vue=` is always obeyed", () => {
   const verdict = groups(shelf("framing", [3], { awaited: true }), shelf("demo", [7]));
   assert.equal(cardDefaultTab(groups(shelf("demo", [7])), true), CARD_TALK_TAB);
   assert.equal(cardDefaultTab(groups(shelf("demo", [7])), false), "demo");
   assert.equal(cardDefaultTab(verdict, true), "framing");
-  assert.equal(cardDefaultTab(groups(shelf("q", [5], { form: "questionnaire", open: 1 })), true), CARD_TALK_TAB);
+  assert.equal(cardDefaultTab(groups(shelf("q", [5], { form: "questionnaire", open: 1 })), true), "q");   // an answer asked comes first
   assert.equal(cardDefaultTab([], true), CARD_TALK_TAB);
   assert.equal(cardTab(undefined, groups(shelf("demo", [7])), CARD_TALK_TAB), CARD_TALK_TAB);   // the fallback the page froze when it opened
   assert.equal(cardTab("demo", groups(shelf("demo", [7])), CARD_TALK_TAB), "demo");

@@ -124,6 +124,41 @@ def test_the_board_says_whether_a_failed_orchestrator_comes_before_the_directors
     assert doing(world.boards.rules("failing"), AWAITING).word == "awaits"  # its orchestrator did not fail
 
 
+def asking(rules: Rules, facts: Facts = CALM, works: Works = RESTING, now: str = NOW, opened=(3,)) -> Doing:
+    cards = rules.cards
+    return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now, opened=opened)
+
+
+@pytest.mark.parametrize(
+    ("works", "word"),
+    [
+        (RESTING, "asks"),  # its orchestrator rests: an interactive session is awaited
+        (Works(orchestrated=True, orchestrator_status="held"), "asks"),
+        (Works(orchestrated=True), "asks"),
+        (Works(), "asks"),
+        (Works(orchestrated=True, orchestrator_status="running", active=1), "running"),  # it works: the answers go to its queue
+        (Works(orchestrated=True, orchestrator_status="idle", active=1), "running"),
+        (Works(orchestrated=True, turn=2), "queued"),  # its turn comes first
+        (Works(orchestrated=True, orchestrator_status="failed"), "failed"),
+    ],
+)
+def test_open_questions_make_a_card_ask_unless_its_work_or_its_failure_comes_first(rules, works, word):
+    assert asking(rules, CALM, works).word == word
+
+
+def test_open_questions_never_hide_what_only_the_director_takes_and_a_question_line_stays_a_wait(rules):
+    assert asking(rules, AWAITING).word == "awaits" and asking(rules, ASKING).word == "awaits"
+    assert doing(rules, ASKING).word == "awaits"  # a line of the journal he may answer is not a questionnaire's question
+
+
+def test_a_card_that_asks_is_dated_by_its_earliest_open_question_and_is_never_late(world, rules):
+    assert asking(rules, opened=(8, 3)) == Doing("asks", AT[3], False)
+    assert asking(rules, opened=(99,)).since == ENTERED  # a line `at` does not hold dates nothing
+    world.define("late", DOING + "\n[activity]\nlate = 1\n")
+    assert asking(world.boards.rules("late"), now="2027-01-01T00:00:00Z").late is False
+    assert doing(world.boards.rules("late"), ASKING, now="2027-01-01T00:00:00Z").late is True
+
+
 # ---- since when
 
 
