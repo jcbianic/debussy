@@ -72,7 +72,15 @@ def test_the_avatar_is_kept_replaced_and_cleared_readable_by_its_user_alone(tmp_
 
 @pytest.mark.parametrize(
     ("data", "content_type"),
-    [(PNG, "image/gif"), (PNG, "text/html"), (b"", "image/png"), (PNG + b"0" * 512 * 1024, "image/png"), (JPEG, "image/png"), (PNG, "image/jpeg"), (PNG, "image/webp")],
+    [
+        (PNG, "image/gif"),
+        (PNG, "text/html"),
+        (b"", "image/png"),
+        (PNG + b"0" * 512 * 1024, "image/png"),
+        (JPEG, "image/png"),
+        (PNG, "image/jpeg"),
+        (PNG, "image/webp"),
+    ],
 )
 def test_an_image_that_will_not_do_is_refused_and_keeps_the_former_one(tmp_path, data, content_type):
     c = Credentials(tmp_path)
