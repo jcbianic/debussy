@@ -34,7 +34,7 @@ const others = computed(() => props.detail.sessions.filter((s) => s.id !== props
       </li>
     </ol>
   </BaseFold>
-  <BaseFold title="Master" icon="i-lucide-crown">
+  <BaseFold v-if="board.master" title="Master" icon="i-lucide-crown">
     <BasePersona v-if="detail.master && persona" :persona="persona">
       <p class="board-master" data-test="board-master">
         <SessionLink :session="detail.master" />
