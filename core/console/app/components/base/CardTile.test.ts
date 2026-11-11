@@ -6,7 +6,7 @@ import CardTile from "./CardTile.vue";
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
-  word: "manual", since: "2026-11-09T11:48:00Z", late: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0,
+  word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0,
   deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false,
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
@@ -30,7 +30,7 @@ const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim(
 const parts = (el: Element | null) => [...(el?.children ?? [])].map((c) => text(c)).filter(Boolean);
 
 test("a card that awaits the Director says it in its band, since when, late or not, and offers to decide on its page", async () => {
-  const { find, findAll } = await mount(CardTile, props(placed({ word: "awaits", late: true, orchestrator: "id-12", orchestrator_name: "card-12", cost_usd: 0.38 }, { awaited: [FRAMING] })));
+  const { find, findAll } = await mount(CardTile, props(placed({ word: "awaits", late: true, stalled: false, orchestrator: "id-12", orchestrator_name: "card-12", cost_usd: 0.38 }, { awaited: [FRAMING] })));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "awaits");
   assert.equal(find("[data-test=board-card]")!.hasAttribute("data-late"), true);
   assert.deepEqual(parts(find("[data-test=board-card-band]")), ["À toi", "en retard", "depuis 12 min"]);
@@ -40,6 +40,15 @@ test("a card that awaits the Director says it in its band, since when, late or n
   assert.equal(find("[data-test=board-relaunch]"), null);
   const cells = findAll(".cardtile__cell");
   assert.deepEqual([cells.length, text(cells[0]!)], [1, "Trancher"]);
+});
+
+test("a card stalled says so in its band: the brick computed it, the tile only draws it", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "idle", stalled: true, orchestrator: "id-12", orchestrator_name: "card-12" })));
+  assert.equal(find("[data-test=board-card]")!.hasAttribute("data-stalled"), true);
+  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["À l'arrêt", "arrêtée", "depuis 12 min"]);
+  const calm = await mount(CardTile, props(placed({ word: "idle", orchestrator: "id-12", orchestrator_name: "card-12" })));
+  assert.equal(calm.find("[data-test=board-card]")!.hasAttribute("data-stalled"), false);
+  assert.deepEqual(parts(calm.find("[data-test=board-card-band]")), ["À l'arrêt", "depuis 12 min"]);
 });
 
 test("a card that awaits only a line waiting for the Director's answer says which, under its title, and offers to answer on its page", async () => {

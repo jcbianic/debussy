@@ -15,6 +15,9 @@ const facts = computed(() => [
   { label: "Créé par", value: board.value.requester_name },
   { label: "Définition", value: shortTime(board.value.updated_at) },
   ...(board.value.activity.late ? [{ label: "Retard", value: `après ${board.value.activity.late} min d'attente du Directeur` }] : []),
+  ...(board.value.watch
+    ? [{ label: "Garde", value: `${board.value.watch.master.agents.map((x) => x.agent).join(", ")} : ${board.value.watch.pool} cartes chacun, arrêtée après ${board.value.watch.stalled} min` }]
+    : []),
 ]);
 const others = computed(() => props.detail.sessions.filter((s) => s.id !== props.detail.master?.id));
 </script>

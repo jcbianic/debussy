@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A card on its board, as the brick computed it (ADR 0022), shared by every page that draws a board's cards (BaseColumns). Unfolded: a
-// band says what it is doing and since when (late, when it has awaited the Director longer than its board allows), its title leads to
+// band says what it is doing and since when (late, when it has awaited the Director longer than its board allows; stalled, when its orchestrator stopped without a word for longer than its board's watch allows), its title leads to
 // its page, one message says what matters, a fixed skeleton gives its number, its time, what its sessions cost and how many are at
 // work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
@@ -20,7 +20,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
 </script>
 
 <template>
-  <article class="cardtile" :data-activity="a.word" :data-late="a.late || undefined" :data-folded="folded || undefined" data-test="board-card">
+  <article class="cardtile" :data-activity="a.word" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
@@ -39,6 +39,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
         <span v-if="a.late" class="cardtile__late">en retard</span>
+        <span v-if="a.stalled" class="cardtile__stalled" title="Son orchestrateur s'est arrêté sans un mot : un task master est prévenu">arrêtée</span>
         <span class="cardtile__since num">{{ tileSince(a, now) }}</span>
         <button type="button" class="cardtile__fold" aria-expanded="true" :aria-label="`Replier la carte ${card.id}`" @click="emit('fold', card.id)">
           <UIcon name="i-lucide-chevron-up" class="icon-m" />
