@@ -9,7 +9,7 @@ const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
 const now = useNow();
-const { data, error, file, flow, flowProblem, selected, flowType, cursor, draft, dirty, message, files, editing, telling, path, cloning, grouping, groupForm } = c;
+const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, path, cloning, grouping, groupForm } = c;
 // Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
 const talk = useBoardMaster(data, c.refresh);
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
@@ -40,7 +40,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       @set="c.setGroup" @remove="c.removeGroup"
     />
     <div class="board-configure">
-      <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" @select="(key) => (selected = key)" />
+      <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
       <BoardDefinition v-if="file" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
     <template #rail>

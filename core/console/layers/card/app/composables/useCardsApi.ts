@@ -31,6 +31,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   unarchive: (id: string, reason = "") => gateway<CardView>(`${at(id)}/unarchive`, { method: "POST", body: { reason } }),
   /** A decision its board declares, told to its orchestrator. */
   decide: (id: string, body: CardChoice) => gateway<CardDecided>(`${at(id)}/decisions`, { method: "POST", body }),
+  /** What the Director asks for a step ahead of it: artifacts, each required or optional; told to its orchestrator. */
+  demand: (id: string, body: Schemas["Ask"]) => gateway<Schemas["Written"]>(`${at(id)}/demand`, { method: "POST", body }),
   /** A line of a kind its type declares, written to its journal and told to its orchestrator. */
   write: (id: string, body: CardWrite) => gateway<Schemas["Written"]>(`${at(id)}/journal`, { method: "POST", body }),
   /** An answer to a question of a questionnaire deposited on it, told to its orchestrator; it moves nothing. */

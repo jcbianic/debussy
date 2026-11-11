@@ -95,7 +95,7 @@ SCHEMA_V10 = """
     CREATE TABLE card_routine_off (board TEXT NOT NULL, routine TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, routine));
 """
 
-# The task master that keeps a card stalled once (ADR 0045): the agent's name, until the card ends, which frees its place in the pool; and
+# The task master that keeps a card stalled once (ADR 0046): the agent's name, until the card ends, which frees its place in the pool; and
 # the stop it was last told of, the stamp its activity says it since: one row per card, replaced by the stop that follows.
 SCHEMA_V11 = """
     CREATE TABLE card_watch (card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, watcher TEXT NOT NULL);

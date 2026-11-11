@@ -1,4 +1,4 @@
-"""A card stalled (ADR 0045, D2): the word its brick computes, with its clock, when its orchestrator stopped without a word for longer than
+"""A card stalled (ADR 0046, D2): the word its brick computes, with its clock, when its orchestrator stopped without a word for longer than
 its board's `[watch] stalled`. Never kept, no state's name. Through the interface, on an in-memory ledger."""
 
 import pytest

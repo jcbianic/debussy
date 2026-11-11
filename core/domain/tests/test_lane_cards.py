@@ -221,7 +221,7 @@ def test_the_lane_shows_its_cards_in_the_columns_of_its_board(flux):
 
 
 def test_a_card_a_lane_holds_is_watched_like_any_other_and_the_lane_is_never_told(flux):
-    """ADR 0045: a lane is no card; a card it holds is a card of the board, which Card cannot tell apart (it names no lane)."""
+    """ADR 0046: a lane is no card; a card it holds is a card of the board, which Card cannot tell apart (it names no lane)."""
     flux.define(
         "flux",
         BOARD + '[agents.gardien]\nfunction = "task-master"\ninstructions = "Relance."\n[watch]\nmaster = "gardien"\nstalled = "1m"\n',

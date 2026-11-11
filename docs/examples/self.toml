@@ -15,19 +15,19 @@ label = "Cadrage"
 id = "build"
 label = "Construction"
 from = ["framing", "validation"]
-when = { decision = "framing" }
+when = [{ decision = "framing" }, { demanded = true }]
 
 [[states]]
 id = "validation"
 label = "À valider"
 from = ["build"]
-when = { artifact = "demo" }
+when = [{ artifact = "demo" }, { demanded = true }]
 
 [[states]]
 id = "landing"
 label = "Atterrissage"
 from = ["validation"]
-when = [{ decision = "validation" }, { artifact = "pr" }]
+when = [{ decision = "validation" }, { artifact = "pr" }, { demanded = true }]
 
 [[states]]
 id = "delivered"
@@ -52,7 +52,7 @@ master_after = "7d"
 late = 60
 
 # Une carte dont l'orchestrateur s'est arrêté sans dire pourquoi, depuis plus d'une demi-heure, est signalée à un task master
-# (ADR 0045) : chacun garde cinq cartes au plus. Il demande à l'orchestrateur de dire pourquoi ; il ne déplace rien.
+# (ADR 0046) : chacun garde cinq cartes au plus. Il demande à l'orchestrateur de dire pourquoi ; il ne déplace rien.
 [watch]
 master = "watcher"
 stalled = "30m"
@@ -142,6 +142,13 @@ id = "answer"
 label = "Réponse du Directeur"
 by = "director"
 answers = "question"
+
+# Le retour d'un prototype (artefact de forme `prototype`) : une note libre, hors de toute question, que le Directeur écrit depuis le cadre.
+# Un choix, lui, répond à un questionnaire déposé avant : il n'a pas besoin de genre.
+[[types.journal]]
+id = "prototype-answer"
+label = "Retour sur un prototype"
+by = "director"
 
 [agents.card-orchestrator]
 instructions = """
