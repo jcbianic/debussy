@@ -47,3 +47,30 @@ test("an archived lane stays on its page, read again, with the reason the Direct
   assert.equal(result.failure.value, "");
   await unmount();
 });
+
+test("a message told to the orchestrator is sent, the field is emptied and the lane read again (its orchestrator is there)", async () => {
+  let started = false;
+  gateway.on("GET /api/lanes/1.8.0", () => ({ ...detail("scope"), orchestrator: started ? { id: "s1", name: "lane-1.8.0", status: "idle" } : null }));
+  gateway.on("POST /api/lanes/1.8.0/tell", () => { started = true; return { outcome: "started", session: "s1", name: "lane-1.8.0", run: "", n: 1, why: "" }; });
+  const { result, unmount } = await mountComposable(() => useLane(ref("1.8.0")));
+  await tick(0);
+  assert.equal(result.data.value?.orchestrator, null);
+  result.message.value = "Prépare le scope";
+  assert.equal(await result.tell(), true);
+  assert.deepEqual(gateway.to("POST /api/lanes/1.8.0/tell")[0]?.body, { text: "Prépare le scope" });
+  assert.equal(result.message.value, "");
+  assert.equal((result.data.value?.orchestrator as { name: string } | null)?.name, "lane-1.8.0");
+  await unmount();
+});
+
+test("a lane whose type declares no orchestrator refuses the message, and the reason stays shown", async () => {
+  gateway.on("GET /api/lanes/1.8.0", () => detail("scope"));
+  gateway.on("POST /api/lanes/1.8.0/tell", () => { throw gateway.failure(404, "le board flux ne donne pas d'orchestrateur à ses lanes"); });
+  const { result, unmount } = await mountComposable(() => useLane(ref("1.8.0")));
+  await tick(0);
+  result.message.value = "Bonjour";
+  assert.equal(await result.tell(), false);
+  assert.match(result.telling.failure.value, /ne donne pas d'orchestrateur/);
+  assert.equal(result.message.value, "Bonjour");   // what was typed is kept
+  await unmount();
+});

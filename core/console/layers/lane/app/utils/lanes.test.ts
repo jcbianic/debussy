@@ -74,3 +74,8 @@ test("the orchestrators the brick could not tell are named with its reason; thos
   assert.deepEqual(laneNotTold(roster as never), ["carte 2 : pas d'orchestrateur"]);
   assert.deepEqual(laneNotTold({ ...roster, told: [] } as never), []);
 });
+
+test("a progress line of a lane is in words", () => {
+  const line = (kind: string, text: string) => ({ id: 1, at: "", actor: "director", actor_name: "director", kind, text });
+  assert.equal(laneLineText(line("progress", "Le scope est posé")), "en est à : Le scope est posé");
+});
