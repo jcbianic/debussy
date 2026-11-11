@@ -2,19 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ORGANISATION_COMMANDS, agentConstellation, organisationActs, organisationView, organisationViewQuery } from "./organisation.ts";
 
-test("its view is the URL's, else the one kept from the last visit, else the departments", () => {
+test("its view is the URL's, else the one kept from the last visit, else the posts", () => {
   assert.equal(organisationView({ view: "tree" }, "constellation"), "tree");
   assert.equal(organisationView({}, "constellation"), "constellation");
-  assert.equal(organisationView({ view: "autre" }, "autre"), "departments");
+  assert.equal(organisationView({ view: "autre" }, "autre"), "posts");
   assert.deepEqual(organisationViewQuery("list"), { view: "list" });
 });
 
 test("a command per view, each showing it", () => {
-  assert.deepEqual(ORGANISATION_COMMANDS.list.map((c) => c.keys![0]), ["d", "a", "c", "l"]);
+  assert.deepEqual(ORGANISATION_COMMANDS.list.map((c) => c.keys![0]), ["p", "d", "a", "c", "l"]);
   const shown: string[] = [];
   const acts = organisationActs((v) => shown.push(v));
   for (const c of ORGANISATION_COMMANDS.list) acts[c.id]!();
-  assert.deepEqual(shown, ["departments", "tree", "constellation", "list"]);
+  assert.deepEqual(shown, ["posts", "departments", "tree", "constellation", "list"]);
 });
 
 test("the constellation: a sector per department as wide as its agents are many, a ring per depth", () => {

@@ -26,7 +26,8 @@
 
 and, for the Card brick, which asks its card's board before it writes a state, a deposit or a decision:
 
-  posts(agent)              the posts an agent holds on the boards, its weight and its share at each (ADR 0042): what its page shows
+  posts()                   every post the boards give and each agent that holds it, its weight and its share (ADR 0042): what the
+                            Organisation and an agent's page show
   rules(board)              its rules, its active definition read once from the ledger alone (no file, no session): `cards` judges a
                             card on what it gathered from its journal (`model.Facts`), as often as it needs (`rules.Rules`)
   workdir(board)            where its cards' orchestrators work: its clone if a git clone is there, else the instance's repository
@@ -418,26 +419,35 @@ class Boards:
                 continue
         return boards
 
-    def posts(self, agent: str) -> builtins.list[AgentPost]:
-        """The posts `agent` holds on the boards, by board, from their active definitions in the ledger alone (one that no longer reads
-        is left out): each with its weight and its share of the post's assignments. What the Agent brick shows of an agent."""
+    def posts(self) -> builtins.list[AgentPost]:
+        """Every post the boards give and each agent that holds it, by board, then in the order its definition says them, from their
+        active definitions in the ledger alone (one that no longer reads is left out): each holding with its weight and its share of the
+        post's assignments. What the Agent brick shows of the organisation, and of each agent."""
         with self._lock:
             found = self._store.listed()
+        owned = self._agents.owned_by([f"board:{b.id}" for b in found]) if found else {}
         held = []
         for b in found:
             try:
                 x = _read(b)
             except DomainError:
                 continue
+            live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
             for label, post in x.posts():
-                for id, weight in post.agents:
-                    if id == agent:
-                        share = post.shares()[id]
-                        held.append(
-                            AgentPost(
-                                scope=f"board:{b.id}", scope_name=x.name, post=label, function=post.function, weight=weight, share=share
-                            )
-                        )
+                shares, duty = post.shares(), _on_duty(b.id, x, label, live)
+                held += [
+                    AgentPost(
+                        agent=id,
+                        scope=f"board:{b.id}",
+                        scope_name=x.name,
+                        post=label,
+                        function=post.function,
+                        weight=weight,
+                        share=shares[id],
+                        on_duty=id in duty,
+                    )
+                    for id, weight in post.agents
+                ]
         return held
 
     def set_pause(self, key: str, req: SetPause, caller: Caller = DIRECTOR) -> PauseView:
@@ -771,3 +781,12 @@ def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[As
 def _live(talks: list[AssignmentView]) -> AssignmentView | None:
     """The conversation a message reaches by default: the newest not archived."""
     return next((a for a in talks if not a.archived), None)
+
+
+def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:
+    """The agents on duty at the post `label` of `board`: those of its reliefs not archived (`live`), known by the names the board gives
+    them (`_birth_of` reads them the same way): a conversation of its master, a state's stage master. Another post has no relief."""
+    if label == "Board Master":
+        return {a.role for a in live if a.name == f"master-{board}" or a.name.startswith(f"master-{board}.")}
+    stage = next((s.id for s in x.cards.states if s.master and label == definition.stage_post(s.label)), None)
+    return {a.role for a in live if stage is not None and a.name == f"stage-{board}-{stage}"}

@@ -18,7 +18,7 @@ const written = (place: number) => (texts.value[place] ?? "").trim();
       <p class="card-ticket__title">
         <UIcon name="i-lucide-message-circle-question" />
         <b>{{ w.label }}</b>
-        <small class="num">· {{ w.actor_name }}, depuis {{ cardDuration(cardAge(w.at, now)) }}</small>
+        <small class="num">· {{ w.actor_name }}, depuis {{ lasting(cardAge(w.at, now)) }}</small>
       </p>
       <BaseMarkdown :text="w.text" class="card-ticket__text" />
       <div v-if="w.answerable.length" class="card-decision__act">

@@ -1,10 +1,12 @@
 """store: the Agent brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own table, `assignments`: what an agent was born with. What its sessions say of it (how many, their
+brick's dataclasses. It writes only its own tables, `assignments` (what an agent was born with) and `agent_proposals` (what a learning
+proposes). What its sessions say of it (how many, their
 cost, whether all are archived) is read from Session's table in a join, never kept twice; its current session is Session's to pick
 (`Sessions.held`).
 
     store.agent("lead-7")             # by `assignment:<id>`, or by name (the one not archived, else the newest)
-    store.listed(owner=Owner("ticket", "12"), role="lead")   # newest first"""
+    store.listed(owner=Owner("ticket", "12"), role="lead")   # newest first
+    store.measured([1, 2])            # what the tree of each costs, and its runs: its sessions, theirs, its delegations'"""
 
 from __future__ import annotations
 
@@ -15,7 +17,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.agent.model import AssignmentEntry, Listed, Owner
+from debussy.agent.model import AssignmentEntry, Listed, Owner, ProposalEntry
 from debussy.kernel.caller import Caller, CallerKind
 from debussy.kernel.sqlite import Ledger
 
@@ -83,6 +85,16 @@ SCHEMA_V6 = """
     ALTER TABLE assignments ADD COLUMN relief INTEGER NOT NULL DEFAULT 0;
 """
 
+# 7. What a learning proposes (ADR 0042, D8): an agent's file whole, as it would be, and why, for the Director to accept or refuse; and
+# the file it was proposed over (`base`, '' when there was none), which an acceptance must still find.
+SCHEMA_V7 = """
+    CREATE TABLE agent_proposals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT NOT NULL, assignment INTEGER NOT NULL REFERENCES assignments(id),
+      proposed_at TEXT NOT NULL, file TEXT NOT NULL, why TEXT NOT NULL, base TEXT NOT NULL DEFAULT '',
+      decision TEXT NOT NULL DEFAULT '' CHECK (decision IN ('', 'accepted', 'refused')), decided_at TEXT NOT NULL DEFAULT '');
+    CREATE INDEX agent_proposals_agent ON agent_proposals(agent);
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
@@ -95,6 +107,15 @@ _LISTED = f"""
     LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND CAST(o.id AS TEXT) = a.owner_ref"""
 _PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
+# The tree of each assignment given (a JSON list of ids): its delegations at any depth (`d`), then their sessions and every sub-session
+# below them (`t`), each row keeping the assignment it was reached from (`root`).
+_TREE = """
+    WITH RECURSIVE
+      d(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)
+        UNION SELECT d.root, c.id, d.depth + 1 FROM assignments c JOIN d ON c.owner_kind = 'assignment' AND c.owner_ref = CAST(d.id AS TEXT)
+        WHERE d.depth < 64),
+      t(root, id, depth) AS (SELECT d.root, s.id, 0 FROM sessions s JOIN d ON s.owner_kind = 'assignment' AND s.owner_ref = CAST(d.id AS TEXT)
+        UNION SELECT t.root, s.id, t.depth + 1 FROM sessions s JOIN t ON s.owner_kind = 'session' AND s.owner_ref = t.id WHERE t.depth < 64)"""
 
 
 def _caller(kind: str, ref: str) -> Caller:
@@ -196,6 +217,42 @@ class AssignmentStore:
     def counted(self, *, owner: Owner | None = None, role: str = "", archived: bool | None = None) -> int:
         sql, args = self._where(owner=owner, role=role, archived=archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM ({_LISTED}) x{sql}", args).fetchone()[0])
+
+    def propose(self, p: ProposalEntry) -> ProposalEntry:
+        cur = self._db.execute(
+            "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why, base) VALUES (?, ?, ?, ?, ?, ?)",
+            (p.agent, p.assignment, p.proposed_at, p.file, p.why, p.base),
+        )
+        return replace(p, id=cur.lastrowid)
+
+    def proposals(self, agent: str) -> list[ProposalEntry]:
+        """What the learnings of `agent` proposed, newest first."""
+        rows = self._db.execute("SELECT * FROM agent_proposals WHERE agent = ? ORDER BY id DESC", (agent,))
+        return [
+            ProposalEntry(
+                agent=r["agent"],
+                assignment=r["assignment"],
+                proposed_at=r["proposed_at"],
+                file=r["file"],
+                why=r["why"],
+                base=r["base"],
+                decision=r["decision"],
+                decided_at=r["decided_at"],
+                id=r["id"],
+            )
+            for r in rows
+        ]
+
+    def measured(self, ids: Sequence[int]) -> dict[int, tuple[float, list[tuple[str, str | None]]]]:
+        """For each assignment, what its tree cost (its sessions, their sub-sessions, its delegations' at any depth) and its runs, as
+        `(started_at, ended_at)`; an assignment without a session is left out. Two recursive queries, whatever their number."""
+        tree = json.dumps(list(ids))
+        cost = self._db.execute(f"{_TREE} SELECT t.root, SUM(s.cost_usd) FROM t JOIN sessions s ON s.id = t.id GROUP BY t.root", (tree,))
+        found: dict[int, tuple[float, list[tuple[str, str | None]]]] = {int(r[0]): (round(float(r[1]), 6), []) for r in cost}
+        runs = f"{_TREE} SELECT t.root, r.started_at, r.ended_at FROM t JOIN runs r ON r.session_id = t.id"
+        for r in self._db.execute(runs, (tree,)):
+            found[int(r[0])][1].append((r[1], r[2]))
+        return found
 
     def roles(self) -> list[str]:
         """The agents some assignment plays, by id."""

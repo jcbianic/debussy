@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from debussy.agent import model as d
 from debussy.agent.identity import Agent
+from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
 from debussy.kernel.views import View
@@ -57,6 +58,15 @@ class AssignmentTell(BaseModel):
     text: str = ""
     birth: Birth | None = None
     files: list[Attachment] = []  # attached to the message, as `Tell.files`
+
+
+class Learning(BaseModel):
+    """What the Director asks an agent to learn from (ADR 0042, D8): the assignments born of its version now, its `last` newest, or all."""
+
+    among: Among = "version"
+    last: int = Field(default=5, ge=1, le=100)  # how many, when it is the last ones
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class AssignmentView(View):
@@ -213,6 +223,40 @@ class AgentView(View):
         )
 
 
+class PostBoxHolder(View):
+    """An agent at a post: its id, its name (its persona's, else its id), its weight there, its share of the post's assignments (%),
+    and whether it is on duty there (a relief of it not archived)."""
+
+    id: str
+    name: str
+    weight: int
+    share: int
+    on_duty: bool = False
+
+
+class PostBox(View):
+    """A post, as the Organisation draws it (ADR 0042, D10, « Postes »): where, which, of which function, and the agents who hold it."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    agents: list[PostBoxHolder]
+
+    @classmethod
+    def boxes(cls, held: Sequence[AgentPost], names: Mapping[str, str]) -> list[PostBox]:
+        """Each post `held` names, once, in the order the bricks above give them, with its agents in theirs; `names`: each agent's."""
+        found: dict[tuple[str, str], PostBox] = {}
+        for p in held:
+            box = found.setdefault(
+                (p.scope, p.post), cls(scope=p.scope, scope_name=p.scope_name, post=p.post, function=p.function, agents=[])
+            )
+            box.agents.append(
+                PostBoxHolder(id=p.agent, name=names.get(p.agent, p.agent), weight=p.weight, share=p.share, on_duty=p.on_duty)
+            )
+        return list(found.values())
+
+
 class Placed(View):
     """An agent in a tree of the line of the agents: its id and its depth, 0 at the head of a line."""
 
@@ -228,11 +272,13 @@ class DepartmentView(View):
 
 
 class AgentListing(View):
-    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the line of the agents as a tree, and by department."""
+    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the line of the agents as a tree and by department, and
+    the posts they hold."""
 
     agents: list[AgentView]
     tree: list[Placed] = []  # depth first, each agent under its chief, heads and siblings by id
     departments: list[DepartmentView] = []  # by name, the agents without one last
+    posts: list[PostBox] = []  # every post the bricks above give, in their order, each with its agents
 
 
 class AgentAssignment(AssignmentView):
@@ -266,15 +312,113 @@ class AgentVersion(View):
 
 
 class AgentPost(View):
-    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: where (`scope`, an opaque `<kind>:<ref>`, and
-    `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's assignments (%)."""
+    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
+    `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
+    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5)."""
 
+    agent: str
     scope: str
     scope_name: str
     post: str
     function: str
     weight: int
     share: int
+    on_duty: bool = False
+
+
+class AgentProposal(View):
+    """A new version of an agent's file, as a learning proposed it (ADR 0042, D8): the file whole and why, against the file now (`diff`),
+    what it changes of what makes a version (`changes`: its instructions, its permissions; none, the same version), and the Director's
+    decision. `error`: why the proposed file does not read now (the functions the bricks above give changed)."""
+
+    id: int
+    assignment: str  # the learning that proposed it, `assignment:<id>`
+    assignment_name: str
+    session: SessionView | None = None  # the learning's current session, where the Director asks it more
+    proposed_at: str
+    why: str
+    file: str
+    diff: list[str] = []  # against `agents/<id>.toml` now, unified, line by line
+    changes: list[str] = []  # among instructions, skills, allowed_tools, disallowed_tools
+    version: bool = False  # it makes a new version
+    error: str = ""
+    decision: str = ""  # "": the Director has not decided; accepted | refused
+    decided_at: str = ""
+
+
+class PostHolder(BaseModel):
+    """An agent at a post, as the brick above that gives it says it: its weight, and its share of the post's assignments (%)."""
+
+    agent: str
+    weight: int
+    share: int
+
+
+class OwnerWork(BaseModel):
+    """What a brick above says of an owner's work, the work of its assignments: how it ended (`outcome`, a word of that brick, ""
+    until it ended) and how many times the Director stepped in."""
+
+    owner: str  # <kind>:<ref> of the brick above
+    outcome: str = ""
+    interventions: int = 0
+
+
+class PostWork(BaseModel):
+    """A post's work, as the brick above that gives it says it (ADR 0042, D9): where and which post (as `AgentPost` says it), its
+    holders, and the owners whose assignments are the post's, the same work for each of them."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    holders: list[PostHolder] = []
+    owners: list[OwnerWork] = []
+
+
+class Tallied(View):
+    """Assignments of a post tallied (`model.tally`): how many, how many ended and how (by outcome), and over those that ended, the mean
+    of their cost (their trees', delegations included), of their duration (the time a run of their tree went, in seconds) and of the
+    Director's interventions. A mean is always shown with the number it is taken on (`finished`)."""
+
+    assignments: int
+    finished: int
+    outcomes: dict[str, int]
+    cost_usd: float
+    work_s: int
+    interventions: float
+
+
+class ComparedVersion(Tallied):
+    """A version of an agent at a post, and its assignments there tallied."""
+
+    number: int  # its `AgentVersion.number`
+
+
+class ComparedAgent(Tallied):
+    """An agent at a post, its assignments there tallied, and by version, newest first. One that no longer holds the post, but whose
+    assignments are among its own, has a weight and a share of 0."""
+
+    agent: str
+    name: str  # its persona's; empty: none
+    weight: int
+    share: int
+    versions: list[ComparedVersion] = []
+
+
+class PostComparison(View):
+    """The agents of a post compared on its assignments (ADR 0042, D9): its holders in the post's order, then those it no longer holds."""
+
+    scope: str
+    scope_name: str
+    post: str
+    function: str
+    agents: list[ComparedAgent] = []
+
+
+class AgentComparisons(View):
+    """The agents of each post an agent holds compared, as `Assignments.compared` answers them."""
+
+    posts: list[PostComparison] = []
 
 
 class AgentDetail(View):
@@ -286,3 +430,6 @@ class AgentDetail(View):
     posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []
+    comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
+    learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
+    proposals: list[AgentProposal] = []  # what they proposed, newest first

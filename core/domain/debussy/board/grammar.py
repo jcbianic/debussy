@@ -136,11 +136,13 @@ and its function is the post's: a Board Master, a Stage Master, an Orchestrator,
 or adopted, given what the core and the instance declare (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
-A condition (`when`) is one of two forms, naming what at least one card type (a lane type, for a lane) declares, and concerning only
-the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was deposited on the card;
-`{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after the last deposit of
-each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator reads it and
-moves the card (ADR 0021, 0022).
+A condition (`when`) is one of three forms, the first two naming what at least one card type (a lane type, for a lane) declares, and
+concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
+deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
+the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator
+reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
+required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
+conditions, never replaces them (ADR 0044).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
 the board's repository on GitHub by their filters (`IssueGroup`, checked by `checked_group`); a card is **armed** from one of them."""
@@ -193,6 +195,7 @@ from debussy.board.model import (
     Condition,
     Decided,
     Decision,
+    Demanded,
     Deposited,
     JournalKind,
     Option,
@@ -217,19 +220,31 @@ def parse(text: str, agents: Mapping[str, str] | None = None) -> Definition:
         posts += [(f"lanes.types[{i}].orchestrator", t.orchestrator) for i, t in enumerate(x.lanes.types)]
         posts += [(f"states[{i}].master", s.master) for i, s in enumerate(x.cards.states)]
         for at, post in [(at, p) for at, p in posts if p is not None]:
-            for id, _ in post.agents:
-                if id not in known:
-                    raise invalid(
-                        "DEFINITION",
-                        f"{at} : l'agent {id!r} n'est déclaré ni par le board ([agents.{id}]), ni par l'instance (agents/{id}.toml), ni par le core",
-                    )
-                if known[id] != post.function:
-                    raise invalid(
-                        "DEFINITION",
-                        f"{at} : l'agent {id!r} n'est pas de la fonction {post.function} (la sienne : {known[id] or 'aucune'}) ; un poste ne"
-                        f' prend que des agents de sa fonction : function = "{post.function}", dans sa déclaration',
-                    )
+            _held(at, post, known, "ni par le board ([agents.{id}]), ni par l'instance (agents/{id}.toml), ni par le core")
     return x
+
+
+def post(value: Any, at: str, function: str, agents: Mapping[str, str] | None = None) -> Post:
+    """A post declared outside a board's file (the instance's Instance Master, ADR 0042), in the grammar of a board's: an agent, a list
+    of agents or their weights, refused with its place `at`; `agents`: the agents the core and the instance declare, each with its
+    function, those it takes checked declared and of `function`; None: not checked."""
+    p = _Reader().post(value, at, function)
+    if agents is not None:
+        _held(at, p, {**CORE_AGENTS, **agents}, "ni par l'instance (agents/{id}.toml), ni par le core")
+    return p
+
+
+def _held(at: str, post: Post, known: Mapping[str, str], nowhere: str) -> None:
+    """Each agent `post` takes is declared (`known`, with its function) and of the post's function; else refused, saying why."""
+    for id, _ in post.agents:
+        if id not in known:
+            raise invalid("DEFINITION", f"{at} : l'agent {id!r} n'est déclaré " + nowhere.format(id=id))
+        if known[id] != post.function:
+            raise invalid(
+                "DEFINITION",
+                f"{at} : l'agent {id!r} n'est pas de la fonction {post.function} (la sienne : {known[id] or 'aucune'}) ; un poste ne"
+                f' prend que des agents de sa fonction : function = "{post.function}", dans sa déclaration',
+            )
 
 
 def starter(name: str) -> str:
@@ -499,9 +514,15 @@ class _Reader:
     def condition(self, value: Any, at: str) -> Condition:
         c = self.table(value, at)
         lane = {"cards", "lanes"} & c.keys()
-        if len(c) != 1 or not ({"artifact", "decision"} & c.keys() or lane):
-            more = " ou { cards = [...] } ou { lanes = [...] }" if self.lane else ""
+        if len(c) != 1 or not ({"artifact", "decision", "demanded"} & c.keys() or lane):
+            more = " ou { cards = [...] } ou { lanes = [...] }" if self.lane else " ou { demanded = true }"
             raise self.bad(at, f'une condition est {{ artifact = "<type>" }} ou {{ decision = "<id>" }}{more}')
+        if "demanded" in c:
+            if self.lane:
+                raise self.bad(f"{at}.demanded", "n'existe que pour une carte : [[states]]")
+            if c["demanded"] is not True:
+                raise self.bad(f"{at}.demanded", "true : les artefacts demandés pour entrer dans cet état")
+            return Demanded()
         if lane and not self.lane:
             raise self.bad(f"{at}.{next(iter(lane))}", "n'existe que pour une lane : [[lanes.states]]")
         if "cards" in c:
