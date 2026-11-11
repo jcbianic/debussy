@@ -58,3 +58,20 @@ test("its tooltip says the shortcut that goes to it, folded or not; unfolded and
   assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "");   // no key: none drawn
   assert.equal(find("[data-kbds]")!.getAttribute("data-disabled"), "");
 });
+
+test("a paused entry is dimmed and offers to resume, saying which; folded, it is dimmed with no button", async () => {
+  const { find, set, emitted } = await mount(RailLink, { item: { ...item, id: "board-flux", paused: true }, path: "/", collapsed: false });
+  assert.equal(find(".rail__row")!.hasAttribute("data-paused"), true);
+  const button = find("[data-test=nav-board-flux-resume]")!;
+  assert.equal(button.getAttribute("aria-label"), "Reprendre Debussy dev");
+  button.dispatchEvent(new Event("click"));
+  assert.deepEqual(emitted.resume, [["board-flux"]]);
+  await set({ collapsed: true });
+  assert.equal(find("[data-test=nav-board-flux-resume]"), null);
+  assert.equal(find(".rail__row")!.hasAttribute("data-paused"), true);
+});
+
+test("a live entry has no resume button", async () => {
+  const { find } = await mount(RailLink, { item, path: "/", collapsed: false });
+  assert.equal(find("[data-test=nav-instance-resume]"), null);
+});

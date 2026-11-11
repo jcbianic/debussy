@@ -57,8 +57,11 @@ test("the types of artifact the card's type declares can be asked for its next s
   const forms: unknown[] = [];
   const types = [{ id: "idea", label: "Idée", artifacts: [{ id: "proto", label: "Le prototype" }], decisions: [], journal: [], orchestrator: null }];
   const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", ask: ASK }, types, "onUpdate:form": (f: unknown) => forms.push(f) });
+  assert.match(find("[data-test=ask]")!.textContent!, /Pour l'étape suivante/);
+  (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
+  await nextTick();
   assert.match(find("[data-test=ask]")!.textContent!, /Le prototype/);
-  (find("[data-test=ask-proto]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  (find("[data-test=ask-proto]")!.querySelectorAll("button")[0] as HTMLButtonElement).click();
   assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "", ask: { to: "", picks: { proto: "optional" } } });
 });
 

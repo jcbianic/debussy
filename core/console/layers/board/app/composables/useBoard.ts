@@ -6,6 +6,7 @@
 // conversation, through useBoardMaster.
 export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const api = useBoardsApi();
+  const boards = useBoardList();   // the sidebar reads the same list: a pause shows there at once
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
   // `search` narrows the cards to those that match it (the brick finds them); a new text reads them again.
   const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value), { watch: [id, search] });
@@ -36,8 +37,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });
-  /** The board paused or resumed (no state named): the cards read again; its capacity is as it was; a refusal is in `capacitating.failure`. */
-  const setBoardPause = (paused: boolean) => capacitating.run(async () => { await api.pause(id.value, "", paused); await refresh(); });
+  /** The board paused or resumed (no state named): the cards and the boards' list (the sidebar's) read again; its capacity is as it was; a refusal is in `capacitating.failure`. */
+  const setBoardPause = (paused: boolean) => capacitating.run(async () => { await api.pause(id.value, "", paused); await Promise.all([refresh(), boards.refresh()]); });
   /** The capacity of one of the board's states set to `value` (0: no limit): the cards read again; a refusal is in `capacitating.failure`. */
   const setStateCapacity = (state: string, value: number) => capacitating.run(async () => { await api.capacity(id.value, value, state); await refresh(); });
   /** One of the board's states paused or resumed: the cards read again; a refusal is in `capacitating.failure`. */
