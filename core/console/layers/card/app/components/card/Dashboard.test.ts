@@ -176,3 +176,15 @@ test("a prototype's tab draws its frame, what it proposes before anything is wri
   assert.equal((await mount(Dashboard, props({ proposal: { type: "note", text: "x" } }))).find("[data-test=card-prototype-proposal]"), null, "another tab shows none");
   assert.deepEqual(emitted.frame?.map(([, on]) => on), [true]);   // its frame is said to the page, through Versions
 });
+
+const described = (count: number, description: string) => detail({ groups: [{ label: "", types: [{ ...DEMO, count, versions: count ? DEMO.versions : [], description }] }] });
+
+test("an empty type's tab says, in place of a mute void, what its board says it must hold; with a file, or no description, nothing", async () => {
+  const text = "Un GIF de dix secondes.\nSon plan d'action.";
+  const { find, set } = await mount(Dashboard, props({ detail: described(0, text) }));
+  assert.equal(find("[data-test=card-description]")!.textContent, text);
+  await set({ detail: described(0, "") });
+  assert.equal(find("[data-test=card-description]"), null);
+  await set({ detail: described(2, text) });
+  assert.equal(find("[data-test=card-description]"), null);
+});
