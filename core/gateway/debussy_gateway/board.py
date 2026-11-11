@@ -12,6 +12,7 @@ GET    /boards/{id}/file             its file beside its active definition (same
 GET    /boards/{id}/workflow         its states, whence each is entered, what it takes, its card types, in words (`text`), from its active
                                      definition alone; 409 UNREADABLE
 GET    /boards/{id}/card-type?type=  one card type in words (the first when `type` is empty; 404 TYPE), likewise
+PATCH  /boards/{id}            {name?, description?, icon?, color?}  its name, description, icon or colour changed alone in its file
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/master           {text, conversation?, new?}  a message to its master, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
@@ -47,6 +48,7 @@ from debussy.board import (
     CardTypeText,
     Checked,
     CloneView,
+    Describe,
     Designate,
     FileView,
     GroupIssues,
@@ -114,6 +116,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/{id}/definition", response_model=BoardView)
     def edit_board(id: str, body: Text) -> BoardView:
         return bricks().boards.edit(id, body.text, DIRECTOR)
+
+    @r.patch("/{id}", response_model=BoardView)
+    def describe_board(id: str, body: Describe) -> BoardView:
+        return bricks().boards.describe(id, body, DIRECTOR)
 
     @r.post("/{id}/master", response_model=Told)
     def tell_master(id: str, body: Say) -> Told:

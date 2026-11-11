@@ -1,0 +1,66 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { BoardConversation } from "../../utils/boards.ts";
+import Talks from "./Talks.vue";
+
+const talk = (name: string, o: Record<string, unknown> = {}, session: Record<string, unknown> | null = {}) =>
+  ({ name, title: "Master du board Le flux", archived: false, due: false, cost_usd: 0, current: session && { status: "done", pending: 0, title: "", ...session }, ...o }) as unknown as BoardConversation;
+const base = { conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false };
+const rows = (r: { findAll: (s: string) => Element[] }) => r.findAll("[data-test=board-talk-row]");
+
+test("a conversation is a row: its title, its name in small, its status, what waits, its cost", async () => {
+  const conversations = [talk("master-flux.2", { cost_usd: 1.5 }, { title: "Les cartes bloquées", status: "running", pending: 2 }), talk("master-flux", {}, { title: "" })];
+  const r = await mount(Talks, { ...base, conversations, selected: "master-flux.2" });
+  const [first, second] = rows(r);
+  assert.equal(rows(r).length, 2);
+  assert.equal(first!.querySelector(".board-talks__title")!.textContent, "Les cartes bloquées");
+  assert.equal(first!.querySelector("small")!.textContent, "master-flux.2");
+  assert.equal(first!.querySelector("[data-test=status]")!.textContent, "running");
+  assert.match(first!.textContent!, /\+2/);
+  assert.match(first!.textContent!, /\$1\.50/);
+  assert.equal(first!.getAttribute("aria-current"), "true");
+  assert.equal(second!.querySelector(".board-talks__title")!.textContent, "Master du board Le flux");   // untitled: the default title
+  assert.equal(second!.getAttribute("aria-current"), null);
+});
+
+test("a conversation that reached its threshold says it is full", async () => {
+  const r = await mount(Talks, { ...base, conversations: [talk("a", { due: true }), talk("b")] });
+  const [full, other] = rows(r);
+  assert.ok(full!.querySelector("[data-test=board-talk-full]"));
+  assert.equal(other!.querySelector("[data-test=board-talk-full]"), null);
+});
+
+test("choosing a row emits pick, « + Nouvelle conversation » begin", async () => {
+  const r = await mount(Talks, { ...base, conversations: [talk("a"), talk("b")], selected: "a" });
+  (rows(r)[1]!.querySelector("[data-test=board-talk-pick]") as HTMLElement).click();
+  assert.deepEqual(r.emitted.pick, [["b"]]);
+  (r.find("[data-test=board-talk-new]") as HTMLElement).click();
+  assert.deepEqual(r.emitted.begin, [[]]);
+});
+
+test("a new conversation being begun is the one marked, none of the rows", async () => {
+  const r = await mount(Talks, { ...base, conversations: [talk("a")], selected: "", fresh: true });
+  assert.equal(r.find("[data-test=board-talk-new]")!.getAttribute("aria-current"), "true");
+  assert.equal(rows(r)[0]!.getAttribute("aria-current"), null);
+});
+
+test("the archived ones are drawn when asked, marked, and cannot be archived again; a live one is archived from its row", async () => {
+  const conversations = [talk("a"), talk("b", { archived: true })];
+  const hidden = await mount(Talks, { ...base, conversations, selected: "a" });
+  assert.equal(rows(hidden).length, 1);
+  (rows(hidden)[0]!.querySelector("[data-test=board-talk-archive]") as HTMLElement).click();
+  assert.deepEqual(hidden.emitted.archive, [["a"]]);
+  const shown = await mount(Talks, { ...base, conversations, selected: "a", archived: true });
+  assert.equal(rows(shown).length, 2);
+  assert.equal(rows(shown)[1]!.getAttribute("data-archived"), "");
+  assert.equal(rows(shown)[1]!.querySelector("[data-test=board-talk-archive]"), null);
+  const box = shown.find("[data-test=board-talk-archived]") as HTMLInputElement;
+  assert.equal(box.checked, true);
+});
+
+test("a conversation not yet read from a session still has a row", async () => {
+  const r = await mount(Talks, { ...base, conversations: [talk("a", {}, null)] });
+  assert.equal(rows(r).length, 1);
+  assert.equal(rows(r)[0]!.querySelector("[data-test=status]"), null);
+});

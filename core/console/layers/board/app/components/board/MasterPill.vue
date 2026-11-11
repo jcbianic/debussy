@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // A board's master in its page's header, next to its views: a crown and the word « Master », or its persona's face and name when an agent plays it, its session's status and what waits for
-// it, or that the first message will make it born. A click asks to open the conversation with it (the page opens its panel). A presenter.
+// it, how many of its conversations wait, or that the first message will make it born. A click asks to open the conversation with it (the page opens its panel). A presenter.
 import type { BoardMaster, BoardView } from "../../utils/boards";
 
 import type { Persona } from "~/utils/persona";
 
-defineProps<{ board: BoardView; master: BoardMaster | null; persona?: Persona | null }>();
+defineProps<{ board: BoardView; master: BoardMaster | null; persona?: Persona | null; waiting: number }>();
 defineEmits<{ open: [] }>();
 </script>
 
@@ -17,5 +17,6 @@ defineEmits<{ open: [] }>();
     <span v-else class="master-pill__label">Master</span>
     <SessionStatus v-if="master" :status="master.status" :pending="master.pending" />
     <small v-else class="master-pill__none">à démarrer</small>
+    <small v-if="waiting > 0" class="master-pill__waiting num" data-test="board-master-waiting">{{ waiting }} {{ waiting > 1 ? "attendent" : "attend" }}</small>
   </button>
 </template>
