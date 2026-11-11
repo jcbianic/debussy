@@ -6,7 +6,7 @@ import { useBoard } from "./useBoard.ts";
 
 startEach(import.meta.url);
 
-const cards = (capacity: number) => ({ board: "b1", columns: [], strays: [], total: 0, turns: { capacity, active: [1], queue: [2] } });
+const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], total: 0, turns: { capacity, active: [1], queue: [2], paused } });
 const open = async (capacity = 1) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
   gateway.on("GET /api/cards/board/b1", cards(capacity));
@@ -21,6 +21,21 @@ test("the capacity is set to the value asked and the board read again follows it
   await result.setCapacity(2);
   assert.deepEqual(gateway.to("PUT /api/boards/b1/capacity")[0]?.body, { value: 2 });
   assert.equal(result.turns.value.capacity, 2);
+  await unmount();
+});
+
+test("the board is paused or resumed with no state, and the board read again follows it", async () => {
+  const { result, unmount } = await open(3);
+  assert.equal(result.turns.value.paused, false);
+  gateway.on("PUT /api/boards/b1/pause", { board: "b1", state: "", paused: true });
+  gateway.on("GET /api/cards/board/b1", cards(3, true));
+  await result.setBoardPause(true);
+  assert.deepEqual(gateway.to("PUT /api/boards/b1/pause")[0]?.body, { state: "", paused: true });
+  assert.deepEqual([result.turns.value.paused, result.turns.value.capacity], [true, 3]);
+  gateway.on("PUT /api/boards/b1/pause", { board: "b1", state: "", paused: false });
+  gateway.on("GET /api/cards/board/b1", cards(3));
+  await result.setBoardPause(false);
+  assert.equal(result.turns.value.paused, false);
   await unmount();
 });
 

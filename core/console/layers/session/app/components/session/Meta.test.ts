@@ -1,0 +1,19 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { SessionView } from "../../utils/sessions.ts";
+import Meta from "./Meta.vue";
+
+const session = { id: "3a1b9c0d-0000-0000-0000-000000000000", owner: "assignment:1", owner_name: "lead-7", requester: "director", requester_name: "director", role: "lead", thread: "t" } as SessionView;
+
+test("a session of an agent says who speaks in it, by its persona, where it said its role", async () => {
+  const { find } = await mount(Meta, { session, persona: { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" } });
+  const text = find("[data-test=meta]")?.textContent ?? "";
+  assert.match(text, /Ravel · orchestrator/);
+  assert.doesNotMatch(text, /rôle lead/);
+});
+
+test("without a persona it says its role as before", async () => {
+  const { find } = await mount(Meta, { session });
+  assert.match(find("[data-test=meta]")?.textContent ?? "", /rôle lead/);
+});

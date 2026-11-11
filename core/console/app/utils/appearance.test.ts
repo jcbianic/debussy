@@ -1,0 +1,268 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DEFAULT_PALETTE, DEFAULT_STYLE, MODES, PALETTES, STYLES, appearanceFrom, isPalette, isStyle, legacySkin, modeOr, paletteOr, styleOr } from "./appearance.ts";
+
+const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
+
+/** The tokens a block of a CSS file declares, its comments aside. */
+const declared = (body: string) =>
+  Object.fromEntries([...body.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--sk-[a-z0-9-]+)\s*:\s*([^;]+);/g)].map(([, name = "", value = ""]) => [name, value.trim()]));
+
+/** A palette's tokens in each mode: the light one (`html[data-palette]`), and the dark one, which overrides it (`html.dark[data-palette]`). */
+function paletteModes(id: string) {
+  const own: Record<string, Record<string, string>> = {};
+  for (const [, dark, of, body = ""] of css(`theme/palettes/${id}.css`).matchAll(/^html(\.dark)?\[data-palette="([^"]*)"\]\s*\{([^}]*)\}/gm)) {
+    assert.equal(of, id, `${id}: its file dresses no other palette`);
+    own[dark ? "dark" : "light"] = declared(body);
+  }
+  const light = own.light ?? {}, dark = own.dark ?? {};
+  return { light, dark, both: { light, dark: { ...light, ...dark } } };
+}
+
+/** A style's tokens: one block, `html[data-style]`, the same in both modes. */
+function styleTokens(id: string) {
+  const file = css(`theme/styles/${id}.css`);
+  const blocks = [...file.matchAll(/^html[^{]*\{([^}]*)\}/gm)];
+  assert.equal(blocks.length, 1, `${id}: one block, for both modes`);
+  assert.ok(file.includes(`html[data-style="${id}"] {`), `${id}: its file dresses its own style`);
+  return declared(blocks[0]?.[1] ?? "");
+}
+
+type Rgba = [number, number, number, number];
+
+/** A colour as a palette writes it: #rrggbb, or rgb(r g b / a), which may be translucent. */
+function rgba(value: string): Rgba {
+  const hex = /^#([0-9a-f]{6})$/i.exec(value)?.[1];
+  if (hex) return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).concat(1) as Rgba;
+  const [, r = "", g = "", b = "", a = "1"] = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[/,]\s*([\d.]+))?\s*\)$/.exec(value) ?? [];
+  assert.ok(r, `not a colour: ${value}`);
+  return [Number(r), Number(g), Number(b), Number(a)];
+}
+
+/** What is seen of a colour laid over an opaque one. */
+const over = ([r, g, b, a]: Rgba, [R, G, B]: Rgba): Rgba => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a), 1];
+
+/** WCAG's contrast ratio of a colour on another, both laid over the ground (a translucent panel shows the ground through it). */
+function contrast(fg: string, bg: string, ground: string) {
+  const luminance = ([r, g, b]: Rgba) => {
+    const [lr = 0, lg = 0, lb = 0] = [r, g, b].map((c) => c / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+  };
+  const seenBg = over(rgba(bg), rgba(ground));
+  const [hi, lo] = [luminance(over(rgba(fg), seenBg)), luminance(seenBg)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test("every palette and every style has an id and a label, and the defaults are among them", () => {
+  assert.ok(PALETTES.length >= 2 && STYLES.length >= 2);
+  for (const x of [...PALETTES, ...STYLES]) assert.ok(x.id && x.label && x.hint);
+  assert.ok(isPalette(DEFAULT_PALETTE) && isStyle(DEFAULT_STYLE));
+});
+
+/** What every palette declares, in its light mode: written out, so that a token the default palette forgets is not forgiven to the others. */
+const PALETTE_TOKENS = [
+  "--sk-accent",
+  "--sk-accent-fill",
+  "--sk-aura-a",
+  "--sk-aura-b",
+  "--sk-bad",
+  "--sk-bad-on",
+  "--sk-bad-solid",
+  "--sk-cast",
+  "--sk-docked",
+  "--sk-drawer-shadow",
+  "--sk-float",
+  "--sk-glow",
+  "--sk-ground",
+  "--sk-hilite",
+  "--sk-human",
+  "--sk-human-bg",
+  "--sk-human-on",
+  "--sk-info",
+  "--sk-ink",
+  "--sk-ink2",
+  "--sk-ink3",
+  "--sk-key-edge",
+  "--sk-line",
+  "--sk-line2",
+  "--sk-logo-ring",
+  "--sk-logo-tile",
+  "--sk-ok",
+  "--sk-on-accent",
+  "--sk-rail-bad",
+  "--sk-rail-bg",
+  "--sk-rail-info",
+  "--sk-rail-ink",
+  "--sk-rail-ink2",
+  "--sk-rail-line",
+  "--sk-rail-ok",
+  "--sk-rail-on",
+  "--sk-rail-warn",
+  "--sk-raised",
+  "--sk-role-1",
+  "--sk-role-2",
+  "--sk-role-3",
+  "--sk-role-4",
+  "--sk-role-5",
+  "--sk-role-6",
+  "--sk-role-7",
+  "--sk-role-director",
+  "--sk-role-none",
+  "--sk-scrim",
+  "--sk-shadow",
+  "--sk-sunk",
+  "--sk-surface",
+  "--sk-texture",
+  "--sk-tint-blue",
+  "--sk-tint-green",
+  "--sk-tint-on",
+  "--sk-tint-orange",
+  "--sk-tint-pink",
+  "--sk-tint-red",
+  "--sk-tint-teal",
+  "--sk-tint-violet",
+  "--sk-tint-yellow",
+  "--sk-warn",
+];
+
+/** What every style declares. */
+const STYLE_TOKENS = [
+  "--sk-backdrop",
+  "--sk-density",
+  "--sk-elevation",
+  "--sk-font-display",
+  "--sk-font-label",
+  "--sk-font-mono",
+  "--sk-font-ui",
+  "--sk-glass",
+  "--sk-key-depth",
+  "--sk-label-tracking",
+  "--sk-panel-radius",
+  "--sk-radius",
+  "--sk-round",
+  "--sk-stroke",
+  "--sk-title-case",
+  "--sk-title-size",
+  "--sk-title-tracking",
+  "--sk-title-weight",
+];
+
+test("every palette is imported by the theme and declares the palette tokens; its dark mode redraws at least its colours", () => {
+  const main = css("main.css");
+  for (const { id } of PALETTES) {
+    assert.ok(main.includes(`@import "./theme/palettes/${id}.css";`), `${id}: imported by main.css`);
+    const palette = paletteModes(id);
+    assert.deepEqual(Object.keys(palette.light).sort(), [...PALETTE_TOKENS].sort(), `${id}: its light mode`);
+    for (const token of ['--sk-ground', '--sk-surface', '--sk-ink', '--sk-line', '--sk-accent', '--sk-docked']) assert.ok(token in palette.dark, `${id}: its dark mode redraws ${token}`);
+    for (const token of Object.keys(palette.dark)) assert.ok(token in palette.light, `${id}: ${token}, in its dark mode only`);
+  }
+});
+
+test("every style is imported by the theme and declares the style tokens, in one block that writes no colour", () => {
+  const main = css("main.css");
+  for (const { id } of STYLES) {
+    assert.ok(main.includes(`@import "./theme/styles/${id}.css";`), `${id}: imported by main.css`);
+    assert.deepEqual(Object.keys(styleTokens(id)).sort(), [...STYLE_TOKENS].sort(), `${id}: its tokens`);
+    // What a style draws with, it takes from the palette's tokens (var(--sk-*), color-mix): never a colour of its own, whichever the mode.
+    const written = css(`theme/styles/${id}.css`).replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\([^)]*\)/g, "url()");
+    assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b/i, `${id}: no hex colour`);
+    assert.doesNotMatch(written, /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i, `${id}: no colour function`);
+    assert.doesNotMatch(written, /\b(black|white|red|green|blue|yellow|orange|pink|purple|gray|grey|cyan|magenta|brown|navy|teal)\b/i, `${id}: no named colour`);
+    assert.doesNotMatch(written, /\.dark/, `${id}: no mode of its own`);
+  }
+});
+
+test("a palette declares no token of shape and a style none of colour: the two sets do not meet", () => {
+  const shape = STYLE_TOKENS, colours = PALETTE_TOKENS;
+  assert.deepEqual(shape.filter((t) => colours.includes(t)), []);
+  for (const t of ["--sk-radius", "--sk-font-ui", "--sk-stroke", "--sk-backdrop", "--sk-elevation"]) assert.ok(shape.includes(t) && !colours.includes(t), t);
+  for (const t of ["--sk-ground", "--sk-accent", "--sk-accent-fill", "--sk-float", "--sk-cast"]) assert.ok(colours.includes(t) && !shape.includes(t), t);
+});
+
+test("every palette's docked colour is opaque, in both modes: what is docked at a page's foot hides what scrolls under it", () => {
+  for (const { id } of PALETTES) {
+    for (const [mode, tokens] of Object.entries(paletteModes(id).both)) assert.equal(rgba(tokens["--sk-docked"] ?? "")[3], 1, `${id} (${mode}): --sk-docked has no alpha`);
+  }
+});
+
+/** What the console draws on what: its text, and its marks (a role's colour, what is drawn on a tint, a border). */
+const TEXT = [
+  ...["ink", "ink2", "ink3"].flatMap((ink) => ["ground", "surface", "raised"].map((on) => [ink, on])),
+  ["ink", "docked"], ["ink2", "docked"], ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
+  ["rail-ink", "rail-bg"], ["rail-ink2", "rail-bg"], ["rail-warn", "rail-bg"],
+];
+const MARKS = [
+  ...["director", "none", "1", "2", "3", "4", "5", "6", "7"].map((r) => [`role-${r}`, "surface"]),
+  ...["red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"].map((t) => ["tint-on", `tint-${t}`]),
+];
+
+/** Asserts that every pair reads at `least` at least, in both modes of the palette; what is drawn on the accent reads on each colour
+ *  of its fill, a gradient's too. */
+function assertReads(id: string, pairs: string[][], least: number) {
+  for (const [mode, tokens] of Object.entries(paletteModes(id).both)) {
+    const token = (name: string) => tokens[`--sk-${name}`] ?? "";
+    const fill = token("accent-fill") === "var(--sk-accent)" ? [token("accent")] : token("accent-fill").match(/#[0-9a-f]{6}/gi) ?? [];
+    assert.ok(fill.length, `${id} (${mode}): the accent's fill has a colour`);
+    const drawn = [...pairs.map(([fg = "", bg = ""]) => [fg, token(fg), bg, token(bg)]), ...fill.map((c) => ["on-accent", token("on-accent"), "accent-fill", c])];
+    for (const [fg, fgColour = "", bg, bgColour = ""] of drawn) {
+      const ratio = contrast(fgColour, bgColour, token("ground"));
+      assert.ok(ratio >= least, `${id} (${mode}): ${fg} on ${bg} (${bgColour}) is ${ratio.toFixed(2)}, under ${least}`);
+    }
+  }
+}
+
+test("every palette's text reads on what it is drawn on, in both modes (WCAG AA; 3:1 for a role's or a tint's colour)", () => {
+  for (const { id } of PALETTES) {
+    assertReads(id, TEXT, 4.5);
+    assertReads(id, MARKS, 3);
+  }
+});
+
+test("the palette Contraste is made for it: its text at 7:1 (WCAG AAA), its marks at 4.5:1, its borders at 3:1", () => {
+  assert.ok(isPalette("contraste"));
+  assertReads("contraste", TEXT, 7);
+  assertReads("contraste", MARKS, 4.5);
+  assertReads("contraste", [["line2", "surface"], ["line2", "ground"]], 3);
+});
+
+test("the default appearance is Orbite, both its palette and its style; only a known id is one", () => {
+  assert.equal(DEFAULT_PALETTE, "orbite");
+  assert.equal(DEFAULT_STYLE, "orbite");
+  assert.equal(isPalette("partition"), true);
+  assert.equal(isPalette("nope"), false);
+  assert.equal(isStyle("contraste"), true);
+  assert.equal(isStyle(undefined), false);
+});
+
+test("an unknown remembered value falls back to the default of its setting", () => {
+  assert.equal(paletteOr("partition"), "partition");
+  assert.equal(paletteOr("gone"), DEFAULT_PALETTE);
+  assert.equal(paletteOr(null), DEFAULT_PALETTE);
+  assert.equal(styleOr("estampe"), "estampe");
+  assert.equal(styleOr("gone"), DEFAULT_STYLE);
+  assert.equal(styleOr(undefined), DEFAULT_STYLE);
+});
+
+test("the skin remembered before the split is read as the palette and the style of its name; an unknown one is none", () => {
+  assert.deepEqual(legacySkin("partition"), { palette: "partition", style: "partition" });
+  assert.deepEqual(legacySkin("clavier"), { palette: "clavier", style: "clavier" });
+  assert.equal(legacySkin("gone"), null);
+  assert.equal(legacySkin(undefined), null);
+});
+
+test("what is remembered becomes the appearance: the new cookies, else the old skin (which is then migrated), else the defaults", () => {
+  assert.deepEqual(appearanceFrom({}), { palette: "orbite", style: "orbite", migrated: false });
+  assert.deepEqual(appearanceFrom({ skin: "partition" }), { palette: "partition", style: "partition", migrated: true });
+  assert.deepEqual(appearanceFrom({ skin: "gone" }), { palette: "orbite", style: "orbite", migrated: false });
+  assert.deepEqual(appearanceFrom({ palette: "strip", style: "contraste", skin: "partition" }), { palette: "strip", style: "contraste", migrated: false });   // the old skin is ignored
+  assert.deepEqual(appearanceFrom({ style: "clavier", skin: "partition" }), { palette: "orbite", style: "clavier", migrated: false });   // one of the two is enough to ignore it
+  assert.deepEqual(appearanceFrom({ palette: "gone", style: "gone" }), { palette: "orbite", style: "orbite", migrated: false });
+});
+
+test("the mode is the system's, light or dark; anything else is the system's", () => {
+  assert.deepEqual(MODES.map((m) => m.id), ["system", "light", "dark"]);
+  assert.equal(modeOr("dark"), "dark");
+  assert.equal(modeOr("sepia"), "system");
+  assert.equal(modeOr(undefined), "system");
+});

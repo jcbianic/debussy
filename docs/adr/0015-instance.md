@@ -205,6 +205,19 @@ Livré :
   passerelle et la console ne répondent plus ; revenu), puis dit ce qu'il a donné. Le Product est vérifié à l'ouverture de la page,
   jamais en boucle ; l'icône remplace la boîte dans la barre latérale (`NavItem.image`), qui revient si elle ne se charge pas.
 
+- **Les ports de l'instance** *(amendé le 2026-11-11, carte 59, cadrage validé par le Directeur)*. Ce qui fait qu'une instance occupe
+  tel port s'écrit dans son `debussy.toml`, la table facultative `[ports]` (`gateway`, `console`, des entiers de 1 à 65535, distincts ;
+  défauts 3151 et 3150, sur 127.0.0.1), pour que deux instances d'une machine ne se heurtent plus. Chaque port se résout seul, du plus
+  fort au plus faible : l'option de `debussy start` (`--gateway-port`, `--console-port`), l'environnement (`DEBUSSY_GATEWAY_PORT`,
+  `DEBUSSY_CONSOLE_PORT`), le fichier, le défaut. Le fichier est celui du dépôt, partagé : l'environnement et l'option restent la
+  dérogation d'une machine. Un redémarrage relit la définition et applique ses ports, sauf ceux qu'une option du lancement a fixés ;
+  le lien de la porte du Directeur est réaffiché, sur la nouvelle origine. Un port déjà pris reste refusé (`start`, code 1), avec
+  l'origine de la valeur ; Debussy ne choisit jamais seul un port libre, qui casserait le lien et les favoris. `Instance.ports` est
+  servi à la console, qui montre les deux ports dans la définition et marque un changement ; elle ne les édite pas (changer le port de
+  la page qu'elle sert couperait la branche sur laquelle elle est assise). Le panneau compare deux lectures du fichier : un port
+  tenu par une option ou l'environnement ne s'y voit pas. `debussy instance init` n'écrit pas les ports (les défauts valent) : un bloc
+  `# [ports]` commenté les fait découvrir.
+
 À suivre, dans l'ordre :
 1. Démarrer la session de l'instance juste après `init`, et lui donner l'accès au Product (aujourd'hui elle le vérifie et dit ce qui
    bloque).

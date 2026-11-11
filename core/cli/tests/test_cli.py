@@ -396,6 +396,54 @@ def test_a_restart_asked_stops_everything_reads_the_definition_again_and_starts_
     assert (again.instance.name, again.runtime) == ("Démo II", tmp_path / "runtime")  # type: ignore[union-attr]
 
 
+def ported(tmp_path, ports="[ports]\ngateway = 3251\nconsole = 3250\n"):
+    def write():
+        (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n' + ports)
+
+    return write
+
+
+def test_start_says_where_each_port_comes_from(start_cmd, FakeStack):
+    r = start_cmd(FakeStack(), "--console-port", "4001")
+    assert "ports: gateway :3151 (default), console :4001 (option)" in r.output.splitlines()
+
+
+def test_a_restart_listens_where_the_definition_now_says(tmp_path, start_cmd, FakeStack):
+    fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path)), lambda until: None])
+    r = start_cmd(fake)
+    assert r.exit_code == 0, r.output
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150") == 1
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:3251, console http://127.0.0.1:3250") == 1
+    assert "ports: gateway :3251 (debussy.toml), console :3250 (debussy.toml)" in r.output.splitlines()
+
+
+def test_a_port_the_launch_fixed_holds_across_a_restart_the_other_follows_the_definition(tmp_path, start_cmd, FakeStack):
+    fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path)), lambda until: None])
+    r = start_cmd(fake, "--gateway-port", "4000")
+    assert r.exit_code == 0, r.output
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:4000, console http://127.0.0.1:3150") == 1
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:4000, console http://127.0.0.1:3250") == 1
+    assert "ports: gateway :4000 (option), console :3250 (debussy.toml)" in r.output.splitlines()
+
+
+def test_a_port_the_launch_fixed_through_the_environment_holds_across_a_restart_too(tmp_path, verb, FakeStack):
+    fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path)), lambda until: None])
+    r = verb(fake, "start", env={"DEBUSSY_GATEWAY_PORT": "4000"})
+    assert r.exit_code == 0, r.output
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:4000, console http://127.0.0.1:3150") == 1
+    assert "ports: gateway :4000 (environment), console :3250 (debussy.toml)" in r.output.splitlines()
+
+
+@pytest.mark.parametrize(
+    ("args", "named"),
+    [(("--gateway-port", "0"), "--gateway-port"), (("--console-port", "70000"), "--console-port"), (("--gateway-port", "3150"), "3150")],
+)
+def test_a_port_an_option_gives_wrong_or_twice_is_exit_2_and_nothing_starts(start_cmd, FakeStack, args, named):
+    fake = FakeStack()
+    r = start_cmd(fake, *args)
+    assert r.exit_code == 2 and "PORT" in r.output and named in r.output and fake.calls == []
+
+
 def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(tmp_path, start_cmd, FakeStack):
     def broken():
         (tmp_path / "demo" / "debussy.toml").write_text("[instance]\n")
@@ -403,7 +451,8 @@ def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(tmp
     fake = FakeStack(waits=[asked_restart(tmp_path, broken), lambda until: None])
     r = start_cmd(fake)
     assert r.exit_code == 0 and "RESTART: " in r.output and "restarting with the former definition" in r.output
-    assert r.output.count("debussy is up") == 2
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150") == 2  # the same ports
+    assert r.output.count("ports: gateway :3151 (default), console :3150 (default)") == 2
     done = Cycle(tmp_path / "runtime").phase()
     assert done.state == "failed" and "BAD_INSTANCE" in done.why and done.done_at
 

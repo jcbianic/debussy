@@ -43,24 +43,26 @@ def start(
     rebuild: Annotated[bool, typer.Option("--build", help="Build the console even if a build for this gateway address exists.")] = False,
     no_console: Annotated[bool, typer.Option("--no-console", help="The gateway only.")] = False,
     init_only: Annotated[bool, typer.Option("--init-only", help="Create the ledger, apply its migrations, and stop.")] = False,
-    gateway_port: Annotated[int | None, typer.Option(help="The gateway's port (default: DEBUSSY_GATEWAY_PORT, 3151).")] = None,
-    console_port: Annotated[int | None, typer.Option(help="The console's port (default: DEBUSSY_CONSOLE_PORT, 3150).")] = None,
+    gateway_port: Annotated[
+        int | None, typer.Option(help="The gateway's port (default: DEBUSSY_GATEWAY_PORT, the instance's [ports] gateway, 3151).")
+    ] = None,
+    console_port: Annotated[
+        int | None, typer.Option(help="The console's port (default: DEBUSSY_CONSOLE_PORT, the instance's [ports] console, 3150).")
+    ] = None,
 ) -> None:
     """Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C or `debussy stop`."""
     settings = wiring.settings()
     if settings.instance is None:
         settings = _an_instance(settings)
-    s = stack.Site.of(settings)
-    if gateway_port is not None:
-        s = replace(s, gateway_port=gateway_port)
-    if console_port is not None:
-        s = replace(s, console_port=console_port)
+    # an option beats the environment and the file, now and at each restart
+    s = _site(settings, gateway_port, console_port)
     if (pid := stack.running(s)) is not None:
         typer.echo(f"START: debussy is already up (pid {pid}); `debussy stop` stops it", err=True)
         raise typer.Exit(1)
     i = settings.instance
     runs = f"debussy {debussy_version()}" + (f" (checkout {settings.home})" if settings.home else "")
     typer.echo(f"{runs} for {i.id} ({i.folder})" if i else runs)
+    typer.echo(_ports_line(s))
     ledger = init_ledger(settings)
     typer.echo(f"ledger {ledger.path} v{ledger.version} ({ledger.what})")
     if init_only:
@@ -74,10 +76,26 @@ def start(
                 stack.switch_console(s)
                 wiring.reexec()
             settings = _again(settings, s)
-            s = replace(stack.Site.of(settings), gateway_port=s.gateway_port, console_port=s.console_port)
+            s = _site(settings, gateway_port, console_port)
+            typer.echo(_ports_line(s))
             rebuild = False
     finally:
         signal.signal(signal.SIGTERM, previous)
+
+
+def _site(settings: Settings, gateway: int | None, console: int | None) -> stack.Site:
+    """Where Debussy runs: `stack.Site.of`, the ports an option fixed (not None) over it, and the two ports known to differ."""
+    s = stack.Site.of(settings)
+    if gateway is not None:
+        s = replace(s, gateway_port=stack.option_port("--gateway-port", gateway), gateway_from="option")
+    if console is not None:
+        s = replace(s, console_port=stack.option_port("--console-port", console), console_from="option")
+    return stack.apart(s)
+
+
+def _ports_line(s: stack.Site) -> str:
+    """The line `debussy start` says first and after each restart: each port and where it came from."""
+    return f"ports: gateway :{s.gateway_port} ({s.gateway_from}), console :{s.console_port} ({s.console_from})"
 
 
 def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, *, console: bool) -> bool:
