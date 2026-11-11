@@ -1,4 +1,4 @@
-"""A request born in (or reopened to) `cadrage` on a post's board wakes the post, once per entry (ADR 0050): a message from the engine,
+"""A request born in (or reopened to) `cadrage` on a post's board wakes the post, once per entry (ADR 0051): a message from the engine,
 the Board Master's in its conversation, the Instance Master's as a new subject; a refusal (the pause) leaves it to a later pass.
 Through the interface, on an in-memory ledger."""
 

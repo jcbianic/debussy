@@ -23,7 +23,7 @@ whose grammar is this module's:
                                         # its long form says its threshold too: { agents = <any of the three>, threshold = 60 }, in
                                         # percent of its sessions' context window, over its model's and the instance's ([relief])
                                         # `master = false` says it has none: `board tell` is refused, nobody is woken for it
-    model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0050) whole: its states, its
+    model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
                                         # type `requete`, no master. The file then says only name, description, icon and color; any other
                                         # key or table is the model's, refused (the models: poste)
 
@@ -369,7 +369,7 @@ class _Reader:
         )
 
     def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-        """The document of a file that takes a model (ADR 0050): the model's, with the look the file keeps for itself (`poste.OWN`);
+        """The document of a file that takes a model (ADR 0051): the model's, with the look the file keeps for itself (`poste.OWN`);
         anything else the file says is the model's, refused."""
         model = head["model"]
         if not isinstance(model, str):

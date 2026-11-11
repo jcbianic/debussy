@@ -131,7 +131,7 @@ def build(settings: Settings | None = None) -> Debussy:
 
 
 def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str, state: str) -> Callable[[str, Caller], bool] | None:
-    """Whom a card entering `state` of the board `id` is told to (ADR 0050): the post whose requests the board holds, when the state is
+    """Whom a card entering `state` of the board `id` is told to (ADR 0051): the post whose requests the board holds, when the state is
     where a request is born and reopened: the Instance Master (a new subject of it), or the Board Master (its conversation). Card names no
     post; it is handed this (`start`: the Instance Master's, a new subject). A refusal (the pause) is `False`: the card is told by a later pass."""
     if state != board.REQUEST_ENTRY or (to := boards.addressee(id)) is None:

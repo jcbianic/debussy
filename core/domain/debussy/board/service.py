@@ -572,7 +572,7 @@ class Boards:
         return registered, adopted
 
     def _write_posts(self) -> bool:
-        """The file of each post's board that has none, written from the model (ADR 0050, D5): the Instance Master's, and the Board Master's of
+        """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Master's, and the Board Master's of
         each board that has one and whose id leaves room for it. A file that is there is never written over, whatever it says."""
         assert self._files is not None
         with self._lock:
@@ -744,7 +744,7 @@ class Boards:
             return None
 
     def addressee(self, board: str) -> tuple[str, str] | None:
-        """Whose requests a post's board holds (ADR 0050): `("instance", "")`, or `("master", <board>)` for a Board Master's; None for a
+        """Whose requests a post's board holds (ADR 0051): `("instance", "")`, or `("master", <board>)` for a Board Master's; None for a
         board that is no post's (its definition does not take the post model, or its id is not the core's)."""
         with self._lock:
             b = self._need(board)
@@ -785,7 +785,7 @@ class Boards:
 
     @staticmethod
     def _without_model(b: BoardEntry) -> str:
-        """The board's id, refused when its file takes a model: the post's board has no repository (ADR 0050), so no clone nor issues."""
+        """The board's id, refused when its file takes a model: the post's board has no repository (ADR 0051), so no clone nor issues."""
         if not _problem(b.definition) and _parsed(b.definition).model:
             raise refused("MODEL", f"le board {b.id} prend le modèle {_parsed(b.definition).model} : il n'a pas de dépôt")
         return b.id

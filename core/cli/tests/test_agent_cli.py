@@ -266,3 +266,26 @@ def test_accept_writes_the_agents_file_and_refuse_writes_nothing_the_directors_a
     assert cli("agent", "refuse", "--name", "lead", "--proposal", "2").output.splitlines()[0].endswith("refused")
     assert cli("agent", "refuse", "--name", "lead", "--proposal", "1").exit_code == 3  # decided
     assert cli("agent", "accept", "--name", "lead").exit_code == 2
+
+
+# ---- the Director talks with an agent (ADR 0049)
+
+
+def test_talk_opens_a_conversation_then_speaks_in_it_or_in_a_new_one(world, cli):
+    learnt(world)
+    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\nconversation = true\n')
+    r = cli("agent", "talk", "--id", "lead", "Crée", "un", "agent")
+    assert (r.exit_code, r.output) == (0, "started talk-lead run 1\n")
+    assert world.sessions.get("talk-lead").messages[0].body == "Crée un agent"
+    assert cli("agent", "talk", "--id", "lead", "--new", "bis").output.startswith("started talk-lead.2")
+    assert cli("agent", "talk", "--id", "lead", "--conversation", "talk-lead", "--json", "re").exit_code == 0
+    assert cli("agent", "talk", "--id", "lead", "--conversation", "zz", "x").exit_code == 1
+    assert cli("agent", "talk", "x").exit_code == 2
+    assert cli("agent", "talk", "--id", "lead").exit_code == 2
+
+
+def test_talk_is_refused_inside_a_session(world, cli):
+    learnt(world)
+    lead = world.sessions.get("lead-7").session.id
+    r = cli("agent", "talk", "--id", "lead", "x", env={"DEBUSSY_SESSION_ID": lead})
+    assert r.exit_code == 3 and "seul le Directeur" in r.output

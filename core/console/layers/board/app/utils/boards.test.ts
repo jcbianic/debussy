@@ -150,8 +150,8 @@ test("a paused board says so before its capacity, which stays readable", () => {
 
 test("the cards that await the Director, and the cards in line in the brick's order, are read from the board's cards", () => {
   const placed = (id: number, word: string, turn = 0) => ({ card: { id }, activity: { word, turn } });
-  const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 3, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits")] }] }] } as unknown as BoardCards;
-  assert.deepEqual(boardAwaiting(cards), [2]);
+  const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 4, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits"), placed(3, "asks")] }] }] } as unknown as BoardCards;
+  assert.deepEqual(boardAwaiting(cards), [2, 3]);   // a card that asks and one that awaits are both the Director's
   assert.deepEqual(boardInLine(cards).map((p) => [p.card.id, p.activity.turn]), [[4, 1], [5, 2]]);   // the next to start first, whatever the column says
   assert.deepEqual([boardAwaiting(null), boardInLine(undefined)], [[], []]);
 });

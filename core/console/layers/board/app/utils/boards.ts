@@ -285,9 +285,9 @@ export function boardCapacityText(t: BoardTurns): string {
   return t.paused ? `En pause · ${places}` : places;
 }
 
-/** The cards of the board that await the Director, by number: their place in the board's capacity is drawn with a ring. */
+/** The cards of the board that ask the Director an answer or await his verdict, by number: their place in the board's capacity is drawn with a ring. */
 export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
-  (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "awaits").map((p) => p.card.id)));
+  (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "asks" || p.activity.word === "awaits").map((p) => p.card.id)));
 
 /** The cards in the board's line, the next to start first, as the brick numbered them. */
 export function boardInLine(cards: BoardCards | null | undefined): PlacedCard[] {
