@@ -7,7 +7,7 @@ const bars = [{ key: 1, label: "a", value: 2, text: "2 sessions" }, { key: 2, la
 
 test("each bar is as tall as its share of the greatest, set as a CSS variable, and says what it is when hovered", async () => {
   const { findAll, find } = await mount(Bars, { bars, from: "début", to: "fin", label: "Sessions" });
-  assert.deepEqual(findAll("[data-test=bar]").map((b) => (b as HTMLElement).style.getPropertyValue("--bar")), ["0.5", "1", "0"]);
+  assert.deepEqual(findAll("[data-test=bar]").map((b) => (b as HTMLElement).style.getPropertyValue("--sk-bar")), ["0.5", "1", "0"]);
   assert.equal(findAll("[data-test=bar]")[1]!.getAttribute("title"), "b : 4 sessions");
   assert.deepEqual(findAll(".bars__axis span").map((s) => s.textContent), ["début", "fin"]);
   assert.equal(find(".bars__plot")!.getAttribute("aria-label"), "Sessions");
@@ -18,5 +18,5 @@ test("the values are written above the bars when asked, and no bar is drawn tall
   const { findAll, set } = await mount(Bars, { bars, from: "", to: "", label: "x", values: true });
   assert.deepEqual(findAll(".bars__value").map((s) => s.textContent), ["2 sessions", "4 sessions", "aucune"]);
   await set({ bars: [{ key: 1, label: "a", value: 0, text: "0" }] });
-  assert.equal((findAll("[data-test=bar]")[0] as HTMLElement).style.getPropertyValue("--bar"), "0");
+  assert.equal((findAll("[data-test=bar]")[0] as HTMLElement).style.getPropertyValue("--sk-bar"), "0");
 });

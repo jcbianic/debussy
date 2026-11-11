@@ -13,6 +13,6 @@ test("a bar per range of dollars, as tall as its sessions, between the least and
   const { findAll } = await mount(CostHistogram, { costs });
   const bars = findAll("[data-test=bar]") as HTMLElement[];
   assert.deepEqual(bars.map((b) => b.getAttribute("title")), ["$1.00 à $3.00 : 3", "$3.00 à $5.00 : 1"]);
-  assert.deepEqual(bars.map((b) => b.style.getPropertyValue("--bar")), ["1", String(1 / 3)]);
+  assert.deepEqual(bars.map((b) => b.style.getPropertyValue("--sk-bar")), ["1", String(1 / 3)]);
   assert.deepEqual(findAll(".bars__axis span").map((s) => s.textContent), ["$1.00", "$5.00"]);
 });
