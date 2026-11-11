@@ -432,13 +432,25 @@ def test_an_agent_holds_its_posts_on_every_board_that_reads_with_its_weight_and_
     agents = '[agents.ravel]\nfunction = "board-master"\n[agents.messiaen]\nfunction = "board-master"\n'
     world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
     world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nmaster = "ravel"\n') + agents)
-    held = [(p.scope, p.scope_name, p.post, p.function, p.weight, p.share) for p in world.boards.posts("ravel")]
+    held = [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share) for p in world.boards.posts()]
     assert held == [
-        ("board:b", "Deux", "Board Master", "board-master", 2, 67),
-        ("board:c", "Trois", "Board Master", "board-master", 1, 100),
+        ("ravel", "board:b", "Deux", "Board Master", "board-master", 2, 67),
+        ("messiaen", "board:b", "Deux", "Board Master", "board-master", 1, 33),
+        ("ravel", "board:c", "Trois", "Board Master", "board-master", 1, 100),
     ]
-    assert world.assignments.agent("ravel").posts == world.boards.posts("ravel")  # what its page shows
-    assert world.boards.posts("satie") == []
+    assert world.assignments.agent("ravel").posts == [p for p in world.boards.posts() if p.agent == "ravel"]  # what its page shows
+    assert [p.on_duty for p in world.boards.posts()] == [False, False, False]  # no relief yet
+
+
+def test_the_agent_of_a_masters_relief_not_archived_is_on_duty_at_its_post(world):
+    agents = '[agents.ravel]\nfunction = "board-master"\n[agents.messiaen]\nfunction = "board-master"\n'
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.chance = lambda ids, weights: "messiaen"
+    world.boards.tell("b", "Bonjour.")
+    assert [(p.agent, p.on_duty) for p in world.boards.posts()] == [("ravel", False), ("messiaen", True)]
+    held = world.assignments.agents().posts[0].agents
+    assert [(h.id, h.on_duty) for h in held] == [("ravel", False), ("messiaen", True)]  # what the Organisation shows
+    assert [p.scope for p in world.assignments.agent("messiaen").posts] == ["board:b"]
 
 
 def test_a_role_the_board_declares_reads_by_the_agent_bricks_grammar_or_the_board_does_not_check(world):

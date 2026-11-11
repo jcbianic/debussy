@@ -57,6 +57,7 @@ another brick, an extension):
     Issue, IssueGroup, Pull             what the seams that read GitHub take and give (`Boards(github=…, pulls=…)`, fakes in the tests)
     boards.is_pull(url)                 whether a link is a pull request of GitHub
     boards.pull(url)                    the state of a pull request, read on GitHub now (None when it cannot be said)
+    read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
     FUNCTIONS                           the posts a board gives (board-master, stage-master, orchestrator, lane-master), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     wire(ledger, settings, sessions, assignments, cards=)    the brick on the ledger and on the instance's `boards/` folder, above
@@ -78,6 +79,7 @@ from collections.abc import Callable
 from debussy.agent import Assignments
 from debussy.board.files import FOLDER, BoardFiles
 from debussy.board.github import Gh
+from debussy.board.grammar import post as read_post
 from debussy.board.model import (
     AUTHOR_ROLE,
     AWAITS,
@@ -94,6 +96,7 @@ from debussy.board.model import (
     Issue,
     IssueGroup,
     Line,
+    Post,
     Pull,
     Works,
     checked_id,
@@ -215,6 +218,7 @@ __all__ = [
     "NewType",
     "Orchestration",
     "PauseView",
+    "Post",
     "Pull",
     "RetypeView",
     "RoutineView",
@@ -229,5 +233,6 @@ __all__ = [
     "checked_state",
     "core_agents",
     "fold",
+    "read_post",
     "wire",
 ]

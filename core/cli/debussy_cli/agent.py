@@ -7,21 +7,40 @@
     debussy agent list [--json]
         every agent declared, by the core and by the instance's `agents/`, or played: who declares it, its assignments and their cost
     debussy agent show --name ID [--json]
-        an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions
+        an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions,
+        its learnings and what they proposed
+    debussy agent compare --name ID [--json]
+        the agents of each post it holds compared on the post's assignments, by agent and by version, always with their number
+    debussy agent learn --name ID [--among version|last|all] [--last N] [--json]
+        the Director asks an agent to learn from its assignments: a learning born, an assignment of `hr` that reads them
+    debussy agent propose --file PATH|- --why TEXT [--json]
+        inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
 
 An assignment is its name or its key (`--name assignment:3`). It is spoken to through the brick of its owner, which makes it born when it has
 to."""
 
 from __future__ import annotations
 
-from typing import Annotated
+import sys
+from pathlib import Path
+from typing import Annotated, Literal
 
 import typer
 
-from debussy.agent import AgentDetail, AgentListing, AssignmentDetail, AssignmentListing, AssignmentView
+from debussy.agent import (
+    AgentComparisons,
+    AgentDetail,
+    AgentListing,
+    AgentProposal,
+    AssignmentDetail,
+    AssignmentListing,
+    AssignmentView,
+    Learning,
+    Tallied,
+)
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
-from debussy_cli.common import Json, guarded, output
+from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 app = typer.Typer(help="Assignments: a role held for an owner, played by sessions. List them, read one.", no_args_is_help=True)
@@ -151,6 +170,84 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             f"  since {v.since}  {v.fingerprint}"
             for v in d.versions
         ]
+        lines += [line(x, "learning") for x in d.learnings]
+        lines += [proposal(p) for p in d.proposals]
         return "\n".join(lines)
 
     output(wiring.debussy().assignments.agent(name.strip()), as_json, text)
+
+
+@agents.command("compare")
+@guarded
+def compare_agent(name: AgentId = "", as_json: Json = False) -> None:
+    """The agents of each post an agent holds compared on the post's assignments (ADR 0042, D9): for each agent, then each of its
+    versions, how many assignments, how many finished and how (their outcomes), and over the finished ones the mean of their cost (their
+    tree's, delegations included), of their duration (the time a run of their tree went) and of the Director's interventions. A post
+    it no longer holds is not compared; an agent the post no longer holds, whose assignments are there, has a weight of 0."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+
+    def tallied(x: Tallied) -> str:
+        how = ", ".join(f"{o} {n}" for o, n in x.outcomes.items())
+        done = f"{x.finished} finished" + (f" ({how})" if how else "")
+        means = f"  mean ${x.cost_usd:.2f}  {duration(x.work_s)}  {x.interventions:g} intervention(s)" if x.finished else ""
+        return f"{x.assignments} assignment(s), {done}{means}"
+
+    def text(c: AgentComparisons) -> str:
+        lines = []
+        for p in c.posts:
+            lines.append(f"{p.post}  on {p.scope_name} ({p.scope})")
+            for a in p.agents:
+                lines.append(f"  {a.agent}" + (f" as {a.name}" if a.name else "") + f"  weight {a.weight}  {a.share} %  {tallied(a)}")
+                lines += [f"    v{v.number}  {tallied(v)}" for v in a.versions]
+        return "\n".join(lines) if lines else "no post to compare: it holds none whose work is compared"
+
+    output(wiring.debussy().assignments.compared(name.strip()), as_json, text)
+
+
+DECIDED = {"": "waiting for the Director", "accepted": "accepted", "refused": "refused"}
+
+
+def proposal(p: AgentProposal) -> str:
+    """A proposal on a line: by which learning, what it changes of the agent's version, the Director's decision; then why."""
+    makes = f"a new version: {', '.join(p.changes)}" if p.version else "the same version"
+    return f"proposal {p.id}  by {p.assignment_name} ({p.assignment})  {p.proposed_at}  {makes}  {DECIDED[p.decision]}" + "".join(
+        f"\n  {x}" for x in (f"! {p.error}" if p.error else "", *p.why.splitlines()) if x
+    )
+
+
+@agents.command("learn")
+@guarded
+def learn(
+    name: AgentId = "",
+    among: Annotated[
+        Literal["version", "last", "all"],
+        typer.Option(help="Which assignments it reads: those born of its version now, the last ones (--last), or all."),
+    ] = "version",
+    last: Annotated[int, typer.Option(min=1, max=100, help="How many of the last ones.")] = 5,
+    as_json: Json = False,
+) -> None:
+    """Ask an agent to learn from its assignments (ADR 0042, D8): a learning is born, an assignment of `hr` owned by the agent, which
+    reads the assignments chosen and proposes a new version of its file for the Director to accept or refuse. The Director's act:
+    refused inside a session."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+    debussy = wiring.debussy()
+    told = debussy.assignments.learn(name.strip(), Learning(among=among, last=last), caller_of(debussy))
+    output(told, as_json, lambda t: f"learning {t.name} {t.outcome}")
+
+
+@agents.command("propose")
+@guarded
+def propose(
+    file: Annotated[str, typer.Option(help="The agent's file as it would be, whole: a path, or - to read it on stdin.")] = "",
+    why: Annotated[str, typer.Option(help="What it changes and why, citing the assignments each lesson comes from.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Inside a learning: propose the file of the agent it studies (`agents/<id>.toml`), whole, as it would be, and why. Kept and shown
+    on the agent's page against its file now, saying whether it makes a new version; refused when it does not read as an agent."""
+    if not file:
+        raise invalid("FILE", "donnez le fichier proposé : --file <chemin>, ou --file - pour le lire sur l'entrée")
+    text = sys.stdin.read() if file == "-" else read_text(Path(file))
+    debussy = wiring.debussy()
+    output(debussy.assignments.propose(text, why, caller_of(debussy)), as_json, proposal)

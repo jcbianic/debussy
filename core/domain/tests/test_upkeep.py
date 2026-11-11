@@ -196,3 +196,69 @@ def test_verify_is_a_subject_of_the_master_told_to_check_the_boards(world, kept)
     (prompt,) = prompts(world)
     assert prompt.startswith(brief(kept._instance, kept._runtime)) and VERIFY in prompt
     assert "debussy board list" in VERIFY and "debussy card awaiting" in VERIFY
+
+
+# ---- its Instance Master's post (ADR 0042)
+
+
+def defined(world, tmp_path, master, chance=None):
+    """An instance whose `[instance] master` is `master` (a TOML value), ravel and satie declared Instance Masters, faure of no function."""
+    folder = tmp_path / "posted"
+    folder.mkdir()
+    (folder / FILE).write_text(TOML + f"master = {master}\n")
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    for id in ("ravel", "satie"):
+        (agents / f"{id}.toml").write_text('function = "instance-master"\n')
+    (agents / "faure.toml").write_text('model = "opus"\n')
+    kw = {"chance": chance} if chance else {}
+    return Upkeep(world.sessions, world.assignments, read(folder), tmp_path / "state", **kw)
+
+
+def test_the_master_is_drawn_from_the_instance_s_post_when_born_and_keeps_its_agent(world, tmp_path):
+    asked = []
+
+    def chance(ids, weights):
+        asked.append((list(ids), list(weights)))
+        return "ravel" if len(asked) == 1 else "satie"
+
+    kept = defined(world, tmp_path, "{ ravel = 2, satie = 1 }", chance)
+    kept.start("Un sujet.")
+    kept.start("Un autre.")  # satie is drawn, the master already born keeps ravel
+    master = world.assignments.get(MASTER).assignment
+    assert (master.name, master.role, master.owner) == (MASTER, "ravel", "instance:demo") and asked[0] == (["ravel", "satie"], [2, 1])
+    assert [a.owner_name for a in world.assignments.list(role=ROLE).assignments] == [MASTER, MASTER]
+    assert [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share, p.on_duty) for p in kept.posts()] == [
+        ("ravel", "instance:demo", "Démo", "Instance Master", "instance-master", 2, 67, True),  # its master, born of ravel
+        ("satie", "instance:demo", "Démo", "Instance Master", "instance-master", 1, 33, False),
+    ]
+
+
+def test_without_a_post_the_master_is_the_cores_agent_and_holds_it_whole(world, kept):
+    assert [p.on_duty for p in kept.posts()] == [False]  # no master born yet: nobody on duty
+    kept.start("x")
+    assert world.assignments.get(MASTER).assignment.role == MASTER
+    assert [(p.agent, p.post, p.share) for p in kept.posts()] == [(MASTER, "Instance Master", 100)]
+
+
+def test_a_post_that_takes_an_agent_of_another_function_does_not_read_and_says_why(world, tmp_path):
+    kept = defined(world, tmp_path, '["ravel", "faure"]')
+    why = kept.state().problem
+    assert "instance.master : l'agent 'faure' n'est pas de la fonction instance-master (la sienne : aucune)" in why
+    for act in (lambda: kept.start("x"), kept.restart):
+        with pytest.raises(DomainError) as e:
+            act()
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "instance.master" in e.value.why
+    assert kept.posts() == []  # what runs does not read: it shows no post
+
+
+@pytest.mark.parametrize(
+    ("master", "why"),
+    [
+        ('"debussy"', "instance.master : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml), ni par le core"),
+        ("{ ravel = 0 }", "instance.master.ravel : le poids d'un agent"),
+        ("3", "instance.master : un poste prend un agent"),
+    ],
+)
+def test_a_post_is_read_in_the_grammar_of_a_board_s(world, tmp_path, master, why):
+    assert why in defined(world, tmp_path, master).state().problem
