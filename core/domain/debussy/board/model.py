@@ -70,7 +70,7 @@ FORMS = ("file", "questionnaire", "link", "captures")  # an artifact type's `for
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
-# skin of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
+# palette of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
 ICONS = (
     *("kanban", "rocket", "package", "truck", "ship", "target", "flag", "trophy", "zap"),
     *("lightbulb", "sparkles", "puzzle", "gem"),
