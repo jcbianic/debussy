@@ -19,6 +19,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     course(lines, words, state, now) / since(lines)    its course on its board's states, and when it entered the one it is at
     awaiting(found, lines, words, names, now) / waited(lines, words)   what it awaits since when; how long the Director took
     waiting(found, lines, names)                   the lines that wait for an answer, each with what it says (ADR 0024, D13)
+    unanswered(lines, deposits)                    the current questionnaires that still have a question with no answer (ADR 0025, D3)
     read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
                                                    a declared kind's label
     WEIGHED                                        the core's kinds of line a board reads on its page (it adds, to know what
@@ -62,7 +63,7 @@ OFF_BOARD = (
     "Hors du board",
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
-WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision")
+WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "reply")
 
 
 @dataclass(frozen=True)
@@ -420,6 +421,19 @@ def waiting(found: Iterable[WaitingView], lines: Iterable[Entry], names: Mapping
         WaitingLine(**w.model_dump(), text=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names))
         for w in found
         if (e := said.get(w.id)) is not None
+    ]
+
+
+def unanswered(lines: Iterable[Entry], deposits: Iterable[int]) -> list[int]:
+    """The places of the questionnaires, among the current deposits of a card (`Facts.deposits` values), that still have a question with
+    no answer: what makes the Director awaited (ADR 0025, D3), until each question has one. In the journal's order."""
+    found = list(lines)
+    current = set(deposits)
+    answered = {(r.artifact, r.question) for r in (replied(e) for e in found if e.kind == "reply")}
+    return [
+        e.id
+        for e in found
+        if e.id in current and e.kind == "artifact" and any((e.id, q.id) not in answered for q in deposited(e).questions)
     ]
 
 

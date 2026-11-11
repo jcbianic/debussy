@@ -371,10 +371,11 @@ class Answer(BaseModel):
 
 
 class Answered(View):
-    """An answer written in the journal (`text`: the question and the answer in words), and what telling the card's orchestrator came
-    to (`told`; empty: not told, `why` says why when it was refused)."""
+    """The answers written in the journal (`text`: each question and its answer in words, one a line; `count`: how many), and what
+    telling the card's orchestrator came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
 
     text: str
+    count: int = 1
     told: str = ""
     why: str = ""
 

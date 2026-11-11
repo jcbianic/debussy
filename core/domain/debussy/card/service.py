@@ -22,8 +22,8 @@ its verbs:
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
   decide(key, req, caller)      a decision its board declares taken on the card, written in the journal and told to its orchestrator
   comment(key, req, caller)     a comment on a capture deposited on the card, written in the journal and told to its orchestrator
-  answer(key, req, caller)      an answer to a question of a questionnaire deposited on the card, written in the journal and told to
-                                its orchestrator; it moves nothing
+  answer(key, req, caller)      an answer, or a batch of them, to questions of a questionnaire deposited on the card, a line each in the
+                                journal, told to its orchestrator in one message; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
   write(key, req, caller)       a line of a kind its type declares written to its journal, told to its orchestrator; a line of a kind
                                 that answers another names the line it answers (`to`, ADR 0024 D13)
@@ -446,31 +446,51 @@ class Cards:
         words = self._words([c], {c.board: rules})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
-    def answer(self, key: str, req: Answer, caller: Caller = DIRECTOR) -> Answered:
-        """An answer to a question of a questionnaire deposited on the card (an option of it, a note, or both), written in the journal;
-        then told to its orchestrator, unless it answered itself. The last answer to a question counts; an answer moves nothing."""
+    def answer(self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR) -> Answered:
+        """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
+        answer, valid for any question), written in the journal, a line each, all or none, then told to its orchestrator in one
+        message, unless it answered itself. The last answer to a question counts; an answer moves nothing."""
         self._own(key, caller)
-        note = req.note.strip()
+        batch = [req] if isinstance(req, Answer) else list(req)
+        if not batch:
+            raise invalid("ANSWER", "un envoi de réponses en porte au moins une")
         with self._lock, self._store.transaction():
             c = self._live(key)
-            e = self._store.entry(c.id, req.artifact)
-            questions = j.deposited(e).questions if e is not None and e.kind == "artifact" else ()
-            if not questions:
-                raise not_found("QUESTIONNAIRE", f"carte {c.id} : pas de questionnaire à la ligne {req.artifact}")
-            q = next((x for x in questions if x.id == req.question), None)
-            if q is None:
-                raise invalid("QUESTION", f"le questionnaire n'a pas de question {req.question!r} : {', '.join(x.id for x in questions)}")
-            label = q.option(req.option) if req.option else ""
-            if label is None:
-                raise invalid("OPTION", f"la question « {q.text} » n'a pas d'option {req.option!r} : {', '.join(o for o, _ in q.options)}")
-            if not label and not note:
-                raise invalid("ANSWER", "une réponse choisit une option, écrit une note, ou les deux")
-            text = f"{q.text} : {label or note}"
-            reply = Reply(req.artifact, q.id, req.option, note)
-            self._store.write(j.answer(c.id, self._clock(), caller, text, reply, c.state))
-        said = f"Réponse sur ta carte {c.id} « {c.title} » : {text}." + (f"\nNote : {note}" if note and label else "")
-        told, why = self._tell_orchestrator(c, said, caller)
-        return Answered(text=text, told=told, why=why)
+            said: list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
+            entries = []
+            for a in batch:
+                text, note = self._answered(c, a)
+                said.append((text, note))
+                entries.append(
+                    j.answer(c.id, self._clock(), caller, text, Reply(a.artifact, a.question, a.option, a.note.strip()), c.state)
+                )
+            for e in entries:
+                self._store.write(e)
+        texts = [t for t, _ in said]
+        if len(said) == 1:
+            body = f"Réponse sur ta carte {c.id} « {c.title} » : {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
+        else:
+            lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
+            body = f"Réponses sur ta carte {c.id} « {c.title} » :\n" + "\n".join(lines)
+        told, why = self._tell_orchestrator(c, body, caller)
+        return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
+
+    def _answered(self, c: CardEntry, req: Answer) -> tuple[str, str]:
+        """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty)."""
+        note = req.note.strip()
+        e = self._store.entry(c.id, req.artifact)
+        questions = j.deposited(e).questions if e is not None and e.kind == "artifact" else ()
+        if not questions:
+            raise not_found("QUESTIONNAIRE", f"carte {c.id} : pas de questionnaire à la ligne {req.artifact}")
+        q = next((x for x in questions if x.id == req.question), None)
+        if q is None:
+            raise invalid("QUESTION", f"le questionnaire n'a pas de question {req.question!r} : {', '.join(x.id for x in questions)}")
+        label = q.option(req.option) if req.option else ""
+        if label is None:
+            raise invalid("OPTION", f"la question « {q.text} » n'a pas d'option {req.option!r} : {', '.join(o for o, _ in q.options)}")
+        if not label and not note:
+            raise invalid("ANSWER", "une réponse choisit une option, écrit une note, ou les deux")
+        return f"{q.text} : {label or note}", note if label else ""
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None) -> Told:
         """A message to the card's orchestrator, an agent the card owns, woken even archived; when it has none, it is born, if its board
@@ -1259,8 +1279,9 @@ class Cards:
             turn=turn,
         )
         at = {e.id: e.at for e in journal if e.id is not None}
+        opened = j.unanswered(journal, facts.deposits.values()) if rules is not None and c.archived_at is None else []
         doing = (rules if rules is not None else Rules.none()).cards.doing(
-            facts, awaited, asked, works, at=at, entered=entered, now=now, spoke=spoke
+            facts, awaited, asked, works, at=at, entered=entered, now=now, spoke=spoke, opened=opened
         )
         return CardActivity(
             word=doing.word,
