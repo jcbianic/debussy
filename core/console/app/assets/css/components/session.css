@@ -236,3 +236,9 @@
 .chat__files { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat__media { display: block; max-width: 100%; max-height: 280px; border-radius: var(--sk-radius); }
 .chat__file { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: underline; }
+
+/* SessionCeilings: the cap on the runs at once in the rail, a minus and a plus around its value. */
+.sess-ceilings { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.sess-ceilings__cap { display: inline-flex; align-items: center; gap: 10px; }
+.sess-ceilings__value { min-width: 2ch; text-align: center; font-size: 20px; font-weight: 600; color: var(--sk-ink); }
+.sess-ceilings__source { margin: 0; font-size: 12px; color: var(--sk-ink2); }
