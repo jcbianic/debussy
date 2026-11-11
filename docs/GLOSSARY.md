@@ -50,6 +50,12 @@ The screen through which the Director sees and steers Debussy. It decides nothin
 what the Director does.
 _Avoid_: Dashboard, back office, UI
 
+**Palette** and **Style**:
+The two things the console's appearance is made of, chosen apart. A **palette** is the colours (light and dark, each readable); a **style** is
+the rest: fonts, radii, density, textures. Any palette goes with any style; a browser with no choice has Orbite and the dark mode. The
+console's own, not an instance's. Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
+_Avoid_: Skin, theme
+
 **Shortcut**:
 A key with its modifiers (`meta+k`), or two keys one after the other (`g s`), that does one of the console's commands: go to a page,
 show a view of it, a gesture of the console. Each command has its own; the instance may choose others in its `debussy.toml`
@@ -208,7 +214,9 @@ delivers it once the gate opens, so a caller never retries.
 _Avoid_: Guard, lock
 
 **Pause**:
-The hard gate the Director sets on a host to refuse every new run.
+The hard gate the Director sets on a host to refuse every new run. A **board** can be paused too (ADR 0048): it starts no card in
+line and opens no routine, the cards at work finish, and its capacity stays as it was. A board's **state** has its own pause
+(ADR 0037): it places no card that was not there. The three are independent and hold together.
 _Avoid_: Freeze, maintenance mode
 
 **Stalled**:
@@ -317,6 +325,15 @@ levels at most), the **issue** it was **armed** from, if any (fixed), and the as
 what is malformed; what the card means is the board's, declared by the instance. A card is addressed by its number (`card:12`).
 It is never destroyed: it is **archived**, and may be unarchived. French: *carte*.
 _Avoid_: Ticket, task, issue, proposal
+
+**Own card**:
+The card a session belongs to (`Cards.home`): its owners followed up to the root, then the card that owns it, its orchestrator's or a
+delegate's (`--owner card:12`). A session writes on its own card alone: any other write verb (`state`, `type`, `archive`, `artifact`,
+`decide`, `write`, `answer`, `comment`, `tell`, `relaunch`, `progress`) is refused (`NOT_YOURS`, exit 3), and nothing is written in the
+refused card's journal. Reading any card, and creating or arming one, stay free; the Director, the engine and a session that belongs to
+no card (a master, an agent under a lane) are not held to one. Declared, never proven (ADR 0018, 0047): it guards against a mistake.
+French: *carte propre*.
+_Avoid_: Permission, scope, sandbox
 
 **Journal**:
 The ordered, append-only list of what happened to a card, each line typed and signed by who declared it; the only truth about the

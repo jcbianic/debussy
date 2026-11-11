@@ -1,5 +1,5 @@
 /* What belongs to the Card brick alone (layers/card/app/components/card/). The rest of its look comes from the base components
-   (base.css). The colours come from the skin's tokens, never from a component. */
+   (base.css). The colours come from the palette's tokens, never from a component. */
 
 /* CardTable, CardRail: a link to a card or a session. */
 .card-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
@@ -126,11 +126,13 @@
 
 /* CardDecisions: the decisions a card awaits, docked at the foot of its page: at the bottom of the screen whatever the content's height
    (the page is at least a screen tall, the foot goes to its bottom), and held there while a long page scrolls. Its ground is opaque
-   (--sk-docked): a skin's glass would show what scrolls under it. */
+   (--sk-docked): a style's glass would show what scrolls under it. */
 .page:has(.card-foot) { min-height: calc(100dvh - 52px); padding-bottom: 12px; }
 .page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
 .page__main > .card-dash:has(.card-foot) { flex: 1; }
 .card-ask { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)) var(--sk-docked); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-ask__card { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
+.card-ask__title { min-width: 0; overflow: hidden; color: var(--sk-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .card-decision { display: flex; flex-direction: column; gap: 8px; }
 .card-decision-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 14px; }
 .card-decision-title small { color: var(--sk-ink2); font-size: 12.5px; }

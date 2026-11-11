@@ -91,3 +91,9 @@ test("a known tool has its icon, an unknown one a wrench", () => {
   assert.equal(toolIcon("Bash"), "i-lucide-terminal");
   assert.equal(toolIcon("Quelque"), "i-lucide-wrench");
 });
+
+test("the conversation carries the persona it is given, none by default", () => {
+  const persona = { id: "lead", name: "Ravel", has_face: false, function: "" };
+  assert.equal(buildChat(detail([run(1)], [])).persona, null);
+  assert.deepEqual(buildChat(detail([run(1)], []), null, persona).persona, persona);
+});

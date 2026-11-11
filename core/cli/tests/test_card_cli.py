@@ -80,6 +80,16 @@ def test_inside_a_session_the_caller_is_that_session(world, cli):
     assert "by orch  created" in shown and f"orch{' ' * 16} created" in shown and t.session not in shown
 
 
+def test_a_session_of_a_card_is_refused_with_exit_3_on_another_card(world, cli):
+    cli("card", "create", "--title", "Une")
+    cli("card", "create", "--title", "Deux")
+    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
+    assert cli("card", "state", "--id", "1", "--to", "draft", env=mine).exit_code == 0
+    r = cli("card", "state", "--id", "2", "--to", "draft", env=mine)
+    assert r.exit_code == 3 and "NOT_YOURS" in r.output and "carte 1" in r.output and "carte 2" in r.output
+    assert cli("card", "state", "--id", "2", "--to", "draft").exit_code == 0  # the Director, with no session, is not held
+
+
 def test_json_output(cli):
     out = json.loads(cli("card", "create", "--title", "T", "--json").output)
     assert out["id"] == 1 and out["title"] == "T"

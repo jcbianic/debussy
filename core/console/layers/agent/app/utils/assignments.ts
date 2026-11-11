@@ -21,9 +21,6 @@ export type ComparedAgent = Schemas["ComparedAgent"];
 /** An agent's page, by its id. */
 export const agentPath = (id: string) => `/organisation/${encodeURIComponent(id)}`;
 
-/** Its face, as the gateway serves it from the instance's repository. */
-export const agentFaceUrl = (id: string) => `/api/agents/${encodeURIComponent(id)}/face`;
-
 export type AgentTab = "assignments" | "delegations" | "versions" | "comparison" | "instructions" | "learning";
 const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "comparison", "instructions", "learning"];
 type AgentQuery = Record<string, string | (string | null)[] | null | undefined>;

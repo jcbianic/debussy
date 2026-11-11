@@ -1,11 +1,12 @@
 /* The header stuck at the top (AppHeader): breadcrumbs on the left, tools on the right (the update pill). */
-.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 20px; background: color-mix(in oklab, var(--sk-ground) 92%, transparent); backdrop-filter: blur(8px); border-bottom: var(--sk-stroke) solid var(--sk-line); }
+:root { --sk-bar-h: 52px; }  /* the bar's height: what sticks under it (a page's header) and what scrolls clear of it read it here; AppPage.vue holds the same 52 */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; height: var(--sk-bar-h); padding: 0 20px; background: color-mix(in oklab, var(--sk-ground) 92%, transparent); backdrop-filter: blur(8px); border-bottom: var(--sk-stroke) solid var(--sk-line); }
 .topbar__menu { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -10px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
 .topbar__menu:hover { background: var(--sk-sunk); }
 .topbar__menu--end { margin: 0 -10px 0 0; }
 .topbar__tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 /* The palette's button: its icon and its shortcut, a key cap each (ADR 0031). */
-/* Shaped as its neighbours, the header's pills (the machine, the quota, the version): each skin rounds them its way. */
+/* Shaped as its neighbours, the header's pills (the machine, the quota, the version): each style rounds them its way. */
 .topbar__keys { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); cursor: pointer; }
 .topbar__keys:hover { background: var(--sk-sunk); color: var(--sk-ink); }
 .topbar__kbds { display: flex; gap: 2px; }

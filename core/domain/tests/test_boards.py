@@ -27,6 +27,7 @@ from debussy.board import (
     Pull,
     RetypeView,
     SetCapacity,
+    SetPause,
     Synced,
     wire,
 )
@@ -1215,6 +1216,67 @@ def test_a_capacity_out_of_its_rules_or_on_no_board_is_refused(world):
     assert kind_of(lambda: world.boards.set_capacity("zz", SetCapacity(value=2))) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: world.boards.capacity("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert world.boards.capacity("b") == 0
+
+
+# ---- pause: the board holds back what is new (ADR 0048), a flag of the machine kept beside its capacity
+
+
+def test_a_board_is_paused_and_resumed_without_touching_its_capacity_nor_its_states(world):
+    world.define("b", TWO)
+    assert world.boards.paused("b") is False and world.boards.get("b").board.paused is False  # running by default
+    world.boards.set_capacity("b", SetCapacity(value=3))
+    done = world.boards.set_pause("b", SetPause(paused=True))
+    assert (done.board, done.state, done.paused) == ("b", "", True)
+    assert world.boards.paused("b") is True
+    assert world.boards.get("b").board.paused and world.boards.list().boards[0].paused
+    assert (world.boards.capacity("b"), world.boards.state_pause("b")) == (3, {})
+    world.boards.set_capacity("b", SetCapacity(value=0))  # lifting the limit is not lifting the pause
+    assert world.boards.paused("b") is True
+    assert world.boards.set_pause("b", SetPause(paused=False)).paused is False
+    assert world.boards.paused("b") is False and world.boards.get("b").board.paused is False
+
+
+def test_the_pause_of_a_state_is_apart_from_the_pause_of_the_board(world):
+    world.define("b", TWO)
+    state = world.boards.get("b").board.start
+    world.boards.set_pause("b", SetPause(state=state, paused=True))
+    assert world.boards.paused("b") is False and world.boards.state_pause("b").keys() == {state}
+    world.boards.set_pause("b", SetPause(paused=True))
+    world.boards.set_pause("b", SetPause(paused=False))
+    assert world.boards.state_pause("b").keys() == {state}  # the state is still paused
+
+
+def test_pausing_a_paused_board_keeps_its_first_time(tmp_path):
+    store = BoardStore(open_ledger(tmp_path / "p.sqlite"))
+    assert store.board_paused("b") == ""
+    store.set_board_pause("b", "2026-11-01T10:00:00Z")
+    store.set_board_pause("b", "2026-11-02T10:00:00Z")
+    assert store.board_paused("b") == "2026-11-01T10:00:00Z"
+    store.set_board_pause("b", "")
+    assert store.board_paused("b") == ""
+
+
+def test_the_pause_of_a_board_no_one_has_is_refused(world):
+    assert kind_of(lambda: world.boards.set_pause("zz", SetPause(paused=True))) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.paused("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_an_unreadable_board_still_says_it_is_paused(world):
+    world.define("b", TWO)
+    world.boards.set_pause("b", SetPause(paused=True))
+    world.outdate("b", OLD)
+    view = world.boards.get("b").board
+    assert view.problem and view.paused
+
+
+def test_a_ledger_before_the_pause_gets_its_table_and_its_boards_run(tmp_path):
+    path = tmp_path / "d.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V9)])
+    assert not old.db.execute("SELECT 1 FROM sqlite_master WHERE name='board_pause'").fetchall()
+    del old
+    ledger = open_ledger(path)
+    assert ledger.version == len(MIGRATIONS)
+    assert BoardStore(ledger).board_paused("any") == ""
 
 
 def test_a_board_without_a_type_takes_no_card_and_its_master_is_asked_for_one(world):
