@@ -40,7 +40,9 @@ contrainte SQL de la migration (la borne dure), comme à l'ADR 0049 D4. `model.p
 
 **D6. Délai : configurable** (30 minutes provisoirement, `TIMEOUT_DEFAULT`, `--timeout` par job ; où se configure-t-il : précisé dans les tranches suivantes). À l'échéance le job est `expired` ; à l'annulation comme à
 l'échéance, SIGTERM au groupe, puis SIGKILL après un répit de 5 s s'il reste des survivants, et la disparition du groupe est vérifiée. Un
-processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à sable.
+processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à sable. Livré (tranche 3) : le délai est celui du job (`timeout_s`) ; un job
+en attente annulé ne démarre jamais ; un job marqué `cancelled` ou `expired` avant que son groupe soit arrêté (jamais lu comme perdu), sa place libre
+pendant le répit (chevauchement borné) ; un job réservé dont le démarrage n'aboutit pas est perdu après une minute.
 
 **D7. Contraindre les sessions : la consigne, un hook `PreToolUse` sur `Bash`, et `debussy test` / l'e2e qui se mettent eux-mêmes en file** quand
 `DEBUSSY_SESSION_ID` est posé : la voie la plus courte devient la voie sûre. Le hook (sa pose par le runner, ce qu'il refuse) : précisé dans les tranches

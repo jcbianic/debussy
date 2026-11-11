@@ -2,7 +2,8 @@
 
 `start` registers the job. By default the job ends at once with what `answers` says of its command (output, return code; ("", 0) when
 it says nothing); with `stay` set it keeps running until the test plays its end (`finish`), or makes its process vanish with no return
-code (`vanish`: a lost job). `refuse`, when set, makes the next starts raise OSError. `started` lists the jobs started, in order."""
+code (`vanish`: a lost job). `refuse`, when set, makes the next starts raise OSError. `started` lists the jobs started, in order; `stopped` the pids stopped, and
+`stubborn` makes `stop` say that a process survived."""
 
 from __future__ import annotations
 
@@ -27,6 +28,8 @@ class FakeExecutor:
         self.stay = False
         self.refuse = ""
         self.started: list[int] = []
+        self.stopped: list[int] = []
+        self.stubborn = False
 
     def start(self, job: int, command: str, cwd: str) -> int:
         if self.refuse:
@@ -62,3 +65,10 @@ class FakeExecutor:
     def vanish(self, job: int) -> None:
         """Play a lost job: its process is gone and left no return code."""
         self._jobs[job].alive = False
+
+    def stop(self, pid: int) -> bool:
+        self.stopped.append(pid)
+        job = self._jobs.get(self._pids.get(pid, 0))
+        if job is not None:
+            job.alive = False
+        return not self.stubborn

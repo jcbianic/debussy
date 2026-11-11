@@ -85,3 +85,35 @@ def test_wait_prints_the_job_and_exits_with_its_return_code_or_124_while_it_runs
     world.executor.finish(1, 4)
     r = cli("run", "wait", "--id", "1")
     assert r.exit_code == 4 and "job 1  done" in r.output
+
+
+def test_cancel_stops_a_job_and_a_cancelled_one_cannot_be_cancelled_again(world, cli):
+    world.executor.stay = True
+    cli("run", "--detach", "--", "a")
+    cli("run", "--detach", "--", "b")
+    r = cli("run", "cancel", "--id", "2")
+    assert r.exit_code == 0 and r.output.splitlines()[0] == "job 2  cancelled"
+    r = cli("run", "cancel", "--id", "1")
+    assert r.exit_code == 0 and world.executor.stopped == [world.queue.get(1).pid]
+    assert cli("run", "cancel", "--id", "1").exit_code == 3
+    assert cli("run", "cancel", "--id", "9").exit_code == 1
+
+
+def test_a_group_that_will_not_stop_is_refused_in_words(world, cli):
+    world.executor.stay = True
+    world.executor.stubborn = True
+    cli("run", "--detach", "--", "a")
+    r = cli("run", "cancel", "--id", "1")
+    assert r.exit_code == 3 and "SURVIVORS" in r.output
+
+
+def test_a_command_run_here_that_is_cancelled_or_expires_says_so_and_exits_130_or_124(world, cli):
+    world.executor.stay = True
+    world.queue._sleep = lambda s: world.queue.cancel(1)  # while the CLI waits, someone cancels
+    r = cli("run", "--", "x")
+    assert (r.exit_code, "cancelled" in r.output) == (130, True)
+    world.executor.stay = True
+    world.at = "2026-11-11T10:00:00Z"
+    world.queue._sleep = lambda s: setattr(world, "at", "2026-11-11T11:00:00Z")
+    r = cli("run", "--timeout", "60", "--", "y")
+    assert (r.exit_code, "past its timeout" in r.output) == (124, True)

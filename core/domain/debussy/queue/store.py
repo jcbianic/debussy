@@ -4,8 +4,9 @@ its own table, `jobs`.
     store.add(...)      a job, queued; its id
     store.jobs()        every job, in the order it was asked
     store.running()     the jobs that run; store.next_queued() the first that waits
-    store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid)
-    store.end(id, state, at, rc)   a running job ended, once"""
+    store.get(id)       a job, or None
+    store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid) (False: it is no longer running)
+    store.end(id, state, at, rc, was=)   a job that was `running` (or `queued`) ended, once: False when it was not"""
 
 from __future__ import annotations
 
@@ -43,6 +44,10 @@ class QueueStore:
         assert cursor.lastrowid is not None
         return cursor.lastrowid
 
+    def get(self, id: int) -> sqlite3.Row | None:
+        row: sqlite3.Row | None = self._db.execute("SELECT * FROM jobs WHERE id = ?", (id,)).fetchone()
+        return row
+
     def jobs(self) -> list[sqlite3.Row]:
         return self._db.execute("SELECT * FROM jobs ORDER BY id").fetchall()
 
@@ -58,10 +63,13 @@ class QueueStore:
             self._db.execute("UPDATE jobs SET state = 'running', started_at = ? WHERE id = ? AND state = 'queued'", (at, id)).rowcount == 1
         )
 
-    def set_pid(self, id: int, pid: int) -> None:
-        self._db.execute("UPDATE jobs SET pid = ? WHERE id = ?", (pid, id))
+    def set_pid(self, id: int, pid: int) -> bool:
+        return self._db.execute("UPDATE jobs SET pid = ? WHERE id = ? AND state = 'running'", (pid, id)).rowcount == 1
 
-    def end(self, id: int, state: str, at: str, returncode: int | None) -> None:
-        self._db.execute(
-            "UPDATE jobs SET state = ?, ended_at = ?, returncode = ? WHERE id = ? AND state = 'running'", (state, at, returncode, id)
+    def end(self, id: int, state: str, at: str, returncode: int | None, was: str = "running") -> bool:
+        return (
+            self._db.execute(
+                "UPDATE jobs SET state = ?, ended_at = ?, returncode = ? WHERE id = ? AND state = ?", (state, at, returncode, id, was)
+            ).rowcount
+            == 1
         )

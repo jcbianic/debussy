@@ -6,6 +6,7 @@ debussy run list [--json]                            the jobs, in the order they
 debussy run show --id N [--json]                     a job: its state, its place in line and why it waits, its instants, its return code
 debussy run output --id N [--offset B]               what the job wrote, from byte B on
 debussy run wait --id N [--timeout S]                wait for a job to end: its return code (124: still running after S seconds)
+debussy run cancel --id N                            a waiting job never starts; a running one has its process group stopped (SIGTERM, then SIGKILL)
 
 A job is the caller's: a session (DEBUSSY_SESSION_ID) or the Director. The line is declared, never proven: nothing stops a command from
 running outside it (ADR 0018)."""
@@ -75,8 +76,8 @@ def job_text(j: JobView) -> str:
 
 
 def _code(j: JobView) -> int:
-    """The exit code a finished job gives: the command's own; 1 for a lost job, which left none."""
-    return j.returncode if j.returncode is not None else 1
+    """The exit code a finished job gives: the command's own; 124 when it expired, 130 when it was cancelled, 1 for a lost job."""
+    return j.returncode if j.returncode is not None else {"expired": 124, "cancelled": 130}.get(j.state, 1)
 
 
 @app.callback()
@@ -108,6 +109,8 @@ def run(
     typer.echo(said.text, nl=False)
     if job.lost:
         typer.echo(f"job {job.id}: lost, its process is gone and left no return code", err=True)
+    elif job.state in ("expired", "cancelled"):
+        typer.echo(f"job {job.id}: {'past its timeout' if job.state == 'expired' else 'cancelled'}", err=True)
     raise typer.Exit(_code(job))
 
 
@@ -135,8 +138,15 @@ def job_output(id: IdOption, offset: Annotated[int, typer.Option(help="Read from
 
 @app.command()
 @guarded
+def cancel(id: IdOption) -> None:
+    """Cancel a job: a waiting one never starts, a running one has its whole process group stopped (SIGTERM, then SIGKILL after 5 s)."""
+    typer.echo(job_text(wiring.debussy().queue.cancel(id)))
+
+
+@app.command()
+@guarded
 def wait(id: IdOption, timeout: Annotated[float | None, typer.Option(help="Give up after this many seconds.")] = None) -> None:
-    """Wait for a job to end: print it, and exit with its return code (124 when it still runs after `--timeout`)."""
+    """Wait for a job to end: print it, and exit with its return code (124 when it still runs after `--timeout`, or expired)."""
     job = wiring.debussy().queue.wait(id, timeout)
     typer.echo(job_text(job))
     if job.state not in ("done", "cancelled", "expired"):
