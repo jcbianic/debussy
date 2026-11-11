@@ -18,6 +18,13 @@ plus de `stalled` minutes (l'instant que l'activité date déjà : la fin du der
 que rien ne l'explique : ni ligne `progress`, ni ligne d'un genre que son type déclare, écrite depuis. `unstarted` compte : c'est le cas où
 la passe aurait dû démarrer la carte sans y parvenir. `awaits`, `queued`, `running`, `done` et `manual` ne le sont jamais.
 
+Deux conséquences assumées. (1) Une ligne écrite *avant* l'arrêt n'explique rien : un orchestrateur qui écrit « j'attends la CI » puis
+rend la main est signalé après `stalled` minutes, comme le cadrage le veut (l'explication suit l'arrêt) ; le Directeur peut préférer
+compter aussi une ligne postérieure au début du dernier run, ce qui se change en une ligne de Card. (2) Sous la pause du Directeur, toute
+carte armée est `unstarted` : la pause est la cause connue et voulue, mais Card ne la lit pas dans une lecture que la console sonde (le
+fichier `PAUSE` n'est pas du grand livre), donc la carte est dite arrêtée ; aucun message ne part à tort (le tell est refusé par la même
+pause, et la passe qui suit la levée démarre les cartes avant de relire leur activité).
+
 **D3. La garde et le pool.** Elle commence au premier signalement, pas à l'armement. Une carte arrêtée a un gardien : l'agent
 `task-<board>-<n>` qui la garde déjà, sinon le premier qui a moins de `pool` cartes, sinon un nouveau naît (possédé par `board:<id>`, dans
 le `workdir` du board, né à son premier message, relevé à son seuil comme un master : ADR 0042, D5). Aucun plafond du nombre de task masters : il
@@ -31,5 +38,7 @@ relancer ; la passe (`Cards.sweep`) dit ce que la pause avait refusé. Le task m
 
 ## Ce qui n'est pas décidé
 
-L'escalade (au master du board ou au Directeur, si l'orchestrateur ne répond pas après deux contacts) ; les cartes de lane ; plusieurs
+L'escalade (au master du board ou au Directeur, si l'orchestrateur ne répond pas après deux contacts) ; les lanes elles-mêmes, jamais
+signalées ; une carte *tenue par* une lane est une carte du board, que Card ne distingue pas (il ne nomme aucune lane) : elle est gardée comme
+les autres ; plusieurs
 rôles de task master par board ; un plafond du nombre de task masters.

@@ -364,7 +364,7 @@ class Definition:
     # agents by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
     lanes: Cycle = field(default_factory=lambda: Cycle("", (), "", noun="lane"))
     routines: tuple[Routine, ...] = ()
-    watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0044); None: no task master
+    watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0045); None: no task master
 
     def agent(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""
