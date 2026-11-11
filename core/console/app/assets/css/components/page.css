@@ -1,6 +1,9 @@
 /* The page (AppPage): it takes the whole main column, on a wide screen too; its header (BasePageHeader: title, meta, actions). */
 /* No scroll anchoring on a page: the header turning compact moves the content up, and the browser, which holds the content still by
-   scrolling with it, would bring the sentinel back into view, unfold the header, and so on (e2e: « a card's header turns compact… »). */
+   scrolling with it, would bring the sentinel back into view, unfold the header, and so on (e2e: « a card's header turns compact… »).
+   Its cost: where content grows above what the reader looks at (a thread that lengthens upward, a list that reloads), the view no longer
+   holds still by itself; a page that needs it holds it itself. It is on the whole page: the content that moves is the whole page's, and
+   there is no node to spare that the browser would not pick as its anchor instead. */
 .page { padding: 24px 28px 48px; overflow-anchor: none; }
 
 /* The title keeps at least 240 px: where the actions would squeeze it (a phone), they go under it. */
@@ -18,7 +21,7 @@ html { scroll-padding-top: calc(var(--sk-bar-h) + 56px + 8px); }
 .page[data-compact] .page-head { flex-wrap: nowrap; align-items: center; padding-block: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--sk-line); }
 .page[data-compact] .page-head__main { flex-basis: 0; }
 .page[data-compact] .page-head__actions { flex-wrap: nowrap; max-width: 70%; overflow-x: auto; scrollbar-width: none; }
-.page[data-compact] .page-head__main > :not(.page-title) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.page[data-compact] .page-head__main > :not(.page-title, :focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page[data-compact] .page-title { overflow: hidden; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .page[data-compact] .page-head__lead { display: inline-block; margin-right: 8px; vertical-align: -2px; color: var(--sk-ink2); }
 @media (prefers-reduced-motion: reduce) { .page .page-head { transition: none; } }

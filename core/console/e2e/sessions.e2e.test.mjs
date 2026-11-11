@@ -2343,6 +2343,30 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+test("a link in the meta of a compact header is seen when Tab reaches it: the clip lifts while it holds the focus", async () => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${BASE}/instance`);
+  await page.locator("[data-test=product]").waitFor();
+  await page.evaluate(() => { const wedge = document.createElement("div"); wedge.style.height = "2000px"; document.querySelector(".page__main").append(wedge); });
+  await page.evaluate(() => scrollTo(0, 400));
+  await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
+  // From the header's title (a click sets where the keyboard goes on from), one Tab leads to the link that follows it.
+  await page.locator(".page-title").click();
+  const before = await page.evaluate(() => scrollY);
+  await page.keyboard.press("Tab");
+  const reached = await page.evaluate(() => document.activeElement?.matches("[data-test=product]") ?? false);
+  assert.ok(reached, "Tab did not reach the product's link");
+  const seen = await page.evaluate(() => {
+    const link = document.querySelector("[data-test=product]");
+    const r = link.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { top: r.top, bottom: r.bottom, width: r.width, hit: link.contains(hit), scroll: scrollY, compact: document.querySelector(".page").hasAttribute("data-compact"), head: document.querySelector(".page-head").getBoundingClientRect().bottom };
+  });
+  assert.ok(seen.compact, `the header is no more compact: the scroll went from ${before} to ${seen.scroll}`);
+  assert.ok(seen.hit, "what is at the link's place is not the link: it is clipped");
+  assert.ok(seen.width > 20 && seen.top >= 52 && seen.bottom <= seen.head + 1, `the link is at ${seen.top}–${seen.bottom}, under the bar or out of the header (${seen.head})`);
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
