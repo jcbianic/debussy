@@ -60,6 +60,9 @@ carte au travail paraîtrait à l'arrêt et son coût ne compterait que l'orches
 (`owners`), les sessions de chacun et, pour chaque session, ce que fait et coûte son arbre (ses sessions dans un run, son coût, elle
 comprise). Elle ne nomme toujours aucune brique au-dessus : un owner reste une clé opaque (ADR 0016). C'est une lecture du registre
 seul : le board la relit à chaque tour.
+Une sous-session qui attend sa place (un message en attente, sous l'orchestrateur ou plus bas, archivée ou non) est du travail à
+venir comme l'est celui de l'orchestrateur : la carte est alors `queued` et non `idle`, et tient sa place de capacité, mais un run
+en cours (`running`) reste prioritaire ; un orchestrateur `failed` ou `lost` garde l'ordre de D3, que ce cas ne change pas.
 
 **D5. Relancer, c'est demander à l'orchestrateur où en est la carte** (le Directeur, 2026-11-09 : « Relancer contacte
 l'orchestrateur pour voir où ça en est »). La console l'offre sur une carte `failed` ou `idle` (« Démarrer », sur une carte
