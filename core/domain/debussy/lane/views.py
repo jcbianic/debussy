@@ -27,6 +27,7 @@ class NewLane(BaseModel):
     brief: str = ""  # what it covers, in words; it may start with no card
     type: str = ""  # its lane type, one its board declares; default: the board's first
     destination: str = ""  # the lane it lands in, one of its board's that lands in no lane; default: the trunk
+    message: str = ""  # a first message for its orchestrator, which starts it; none: it starts with the first `tell`
 
 
 class LaneView(View):
@@ -101,3 +102,9 @@ class LaneListing(View):
     lanes: list[LaneView]
     types: list[CardTypeView] = []
     destinations: list[str] = []
+
+
+class Woken(View):
+    """What the lanes' pass did: the lanes whose orchestrator it told (one message each)."""
+
+    told: list[str] = []
