@@ -1508,6 +1508,41 @@ def test_what_waited_on_a_full_master_is_handed_to_its_relief_by_the_pass(world)
     assert [x.text for x in d.journal if x.kind == "handover"] == ["master-b : Fait."]
 
 
+def test_the_masters_brief_asks_it_to_title_its_conversation(world):
+    world.define("b", TWO)
+    world.boards.tell("b", "Bonjour.")
+    brief = world.sessions.get("master-b").messages[0].body
+    assert 'debussy session annotate --title "' in brief and "retitre" in brief.lower()
+
+
+def test_a_relief_keeps_the_title_the_master_gave_its_conversation(world):
+    world.define("b", TWO)
+    first = world.boards.tell("b", "Bonjour.")
+    world.sessions.annotate(first.session, "Les cartes bloquées", Caller("session", first.session))
+    _full(world, first.session, "Fait.")
+    second = world.boards.tell("b", "Et ensuite ?")
+    assert second.session != first.session
+    assert world.sessions.get(second.session).session.title == "Les cartes bloquées"
+    assert world.boards.get("b").conversations[0].current.title == "Les cartes bloquées"
+
+
+def test_a_relief_of_an_untitled_conversation_keeps_the_default_title(world):
+    world.define("b", TWO)
+    first = world.boards.tell("b", "Bonjour.")
+    _full(world, first.session, "Fait.")
+    second = world.boards.tell("b", "Et ensuite ?")
+    assert world.sessions.get(second.session).session.title == "Master du board Deux"
+
+
+def test_a_master_titles_its_own_conversation_and_not_another(world):
+    world.define("b", TWO)
+    one = world.boards.tell("b", "Un.")
+    two = world.boards.tell("b", "Deux.", new=True)
+    me = Caller("session", one.session)
+    assert world.sessions.annotate(one.session, "Mon sujet", me).title == "Mon sujet"
+    assert kind_of(lambda: world.sessions.annotate(two.session, "Pas le mien", me)) == (Kind.REFUSED, "NOT_YOURS")
+
+
 def test_the_workflow_and_a_card_type_are_read_from_the_active_definition(world):
     world.define("auto", GATED)
     w = world.boards.workflow("auto")

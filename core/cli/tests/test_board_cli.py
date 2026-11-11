@@ -417,3 +417,15 @@ def test_a_board_without_master_says_so_and_refuses_what_is_told_to_it(world, cl
     r = cli("board", "tell", "--id", "seul", "bonjour")
     assert r.exit_code == 3 and "NO_MASTER" in r.output
     assert cli("board", "type", "--id", "seul", "--type", "analyse").exit_code == 3
+
+
+def test_set_changes_a_board_s_name_description_icon_and_colour_alone(world, cli):
+    world.define("livraison", LIVRAISON)
+    r = cli("board", "set", "--id", "livraison", "--name", "Livrer", "--description", "Ce qui part.", "--icon", "rocket", "--color", "")
+    assert r.exit_code == 0 and r.output.strip() == "set livraison « Livrer »"
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "Ce qui part." in shown and "icon rocket, no color" in shown and "doing" in shown  # its states untouched
+    assert json.loads(cli("board", "set", "--id", "livraison", "--name", "Encore", "--json").output)["name"] == "Encore"
+    assert cli("board", "set", "--id", "livraison").exit_code == 2  # nothing to change
+    assert cli("board", "set", "--id", "livraison", "--icon", "nope").exit_code == 2  # an icon it does not know
+    assert cli("board", "set", "--id", "absent", "--name", "x").exit_code == 1

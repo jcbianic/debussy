@@ -5,6 +5,7 @@
                             registers the board once its file is there. In an instance only.
   check(text)               a definition read as a board, or its first mistake refused (what the author session runs)
   edit(key, text, caller)   its definition replaced: checked whole, written to its file and adopted; a mistake is refused, nothing changes
+  describe(key, req, caller)  its name, description, icon or colour changed alone, in the `[board]` table of its file; then as `edit`
   get(key)                  a board: its active definition, its clone, its assignments' sessions and its master's among them, its journal;
                             what the console polls, so it reads no file
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
@@ -75,6 +76,7 @@ from debussy.board.views import (
     CardTypeText,
     Checked,
     CloneView,
+    Describe,
     FileView,
     GroupIssues,
     IssueGroups,
@@ -219,6 +221,18 @@ class Boards:
                 bool(self._store.board_paused(b.id)),
             )
 
+    def describe(self, key: str, req: Describe, caller: Caller = DIRECTOR) -> BoardView:
+        """Its name, description, icon or colour (what `req` gives) changed in the `[board]` table of its file, the rest of the file as
+        it was, then adopted as an edit is: checked whole (an unknown icon or colour is refused), journalled."""
+        changes = {k: v for k, v in req.model_dump().items() if v is not None}
+        if not changes:
+            raise invalid("NOTHING", "rien à changer : donnez un nom, une description, une icône ou une couleur")
+        files = self._folder()
+        with self._lock:
+            b = self._need(key)
+        text = files.read(b.id)
+        return self.edit(b.id, grammar.describe(b.definition if text is None else text, changes), caller)
+
     def tell(
         self,
         key: str,
@@ -266,7 +280,14 @@ class Boards:
         talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
         if (held := self._conversation(talks, conversation, new)) is not None:
             if held.due:  # its context reached its threshold: its post passes the hand before its next run
-                return self._relieve(b.id, held, self._master_birth(b, x, brief, held.title), why + text, caller, files)
+                return self._relieve(
+                    b.id,
+                    held,
+                    self._master_birth(b, x, brief, (held.current.title if held.current else "") or held.title),
+                    why + text,
+                    caller,
+                    files,
+                )
             return self._agents.tell(
                 AssignmentTell(name=held.key, text=why + text, files=files or []), caller
             )  # its role, whatever the board names now
