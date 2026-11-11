@@ -142,6 +142,7 @@ def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignm
     assert client.get("/assignments/ticket:7/persona").json() is None
     assert client.get("/assignments/assignment:99/persona").status_code == 404
 
+
 def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "air.toml").write_text('instructions = "Tu crées des agents."\n')
