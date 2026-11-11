@@ -149,18 +149,22 @@ class CycleRules:
         entered: str,
         now: str,
         spoke: str = "",
+        opened: Sequence[int] = (),
     ) -> d.Doing:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
         `done` at an end state of this cycle; the Director's wait is made of the decisions only he takes among those it `awaited` and
         the lines it `asked` that he may answer (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
         its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
         is the board's (`[activity]`), not the cycle's (ADR 0024, D14). `spoke`: when the card last said where it is, or wrote a line of a
-        kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop."""
+        kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop. `opened`:
+        the places of a questionnaire's open questions, which the card's brick reads: the card `asks` (an interactive session is
+        awaited, no verdict), unless something that comes first holds."""
         doing = self._x.activity.doing(
             end=bool(self._cycle.outcome(facts.state)),
             works=works,
             on=[x.on for x in awaited if x.by == d.DIRECTOR_ONLY],
             lines=[w.id for w in asked if w.answerable],
+            questions=opened,
             deposits=facts.deposits,
             at=at,
             entered=entered,

@@ -66,15 +66,20 @@ const asks = (find: (s: string) => Element | null) => ["proto", "shots", "plan"]
 test("what may be demanded for the step after the card's birth, and that alone, can be asked; the pick goes up in the form", async () => {
   const forms: unknown[] = [];
   const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", ask: { to: "build", picks: {} } }, types: [idea], states: STATES, "onUpdate:form": (f: unknown) => forms.push(f) });
-  assert.deepEqual(asks(find), ["proto", "shots"]);   // `plan` is declared by the type, but no step makes it demandable
+  assert.match(find("[data-test=ask]")!.textContent!, /Pour une étape à venir/);
+  (find("[data-test=ask-toggle]") as HTMLButtonElement).click();   // folded by default
+  await nextTick();
   assert.deepEqual([...(find("[data-test=ask-step]") as HTMLSelectElement).options].map((o) => o.value), ["build", "review"]);   // ahead of its birth, offering something
-  (find("[data-test=ask-proto]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  assert.deepEqual(asks(find), ["proto", "shots"]);   // `plan` is declared by the type, but no step makes it demandable
+  (find("[data-test=ask-proto]")!.querySelectorAll("button")[0] as HTMLButtonElement).click();
   assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "", ask: { to: "build", picks: { proto: "optional" } } });
 });
 
 test("the steps are those of the card type's path after its birth, not the board's", async () => {
   const late = { ...idea, id: "late", states: ["idea", "review", "done"] };   // this type skips `build`
   const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "late", ask: ASK }, types: [idea, late], states: STATES });
+  (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
+  await nextTick();
   assert.deepEqual([...(find("[data-test=ask-step]") as HTMLSelectElement).options].map((o) => o.value), ["review"]);
   assert.deepEqual(asks(find), ["shots"]);
 });

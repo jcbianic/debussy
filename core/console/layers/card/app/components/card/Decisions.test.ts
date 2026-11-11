@@ -70,9 +70,11 @@ test("a decision with nothing asked for the next step goes up as it is", async (
 
 test("what is asked for the next step goes up with the decision, and the block is empty again", async () => {
   const { find, emitted } = await mount(Decisions, { ...BASE, types, steps });
-  (find("[data-test=ask-shots]")!.querySelectorAll("button")[2] as HTMLButtonElement).click();
+  (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
   await nextTick();
-  (find("[data-test=ask-proto]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  (find("[data-test=ask-shots]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
+  await nextTick();
+  (find("[data-test=ask-proto]")!.querySelectorAll("button")[0] as HTMLButtonElement).click();
   await nextTick();
   const step = find("[data-test=ask-step]") as HTMLSelectElement;
   step.value = "validation";
@@ -81,14 +83,15 @@ test("what is asked for the next step goes up with the decision, and the block i
   (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "", ask: { to: "validation", required: ["shots"], optional: ["proto"] } }]);
   await Promise.resolve();
-  const pressed = (t: string) => [...find(`[data-test=ask-${t}]`)!.querySelectorAll("button")].find((b) => b.getAttribute("aria-pressed") === "true")!.textContent;
-  assert.equal(pressed("shots"), "Non");
+  assert.equal(find("[data-test=ask-summary]")!.textContent, "rien");
 });
 
 test("a pick taken back asks nothing: the decision goes up without a demand", async () => {
   const { find, emitted } = await mount(Decisions, { ...BASE, types, steps });
+  (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
+  await nextTick();
   const buttons = () => find("[data-test=ask-shots]")!.querySelectorAll("button");
-  (buttons()[2] as HTMLButtonElement).click();
+  (buttons()[1] as HTMLButtonElement).click();
   await nextTick();
   (buttons()[0] as HTMLButtonElement).click();
   await nextTick();

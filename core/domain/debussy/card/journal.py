@@ -19,6 +19,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     course(lines, words, state, now) / since(lines)    its course on its board's states, and when it entered the one it is at
     awaiting(found, lines, words, names, now) / waited(lines, words)   what it awaits since when; how long the Director took
     waiting(found, lines, names)                   the lines that wait for an answer, each with what it says (ADR 0024, D13)
+    unanswered(lines, deposits)                    the current questionnaires that still have a question with no answer (ADR 0025, D3)
     read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
                                                    a declared kind's label
     WEIGHED                                        the core's kinds of line a board reads on its page (it adds, to know what
@@ -35,7 +36,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from debussy.board import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
-from debussy.card.model import CardEntry, Choice, Deposit, Entry, EntryKind, Plan, Proof, Question, Reply, Shot
+from debussy.card.model import CardEntry, Choice, Deposit, Entry, EntryKind, Plan, Proof, Question, Reply, Shot, applicable
 from debussy.card.views import (
     AnswerView,
     ArtifactGroup,
@@ -48,6 +49,7 @@ from debussy.card.views import (
     DecisionTaken,
     JournalLine,
     ProofView,
+    QuestionAfter,
     QuestionOption,
     QuestionView,
     VersionView,
@@ -62,7 +64,7 @@ OFF_BOARD = (
     "Hors du board",
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
-WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision")
+WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "reply")
 
 
 @dataclass(frozen=True)
@@ -174,12 +176,16 @@ def _question_data(q: Question) -> dict[str, Any]:
         "context": q.context,
         "recommend": q.recommend,
         "why": q.why,
+        "after": list(q.after) if q.after else None,
     }
 
 
 def _question_of(x: dict[str, Any]) -> Question:
     options = tuple((str(o), str(label)) for o, label in x["options"])
-    return Question(x["id"], x["text"], options, x.get("context", ""), x.get("recommend", ""), x.get("why", ""))
+    after = x.get("after")
+    return Question(
+        x["id"], x["text"], options, x.get("context", ""), x.get("recommend", ""), x.get("why", ""), (after[0], after[1]) if after else None
+    )
 
 
 # ---------------------------------------------------------------------------------------------------------------- the reads
@@ -227,6 +233,8 @@ def _notes(lines: Iterable[Entry], names: Mapping[str, str]) -> Notes:
 def _artifact(e: Entry, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
     d = deposited(e)
     n = e.id or 0
+    chosen = {q.id: a.option for q in d.questions if (a := notes.replies.get((n, q.id)))}
+    asked = {q.id for q in applicable(d.questions, chosen)}
     questions = [
         QuestionView(
             id=q.id,
@@ -235,6 +243,8 @@ def _artifact(e: Entry, words: Words, names: Mapping[str, str], notes: Notes) ->
             options=[QuestionOption(id=o, label=label) for o, label in q.options],
             recommend=q.recommend,
             why=q.why,
+            after=QuestionAfter(question=q.after[0], option=q.after[1]) if q.after else None,
+            asked=q.id in asked,
             answer=notes.replies.get((n, q.id)),
         )
         for q in d.questions
@@ -316,7 +326,7 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
         a = declared.get(t)
         versions = _versions(t, found, words, names, notes)
         current = versions[-1] if versions and versions[-1].decision is None else None
-        open = sum(1 for d in current.deposits for q in d.questions if q.answer is None) if current else 0
+        open = sum(1 for d in current.deposits for q in d.questions if q.asked and q.answer is None) if current else 0
         count = sum(len(v.deposits) for v in versions)
         if a and a.optional and not count:
             continue
@@ -419,6 +429,27 @@ def waiting(found: Iterable[WaitingView], lines: Iterable[Entry], names: Mapping
         WaitingLine(**w.model_dump(), text=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names))
         for w in found
         if (e := said.get(w.id)) is not None
+    ]
+
+
+def options_chosen(lines: Iterable[Entry], artifact: int) -> dict[str, str]:
+    """The last answer to each question of a questionnaire (its line in the journal): the option chosen, empty for a free answer."""
+    return {r.question: r.option for r in (replied(e) for e in lines if e.kind == "reply") if r.artifact == artifact}
+
+
+def unanswered(lines: Iterable[Entry], deposits: Iterable[int]) -> list[int]:
+    """The places of the questionnaires, among the current deposits of a card (`Facts.deposits` values), that still have a question with
+    no answer: what makes the Director awaited (ADR 0025, D3), until each question that is asked has one (D2 bis: one whose condition is
+    not met is not asked). In the journal's order."""
+    found = list(lines)
+    current = set(deposits)
+    chosen = {n: options_chosen(found, n) for n in current}
+    return [
+        e.id
+        for e in found
+        if e.id in current
+        and e.kind == "artifact"
+        and any(q.id not in chosen.get(e.id, {}) for q in applicable(deposited(e).questions, chosen.get(e.id, {})))
     ]
 
 
