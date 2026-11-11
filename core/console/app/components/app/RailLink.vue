@@ -21,7 +21,7 @@ const broken = ref(new Set<string>());   // the images that do not load: their i
           <i v-for="s in item.pipeline" :key="s.id" :data-empty="s.n ? undefined : ''" :style="{ flex: s.n, background: `color-mix(in oklab, var(--sk-rail-ok) ${s.progress}%, var(--sk-rail-ink2))` }" :title="`${s.label} : ${s.n}`" />
         </span></span>
       <span v-if="item.tag" class="rail__chip" :data-test="`nav-${item.id}-tag`">{{ item.tag }}</span>
-      <span v-if="item.badge" class="rail__badge"><span aria-hidden="true">{{ item.badge }}</span><span class="sr-only">{{ item.hint ?? item.badge }}</span></span>
+      <span v-if="item.badge" class="rail__badge" :data-tone="item.badgeTone" :data-test="`nav-${item.id}-badge`"><span aria-hidden="true">{{ item.badge }}</span><span class="sr-only">{{ item.badgeLabel ?? item.hint ?? item.badge }}</span></span>
     </NuxtLink>
   </UTooltip>
   <button v-if="item.paused && !collapsed" type="button" class="rail__resume" :aria-label="`Reprendre ${item.label}`" :data-test="`nav-${item.id}-resume`" @click="$emit('resume', item.id)"><UIcon name="i-lucide-play" class="icon-s" /></button>

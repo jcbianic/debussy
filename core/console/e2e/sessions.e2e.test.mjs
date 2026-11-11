@@ -1508,9 +1508,15 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
   assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["ORCHESTRATEUR", "CADRAGE", "REVUE", "OBSERVABILITÉ"]);
   await page.click("[data-test=card-tab-questions]");
-  await page.click("[data-test=card-answer-tri-a]");
-  await page.locator("[data-test=card-question-tri] [data-test=card-answer]", { hasText: "director a répondu : Activité" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-tab-count-questions]").innerText(), "0/1");   // answered over asked
+  await page.click("[data-test=card-answer-tri-a]");   // one click: the last question opens the recap, nothing is sent before it
+  await page.locator("[data-test=card-recap]").waitFor();
+  await page.click("[data-test=card-send]");
+  await page.locator("[data-test=card-done]").waitFor();   // every question has an answer: read only
+  await page.locator("[data-test=card-answered-tri]", { hasText: "director a répondu : Activité" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-send]").count(), 0);
   assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
+  await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
 });
 
 test("a card whose orchestrator ran opens on its talk until it is read, when no verdict has anything to show", async () => {

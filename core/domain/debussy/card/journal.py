@@ -126,6 +126,11 @@ def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -
     return Entry(card, at, actor, "reply", text, data=data, state=state)
 
 
+def closing(card: int, at: str, actor: Caller, text: str, state: str) -> Entry:
+    """The line of the closing word that comes with a batch of answers (its kind: `closing`): `text`, the word."""
+    return Entry(card, at, actor, "closing", text, state=state)
+
+
 def written(card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str) -> Entry:
     """The line of a kind its card's type declares: `text`; `to`, the place of the line it answers (0: none)."""
     return Entry(card, at, actor, kind, text, data={"to": str(to)} if to else {}, state=state)
@@ -351,7 +356,7 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
     """A card's artifacts by category (its board's `group`, in the order it first comes) and type (in the board's order; a type it no
     longer declares, after), every type it declares even with nothing deposited, but an optional one, which comes with its first deposit
     (a category left with no type is omitted): each with its versions, whether a decision awaited is taken on it, and how many questions
-    of its current version are open."""
+    of its current version are asked, answered and open."""
     found = list(lines)
     notes = _notes(found, names)
     asked = {t for x in awaited for t in x.on}
@@ -365,7 +370,7 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
         a = declared.get(t)
         versions = _versions(t, found, words, names, notes)
         current = versions[-1] if versions and versions[-1].decision is None else None
-        open = sum(1 for d in current.deposits for q in d.questions if q.asked and q.answer is None) if current else 0
+        posed = [q for d in current.deposits for q in d.questions if q.asked] if current else []
         count = sum(len(v.deposits) for v in versions)
         if a and a.optional and not count:
             continue
@@ -376,7 +381,9 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
             description=a.description if a else "",
             count=count,
             awaited=t in asked,
-            open=open,
+            open=sum(1 for q in posed if q.answer is None),
+            questions=len(posed),
+            answered=sum(1 for q in posed if q.answer is not None),
             versions=versions,
         )
         by.setdefault(a.group if a else "", []).append(shelf)
