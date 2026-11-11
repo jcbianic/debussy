@@ -192,6 +192,10 @@ def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
     assert client.post("/cards/1/answers", json=[mine, {**mine, "option": "z"}]).status_code == 422  # one is wrong: none is written
     assert client.post("/cards/1/answers", json=[]).status_code == 422
     assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "reply"]) == 3
+    closed = client.post("/cards/1/answers", json={"answers": [mine], "closing": "Voilà."})
+    assert closed.status_code == 200 and closed.json()["count"] == 1
+    assert [e["text"] for e in client.get("/cards/1").json()["journal"] if e["kind"] == "closing"] == ["Voilà."]
+    assert client.post("/cards/1/answers", json={"answers": []}).status_code == 422
 
 
 def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(client, world, tmp_path):
