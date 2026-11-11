@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // A board's capacity, how many of its cards work at once, on the board itself: a pill with a square per place (a card at work, ringed
-// when it awaits the Director; a free place, empty) and what waits, and beside it a minus and a plus that set it one card at a time (0:
+// when it awaits the Director; a free place, empty, none while it is paused) and what waits, and beside it a minus and a plus that set it one card at a time (0:
 // no limit), then a pause that holds the board (nothing new starts, its capacity as it was) or resumes it. Presenter: it emits what is
 // asked; the page sets it (useBoard).
 import type { BoardTurns } from "../../utils/boards";
 
 const props = defineProps<{ turns: BoardTurns; awaiting: number[]; busy: boolean }>();
 defineEmits<{ set: [value: number]; pause: [paused: boolean] }>();
-const free = computed(() => Math.max(0, props.turns.capacity - props.turns.active.length));
+const free = computed(() => (props.turns.paused ? 0 : Math.max(0, props.turns.capacity - props.turns.active.length)));   // none is free while it is paused
 </script>
 
 <template>
@@ -21,6 +21,6 @@ const free = computed(() => Math.max(0, props.turns.capacity - props.turns.activ
       <span class="num" data-test="board-capacity-text">{{ boardCapacityText(turns) }}</span>
     </span>
     <UButton icon="i-lucide-plus" color="neutral" variant="outline" size="xs" aria-label="Une carte de plus" :disabled="busy" data-test="board-capacity-more" @click="$emit('set', turns.capacity + 1)" />
-    <UButton :icon="turns.paused ? 'i-lucide-play' : 'i-lucide-pause'" color="neutral" :variant="turns.paused ? 'solid' : 'outline'" size="xs" :aria-label="turns.paused ? 'Reprendre le board' : 'Mettre le board en pause'" :aria-pressed="turns.paused" :disabled="busy" data-test="board-capacity-pause" @click="$emit('pause', !turns.paused)" />
+    <UButton :icon="turns.paused ? 'i-lucide-play' : 'i-lucide-pause'" color="neutral" :variant="turns.paused ? 'solid' : 'outline'" size="xs" :aria-label="turns.paused ? 'Reprendre le board' : 'Mettre le board en pause'" :disabled="busy" data-test="board-capacity-pause" @click="$emit('pause', !turns.paused)" />
   </span>
 </template>

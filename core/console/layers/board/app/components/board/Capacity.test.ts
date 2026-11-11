@@ -39,13 +39,13 @@ test("the pause button asks to pause a running board and to resume a paused one"
   const running = await mount(Capacity, props());
   const pause = button(running.find, "board-capacity-pause");
   assert.equal(pause.getAttribute("aria-label"), "Mettre le board en pause");
-  assert.equal(pause.getAttribute("aria-pressed"), "false");
+  assert.equal(pause.hasAttribute("aria-pressed"), false);   // the label changes: a pressed state too would be said twice
   pause.click();
   assert.deepEqual(running.emitted.pause, [[true]]);
   const held = await mount(Capacity, props({ turns: { ...TURNS, paused: true } }));
   const resume = button(held.find, "board-capacity-pause");
   assert.equal(resume.getAttribute("aria-label"), "Reprendre le board");
-  assert.equal(resume.getAttribute("aria-pressed"), "true");
+  assert.equal(resume.hasAttribute("aria-pressed"), false);
   resume.click();
   assert.deepEqual(held.emitted.pause, [[false]]);
 });
@@ -54,6 +54,8 @@ test("a paused board's pill says it and carries its state, its capacity as it wa
   const held = await mount(Capacity, props({ turns: { ...TURNS, paused: true } }));
   assert.equal(held.find("[data-test=board-capacity-text]")!.textContent, "En pause · 2 / 3 actives · 1 en file");
   assert.equal(held.find(".board-capacity__pill")!.hasAttribute("data-paused"), true);
+  assert.equal(held.findAll("[data-test=board-capacity-slot]").length, 2);   // the cards at work keep their squares
+  assert.equal(held.findAll("[data-test=board-capacity-free]").length, 0);   // no place is free while it is paused
   const running = await mount(Capacity, props());
   assert.equal(running.find(".board-capacity__pill")!.hasAttribute("data-paused"), false);
 });
