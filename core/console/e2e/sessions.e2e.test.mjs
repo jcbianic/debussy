@@ -565,13 +565,13 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
 test("the palette, the style and the mode are chosen at the foot of the sidebar, not in the header, and remembered; a browser with no choice has Orbite, dark", async () => {
   const dataset = (key) => page.evaluate((k) => document.documentElement.dataset[k], key);
   const dark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
-  assert.equal(await page.locator(".topbar [data-test=palette], .topbar [data-test=style], .topbar [data-test=mode]").count(), 0);
+  assert.equal(await page.locator(".topbar [data-test=appearance-palette], .topbar [data-test=appearance-style], .topbar [data-test=appearance-mode]").count(), 0);
   assert.equal(await dataset("palette"), "orbite");   // nothing chosen yet: the default
   assert.equal(await dataset("style"), "orbite");
   assert.equal(await dark(), true);
   const choose = async (group, name) => {
-    if (!(await page.locator(`[data-test=${group}]`).isVisible())) await page.locator("#rail [data-test=appearance]").click();
-    await page.locator(`[data-test=${group}]`).getByRole("button", { name }).click();
+    if (!(await page.locator(`[data-test=appearance-${group}]`).isVisible())) await page.locator("#rail [data-test=appearance]").click();
+    await page.locator(`[data-test=appearance-${group}]`).getByRole("button", { name }).click();
   };
   await choose("palette", "Partition");   // the two are chosen apart: the style stays
   await page.waitForFunction(() => document.documentElement.dataset.palette === "partition");

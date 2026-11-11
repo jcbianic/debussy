@@ -53,7 +53,7 @@ _Avoid_: Dashboard, back office, UI
 **Palette** and **Style**:
 The two things the console's appearance is made of, chosen apart. A **palette** is the colours (light and dark, each readable); a **style** is
 the rest: fonts, radii, density, textures. Any palette goes with any style; a browser with no choice has Orbite and the dark mode. The
-console's own, not an instance's. French: *palette*, *style*.
+console's own, not an instance's. Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
 _Avoid_: Skin, theme
 
 **Shortcut**:

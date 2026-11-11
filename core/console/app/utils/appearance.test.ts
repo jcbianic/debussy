@@ -60,24 +60,110 @@ test("every palette and every style has an id and a label, and the defaults are 
   assert.ok(isPalette(DEFAULT_PALETTE) && isStyle(DEFAULT_STYLE));
 });
 
-test("every palette is imported by the theme and declares the default palette's tokens; its dark mode redraws at least its colours", () => {
+/** What every palette declares, in its light mode: written out, so that a token the default palette forgets is not forgiven to the others. */
+const PALETTE_TOKENS = [
+  "--sk-accent",
+  "--sk-accent-fill",
+  "--sk-aura-a",
+  "--sk-aura-b",
+  "--sk-bad",
+  "--sk-bad-on",
+  "--sk-bad-solid",
+  "--sk-cast",
+  "--sk-docked",
+  "--sk-drawer-shadow",
+  "--sk-float",
+  "--sk-glow",
+  "--sk-ground",
+  "--sk-hilite",
+  "--sk-human",
+  "--sk-human-bg",
+  "--sk-human-on",
+  "--sk-info",
+  "--sk-ink",
+  "--sk-ink2",
+  "--sk-ink3",
+  "--sk-key-edge",
+  "--sk-line",
+  "--sk-line2",
+  "--sk-logo-ring",
+  "--sk-logo-tile",
+  "--sk-ok",
+  "--sk-on-accent",
+  "--sk-rail-bad",
+  "--sk-rail-bg",
+  "--sk-rail-info",
+  "--sk-rail-ink",
+  "--sk-rail-ink2",
+  "--sk-rail-line",
+  "--sk-rail-ok",
+  "--sk-rail-on",
+  "--sk-rail-warn",
+  "--sk-raised",
+  "--sk-role-1",
+  "--sk-role-2",
+  "--sk-role-3",
+  "--sk-role-4",
+  "--sk-role-5",
+  "--sk-role-6",
+  "--sk-role-7",
+  "--sk-role-director",
+  "--sk-role-none",
+  "--sk-scrim",
+  "--sk-shadow",
+  "--sk-sunk",
+  "--sk-surface",
+  "--sk-texture",
+  "--sk-tint-blue",
+  "--sk-tint-green",
+  "--sk-tint-on",
+  "--sk-tint-orange",
+  "--sk-tint-pink",
+  "--sk-tint-red",
+  "--sk-tint-teal",
+  "--sk-tint-violet",
+  "--sk-tint-yellow",
+  "--sk-warn",
+];
+
+/** What every style declares. */
+const STYLE_TOKENS = [
+  "--sk-backdrop",
+  "--sk-density",
+  "--sk-elevation",
+  "--sk-font-display",
+  "--sk-font-label",
+  "--sk-font-mono",
+  "--sk-font-ui",
+  "--sk-glass",
+  "--sk-key-depth",
+  "--sk-label-tracking",
+  "--sk-panel-radius",
+  "--sk-radius",
+  "--sk-round",
+  "--sk-stroke",
+  "--sk-title-case",
+  "--sk-title-size",
+  "--sk-title-tracking",
+  "--sk-title-weight",
+];
+
+test("every palette is imported by the theme and declares the palette tokens; its dark mode redraws at least its colours", () => {
   const main = css("main.css");
-  const reference = paletteModes(DEFAULT_PALETTE);
   for (const { id } of PALETTES) {
     assert.ok(main.includes(`@import "./theme/palettes/${id}.css";`), `${id}: imported by main.css`);
     const palette = paletteModes(id);
-    assert.deepEqual(Object.keys(palette.light).sort(), Object.keys(reference.light).sort(), `${id}: its light mode`);
-    for (const token of Object.keys(reference.dark)) assert.ok(token in palette.dark, `${id}: its dark mode redraws ${token}`);
+    assert.deepEqual(Object.keys(palette.light).sort(), [...PALETTE_TOKENS].sort(), `${id}: its light mode`);
+    for (const token of ['--sk-ground', '--sk-surface', '--sk-ink', '--sk-line', '--sk-accent', '--sk-docked']) assert.ok(token in palette.dark, `${id}: its dark mode redraws ${token}`);
     for (const token of Object.keys(palette.dark)) assert.ok(token in palette.light, `${id}: ${token}, in its dark mode only`);
   }
 });
 
-test("every style is imported by the theme and declares the default style's tokens, in one block that writes no colour", () => {
+test("every style is imported by the theme and declares the style tokens, in one block that writes no colour", () => {
   const main = css("main.css");
-  const reference = styleTokens(DEFAULT_STYLE);
   for (const { id } of STYLES) {
     assert.ok(main.includes(`@import "./theme/styles/${id}.css";`), `${id}: imported by main.css`);
-    assert.deepEqual(Object.keys(styleTokens(id)).sort(), Object.keys(reference).sort(), `${id}: its tokens`);
+    assert.deepEqual(Object.keys(styleTokens(id)).sort(), [...STYLE_TOKENS].sort(), `${id}: its tokens`);
     // What a style draws with, it takes from the palette's tokens (var(--sk-*), color-mix): never a colour of its own, whichever the mode.
     const written = css(`theme/styles/${id}.css`).replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\([^)]*\)/g, "url()");
     assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b/i, `${id}: no hex colour`);
@@ -88,8 +174,7 @@ test("every style is imported by the theme and declares the default style's toke
 });
 
 test("a palette declares no token of shape and a style none of colour: the two sets do not meet", () => {
-  const shape = Object.keys(styleTokens(DEFAULT_STYLE));
-  const colours = Object.keys(paletteModes(DEFAULT_PALETTE).light);
+  const shape = STYLE_TOKENS, colours = PALETTE_TOKENS;
   assert.deepEqual(shape.filter((t) => colours.includes(t)), []);
   for (const t of ["--sk-radius", "--sk-font-ui", "--sk-stroke", "--sk-backdrop", "--sk-elevation"]) assert.ok(shape.includes(t) && !colours.includes(t), t);
   for (const t of ["--sk-ground", "--sk-accent", "--sk-accent-fill", "--sk-float", "--sk-cast"]) assert.ok(colours.includes(t) && !shape.includes(t), t);

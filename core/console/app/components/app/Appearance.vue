@@ -16,11 +16,11 @@ const mode = defineModel<ModeId>("mode", { required: true });
     <template #content>
       <div class="appearance">
         <span class="appearance__label">Palette</span>
-        <BaseSegmented v-model="palette" :options="palettes" label="Palette" data-test="palette" />
+        <BaseSegmented v-model="palette" :options="palettes" label="Palette" data-test="appearance-palette" />
         <span class="appearance__label">Style</span>
-        <BaseSegmented v-model="style" :options="styles" label="Style" data-test="style" />
+        <BaseSegmented v-model="style" :options="styles" label="Style" data-test="appearance-style" />
         <span class="appearance__label">Mode</span>
-        <BaseSegmented v-model="mode" :options="modes" label="Mode" data-test="mode" />
+        <BaseSegmented v-model="mode" :options="modes" label="Mode" data-test="appearance-mode" />
       </div>
     </template>
   </UPopover>
