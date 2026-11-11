@@ -128,6 +128,15 @@ def shelves(w):
 # ---- the course
 
 
+def test_a_card_carries_the_icon_of_its_board_the_default_one_or_the_one_it_declares(auto, world):
+    assert auto.cards.get("1").board_icon == "kanban"  # the board's default look
+    world.define("loud", SELF.replace('name = "Auto"', 'name = "Loud"\nicon = "rocket"'))
+    world.cards.create(NewCard(title="Le bruit", board="loud"))
+    assert world.cards.get("2").board_icon == "rocket"
+    world.cards.create(NewCard(title="Hors board"))
+    assert world.cards.get("3").board_icon == ""  # on no board: none, as for its name
+
+
 def test_the_course_is_each_state_of_the_board_with_the_cards_visits(auto, tmp_path):
     deposit(auto, "framing", tmp_path, "cadrage.md")
     decide(auto, "framing", "go")
