@@ -1090,7 +1090,6 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.locator("[data-test=board-sessions] a", { hasText: "author-flux" }).waitFor();   // the session that configured it
   await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
   await page.waitForURL(/\/boards\/flux$/);
-  await page.locator("[data-test=board-meta]", { hasText: "3 état(s)" }).waitFor();
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
@@ -1136,7 +1135,17 @@ test("a card is put on the board in its first state, and dragged to the states i
   await page.locator("[data-test=board-state-todo] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
   await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-doing]"));   // from todo, the starter allows doing only
   await page.locator("[data-test=board-state-doing] [data-test=board-card]", { hasText: "Une carte du flux" }).waitFor();
-  assert.match(await page.locator("[data-test=board-meta]").innerText(), /1 carte\(s\)/);
+  assert.equal((await page.locator("[data-test=board-open-count]").innerText()).trim(), "1");   // the badge: the cards not at an end
+});
+
+test("a board's header docks at the height of its rail, in the same panel", async () => {
+  const docks = await page.evaluate(() => {
+    const top = (sel) => getComputedStyle(document.querySelector(sel)).top;
+    const look = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.borderTopWidth, c.borderTopLeftRadius]; };
+    return { head: top(".page-head"), rail: top(".page__rail"), looks: [look(".page-head"), look(".page__rail")] };
+  });
+  assert.equal(docks.head, docks.rail);
+  assert.deepEqual(docks.looks[0], docks.looks[1]);
 });
 
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {

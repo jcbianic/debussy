@@ -665,6 +665,8 @@ class Cards:
         with self._lock:
             found = self._store.listed(board=board, query=query, ids=only, limit=0 if only is not None else 500)
             total = self._store.counted(board=board, query=query, ids=only)
+            ended = [s.id for s in rules.cards.states if rules.cards.outcome(s.id)]
+            open_cards = self._store.open_count(board, ended)
             weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
             said = self._store.progress(c.id for c in found)
             names = self._names(c.requester for c in found)
@@ -730,7 +732,7 @@ class Cards:
         in_line = {
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
-        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
+        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, open=open_cards, turns=shown, state_lines=in_line)
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], rules: Rules) -> dict[int, str]:
         """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""

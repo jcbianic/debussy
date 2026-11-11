@@ -6,7 +6,7 @@ import { useBoard } from "./useBoard.ts";
 
 startEach(import.meta.url);
 
-const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], total: 0, turns: { capacity, active: [1], queue: [2], paused } });
+const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
 const open = async (capacity = 1) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
@@ -129,5 +129,14 @@ test("a text searched reads the board's cards again with it, and an empty one as
   await settle();
   assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query, { query: "tableau" });
   assert.equal(result.count.value, 1);
+  await unmount();
+});
+
+test("the cards open are the board's, whatever is searched: the badge does not follow the search", async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", { ...cards(0), total: 1, open: 4 });
+  const search = ref("tableau");
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1"), search));
+  assert.deepEqual([result.count.value, result.openCards.value], [1, 4]);
   await unmount();
 });

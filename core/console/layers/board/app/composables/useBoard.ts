@@ -30,6 +30,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
   const count = computed(() => cards.data.value?.total ?? 0);
+  /** The cards not at an end of the board, whatever is searched: the badge by its title. */
+  const openCards = computed(() => cards.data.value?.open ?? 0);
   const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [], paused: false });
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
   const awaiting = computed(() => boardAwaiting(cards.data.value));
@@ -99,7 +101,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, cards.ready, routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, count, openCards, turns, awaiting, inLine, capacitating, setCapacity, setBoardPause, stateLines, setStateCapacity, setStatePause, moving, move, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, note, noting, addNote,
   };
 }
