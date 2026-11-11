@@ -8,7 +8,7 @@ const session = (id: string, name: string, archived = false) =>
   ({ id, name, status: "done", role: "", archived } as unknown as BoardDetail["sessions"][number]);
 const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"], problem = ""): BoardDetail => ({
   board: {
-    id: "flux", name: "Flux", description: "", routines: [], watch: null, created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: problem ? "" : "todo",
+    id: "flux", name: "Flux", description: "", routines: [], presets: [], preset: "", modified: false, watch: null, created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: problem ? "" : "todo",
     states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: null, demandable: [] }], columns: [], types: [], issues: [],
     master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, repository: "", product: false, problem, icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "",
   },
