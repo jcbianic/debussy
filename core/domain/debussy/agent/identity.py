@@ -11,14 +11,19 @@ field, a field written replacing the one below whole. Every key is known; anothe
     disallowed_tools = ["WebFetch"]          # the tools it never has
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
+    department = "Tech"                      # a label that groups the organisation for the Director
+    reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
     function = "<word>"                      # optional: the post it may hold, one of the words the bricks above give (ADR 0042, D4)
+    conversation = true                      # optional: the Director may converse with it from its page (ADR 0050); unwritten: no
 
     [persona]                                # optional: who the agent presents itself as
     name = "Ravel"
     face = "imagery/ravel.png"               # an image of the instance's repository, by a relative path
     personality = "…"
 
-    parse(id, table, where, functions)    the agent a table declares, its function one of `functions`; INVALID with where it is wrong
+    parse(id, table, where, functions, line=)   the agent a table declares, its function one of `functions`; INVALID with where it
+                               is wrong (`line` False: a brick above's, which writes neither its department nor its chief: an agent has
+                               one line, wherever it works)
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.over(other)          this agent completed by `other`
     agent.args()               its launch arguments for Claude Code
@@ -31,13 +36,14 @@ from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
-from debussy.agent.model import checked_role
+from debussy.agent.model import KIND, checked_role
 from debussy.kernel.errors import DomainError, invalid
 
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
+LINE = ("department", "reports_to")  # where an agent sits in the organisation: the instance's file alone writes it
 NAME_MAX = 60
 FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
 
@@ -63,6 +69,9 @@ class Agent:
     model: str | None = None
     effort: str | None = None
     function: str | None = None  # the post it may hold (ADR 0042, D4): a word of the bricks above, never Claude Code's
+    department: str | None = None
+    reports_to: str | None = None  # the id of the agent it reports to
+    conversation: bool | None = None  # whether the Director may converse with it from its page (ADR 0050)
     persona: Persona = Persona()
 
     def over(self, other: Agent | None) -> Agent:
@@ -112,9 +121,10 @@ def an_image(face: str) -> bool:
     return face.lower().endswith(FACES)
 
 
-def parse(id: str, table: Any, where: str, functions: Collection[str] = ()) -> Agent:
+def parse(id: str, table: Any, where: str, functions: Collection[str] = (), *, line: bool = True) -> Agent:
     """The agent `table` declares under the id `id`, its function one of `functions` (the bricks above give their words: this brick
-    knows none); INVALID (`BAD_AGENT`) saying `where` it is wrong."""
+    knows none); INVALID (`BAD_AGENT`) saying `where` it is wrong. `line` False: the declaration of a brick above, which may not write
+    the agent's department nor its chief (ADR 0042, D7: one line per agent, whatever its posts)."""
 
     def bad(at: str, why: str) -> DomainError:
         return invalid("BAD_AGENT", f"{where}{at} : {why}")
@@ -125,9 +135,15 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = ()) -> A
         raise bad("", f"l'id d'un agent est un mot en minuscules (lead), pas {id!r}") from None
     if not isinstance(table, dict):
         raise bad("", "une table est attendue")
-    known = {"instructions", "model", "effort", "function", "persona", *LISTS}
+    known = {"instructions", "model", "effort", "function", "conversation", "persona", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
+    if not line and (written := [k for k in LINE if k in table]):
+        raise bad(
+            f".{written[0]}",
+            f"le département et la ligne d'un agent s'écrivent dans son fichier, {AGENTS}/{id}.toml de l'instance :"
+            " un agent n'a qu'une ligne (ADR 0042, D7)",
+        )
 
     def text(key: str, value: Any, *, line: bool) -> str:
         if not isinstance(value, str) or not value.strip() or (line and "\n" in value.strip()):
@@ -145,6 +161,18 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = ()) -> A
     function = table.get("function")
     if function is not None and function not in functions:
         raise bad(".function", f"une fonction parmi {', '.join(functions)}, pas {function!r}")
+    conversation = table.get("conversation")
+    if conversation is not None and not isinstance(conversation, bool):
+        raise bad(".conversation", "true ou false est attendu")
+    department = text("department", table["department"], line=True) if "department" in table else None
+    if department is not None and len(department) > NAME_MAX:
+        raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
+    chief = table.get("reports_to")
+    if chief is not None:
+        if not isinstance(chief, str) or KIND.fullmatch(chief.strip()) is None:
+            raise bad(".reports_to", f"l'id d'un agent est attendu, un mot en minuscules (ravel), pas {chief!r}")
+        if (chief := chief.strip()) == id:
+            raise bad(".reports_to", "un agent ne rend pas compte à lui-même")
     return Agent(
         id=id,
         instructions=text("instructions", table["instructions"], line=False) if "instructions" in table else None,
@@ -154,6 +182,9 @@ def parse(id: str, table: Any, where: str, functions: Collection[str] = ()) -> A
         model=text("model", table["model"], line=True) if "model" in table else None,
         effort=effort,
         function=function,
+        department=department,
+        reports_to=chief,
+        conversation=conversation,
         persona=_persona(table.get("persona", {}), bad),
     )
 

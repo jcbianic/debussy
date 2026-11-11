@@ -19,6 +19,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   check: (text: string) => gateway<BoardChecked>("/api/boards/check", { method: "POST", body: { text } }),
   /** The whole definition replaced: checked, written to its file and adopted; a mistake changes nothing. */
   edit: (id: string, text: string) => gateway<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
+  /** Its name, description, icon or colour changed alone, in its file (what is not given stays). */
+  describe: (id: string, body: Schemas["Describe"]) => gateway<BoardView>(at(id), { method: "PATCH", body }),
   /** A message to the board's master, in the conversation `talk` names, a new one, or by default the newest not archived. */
   tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text, files, ...talk } }),
   /** A conversation with the master archived, by its session's id (the Session brick's route): its name is free. */
@@ -52,7 +54,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   counts: () => gateway<Schemas["CardCounts"]>("/api/cards/counts"),
   /** A card put on the board: it is born in its first state. */
   addCard: (id: string, card: NewBoardCard) =>
-    gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: { title: card.title.trim(), brief: card.brief.trim(), board: id, type: card.type } }),
+    gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: toBoardCardRequest(id, card) }),
   /** A card relaunched: its orchestrator asked where it is, or started when it has none. */
   relaunch: (card: number) => gateway<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** One of the board's issue groups set (a new one, or its filters): kept by the ledger, this machine's. */

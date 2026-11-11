@@ -12,7 +12,7 @@ const router = useRouter();
 const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix
 const tab = computed(() => sessionTab(route.query));
 const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
-const { ready, data, trace, error, now, draft, files, live, chat, sending, stopping, archiving, annotating, send, stop, archive, annotate } = useSession(key);
+const { ready, data, trace, error, now, draft, files, live, chat, persona, sending, stopping, archiving, annotating, send, stop, archive, annotate } = useSession(key);
 // The rail's acts are two (stop, archive): it shows whichever is going, or the one that failed.
 const railBusy = computed(() => stopping.busy.value || archiving.busy.value);
 const railFailure = computed(() => stopping.failure.value || archiving.failure.value);
@@ -36,7 +36,7 @@ useHead({ title: computed(() => name.value) });
     <template #title>{{ data.session.name }}</template>
     <template #meta>
       <SessionTitle :title="data.session.title" :busy="annotating.busy.value" :failure="annotating.failure.value" :max="limits?.session.title" @save="retitle" />
-      <SessionMeta :session="data.session" />
+      <SessionMeta :session="data.session" :persona="persona" />
     </template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de la session" data-test="session-tab" @update:model-value="showTab" />

@@ -8,9 +8,9 @@ const session = (id: string, name: string, archived = false) =>
   ({ id, name, status: "done", role: "", archived } as unknown as BoardDetail["sessions"][number]);
 const detail = (master: BoardDetail["master"], sessions: BoardDetail["sessions"], problem = ""): BoardDetail => ({
   board: {
-    id: "flux", name: "Flux", description: "", routines: [], created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: problem ? "" : "todo",
-    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: null }], columns: [], types: [], issues: [],
-    master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, repository: "", product: false, problem, icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {},
+    id: "flux", name: "Flux", description: "", routines: [], watch: null, created_at: "", updated_at: "", requester: "id-9", requester_name: "author-flux", start: problem ? "" : "todo",
+    states: problem ? [] : [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, master: null, demandable: [] }], columns: [], types: [], issues: [],
+    master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, repository: "", product: false, problem, icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "",
   },
   definition: "", clone: { path: "", present: false, designated: false }, master, conversations: [], sessions, journal: [],
 });
@@ -46,4 +46,35 @@ test("a board whose definition no longer reads has no state to show, and its mas
   assert.equal(find("[data-test=board-rules]"), null);
   assert.equal(find("[data-test=board-rules-unreadable]")!.textContent, "Aucun : sa définition ne se lit plus.");
   assert.equal(find("[data-test=board-tell]")!.getAttribute("placeholder"), "Aide-moi à réparer sa définition.");
+});
+
+test("a board that watches its cards says who keeps them, how many each, and after how long a card is stalled", async () => {
+  const watched = detail(null, []);
+  watched.board.watch = { master: { function: "task-master", agents: [{ agent: "watcher", weight: 1, share: 100 }] }, pool: 5, stalled: 30 };
+  const { find } = await mount(Rail, { detail: watched, busy: false, failure: "", message: "" });
+  assert.match(find("[data-test=board-facts]")!.textContent!, /Garde\s*watcher : 5 cartes chacun, arrêtée après 30 min/);
+  watched.board.watch.pool = 1;
+  const one = await mount(Rail, { detail: watched, busy: false, failure: "", message: "" });
+  assert.match(one.find("[data-test=board-facts]")!.textContent!, /1 carte chacun,/);   // not « 1 cartes »
+  const plain = await mount(Rail, { detail: detail(null, []), busy: false, failure: "", message: "" });
+  assert.doesNotMatch(plain.find("[data-test=board-facts]")!.textContent!, /Garde/);
+});
+
+test("a board without a master, a post's, has no Master section to speak in", async () => {
+  const d = detail(null, []);
+  const { find } = await mount(Rail, { detail: { ...d, board: { ...d.board, master: null, model: "poste" } }, busy: false, failure: "", message: "" });
+  assert.equal(find("[data-test=board-tell]"), null);
+  assert.equal(find(".board-none"), null);
+  assert.match(find("[data-test=board-rules]")!.textContent!, /À faire\s*todo/);   // its states are shown
+});
+
+test("an agent that plays the master is shown above its session, with its function; without one, the rail is as it was", async () => {
+  const master = session("m1", "master-flux");
+  const ravel = { id: "lead", name: "Ravel", has_face: false, function: "orchestrator" };
+  const withOne = await mount(Rail, { detail: detail(master, [master]), busy: false, failure: "", message: "", persona: ravel });
+  assert.match(withOne.find(".persona__head")!.textContent!, /Ravel\s*·\s*orchestrator/);
+  assert.equal(withOne.find(".persona__body [data-test=board-master] a")!.getAttribute("href"), "/sessions/m1");
+  const without = await mount(Rail, { detail: detail(master, [master]), busy: false, failure: "", message: "", persona: null });
+  assert.equal(without.find("[data-test=persona]"), null);
+  assert.equal(without.find("[data-test=board-master] a")!.textContent, "master-flux");
 });

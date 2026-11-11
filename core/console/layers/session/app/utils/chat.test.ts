@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FLAT_MAX, buildChat, currentRun, isCompact, runWork, toolIcon, toolName, toolSummary } from "./chat.ts";
+import { FLAT_MAX, buildChat, currentRun, isCompact, isSessionSender, senderSpeaker, runWork, toolIcon, toolName, toolSummary } from "./chat.ts";
 import type { Detail, MessageView, RunView, SessionView, ToolView, Trace, TracedRun } from "./sessions.ts";
 
 const session = { id: "81b7ec4a", name: "alpha", status: "running" } as SessionView;
@@ -90,4 +90,25 @@ test("the run bar is flat up to a few runs, then compact", () => {
 test("a known tool has its icon, an unknown one a wrench", () => {
   assert.equal(toolIcon("Bash"), "i-lucide-terminal");
   assert.equal(toolIcon("Quelque"), "i-lucide-wrench");
+});
+
+test("the conversation carries the persona it is given, none by default", () => {
+  const persona = { id: "lead", name: "Ravel", has_face: false, function: "" };
+  assert.equal(buildChat(detail([run(1)], [])).persona, null);
+  assert.deepEqual(buildChat(detail([run(1)], []), null, persona).persona, persona);
+});
+
+test("a message is said by its sender's key: the Director to the right, the engine and a session to the left in a bubble of their own", () => {
+  const who = { director: { name: "jc", has_avatar: true }, agents: { s9: { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" }, s8: null } };
+  assert.deepEqual(senderSpeaker(msg("a"), who), { voice: { name: "jc", face: "/api/director/avatar", function: "" }, side: "right", bubble: "out" });
+  assert.deepEqual(senderSpeaker(msg("a")).voice, { name: "Directeur", face: null, function: "" });
+  assert.deepEqual(senderSpeaker(msg("a", { sender: "engine:sweep", sender_name: "engine:sweep" }), who), { voice: { name: "Moteur", face: null, function: "" }, side: "left", bubble: "other" });
+  assert.deepEqual(senderSpeaker(msg("a", { sender: "s9", sender_name: "alpha" }), who), { voice: { name: "Ravel", face: "/api/agents/lead/face", function: "orchestrator" }, side: "left", bubble: "other" });
+  assert.equal(senderSpeaker(msg("a", { sender: "s8", sender_name: "beta" }), who).voice.name, "beta");   // an owner that is no agent: the session's name
+  assert.equal(senderSpeaker(msg("a", { sender: "s7", sender_name: "gamma" })).voice.name, "gamma");
+});
+
+test("only a session's key is a session sender", () => {
+  assert.deepEqual(["81b7ec4a", "director", "engine:sweep", "external", "ticket:12"].map(isSessionSender), [true, false, false, false, false]);
+  assert.deepEqual(buildChat(detail([], []), null, null, { director: null, agents: {} }).who, { director: null, agents: {} });
 });

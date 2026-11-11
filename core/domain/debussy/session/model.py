@@ -10,6 +10,7 @@ batch per run. Its `status` is the roll-up of its runs (`held` while it has none
 from __future__ import annotations
 
 import json
+import math
 import mimetypes
 import re
 from collections.abc import Sequence
@@ -17,6 +18,7 @@ from dataclasses import dataclass, replace
 from typing import Literal, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import seconds
 from debussy.kernel.errors import invalid, not_found, refused
 
 type RunStatus = Literal["starting", "running", "done", "failed", "stopped", "lost"]
@@ -36,6 +38,53 @@ KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 FILE_MAX = 25 * 1024 * 1024  # a file attached to a message, in bytes
 FILES_MAX = 5  # the files one message carries
+
+
+CAP_MIN, CAP_MAX = 1, 99  # the cap on the runs of the machine, the Director's to set (`session_ceilings`, ADR 0049)
+
+
+BUDGET_MIN = 0.01  # the least a budget may be, in dollars: a cent
+PERIODS = {
+    "day": (1, "24 h"),
+    "week": (7, "7 j"),
+    "month": (30, "30 j"),
+}  # the sliding windows of a budget: days, and how a person reads them
+type Period = Literal["day", "week", "month"]
+
+
+type CapSource = Literal["ledger", "env", "default"]  # where the cap in force comes from: the Director's, `DEBUSSY_CAP`, or 4
+
+
+def env_cap(raw: str) -> int:
+    """The cap `DEBUSSY_CAP` gives, held to the same bounds as the Director's, or an invalid start that names the variable."""
+    if not raw.strip().lstrip("-").isdigit():
+        raise invalid("CAP", f"DEBUSSY_CAP doit être un entier de {CAP_MIN} à {CAP_MAX}, pas {raw!r}")
+    return checked_cap(int(raw), "DEBUSSY_CAP")
+
+
+def checked_cap(cap: int, what: str = "le plafond de sessions") -> int:
+    """The cap a caller (or the environment, `what` names it) gave, or an invalid request."""
+    if not CAP_MIN <= cap <= CAP_MAX:
+        raise invalid("CAP", f"{what} va de {CAP_MIN} à {CAP_MAX}, pas {cap}")
+    return cap
+
+
+def checked_budget(usd: float, period: str | None) -> tuple[float, str]:
+    """The budget a caller gave, rounded to the cent (the gate and its `why` speak in cents), over a sliding `period` (`day` when none
+    is said), or an invalid request."""
+    if math.isfinite(usd):
+        usd = round(usd, 2)
+    if not math.isfinite(usd) or usd < BUDGET_MIN:
+        raise invalid("BUDGET", f"le budget est d'au moins {BUDGET_MIN:.2f} $, pas {usd}".replace(".", ","))
+    if (period := period or "day") not in PERIODS:
+        raise invalid("PERIOD", f"période inconnue {period!r} : {'|'.join(PERIODS)}")
+    return usd, period
+
+
+def ceilings_director_only(caller: Caller) -> None:
+    """The ceilings are the Director's (ADR 0049, D3): a session that sets one is refused. A right against a mistake, never a boundary (ADR 0018)."""
+    if caller.kind == "session":
+        raise refused("DIRECTOR_ONLY", "seul le Directeur règle les plafonds")
 
 
 def valid_name(name: str) -> bool:
@@ -129,6 +178,30 @@ def filled(before: Context, used: int, window: int, served: str) -> Context:
     return Context(used, window or (before.window if model == before.model else 0), model)
 
 
+def renews(c: Context, at: float) -> bool:
+    """Whether a session whose context is `c` gives way to a new one at the launch of a run, past the share `at` of its window: never
+    a session that has said nothing of its context yet (ADR 0042, D5)."""
+    return c.used > 0 and c.share >= at
+
+
+def renewed(c: Context, at: float) -> str:
+    """Why a session gave way to a new one: what is kept as its archiving's reason, and on its trail."""
+    return f"contexte rempli à {round(100 * c.share)} % de sa fenêtre (seuil {round(100 * at)} %) : une nouvelle session prend la suite"
+
+
+def succession_note(before: SessionEntry, last: Run | None) -> str:
+    """What a session that takes over is told of the one it follows, after its own instructions: why, the end of its last run's result,
+    and where to read all it did."""
+    lines = [f"Tu prends la suite de la session {before.name} ({before.id}), dont le contexte s'est rempli."]
+    result = last.result.strip() if last is not None else ""
+    if len(result) > RESULT_TOLD:
+        result = "…" + result[-RESULT_TOLD:]
+    if result:
+        lines += ["", "La fin de son dernier run :", "", result]
+    lines += ["", f"Tout ce qu'elle a fait : `debussy session show --name {before.id}`."]
+    return "\n".join(lines)
+
+
 @dataclass(frozen=True)
 class RateWindow:
     """A window of the account's rate limit, as Claude Code reports it in a run's stream (`rate_limit_event`): a fact a run saw,
@@ -196,6 +269,7 @@ class Listed:
     owner_name: str = ""
     requester_name: str = ""
     tree_active: int = 0  # the sessions below it in a run now, archived ones too
+    tree_pending: int = 0  # the sessions below it with a message waiting, archived ones too
     tree_cost: float = 0.0  # what its whole tree cost, itself included
 
 
@@ -304,16 +378,30 @@ def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
 RESULT_TOLD = 1500  # how much of a sub-session's result its owner is told; the rest is in its run
 
 
+def result_end(run: Run) -> str:
+    """The end of a run's result, what its owner is told of it (`RESULT_TOLD` characters at most); the rest is in its run."""
+    result = run.result.strip()
+    return "…" + result[-RESULT_TOLD:] if len(result) > RESULT_TOLD else result
+
+
 def ended_note(name: str, run: Run) -> str:
     """What the owner of a sub-session is told when one of its runs ends: which, how, the end of its result, and where to read it all."""
-    result = run.result.strip()
-    if len(result) > RESULT_TOLD:
-        result = "…" + result[-RESULT_TOLD:]
+    result = result_end(run)
     lines = [f"La sous-session {name} a fini son run {run.n} : {run.status}."]
     if result:
         lines += ["", result]
     lines += ["", f"Tout ce qu'elle a fait : `debussy session show --name {name}`."]
     return "\n".join(lines)
+
+
+LAUNCH_S = 30  # how long a run may wait for its process before the pass calls it lost: a launch takes a moment, not this
+
+
+def launching(r: Run, at: str) -> bool:
+    """Whether the run is still being launched at `at`: written `starting` with no pid yet, its launcher (a thread of this process or
+    another process) about to write its pid or its failure. The pass leaves it to its launcher, `LAUNCH_S` at most: no process to
+    observe is not a lost one yet."""
+    return r.status == "starting" and r.pid is None and seconds(r.started_at, at) <= LAUNCH_S
 
 
 def settled(alive: bool, exit_code: int | None, error: bool) -> RunStatus:

@@ -9,15 +9,21 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
   held(owner, role)          the session an owner holds in a role, or None: what a tell addressed by owner and role speaks to
   capacity()                 the runs going, the cap, what waits, the pause
+  ceilings()                 the cap on the runs and where it comes from (the ledger's, else `DEBUSSY_CAP`, else 4), the budget (ADR 0049)
+  set_ceilings(req, caller)  the Director's: set the cap or hand it back to the environment's, set the budget or lift it; the next decision reads it
   stop(key, caller, reason)  interrupt the live run, the reason kept on it; the session stays, wakeable
   archive(key, caller, why)  out of the default lists, its name free; still wakeable by its uuid
   annotate(key, title, caller)  change its title, only that; never wakes it, works on an archived one
+  hand_over(key, req, why)   archived, and what waits for it told after the text of the tell `req` makes: a relief, a brick above's act
   trail(key, limit=)         the acts on a session, newest first: who declared each, which verb, how it went (a refusal too); cheap
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
   names(ids)                 the names of these sessions, for a brick above that shows them as parties
+  ended(after)               the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next cursor: what it
+                             learns in its own pass of what ended here (ADR 0016, D2); no cursor yet: none, and the cursor of now
   rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
-  sweep(rank=)               the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits,
-                             in the order `rank` gives (a brick above's word on what a session works for), else the oldest first
+  sweep(rank=, renew=)       the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits,
+                             in the order `rank` gives (a brick above's word on what a session works for), else the oldest first;
+                             a session past the threshold `renew` gives for it gives way to a new one (`Renewal`), as a tell's does
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
 message is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a
@@ -44,7 +50,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -54,19 +60,36 @@ from debussy.kernel.text import checked_text, checked_title
 from debussy.session import gates, tree, workspace
 from debussy.session import model as d
 from debussy.session import trace as tr
-from debussy.session.model import Event, Message, Owner, Run, SessionEntry
+from debussy.session.model import (
+    PERIODS,
+    CapSource,
+    Event,
+    Message,
+    Owner,
+    Period,
+    Run,
+    SessionEntry,
+    ceilings_director_only,
+    checked_budget,
+    checked_cap,
+)
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
     Archived,
     Capacity,
+    Ceilings,
     Detail,
+    Ended,
     Listing,
     MessageView,
     RateLimits,
     RateWindowView,
+    Renewal,
+    RunEnded,
     RunView,
     SessionView,
+    SetCeilings,
     Start,
     StepView,
     Stopped,
@@ -102,6 +125,9 @@ class _Refusal(Exception):
 type Rank = Callable[[str, str], tuple[int, ...]]
 """What a brick above says of a waiting session, from its owner (`<kind>:<ref>`) and its role: where it stands in the line, the lowest first."""
 
+type Renew = Callable[[str, str], Renewal | None]
+"""What a brick above says of a waiting session, from its owner and its role: when it gives way to a new one (None: never)."""
+
 
 class Sessions:
     def __init__(
@@ -112,12 +138,20 @@ class Sessions:
         media: Path,
         model: str = "sonnet",
         cap: int = 4,
+        cap_from_env: bool = False,
         paused: Callable[[], bool] = lambda: False,
         clock: Callable[[], str] = now,
         new_id: Callable[[], str] = new_id,
     ):
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
-        self._model, self._cap, self._paused, self._clock, self._new_id = model, cap, paused, clock, new_id
+        self._model, self._cap, self._cap_from_env, self._paused, self._clock, self._new_id = (
+            model,
+            cap,
+            cap_from_env,
+            paused,
+            clock,
+            new_id,
+        )
         self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -154,6 +188,24 @@ class Sessions:
                 self._act("archive", caller, s.id, detail=reason, at=at)
             return Archived(session=a.id, name=a.name, archived_at=a.archived_at or at)
 
+    def hand_over(self, key: str, req: Tell, reason: str, caller: Caller = DIRECTOR) -> Told:
+        """The session `key` archived with `reason`, and what waits for it told after `req`'s text in the tell `req` makes (to another
+        session, which it may start), in one transaction: a relief, a brick above's act (ADR 0042, D5). Its files are read where `key`
+        keeps them. Refused, and nothing written, when the tell is (the pause)."""
+        paused = self._paused()
+        with self._acting():
+            s, at = self._need(key), self._clock()
+            pending = self._store.pending(s.id)
+            self._store.save_session(d.archive(s, at, reason))
+            self._act("archive", caller, s.id, detail=reason, at=at)
+            waited = [d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names]) for m in pending]
+            text = SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
+            self._store.deliver([m.id for m in pending if m.id is not None], "", at)
+            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused)
+        if launching is not None and not self._launch(launching):
+            return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
+        return told
+
     def annotate(self, key: str, title: str, caller: Caller = DIRECTOR) -> SessionView:
         """The session's title changed (empty clears it), for the Director, its owner and the session itself; nothing else of it changes,
         no run or message is touched, nothing is woken, and an archived session can be retitled. The first verb to enforce rights."""
@@ -170,22 +222,31 @@ class Sessions:
             [x] = self._store.listed(id=s.id)
             return SessionView.of(x)
 
-    def sweep(self, rank: Rank | None = None) -> Swept:
+    def sweep(self, rank: Rank | None = None, renew: Renew | None = None) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages), each in its own
         transaction, its run launched once that one is committed. `rank` (given by the brick above that knows what a session works
-        for) orders those that wait: the lowest first, the oldest first among equals; none: the oldest first."""
+        for) orders those that wait: the lowest first, the oldest first among equals; none: the oldest first. `renew` (the same brick's)
+        says when a session that waits gives way to a new one, its context read at the end of the run that just settled (`Renewal`)."""
         with self._lock:
             live = self._store.live_runs()
         settled = sum(self._settle(r) for r in live)
         delivered, paused = 0, self._paused()
         with self._lock:
             waiting = self._store.waiting()
+            budget = self._budget() if waiting else None  # the runs are summed once for the pass: none of its launches adds a cost
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
+        renewals = {s.id: renew(party_key(s.owner), s.role) for s in waiting if s.context.used} if renew is not None else {}
         for s in waiting:
             with self._acting():
-                launching = self._prepare(s, engine("sweep")) if isinstance(gates.admit(self._facts(paused)), gates.Go) else None
+                go = isinstance(gates.admit(self._facts(paused, budget)), gates.Go)
+                r = renewals.get(s.id)
+                if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
+                    if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
+                        continue
+                    s = self._succeed(s, r, engine("sweep"), self._clock())
+                launching = self._prepare(s, engine("sweep")) if go else None
                 if launching is not None:
                     self._act("deliver", engine("sweep"), s.id, launching.run.id)
             if launching is not None and self._launch(launching):
@@ -235,6 +296,30 @@ class Sessions:
         with self._lock:
             found = self._store.held(self._owner(owner), role) if owner and role else None
             return SessionView.of(self._store.listed(id=found.id)[0]) if found else None
+
+    def ended(self, after: int | None) -> Ended:
+        """The runs that ended after `after` (a cursor this read gave), the oldest first: a run settled done, failed or lost, never one
+        stopped on purpose. `after` None (a brick above that never read): none, and the cursor of now, to read from it on. A cheap read
+        of the ledger, the pass's."""
+        with self._lock:
+            if after is None:
+                return Ended(cursor=self._store.last_line())
+            found = self._store.settled(after)
+            names = self._store.names(s.owner.ref for _, _, s in found if s.owner.kind == "session")
+        runs = [
+            RunEnded(
+                session=s.id,
+                name=s.name,
+                owner=party_key(s.owner),
+                owner_name=shown(s.owner, names),
+                role=s.role,
+                n=r.n,
+                status=r.status,
+                result=d.result_end(r),
+            )
+            for _, r, s in found
+        ]
+        return Ended(cursor=found[-1][0] if found else after, runs=runs)
 
     def trail(self, key: str, limit: int = 50) -> builtins.list[TrailLine]:
         """The acts on a session, newest first, `limit` of them (0: all): who declared each, which verb, on which run, how it went,
@@ -328,7 +413,43 @@ class Sessions:
         lock: a file)."""
         paused = self._paused()
         with self._lock:
-            return Capacity(running=self._store.count_live_runs(), cap=self._cap, waiting=self._store.count_pending(), paused=paused)
+            usd, period, spent = self._budget()
+            return Capacity(
+                running=self._store.count_live_runs(),
+                cap=self._current_cap()[0],
+                waiting=self._store.count_pending(),
+                paused=paused,
+                budget_usd=usd,
+                period=period,
+                spent=spent,
+                budget_held=gates.budget_reached(usd, spent),
+            )
+
+    def ceilings(self) -> Ceilings:
+        """The ceilings on this machine's runs: the cap and where it comes from, the budget and what is spent of it. A read of the ledger: cheap, open to every caller."""
+        with self._lock:
+            return self._ceilings()
+
+    def set_ceilings(self, req: SetCeilings, caller: Caller = DIRECTOR) -> Ceilings:
+        """Set what the machine's runs may be: the cap (or hand it back to the environment's, `reset_cap`), the budget over a sliding
+        period (or lift it, `no_budget`). The Director's, read by the next decision with no restart. Lowering a ceiling stops no run: it
+        holds what would start (ADR 0049)."""
+        ceilings_director_only(caller)
+        if (req.cap is not None and req.reset_cap) or (req.budget_usd is not None and req.no_budget):
+            raise invalid("CEILINGS", "un plafond se règle ou se rend, pas les deux : `cap` ou `reset_cap`, `budget_usd` ou `no_budget`")
+        if req.period is not None and req.budget_usd is None:
+            raise invalid("CEILINGS", "une période se règle avec un montant : `budget_usd`")
+        sets_cap, sets_budget = req.cap is not None or req.reset_cap, req.budget_usd is not None or req.no_budget
+        if not (sets_cap or sets_budget):
+            raise invalid("CEILINGS", "un plafond à régler : un `cap` ou `reset_cap`, un `budget_usd` ou `no_budget`")
+        cap = None if req.cap is None else checked_cap(req.cap)  # no cap: `reset_cap`, the other one of the two
+        budget = None if req.budget_usd is None else checked_budget(req.budget_usd, req.period)  # no budget: `no_budget`
+        with self._lock, self._store.transaction():
+            if sets_cap:
+                self._store.set_ceiling_cap(cap)
+            if sets_budget:
+                self._store.set_ceiling_budget(budget)
+            return self._ceilings()
 
     def rate_limits(self) -> RateLimits | None:
         """What the last run that read them saw of the account's rate limits; None when no run has. A read of the ledger: cheap."""
@@ -422,6 +543,12 @@ class Sessions:
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
         live = next((r for r in self._store.runs(s.id) if r.live), None)
+        due = not created and live is None and req.renew is not None and d.renews(s.context, req.renew.at)
+        if due and req.renew is not None and req.renew.hold:
+            verdict = gates.Held("RELIEF", "contexte plein : la session attend sa relève")
+        elif due and req.renew is not None and not isinstance(verdict, gates.Held):
+            s = self._succeed(s, req.renew, caller, at)
+            created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
         self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept)))
         if live is not None:
@@ -460,6 +587,37 @@ class Sessions:
             raise invalid("NAME", f"nom invalide {req.name!r} : minuscules, chiffres, . _ - (64 au plus)")
         name = req.name if req.name and not self._store.name_taken(req.name) else self._free_name()
         return None, name, start.model_copy(update={"owner": req.owner, "role": req.role})
+
+    def _succeed(self, s: SessionEntry, r: Renewal, caller: Caller, at: str) -> SessionEntry:
+        """Inside a transaction: `s` archived, and a new session of its owner and role, with its name and options, in its place; told
+        first `r.instructions` and where `s` stopped (`model.succession_note`), then what waited for `s`, its files read where `s` keeps
+        them. What waited is delivered on `s`: its successor reads it."""
+        pending, runs, why = self._store.pending(s.id), self._store.runs(s.id), d.renewed(s.context, r.at)
+        self._store.save_session(d.archive(s, at, why))
+        self._act("archive", caller, s.id, detail=why, at=at)
+        n = SessionEntry(
+            id=self._new_id(),
+            name=s.name if not self._store.name_taken(s.name) else self._free_name(),
+            started_at=at,
+            owner=s.owner,
+            requester=caller,
+            cwd=s.cwd,
+            model=s.model,
+            effort=s.effort,
+            role=s.role,
+            title=s.title,
+            thread=s.thread,
+            args=s.args,
+        )
+        self._store.save_session(n)
+        self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
+        first = SEPARATOR.join(x for x in (r.instructions.strip(), d.succession_note(s, runs[-1] if runs else None)) if x)
+        self._store.add_message(Message(n.id, at, first, by=caller))
+        for m in pending:
+            body = d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names])
+            self._store.add_message(Message(n.id, m.at, body, by=m.by))
+        self._store.deliver([m.id for m in pending if m.id is not None], "", at)
+        return n
 
     def _prepare(self, s: SessionEntry, caller: Caller) -> _Launching | None:
         """Inside a transaction: a new run of `s` reading everything pending in one batch, written with the delivery; None when there
@@ -500,7 +658,10 @@ class Sessions:
         return True
 
     def _settle(self, r: Run) -> int:
-        """Where a live run stands, from its process (read with the lock released); returns 1 when it ended."""
+        """Where a live run stands, from its process (read with the lock released); returns 1 when it ended. A run still being
+        launched is left to its launcher: its process is not registered yet, and would read as gone."""
+        if d.launching(r, self._clock()):
+            return 0
         ev = self._runner.observe(_ref(r))
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():
@@ -574,8 +735,31 @@ class Sessions:
         ident = self._new_id()
         return next(n for k in range(4, len(ident) + 1) if not self._store.name_taken(n := f"session-{ident[:k]}"))
 
-    def _facts(self, paused: bool) -> gates.Facts:
-        return gates.Facts(paused=paused, running=self._store.count_live_runs(), cap=self._cap)
+    def _ceilings(self) -> Ceilings:
+        cap, source = self._current_cap()
+        usd, period, spent = self._budget()
+        return Ceilings(cap=cap, cap_source=source, budget_usd=usd, period=period, spent=spent)
+
+    def _current_cap(self) -> tuple[int, CapSource]:
+        """The cap the CAPACITY gate reads at each decision, and where it comes from: the ledger's, else the environment's, else 4."""
+        if (set_ := self._store.ceiling_cap()) is not None:
+            return set_, "ledger"
+        return self._cap, "env" if self._cap_from_env else "default"
+
+    def _budget(self) -> tuple[float | None, Period, float]:
+        """The budget, its sliding period, and what the runs started within it cost (summed only when a budget is set): a run counts
+        from its start, whole, once it has said its cost, and for nothing before. Inside the lock."""
+        if (set_ := self._store.ceiling_budget()) is None:
+            return None, "day", 0.0
+        usd, period = set_
+        return usd, period, self._store.spent(_before(self._clock(), PERIODS[period][0]))
+
+    def _facts(self, paused: bool, budget: tuple[float | None, Period, float] | None = None) -> gates.Facts:
+        """What the gates read, in the lock: `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
+        usd, period, spent = budget or self._budget()
+        return gates.Facts(
+            paused=paused, running=self._store.count_live_runs(), cap=self._current_cap()[0], budget=usd, period=period, spent=spent
+        )
 
     def _refresh(self, session: str) -> None:
         """The session's roll-up, from its runs (inside a transaction)."""

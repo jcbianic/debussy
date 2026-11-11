@@ -4,17 +4,21 @@
 // in the rail, its facts, its states and their rules, the sessions that configure it (its master, spoken to from here, and its author),
 // its repository and its clone. Its master has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.
-definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }] });
+import { BOARD_COMMANDS } from "../../../utils/boards";
+
+definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
 const now = useNow();
-const { data, error, file, flow, flowProblem, selected, flowType, cursor, draft, dirty, message, files, editing, telling, path, cloning, grouping, groupForm } = c;
+const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, path, cloning, grouping, groupForm } = c;
 // Its master's conversation, read while the panel is open; what is told, here or in the rail, is read again once told.
 const talk = useBoardMaster(data, c.refresh);
 const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(); };
 const tellRail = async () => { if (await c.tell()) await talk.refresh(); };
 await c.ready;
+// Its commands' acts (ADR 0031): the previous and the next conversation with its master, while the panel is open with two or more.
+useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration`) });
 </script>
 
@@ -28,19 +32,20 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
         <span v-if="file && file.status !== 'same'" data-test="board-file-status">fichier {{ file.status === "invalid" ? "invalide" : file.status === "changed" ? "modifié" : "absent" }}</span>
       </BaseMeta>
     </template>
+    <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
-      <BoardMasterPill :board="data.board" :master="data.master ?? null" @open="talk.open.value = true" />
+      <BoardMasterPill v-if="data.board.master" :board="data.board" :master="data.master ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" label="Relire le fichier" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" label="Ses cartes" data-test="board-open" />
     </template>
-    <p v-if="data.board.description" class="board-description">{{ data.board.description }}</p>
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
-    <BoardIssueGroups
+    <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ BOARD_POST_MODEL_TEXT }}</BaseNotice>
+    <BoardIssueGroups v-if="!boardIsPost(data.board)"
       v-model:form="groupForm" :groups="data.board.issues" :repository="data.board.repository" :busy="grouping.busy.value" :failure="grouping.failure.value"
       @set="c.setGroup" @remove="c.removeGroup"
     />
-    <div class="board-configure">
-      <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" @select="(key) => (selected = key)" />
+    <div v-if="!boardIsPost(data.board)" class="board-configure">
+      <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
       <BoardDefinition v-if="file" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
     <template #rail>
@@ -50,7 +55,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
       <BoardRail v-model:message="message" :detail="data" :busy="telling.busy.value" :failure="telling.failure.value" @tell="tellRail" />
       <BoardRepository v-model:path="path" :board="data.board" :clone="data.clone" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" @clone="c.clone" />
     </template>
-    <BoardMaster v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
+    <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
   </AppPage>

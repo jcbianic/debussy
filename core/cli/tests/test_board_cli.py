@@ -83,7 +83,8 @@ def test_show_list_edit(world, tmp_path, cli, verb):
     cli("board", "edit", "--id", "livraison", "--file", str(f))
     assert "activity: failed first, late after 45 min awaiting the Director" in cli("board", "show", "--id", "livraison").output
     listed = cli("board", "list").output
-    assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 1 of 1 board(s)" in listed
+    assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 3 of 3 board(s)" in listed
+    assert "poste-master-livraison" in listed and "[model poste]" in listed
     assert json.loads(cli("board", "list", "-q", "zzz", "--json").output)["total"] == 0
 
 
@@ -107,7 +108,7 @@ def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_one
     (world.folder / "casse.toml").write_text("[board]\n")
     out = cli("board", "list").output
     assert "-- 0 of 0 board(s)" in out and "not a board:" in out and "casse.toml" in out
-    assert cli("board", "sync").output.strip() == "registered flux; adopted -"
+    assert cli("board", "sync").output.strip() == "registered flux, poste-instance, poste-master-flux; adopted -"
     assert cli("board", "sync").output.strip() == "registered -; adopted -"
     (world.folder / "flux.toml").write_text(FLOW + "\n# édité\n")
     assert "edited" not in cli("board", "show", "--id", "flux").output
@@ -139,6 +140,18 @@ def test_tell_starts_then_resumes_the_master(world, tmp_path, cli):
     assert cli("board", "tell", "--id", "b", "--prompt-file", str(p)).output.startswith("queued master-b")
     assert cli("board", "tell", "--id", "b").exit_code == 2  # nothing to say: the brick refuses
     assert cli("board", "tell", "--id", "b", "   ").exit_code == 2  # a blank one too
+
+
+def test_sync_says_the_master_it_relieved_and_show_prints_its_handover(world, cli):
+    world.define("b", FLOW)
+    first = world.boards.tell("b", "Bonjour.")
+    world.boards.tell("b", "Et ensuite ?")  # queued while it runs
+    world.agent.usage(first.run, used=160_000, window=200_000)
+    world.agent.finish(first.run, result="Deux cartes attendent.")
+    world.sessions.sweep(renew=world.debussy.renewal)
+    assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved master-b"
+    out = cli("board", "show", "--id", "b").output
+    assert "handover master-b : Deux cartes attendent." in out
 
 
 def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world, tmp_path, cli):
@@ -252,7 +265,12 @@ def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(wo
     assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: 1 card(s) at work at once; at work: 1; in line: 2, 3"
     assert "capacity 1 card(s) at work at once" in cli("board", "show", "--id", "b").output
     assert "in line, n° 1" in cli("card", "show", "--id", "2").output
-    assert json.loads(cli("board", "capacity", "--id", "b", "--json").output) == {"capacity": 1, "active": [1], "queue": [2, 3]}
+    assert json.loads(cli("board", "capacity", "--id", "b", "--json").output) == {
+        "capacity": 1,
+        "active": [1],
+        "queue": [2, 3],
+        "paused": False,
+    }
     assert cli("board", "capacity", "--id", "b", "--value", "0").output.strip() == "capacity b: no limit; at work: 1; none in line"
     assert cli("board", "capacity", "--id", "b", "--value", "-1").exit_code == 2
     assert cli("board", "capacity", "--id", "zz", "--value", "2").exit_code == 1
@@ -269,6 +287,21 @@ def test_type_asks_the_boards_master_for_a_card_type_and_show_says_when_there_is
     f.write_text("depuis un fichier")
     assert cli("board", "type", "--id", "nu", "--type", "bug", "--brief-file", str(f)).exit_code == 0
     assert cli("board", "type", "--id", "nu", "--type", "Deux mots").exit_code == 2
+
+
+def test_a_board_is_paused_and_resumed_with_its_capacity_as_it_was(world, cli):
+    world.define("b", LIVRAISON)
+    cli("board", "capacity", "--id", "b", "--value", "3")
+    r = cli("board", "capacity", "--id", "b", "--pause")
+    assert r.exit_code == 0 and r.output.strip() == "capacity b: 3 card(s) at work at once, paused; at work: none; none in line"
+    assert json.loads(cli("board", "capacity", "--id", "b", "--json").output)["paused"] is True
+    assert "paused: it starts no card in line" in cli("board", "show", "--id", "b").output
+    r = cli("board", "capacity", "--id", "b", "--resume")
+    assert r.output.strip() == "capacity b: 3 card(s) at work at once; at work: none; none in line"
+    assert "paused: it starts" not in cli("board", "show", "--id", "b").output
+    cli("board", "capacity", "--id", "b", "--value", "0", "--pause")
+    assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit, paused; at work: none; none in line"
+    assert cli("board", "capacity", "--id", "zz", "--pause").exit_code == 1
 
 
 def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(world, cli):
@@ -309,7 +342,6 @@ def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
     assert json.loads(cli("board", "capacity", "--id", "b", "--state", "doing", "--json").output)["paused"] is True
     r = cli("board", "capacity", "--id", "b", "--state", "doing", "--resume")
     assert r.output.strip() == "capacity b doing: no limit; placed: none; none in line"  # no limit, not paused: no line to say
-    assert cli("board", "capacity", "--id", "b", "--pause").exit_code == 2  # which state?
     assert cli("board", "capacity", "--id", "b", "--state", "nowhere", "--pause").exit_code == 2
     assert cli("board", "capacity", "--id", "zz", "--state", "doing", "--pause").exit_code == 1
 
@@ -320,6 +352,15 @@ ROUTINES = (
     + '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "2h"\ntitle = "Hygiène"\n[routines.when]\nquota = "warn"\nplaces = 2\n'
     + '[[routines]]\nid = "vite"\nevery = "45m"\ntitle = "Vite"\n'
 )
+
+
+def test_a_boards_watch_is_said_by_board_show(world, cli):
+    world.define(
+        "b", LIVRAISON + '[watch]\nmaster = "gardien"\nstalled = "90m"\n[agents.gardien]\nfunction = "task-master"\ninstructions = "go"\n'
+    )
+    assert "watch: gardien keep 5 card(s) each, told of one stalled for 90m" in cli("board", "show", "--id", "b").output
+    world.define("plain", LIVRAISON)
+    assert "watch:" not in cli("board", "show", "--id", "plain").output
 
 
 def test_a_boards_routines_are_said_run_and_switched(world, cli):
@@ -356,3 +397,36 @@ def test_a_routine_that_does_not_exist_or_is_not_named_is_refused(world, cli):
     assert cli("board", "routines", "--id", "zz").exit_code == 1
     assert cli("board", "routines").exit_code == 2
     assert cli("board", "routines", "--id", "nu").output.strip() == "nu: no routine"
+
+
+def test_show_workflow_and_card_type_print_what_an_orchestrator_reads(world, cli):
+    world.define("flux", FLOW)
+    w = cli("board", "show", "--id", "flux", "--workflow")
+    assert w.exit_code == 0 and w.output.startswith("## Le board « Flux » (`flux`)") and "- `doing` doing" in w.output
+    t = cli("board", "show", "--id", "flux", "--card-type", "work")
+    assert t.exit_code == 0 and "## Le type de carte" in t.output and "`diff`" in t.output
+    assert "`diff`" in cli("board", "show", "--id", "flux", "--card-type", "").output  # the first
+    assert json.loads(cli("board", "show", "--id", "flux", "--workflow", "--json").output)["board"] == "flux"
+    assert json.loads(cli("board", "show", "--id", "flux", "--card-type", "work", "--json").output)["type"] == "work"
+    assert cli("board", "show", "--id", "flux", "--card-type", "nope").exit_code == 1
+    assert cli("board", "show", "--id", "flux", "--workflow", "--definition").exit_code == 2
+
+
+def test_a_board_without_master_says_so_and_refuses_what_is_told_to_it(world, cli):
+    world.define("seul", '[board]\nname = "Seul"\nmaster = false\n[[states]]\nid = "todo"\n')
+    assert "master: no master" in cli("board", "show", "--id", "seul").output
+    r = cli("board", "tell", "--id", "seul", "bonjour")
+    assert r.exit_code == 3 and "NO_MASTER" in r.output
+    assert cli("board", "type", "--id", "seul", "--type", "analyse").exit_code == 3
+
+
+def test_set_changes_a_board_s_name_description_icon_and_colour_alone(world, cli):
+    world.define("livraison", LIVRAISON)
+    r = cli("board", "set", "--id", "livraison", "--name", "Livrer", "--description", "Ce qui part.", "--icon", "rocket", "--color", "")
+    assert r.exit_code == 0 and r.output.strip() == "set livraison « Livrer »"
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "Ce qui part." in shown and "icon rocket, no color" in shown and "doing" in shown  # its states untouched
+    assert json.loads(cli("board", "set", "--id", "livraison", "--name", "Encore", "--json").output)["name"] == "Encore"
+    assert cli("board", "set", "--id", "livraison").exit_code == 2  # nothing to change
+    assert cli("board", "set", "--id", "livraison", "--icon", "nope").exit_code == 2  # an icon it does not know
+    assert cli("board", "set", "--id", "absent", "--name", "x").exit_code == 1

@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
+from debussy.session.model import LAUNCH_S
 
 START = Start(cwd="/w", model="sonnet")
 
@@ -137,6 +138,37 @@ def test_a_run_stopped_between_its_commit_and_its_launch_is_killed(world):
     t = tell(world, "alpha", "x", START)
     killed = world.agent.stopped[-1]  # `stop` found no process yet; the launch kills the one it just started
     assert (killed.run, killed.pid is not None) == (t.run, True) and world.sessions.get("alpha").runs[0].status == "stopped"
+
+
+def test_a_run_the_pass_finds_before_its_process_is_left_to_its_launch(world):
+    t = tell(world, "alpha", "un", START)
+    settle(world, t, result="ok")
+    send, swept = world.agent.send, []
+
+    def pass_first(session, launched):
+        swept.append(world.sessions.sweep())  # the pass, in another thread or process, between the commit and the process
+        return send(session, launched)
+
+    world.agent.send = pass_first
+    r = tell(world, "alpha", "deux")
+    assert swept[0].settled == 0 and not world.agent.stopped  # not lost: its launch is under way, and its process is not killed
+    world.agent.finish(r.run, result="Réponse à : deux")
+    world.sessions.sweep()
+    assert [x.status for x in world.sessions.get("alpha").runs] == ["done", "done"]
+
+
+def test_a_run_whose_launch_never_ended_is_lost_once_its_launch_is_overdue(world):
+    def crash(launched):
+        raise RuntimeError("the launcher died")  # its process neither started nor failed: no pid is ever written
+
+    world.agent.launch = crash
+    world.at = "2026-11-08T10:00:00Z"
+    with pytest.raises(RuntimeError):
+        tell(world, "alpha", "x", START)
+    world.at = f"2026-11-08T10:00:{LAUNCH_S:02d}Z"
+    assert world.sessions.sweep().settled == 0 and world.sessions.get("alpha").runs[0].status == "starting"
+    world.at = f"2026-11-08T10:00:{LAUNCH_S + 1:02d}Z"
+    assert world.sessions.sweep().settled == 1 and world.sessions.get("alpha").runs[0].status == "lost"
 
 
 def test_the_pass_leaves_alone_a_run_stopped_while_it_looked(world):
@@ -738,6 +770,29 @@ def test_each_session_says_what_its_tree_does_and_costs(world):
     trees = {s.name: (s.tree_active, s.tree_cost_usd) for s in world.sessions.list(archived=None).sessions}
     assert trees == {"root": (1, 1.75), "sub": (1, 0.75), "subsub": (0, 0.5)}  # subsub runs: it is active below root and sub
     assert (world.sessions.get("root").session.tree_active, world.sessions.get("subsub").session.tree_cost_usd) == (1, 0.5)
+
+
+def test_each_session_says_how_many_sessions_below_it_wait_for_a_place(world):
+    small = type(world)(cap=1)
+    tell(small, "root", "x", START)  # takes the only place
+    tell(small, "sub", "x", Start(owner="session:root"))  # held
+    tell(small, "subsub", "x", Start(owner="session:sub"))  # held, two levels below root
+    small.sessions.archive("sub")  # archived, its message still waits: it counts
+    pending = {s.name: s.tree_pending for s in small.sessions.list(archived=None).sessions}
+    assert pending == {"root": 2, "sub": 1, "subsub": 0}  # a session does not count for itself: root runs, nothing pends below subsub
+    assert small.sessions.get("root").session.tree_pending == 2
+
+
+def test_a_message_waiting_below_counts_once_whatever_the_branch_or_the_run_and_a_delivered_one_not(world):
+    tell(world, "root", "x", START)
+    tell(world, "left", "x", Start(owner="session:root"))  # runs: its first message is delivered
+    tell(world, "right", "x", Start(owner="session:root"))  # runs, delivered
+    tell(world, "left", "encore")  # runs and a second message waits for its next run
+    tell(world, "leaf", "x", Start(owner="session:right"))  # runs, delivered
+    pending = {s.name: s.tree_pending for s in world.sessions.list(archived=None).sessions}
+    assert pending == {"root": 1, "left": 0, "right": 0, "leaf": 0}  # a delivered message waits for nothing; two branches, one waits
+    left = world.sessions.get("root").session
+    assert (left.tree_pending, left.tree_active) == (1, 3)  # left runs and counts in both: `tree_active` is the runs, not the waits
 
 
 def test_find_by_several_owners_keeps_the_sessions_of_any_of_them(world):

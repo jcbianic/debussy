@@ -1,5 +1,5 @@
 /* What belongs to the Card brick alone (layers/card/app/components/card/). The rest of its look comes from the base components
-   (base.css). The colours come from the skin's tokens, never from a component. */
+   (base.css). The colours come from the palette's tokens, never from a component. */
 
 /* CardTable, CardRail: a link to a card or a session. */
 .card-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
@@ -10,14 +10,22 @@
 .card-dash { display: flex; flex-direction: column; gap: 16px; }
 .card-brief { max-width: 72ch; color: var(--sk-ink2); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
 
-/* CardCourse: a segment per state of its board, the current one marked, those it never went to dimmed. */
-.card-course { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 3px; }
-.card-course__step { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px 9px; border: 0; border-top: 4px solid var(--sk-line); border-radius: 0; background: var(--sk-surface); color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
-.card-course__step b { overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.card-course__step span { color: var(--sk-ink2); font-size: 11.5px; line-height: 1.3; }
-.card-course__step[data-status="visited"] { border-top-color: var(--sk-ok); }
-.card-course__step[data-status="current"] { border-top-color: var(--sk-human); background: var(--sk-raised); }
-.card-course__step[data-status="never"] { opacity: .6; }
+/* CardCourse: a segment per stage (a column of its board), as wide as it has states (its `flex-grow`), with a dot per state: the one the card
+   is at named, those it went to green, those it never went to dimmed. */
+.card-course { display: flex; gap: 3px; }
+.card-course__stage { display: flex; flex: 1 1 0; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 10px 10px; border-top: 4px solid var(--sk-line); background: var(--sk-surface); }
+.card-course__stage[data-status="visited"] { border-top-color: var(--sk-ok); }
+.card-course__stage[data-status="current"] { border-top-color: var(--sk-human); background: var(--sk-raised); }
+.card-course__stage[data-status="never"] { opacity: .6; }
+.card-course__stage header { display: flex; flex-wrap: wrap; gap: 0 8px; justify-content: space-between; min-width: 0; }
+.card-course__stage header b { overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.card-course__stage header span { color: var(--sk-ink2); font-size: 11.5px; }
+.card-course__stage ul { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
+.card-course__step { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink); font: inherit; font-size: 12px; cursor: pointer; }
+.card-course__step i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sk-line); }
+.card-course__step span { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.card-course__step[data-status="visited"] i { background: var(--sk-ok); }
+.card-course__step[data-status="current"] i { background: var(--sk-human); }
 .card-course__step[aria-pressed="true"] { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
 .card-course__step:hover { background: var(--sk-raised); }
 
@@ -45,15 +53,24 @@
 .card-tab[aria-selected="true"] { background: var(--sk-raised); box-shadow: inset 2px 0 0 var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
 .card-tab[data-empty] { opacity: .65; }
 .card-tab__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-tab__ask { flex: none; display: inline-flex; color: var(--sk-ink2); font-size: 13px; }
+.card-tab__ask[data-missing] { color: var(--sk-human); }
 .card-tab__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-human); }
 .card-tab--talk { border: var(--sk-stroke) solid var(--sk-line); background: var(--sk-raised); color: var(--sk-ink); font-weight: 600; }
 .card-tab__live { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); }
 .card-tab__count { color: var(--sk-ink3); font: 500 11px/1 var(--sk-font-mono); }
+.card-pieces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.card-pieces__label { color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
+.card-piece { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.card-piece:hover { color: var(--sk-ink); }
+.card-piece[aria-current] { border-color: var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
+.card-piece__count { color: var(--sk-ink3); font: 500 11px/1 var(--sk-font-mono); }
 .card-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .card-panel .chat { height: calc(100dvh - 400px); min-height: 360px; }
 .card-talk__start { display: flex; flex-direction: column; gap: 14px; }
 .card-panel__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .card-panel__head h2 { margin: 0; font-size: 17px; }
+.card-panel__description { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .card-panel__head > button { margin-left: auto; }
 .card-panel__head small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-focus { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); color: var(--sk-accent); font-size: 12px; }
@@ -64,7 +81,7 @@
 .card-split[data-wide] .card-tabs ul { flex-direction: row; }
 .card-split[data-wide] .card-tab { white-space: nowrap; }
 @media (max-width: 900px) {
-  .card-course { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card-course { flex-direction: column; }
   .card-split { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .card-tabs { flex-direction: row; gap: 16px; overflow-x: auto; }
   .card-tabs ul { flex-direction: row; }
@@ -85,6 +102,11 @@
 .card-file__open { padding: 0; border: 0; background: none; cursor: zoom-in; }
 .card-file img { display: block; max-width: 100%; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
 .card-file figcaption { font-size: 12.5px; }
+/* CardPrototypeProposal: what a prototype proposes to write, and the Director's two ways out. */
+.card-proposal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.card-proposal__acts { display: flex; gap: 6px; }
+/* CardPrototype: the frame a prototype is played in, wide, on the page's own surface. */
+.card-prototype { display: block; width: 100%; height: 480px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
 
 /* CardLink: a link deposited on the card, a row of its version (title and where it points, what GitHub says of it, a way to open it). */
 .card-linkrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; min-width: 0; width: 100%; }
@@ -111,17 +133,23 @@
 
 /* CardDecisions: the decisions a card awaits, docked at the foot of its page: at the bottom of the screen whatever the content's height
    (the page is at least a screen tall, the foot goes to its bottom), and held there while a long page scrolls. Its ground is opaque
-   (--sk-docked): a skin's glass would show what scrolls under it. */
+   (--sk-docked): a style's glass would show what scrolls under it. */
 .page:has(.card-foot) { min-height: calc(100dvh - 52px); padding-bottom: 12px; }
 .page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
 .page__main > .card-dash:has(.card-foot) { flex: 1; }
 .card-ask { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)) var(--sk-docked); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-ask__head { display: flex; flex-direction: column; gap: 8px; }
+.card-ask__pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.card-ask__pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-raised); font-size: 12.5px; }
+.card-ask__pill--state { border-color: var(--sk-human); background: var(--sk-human); color: var(--sk-raised); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 12px; }
+.card-ask__title { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 700; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .card-decision { display: flex; flex-direction: column; gap: 8px; }
 .card-decision-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 14px; }
 .card-decision-title small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-decision__on { padding: 0 2px; border: 0; background: none; font: inherit; cursor: pointer; }
-.card-decision__act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
-.card-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-decision__act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: stretch; }
+.card-options { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.card-options__btn { min-width: 7rem; justify-content: center; font-size: 16px; font-weight: 600; }
 @media (max-width: 700px) { .card-decision__act { grid-template-columns: minmax(0, 1fr); } }
 
 /* CardWaiting: the lines of its journal that wait for an answer, dashed tickets held at the foot of the page with the decisions. */
@@ -256,3 +284,15 @@
   .timeline__rows li > :nth-child(n + 4) { grid-column: 3; justify-self: start; }
 }
 .timeline__more { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
+
+/* CardRail's demands: what the Director asked for, a line each; one still missing is marked. */
+.card-demands { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12.5px; color: var(--sk-ink2); }
+.card-demands li[data-missing] { color: var(--sk-ink); font-weight: 600; }
+
+/* CardQuestionnaire: one question at a time, its progress, the steps, the recap before the send. */
+.card-questions__progress { margin: 0; color: var(--sk-ink2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.card-steps { display: flex; gap: 8px; }
+.card-recap { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 20px; }
+.card-recap li { padding-left: 4px; }
+.card-recap li span { display: block; color: var(--sk-ink2); font-size: 13px; }
+.card-recap li[data-open] span { color: var(--sk-human); }

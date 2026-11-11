@@ -27,7 +27,8 @@ options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label =
 id = "review"
 [[states]]
 id = "delivered"
-when = { decision = "validation" }
+when = [{ decision = "validation" }, { demanded = true }]
+demandable = ["demo", "pr"]
 [agents.card-orchestrator]
 instructions = "Fais avancer la carte."
 [[types.journal]]
@@ -85,7 +86,9 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
     f.write_bytes(b"GIF89a")
     world.cards.deposit("1", "demo", f)
     waits = client.get("/cards/awaiting").json()["cards"]
-    assert [(a["card"]["id"], a["card"]["board"], a["late"]) for a in waits] == [(1, "auto", False)] and waits[0]["since"]
+    assert [(a["card"]["id"], a["card"]["board"], a["word"], a["late"]) for a in waits] == [(1, "auto", "awaits", False)] and waits[0][
+        "since"
+    ]
 
 
 def test_the_cards_of_every_board_are_counted_by_state(client, world):
@@ -126,8 +129,8 @@ def test_a_line_that_waits_is_answered_by_naming_it_as_the_director(client, worl
     d = client.get("/cards/1").json()
     [waiting] = d["waiting"]
     assert (waiting["id"], waiting["kind"], waiting["text"], waiting["by"]) == (asked.id, "question", "Une page ?", "director")
-    assert [k["id"] for k in waiting["answerable"]] == ["answer"] and d["activity"]["word"] == "awaits"
-    assert client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"][0]["activity"]["word"] == "awaits"
+    assert [k["id"] for k in waiting["answerable"]] == ["answer"] and d["activity"]["word"] == "asks"
+    assert client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"][0]["activity"]["word"] == "asks"
     post = lambda **body: client.post("/cards/1/journal", json={"kind": "answer", "text": "Une seule.", **body})  # noqa: E731
     assert post().status_code == 422  # it names no line
     assert post(to=-1).status_code == 422  # not a place
@@ -154,6 +157,22 @@ def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_p
     assert deposit.id != questions.id
 
 
+def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
+    world.define("auto", AUTO + '[[types.artifacts]]\nid = "questions"\nform = "questionnaire"\n')
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    q = tmp_path / "q.toml"
+    q.write_text(QUESTIONS)
+    asked = world.cards.deposit("1", "questions", q)
+    free = client.post("/cards/1/answers", json={"artifact": asked.id, "question": "tri", "note": "Autre tri."})
+    assert free.status_code == 200 and free.json()["text"] == "Quel tri ? : Autre tri." and free.json()["count"] == 1
+    mine = {"artifact": asked.id, "question": "tri", "option": "c"}
+    sent = client.post("/cards/1/answers", json=[mine, {"artifact": asked.id, "question": "tri", "note": "Finalement."}])
+    assert sent.status_code == 200 and sent.json()["count"] == 2 and sent.json()["text"].count("\n") == 1
+    assert client.post("/cards/1/answers", json=[mine, {**mine, "option": "z"}]).status_code == 422  # one is wrong: none is written
+    assert client.post("/cards/1/answers", json=[]).status_code == 422
+    assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "reply"]) == 3
+
+
 def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(client, world, tmp_path):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
@@ -164,6 +183,33 @@ def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(cli
     assert got.status_code == 200 and got.content == b"GIF89a" and got.headers["content-type"] == "image/gif"
     assert got.headers["content-disposition"].startswith("inline")
     assert client.get("/cards/1/artifacts/99").status_code == 404
+
+
+def test_an_artifact_is_never_served_with_the_right_to_run_a_script(client, world, tmp_path):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    for name in ("page.html", "image.svg"):
+        f = tmp_path / name
+        f.write_text("<script>document.cookie</script>")
+        a = world.cards.deposit("1", "demo", f)
+        got = client.get(f"/cards/1/artifacts/{a.id}")
+        policy = got.headers["content-security-policy"]
+        assert "sandbox" in policy.split("; ") and "allow-scripts" not in policy and "allow-same-origin" not in policy
+        assert got.headers["x-content-type-options"] == "nosniff"
+
+
+def test_a_prototype_runs_scripts_but_in_an_opaque_origin(client, world, tmp_path):
+    world.define("auto", AUTO + '[[types.artifacts]]\nid = "maquette"\nform = "prototype"\n')
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    page, other = tmp_path / "p.html", tmp_path / "o.html"
+    page.write_text("<script>1</script>")
+    other.write_text("<script>1</script>")
+    proto = client.get(f"/cards/1/artifacts/{world.cards.deposit('1', 'maquette', page).id}")
+    plain = client.get(f"/cards/1/artifacts/{world.cards.deposit('1', 'demo', other).id}")
+    policy = proto.headers["content-security-policy"]
+    assert policy.split("; ")[0] == "sandbox allow-scripts" and "allow-same-origin" not in policy and "connect-src 'none'" in policy
+    assert "default-src 'none'" in policy and proto.headers["x-content-type-options"] == "nosniff"
+    assert "allow-scripts" not in plain.headers["content-security-policy"]  # another form still runs nothing
 
 
 def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console_carries_no_state(client, world):
@@ -292,3 +338,31 @@ def test_a_cards_timeline_is_read_apart(client, world):
     assert (t["card"], t["live"], [p["state"] for p in t["phases"]]) == (1, True, ["todo", "draft"])
     assert t["total_s"] == sum(t["split"].values()) and t["phases"][1]["open"]
     assert client.get("/cards/9/timeline").status_code == 404
+
+
+def test_a_demand_is_asked_as_the_director_at_creation_alone_or_with_a_decision(client, world, tmp_path):
+    world.define("auto", AUTO)
+    born = client.post("/cards", json={"title": "T", "board": "auto", "ask": {"required": ["demo"], "optional": ["pr"]}})
+    assert born.status_code == 201
+    asked = client.post("/cards/1/demand", json={"to": "delivered", "required": ["demo"]})
+    assert asked.status_code == 200 and asked.json()["entry"]["kind"] == "demand" and asked.json()["entry"]["actor"] == "director"
+    demands = client.get("/cards/1").json()["demands"]
+    assert [(x["state"], x["type"], x["required"], x["missing"]) for x in demands] == [("delivered", "demo", True, True)]
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    world.cards.deposit("1", "demo", f)
+    body = {"decision": "validation", "option": "ok", "ask": {"optional": ["pr"]}}
+    assert client.post("/cards/1/decisions", json=body).json()["taken"]["green"] is True
+    assert [(x["type"], x["required"]) for x in client.get("/cards/1").json()["demands"]] == [("pr", False)]
+
+
+def test_a_demand_refused_is_404_422_or_409(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.post("/cards/9/demand", json={"required": ["demo"]}).status_code == 404
+    assert client.post("/cards/1/demand", json={"required": ["plan"]}).status_code == 422  # a type the card does not carry
+    assert client.post("/cards/1/demand", json={}).status_code == 422  # nothing asked
+    assert client.post("/cards/1/demand", json={"to": "review", "required": ["demo"]}).status_code == 422  # not ahead
+    assert client.post("/cards", json={"title": "U", "board": "auto", "ask": {"required": ["plan"]}}).status_code == 422
+    client.post("/cards/1/archive")
+    assert client.post("/cards/1/demand", json={"required": ["demo"]}).status_code == 409

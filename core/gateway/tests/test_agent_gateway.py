@@ -4,6 +4,8 @@
 from dataclasses import replace
 
 from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.card import NewCard
+from debussy.kernel.caller import Caller
 
 
 def test_the_agents_listed_narrowed_and_one_read_with_its_sessions(world, client):
@@ -32,10 +34,17 @@ def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_no
     assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", core=(Agent("lead", model="haiku"),))
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text("modele = 1\n")
+    (world.folder.parent / "agents" / "satie.toml").write_text('department = "Tech"\nreports_to = "lead"\n')
     c = gateway(replace(world.debussy, assignments=assignments))
-    lead, scribe = c.get("/agents").json()["agents"]
+    lead, satie, scribe = c.get("/agents").json()["agents"]
     assert (lead["id"], lead["declared_by"], lead["model"], lead["error"]) == ("lead", ["core"], "haiku", "")
     assert scribe["id"] == "scribe" and "clé inconnue" in scribe["error"]
+    assert (satie["department"], satie["reports_to"], satie["reports_to_name"], lead["reports"]) == (
+        "Tech",
+        "lead",
+        "lead",
+        [{"id": "satie", "name": "satie"}],
+    )
 
 
 def test_one_agent_read_with_its_assignments_and_its_versions_and_its_face_served(world, client):
@@ -64,3 +73,86 @@ def test_an_agent_unknown_malformed_or_whose_face_leaves_the_repository_is_refus
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nface = "debussy.toml"\n')
     assert client.get("/agents/lead/face").status_code == 422
+
+
+def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agents_page(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    r = client.post("/agents/lead/learn", json={"among": "all"})
+    assert r.status_code == 201 and r.json()["name"] == "hr-1"
+    world.assignments.propose('instructions = "Tu testes."\n', "Il oubliait les tests.", Caller("session", r.json()["session"]))
+    d = client.get("/agents/lead").json()
+    assert [x["owner"] for x in d["learnings"]] == ["agent:lead"]
+    [p] = d["proposals"]
+    assert (p["assignment_name"], p["changes"], p["version"], p["decision"]) == ("hr-1", ["instructions"], True, "")
+    assert '+instructions = "Tu testes."' in p["diff"] and p["session"]["name"] == "hr-1"
+    assert client.post("/agents/lead/learn", json={"among": "version", "last": 0}).status_code == 422
+    assert client.post("/agents/ghost/learn", json={}).status_code == 404
+    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes vite."\n')
+    assert client.post("/agents/lead/learn", json={}).status_code == 409  # nothing born of its version now
+
+
+def test_an_agents_page_carries_the_comparison_of_each_post_it_holds(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "satie.toml").write_text('function = "orchestrator"\n')
+    world.define(
+        "dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = ["satie"]\n[[states]]\nid = "todo"\n'
+    )
+    world.cards.create(NewCard(title="Une carte", board="dev"))
+    [post] = client.get("/agents/satie").json()["comparisons"]
+    assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (
+        "Orchestrateur des cartes « Travail »",
+        "satie",
+        1,
+        0,
+    )
+
+
+def test_the_director_accepts_a_proposal_its_file_written_or_refuses_it(world, client):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "lead.toml").write_text('instructions = "Tu mènes."\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    hr = Caller("session", client.post("/agents/lead/learn", json={"among": "all"}).json()["session"])
+    first = world.assignments.propose('instructions = "Tu testes."\n', "Les tests.", hr)
+    second = world.assignments.propose('instructions = "Tu relis."\n', "La relecture.", hr)
+    r = client.post(f"/agents/lead/proposals/{second.id}/refuse")
+    assert (r.status_code, r.json()["decision"]) == (200, "refused")
+    r = client.post(f"/agents/lead/proposals/{first.id}/accept")
+    assert (r.status_code, r.json()["decision"]) == (200, "accepted")
+    assert (agents / "lead.toml").read_text() == 'instructions = "Tu testes."\n'
+    assert client.post(f"/agents/lead/proposals/{first.id}/accept").status_code == 409
+    assert client.post("/agents/lead/proposals/99/refuse").status_code == 404
+
+
+def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignment(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nname = "Ravel"\nface = "imagery/ravel.svg"\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    owner = client.get("/sessions/lead-7").json()["session"]["owner"]
+    assert owner == "assignment:1"
+    assert client.get(f"/assignments/{owner}/persona").json() == {
+        "id": "lead",
+        "name": "Ravel",
+        "has_face": True,
+        "function": "",
+    }
+    assert client.get("/assignments/director/persona").json() is None  # no agent owns it: 200, nobody to show
+    assert client.get("/assignments/ticket:7/persona").json() is None
+    assert client.get("/assignments/assignment:99/persona").status_code == 404
+
+
+def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "air.toml").write_text('instructions = "Tu crées des agents."\nconversation = true\n')
+    r = client.post("/agents/air/conversations", json={"text": "Crée un agent"})
+    assert (r.status_code, r.json()["name"]) == (201, "talk-air")
+    assert client.post("/agents/air/conversations", json={"text": "bis", "new": True}).json()["name"] == "talk-air.2"
+    assert client.post("/agents/air/conversations", json={"text": "re", "conversation": "talk-air"}).json()["name"] == "talk-air"
+    assert [c["name"] for c in client.get("/agents/air").json()["conversations"]] == ["talk-air.2", "talk-air"]
+    assert client.post("/agents/air/conversations", json={"text": "x", "conversation": "zz"}).status_code == 404
+    assert client.post("/agents/ghost/conversations", json={"text": "x"}).status_code == 404
+    assert client.post("/agents/air/conversations", json={"text": " "}).status_code == 422
+    world.paused = True
+    assert client.post("/agents/air/conversations", json={"text": "x"}).status_code == 409

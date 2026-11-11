@@ -7,6 +7,7 @@ from dataclasses import replace
 from typer.testing import CliRunner
 
 from debussy.agent import Agent, Assignments, AssignmentTell, Birth
+from debussy.card import NewCard
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
@@ -49,6 +50,18 @@ def test_show_prints_an_agent_and_its_sessions(world, monkeypatch):
     assert "archived" in agent(world, monkeypatch, "list", "-a").output
 
 
+def test_show_says_an_assignment_changed_session_at_its_threshold_and_why_the_former_one_was_archived(world, monkeypatch):
+    born(world)
+    first = world.sessions.get("lead-7").runs[-1].id
+    world.agent.usage(first, used=150_000, window=200_000)
+    world.agent.finish(first)
+    world.sessions.sweep()
+    world.assignments.tell(AssignmentTell(name="lead-7", text="encore"))
+    out = agent(world, monkeypatch, "show", "--name", "lead-7").output.splitlines()
+    assert out[3] == "current session lead-7 starting  its 2nd session: it changed session 1 time(s) at its threshold"
+    assert out[-1].endswith("archived: contexte rempli à 75 % de sa fenêtre (seuil 70 %) : une nouvelle session prend la suite")
+
+
 def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
     assert agent(world, monkeypatch, "show").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "personne").exit_code == 1
@@ -76,14 +89,15 @@ def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_i
     )
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     out = agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()
-    assert out[:4] == [
+    assert out[:5] == [
         "lead  as Ravel  declared by instance",
         "model opus  effort -  face imagery/ravel.png",
         "skills tdd  tools all  never WebFetch",
+        "department -  reports to -  reported to by -",
         "1 assignment(s)  $0.00",
     ]
-    assert out[4] == "function -: it holds no post, it takes only delegations"
-    assert out[5:7] == ["Précis.", "Tu mènes."] and out[7] == "La suite."
+    assert out[5] == "function -: it holds no post, it takes only delegations"
+    assert out[6:8] == ["Précis.", "Tu mènes."] and out[8] == "La suite."
     assert out[-2].split() == ["assignment:1", "lead-7", "v1", "for", "ticket:7", "lead-7", "starting", "$0.00"]
     assert out[-1].split()[:6] == ["version", "1", "declared", "1", "assignment(s)", "$0.00"]
     assert json.loads(agent(world, monkeypatch, "show", "--name", "lead", "--json", noun="agent").output)["versions"][0]["number"] == 1
@@ -100,7 +114,7 @@ def test_agent_show_says_its_function_and_the_posts_it_holds(world, monkeypatch)
         '[[states]]\nid = "todo"\n',
     )
     out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert out[4:6] == ["function orchestrator", "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"]
+    assert out[5:7] == ["function orchestrator", "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"]
 
 
 def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monkeypatch):
@@ -110,3 +124,168 @@ def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monk
     assert agent(world, monkeypatch, "show", noun="agent").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "Pas un id", noun="agent").exit_code == 2
     assert agent(world, monkeypatch, "show", "--name", "personne", noun="agent").exit_code == 1
+
+
+def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_version_with_their_number(world, monkeypatch):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "satie.toml").write_text('function = "orchestrator"\n[persona]\nname = "Satie"\n')
+    (agents / "poulenc.toml").write_text('function = "orchestrator"\n')
+    world.define(
+        "dev",
+        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
+        '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
+    )
+    world.chance = lambda ids, weights: "satie"
+    first = world.cards.create(NewCard(title="Une carte", board="dev")).id
+    world.cards.create(NewCard(title="Une autre", board="dev"))
+    world.cards.set_state(str(first), "done")  # by the Director: an intervention
+    out = agent(world, monkeypatch, "compare", "--name", "satie", noun="agent").output.splitlines()
+    assert out[0] == "Orchestrateur des cartes « Travail »  on Dév (board:dev)"
+    assert out[1].startswith("  satie as Satie  weight 3  75 %  2 assignment(s), 1 finished (success 1)  mean $0.00  ")
+    assert out[1].endswith("  1 intervention(s)")
+    assert out[2].startswith("    v1  2 assignment(s), 1 finished (success 1)")
+    assert out[3] == "  poulenc  weight 1  25 %  0 assignment(s), 0 finished"
+    as_json = json.loads(agent(world, monkeypatch, "compare", "--name", "satie", "--json", noun="agent").output)
+    assert [a["agent"] for a in as_json["posts"][0]["agents"]] == ["satie", "poulenc"]
+    assert (
+        agent(world, monkeypatch, "compare", "--name", "ravel", noun="agent").output
+        == "no post to compare: it holds none whose work is compared\n"
+    )
+    assert agent(world, monkeypatch, "compare", noun="agent").exit_code == 2
+
+
+def test_agent_show_prints_its_department_and_its_line_and_list_its_department(world, monkeypatch):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    (agents / "ravel.toml").write_text('department = "Tech"\n[persona]\nname = "Maurice Ravel"\n')
+    (agents / "satie.toml").write_text('department = "Tech"\nreports_to = "ravel"\n')
+    (agents / "faure.toml").write_text('reports_to = "poulenc"\n')
+    satie = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
+    assert "department Tech  reports to ravel (Maurice Ravel)  reported to by -" in satie
+    ravel = agent(world, monkeypatch, "show", "--name", "ravel", noun="agent").output.splitlines()
+    assert "department Tech  reports to -  reported to by satie" in ravel
+    faure = agent(world, monkeypatch, "show", "--name", "faure", noun="agent").output.splitlines()
+    assert "department -  reports to -  reported to by -" in faure
+    assert '  ! reports_to = "poulenc" : aucun agent de ce nom ; il est lu en tête de sa ligne' in faure
+    listed = agent(world, monkeypatch, "list", noun="agent").output.splitlines()
+    assert listed[0].startswith("faure") and listed[1].startswith("  ! reports_to") and listed[2].split()[-2:] == ["in", "Tech"]
+
+
+def test_agent_delegate_asks_an_agent_below_the_callers_own_in_the_line_and_out_of_it_is_refused(world, cli):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "ravel.toml").write_text("")
+    (folder / "satie.toml").write_text('reports_to = "ravel"\n')
+    told = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
+    inside = {"DEBUSSY_SESSION_ID": told.session}
+    r = cli("agent", "delegate", "--to", "satie", "--name", "relecture", "--brief", "Relis la PR 12.", "Dis-moi", "tout.", env=inside)
+    assert (r.exit_code, r.output) == (0, "started relecture run 1\n")
+    d = world.assignments.get("relecture").assignment
+    assert (d.role, d.owner_name, d.requester) == ("satie", "ravel-7", told.session)
+    assert world.sessions.get("relecture").messages[0].body == "Relis la PR 12.\n\n---\n\nDis-moi tout."
+    refused = cli("agent", "delegate", "--to", "ravel", "x", env={"DEBUSSY_SESSION_ID": world.sessions.get("relecture").session.id})
+    assert refused.exit_code == 3 and "satie n'a personne sous lui" in refused.output
+    assert cli("agent", "delegate", "--to", "satie", "x").exit_code == 3  # outside any session: the Director delegates to nobody
+    assert [x.split()[:4] for x in cli("agent", "show", "--name", "ravel").output.splitlines() if x.startswith("delegated")] == [
+        ["delegated", "to", "satie", d.key]
+    ]
+    assert [x.split()[:4] for x in cli("agent", "show", "--name", "satie").output.splitlines() if x.startswith("delegated")] == [
+        ["delegated", "by", "ravel-7", d.key]
+    ]
+
+
+# ---- an agent learns from its assignments (ADR 0042, D8)
+
+
+def learnt(world):
+    """`lead` declared and played once, then a learning of it launched by the Director: the learning's session id."""
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "lead.toml").write_text('instructions = "Tu mènes."\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    return world
+
+
+def test_learn_starts_a_learning_of_the_agent_on_the_assignments_the_director_chooses(world, cli):
+    learnt(world)
+    r = cli("agent", "learn", "--name", "lead", "--among", "last", "--last", "1")
+    assert (r.exit_code, r.output) == (0, "learning hr-1 started\n")
+    brief = world.sessions.get("hr-1").messages[0].body
+    assert "ses 1 dernières affectations" in brief and "lead-7" in brief
+    assert cli("agent", "learn", "--name", "lead", "--among", "some").exit_code == 2
+    assert cli("agent", "learn").exit_code == 2
+
+
+def test_learn_is_refused_inside_a_session(world, cli):
+    learnt(world)
+    lead = world.sessions.get("lead-7").session.id
+    r = cli("agent", "learn", "--name", "lead", env={"DEBUSSY_SESSION_ID": lead})
+    assert r.exit_code == 3 and "seul le Directeur" in r.output
+
+
+def test_propose_reads_the_file_on_stdin_or_from_a_path_inside_a_learning_and_show_prints_it(world, cli, tmp_path):
+    learnt(world)
+    cli("agent", "learn", "--name", "lead", "--among", "all")
+    hr = {"DEBUSSY_SESSION_ID": world.sessions.get("hr-1").session.id}
+    r = cli("agent", "propose", "--file", "-", "--why", "Il oubliait les tests.", env=hr, input='instructions = "Tu testes."\n')
+    assert r.exit_code == 0, r.output
+    assert r.output.splitlines()[0].startswith("proposal 1  by hr-1 (assignment:2)")
+    assert r.output.splitlines()[0].endswith("a new version: instructions  waiting for the Director")
+    assert r.output.splitlines()[1] == "  Il oubliait les tests."
+    path = tmp_path / "lead.toml"
+    path.write_text('instructions = "Tu mènes."\n[persona]\nname = "Ravel"\n')
+    r = cli("agent", "propose", "--file", str(path), "--why", "Un nom.", "--json", env=hr)
+    assert json.loads(r.output)["version"] is False
+    out = cli("agent", "show", "--name", "lead").output.splitlines()
+    assert any(x.startswith("assignment:2 hr-1") and "learning" in x for x in out)
+    assert [x.split("  ")[0] for x in out if x.startswith("proposal ")] == ["proposal 2", "proposal 1"]
+
+
+def test_propose_is_refused_outside_a_learning_and_says_what_is_missing(world, cli, tmp_path):
+    learnt(world)
+    assert cli("agent", "propose", "--why", "x").exit_code == 2
+    r = cli("agent", "propose", "--file", "-", "--why", "x", input='instructions = "Tu testes."\n')
+    assert r.exit_code == 3 and "seule une affectation qui apprend" in r.output
+    assert cli("agent", "propose", "--file", str(tmp_path / "none.toml"), "--why", "x").exit_code == 1
+
+
+def test_accept_writes_the_agents_file_and_refuse_writes_nothing_the_directors_acts(world, cli):
+    learnt(world)
+    cli("agent", "learn", "--name", "lead", "--among", "all")
+    hr = {"DEBUSSY_SESSION_ID": world.sessions.get("hr-1").session.id}
+    for text in ('instructions = "Tu testes."\n', 'instructions = "Tu relis."\n'):
+        assert cli("agent", "propose", "--file", "-", "--why", "x", env=hr, input=text).exit_code == 0
+    r = cli("agent", "accept", "--name", "lead", "--proposal", "1", env=hr)
+    assert r.exit_code == 3 and "seul le Directeur" in r.output
+    r = cli("agent", "accept", "--name", "lead", "--proposal", "1")
+    assert r.exit_code == 0 and r.output.splitlines()[0].endswith("a new version: instructions  accepted")
+    assert (world.folder.parent / "agents" / "lead.toml").read_text() == 'instructions = "Tu testes."\n'
+    r = cli("agent", "accept", "--name", "lead", "--proposal", "2")  # proposed over the file the first one replaced
+    assert r.exit_code == 3 and "a changé depuis la proposition" in r.output
+    assert cli("agent", "refuse", "--name", "lead", "--proposal", "2").output.splitlines()[0].endswith("refused")
+    assert cli("agent", "refuse", "--name", "lead", "--proposal", "1").exit_code == 3  # decided
+    assert cli("agent", "accept", "--name", "lead").exit_code == 2
+
+
+# ---- the Director talks with an agent (ADR 0049)
+
+
+def test_talk_opens_a_conversation_then_speaks_in_it_or_in_a_new_one(world, cli):
+    learnt(world)
+    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\nconversation = true\n')
+    r = cli("agent", "talk", "--id", "lead", "Crée", "un", "agent")
+    assert (r.exit_code, r.output) == (0, "started talk-lead run 1\n")
+    assert world.sessions.get("talk-lead").messages[0].body == "Crée un agent"
+    assert cli("agent", "talk", "--id", "lead", "--new", "bis").output.startswith("started talk-lead.2")
+    assert cli("agent", "talk", "--id", "lead", "--conversation", "talk-lead", "--json", "re").exit_code == 0
+    assert cli("agent", "talk", "--id", "lead", "--conversation", "zz", "x").exit_code == 1
+    assert cli("agent", "talk", "x").exit_code == 2
+    assert cli("agent", "talk", "--id", "lead").exit_code == 2
+
+
+def test_talk_is_refused_inside_a_session(world, cli):
+    learnt(world)
+    lead = world.sessions.get("lead-7").session.id
+    r = cli("agent", "talk", "--id", "lead", "x", env={"DEBUSSY_SESSION_ID": lead})
+    assert r.exit_code == 3 and "seul le Directeur" in r.output

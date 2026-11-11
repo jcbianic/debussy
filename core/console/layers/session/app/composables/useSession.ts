@@ -22,7 +22,12 @@ export function useSession(key: Ref<string>) {
   const runs = computed(() => data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");
   watch(runs, (now, before) => { if (before && now !== before) void traced.refresh(); });
 
-  const chat = computed(() => (data.value ? buildChat(data.value, trace.value) : null));
+  // Who speaks in it: the agent that owns it, read once (an owner that is no assignment has none).
+  const { persona } = usePersona(() => data.value?.session.owner ?? "");
+  // And who wrote to it: the Director, and the agent behind each session that did.
+  const { director } = useDirectorSpeaker();
+  const { agents } = useSessionSenders(() => [...new Set(data.value?.messages.map((m) => m.sender).filter(isSessionSender))].sort());
+  const chat = computed(() => (data.value ? buildChat(data.value, trace.value, persona.value, { director: director.value, agents: agents.value }) : null));
 
   // One act, one state: each has its own busy and failure, shown by the presenter of that act.
   const send = () => sending.run(async () => {
@@ -39,5 +44,5 @@ export function useSession(key: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, traced.ready]).then(() => undefined);
 
-  return { ready, data, trace, error, refresh, now, draft, files, live, chat, sending, stopping, archiving, annotating, send, stop, archive, annotate };
+  return { ready, data, trace, error, refresh, now, draft, files, live, chat, persona, sending, stopping, archiving, annotating, send, stop, archive, annotate };
 }

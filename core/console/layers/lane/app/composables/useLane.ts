@@ -15,5 +15,5 @@ export function useLane(id: Ref<string>) {
   /** The first message starts its orchestrator; it is read again once told. */
   const tell = () => telling.run(async () => { await api.tell(id.value, message.value); message.value = ""; await refresh(); });
 
-  return { ready, data, error, busy, failure, setState, archive, telling, message, tell };
+  return { ready, data, error, busy, failure, refresh, setState, archive, telling, message, tell };
 }

@@ -81,6 +81,7 @@ label = "Correction"
 """
 
 ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+FREE = Caller("session", "id-0099")  # a session no card owns (and the ledger does not know): the card's own rule holds it to none
 
 
 def kind_of(fn):
@@ -99,10 +100,10 @@ def new(w, title="Un tableau", board="auto", caller=DIRECTOR):
     return str(w.cards.create(NewCard(title=title, brief="Une page.", board=board), caller).id)
 
 
-def deposit(w, c, type, tmp_path, name="f.txt", caller=ORCHESTRATOR, body="x"):
+def deposit(w, c, type, tmp_path, name="f.txt", caller=None, body="x"):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit(c, type, f, caller)
+    return w.cards.deposit(c, type, f, caller or (ORCHESTRATOR if c == "1" else FREE))
 
 
 def decide(w, c, decision, option, note="", caller=DIRECTOR):
@@ -162,7 +163,9 @@ def test_a_card_is_given_its_boards_orchestrator_an_agent_it_owns_born_with_it(a
     assert (
         "`debussy card artifact --id 1 --type <type>`" in first.body
         and "--url <https://…>" in first.body
-        and "Verdict de cadrage" in first.body
+        and "debussy board show --id auto --workflow" in first.body  # sent to read the board, not told it
+        and "Verdict de cadrage" not in first.body
+        and "Verdict de cadrage" in auto.boards.card_type("auto").text
     )
 
 

@@ -5,28 +5,37 @@ import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf, CardWai
 const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", comments: [], ...more });
 
 export const FRAMING: CardShelf = {
-  type: "framing", label: "Le cadrage", form: "file", count: 2, awaited: false, open: 0,
+  type: "framing", label: "Le cadrage", form: "file", description: "", count: 2, awaited: false, open: 0,
   versions: [
     { n: 1, proofs: [], deposits: [deposit(3, "framing", "cadrage.md")], decision: { id: 4, decision: "framing", option: "revise", text: "Verdict de cadrage : Réviser", green: false, note: "Garde le tri actuel.", at: "", actor: "director", actor_name: "director" } },
     { n: 2, proofs: [], deposits: [deposit(5, "framing", "cadrage.md")], decision: { id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "", actor: "director", actor_name: "director" } },
   ],
 };
 export const DEMO: CardShelf = {
-  type: "demo", label: "La démo", form: "file", count: 2, awaited: true, open: 0,
+  type: "demo", label: "La démo", form: "file", description: "", count: 2, awaited: true, open: 0,
   versions: [{ n: 1, proofs: [], deposits: [deposit(8, "demo", "avant.png"), deposit(9, "demo", "apres.png")], decision: null }],
 };
 export const QUESTIONS: CardShelf = {
-  type: "questions", label: "Questions", form: "questionnaire", count: 1, awaited: false, open: 1,
+  type: "questions", label: "Questions", form: "questionnaire", description: "", count: 1, awaited: false, open: 1,
   versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
     { id: "mobile", text: "Garder la colonne ?", context: "Elle prend 30 %.", recommend: "keep", why: "Elle sert à trier.",
-      options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }],
+      options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }], after: null, asked: true,
       answer: { option: "drop", label: "La retirer", note: "Trop large.", at: "", actor: "director", actor_name: "director" } },
-    { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], answer: null },
+    { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
+  ] })] }],
+};
+/** « mobile » (not answered) and « pourquoi », asked only when « mobile » is answered « drop ». */
+export const BRANCHING: CardShelf = {
+  ...QUESTIONS,
+  versions: [{ n: 1, proofs: [], decision: null, deposits: [deposit(30, "questions", "questions.toml", { questions: [
+    { id: "mobile", text: "Garder la colonne ?", context: "", recommend: "", why: "", options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }], after: null, asked: true, answer: null },
+    { id: "pourquoi", text: "Pourquoi la retirer ?", context: "", recommend: "", why: "", options: [{ id: "wide", label: "Trop large" }, { id: "ugly", label: "Peu lisible" }], after: { question: "mobile", option: "drop" }, asked: false, answer: null },
+    { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
   ] })] }],
 };
 export const PR_URL = "https://github.com/acme/produit/pull/12";
 export const PR: CardShelf = {
-  type: "pr", label: "La PR", form: "link", count: 2, awaited: false, open: 0,
+  type: "pr", label: "La PR", form: "link", description: "", count: 2, awaited: false, open: 0,
   versions: [{ n: 1, proofs: [], deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL }), deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null }],
 };
 export const GROUPS: CardGroup[] = [{ label: "Cadrage", types: [FRAMING, QUESTIONS] }, { label: "Revue", types: [DEMO] }];
@@ -43,16 +52,20 @@ export const ADVICE: CardWaitingLine = { ...WAITING, id: 16, label: "Avis demand
 export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", requester: "director", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "", routine: "" },
   board_name: "Self",
-  activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, orchestrator: "id-1", orchestrator_name: "card-42", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false },
+  board_icon: "rocket",
+  activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, orchestrator: "id-1", orchestrator_name: "card-42", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false },
   journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], waiting: [],
-  course: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }, { state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }],
-  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940,
+  course: [
+    { stage: "frame", label: "Cadrage", status: "visited", seconds: 60, steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
+    { stage: "ship", label: "Atterrissage", status: "current", seconds: 60, steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
+  ],
+  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [],
   ...more,
 });
 
 const shot = (id: number, side: string, ref: string, more = {}) => deposit(id, "screens", `${side}.png`, { key: "board", config: "device=mobile,theme=dark", side, ref, ...more });
 export const CAPTURES: CardShelf = {
-  type: "screens", label: "Les écrans", form: "captures", count: 3, awaited: false, open: 0,
+  type: "screens", label: "Les écrans", form: "captures", description: "", count: 3, awaited: false, open: 0,
   versions: [{
     n: 1, decision: null, deposits: [deposit(20, "screens", "plan.toml", { plan: true })],
     proofs: [
