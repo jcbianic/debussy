@@ -175,7 +175,7 @@ typecheck` (types generated first), `pnpm e2e` in `core/console/`; run one alone
 `core/pyproject.toml`), `mypy` (strict) checks the types of the three packages and their tests, `pytest --cov` measures lines and
 branches and fails under 95 %. `pnpm lint` is ESLint and stylelint, which hold the console's rules
 (presenters without effects, no CSS in a `.vue`, a brick's layer apart, colours only through the palettes' tokens; `console/lint/`).
-`pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start` (so the start command is tested too, and builds the console as a real start does: when
+`pnpm e2e` needs `uv sync` and `pnpm install`; it runs `debussy start`, of the checkout `DEBUSSY_HOME` names (a session of an instance has it on its own clone: set it to the worktree under test) (so the start command is tested too, and builds the console as a real start does: when
 its sources or the gateway's address changed since its last build) with a fake
 `claude` (`console/e2e/fake-claude.py`) and a real browser, then `debussy stop`. To run Debussy by hand, start it for a dev instance outside the checkout (it
 holds none), which runs the checkout's code with no tag: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core
@@ -185,16 +185,18 @@ Before merging, run it on the pull request merged with the latest `v5`: two pull
 
 ## Test frugally
 
-A build session runs the narrowest test first and the machine's capacity is shared: heavy runs are the exception.
+A build session runs the narrowest test first and the machine's capacity is shared: heavy runs are the exception, and they go through the queue.
 
 - Run the targeted test first (the file, the case: `uv run pytest path::test`, `node --test path`); the whole suite
   (`uv run debussy test`) once, before delivering.
 - Do not rerun the whole suite for an error already isolated: fix, rerun that test.
+- Heavy commands (the full suite, e2e, builds) go through the queue: `debussy test` runs the board's steps and queues the heavy ones; any
+  other heavy command, `debussy run -- <command>`. Past two minutes (a tool call has a time limit), `--detach`, then `debussy run wait --id N`.
+  Do not start a heavy command bare. `debussy run list` shows what runs and what waits, `debussy host show` how loaded the machine is.
+- The queue is a guard against forgetting, not a boundary (ADR 0018): nothing stops a bare `pnpm e2e`, the rule does.
 - Concurrency at most 2 (`node --test --test-concurrency=2`); for e2e, one shared browser per file, not one per test, when possible.
 - Prefer a unit or integration test when it covers the same thing; e2e for journeys, not for every case.
-- Before a heavy run (e2e, the full suite), read `debussy host show`; if the CPU is not `ok`, wait. (The overall level also
-  counts swap, which may stay `warn` on its own: read the CPU line.)
-- Never two heavy runs at once in a session; kill the Chromium processes left over (by PID, never `pkill -f` on a shared pattern).
+- Kill the Chromium processes left over (by PID, never `pkill -f` on a shared pattern).
 - No automatic retry loop on a flaky test: diagnose it.
 
 ## Where the design is

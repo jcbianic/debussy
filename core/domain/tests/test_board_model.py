@@ -652,6 +652,20 @@ def test_the_orchestrator_is_sent_to_the_two_commands_that_say_the_board_and_its
     assert "Ses états" not in told and "Ses décisions" not in told  # described by the commands, not here
 
 
+def test_a_board_that_declares_test_steps_tells_its_orchestrator_to_test_through_debussy_test_and_the_queue():
+    d = grammar.parse(GATED + '\n[[test]]\nid = "unit"\nrun = "make test"\n')
+    told = prompts.orchestration("auto", d, d.cards.types[0])
+    assert "## Tester" in told and "`debussy test`" in told and "`debussy test --list`" in told
+    assert "`debussy run -- <commande>`" in told and "--detach" in told and "`debussy run wait --id N`" in told
+    assert "make test" not in told  # the steps are not copied here: `--list` says them as the file does now
+    assert told.index("## Tester") > told.index("--card-type idea")  # after the bearings, not before
+
+
+def test_a_board_that_declares_no_test_step_tells_nothing_of_testing():
+    d = grammar.parse(GATED)
+    assert "Tester" not in prompts.orchestration("auto", d, d.cards.types[0])
+
+
 def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_and_decisions():
     d = grammar.parse(GATED)
     text = prompts.workflow("auto", d) + "\n" + prompts.card_type(d.cards.types[0])
