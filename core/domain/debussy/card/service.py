@@ -996,7 +996,8 @@ class Cards:
     @staticmethod
     def _turns(capacity: int, rules: Rules, cards: Sequence[CardEntry], assignments: Mapping[str, Any]) -> d.Turns:
         """`capacity` held against `cards` (`assignments`: those each card owns, by owner): a card at an end state or whose type gives no
-        orchestrator holds no place; one whose orchestrator has a session works (or one of its sub-sessions waits for a place); the others wait, the oldest first."""
+        orchestrator holds no place; one whose orchestrator has a session works (or has a sub-session with a message waiting); the others
+        wait, the oldest first."""
         ends = {s.id for s in rules.cards.states if s.end}
         gives: dict[str, bool] = {}
         active: list[int] = []
@@ -1007,9 +1008,8 @@ class Cards:
             if (current := assignments[f"card:{c.id}"].current()) is None:
                 waiting.append(c.id)
             elif current.status in ("held", "starting", "running") or current.tree_active or current.tree_pending or current.pending:
-                active.append(
-                    c.id
-                )  # a run, a gate, a sub-session at work or waiting, a message to be read; otherwise it rests, consumes nothing
+                # a run, a gate, a sub-session at work or waiting, a message to be read; otherwise it rests, consumes nothing
+                active.append(c.id)
         return d.Turns(capacity, tuple(active), tuple(waiting))
 
     @staticmethod
@@ -1148,7 +1148,7 @@ class Cards:
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait; `facts` are read from it. `rules`: its board's (None: on no board)."""
         active = sum(s.status in ("starting", "running") for s in owned) + sum(s.tree_active for s in owned)
-        below = sum(s.tree_pending for s in owned)  # sub-sessions whose message waits for a place
+        sub_waiting = sum(s.tree_pending for s in owned)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at
         waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
@@ -1159,7 +1159,7 @@ class Cards:
             started_at=orchestrator.started_at if orchestrator is not None else "",
             ended_at=(orchestrator.ended_at or "") if orchestrator is not None else "",
             active=active,
-            waiting=below,
+            sub_waiting=sub_waiting,
             turn=turn,
         )
         at = {e.id: e.at for e in journal if e.id is not None}
