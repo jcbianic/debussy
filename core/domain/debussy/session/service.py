@@ -422,7 +422,7 @@ class Sessions:
                 budget_usd=usd,
                 period=period,
                 spent=spent,
-                budget_held=gates.budget_reached(gates.Facts(budget=usd, spent=spent)),
+                budget_held=gates.budget_reached(usd, spent),
             )
 
     def ceilings(self) -> Ceilings:

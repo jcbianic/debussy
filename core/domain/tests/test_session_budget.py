@@ -59,6 +59,12 @@ def test_a_reached_budget_holds_the_message(world):
     assert (c.budget_usd, c.period, c.spent, c.budget_held) == (10, "day", 10.0, True)
 
 
+def test_a_budget_is_kept_to_the_cent(world):
+    set_(world, budget_usd=10.004)
+    assert world.sessions.ceilings().budget_usd == 10.0
+    assert kind_of(lambda: set_(world, budget_usd=0.004)) == (Kind.INVALID, "BUDGET")  # a cent is the least, after rounding
+
+
 def test_the_why_of_a_held_budget_says_the_amount_the_ceiling_and_the_period(world):
     world.at = T0
     spend(world, "a", 12.4)
