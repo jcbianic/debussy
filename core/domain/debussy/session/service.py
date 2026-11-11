@@ -18,6 +18,8 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   trail(key, limit=)         the acts on a session, newest first: who declared each, which verb, how it went (a refusal too); cheap
   tree(key)                  the family of a session: its root, every sub-session below, who said what to whom, its links
   names(ids)                 the names of these sessions, for a brick above that shows them as parties
+  ended(after)               the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next cursor: what it
+                             learns in its own pass of what ended here (ADR 0016, D2); no cursor yet: none, and the cursor of now
   rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
   sweep(rank=, renew=)       the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits,
                              in the order `rank` gives (a brick above's word on what a session works for), else the oldest first;
@@ -48,7 +50,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -66,11 +68,13 @@ from debussy.session.views import (
     Capacity,
     Ceilings,
     Detail,
+    Ended,
     Listing,
     MessageView,
     RateLimits,
     RateWindowView,
     Renewal,
+    RunEnded,
     RunView,
     SessionView,
     SetCeilings,
@@ -279,6 +283,30 @@ class Sessions:
         with self._lock:
             found = self._store.held(self._owner(owner), role) if owner and role else None
             return SessionView.of(self._store.listed(id=found.id)[0]) if found else None
+
+    def ended(self, after: int | None) -> Ended:
+        """The runs that ended after `after` (a cursor this read gave), the oldest first: a run settled done, failed or lost, never one
+        stopped on purpose. `after` None (a brick above that never read): none, and the cursor of now, to read from it on. A cheap read
+        of the ledger, the pass's."""
+        with self._lock:
+            if after is None:
+                return Ended(cursor=self._store.last_line())
+            found = self._store.settled(after)
+            names = self._store.names(s.owner.ref for _, _, s in found if s.owner.kind == "session")
+        runs = [
+            RunEnded(
+                session=s.id,
+                name=s.name,
+                owner=party_key(s.owner),
+                owner_name=shown(s.owner, names),
+                role=s.role,
+                n=r.n,
+                status=r.status,
+                result=d.result_end(r),
+            )
+            for _, r, s in found
+        ]
+        return Ended(cursor=found[-1][0] if found else after, runs=runs)
 
     def trail(self, key: str, limit: int = 50) -> builtins.list[TrailLine]:
         """The acts on a session, newest first, `limit` of them (0: all): who declared each, which verb, on which run, how it went,
@@ -600,7 +628,10 @@ class Sessions:
         return True
 
     def _settle(self, r: Run) -> int:
-        """Where a live run stands, from its process (read with the lock released); returns 1 when it ended."""
+        """Where a live run stands, from its process (read with the lock released); returns 1 when it ended. A run still being
+        launched is left to its launcher: its process is not registered yet, and would read as gone."""
+        if d.launching(r, self._clock()):
+            return 0
         ev = self._runner.observe(_ref(r))
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():

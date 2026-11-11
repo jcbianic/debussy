@@ -466,6 +466,24 @@ class SessionStore:
     def log(self, e: Event) -> None:
         self._db.execute(*_insert("events", _row(e)))
 
+    def settled(self, after: int) -> list[tuple[int, Run, SessionEntry]]:
+        """The runs settled after the line `after` of the trail (its id), in the order they were, each with that line's id and its session."""
+        rows = self._db.execute(
+            "SELECT e.id AS line, r.* FROM events e JOIN runs r ON r.id = e.run_id WHERE e.verb = 'settle' AND e.id > ? ORDER BY e.id",
+            (after,),
+        ).fetchall()
+        found = []
+        for row in rows:
+            run = _load(Run, row)
+            s = self.session(run.session)
+            assert s is not None  # a run's session is never deleted
+            found.append((int(row["line"]), run, s))
+        return found
+
+    def last_line(self) -> int:
+        """The id of the trail's last line, 0 when it has none."""
+        return int(self._db.execute("SELECT COALESCE(MAX(id), 0) FROM events").fetchone()[0])
+
     def events(self, session: str, limit: int = 0) -> list[Event]:
         """A session's trail, newest first; the latest `limit` lines (0: all)."""
         sql = "SELECT * FROM events WHERE session_id=? ORDER BY id DESC" + (" LIMIT ?" if limit else "")

@@ -21,6 +21,7 @@ another brick, an extension):
     sessions.find(owner="ticket:12", role="lead")    # the sessions a brick above asks for, no more (no count, no capacity)
     sessions.capacity()        # the runs going, the cap, what waits, the pause
     sessions.ceilings()        # the cap and where it comes from; `set_ceilings(SetCeilings(cap=6), DIRECTOR)` sets it, the Director's (ADR 0045)
+    sessions.ended(cursor)     # the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next one
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
     sessions.names(["id-1"])   # the name of each session by id: a party shown by a brick above (`kernel.caller.shown`)
