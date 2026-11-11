@@ -111,6 +111,7 @@ from debussy.board.model import (
     checked_state,
     fold,
 )
+from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.rules import Rules, core_agents
 from debussy.board.service import Boards
 from debussy.board.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
@@ -130,6 +131,7 @@ from debussy.board.views import (
     ColumnView,
     DecisionView,
     DemandedView,
+    Describe,
     Designate,
     FileView,
     GroupIssues,
@@ -192,6 +194,7 @@ __all__ = [
     "ICONS",
     "MASTER_ROLE",
     "ORCHESTRATOR_ROLE",
+    "REQUEST_ENTRY",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
@@ -218,6 +221,7 @@ __all__ = [
     "ColumnView",
     "DecisionView",
     "DemandedView",
+    "Describe",
     "Designate",
     "Doing",
     "Facts",

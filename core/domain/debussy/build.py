@@ -12,12 +12,15 @@ Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `bu
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from debussy import account, agent, board, card, host, instance, lane, queue, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.queue import Queue, Swept  # by name: on `Debussy`, `queue` is the field
@@ -109,7 +112,15 @@ def build(settings: Settings | None = None) -> Debussy:
     )  # a board's master is told of its cards in Card's words
     accounts = account.wire(ledger, s, sessions)
     keeper = instance.wire(ledger, s, sessions, assignments)
-    cards = card.wire(ledger, s, sessions, assignments, boards, quota=lambda worst: accounts.within(worst))  # a routine asks the quota
+    cards = card.wire(
+        ledger,
+        s,
+        sessions,
+        assignments,
+        boards,
+        quota=lambda worst: accounts.within(worst),
+        wake=lambda b, state: waking(boards, keeper.start, b, state),
+    )  # a routine asks the quota; a request wakes its post
     return Debussy(
         sessions=sessions,
         assignments=assignments,
@@ -121,6 +132,24 @@ def build(settings: Settings | None = None) -> Debussy:
         instance=keeper,
         account=accounts,
     )
+
+
+def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str, state: str) -> Callable[[str, Caller], bool] | None:
+    """Whom a card entering `state` of the board `id` is told to (ADR 0051): the post whose requests the board holds, when the state is
+    where a request is born and reopened: the Instance Master (a new subject of it), or the Board Master (its conversation). Card names no
+    post; it is handed this (`start`: the Instance Master's, a new subject). A refusal (the pause) is `False`: the card is told by a later pass."""
+    if state != board.REQUEST_ENTRY or (to := boards.addressee(id)) is None:
+        return None
+    kind, ref = to
+
+    def tell(text: str, caller: Caller) -> bool:
+        try:
+            start(text, caller) if kind == "instance" else boards.tell(ref, text, caller)
+        except DomainError:
+            return False
+        return True
+
+    return tell
 
 
 @dataclass(frozen=True)

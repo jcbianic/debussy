@@ -311,7 +311,7 @@ _Avoid_: Limit, quota (the account's), capacity (a host's, a board's)
 **Queue**:
 The line of the long commands an instance's sessions and its Director ask to run (`pnpm e2e`, `debussy test`, a build), as its brick holds
 it: each waits its turn, runs when a place is free, and is kept with its output and its return code. It names no brick: its owners are
-opaque keys, and it reads neither Session's runs nor Host's machine (ADR 0051). Declared, never proven: nothing stops a session from running
+opaque keys, and it reads neither Session's runs nor Host's machine (ADR 0052). Declared, never proven: nothing stops a session from running
 a command itself (ADR 0018). French: *file*.
 _Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at once; a board's and Session's are theirs)
 
@@ -544,6 +544,20 @@ one board, fixed when it is created, and enters only a state its board admits. A
 of boards, and a board exists in an instance only. Creating one is asking an assignment (its **author**, of the core's agent `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
+
+**Post board** (*Board de poste*):
+A board whose file says only `model = "poste"` (a name, and if it likes a description, an icon, a colour): its whole definition is the core's
+**post model**, the same for every post (three columns: framing, under way, and a last one that holds both end states, *fait* and *sans-suite*, which stay two states), and it has no **master** (`master = false`). Its cards are the **requests** made of a post (the
+Instance Master's, or a Board Master's). The model is not in the file: it evolves with the core, and the file never needs rewriting
+(ADR 0051). French: *board de poste*.
+_Avoid_: Inbox, queue, ticket board
+
+**Request** (*requête*):
+The card of a post's board, of its only type `requete`, which has no orchestrator: its title is what is asked of the post, its brief the
+detail, its journal what the post notes of it. It goes through four states, each one step from the next: *cadrage* (where it is born),
+*en-cours*, *fait* (an end state, success) and *sans-suite* (an end state, failure: declined, withdrawn or abandoned; the cause is in the
+journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a step ahead of a card. French: *requête*.
+_Avoid_: Demand, ticket, task
 
 **Issue group**:
 Issues of a board's repository on GitHub, named in advance by their filters: their state (open, closed or both), whom they are

@@ -1,5 +1,5 @@
 """model: the Queue brick's words and rules, pure: the states a job goes through, the bounds of the instance's cap, and whether a job
-may start now (ADR 0051).
+may start now (ADR 0052).
 
     STATES           queued → running → done, or cancelled (by a party) or expired (past its timeout); a job that `done` with no
                      return code is a lost one: its supervisor vanished without writing it, or its start never ended (START_GRACE)

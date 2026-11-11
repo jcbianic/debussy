@@ -8,6 +8,11 @@ POST /director {name, password} | {key}
                        the door opened: by the login once it is set (typed on the console's /login), else by the key (the link
                        `debussy start` prints): a session's cookie is set (204); wrong, 401, after a pause (`PAUSE`)
 
+GET  /director/persona {name, has_avatar}: how the Director is shown in a conversation: their login's name, else « Directeur », and
+                       whether they have an image
+GET  /director/avatar  their image (404 while there is none); PUT: the image as the body, its content type given (PNG, JPEG or
+                       WebP, 512 KB at most: 422 otherwise); DELETE: removed. Behind the door, as every route but the two above
+
 `opens` is the door `app.py` puts before every route: /health and these two answer anyone, the others whoever presents a session.
 It makes it harder for a session to speak to the gateway as the Director, never impossible: the key is a file of the Director's
 user, which a session runs as (ADR 0018 D3 holds: no boundary)."""
@@ -25,6 +30,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from debussy.kernel.director import Credentials
+from debussy.kernel.errors import not_found
+from debussy.kernel.errors import refused as refusal
+from debussy.kernel.views import View
 
 OPEN = ("/health", "/director")  # what answers without the key: whether the gateway is up, and where the key is given
 AGE = 24 * 3600  # a session lasts a day: then the Director opens the door again
@@ -32,11 +40,20 @@ PAUSE = 1.0  # after a wrong try, so that passwords are not tried by the thousan
 UNAUTHENTICATED = "la passerelle ne répond qu'au Directeur"
 WRONG_KEY = "cette clé n'est pas celle du Directeur"
 WRONG_LOGIN = "identifiant ou mot de passe incorrect"
+ANONYMOUS = "Directeur"  # how the Director is named while they have set no login
 
 
 class Director(BaseModel):
     director: bool
     asks: Literal["key", "login"]
+
+
+IMAGE_BODY = {"requestBody": {"required": True, "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}}}
+
+
+class Persona(View):
+    name: str
+    has_avatar: bool
 
 
 class Opening(BaseModel):
@@ -104,5 +121,32 @@ def router(credentials: Credentials | None) -> APIRouter:
         done = Response(status_code=204)
         done.set_cookie(cookie(key), session(key, time.time()), max_age=AGE, httponly=True, samesite="lax")
         return done
+
+    def kept() -> Credentials:
+        if credentials is None:
+            raise refusal("NO_CREDENTIALS", "cette passerelle n'a pas d'identifiants du Directeur")
+        return credentials
+
+    @r.get("/director/persona", response_model=Persona)
+    def persona() -> Persona:
+        login = credentials.login() if credentials else None
+        return Persona(name=login.name if login else ANONYMOUS, has_avatar=bool(credentials and credentials.avatar()))
+
+    @r.get("/director/avatar", response_class=Response, responses={200: {"content": {"image/*": {}}}})
+    def avatar() -> Response:
+        image = credentials.avatar() if credentials else None
+        if image is None:
+            raise not_found("AVATAR", "le Directeur n'a pas d'image")
+        return Response(image[0], media_type=image[1], headers={"cache-control": "no-cache", "x-content-type-options": "nosniff"})
+
+    @r.put("/director/avatar", response_model=Persona, openapi_extra=IMAGE_BODY)
+    async def set_avatar(request: Request) -> Persona:
+        kept().set_avatar(await request.body(), request.headers.get("content-type", ""))
+        return persona()
+
+    @r.delete("/director/avatar", response_model=Persona)
+    def clear_avatar() -> Persona:
+        kept().clear_avatar()
+        return persona()
 
     return r
