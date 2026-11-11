@@ -31,6 +31,7 @@ const leave = () => logout().then(() => reloadQuota());   // the header's card: 
 // and whom the console runs for: the brand, the tab's title and its favicon are the instance's (Debussy's when it runs bare).
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
+const master = useInstanceMaster();   // the header's master pill: the subjects (the page Instance's read, shared) and the persona on duty
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
@@ -55,6 +56,7 @@ const bound = useKeymap({
   chosen: () => shortcuts.value?.chosen,
 });
 const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
+await master.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
 </script>
 
@@ -76,6 +78,8 @@ await settledReads();   // what the header and the sidebar draw is read before t
         <template #tools>
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
+          <InstanceMasterPill v-model="master.draft.value" :sessions="master.sessions.value" :persona="master.persona.value" :busy="master.starting.value"
+                              :failure="master.startFailure.value" :now="now" @start="master.start" />
           <InstanceUpdatePill :about="about ?? null" :update="update" :now="now" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" />
         </template>
