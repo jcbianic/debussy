@@ -166,6 +166,33 @@ def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(cli
     assert client.get("/cards/1/artifacts/99").status_code == 404
 
 
+def test_an_artifact_is_never_served_with_the_right_to_run_a_script(client, world, tmp_path):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    for name in ("page.html", "image.svg"):
+        f = tmp_path / name
+        f.write_text("<script>document.cookie</script>")
+        a = world.cards.deposit("1", "demo", f)
+        got = client.get(f"/cards/1/artifacts/{a.id}")
+        policy = got.headers["content-security-policy"]
+        assert "sandbox" in policy.split("; ") and "allow-scripts" not in policy and "allow-same-origin" not in policy
+        assert got.headers["x-content-type-options"] == "nosniff"
+
+
+def test_a_prototype_runs_scripts_but_in_an_opaque_origin(client, world, tmp_path):
+    world.define("auto", AUTO + '[[types.artifacts]]\nid = "maquette"\nform = "prototype"\n')
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    page, other = tmp_path / "p.html", tmp_path / "o.html"
+    page.write_text("<script>1</script>")
+    other.write_text("<script>1</script>")
+    proto = client.get(f"/cards/1/artifacts/{world.cards.deposit('1', 'maquette', page).id}")
+    plain = client.get(f"/cards/1/artifacts/{world.cards.deposit('1', 'demo', other).id}")
+    policy = proto.headers["content-security-policy"]
+    assert policy.split("; ")[0] == "sandbox allow-scripts" and "allow-same-origin" not in policy and "connect-src 'none'" in policy
+    assert "default-src 'none'" in policy and proto.headers["x-content-type-options"] == "nosniff"
+    assert "allow-scripts" not in plain.headers["content-security-policy"]  # another form still runs nothing
+
+
 def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console_carries_no_state(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
