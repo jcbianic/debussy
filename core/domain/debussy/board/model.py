@@ -72,14 +72,17 @@ CORE_KINDS = (
     "comment",
     "progress",
 )  # the kinds the Card brick writes itself
-AWAITS, FAILED = "awaits", "failed"  # the two activities of a card its board puts in order (`[activity] first`, ADR 0023)
+AWAITS, FAILED = (
+    "awaits",
+    "failed",
+)  # what `[activity] first` says comes first: "awaits" is « à toi » (a card that asks or awaits), ADR 0023
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
 STOPPED = ("idle", "failed", "unstarted")  # the activities of a card whose orchestrator stopped without a word, a watch's matter (ADR 0046)
 WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says no `pool`
 POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
-type ActivityWord = Literal["done", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
+type ActivityWord = Literal["done", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
 
 FORMS = ("file", "questionnaire", "link", "captures", "prototype")  # an artifact type's `form`
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
@@ -506,21 +509,24 @@ class Activity:
         works: Works,
         on: Sequence[Sequence[str]],
         lines: Sequence[int],
+        replies: Sequence[int] = (),
         deposits: Mapping[str, int],
         at: Mapping[int, str],
         entered: str,
         now: str,
     ) -> Doing:
         """What a card is doing now (`activity`), since when and whether it is late at `now`. `end`: it is at an end state of its
-        cycle. It awaits the Director for each decision only he takes (`on`: the artifact types it is taken on, one list a decision)
-        and each waiting line he may answer (`lines`: its place in the journal); `awaiting_since` dates the wait from `deposits`
-        and `at`. A wait is `late` once it has lasted this board's `late` minutes. `entered`: when it entered its state, what an
+        cycle. It asks the Director an answer for each waiting line he may answer (`lines`: its place in the journal; `asking_since`
+        dates it from `at`), and awaits his verdict for each decision only he takes (`on`: the artifact types it is taken on, one list
+        a decision; `awaiting_since` dates it from `deposits` and `at`, not before the last of the `replies`, the answers it was
+        given). It never does both: it asks first. A wait is `late` once it has lasted this board's `late` minutes, whichever word. `entered`: when it entered its state, what an
         activity with no date of its own is since."""
-        waits = bool(on or lines)
-        awaiting = awaiting_since(on, deposits, at, entered, lines)
+        asking = asking_since(lines, at)
+        awaiting = awaiting_since(on, deposits, at, entered, replies)
         word = activity(
             end=end,
-            awaits=waits,
+            asks=bool(lines),
+            awaits=bool(on),
             failed_first=self.first == FAILED,
             orchestrated=works.orchestrated,
             orchestrator=works.orchestrator_status,
@@ -529,26 +535,36 @@ class Activity:
             sub_waiting=works.sub_waiting,
         )
         rested = works.ended_at or works.started_at
-        since = {"awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}
-        return Doing(word, since.get(word) or entered, waits and bool(self.late) and minutes(awaiting, now) >= self.late)
+        since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
+        return Doing(word, since, word in ("asks", "awaits") and bool(self.late) and minutes(since, now) >= self.late)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
 
 
 def activity(
-    *, end: bool, awaits: bool, failed_first: bool, orchestrated: bool, orchestrator: str, active: int, turn: int = 0, sub_waiting: int = 0
+    *,
+    end: bool,
+    asks: bool = False,
+    awaits: bool,
+    failed_first: bool,
+    orchestrated: bool,
+    orchestrator: str,
+    active: int,
+    turn: int = 0,
+    sub_waiting: int = 0,
 ) -> ActivityWord:
-    """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `awaits` (a decision the
-    Director alone takes, or a waiting line he may answer: ADR 0024, D13) and `failed` (its orchestrator failed or was lost), in the
-    order its board says; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
+    """What a card is doing now, the first that holds (ADR 0023): `done` at an end state of its board; then `asks` (a waiting line the
+    Director may answer: ADR 0024, D13), `awaits` (a decision he alone takes) and `failed` (its orchestrator failed or was lost): a
+    card that asks is never said to await, and its board says whether `failed` comes before them both; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
     (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its orchestrator, or when a session below
     its own has a message waiting (`sub_waiting`); `unstarted` when its type gives it an orchestrator it does not have; `idle` when its
     orchestrator rests; `manual` when its type gives it none. `orchestrator` is its orchestrator's status, empty when it has none."""
     if end:
         return "done"
-    pair: list[tuple[ActivityWord, bool]] = [("awaits", awaits), ("failed", orchestrator in ("failed", "lost"))]
-    for word, holds in reversed(pair) if failed_first else pair:
+    you: list[tuple[ActivityWord, bool]] = [("asks", asks), ("awaits", awaits)]
+    failed: tuple[ActivityWord, bool] = ("failed", orchestrator in ("failed", "lost"))
+    for word, holds in [failed, *you] if failed_first else [*you, failed]:
         if holds:
             return word
     if turn:
@@ -563,13 +579,19 @@ def activity(
 
 
 def awaiting_since(
-    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, lines: Iterable[int] = ()
+    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, replies: Iterable[int] = ()
 ) -> str:
-    """Since when a card awaits the Director, the earliest of what it awaits (empty: nothing): for each decision, the last deposit of
-    the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none); for each waiting line (`lines`), when it
-    was written. `deposits` and `lines` are journal places, `at` their stamps; a line `at` does not hold is left out."""
-    since = [max((at[deposits[a]] for a in x), default=default) for x in on]
-    return min([*since, *(at[n] for n in lines if n in at)], default="")
+    """Since when a card awaits the Director's verdict, the earliest of what it awaits (empty: nothing): for each decision, the last
+    deposit of the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none), and not before the last
+    answer it was given (`replies`). `deposits` and `replies` are journal places, `at` their stamps; a line `at` does not hold is left out."""
+    last = max((at[n] for n in replies if n in at), default="")
+    return min((max(last, *(at[deposits[a]] for a in x)) if x else max(last, default) for x in on), default="")
+
+
+def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
+    """Since when a card asks the Director an answer: the earliest of the waiting `lines` (journal places, `at` their stamps; empty:
+    none; a line `at` does not hold is left out)."""
+    return min((at[n] for n in lines if n in at), default="")
 
 
 def minutes(since: str, now: str) -> float:

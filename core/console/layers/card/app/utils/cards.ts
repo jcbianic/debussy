@@ -12,7 +12,7 @@ export type CardLine = Schemas["JournalLine"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
-/** A card that awaits the Director, since when; the brick lists them, the longest wait first. */
+/** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];

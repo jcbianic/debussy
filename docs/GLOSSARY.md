@@ -360,7 +360,7 @@ _Avoid_: Log, history, card log
 **Waiting line**:
 A line of a card's journal of a kind another kind answers (`answers`), until a line of the kind that answers it names it by its place
 (`to`; one answer to a line). The card says the lines that wait: the one the Director may answer, by the `by` of the answering kind,
-counts among what the card awaits from him and makes its activity *awaits*; one that only a session may answer does not. The core knows
+counts among what the card waits for from him and makes its activity *asks*; one that only a session may answer does not. The core knows
 only this form, never what a line asks, and a line opens no condition. It is not a questionnaire's question, which an answer of the
 core's kind `reply` settles, an avis (ADR 0025). French: *ligne qui attend*.
 _Avoid_: Question (what a type may call its kind), pending, open (said of a questionnaire's questions)
@@ -472,15 +472,16 @@ the card is; the last one is what is shown of a card at work. French: *avancemen
 _Avoid_: Status, phase, note (a decision's), comment
 
 **Activity**:
-What a card is doing now, in one word the core computes from its state, what it awaits (the decisions the Director alone takes, the
-waiting lines he may answer) and its assignments' sessions: *done*, *awaits* (the Director), *failed*, *running*, *queued* (a gate holds
+What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
+the decisions he alone takes) and its assignments' sessions: *done*, *asks* (an answer from the Director), *awaits* (his verdict;
+never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
 its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
 **Capacity**:
 How many of a board's cards may work at once, a setting of the machine the ledger keeps (0: no limit). A card is *active* when its
-orchestrator has a session and it is neither at an end state nor archived; one that awaits the Director keeps its place. A card put on
+orchestrator has a session and it is neither at an end state nor archived; one that asks or awaits the Director keeps its place. A card put on
 a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
 cards at work stops none (ADR 0034). A board may give a **state** one too (ADR 0036): at most that many cards at it at once, the
 others stay at it in its line. A state may also be **paused** (ADR 0037): no card is placed at it that was not there when it was paused,

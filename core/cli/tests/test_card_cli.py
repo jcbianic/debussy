@@ -303,7 +303,7 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
         cli("card", "write", "--id", "1", "--kind", "question", "Une", "page", "?", env=orchestrator).output.strip() == "written 3 question"
     )
     shown = cli("card", "show", "--id", "1").output
-    assert "activity awaits since 2026-" in shown
+    assert "activity asks since 2026-" in shown
     assert "waits for an answer to the line 3 « Question au Directeur » from the Director: Une page ?" in shown
     assert "its journal takes (card write): question (by session), answer (by director, answers question)" in shown
     r = cli("card", "write", "--id", "1", "--kind", "answer", "--to", "3", "Une seule.")
@@ -355,7 +355,7 @@ def test_awaiting_lists_the_cards_that_await_the_director(world, tmp_path, cli):
     f.write_bytes(b"GIF89a")
     cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
     out = cli("card", "awaiting").output
-    assert "Le tableau" in out and "since " in out and out.rstrip().endswith("-- 1 card(s) await the Director")
+    assert "Le tableau" in out and "awaits since " in out and out.rstrip().endswith("-- 1 card(s) await the Director")
     assert [a["card"]["id"] for a in json.loads(cli("card", "awaiting", "--json").output)["cards"]] == [1]
 
 
