@@ -1,6 +1,6 @@
 """store: the Agent brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own tables, `assignments` (what an agent was born with) and `agent_proposals` (what a learning
-proposes). What its sessions say of it (how many, their
+brick's dataclasses. It writes only its own tables, `assignments` (what an agent was born with), `agent_proposals` (what a learning
+proposes) and `assignment_ended` (where its pass read the runs that ended up to). What its sessions say of it (how many, their
 cost, whether all are archived) is read from Session's table in a join, never kept twice; its current session is Session's to pick
 (`Sessions.held`).
 
@@ -93,6 +93,11 @@ SCHEMA_V7 = """
       proposed_at TEXT NOT NULL, file TEXT NOT NULL, why TEXT NOT NULL, base TEXT NOT NULL DEFAULT '',
       decision TEXT NOT NULL DEFAULT '' CHECK (decision IN ('', 'accepted', 'refused')), decided_at TEXT NOT NULL DEFAULT '');
     CREATE INDEX agent_proposals_agent ON agent_proposals(agent);
+"""
+
+# 8. Where the pass read the runs that ended up to (`Sessions.ended`): the cursor it keeps, one row, none before its first pass.
+SCHEMA_V8 = """
+    CREATE TABLE assignment_ended (id INTEGER PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL);
 """
 
 # An agent's sessions, counted and summed, and what an agent owner is called.
@@ -218,12 +223,27 @@ class AssignmentStore:
         sql, args = self._where(owner=owner, role=role, archived=archived)
         return int(self._db.execute(f"SELECT COUNT(*) FROM ({_LISTED}) x{sql}", args).fetchone()[0])
 
+    def cursor(self) -> int | None:
+        """Where the pass read the runs that ended up to (`Sessions.ended`); None before its first pass."""
+        row = self._db.execute("SELECT cursor FROM assignment_ended WHERE id = 1").fetchone()
+        return int(row[0]) if row else None
+
+    def save_cursor(self, cursor: int) -> None:
+        self._db.execute(
+            "INSERT INTO assignment_ended (id, cursor) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET cursor = excluded.cursor", (cursor,)
+        )
+
     def propose(self, p: ProposalEntry) -> ProposalEntry:
         cur = self._db.execute(
             "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why, base) VALUES (?, ?, ?, ?, ?, ?)",
             (p.agent, p.assignment, p.proposed_at, p.file, p.why, p.base),
         )
         return replace(p, id=cur.lastrowid)
+
+    def decide(self, id: int, decision: str, at: str) -> bool:
+        """The Director's decision written on a proposal not decided yet; False when it already was."""
+        cur = self._db.execute("UPDATE agent_proposals SET decision = ?, decided_at = ? WHERE id = ? AND decision = ''", (decision, at, id))
+        return cur.rowcount == 1
 
     def proposals(self, agent: str) -> list[ProposalEntry]:
         """What the learnings of `agent` proposed, newest first."""
