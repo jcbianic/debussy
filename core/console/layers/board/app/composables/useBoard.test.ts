@@ -9,6 +9,7 @@ startEach(import.meta.url);
 const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], total: 0, turns: { capacity, active: [1], queue: [2], paused } });
 const open = async (capacity = 1) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/cards/board/b1", cards(capacity));
   return mountComposable(() => useBoard(ref("b1")));
 };
@@ -29,7 +30,9 @@ test("the board is paused or resumed with no state, and the board read again fol
   assert.equal(result.turns.value.paused, false);
   gateway.on("PUT /api/boards/b1/pause", { board: "b1", state: "", paused: true });
   gateway.on("GET /api/cards/board/b1", cards(3, true));
+  const lists = gateway.to("GET /api/boards").length;
   await result.setBoardPause(true);
+  assert.ok(gateway.to("GET /api/boards").length > lists);   // the sidebar's list follows at once
   assert.deepEqual(gateway.to("PUT /api/boards/b1/pause")[0]?.body, { state: "", paused: true });
   assert.deepEqual([result.turns.value.paused, result.turns.value.capacity], [true, 3]);
   gateway.on("PUT /api/boards/b1/pause", { board: "b1", state: "", paused: false });
