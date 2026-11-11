@@ -1,7 +1,8 @@
 """stack: what `debussy start` runs together: the gateway and the console, prepared and supervised as one.
 
-`Site` is where it runs: the checkout (none once Debussy is installed), the runtime, the instance's folder (if any), and the two ports (DEBUSSY_GATEWAY_PORT, default 3151, and
-DEBUSSY_CONSOLE_PORT, default 3150, both on 127.0.0.1), the only settings that belong to the edges and not to a brick.
+`Site` is where it runs: the checkout (none once Debussy is installed), the runtime, the instance's folder (if any), and the two ports on
+127.0.0.1, each from the first that gives it: an option of `debussy start`, DEBUSSY_GATEWAY_PORT or DEBUSSY_CONSOLE_PORT, the instance's
+`[ports]` (`debussy.toml`), then 3151 and 3150; `Site` keeps where each came from, for `debussy start` to say.
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
 group and wait until it answers), `wait` (block until one exits, a restart is asked, or until interrupted), `down` (stop them all). The processes, the
@@ -32,10 +33,10 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from debussy.kernel.errors import invalid
-from debussy.kernel.instance import debussy_version
+from debussy.kernel.instance import Ports, debussy_version, is_port
 from debussy.kernel.settings import Settings
 
 MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
@@ -46,17 +47,19 @@ SOURCES = ("app", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lo
 SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
 STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
 PIDFILE = "debussy.pid"
+Origin = Literal["option", "environment", "debussy.toml", "default"]
 RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
 
 
-def _port(env: Mapping[str, str], name: str, default: int) -> int:
-    """The port the environment gives in `name` (`default` when it gives none): a number from 1 to 65535, or the request is invalid."""
+def _port(env: Mapping[str, str], name: str, file: int, default: int) -> tuple[int, Origin]:
+    """The port the environment gives in `name`, else the instance's file's (`file`; the `default` where it says none), and where it
+    came from: a number from 1 to 65535, or the request is invalid."""
     given = env.get(name, "")
     if not given:
-        return default
-    if not given.isdecimal() or not 0 < int(given) < 65536:
+        return (file, "debussy.toml") if file != default else (default, "default")
+    if not given.isdecimal() or not is_port(int(given)):
         raise invalid("PORT", f"port invalide : {name} vaut « {given} », il faut un nombre de 1 à 65535")
-    return int(given)
+    return int(given), "environment"
 
 
 @dataclass(frozen=True)
@@ -66,11 +69,18 @@ class Site:
     gateway_port: int = 3151
     console_port: int = 3150
     instance: Path | None = None  # the instance's folder, handed to the gateway, so the sessions it runs know it too
+    gateway_from: Origin = "default"  # where each port came from
+    console_from: Origin = "default"
 
     @classmethod
     def of(cls, s: Settings) -> Site:
-        ports = (_port(s.env, "DEBUSSY_GATEWAY_PORT", 3151), _port(s.env, "DEBUSSY_CONSOLE_PORT", 3150))
-        return cls(s.home, s.runtime, *ports, instance=s.instance.folder if s.instance else None)
+        ports = s.instance.ports if s.instance else Ports()
+        (gateway, gateway_from), (console, console_from) = (
+            _port(s.env, "DEBUSSY_GATEWAY_PORT", ports.gateway, Ports().gateway),
+            _port(s.env, "DEBUSSY_CONSOLE_PORT", ports.console, Ports().console),
+        )
+        folder = s.instance.folder if s.instance else None
+        return cls(s.home, s.runtime, gateway, console, folder, gateway_from, console_from)
 
     @property
     def console_dir(self) -> Path:
@@ -103,6 +113,7 @@ class Command:
     env: Mapping[str, str] = field(default_factory=dict)
     url: str = ""
     marker: tuple[Path, str] | None = None
+    origin: str = ""  # for a service: where its port was set (`Origin`), said when something else already answers there
 
 
 def stage_console(s: Site, shipped: Path | None = None, version: str | None = None) -> bool:
@@ -206,6 +217,7 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
             | ({"DEBUSSY_HOME": str(s.home)} if s.home else {})
             | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {}),
             url=f"{s.gateway_url}/health",
+            origin=s.gateway_from,
         )
     ]
     if console:
@@ -215,7 +227,7 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
             if dev
             else ("node", ".output/server/index.mjs")
         )
-        out.append(Command("console", argv, s.console_dir, {**env, "PORT": str(s.console_port)}, url=s.console_url))
+        out.append(Command("console", argv, s.console_dir, {**env, "PORT": str(s.console_port)}, url=s.console_url, origin=s.console_from))
     return out
 
 
@@ -278,7 +290,8 @@ class Stack:
             for sv in services:
                 self._need(sv)
                 if sv.url and self._probe(sv.url):
-                    raise StartError(f"{sv.name}: {sv.url} already answers, something else is running there")
+                    where = f" (port from {sv.origin})" if sv.origin else ""
+                    raise StartError(f"{sv.name}: {sv.url} already answers, something else is running there{where}")
                 log = self._logs / f"{sv.name}.log"
                 with open(log, "ab") as out:
                     proc = self._popen(

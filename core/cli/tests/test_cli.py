@@ -396,6 +396,36 @@ def test_a_restart_asked_stops_everything_reads_the_definition_again_and_starts_
     assert (again.instance.name, again.runtime) == ("Démo II", tmp_path / "runtime")  # type: ignore[union-attr]
 
 
+def ported(tmp_path, ports="[ports]\ngateway = 3251\nconsole = 3250\n"):
+    def write():
+        (tmp_path / "demo" / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n' + ports)
+
+    return write
+
+
+def test_start_says_where_each_port_comes_from(start_cmd, FakeStack):
+    r = start_cmd(FakeStack(), "--console-port", "4001")
+    assert "ports: gateway :3151 (default), console :4001 (option)" in r.output.splitlines()
+
+
+def test_a_restart_listens_where_the_definition_now_says(tmp_path, start_cmd, FakeStack):
+    fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path)), lambda until: None])
+    r = start_cmd(fake)
+    assert r.exit_code == 0, r.output
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:3151, console http://127.0.0.1:3150") == 1
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:3251, console http://127.0.0.1:3250") == 1
+    assert "ports: gateway :3251 (debussy.toml), console :3250 (debussy.toml)" in r.output.splitlines()
+
+
+def test_a_port_the_launch_fixed_holds_across_a_restart_the_other_follows_the_definition(tmp_path, start_cmd, FakeStack):
+    fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path)), lambda until: None])
+    r = start_cmd(fake, "--gateway-port", "4000")
+    assert r.exit_code == 0, r.output
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:4000, console http://127.0.0.1:3150") == 1
+    assert r.output.count("debussy is up: gateway http://127.0.0.1:4000, console http://127.0.0.1:3250") == 1
+    assert "ports: gateway :4000 (option), console :3250 (debussy.toml)" in r.output.splitlines()
+
+
 def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(tmp_path, start_cmd, FakeStack):
     def broken():
         (tmp_path / "demo" / "debussy.toml").write_text("[instance]\n")

@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from debussy.kernel.errors import DomainError
 from debussy.kernel.settings import Settings
 from debussy_cli import stack
 from debussy_cli.stack import Command, Stack, StartError
@@ -111,6 +112,45 @@ def test_the_services_start_gateway_first(tmp_path):
     assert co.env["PORT"] == "4001" and co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:4000" and co.cwd == tmp_path / "core" / "console"
 
 
+def an_instance(tmp_path, ports=""):
+    folder = tmp_path / "acme"
+    folder.mkdir(exist_ok=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n' + ports)
+    return {"DEBUSSY_INSTANCE": str(folder), "XDG_STATE_HOME": str(tmp_path / "st")}
+
+
+def test_the_ports_come_from_the_default_then_the_file_then_the_environment(tmp_path):
+    none = settings(tmp_path)
+    assert (none.gateway_port, none.console_port, none.gateway_from, none.console_from) == (3151, 3150, "default", "default")
+    bare = settings(tmp_path, **an_instance(tmp_path))
+    assert (bare.gateway_port, bare.console_port, bare.gateway_from) == (3151, 3150, "default")
+    file = an_instance(tmp_path, "[ports]\ngateway = 3251\nconsole = 3250\n")
+    s = settings(tmp_path, **file)
+    assert (s.gateway_port, s.console_port, s.gateway_from, s.console_from) == (3251, 3250, "debussy.toml", "debussy.toml")
+    s = settings(tmp_path, DEBUSSY_GATEWAY_PORT="4000", **file)
+    assert (s.gateway_port, s.gateway_from) == (4000, "environment")  # the environment beats the file...
+    assert (s.console_port, s.console_from) == (3250, "debussy.toml")  # ...for the port it names alone
+
+
+def test_a_port_the_file_leaves_out_keeps_its_default_and_says_so(tmp_path):
+    s = settings(tmp_path, **an_instance(tmp_path, "[ports]\nconsole = 3250\n"))
+    assert (s.gateway_port, s.gateway_from, s.console_port, s.console_from) == (3151, "default", 3250, "debussy.toml")
+
+
+def test_the_services_listen_where_the_file_says(tmp_path):
+    s = settings(tmp_path, **an_instance(tmp_path, "[ports]\ngateway = 3251\nconsole = 3250\n"))
+    gw, co = stack.commands(s)
+    assert gw.env["DEBUSSY_GATEWAY_PORT"] == "3251" and gw.url == "http://127.0.0.1:3251/health"
+    assert co.env["PORT"] == "3250" and co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:3251"
+
+
+@pytest.mark.parametrize("given", ["0", "65536", "abc", "-1", "3.5"])
+def test_a_port_the_environment_gives_wrong_is_invalid_whatever_the_file_says(tmp_path, given):
+    with pytest.raises(DomainError) as e:
+        settings(tmp_path, DEBUSSY_CONSOLE_PORT=given, **an_instance(tmp_path, "[ports]\nconsole = 3250\n"))
+    assert e.value.code == "PORT" and "DEBUSSY_CONSOLE_PORT" in e.value.why
+
+
 def test_the_gateway_is_told_the_instance_so_the_sessions_it_runs_know_it(tmp_path):
     assert "DEBUSSY_INSTANCE" not in stack.commands(settings(tmp_path))[0].env
     folder = tmp_path / "acme"
@@ -181,6 +221,18 @@ class Fakes:
 
 def svc(name, url="http://x/", **kw):
     return Command(name, (name,), kw.pop("cwd", None) or __import__("pathlib").Path("/"), url=url, **kw)
+
+
+def test_a_port_that_already_answers_says_where_it_was_set(tmp_path):
+    f = Fakes(tmp_path)
+    f.answers["http://c/"] = True
+    with pytest.raises(StartError, match=r"http://c/ already answers.*\(port from debussy\.toml\)"):
+        f.stack.up([svc("console", "http://c/", origin="debussy.toml")])
+
+
+def test_the_services_say_where_their_port_came_from(tmp_path):
+    s = settings(tmp_path, DEBUSSY_GATEWAY_PORT="4000", **an_instance(tmp_path, "[ports]\nconsole = 3250\n"))
+    assert [c.origin for c in stack.commands(s)] == ["environment", "debussy.toml"]
 
 
 def test_up_starts_each_service_in_its_own_process_group_and_waits_for_it(tmp_path):
