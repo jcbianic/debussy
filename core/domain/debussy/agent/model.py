@@ -8,7 +8,8 @@ line, `under`), or something of a brick above, which Agent keeps as an opaque
 when all its sessions are.
 
 A **version of an agent** is what it was when an assignment was born: its instructions and its permissions (`fingerprint`, ADR 0042
-D2); its versions are its assignments grouped by it (`versions`).
+D2); its versions are its assignments grouped by it (`versions`), and what changes from one agent to another, `changed`. A **proposal**
+is a new version of an agent's file, as a learning proposes it for the Director to decide (`ProposalEntry`, ADR 0042 D8).
 
 The agents of a post **compare** on its assignments (ADR 0042, D9): each assignment's cost is its tree's, its delegations included, and
 its duration the time a run of its tree went (`worked`); what a brick above says of each owner's work (its outcome, the Director's
@@ -151,9 +152,21 @@ def fingerprint(agent: str, args: str = "") -> str:
     Code (`args`): its permissions exactly, from its definition (`--agents`), its instructions as they were added to its system prompt
     (`--append-system-prompt`), its persona's name and personality first when it had any; one adopted before any declaration (`''`) is
     of the version of one born of an agent declared nowhere."""
-    words: dict[str, Any] = json.loads(agent) if agent else _from_claude_code(json.loads(args) if args else [])
-    kept = {k: (words.get(k) or "").strip() if k == "instructions" else _set(words.get(k)) for k in VERSIONED}
+    kept = _versioned(agent, args)
     return hashlib.sha256(json.dumps(kept, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()[:FINGERPRINT]
+
+
+def changed(before: str, after: str) -> list[str]:
+    """What makes a version (`VERSIONED`) that differs from the agent `before` to the agent `after` (each kept whole, `Agent.kept`),
+    read as `fingerprint` reads them: none, the same version."""
+    a, b = _versioned(before), _versioned(after)
+    return [k for k in VERSIONED if a[k] != b[k]]
+
+
+def _versioned(agent: str, args: str = "") -> dict[str, Any]:
+    """What makes the version of an agent kept whole (`agent`), else of its words for Claude Code (`args`), each read as it counts."""
+    words: dict[str, Any] = json.loads(agent) if agent else _from_claude_code(json.loads(args) if args else [])
+    return {k: (words.get(k) or "").strip() if k == "instructions" else _set(words.get(k)) for k in VERSIONED}
 
 
 def _set(names: list[str] | None) -> list[str] | None:
@@ -170,6 +183,21 @@ def _from_claude_code(args: list[str]) -> dict[str, Any]:
         "allowed_tools": defined.get("tools"),
         "disallowed_tools": defined.get("disallowedTools"),
     }
+
+
+@dataclass(frozen=True)
+class ProposalEntry:
+    """A new version of an agent's file, as a learning proposes it (ADR 0042, D8): the file whole and why, for the Director to decide."""
+
+    agent: str  # the agent it would change, by id
+    assignment: int  # the learning that proposes it: an assignment owned by `agent:<agent>`
+    proposed_at: str
+    file: str  # `agents/<agent>.toml` as it would be, whole
+    why: str
+    base: str = ""  # the file it was proposed over, as it was written then; '' when there was none
+    decision: str = ""  # "": the Director has not decided; accepted | refused
+    decided_at: str = ""
+    id: int | None = None  # the ledger's, None before it is added
 
 
 @dataclass(frozen=True)
