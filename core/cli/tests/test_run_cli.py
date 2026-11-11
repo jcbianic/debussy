@@ -158,3 +158,26 @@ def test_a_command_run_here_takes_the_timeout_of_the_ceilings_unless_it_asks_for
     cli("run", "--detach", "--", "a")
     cli("run", "--detach", "--timeout", "90", "--", "b")
     assert [j.timeout_s for j in world.queue.list()] == [600, 90]
+
+
+def test_the_job_is_queued_with_the_environment_of_the_command_that_asked(world, cli, monkeypatch):
+    world.executor.stay = True
+    cli("run", "--detach", "--", "x", env={"A_SESSION_VARIABLE": "kept"})
+    assert world.executor.envs[1]["A_SESSION_VARIABLE"] == "kept"
+    assert "PATH" in world.executor.envs[1]
+
+
+def test_under_a_job_a_command_runs_in_line_with_its_output_and_exact_code_and_is_not_queued(world, cli, capfd):
+    env = {"DEBUSSY_JOB_ID": "7"}
+    r = cli("run", "--", "sh", "-c", "echo inline; exit 3", env=env)
+    assert (r.exit_code, capfd.readouterr().out) == (3, "inline\n")  # the command writes to the terminal itself
+    assert cli("run", "--", "no-such-command-here", env=env).exit_code == 127
+    assert world.queue.list() == []  # nothing waited for a place: the job that runs it holds the only one
+
+
+def test_under_a_job_there_is_no_detaching_and_the_timeout_still_stops_the_command(world, cli):
+    env = {"DEBUSSY_JOB_ID": "7"}
+    r = cli("run", "--detach", "--", "true", env=env)
+    assert r.exit_code == 2 and "en ligne" in r.output  # refused in words: nothing to detach from
+    assert cli("run", "--timeout", "1", "--", "sleep", "30", env=env).exit_code == 124
+    assert world.queue.list() == []

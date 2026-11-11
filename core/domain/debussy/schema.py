@@ -65,6 +65,7 @@ MIGRATIONS: tuple[str, ...] = (
     queue.SCHEMA_V2,  # 47. queue_ceilings: the cap, the default timeout and the holding level, the Director's to set (ADR 0052)
     board.SCHEMA_V10,  # 48. board_queue_share: how many of a board's jobs the queue lets run at once, this machine's (ADR 0052)
     queue.SCHEMA_V3,  # 49. jobs.group_share: the share of its group's jobs running at once that a job was born with (ADR 0052)
+    queue.SCHEMA_V4,  # 50. jobs.env: the environment a job was asked in, given back to it when it starts (ADR 0052)
 )
 
 

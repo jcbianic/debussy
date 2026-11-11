@@ -1,7 +1,9 @@
 """run: the Queue brick in the CLI, `debussy run`. Each verb calls `Queue` and prints its view.
 
 debussy run [--detach] [--timeout S] -- <command…>   queue the command and wait for it here: its output as it comes, then its exact
-                                                     return code (127: no such command); --detach prints the job's id instead
+                                                     return code (127: no such command); --detach prints the job's id instead. The job
+                                                     runs in this command's environment. Under a job (DEBUSSY_JOB_ID) there is no line to
+                                                     wait in, the job holds the place: the command runs in line, with --timeout, no --detach
 debussy run list [--json]                            the jobs, in the order they were asked
 debussy run show --id N [--json]                     a job: its state, its place in line and why it waits, its instants, its return code
 debussy run output --id N [--offset B]               what the job wrote, from byte B on
@@ -18,13 +20,15 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from typing import Annotated
 
 import typer
 import typer.core
 from typer._click.core import Context
 
-from debussy.queue import Ceilings, JobView, SetCeilings, duration
+from debussy.kernel.errors import invalid
+from debussy.queue import Ceilings, JobView, SetCeilings, duration, inside_a_job
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.common import duration as words
@@ -84,6 +88,21 @@ def _code(j: JobView) -> int:
     return j.returncode if j.returncode is not None else {"expired": 124, "cancelled": 130}.get(j.state, 1)
 
 
+def _in_line(argv: list[str], detach: bool, timeout: int | None) -> int:
+    """Run `argv` here, under a job: it holds the place the command would wait for, so a line of one would deadlock. Output goes straight
+    through; the exit code is the command's own (127: none such, 124: past `timeout`)."""
+    if detach:
+        raise invalid("INLINE", "dans un job, une commande s'exécute en ligne : il n'y a rien à détacher, pas de --detach")
+    try:
+        return subprocess.run(argv, timeout=timeout).returncode
+    except FileNotFoundError:
+        typer.echo(f"{argv[0]}: command not found", err=True)
+        return 127
+    except subprocess.TimeoutExpired:
+        typer.echo(f"{argv[0]}: past its timeout", err=True)
+        return 124
+
+
 @app.callback()
 @guarded
 def run(
@@ -98,8 +117,10 @@ def run(
     if not argv:
         typer.echo(ctx.get_help())
         raise typer.Exit(2)
+    if inside_a_job(os.environ):
+        raise typer.Exit(_in_line(argv, detach, timeout))
     queue = wiring.debussy().queue
-    job = queue.submit(argv, os.getcwd(), caller_of(wiring.debussy()), timeout)
+    job = queue.submit(argv, os.getcwd(), caller_of(wiring.debussy()), timeout, os.environ)
     if detach:
         typer.echo(job.id)
         return

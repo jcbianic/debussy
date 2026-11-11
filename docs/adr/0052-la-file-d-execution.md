@@ -29,6 +29,14 @@ aucune arête. (Écarté : la placer au-dessus de Host, une arête de plus.)
 job est exécuté par un superviseur dans son propre groupe de processus, sa sortie écrite dans `<runtime>/jobs/<id>.out`. Le propriétaire est
 l'appelant dérivé (`DEBUSSY_SESSION_ID`, sinon le Directeur). Livré : la table (`SCHEMA_V1`, avec `group_key` et `timeout_s` pour la suite), les états (`model.STATES`), `Queue.list()` (tranche 1) ; `submit`, `get`, `wait`, `output`, la passe, le superviseur et `debussy run` (tranche 2).
 
+**D3 bis. L'environnement du job est celui de son appelant, et un job ne fait pas la queue derrière lui-même** (livré, tranche 7.0). `debussy run` copie son
+environnement sur la ligne du job au dépôt (`jobs.env`, JSON, `SCHEMA_V4`) et le superviseur le restitue, quel que soit le processus (la CLI, la passerelle) dont la passe
+démarre le job : sans cela, un job parti par la passerelle n'aurait ni le `PATH` de la session ni ses variables. L'environnement entier est gardé, non une liste blanche, que
+chaque variable utile aurait fait grossir ; il reste dans le grand livre, que seul l'utilisateur de la machine lit, et **n'est jamais montré** par une vue. Le superviseur pose
+`DEBUSSY_JOB_ID` ; un `debussy run` lancé sous un job (cette variable posée) **exécute la commande en ligne**, sans file, avec son code retour et son `--timeout` : le job
+tient la seule place qu'il attendrait, une file de plus serait un interblocage. `--detach` y est refusé (il n'y a rien à détacher). C'était le plus frugal : refuser aurait
+cassé `debussy test` lancé comme job, dont la tranche d'adoption met les étapes en file.
+
 **D4. Admission, pure** comme `session.gates.admit` (`queue/model.py`). Le PAUSE refuse ; la **capacité** retient (le job est gardé, la passe le démarre quand
 une place se libère, dans l'ordre d'arrivée) ; **la machine retient** (livré, tranche 5) : un niveau au moins égal à `hold_at` (réglage d'instance, `bad` par défaut ;
 `warn` le fait retenir dès `warn`) garde le job en attente, jamais un job qui court n'est interrompu ; à `warn`, quand la file retient à `bad`, la passe ne démarre
