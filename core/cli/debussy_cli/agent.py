@@ -9,6 +9,9 @@
     debussy agent show --name ID [--json]
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions,
         its learnings and what they proposed
+    debussy agent delegate --to ID [--brief B] [--name N] [--title T] [--json] TEXT…
+        from a session of an assignment: ask an agent below its own in the line (reports_to) for a piece of work, a delegation its
+        assignment owns; refused (3) out of the line. Prints `<outcome> <name> run <n>`
     debussy agent compare --name ID [--json]
         the agents of each post it holds compared on the post's assignments, by agent and by version, always with their number
     debussy agent learn --name ID [--among version|last|all] [--last N] [--json]
@@ -37,6 +40,7 @@ from debussy.agent import (
     AssignmentDetail,
     AssignmentListing,
     AssignmentView,
+    Delegation,
     Learning,
     Tallied,
 )
@@ -177,6 +181,26 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().assignments.agent(name.strip()), as_json, text)
+
+
+@agents.command()
+@guarded
+def delegate(
+    text: Annotated[list[str] | None, typer.Argument(help="What to ask (words joined), told after the brief.")] = None,
+    to: Annotated[str, typer.Option("--to", help="The agent asked: its id, below yours in the line (reports_to).")] = "",
+    brief: Annotated[str, typer.Option(help="What the delegation works on, told first to its first session.")] = "",
+    name: Annotated[str, typer.Option(help="The delegation's name, to speak to it again (default: one is given).")] = "",
+    title: Annotated[str, typer.Option(help="What its sessions are for, in a few words.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Delegate a piece of work, from the session of an assignment (DEBUSSY_SESSION_ID): an agent below yours in the line of the agents
+    (reports_to in its file, directly or further down) is given it, as an assignment your own owns; its first session is told the
+    brief, then the text, and works in your folder. Again with the same --name, the same delegation is told. Refused (3) to an agent
+    out of your line, to an agent with nobody under it, and outside the session of an assignment."""
+    debussy = wiring.debussy()
+    req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title)
+    told = debussy.assignments.delegate(req, caller_of(debussy))
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
 @agents.command("compare")

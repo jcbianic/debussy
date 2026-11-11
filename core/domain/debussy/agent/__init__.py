@@ -10,6 +10,8 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.tell(AssignmentTell(name="lead-7", text="go", birth=Birth(role="lead", owner="ticket:7", brief="…")), caller)   # born, then told
     assignments.tell(AssignmentTell(name="lead-7", text="et ensuite ?"), caller)          # told through its current session
     assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"), caller)       # an agent that owns before it speaks: no session yet
+    assignments.delegate(Delegation(to="satie", brief="Relis la PR 12.", text="go"), session)   # a session of an assignment asks an agent
+                                  # below its own in the line (ADR 0042, D7): a delegation, owned by its assignment; refused out of the line
     assignments.get("lead-7"); assignments.get("assignment:3")      # the agent, its current session, all its sessions
     assignments.list(owner="ticket:7", role="lead")       # the assignments not archived, newest first
     assignments.agents()                                   # every agent declared (the core's, the instance's) or played, each completed, with its assignments
@@ -65,6 +67,7 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    Delegation,
     Learning,
     OwnerWork,
     PostHolder,
@@ -117,6 +120,7 @@ __all__ = [
     "AssignmentView",
     "Assignments",
     "Birth",
+    "Delegation",
     "Learning",
     "OwnerWork",
     "Persona",

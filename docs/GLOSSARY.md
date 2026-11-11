@@ -266,7 +266,8 @@ _Avoid_: Version alone (a card's artifacts have theirs), revision, release
 
 **Delegation**:
 An assignment whose owner is another assignment: a subject the Director opens under the Instance Master, a review an orchestrator asks
-for. French: *délégation*.
+for. A session of an assignment delegates only to an agent below its own in the line of who **reports to** whom, directly or further
+down (`debussy agent delegate`); its delegation works where its own works. French: *délégation*.
 _Avoid_: Sub-agent (ADR 0028's word), sub-session (a session's), child, helper
 
 **Relief**:

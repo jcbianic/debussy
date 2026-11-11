@@ -1775,6 +1775,7 @@ test("the Organisation page, reached from the sidebar, draws the agents the core
   assert.match(await page.locator("[data-test=org-post]").first().innerText(), /^Instance Master[\s\S]*instance-master/);   // the instance's first
   await page.keyboard.press("d");   // its departments: the core's agents bear none, one column
   await page.waitForURL(/view=departments/);
+  await page.locator("[data-test=org-department]").first().waitFor();   // the URL changes before the view is drawn
   assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
   await page.keyboard.press("a");   // a command per view, kept in the URL
   await page.waitForURL(/view=tree/);
