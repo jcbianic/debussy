@@ -5,7 +5,7 @@ import { useSessionCeilings } from "./useSessionCeilings.ts";
 
 startEach(import.meta.url);
 
-const ceilings = (cap: number, cap_source = "ledger") => ({ cap, cap_source, cap_min: 1, cap_max: 99 });
+const ceilings = (cap: number, cap_source = "ledger") => ({ cap, cap_source, cap_min: 1, cap_max: 99, budget_usd: null, period: "day", spent: 0, budget_min: 0.01 });
 const open = () => mountComposable(() => useSessionCeilings());
 
 test("the ceilings are read, and a poll that answers the same leaves them as they are", async () => {
@@ -50,5 +50,28 @@ test("a refusal keeps the gateway's French message, and the cap as it was", asyn
   assert.equal(await result.set(2), false);
   assert.match(result.failure.value, /seul le Directeur règle les plafonds/);
   assert.equal(result.ceilings.value?.cap, 4);
+  await unmount();
+});
+
+test("a budget set is sent with its period, kept as the gateway answers, and the capacity read again", async () => {
+  gateway.on("GET /api/sessions/ceilings", ceilings(4, "default"));
+  gateway.on("GET /api/sessions", { capacity: { running: 0, cap: 4, waiting: 0, paused: false } });
+  gateway.on("PUT /api/sessions/ceilings", { ...ceilings(4, "default"), budget_usd: 12.5, period: "week" });
+  const { result, unmount } = await open();
+  const before = gateway.to("GET /api/sessions").length;
+  assert.equal(await result.setBudget(12.5, "week"), true);
+  assert.deepEqual(gateway.to("PUT /api/sessions/ceilings").at(-1)?.body, { budget_usd: 12.5, period: "week" });
+  assert.equal(result.ceilings.value?.budget_usd, 12.5);
+  assert.ok(gateway.to("GET /api/sessions").length > before, "the badge's capacity is read again");
+  await unmount();
+});
+
+test("lifting the budget sends no_budget", async () => {
+  gateway.on("GET /api/sessions/ceilings", { ...ceilings(4, "default"), budget_usd: 5 });
+  gateway.on("PUT /api/sessions/ceilings", ceilings(4, "default"));
+  const { result, unmount } = await open();
+  assert.equal(await result.clearBudget(), true);
+  assert.deepEqual(gateway.to("PUT /api/sessions/ceilings").at(-1)?.body, { no_budget: true });
+  assert.equal(result.ceilings.value?.budget_usd, null);
   await unmount();
 });

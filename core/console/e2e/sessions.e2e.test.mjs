@@ -1892,6 +1892,27 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
   assert.equal((await cap.innerText()).trim(), "4");
 });
 
+test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, a reached budget holds the message and waits for the Director on the instance's page, and « Sans budget » lifts it", async () => {
+  await page.goto(`${BASE}/sessions`);
+  await page.locator("[data-test=ceilings-budget]").fill("0.01");   // a cent: the fake claude's runs cost 0.03 each, the ones before count too
+  await page.selectOption("[data-test=ceilings-period]", "week");
+  await page.click("[data-test=ceilings-budget-set]");
+  await page.locator("[data-test=ceilings-no-budget]").waitFor();
+  await page.locator("[data-test=capacity-budget]", { hasText: "(7 j)" }).waitFor({ timeout: 20000 });
+  const create = (name, text) => gateway("/sessions", { method: "POST", headers: json, body: JSON.stringify({ name, text, start: { cwd: tmp, owner: "director" } }) }).then((r) => r.json());
+  const held = await create("budget-un", "attends le budget");
+  assert.equal(held.outcome, "held");
+  assert.match(held.why, /budget atteint/);
+  await page.locator("[data-test=capacity-budget-held]").waitFor({ timeout: 20000 });
+  assert.match(await page.locator("[data-test=capacity-budget]").innerText(), /budget \$\d+\.\d\d \/ \$0\.01 \(7 j\)/);
+  await page.goto(`${BASE}/instance`);
+  await page.locator("[data-test=attention-budget]", { hasText: "Budget atteint : les messages attendent" }).waitFor({ timeout: 20000 });
+  await page.goto(`${BASE}/sessions`);
+  await page.click("[data-test=ceilings-no-budget]");   // lifting it delivers what was held, and the line goes
+  await page.locator("[data-test=capacity-budget]").waitFor({ state: "detached", timeout: 20000 });
+  assert.equal((await (await gateway("/sessions/ceilings")).json()).budget_usd, null);
+});
+
 test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
   writeFileSync(join(instance, "boards", "capacite.toml"),
     '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');

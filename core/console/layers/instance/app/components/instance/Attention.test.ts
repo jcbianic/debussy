@@ -47,3 +47,11 @@ test("nothing waits: it says so", async () => {
   assert.equal(find("[data-test=attention-none]")!.textContent, "Rien ne vous attend.");
   assert.equal(find(".pill"), null);
 });
+
+test("a reached budget is a warning line with nothing to press: the Director lifts it in the Sessions' rail", async () => {
+  const budget: Item = { kind: "budget", tone: "warn", text: "Budget atteint : les messages attendent", detail: "dépensé = runs terminés", act: "", session: "", session_name: "" };
+  const { find } = await mount(Attention, { items: [budget], busy: "" });
+  assert.equal(find("[data-test=attention-budget]")!.getAttribute("data-tone"), "warn");
+  assert.match(find("[data-test=attention-budget]")!.textContent ?? "", /Budget atteint/);
+  assert.equal(find("[data-test=attention-budget] button"), null);
+});
