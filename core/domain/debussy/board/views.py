@@ -55,6 +55,16 @@ class SetCapacity(BaseModel):
     state: str = ""  # empty: the board's own capacity
 
 
+class Describe(BaseModel):
+    """What the Director changes of a board's own words: its name, its description, its icon, its colour; what is not given stays as it
+    is, an empty icon or colour goes back to its default."""
+
+    name: str | None = Field(default=None, min_length=1)
+    description: str | None = None
+    icon: str | None = None
+    color: str | None = None
+
+
 class SetPause(BaseModel):
     """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused. With no
     `state`, the board itself: while it is paused, it starts no card in line and opens no routine (ADR 0048)."""
