@@ -124,3 +124,19 @@ def test_the_director_accepts_a_proposal_its_file_written_or_refuses_it(world, c
     assert (agents / "lead.toml").read_text() == 'instructions = "Tu testes."\n'
     assert client.post(f"/agents/lead/proposals/{first.id}/accept").status_code == 409
     assert client.post("/agents/lead/proposals/99/refuse").status_code == 404
+
+
+def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignment(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('[persona]\nname = "Ravel"\nface = "imagery/ravel.svg"\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    owner = client.get("/sessions/lead-7").json()["session"]["owner"]
+    assert owner == "assignment:1"
+    assert client.get(f"/assignments/{owner}/persona").json() == {
+        "id": "lead",
+        "name": "Ravel",
+        "has_face": True,
+        "function": "",
+    }
+    assert client.get("/assignments/director/persona").status_code == 404
+    assert client.get("/assignments/ticket:7/persona").status_code == 404
