@@ -12,7 +12,7 @@ from debussy.schema import open_ledger
 
 def insert(ledger, state="queued", owner="session:ab12"):
     ledger.db.execute(
-        "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s) VALUES (?, ?, ?, ?, ?, ?)",
         (owner, "pnpm e2e", "/work", state, "2026-11-11T10:00:00Z", 1800),
     )
 
@@ -32,7 +32,7 @@ def test_a_job_is_listed_in_the_order_it_was_asked_with_its_owner_shown_by_key_a
     ]
     first = jobs[0]
     assert isinstance(first, JobView)
-    assert (first.command, first.cwd, first.timeout, first.started_at, first.ended_at, first.returncode) == (
+    assert (first.command, first.cwd, first.timeout_s, first.started_at, first.ended_at, first.returncode) == (
         "pnpm e2e",
         "/work",
         1800,

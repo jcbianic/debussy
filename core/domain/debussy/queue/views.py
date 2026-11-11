@@ -22,4 +22,4 @@ class JobView(View):
     ended_at: str | None
     pid: int | None
     returncode: int | None
-    timeout: int
+    timeout_s: int

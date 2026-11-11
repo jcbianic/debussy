@@ -16,7 +16,8 @@ SCHEMA_V1 = """
     CREATE TABLE jobs (
       id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, command TEXT NOT NULL, cwd TEXT NOT NULL,
       state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'done', 'cancelled', 'expired')),
-      requested_at TEXT NOT NULL, started_at TEXT, ended_at TEXT, pid INTEGER, returncode INTEGER, timeout INTEGER NOT NULL);
+      group_key TEXT NOT NULL DEFAULT '', requested_at TEXT NOT NULL, started_at TEXT, ended_at TEXT, pid INTEGER, returncode INTEGER,
+      timeout_s INTEGER NOT NULL);
 """
 
 
