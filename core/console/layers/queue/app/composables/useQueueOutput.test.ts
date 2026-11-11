@@ -65,3 +65,16 @@ test("an output that cannot be read leaves what was read", async () => {
   assert.ok(result.failed.value);
   await unmount();
 });
+
+test("another job chosen whose state is not the last one's reads its output once, though the id and the state change in the same tick", async () => {
+  const said = "hi\n";
+  gateway.on("GET /api/queue/jobs/1/output", () => ({ text: "A", offset: 1 }));
+  gateway.on("GET /api/queue/jobs/6/output", (c: { query?: Record<string, unknown> }) => ({ text: said.slice(Number(c.query?.offset)), offset: said.length }));
+  const chosen = ref<QueueJob | undefined>(job());  // job 1 runs
+  const { result, unmount } = await mountComposable(() => useQueueOutput(chosen));
+  await tick(0);
+  chosen.value = job({ id: 6, state: "done", returncode: 0 });  // the id and the state both change: two watchers fire together
+  await tick(0);
+  assert.equal(result.text.value, "hi\n");  // not "hi\nhi\n"
+  await unmount();
+});
