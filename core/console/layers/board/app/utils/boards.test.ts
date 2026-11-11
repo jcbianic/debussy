@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardInLine, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, BOARD_POST_MODEL_TEXT } from "./boards.ts";
+import type { BoardWaiting, BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
+import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, BOARD_POST_MODEL_TEXT } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -148,12 +148,23 @@ test("a paused board says so before its capacity, which stays readable", () => {
   assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [4], paused: true }), "En pause · Capacité : aucune");
 });
 
-test("the cards that await the Director, and the cards in line in the brick's order, are read from the board's cards", () => {
+test("the cards that await the Director are read from the board's cards", () => {
   const placed = (id: number, word: string, turn = 0) => ({ card: { id }, activity: { word, turn } });
   const cards = { board: "flux", total: 3, strays: [], turns: TURNS, columns: [{ id: "all", label: "Tout", count: 4, states: [{ state: "todo", label: "À faire", start: true, fold: false, cards: [placed(5, "queued", 2), placed(4, "queued", 1), placed(2, "awaits"), placed(3, "asks")] }] }] } as unknown as BoardCards;
   assert.deepEqual(boardAwaiting(cards), [2, 3]);   // a card that asks and one that awaits are both the Director's
-  assert.deepEqual(boardInLine(cards).map((p) => [p.card.id, p.activity.turn]), [[4, 1], [5, 2]]);   // the next to start first, whatever the column says
-  assert.deepEqual([boardAwaiting(null), boardInLine(undefined)], [[], []]);
+  assert.deepEqual(boardAwaiting(null), []);
+});
+
+test("what waits is grouped by reason, in the order the Director reads them, the brick's order kept in each; a reason with none is left out", () => {
+  const w = (card: number, reason: string) => ({ card, title: `Carte ${card}`, reason, rank: 0, since: "" }) as BoardWaiting;
+  const groups = boardWaitingGroups([w(1, "gate"), w(2, "capacity"), w(3, "start"), w(4, "capacity"), w(5, "paused")]);
+  assert.deepEqual(groups.map((g) => [g.reason, g.label, g.cards.map((c) => c.card)]), [
+    ["capacity", "Board plein", [2, 4]],
+    ["start", "Démarrage à venir", [3]],
+    ["paused", "En pause", [5]],
+    ["gate", "Retenue par une gate", [1]],
+  ]);
+  assert.deepEqual(boardWaitingGroups([]), []);
 });
 
 test("a journal line says what happened to the board, after who signed it", () => {
