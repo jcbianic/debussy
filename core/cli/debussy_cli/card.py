@@ -341,10 +341,10 @@ def list_(
 @app.command()
 @guarded
 def awaiting(as_json: Json = False) -> None:
-    """The cards that await the Director, on every board, the longest wait first."""
+    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each."""
 
     def text(waits: AwaitingCards) -> str:
-        rows = [f"{line(a.card)}  since {a.since}" + ("  late" if a.late else "") for a in waits.cards]
+        rows = [f"{line(a.card)}  {a.word} since {a.since}" + ("  late" if a.late else "") for a in waits.cards]
         return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
 
     output(wiring.debussy().cards.awaiting(), as_json, text)
