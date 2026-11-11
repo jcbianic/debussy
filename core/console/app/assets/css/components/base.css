@@ -1,5 +1,5 @@
 /* The base components (components/base/), with nothing that belongs to one brick: what session, and tomorrow card and board,
-   compose. The colours come from the skin's tokens (--sk-*), never from a component. */
+   compose. The colours come from the palette's tokens (--sk-*), never from a component. */
 
 /* BaseMeta: a line of small facts. */
 .meta--fixed { min-height: 1.5em; }   /* a line kept whether or not it has anything to say: what is under it does not move */
@@ -20,7 +20,7 @@
 .segmented button[aria-pressed="true"] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }
 
 /* A key: a button of Nuxt UI (the `key` class app.config.ts gives its solid, outline, soft and subtle variants), or a segmented
-   control's. The skin may give it a lip (--sk-key-depth, of --sk-key-edge laid over the key's own colour, so a shade of it), which
+   control's. The style may give it a lip (--sk-key-depth, of the palette's --sk-key-edge laid over the key's own colour, so a shade of it), which
    sinks when the key is pressed, or held down (the chosen option). */
 .key, .segmented button { border-bottom: var(--sk-key-depth) solid var(--sk-key-edge); }
 .key:active:not(:disabled, [aria-disabled="true"]), .segmented button:active, .segmented button[aria-pressed="true"] {
@@ -36,7 +36,7 @@
 .pill[data-outline] { background: none; border: 1px solid currentColor; padding: 0 8px; font-size: 11px; }
 .pill[data-outline][data-tone="active"] { color: var(--sk-accent); }   /* without its fill, the accent is the ink, not its contrast */
 
-/* BaseMark: an icon on a tile, of its tint (`data-tint`, a colour of the skin's palette: --sk-tint-<colour>, --sk-tint-on drawn on it)
+/* BaseMark: an icon on a tile, of its tint (`data-tint`, a colour of the palette: --sk-tint-<colour>, --sk-tint-on drawn on it)
    or of the neutral without one; `data-size` s, as big as an icon in a line, or l, beside a page's title. */
 .mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; background: var(--sk-sunk); color: var(--sk-ink2); vertical-align: middle; }
 .mark__icon { width: 12px; height: 12px; }
@@ -256,7 +256,7 @@
 .cardtile[data-activity="queued"] .cardtile__band, .cardtile[data-activity="unstarted"] .cardtile__band { border-bottom: 1px dashed var(--sk-line2); }
 .cardtile[data-activity="idle"] { opacity: .86; }
 .cardtile[data-activity="idle"] .cardtile__band { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 7%, transparent) 6px 12px); }
-/* The LED of a card at work is lit, still: a card can run for hours, and a loop would draw (and blur, under a skin of glass) every frame. */
+/* The LED of a card at work is lit, still: a card can run for hours, and a loop would draw (and blur, under a style of glass) every frame. */
 .cardtile__led { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-ok) 28%, transparent); }
 .cardtile__fold { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--sk-radius); background: none; color: inherit; cursor: pointer; opacity: .7; }
 .cardtile__fold:hover, .cardtile__fold:focus-visible { background: color-mix(in oklab, var(--sk-ink) 10%, transparent); opacity: 1; }

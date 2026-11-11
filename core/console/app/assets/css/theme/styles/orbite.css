@@ -1,0 +1,23 @@
+/* Style « orbite »: futuristic. Panels of glass (translucent, blurred) over a ground lit by two glows and ruled by a grid, which
+   the palette's glows and texture colour; what is active glows; wide titles (Unbounded), labels spaced out like a HUD.
+   A style is shape, depth and texture, the same in both modes: it writes no colour, and draws with the palette's tokens. */
+html[data-style="orbite"] {
+  --sk-font-ui: "Space Grotesk", system-ui, sans-serif;
+  --sk-font-display: "Unbounded", "Space Grotesk", system-ui, sans-serif;
+  --sk-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --sk-radius: 14px;
+  --sk-density: 1.1;
+  --sk-title-weight: 500;
+  --sk-title-tracking: -0.02em;
+  --sk-stroke: 1px; --sk-round: 99px;
+  --sk-font-label: var(--sk-font-mono); --sk-label-tracking: .22em; --sk-title-size: 24px; --sk-title-case: none;
+  --sk-backdrop:
+    radial-gradient(60% 50% at 100% 0%, var(--sk-aura-a), transparent 70%),
+    radial-gradient(50% 45% at 0% 100%, var(--sk-aura-b), transparent 70%),
+    linear-gradient(var(--sk-texture) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, var(--sk-texture) 1px, transparent 1px) 0 0 / 28px 28px,
+    var(--sk-ground);
+  --sk-elevation: inset 0 1px 0 var(--sk-hilite), 0 14px 36px -18px var(--sk-cast);
+  --sk-glass: blur(18px) saturate(160%);
+  --sk-panel-radius: var(--sk-radius); --sk-key-depth: 0px;
+}
