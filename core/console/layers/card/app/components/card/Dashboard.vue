@@ -2,7 +2,7 @@
 // A card's page under its header: what is asked; its course on its board (a state put forward filters its journal); how long it has
 // taken and how long the Director; its tabs by category (its types of artifact as its board files them, then its talk, its diff, its journal and
 // its timeline) and the open one (a type's versions, or its questionnaire, or the talk with its orchestrator, or the diff, or the journal, or the journal told as time);
-// and, held at its foot, what it awaits: the decisions, and the lines of its journal that wait for an answer (two ways to answer,
+// and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
 import type { CardAnswer, CardChange, CardChoice, CardComment, CardDetail, CardJournalWho, CardLine, CardLinkState, CardPrototypeMessage, CardReply, CardTimelineView } from "../../utils/cards";
 
@@ -24,6 +24,8 @@ const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree"
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 const focused = computed(() => props.detail.course.flatMap((g) => g.steps).find((s) => s.state === props.focus)?.label ?? props.focus);
 const age = computed(() => cardAge(props.detail.card.created_at, props.now));
+// While an answer is awaited the verdict is held back: the Director chooses first.
+const expected = computed(() => cardAnswerAwaited(props.detail.groups));
 const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.waiting)));
 </script>
 
@@ -107,10 +109,11 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
         </template>
       </section>
     </div>
-    <div v-if="(detail.awaited.length || detail.waiting.length) && !detail.card.archived_at" class="card-foot">
+    <div v-if="(detail.awaited.length || detail.waiting.length || expected.length) && !detail.card.archived_at" class="card-foot">
       <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
+      <CardExpected v-if="expected.length" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
       <CardDecisions
-        v-if="detail.awaited.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
+        v-else-if="detail.awaited.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
     </div>
