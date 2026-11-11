@@ -176,6 +176,20 @@ class AgentLink(View):
     name: str
 
 
+class AgentPersona(AgentLink):
+    """An agent as a conversation shows it, read from the file of today: who speaks (`name`, else its id), whether it has a face to
+    fetch (`has_face`: the image itself is served by `Assignments.face`), and its function, a word of the posts ("" when it has none)."""
+
+    has_face: bool
+    function: str
+
+    @classmethod
+    def of(cls, id: str, core: Agent | None, instance: Agent | None) -> AgentPersona:
+        """The role `id` as the core and the instance declare it (None: not there), the core's completed by the instance's."""
+        r = (core or Agent(id)).over(instance)
+        return cls(id=id, name=r.persona.name or id, has_face=bool(r.persona.face), function=r.function or "")
+
+
 LINE_BROKEN = {
     "unknown": "aucun agent de ce nom",
     "cycle": "sa ligne revient à lui",

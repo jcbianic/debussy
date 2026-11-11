@@ -211,6 +211,7 @@ class SessionView(View):
     pending: int = 0
     sub_sessions: int = 0  # its sub-sessions not archived
     tree_active: int = 0  # the sessions below it, at any depth, in a run now (archived ones too)
+    tree_pending: int = 0  # the sessions below it, at any depth, with a message waiting (archived ones too)
     tree_cost_usd: float = 0.0  # what its whole tree cost, itself included
     archived: bool = False
     archived_reason: str = ""
@@ -245,6 +246,7 @@ class SessionView(View):
             pending=x.pending,
             sub_sessions=x.sub_sessions,
             tree_active=x.tree_active,
+            tree_pending=x.tree_pending,
             tree_cost_usd=x.tree_cost,
             archived=s.archived,
             archived_reason=s.archived_reason,

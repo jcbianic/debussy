@@ -1,5 +1,5 @@
 """The ceilings of the Session brick: the cap on the runs of this machine is a value of the ledger, read at each decision of the
-CAPACITY gate and set by the Director without a restart (ADR 0046). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
+CAPACITY gate and set by the Director without a restart (ADR 0049). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
 
 import sqlite3
 

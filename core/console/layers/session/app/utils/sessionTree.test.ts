@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SKINS } from "../../../../app/utils/skins.ts";
+import { PALETTES } from "../../../../app/utils/appearance.ts";
 import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, hm, pairCounts, pairIndex, pairItems, pairView, partiesOf, ROLE_HUES, roleHue, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
 
 const T = (min: number, sec = 0) => `2026-11-08T10:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}Z`;
@@ -92,10 +92,10 @@ test("a session with no sub-session is a flat tree: the Director's column, its o
   assert.equal(l.bars.length, 1);
 });
 
-test("every skin gives a colour to the Director, to no role and to each slot, in both modes", () => {
+test("every palette gives a colour to the Director, to no role and to each slot, in both modes", () => {
   const tokens = ["director", "none", ...Array.from({ length: ROLE_HUES }, (_, i) => String(i + 1))].map((t) => `--sk-role-${t}:`);
-  for (const { id } of SKINS) {
-    const css = readFileSync(new URL(`../../../../app/assets/css/theme/skins/${id}.css`, import.meta.url), "utf8");
+  for (const { id } of PALETTES) {
+    const css = readFileSync(new URL(`../../../../app/assets/css/theme/palettes/${id}.css`, import.meta.url), "utf8");
     const modes = css.split(/^html/m).filter((b) => b.includes("{"));
     assert.equal(modes.length, 2, `${id}: a light and a dark mode`);
     for (const mode of modes) for (const t of tokens) assert.ok(mode.includes(t), `${id}: ${t}`);

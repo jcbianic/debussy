@@ -108,3 +108,23 @@ test("archiving takes the Director back to the sessions", async () => {
   assert.deepEqual(nuxt.navigations, ["/sessions"]);
   await unmount();
 });
+
+test("the conversation carries the persona of the agent that owns the session, read once", async () => {
+  const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+  gateway.on("GET /api/sessions/s1", { ...detail("done", [run(1, "done")]), session: { id: "s1", name: "alpha", status: "done", owner: "assignment:1" } });
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  gateway.on("GET /api/assignments/assignment%3A1/persona", ravel);
+  const { result, unmount } = await open();
+  assert.deepEqual(result.chat.value?.persona, ravel);
+  await tick(6000);
+  assert.equal(gateway.to("GET /api/assignments/assignment%3A1/persona").length, 1, "never read again");
+  await unmount();
+});
+
+test("a session no assignment owns has a conversation with no persona", async () => {
+  gateway.on("GET /api/sessions/s1", { ...detail("done", [run(1, "done")]), session: { id: "s1", name: "alpha", status: "done", owner: "director" } });
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  const { result, unmount } = await open();
+  assert.equal(result.chat.value?.persona, null);
+  await unmount();
+});
