@@ -256,7 +256,7 @@ test("a card is sent with its board, its type and, when something is asked for i
 });
 
 test("a column's limit is drawn for a state the board knows and works at, never for an end state nor one it does not know yet (the cards and the board are two reads)", () => {
-  const states = [{ id: "todo", label: "À faire", start: true, end: false }, { id: "done", label: "Fait", start: false, end: true }] as BoardState[];
+  const states = [state("todo", null, "À faire"), { ...state("done"), end: "success" as const }];
   assert.equal(boardLimitedState(states, "todo")?.label, "À faire");
   assert.equal(boardLimitedState(states, "done"), undefined);
   assert.equal(boardLimitedState(states, "review"), undefined);
