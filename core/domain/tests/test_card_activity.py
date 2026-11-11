@@ -378,18 +378,14 @@ def test_an_archived_card_awaits_no_one(act, tmp_path):
     assert act.cards.awaiting().cards == []
 
 
-# ---- the diff: what its sessions changed
+# ---- the diff: what its branch changed, and nothing else
 
 
-def test_a_cards_diff_gathers_the_files_its_orchestrator_and_what_it_delegated_changed(act):
+def test_a_card_without_a_branch_has_no_diff_whatever_its_sessions_edited(act):
     c = new(act)
     act.agent.edit(act.sessions.get("card-1").runs[-1].id, "/w/a.py", "x\n", "y\nz\n")
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
-    act.agent.edit(helper.run, "/w/b.py", "", "n\n")
     d = act.cards.diff(c)
-    assert d.card == int(c)
-    assert [(f.session_name, f.path, f.added, f.removed) for f in d.files] == [("card-1", "/w/a.py", 2, 1), ("aide", "/w/b.py", 1, 0)]
-    assert d.files[0].diff[-3:] == ["-x", "+y", "+z"] and d.files[1].session == helper.session
+    assert (d.card, d.branch, d.files) == (int(c), "", [])
 
 
 # ---- the home: where a session belongs
@@ -423,8 +419,7 @@ def test_a_session_of_a_board_not_registered_belongs_to_nothing(act):
     assert act.cards.home(s.session).model_dump() == {"card": 0, "card_title": "", "board": "", "board_name": ""}
 
 
-def test_a_card_that_changed_nothing_has_an_empty_diff_and_an_unknown_card_has_none(act):
-    assert act.cards.diff(new(act)).files == []
+def test_an_unknown_card_has_no_diff(act):
     with pytest.raises(DomainError) as e:
         act.cards.diff("99")
     assert e.value.kind is Kind.NOT_FOUND
@@ -434,7 +429,7 @@ def _git(where, *args):
     subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
 
 
-def test_a_cards_diff_is_what_its_branch_changed_even_when_its_sessions_edited_through_bash(act):
+def test_a_cards_diff_is_what_its_branch_changed_in_numbered_rows(act):
     c = new(act)
     repo = act.folder.parent
     _git(repo, "init", "-q", "-b", "main")
@@ -445,16 +440,20 @@ def test_a_cards_diff_is_what_its_branch_changed_even_when_its_sessions_edited_t
         _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD"),
         _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
     )
-    assert act.cards.diff(c).files == []  # no branch named after the card: its sessions' edits, none here
+    assert act.cards.diff(c).branch == ""  # no branch named after the card: nothing to review
     _git(repo, "checkout", "-q", "-b", f"card-{c}-sujet")
     (repo / "keep.txt").write_text("a\nb\n")
     (repo / "new.py").write_text("print(1)\n")
     (repo / "gone.txt").unlink()
     _git(repo, "add", "-A"), _git(repo, "commit", "-qm", "work")
-    files = {f.path: f for f in act.cards.diff(c).files}
+    d = act.cards.diff(c)
+    files = {f.path: f for f in d.files}
+    assert d.branch == f"card-{c}-sujet"
     assert {p: (f.kind, f.added, f.removed) for p, f in files.items()} == {
         "keep.txt": ("edit", 1, 0),
         "new.py": ("write", 1, 0),
         "gone.txt": ("edit", 0, 1),
     }
-    assert files["keep.txt"].diff == ["@@ -1 +1,2 @@", " a", "+b"] and files["keep.txt"].session == ""
+    rows = [(r.kind, r.old, r.new, r.text) for r in files["keep.txt"].rows]
+    assert rows == [("hunk", None, None, "@@ -1 +1,2 @@"), ("ctx", 1, 1, "a"), ("add", None, 2, "b")]
+    assert not files["keep.txt"].truncated

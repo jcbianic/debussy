@@ -278,8 +278,8 @@ export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (s
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
   shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
 
-/** What tells a changed file from another: the same path may come from two sessions. */
-export const cardChangeKey = (c: CardChange) => `${c.session}:${c.path}`;
+/** What tells a changed file from another: its path, unique in a branch's diff. */
+export const cardChangeKey = (c: CardChange) => c.path;
 
 /** The Diff tab's commands (ADR 0031): the next file (j) and the previous one (k). The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [

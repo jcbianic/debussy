@@ -13,7 +13,7 @@ const props = defineProps<{
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
-  changes?: readonly CardChange[] | null; changesFile?: CardChange | null; changesBusy?: boolean; changesFailure?: string;
+  changes?: readonly CardChange[] | null; changesFile?: CardChange | null; changesBranch?: string | null; changesBusy?: boolean; changesFailure?: string;
 }>();
 const who = defineModel<CardJournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
@@ -90,7 +90,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             <h2>Diff</h2>
             <small>Ce que la carte a modifié : un fichier à gauche, son diff à droite.</small>
           </header>
-          <CardChanges :files="changes ?? null" :selected="changesFile" :busy="changesBusy" :failure="changesFailure" @select="(k) => emit('file', k)" />
+          <CardChanges :files="changes ?? null" :selected="changesFile" :branch="changesBranch" :busy="changesBusy" :failure="changesFailure" @select="(k) => emit('file', k)" />
         </template>
         <template v-else-if="tab === CARD_TIMELINE_TAB">
           <header class="card-panel__head">

@@ -48,6 +48,7 @@
 .card-diff { min-width: 0; }
 .card-diff__head { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
 .card-diff__head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.card-diff__cut { margin: 0 0 8px; color: var(--sk-warn); font-size: 11.5px; }
 @media (max-width: 1100px) { .card-changes__cols { grid-template-columns: minmax(0, 1fr); } .card-files { max-height: 200px; overflow-y: auto; } }
 .card-add { color: var(--sk-ok); font-style: normal; }
 .card-del { color: var(--sk-bad); font-style: normal; }
