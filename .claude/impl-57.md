@@ -1,6 +1,6 @@
 # Implémentation — carte 57 « Task Master »
 
-Pile de 4 tranches, rien poussé. L'ADR est le **0045** (le 0044 est pris sur v5 : « la demande »).
+Pile de 4 tranches, rien poussé. L'ADR est le **0046** (0044 « la demande » et 0045 « le prototype » sont pris sur v5).
 Décisions du Directeur : `unstarted` compté arrêtée ; `stalled` obligatoire ; pas de plafond de task masters ; `ended_at` vérifié après relève et testé.
 
 ## Tranche 1 — `card-57-task-master` : grammaire `[watch]` et poste
@@ -54,7 +54,7 @@ Pile : `card-57-task-master` (tranche 1, 3 commits) ← `card-57-task-master-cal
   `uv run debussy test` en bloc n'a pas été lancé (j'ai lancé ses étapes une à une, e2e compris) ; la pile n'est pas fusionnée avec le dernier `v5`.
 
 ## Écarts au plan et pièges
-- ADR **0045** (le 0044 est pris sur v5). Le brief du task master ne nomme pas les commandes de carte (garde d'architecture : la brique Board
+- ADR **0046** (renuméroté à la fusion avec v5 ; 0044 et 0045 pris). Le brief du task master ne nomme pas les commandes de carte (garde d'architecture : la brique Board
   ne nomme pas une brique au-dessus) : elles sont dans le message de Card.
 - `card_watch` sans `since`. `card list` n'affiche pas `stalled` (il n'affiche pas l'activité) ; `card show` et le board oui.
 - **Migration à renuméroter** : `origin/v5` a déjà les entrées 40 et 41 de `schema.MIGRATIONS` ; la mienne (`card.SCHEMA_V11`) est en 40 ici → 42
@@ -67,3 +67,40 @@ Pile : `card-57-task-master` (tranche 1, 3 commits) ← `card-57-task-master-cal
 ## Ce qui reste
 - Fusionner la pile avec le dernier `v5` (renuméroter la migration), relancer `uv run debussy test` en entier, puis PR par tranche (non fait : demandé).
 - L'escalade, les lanes, plusieurs rôles : non décidés (ADR 0045).
+
+
+## Après la revue (review-57.md) : correctifs, fusion avec v5
+Chaque correctif dans la tranche où le défaut est né, puis la pile remontée par des fusions (aucun force push) :
+- **T1** (`card-57-task-master`) : ADR (N1 : la carte `unstarted` sous la pause du Directeur est dessinée arrêtée, choix assumé ; N2 : une ligne
+  avant l'arrêt n'explique rien, choix assumé ; N7 : une carte tenue par une lane est gardée comme les autres) ; faute « ADR 0044 » corrigée.
+  **N1** : Card ne lit pas la pause dans une lecture sondée par la console (le fichier `PAUSE` n'est pas du grand livre : `test_polled`), donc
+  pas de suppression du signal, l'infobulle ne promet plus rien et l'ADR le dit.
+- **T2** (`-calcul`) : **N3** `CycleRules.kinds(facts)` : les genres du type de la carte ; la page du board regroupe ses cartes par genres
+  (`Cards._spoke`). Test : `test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type`.
+- **T3** (`-garde`) : **N4** `CardStore.watch_ended` : la fin d'une carte gardée est lue au grand livre (archivée ou à un état de fin), plus
+  par `on_board` plafonné à 500 (test : 500 cartes plus récentes, `pool = 1`, la première garde sa place ; il échoue avec l'ancien code,
+  vérifié) ; **N9** le message dit « (il y a N min) » ; **N7** test `test_a_card_a_lane_holds_is_watched…` dans `test_lane_cards.py` (la garde
+  `test_the_card_names_no_lane` interdit le mot « lane » aux tests de Card).
+- **T4** (`-console`) : **N6** « 1 carte chacun » ; bande « À l'arrêt · sans un mot » ; infobulle « Son orchestrateur s'est arrêté sans un mot
+  depuis plus longtemps que la garde du board ne l'admet. » ; tuile repliée : même signal dans `cardtile__signals` ; pastille en contour
+  `--sk-warn` (paire `warn` sur `surface`, déjà prouvée par `skins.test.ts`).
+- Non touchés, comme demandé : N5, N8, N10, N11 (rien) ; N2 écrit dans l'ADR.
+- **Fusion `origin/v5`** (fetch fait, `beaf59af`) : fusionné dans T1 puis T1→T2→T3→T4 ; conflits résolus : `definition.py` (imports `Wanted`,
+  `Watch`), `schema.py` et `schema.lock` (entrées de v5 gardées, la nôtre **en dernier**, « 42 », ligne ajoutée sans toucher les autres),
+  l'e2e (les tests de v5 d'abord, le mien en dernier) et `Rail.test.ts` (`stalled: false`). ADR renuméroté **0046** (`git mv`, renvois ; ceux
+  de v5 au 0045 du prototype laissés).
+
+## Vérification finale, sur la tranche du haut (`card-57-task-master-console`, fusionnée avec `origin/v5` `beaf59af`)
+`cd core && uv run debussy test` en bloc, lancé avec `env -u DEBUSSY_INSTANCE -u DEBUSSY_RUNTIME -u DEBUSSY_SESSION_ID -u DEBUSSY_RUN_ID
+-u DEBUSSY_GATEWAY_PORT DEBUSSY_HOME=<worktree> GIT_CONFIG_GLOBAL=/dev/null E2E_GATEWAY_PORT=3461 E2E_CONSOLE_PORT=3460` (piège : avec
+`DEBUSSY_INSTANCE` posé, `debussy test` est relayé au checkout principal, et a alors testé le mauvais code ; reconnu à « 191 files » au lieu de 201).
+Sorties : ruff « All checks passed » ; format « 201 files already formatted » ; lint-imports « 13 kept, 0 broken » ; mypy ; pytest --cov
+(seuil 95 % atteint, 1832 passed) ; `pnpm lint` ; `pnpm test` « pass 736, fail 0 » ; typecheck ; build ; **e2e : 91 pass, 3 fail** :
+les 2 échecs clavier (déjà connus) et mon test, que la pastille renommée (« sans un mot ») cassait : corrigé (`/sans un mot/`), puis e2e
+complet rejoué : **92 pass, 2 fail** (les deux claviers).
+**Les 2 échecs clavier sont propres à `origin/v5`** : e2e complet rejoué sur un worktree de `beaf59af` nu : 91 pass, 2 fail, les mêmes
+(« the keyboard goes everywhere… » : `Control+k` sur macOS ; « the Raccourcis page… »). Rien à voir avec la carte.
+`uv run debussy test` s'arrête donc au premier échec e2e sur cette machine ; hors ces deux tests le reste est vert.
+
+## Ce qui reste
+Retargeter les PR comme dit (T1 sur `v5`, chaque suivante sur la précédente), les ouvrir ; non fait (demandé : rien de poussé).
