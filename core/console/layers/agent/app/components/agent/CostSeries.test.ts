@@ -13,6 +13,6 @@ test("a bar a day, empty days included, from the first day to the last, each say
   const { findAll } = await mount(CostSeries, { costs });
   const bars = findAll("[data-test=bar]") as HTMLElement[];
   assert.deepEqual(bars.map((b) => b.getAttribute("title")), ["2026-11-09 : $1.00 · 1 session(s)", "2026-11-10 : $0.00 · 0 session(s)", "2026-11-11 : $5.00 · 2 session(s)"]);
-  assert.deepEqual(bars.map((b) => b.style.getPropertyValue("--bar")), ["0.2", "0", "1"]);
+  assert.deepEqual(bars.map((b) => b.style.getPropertyValue("--sk-bar")), ["0.2", "0", "1"]);
   assert.deepEqual(findAll(".bars__axis span").map((s) => s.textContent), ["2026-11-09", "2026-11-11"]);
 });
