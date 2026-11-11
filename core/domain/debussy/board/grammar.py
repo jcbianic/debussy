@@ -31,6 +31,8 @@ whose grammar is this module's:
     id = "review"
     from = ["doing"]                    # optional: the states a card may come from (default: any)
     when = { decision = "framing" }     # optional: what must hold to enter (default: nothing); a list is all of them
+    demandable = ["demo"]               # optional: the artifact types the Director may demand for entering it (default: none, nothing is asked there);
+                                        # it applies the demands, as `{ demanded = true }` in its `when` would (added if missing)
 
     [[states]]
     id = "done"
@@ -148,7 +150,8 @@ deposited on the card; `{ decision = "<id>" }` that decision is green and fresh:
 the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator
 reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
 required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
-conditions, never replaces them (ADR 0044).
+conditions, never replaces them (ADR 0044). A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
+only): without it, nothing is asked there; with it, the state applies the demands, `{ demanded = true }` being added to its `when` if it is not there (ADR 0044, D4).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
 the board's repository on GitHub by their filters (`IssueGroup`, checked by `checked_group`); a card is **armed** from one of them."""
@@ -492,12 +495,15 @@ class _Reader:
 
     def state(self, s: dict[str, Any], at: str) -> State:
         known = {"id", "label", "from", "when", "start", "end"}
-        self.keys(s, at, known if self.lane else {*known, "fold", "master", "master_after"})
+        self.keys(s, at, known if self.lane else {*known, "fold", "master", "master_after", "demandable"})
         id = s["id"]
         sources = None
         if "from" in s:
             sources = tuple(self.ref(x, f"{at}.from", self.state_ids, "un état du board") for x in self.items(s["from"], f"{at}.from"))
         when = self.when(s["when"], f"{at}.when") if "when" in s else ()
+        demandable = self.demandable(s["demandable"], f"{at}.demandable") if "demandable" in s else ()
+        if demandable and not any(isinstance(c, Demanded) for c in when):  # what may be demanded of a state is applied there
+            when = (*when, Demanded())
         end = s.get("end", "")
         if "end" in s and end not in OUTCOMES:
             raise self.bad(f"{at}.end", f'comment une {self.noun} y finit : "success" ou "failure", pas {end!r}')
@@ -505,7 +511,18 @@ class _Reader:
         after = self.minutes(s["master_after"], f"{at}.master_after") if "master_after" in s else 0
         if after and not master:
             raise self.bad(f"{at}.master_after", "un délai n'a de sens qu'avec un stage master : ajoutez master = \"<agent>\"")
-        return State(id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master, after)
+        return State(
+            id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), master, after, demandable
+        )
+
+    def demandable(self, value: Any, at: str) -> tuple[str, ...]:
+        """The artifact types a state may be demanded: each one declared by a card type, once; a state with none is asked nothing."""
+        what = "un type d'artefact d'un type de carte ([[types.artifacts]])"
+        found = tuple(self.ref(x, at, self.artifact_ids, what) for x in self.items(value, at))
+        if not found:
+            raise self.bad(at, "au moins un type d'artefact (sans demandable, l'état ne se laisse rien demander)")
+        self.unique(list(found), at)
+        return found
 
     def minutes(self, value: Any, at: str) -> int:
         """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week."""
