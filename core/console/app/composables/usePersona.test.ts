@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, tick, startEach } from "../../test/composable.ts";
+import { gateway, mountComposable, nuxt, tick, startEach } from "../../test/composable.ts";
 import { usePersona } from "./usePersona.ts";
 
 startEach(import.meta.url);
@@ -47,4 +47,13 @@ test("an owner no agent is (the Director's, a sub-session's) has no persona: nul
   const failing = await mountComposable(() => usePersona(() => "assignment:9"));   // no route: the fake gateway fails the read
   assert.equal(failing.result.persona.value, null);
   await failing.unmount();
+});
+
+test("a session over (401) leads back to the door, as every read does, before the persona is given up", async () => {
+  gateway.on(route("assignment:3"), () => { throw gateway.failure(401, "session finie"); });
+  nuxt.route.fullPath = "/sessions/s1";
+  const { result, unmount } = await mountComposable(() => usePersona(() => "assignment:3"));
+  assert.equal(result.persona.value, null);
+  assert.deepEqual(nuxt.navigations, [{ path: "/login", query: { then: "/sessions/s1" } }]);
+  await unmount();
 });
