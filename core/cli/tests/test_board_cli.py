@@ -334,6 +334,15 @@ ROUTINES = (
 )
 
 
+def test_a_boards_watch_is_said_by_board_show(world, cli):
+    world.define(
+        "b", LIVRAISON + '[watch]\nmaster = "gardien"\nstalled = "90m"\n[agents.gardien]\nfunction = "task-master"\ninstructions = "go"\n'
+    )
+    assert "watch: gardien keep 5 card(s) each, told of one stalled for 90m" in cli("board", "show", "--id", "b").output
+    world.define("plain", LIVRAISON)
+    assert "watch:" not in cli("board", "show", "--id", "plain").output
+
+
 def test_a_boards_routines_are_said_run_and_switched(world, cli):
     world.define("b", ROUTINES)
     world.at = "2026-11-10T10:00:00Z"

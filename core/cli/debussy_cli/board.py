@@ -122,6 +122,9 @@ def board_text(b: BoardView) -> str:
     lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
+    if b.watch:
+        agents = ", ".join(h.agent for h in b.watch.master.agents)
+        lines.append(f"watch: {agents} keep {b.watch.pool} card(s) each, told of one stalled for {every_text(b.watch.stalled)}")
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
     return "\n".join(lines)
