@@ -133,6 +133,14 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     assert pin["tool"]["uv"]["package"] is False
 
 
+def test_a_new_definition_shows_the_ports_commented_so_the_key_is_found_and_the_defaults_hold(tmp_path):
+    folder = tmp_path / "acme"
+    made = init(folder, "Acme", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git")
+    text = (folder / FILE).read_text()
+    assert "# [ports]\n# gateway = 3151\n# console = 3150\n" in text
+    assert "ports" not in tomllib.loads(text) and made.instance.ports.model_dump() == {"gateway": 3151, "console": 3150}
+
+
 def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_defined(tmp_path):
     (tmp_path / "pyproject.toml").write_text("# mine\n")
     made = init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
