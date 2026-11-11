@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { BRANCHING, QUESTIONS } from "../../../test/fixtures.ts";
+import { BRANCHING, BRANCHING_DONE, QUESTIONS, QUESTIONS_DONE } from "../../../test/fixtures.ts";
 import Questionnaire from "./Questionnaire.vue";
 
 const props = { shelf: QUESTIONS, busy: false, failure: "" };
@@ -136,4 +136,89 @@ test("a free answer to the question it follows does not ask it", async () => {
   await click(find("[data-test=card-answer-other-mobile]"));
   await type(find("[data-test=card-answer-note-mobile]"), "Ça dépend.");
   assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
+});
+
+const done = { ...props, shelf: QUESTIONS_DONE };
+
+test("a questionnaire with every question answered is read only: its banner, each answer, and a way to edit", async () => {
+  const { find } = await mount(Questionnaire, done);
+  assert.match(find("[data-test=card-done]")!.textContent!, /Questionnaire terminé/);
+  assert.match(find("[data-test=card-answered-mobile]")!.textContent!, /Garder la colonne \?.*director a répondu : La retirer.*Trop large\./);
+  assert.match(find("[data-test=card-answered-tri]")!.textContent!, /Quel tri \?.*Autre : « Par priorité\. »/);
+  assert.ok(find("[data-test=card-edit]"));
+});
+
+test("a finished questionnaire offers no send, no step, no field and no option", async () => {
+  const { find, emitted } = await mount(Questionnaire, done);
+  for (const t of ["card-send", "card-next", "card-prev", "card-progress"]) assert.equal(find(`[data-test=${t}]`), null, t);
+  assert.equal(find("textarea"), null);
+  assert.equal(find("[data-test=card-answer-mobile-keep]"), null);
+  assert.equal(emitted.answer, undefined);
+});
+
+test("« Modifier mes réponses » reopens the steps from the answers given; the send exists only from there", async () => {
+  const { find, emitted } = await mount(Questionnaire, done);
+  await click(find("[data-test=card-edit]"));
+  assert.equal(find("[data-test=card-edit]"), null);
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
+  assert.equal((find("[data-test=card-answer-note-mobile]") as HTMLTextAreaElement).value, "Trop large.");
+  await click(find("[data-test=card-answer-mobile-keep]"));   // one click moves on to the next question
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 2 / 2");
+  await click(find("[data-test=card-next]"));
+  assert.equal((find("[data-test=card-send]") as HTMLButtonElement).disabled, false);
+  await click(find("[data-test=card-send]"));
+  assert.deepEqual(emitted.answer, [[{ answers: [
+    { artifact: 12, question: "mobile", option: "keep", note: "Trop large." },
+    { artifact: 12, question: "tri", option: "", note: "Par priorité." },
+  ] }]]);
+});
+
+test("cancelling goes back to the read only answers and drops the draft", async () => {
+  const { find } = await mount(Questionnaire, done);
+  await click(find("[data-test=card-edit]"));
+  await click(find("[data-test=card-answer-mobile-keep]"));
+  await click(find("[data-test=card-cancel]"));
+  assert.ok(find("[data-test=card-done]"));
+  assert.match(find("[data-test=card-answered-mobile]")!.textContent!, /La retirer/);
+  await click(find("[data-test=card-edit]"));
+  assert.equal(find("[data-test=card-progress]")!.textContent, "Question 1 / 2");
+  await click(find("[data-test=card-next]"));
+  await click(find("[data-test=card-next]"));
+  assert.match(find("[data-test=card-recap-mobile]")!.textContent!, /La retirer/);
+});
+
+test("once the card is read again with other answers it is read only; a refusal keeps the editing", async () => {
+  const { find, set } = await mount(Questionnaire, done);
+  await click(find("[data-test=card-edit]"));
+  await set({ failure: "refusé" });
+  assert.ok(find("[data-test=card-progress]"));
+  assert.match(find("[data-test=card-questionnaire]")!.textContent!, /refusé/);
+  const first = QUESTIONS_DONE.versions[0]!.deposits[0]!;
+  const changed = { ...QUESTIONS_DONE, versions: [{ ...QUESTIONS_DONE.versions[0]!, deposits: [{ ...first, questions: [{ ...first.questions[0]!, answer: { ...first.questions[0]!.answer!, option: "keep", label: "La garder" } }, first.questions[1]!] }] }] };
+  await set({ failure: "", shelf: changed });
+  assert.ok(find("[data-test=card-done]"));
+  assert.match(find("[data-test=card-answered-mobile]")!.textContent!, /La garder/);
+  assert.equal(find("[data-test=card-progress]"), null);
+});
+
+test("a new deposit while editing puts the read only view back", async () => {
+  const { find, set } = await mount(Questionnaire, done);
+  await click(find("[data-test=card-edit]"));
+  const older = QUESTIONS_DONE.versions[0]!;
+  await set({ shelf: { ...QUESTIONS_DONE, versions: [older, { ...older, n: 2, deposits: [{ ...older.deposits[0]!, id: 40 }] }] } });
+  assert.ok(find("[data-test=card-done]"));
+  assert.equal(find("[data-test=card-progress]"), null);
+});
+
+test("a question not asked is absent from a finished questionnaire", async () => {
+  const { find } = await mount(Questionnaire, { ...props, shelf: BRANCHING_DONE });
+  assert.ok(find("[data-test=card-done]"));
+  assert.ok(find("[data-test=card-answered-mobile]"));
+  assert.equal(find("[data-test=card-answered-pourquoi]"), null);
+});
+
+test("a partial questionnaire has no « Modifier mes réponses »", async () => {
+  const { find } = await mount(Questionnaire, props);
+  assert.equal(find("[data-test=card-edit]"), null);
+  assert.equal(find("[data-test=card-done]"), null);
 });
