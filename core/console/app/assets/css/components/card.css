@@ -36,12 +36,19 @@
 
 /* CardTabs: its tabs by category, beside the open one's panel; under 900 px, a row above it. */
 .card-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
-.card-changes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.card-changes .disclosure__label { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
-.card-changes__name { display: flex; flex-direction: column; min-width: 0; }
-.card-changes__name b, .card-changes__name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-changes__name small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; }
-.card-changes__by { color: var(--sk-ink3); font-size: 11px; font-weight: 400; }
+.card-changes__cols { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.card-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.card-changed { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-changed:hover { background: var(--sk-raised); }
+.card-changed[aria-current] { background: var(--sk-raised); color: var(--sk-ink); }
+.card-changed__name { display: flex; flex-direction: column; min-width: 0; }
+.card-changed__name b, .card-changed__name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-changed__name small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; }
+.card-changed__n { font-size: 11.5px; }
+.card-diff { min-width: 0; }
+.card-diff__head { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.card-diff__head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+@media (max-width: 1100px) { .card-changes__cols { grid-template-columns: minmax(0, 1fr); } .card-files { max-height: 200px; overflow-y: auto; } }
 .card-add { color: var(--sk-ok); font-style: normal; }
 .card-del { color: var(--sk-bad); font-style: normal; }
 .card-tabs { display: flex; flex-direction: column; gap: 14px; }
