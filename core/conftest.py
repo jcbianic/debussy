@@ -21,11 +21,11 @@ from debussy.board import FUNCTIONS, BoardFiles, Boards, Issue, IssueGroup, Pull
 from debussy.build import Debussy
 from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
-from debussy.queue import wire as wire_queue
 from debussy.kernel.errors import not_found, refused
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.lane import Lanes
+from debussy.queue import wire as wire_queue
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
 
