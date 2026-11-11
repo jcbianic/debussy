@@ -99,7 +99,7 @@ layers = ["debussy.build", "debussy.schema", "debussy.lane | debussy.instance", 
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
 type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream",
-    "debussy.session.views", "debussy.card.model", "debussy.card.timeline", "debussy.card.patch", "debussy.lane.model", "debussy.board.model", "debussy.board.definition", "debussy.board.grammar", "debussy.board.poste", "debussy.board.prompts", "debussy.board.records",
+    "debussy.session.views", "debussy.card.model", "debussy.card.timeline", "debussy.card.stats", "debussy.card.patch", "debussy.lane.model", "debussy.board.model", "debussy.board.definition", "debussy.board.grammar", "debussy.board.poste", "debussy.board.prompts", "debussy.board.records",
     "debussy.host.model", "debussy.host.views", "debussy.account.model", "debussy.agent.model",
     "debussy.agent.learning"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",

@@ -303,3 +303,52 @@ def test_a_first_message_that_cannot_be_told_leaves_the_lane_open_and_says_so(fl
     refused = refusal(lambda: lane(flux, message="Bonjour"))
     assert (refused.kind, refused.code) == (Kind.REFUSED, "TELL") and "est ouverte" in refused.why and "occupé" in refused.why
     assert [x.id for x in flux.lanes.list(board="flux").lanes] == ["1.8.0"]
+
+
+# ---- what the lane shows: its orchestrator, its sessions, its activity
+
+
+def test_a_lane_with_no_orchestrator_shows_none_and_the_activity_of_a_lane_nobody_works_on(flux):
+    lane(flux)
+    d = flux.lanes.get("1.8.0")
+    assert d.orchestrator is None and d.sessions == []
+    assert (d.activity.word, d.activity.orchestrator, d.activity.active, d.activity.cost_usd) == ("unstarted", "", 0, 0.0)
+    lane(flux, "vrac", type="vrac")
+    assert flux.lanes.get("vrac").activity.word == "manual"  # its type gives it no orchestrator: it advances by hand
+
+
+def test_a_lane_shows_its_orchestrator_its_sessions_and_what_it_is_doing(flux):
+    lane(flux)
+    flux.lanes.tell("1.8.0", "Bonjour", DIRECTOR)
+    d = flux.lanes.get("1.8.0")
+    assert d.orchestrator is not None and d.orchestrator.name == "lane-1.8.0"
+    assert [s.name for s in d.sessions] == ["lane-1.8.0"]
+    assert (d.activity.orchestrator, d.activity.orchestrator_name) == (d.orchestrator.id, "lane-1.8.0")
+    assert d.activity.word in ("queued", "running")
+    flux.lanes.archive("1.8.0", DIRECTOR)
+    assert flux.lanes.get("1.8.0").orchestrator is not None  # archived, its orchestrator and its sessions stay on its page
+
+
+def test_a_session_the_lane_owns_directly_is_one_of_its_sessions(flux):
+    from debussy.session import Start, Tell
+
+    lane(flux)
+    flux.sessions.tell(Tell(name="aide", text="x", start=Start(owner="lane:1.8.0")))
+    assert [s.name for s in flux.lanes.get("1.8.0").sessions] == ["aide"]
+
+
+def test_progress_is_a_line_of_the_journal_and_the_last_one_is_shown(flux):
+    lane(flux)
+    line = flux.lanes.progress("1.8.0", "  Le scope est posé ", DIRECTOR)
+    assert (line.kind, line.text, line.actor) == ("progress", "Le scope est posé", "director")
+    flux.lanes.progress("1.8.0", "Les cartes avancent", DIRECTOR)
+    a = flux.lanes.get("1.8.0").activity
+    assert a.progress == "Les cartes avancent" and a.progress_at
+
+
+def test_progress_is_one_line_never_empty_and_refused_on_an_archived_lane(flux):
+    lane(flux)
+    assert refusal(lambda: flux.lanes.progress("1.8.0", "  ", DIRECTOR)).kind == Kind.INVALID
+    assert refusal(lambda: flux.lanes.progress("1.8.0", "a\nb", DIRECTOR)).kind == Kind.INVALID
+    flux.lanes.archive("1.8.0", DIRECTOR)
+    assert refusal(lambda: flux.lanes.progress("1.8.0", "Encore", DIRECTOR)).code == "ARCHIVED"

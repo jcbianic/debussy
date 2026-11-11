@@ -23,6 +23,7 @@ from debussy.board import (
     StepView,
     WaitingView,
 )
+from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.model import CardEntry, issue_url
 from debussy.kernel.caller import key, shown
@@ -305,7 +306,7 @@ class VersionView(View):
 
 class ArtifactsOfType(View):
     """A type of artifact its board declares, as the card holds it: its label, its form, how many files were deposited, its versions
-    (oldest first), whether a decision awaited is taken on it, and how many questions of its current version are open."""
+    (oldest first), whether a decision awaited is taken on it, and how many questions of its current version are asked (`questions`), answered (`answered`, a free answer included) and open."""
 
     type: str
     label: str
@@ -314,6 +315,8 @@ class ArtifactsOfType(View):
     count: int = 0
     awaited: bool = False
     open: int = 0
+    questions: int = 0
+    answered: int = 0
     versions: list[VersionView] = []
 
 
@@ -378,6 +381,13 @@ class Answer(BaseModel):
     question: str = Field(min_length=1)
     option: str = ""
     note: str = ""
+
+
+class Answers(BaseModel):
+    """A batch of answers with a closing word for the card's orchestrator, said once for all of them (empty: none)."""
+
+    answers: list[Answer]
+    closing: str = ""
 
 
 class Answered(View):
@@ -564,10 +574,68 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
+WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
+
+
+class WaitingCard(View):
+    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
+    next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
+    (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
+
+    card: int
+    title: str
+    reason: WaitReason
+    rank: int = 0
+    since: str = ""
+
+
+class WaitingCards(View):
+    """What waits on a board, whatever the reason: those of its board's queue first, by rank, then the others, the oldest first."""
+
+    board: str
+    cards: list[WaitingCard]
+
+
+class BoardStats(View):
+    """What a board has cost and delivered, from its cards' sessions' runs and its journal's stamps: `cost_24h_usd`, `cost_7d_usd`,
+    `cost_usd` (for ever) the cost of the runs started within each window; `budget_per_card_usd` the mean cost of a card that ended;
+    `delivery_median_s` the median seconds from a card's birth to its success, the Director's wait included, and `failure_rate` the
+    share of cards that ended in failure, both over the last 30 days; `delivered`, `failed`, `running` the cards by outcome. None:
+    nothing to draw it from."""
+
+    board: str
+    cost_24h_usd: float
+    cost_7d_usd: float
+    cost_usd: float
+    budget_per_card_usd: float | None = None
+    delivery_median_s: int | None = None
+    failure_rate: float | None = None
+    delivered: int
+    failed: int
+    running: int
+
+    @classmethod
+    def of(cls, board: str, t: st.Tally) -> BoardStats:
+        return cls(
+            board=board,
+            cost_24h_usd=t.cost_24h,
+            cost_7d_usd=t.cost_7d,
+            cost_usd=t.cost,
+            budget_per_card_usd=t.budget_per_card,
+            delivery_median_s=t.delivery_median,
+            failure_rate=t.failure_rate,
+            delivered=t.delivered,
+            failed=t.failed,
+            running=t.running,
+        )
+
+
 class CardCounts(View):
-    """How many cards not archived each board has, by state (`{board: {state: count}}`): what the console's sidebar draws."""
+    """How many cards not archived each board has, by state (`{board: {state: count}}`), and how many of them await the Director (`awaiting`, a board with none or paused
+    absent): what the console's sidebar draws."""
 
     boards: dict[str, dict[str, int]]
+    awaiting: dict[str, int]
 
 
 class CardsAtState(View):
