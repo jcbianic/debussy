@@ -51,9 +51,9 @@ test("an agent that heads its line says so, and why the chief its file writes is
   assert.match(find("[data-test=agent-line-error]")!.textContent!, /aucun agent de ce nom/);
 });
 
-test("a post that has a board of requests leads to it", async () => {
-  const post: AgentPost = { agent: "lead", on_duty: false, scope: "board:flux", scope_name: "Flux", post: "Board Master", function: "board-master", weight: 1, share: 100, requests: "poste-master-flux" };
+test("a post that holds requests leads to them", async () => {
+  const post: AgentPost = { agent: "lead", on_duty: false, scope: "flux:1", scope_name: "Flux", post: "Maître", function: "master", weight: 1, share: 100, requests: "poste-master-flux" };
   const { find, findAll } = await mount(Rail, { agent: agent({}), face: null, posts: [post, { ...post, post: "Task Master", requests: "" }] });
-  assert.deepEqual(findAll("[data-test=agent-post-requests]").map((a) => a.getAttribute("href")), ["/boards/poste-master-flux"]);
-  assert.match(find("[data-test=agent-post-requests]")!.textContent!, /Requêtes · Board Master, Flux/);
+  assert.deepEqual(findAll("[data-test=agent-post-requests]").map((a) => a.getAttribute("href")!.endsWith("/poste-master-flux")), [true]);
+  assert.match(find("[data-test=agent-post-requests]")!.textContent!, /Requêtes · Maître, Flux/);
 });

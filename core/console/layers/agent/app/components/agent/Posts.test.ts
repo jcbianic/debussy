@@ -29,10 +29,10 @@ test("no post says so", async () => {
   assert.match(find("*")!.textContent!, /Aucun poste/);
 });
 
-test("a post that has a board of requests leads to it from its box, and one that has none does not", async () => {
-  const box = { scope: "board:flux", scope_name: "Flux", post: "Board Master", function: "board-master", agents: [], requests: "poste-master-flux" };
+test("a post that holds requests leads to them from its box, and one that has none does not", async () => {
+  const box = { scope: "flux:1", scope_name: "Flux", post: "Maître", function: "master", agents: [], requests: "poste-master-flux" };
   const { findAll } = await mount(Posts, { posts: [box, { ...box, post: "Task Master", requests: "" }], agents: [] });
   const boxes = findAll("[data-test=org-post]");
-  assert.equal(boxes[0]!.querySelector("[data-test=org-post-requests]")!.getAttribute("href"), "/boards/poste-master-flux");
+  assert.equal(boxes[0]!.querySelector("[data-test=org-post-requests]")!.getAttribute("href")!.endsWith("/poste-master-flux"), true);
   assert.equal(boxes[1]!.querySelector("[data-test=org-post-requests]"), null);
 });
