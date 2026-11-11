@@ -6,7 +6,7 @@ definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { l
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline } = page;
+const { data, error, busy, failure, setState, setType, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, writing, line, write, tree, journal, others, tab, setTab, focus, setFocus, texts, links, diff, timeline } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -39,8 +39,8 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     />
     <template #rail>
       <CardRail
-        v-model:line="line" :detail="data" :busy="busy" :failure="failure"
-        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @write="write"
+        v-model:line="line" :detail="data" :busy="busy" :failure="failure" :asking="asking.busy.value" :ask-failure="asking.failure.value"
+        :writing="writing.busy.value" :wrote="writing.failure.value" @state="setState" @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand"
       />
     </template>
   </AppPage>

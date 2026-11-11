@@ -597,7 +597,10 @@ class Sessions:
         return True
 
     def _settle(self, r: Run) -> int:
-        """Where a live run stands, from its process (read with the lock released); returns 1 when it ended."""
+        """Where a live run stands, from its process (read with the lock released); returns 1 when it ended. A run still being
+        launched is left to its launcher: its process is not registered yet, and would read as gone."""
+        if d.launching(r, self._clock()):
+            return 0
         ev = self._runner.observe(_ref(r))
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():
