@@ -76,7 +76,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
         </template>
         <template #start>
           <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
-          <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :born="data.board.states.find((s) => s.start)?.label" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
+          <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
         </template>
       </BaseColumns>
     </template>

@@ -28,14 +28,14 @@ export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">): str
 };
 
 /** How the tile draws each activity the brick computes: its band's words and icon (a card that is done shows its state's label), and
- * the gesture its foot offers: decide (the Director's verdict), answer (the questions of a questionnaire, in an interactive session:
- * no verdict, so none of the verdict's look), relaunch (ask its orchestrator where it is), start (its orchestrator), or open the card. */
+ * the gesture its foot offers: answer (a reply is asked), decide (a verdict is), relaunch (ask its orchestrator where it is), start (its orchestrator),
+ * or open the card. */
 const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act: "decide" | "answer" | "relaunch" | "start" | "open" }> = {
   done: { label: "", icon: "i-lucide-circle-check", act: "open" },
-  awaits: { label: "À toi", icon: "i-lucide-hand", act: "decide" },
+  asks: { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" },
+  awaits: { label: "Verdict attendu", icon: "i-lucide-hand", act: "decide" },
   failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
   running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
-  asks: { label: "Questions", icon: "i-lucide-message-circle", act: "answer" },
   queued: { label: "En file", icon: "i-lucide-clock", act: "open" },
   unstarted: { label: "Sans orchestrateur", icon: "i-lucide-play", act: "start" },
   idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
@@ -66,14 +66,14 @@ export const tileTime = (p: PlacedCard, now: number) => tileSpan(p.card.created_
 /** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
 export const tileCost = (a: PlacedActivity) => (a.orchestrator || a.cost_usd ? usd(a.cost_usd) : "—");
 
-export type TileMessage = { kind: "awaits" | "asks" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
+export type TileMessage = { kind: "asks" | "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
 /** The one thing a tile says under its title, by the card's activity: what it awaits, its orchestrator's failure, the gate that holds
  * it, or its last progress (else what it awaits from anyone); null when there is nothing to say. */
 export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   const a = p.activity;
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
-  if (a.word === "awaits") return say("awaits", tileAwaitedText(p));
-  if (a.word === "asks") return say("asks", "Des questions attendent une séance interactive ; ses réponses iront à la file de son orchestrateur.");
+  if (a.word === "asks") return say("asks", tileAwaitedText({ awaited: [], waiting: p.waiting }) || "attend : les réponses à un questionnaire");   // an answer first: the verdict waits for it
+  if (a.word === "awaits") return say("awaits", tileAwaitedText({ awaited: p.awaited, waiting: [] }));
   if (a.word === "failed") return say("failed", "Son orchestrateur a échoué :");
   if (a.word === "queued" && a.turn && a.paused) return say("quiet", `Son état est en pause : elle attend, en file, la reprise (n° ${a.turn}).`);
   if (a.word === "queued" && a.turn && a.orchestrator) return say("quiet", `Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° ${a.turn}).`);
