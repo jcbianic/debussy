@@ -55,6 +55,16 @@ class SetCapacity(BaseModel):
     state: str = ""  # empty: the board's own capacity
 
 
+class Describe(BaseModel):
+    """What the Director changes of a board's own words: its name, its description, its icon, its colour; what is not given stays as it
+    is, an empty icon or colour goes back to its default."""
+
+    name: str | None = Field(default=None, min_length=1)
+    description: str | None = None
+    icon: str | None = None
+    color: str | None = None
+
+
 class SetPause(BaseModel):
     """A state paused, or its pause lifted: while it is paused, no card is placed at it that was not there when it was paused. With no
     `state`, the board itself: while it is paused, it starts no card in line and opens no routine (ADR 0048)."""
@@ -178,10 +188,14 @@ class ArtifactTypeView(View):
     group: str = ""  # the category the console files it under; empty: none
     form: str = "file"  # file, questionnaire, link or captures
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit
+    interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
+    description: str = ""  # what it must hold; empty: the board says nothing
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
-        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional)
+        return cls(
+            id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, interactive=a.interactive, description=a.description
+        )
 
 
 class OptionView(View):
@@ -415,6 +429,7 @@ class Asked(View):
     label: str
     required: list[str]
     optional: list[str]
+    briefs: list[str] = []  # what each type asked that has a description must hold, a line each: « Label » : description
 
 
 class DemandedView(View):
@@ -429,6 +444,7 @@ class DemandedView(View):
     deposited: bool
     missing: bool
     always: bool
+    description: str = ""  # what the type must hold (its board's)
 
 
 class Orchestration(View):
@@ -748,7 +764,9 @@ class Synced(View):
 
 
 class BoardLimits(View):
-    """The most a caller may type where the console asks it, the rules' own numbers: a board's id. The gateway serves them, so the
+    """The most a caller may type where the console asks it, the rules' own numbers and choices: a board's id, its icons and its colours. The gateway serves them, so the
     console never copies them."""
 
     id: int = d.ID_MAX
+    icons: list[str] = list(d.ICONS)  # those a board may take for its icon (Lucide's names)
+    colors: list[str] = list(d.COLORS)  # those a board may take for its colour

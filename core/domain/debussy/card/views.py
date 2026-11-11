@@ -310,6 +310,7 @@ class ArtifactsOfType(View):
     type: str
     label: str
     form: str = "file"
+    description: str = ""  # what its board says it must hold
     count: int = 0
     awaited: bool = False
     open: int = 0
@@ -626,6 +627,7 @@ class CardsOnBoard(View):
     columns: list[CardColumn]
     strays: list[PlacedCard] = []
     total: int = 0
+    open: int = 0  # the cards not archived at a state that is not an end of the board, whatever is searched (`total` follows the search)
     turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
     state_lines: dict[str, StateLineView] = {}  # its states' capacities held against the cards at them, for the states with a limit
 
