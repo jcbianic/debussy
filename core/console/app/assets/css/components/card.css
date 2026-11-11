@@ -59,6 +59,12 @@
 .card-tab--talk { border: var(--sk-stroke) solid var(--sk-line); background: var(--sk-raised); color: var(--sk-ink); font-weight: 600; }
 .card-tab__live { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); }
 .card-tab__count { color: var(--sk-ink3); font: 500 11px/1 var(--sk-font-mono); }
+.card-pieces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.card-pieces__label { color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
+.card-piece { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.card-piece:hover { color: var(--sk-ink); }
+.card-piece[aria-current] { border-color: var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
+.card-piece__count { color: var(--sk-ink3); font: 500 11px/1 var(--sk-font-mono); }
 .card-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .card-panel .chat { height: calc(100dvh - 400px); min-height: 360px; }
 .card-talk__start { display: flex; flex-direction: column; gap: 14px; }

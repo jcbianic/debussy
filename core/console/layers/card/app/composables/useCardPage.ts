@@ -1,4 +1,4 @@
-// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, else the one it opens on), the state put forward
+// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, else the one it opens on: what a decision awaits, else the talk if its orchestrator said what is not read, `useCardSeen`), the state put forward
 // on its course (its journal then shows what was written while the card was there), its journal, the texts of the open tab's
 // deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time), which only
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
@@ -11,7 +11,8 @@ export function useCardPage(id: Ref<string>) {
   const focus = ref<string | null>(null);
   watch(id, () => { focus.value = null; });
   const journal = useCardJournal(() => ({ card: id.value, state: focus.value ?? undefined }), { changed: () => data.value?.journal.length });
-  const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? []));
+  const seen = useCardSeen(() => id.value, () => (data.value ? data.value.orchestrator?.runs ?? 0 : undefined), () => tab.value === CARD_TALK_TAB);
+  const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], seen.opened.value));
   /** Opens a tab; the address keeps it. */
   const setTab = (t: string) => navigateTo({ query: { ...route.query, vue: t } }, { replace: true });
   /** Puts a state of the course forward (none: takes it back); its journal shows it. */
@@ -60,5 +61,5 @@ export function useCardPage(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
-  return { ...card, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline };
+  return { ...card, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline };
 }
