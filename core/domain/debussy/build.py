@@ -12,12 +12,15 @@ Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `bu
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from debussy import account, agent, board, card, host, instance, lane, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.schema import open_ledger
@@ -75,7 +78,7 @@ class Debussy:
         """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
         return self.assignments.renewal(owner, role)
 
-    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled]:
+    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | lane.Woken | Sampled | QuotaSampled]:
         """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
         (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
@@ -85,6 +88,7 @@ class Debussy:
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
             "quota": self.account.sample(),
+            "lanes": self.lanes.sweep(),  # the last: it reads the cards the others moved
         }
 
 
@@ -106,17 +110,43 @@ def build(settings: Settings | None = None) -> Debussy:
     )  # a board's master is told of its cards in Card's words
     accounts = account.wire(ledger, s, sessions)
     keeper = instance.wire(ledger, s, sessions, assignments)
-    cards = card.wire(ledger, s, sessions, assignments, boards, quota=lambda worst: accounts.within(worst))  # a routine asks the quota
+    cards = card.wire(
+        ledger,
+        s,
+        sessions,
+        assignments,
+        boards,
+        quota=lambda worst: accounts.within(worst),
+        wake=lambda b, state: waking(boards, keeper.start, b, state),
+    )  # a routine asks the quota; a request wakes its post
     return Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
         cards=cards,
-        lanes=lane.wire(ledger, sessions, boards, cards),
+        lanes=lane.wire(ledger, s, sessions, boards, cards, assignments),
         host=host.wire(ledger, s),
         instance=keeper,
         account=accounts,
     )
+
+
+def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str, state: str) -> Callable[[str, Caller], bool] | None:
+    """Whom a card entering `state` of the board `id` is told to (ADR 0051): the post whose requests the board holds, when the state is
+    where a request is born and reopened: the Instance Master (a new subject of it), or the Board Master (its conversation). Card names no
+    post; it is handed this (`start`: the Instance Master's, a new subject). A refusal (the pause) is `False`: the card is told by a later pass."""
+    if state != board.REQUEST_ENTRY or (to := boards.addressee(id)) is None:
+        return None
+    kind, ref = to
+
+    def tell(text: str, caller: Caller) -> bool:
+        try:
+            start(text, caller) if kind == "instance" else boards.tell(ref, text, caller)
+        except DomainError:
+            return False
+        return True
+
+    return tell
 
 
 @dataclass(frozen=True)

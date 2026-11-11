@@ -150,6 +150,9 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
+Awake = Callable[
+    [str, str], Callable[[str, Caller], bool] | None
+]  # (board, state) -> whom a card entering it is told to: text, caller -> told
 
 
 class Cards:
@@ -164,10 +167,13 @@ class Cards:
         clock: Callable[[], str] = now,
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
+        wake: Awake = lambda board, state: None,
     ):
         """`media`: where the cards' artifacts are kept (`<runtime>/media/cards`); `paused`: whether Debussy is paused (what a routine
         waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
-        composition root: Card names no Account)."""
+        composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
+        composition root's: Card names no post)."""
+        self._wake = wake
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)
@@ -218,6 +224,7 @@ class Cards:
         if c.board and c.state != state:
             self._announce(c.board, caller)
             self._stage(c.board, caller)
+            self._wakes(c.board, caller)
         return self._view(moved)
 
     def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
@@ -825,6 +832,7 @@ class Cards:
             opened += self._open_due(board, rules)
             self._announce(board, engine("sweep"))
             self._stage(board, engine("sweep"))
+            self._wakes(board, engine("sweep"))
             self._watch(board, engine("sweep"))
         return Released(started=started, opened=opened)
 
@@ -1227,6 +1235,27 @@ class Cards:
                 f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
                 o,
                 caller,
+            ):
+                continue
+            with self._lock:
+                self._store.set_stage_told(c.id, (c.state, c.state_at))
+
+    def _wakes(self, board: str, caller: Caller) -> None:
+        """Each card that entered a state that wakes someone (`wake`: a post, for the request that enters its board's `cadrage`) is told
+        to them once per entry, in the order they entered, with how to read it. A message, never a barrier; one that could not be told
+        (the pause) is told by a later pass."""
+        with self._lock:
+            live = self._store.listed(board=board)
+            told = self._store.stage_told(c.id for c in live)
+        tellers: dict[str, Callable[[str, Caller], bool] | None] = {}
+        for c in sorted(live, key=lambda c: (c.state_at, c.id)):
+            if told.get(c.id) == (c.state, c.state_at):
+                continue
+            if c.state not in tellers:
+                tellers[c.state] = self._wake(board, c.state)
+            tell = tellers[c.state]
+            if tell is None or not tell(
+                f"La requête {c.id} « {c.title} » t'attend sur le board {board}. Relis-la : `debussy card show --id {c.id}`.", caller
             ):
                 continue
             with self._lock:

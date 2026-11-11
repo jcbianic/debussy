@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest } from "./boards.ts";
+import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, BOARD_POST_MODEL_TEXT } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false,
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "",
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -299,6 +299,18 @@ test("a board's agents are those who hold one of its posts, once each, with the 
     { agent: "builder", functions: ["orchestrator", "stage-master"] },
   ]);
   assert.deepEqual(boardAgents({ ...BOARD, master: post("board-master") }), []);
+});
+
+test("a post's board is the core's model: the sidebar and the instance's own boards leave it out, and its cards are requests", () => {
+  const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Master de Flux", model: "poste", master: null };
+  assert.deepEqual([boardIsPost(BOARD), boardIsPost(post)], [false, true]);
+  assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.id), ["board-flux"]);   // not in the sidebar
+  assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.keys), [["g b"]]);   // the shortcut stays on the first board listed
+  assert.deepEqual(boardsOwn([post, BOARD]), [BOARD]);
+  assert.deepEqual(boardsOfPosts([post, BOARD]), [post]);
+  assert.equal(boardCardWord(post).new, "Nouvelle requête");
+  assert.equal(boardCardWord(BOARD).new, "Nouvelle carte");
+  assert.match(BOARD_POST_MODEL_TEXT, /modèle de Debussy/);
 });
 
 test("the board's page declares [ and ] for the master's conversations, and gives them acts only while there is a conversation to go to", () => {

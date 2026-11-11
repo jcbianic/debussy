@@ -149,3 +149,33 @@ def test_inside_a_session_cards_neither_join_nor_leave(world, cli):
     assert cli("lane", "join", "--id", "1.8.0", "--card", str(a), env=env).exit_code == 3
     cli("lane", "join", "--id", "1.8.0", "--card", str(a))
     assert cli("lane", "leave", "--id", "1.8.0", "--card", str(a), env=env).exit_code == 3
+
+
+def test_tell_starts_the_orchestrator_and_open_takes_a_first_message(world, cli, tmp_path):
+    from conftest import LANE_BOARD
+
+    board = LANE_BOARD.format(name="flux").replace('id = "release"\n', 'id = "release"\norchestrator = "chef"\n', 1)
+    world.define("flux", board + '[agents.chef]\nfunction = "lane-master"\ninstructions = "Tu fais avancer ta lane."\n')
+    r = cli("lane", "open", "--board", "flux", "--id", "1.8.0", "--title", "T", "--message", "Prépare le scope")
+    assert r.exit_code == 0 and world.sessions.get("lane-1.8.0").messages[-1].body.endswith("Prépare le scope")
+    told = cli("lane", "tell", "Et", "ensuite", "?", "--id", "1.8.0")
+    assert told.exit_code == 0 and told.output.split()[1] == "lane-1.8.0"
+    file = tmp_path / "m.txt"
+    file.write_text("Depuis un fichier")
+    assert cli("lane", "tell", "--id", "1.8.0", "--prompt-file", str(file)).exit_code == 0
+    assert world.sessions.get("lane-1.8.0").messages[-1].body == "Depuis un fichier"
+    assert json.loads(cli("lane", "tell", "x", "--id", "1.8.0", "--json").output)["name"] == "lane-1.8.0"
+    assert cli("lane", "tell", "x").exit_code == 2  # no --id
+    assert cli("lane", "tell", "x", "--id", "nulle").exit_code == 1  # no such lane
+    cli("lane", "open", "--board", "flux", "--id", "tableau", "--title", "T", "--type", "feature")
+    assert cli("lane", "tell", "x", "--id", "tableau").exit_code == 1  # its type declares no orchestrator
+
+
+def test_progress_is_said_and_shown(world, cli):
+    world.add_lane_board("flux")
+    cli("lane", "open", "--board", "flux", "--id", "1.8.0", "--title", "T")
+    assert cli("lane", "progress", "Le", "scope", "est", "posé", "--id", "1.8.0").output.strip() == "progress 1.8.0: Le scope est posé"
+    shown = cli("lane", "show", "--id", "1.8.0").output
+    assert "progress Le scope est posé" in shown and "doing manual" in shown
+    assert cli("lane", "progress", "--id", "1.8.0").exit_code == 2  # nothing to say
+    assert cli("lane", "progress", "x", "--id", "nulle").exit_code == 1

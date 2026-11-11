@@ -282,6 +282,7 @@ class PostBox(View):
     post: str
     function: str
     agents: list[PostBoxHolder]
+    requests: str = ""  # an opaque ref of what holds the requests made of the post; empty: none
 
     @classmethod
     def boxes(cls, held: Sequence[AgentPost], names: Mapping[str, str]) -> list[PostBox]:
@@ -289,7 +290,8 @@ class PostBox(View):
         found: dict[tuple[str, str], PostBox] = {}
         for p in held:
             box = found.setdefault(
-                (p.scope, p.post), cls(scope=p.scope, scope_name=p.scope_name, post=p.post, function=p.function, agents=[])
+                (p.scope, p.post),
+                cls(scope=p.scope, scope_name=p.scope_name, post=p.post, function=p.function, agents=[], requests=p.requests),
             )
             box.agents.append(
                 PostBoxHolder(id=p.agent, name=names.get(p.agent, p.agent), weight=p.weight, share=p.share, on_duty=p.on_duty)
@@ -354,7 +356,8 @@ class AgentVersion(View):
 class AgentPost(View):
     """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
     `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
-    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5)."""
+    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a master's post, ADR 0042 D5); `requests`: the opaque ref of what holds
+    the requests made of the post (ADR 0051), empty when it has none."""
 
     agent: str
     scope: str
@@ -364,6 +367,7 @@ class AgentPost(View):
     weight: int
     share: int
     on_duty: bool = False
+    requests: str = ""
 
 
 class AgentProposal(View):
