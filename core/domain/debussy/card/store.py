@@ -214,6 +214,12 @@ class CardStore:
         where, args = _where(board, state, query, archived, ids=ids)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])
 
+    def open_count(self, board: str, ended: Sequence[str]) -> int:
+        """The cards of the board not archived, but those at one of these states."""
+        marks = ",".join("?" * len(ended))
+        sql = f"SELECT COUNT(*) FROM cards WHERE board=? AND archived_at IS NULL AND state NOT IN ({marks})"
+        return int(self._db.execute(sql, (board, *ended)).fetchone()[0])
+
     def armed(self, issues: Iterable[str]) -> dict[str, int]:
         """The cards not archived armed from these issues: an issue's reference -> its card (the first, if ever there were two)."""
         refs = list(issues)

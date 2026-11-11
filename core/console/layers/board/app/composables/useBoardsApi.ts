@@ -19,6 +19,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   check: (text: string) => gateway<BoardChecked>("/api/boards/check", { method: "POST", body: { text } }),
   /** The whole definition replaced: checked, written to its file and adopted; a mistake changes nothing. */
   edit: (id: string, text: string) => gateway<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
+  /** Its name, description, icon or colour changed alone, in its file (what is not given stays). */
+  describe: (id: string, body: Schemas["Describe"]) => gateway<BoardView>(at(id), { method: "PATCH", body }),
   /** A message to the board's master, in the conversation `talk` names, a new one, or by default the newest not archived. */
   tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/master`, { method: "POST", body: { text, files, ...talk } }),
   /** A conversation with the master archived, by its session's id (the Session brick's route): its name is free. */

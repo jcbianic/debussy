@@ -4,7 +4,9 @@
 // in the rail, its master's conversations (which open its panel), its facts and the agents that hold a post of it,
 // its repository and its clone. Its master has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.
-definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }] });
+import { BOARD_COMMANDS } from "../../../utils/boards";
+
+definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
@@ -17,6 +19,8 @@ const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
 await c.ready;
+// Its commands' acts (ADR 0031): the previous and the next conversation with its master, while the panel is open with two or more.
+useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration`) });
 </script>
 
@@ -30,12 +34,12 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
         <span v-if="file && file.status !== 'same'" data-test="board-file-status">fichier {{ file.status === "invalid" ? "invalide" : file.status === "changed" ? "modifié" : "absent" }}</span>
       </BaseMeta>
     </template>
+    <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
-      <BoardMasterPill :board="data.board" :master="data.master ?? null" @open="talk.open.value = true" />
+      <BoardMasterPill :board="data.board" :master="data.master ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" label="Relire le fichier" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" label="Ses cartes" data-test="board-open" />
     </template>
-    <p v-if="data.board.description" class="board-description">{{ data.board.description }}</p>
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <BoardIssueGroups
       v-model:form="groupForm" :groups="data.board.issues" :repository="data.board.repository" :busy="grouping.busy.value" :failure="grouping.failure.value"
