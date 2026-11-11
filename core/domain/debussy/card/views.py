@@ -555,6 +555,28 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
+WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
+
+
+class WaitingCard(View):
+    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
+    next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
+    (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
+
+    card: int
+    title: str
+    reason: WaitReason
+    rank: int = 0
+    since: str = ""
+
+
+class WaitingCards(View):
+    """What waits on a board, whatever the reason: those of its board's queue first, by rank, then the others, the oldest first."""
+
+    board: str
+    cards: list[WaitingCard]
+
+
 class CardCounts(View):
     """How many cards not archived each board has, by state (`{board: {state: count}}`), and how many of them await the Director (`awaiting`, a board with none or paused
     absent): what the console's sidebar draws."""

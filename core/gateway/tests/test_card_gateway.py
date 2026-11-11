@@ -78,6 +78,16 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
     assert [c["card"]["id"] for c in client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"]] == [1]
 
 
+def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
+    world.define("auto", AUTO)
+    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": []}
+    world.paused = True  # the pass is held: the card's orchestrator is not started
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    waits = client.get("/cards/board/auto/waiting").json()["cards"]
+    assert [(w["card"], w["title"], w["reason"], w["rank"]) for w in waits] == [(1, "T", "start", 0)] and waits[0]["since"]
+    assert client.get("/cards/board/ghost/waiting").status_code == 404
+
+
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
     world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
     client.post("/cards", json={"title": "T", "board": "auto"})
