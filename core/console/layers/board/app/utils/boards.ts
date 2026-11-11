@@ -95,8 +95,8 @@ export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComp
 /** A card's page on its board: a card is created and seen there. */
 export const boardCardPath = (board: string, card: number) => `${boardPath(board)}/cards/${card}`;
 
-/** Every board's cards not archived, counted by state (GET /cards/counts, the brick's count): what the sidebar's bars draw. */
-export type BoardCounts = Schemas["CardCounts"]["boards"];
+/** Every board's cards not archived, counted by state, and those that await the Director (GET /cards/counts, the brick's count): what the sidebar draws. */
+export type BoardCounts = Schemas["CardCounts"];
 
 /** A board's cards spread by state in its columns' order (its definition's), empty states included, each placed along the flow. */
 export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: Readonly<Record<string, number>>): PipelineSegment[] {
@@ -107,15 +107,16 @@ export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: 
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
  * look (its icon, on a tile of its colour when it has one). Once its cards are counted (`counts`, by board id; null: not yet), a board
- * shows how many and how they are spread; a paused one, dimmed on one line with no hint (its tooltip says it), offers to resume; one whose definition no longer reads says so. The first is reached by « g b ». */
+ * shows how many and how they are spread, and how many await the Director (a warning badge); a paused one, dimmed on one line with no hint (its tooltip says it), offers to resume; one whose definition no longer reads says so. The first is reached by « g b ». */
 export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null): NavItem[] =>
   boards.map((b, n) => {
-    const by = counts && !b.problem ? (counts[b.id] ?? {}) : null;
+    const by = counts && !b.problem ? (counts.boards[b.id] ?? {}) : null;
+    const waiting = counts && !b.problem && !b.paused ? (counts.awaiting[b.id] ?? 0) : 0;   // the brick leaves a paused board out: so does the console, until it is read again
     const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
     const paused = b.paused && !b.problem;   // folded to one line: « en pause », no pipeline
     const hint = b.problem ? "définition illisible" : paused ? "" : by ? `${total} carte(s)` : `board ${b.id}`;
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
-      ...(paused && { paused }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
+      ...(paused && { paused }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: waiting === 1 ? "1 carte vous attend" : `${waiting} cartes vous attendent` }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
   });
 
 /** The page of the instance's boards (asking for one, configuring each): a place to go, from its page and the palette. */

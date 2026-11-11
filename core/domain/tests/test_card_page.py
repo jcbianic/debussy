@@ -418,10 +418,12 @@ def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_an
     assert auto.cards.get("1").activity.word != "asks"
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     assert auto.cards.get("1").activity.word == "running"  # its orchestrator works: the answers will go to its queue
+    assert auto.cards.counts().awaiting == {}  # running comes before asks: it is counted once it rests
     rest(auto)
     for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):  # the card's page and its board's
         assert (read().word, read().since, read().late) == ("asks", q.at, False)
-    assert auto.cards.awaiting().cards == []  # a questionnaire is no verdict: the Director's queue is the verdicts'
+    [waits] = auto.cards.awaiting().cards  # a card that asks awaits the Director too: the queue and the sidebar's badge count it
+    assert (waits.card.id, waits.since, auto.cards.counts().awaiting) == (1, q.at, {"self": 1})
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word == "asks"  # one question is still open

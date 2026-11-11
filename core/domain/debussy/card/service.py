@@ -817,29 +817,38 @@ class Cards:
         return self._routine(board, r, rules)
 
     def counts(self) -> CardCounts:
-        """How many cards not archived each board has, by state: cheap, from the ledger alone (the console's sidebar polls it)."""
+        """How many cards not archived each board has, by state, and how many of them await the Director: cheap, from the ledger alone
+        (the console's sidebar polls it)."""
         with self._lock:
             rows = self._store.counts()
         boards: dict[str, dict[str, int]] = {}
         for board, state, n in rows:
             boards.setdefault(board, {})[state] = n
-        return CardCounts(boards=boards)
+        awaiting: dict[str, int] = {}
+        for a in self.awaiting().cards:
+            awaiting[a.card.board] = awaiting.get(a.card.board, 0) + 1
+        return CardCounts(boards=boards, awaiting=awaiting)
 
     def awaiting(self) -> AwaitingCards:
-        """The cards not archived that await the Director, on every board that has some, the longest wait first: each board's own
-        reading of its cards (`on_board`), so what is listed is what the boards show as `awaits`. Cheap, from the ledger alone: the
-        console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
+        """The cards not archived that await the Director (their activity is `awaits` or `asks`), on every board that has some and is
+        not paused, the longest wait first: each board's own reading of its cards (`on_board`), so what is listed, and counted by
+        `counts`, is what the boards show. Cheap, from the ledger alone: the console polls it. A board gone or no longer read keeps its
+        cards aside, as the pass does (`sweep`)."""
         with self._lock:
             boards = self._store.boards()
         waits: builtins.list[AwaitingCard] = []
         for board in boards:
             try:
+                if self._boards.paused(board):
+                    continue
                 on = self.on_board(board)
             except DomainError:
                 continue
             placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
             waits += [
-                AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late) for p in placed if p.activity.word == "awaits"
+                AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late)
+                for p in placed
+                if p.activity.word in ("awaits", "asks")
             ]
         return AwaitingCards(cards=sorted(waits, key=lambda a: (a.since, a.card.id)))
 
