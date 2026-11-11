@@ -1514,7 +1514,10 @@ test("the header leads to the next card that awaits the Director, and so does a 
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
-  for (const a of awaiting()) debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");   // a clean list
+  for (const a of awaiting()) {   // a clean list: the verdicts are decided, the answers owed (a card asks) are left behind by archiving the card
+    if (a.word === "awaits") debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");
+    else debussy("card", "archive", "--id", String(a.card.id));
+  }
   const open = async (title) => {
     const r = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, board: "livraison" }) });
     const { id } = await r.json();

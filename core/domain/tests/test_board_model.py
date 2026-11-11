@@ -849,7 +849,9 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_unless_something_r
     assert word(sub_waiting=0) == "idle"
     assert word(awaits=True) == "awaits"
     assert word(asks=True) == "asks" and word(asks=True, sub_waiting=0) == "asks"  # asking comes before the queue of a sub-session
-    assert word(asks=True, active=1) == "running" and word(asks=True, awaits=True) == "awaits"
+    assert (
+        word(asks=True, active=1) == "asks" and word(asks=True, awaits=True) == "asks"
+    )  # a reply is due before the work and the verdict (ADR 0023, D16)
     assert word(orchestrator="failed") == "failed"
     assert word(end=True) == "done"
 

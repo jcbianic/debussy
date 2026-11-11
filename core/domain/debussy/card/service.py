@@ -826,8 +826,9 @@ class Cards:
         return CardCounts(boards=boards)
 
     def awaiting(self) -> AwaitingCards:
-        """The cards not archived that await the Director, on every board that has some, the longest wait first: each board's own
-        reading of its cards (`on_board`), so what is listed is what the boards show as `awaits`. Cheap, from the ledger alone: the
+        """The cards not archived that wait for the Director, on every board that has some: those that `asks` an answer first, then
+        those that `awaits` a verdict, the longest wait first in each. Each board's own reading of its cards (`on_board`), so what is
+        listed is what the boards show as `asks` and `awaits`. Cheap, from the ledger alone: the
         console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
         with self._lock:
             boards = self._store.boards()
@@ -839,9 +840,11 @@ class Cards:
                 continue
             placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
             waits += [
-                AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late) for p in placed if p.activity.word == "awaits"
+                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late)
+                for p in placed
+                if p.activity.word in ("asks", "awaits")
             ]
-        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.since, a.card.id)))
+        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.word != "asks", a.since, a.card.id)))
 
     def journal(
         self, *, card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100
