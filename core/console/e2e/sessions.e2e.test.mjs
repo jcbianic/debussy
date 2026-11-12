@@ -1770,6 +1770,11 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);   // the newest first, titled by its subject
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*instance/);
+  // The header's pill, on a page loaded cold with subjects: the server drew the master, and the browser hydrated onto it (it once drew « Agent »).
+  await page.reload();
+  const master = page.locator("[data-test=master-name]");
+  await master.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
+  assert.notEqual((await master.textContent())?.trim(), "Agent");
 });
 
 test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", async () => {
