@@ -459,6 +459,52 @@ class PostComparison(View):
     agents: list[ComparedAgent] = []
 
 
+class CostBin(View):
+    """A bar of the histogram of what a session costs: from `low` to `high` (USD; `high` counts in the last bar only), `count` sessions."""
+
+    low: float
+    high: float
+    count: int
+
+
+class SessionCosts(View):
+    """What a session of an agent costs, over the sessions of the window: their number, mean, median, p90 (USD) and the bars of their histogram."""
+
+    count: int
+    mean_usd: float
+    median_usd: float
+    p90_usd: float
+    histogram: list[CostBin]
+
+    @classmethod
+    def of(cls, x: d.Distribution) -> SessionCosts:
+        return cls.model_validate(x)
+
+
+class CostDay(View):
+    """A day of the series: the sessions that started that day (`YYYY-MM-DD`) and what they cost together (USD)."""
+
+    day: str
+    sessions: int
+    cost_usd: float
+
+    @classmethod
+    def of(cls, x: d.Day) -> CostDay:
+        return cls.model_validate(x)
+
+
+class AgentCosts(View):
+    """What an agent's sessions cost, as `Assignments.costs` answers it: the window it read (`since`, `until`: days; `since` empty when
+    it began with the first session), the version it was filtered to (None: all), the distribution and the series."""
+
+    agent: str
+    version: int | None = None
+    since: str
+    until: str
+    sessions: SessionCosts
+    series: list[CostDay]
+
+
 class AgentComparisons(View):
     """The agents of each post an agent holds compared, as `Assignments.compared` answers them."""
 
