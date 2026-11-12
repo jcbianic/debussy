@@ -7,7 +7,7 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "",
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -57,10 +57,22 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux", keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }]).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([]), []);
-  const paused = boardNavItems([{ ...BOARD, paused: true }], { flux: { todo: 2 } })[0]!;   // folded to a line: no hint, no pipeline
+  const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } })[0]!;   // folded to a line: no hint, no pipeline
   assert.deepEqual([paused.paused, paused.hint, paused.pipeline], [true, "", undefined]);
   assert.equal(boardNavItems([{ ...UNREADABLE, paused: true }])[0]!.paused, undefined);   // an unreadable one says that first
   assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "", ask: { to: "", picks: {} } });
+});
+
+test("a board whose cards await the Director wears their number as a warning badge, and none when there is none to wait or to say", () => {
+  const counts = (awaiting: Record<string, number>) => ({ boards: { flux: { todo: 3 } }, awaiting });
+  const [one] = boardNavItems([BOARD], counts({ flux: 1 }));
+  assert.deepEqual([one!.badge, one!.badgeLabel, one!.badgeTone], [1, "1 carte vous attend", "warn"]);
+  assert.equal(boardNavItems([BOARD], counts({ flux: 2 }))[0]!.badgeLabel, "2 cartes vous attendent");
+  assert.equal(boardNavItems([BOARD], counts({}))[0]!.badge, undefined);   // none waits: no badge at 0
+  assert.equal(boardNavItems([BOARD], counts({ flux: 0 }))[0]!.badge, undefined);
+  assert.equal(boardNavItems([BOARD], null)[0]!.badge, undefined);   // not read yet
+  assert.equal(boardNavItems([UNREADABLE], counts({ flux: 2 }))[0]!.badge, undefined);   // a board that does not read
+  assert.equal(boardNavItems([{ ...BOARD, paused: true }], counts({ flux: 2 }))[0]!.badge, undefined);   // a paused board, dimmed on one line
 });
 
 test("a board's repository and its clone, in words", () => {
@@ -81,15 +93,15 @@ test("a board's cards are spread by state in its columns' order, empty states in
 });
 
 test("a board whose cards are counted shows how many and how they are spread; the others keep a plain entry", () => {
-  const [flux] = boardNavItems([BOARD], { flux: { todo: 2, doing: 1, gone: 1 } });   // a card at a state no column shows counts in the total
+  const [flux] = boardNavItems([BOARD], { boards: { flux: { todo: 2, doing: 1, gone: 1 } }, awaiting: {} });   // a card at a state no column shows counts in the total
   assert.equal(flux!.hint, "4 carte(s)");
   assert.deepEqual(flux!.pipeline!.map((s) => s.n), [2, 1]);
-  const [empty] = boardNavItems([BOARD], {});   // counted, no card yet
+  const [empty] = boardNavItems([BOARD], { boards: {}, awaiting: {} });   // counted, no card yet
   assert.equal(empty!.hint, "0 carte(s)");
   assert.deepEqual(empty!.pipeline!.map((s) => s.n), [0, 0]);
   assert.equal(boardNavItems([BOARD])[0]!.pipeline, undefined);   // not counted (yet, or the read failed)
-  assert.equal(boardNavItems([UNREADABLE], { flux: { todo: 1 } })[0]!.hint, "définition illisible");
-  assert.equal(boardNavItems([UNREADABLE], { flux: { todo: 1 } })[0]!.pipeline, undefined);
+  assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } })[0]!.hint, "définition illisible");
+  assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } })[0]!.pipeline, undefined);
 });
 
 test("a board's look is its icon, Lucide's, on a tile of its colour in its entry when it has one", () => {
@@ -208,10 +220,11 @@ test("a state's chip is the cards placed over its places and what is in line, sh
 });
 
 test("a card may be put on any board whose definition reads; the button opens on the board shown, else on the first", () => {
-  const boards = [{ id: "a", problem: "" }, { id: "b", problem: "grammaire" }, { id: "c", problem: "" }];
-  assert.deepEqual(boardsOpenToCards(boards).map((b) => b.id), ["a", "c"]);
+  const boards = [{ id: "a", problem: "", post: false }, { id: "b", problem: "grammaire", post: false }, { id: "c", problem: "", post: false }, { id: "poste-instance", problem: "", post: true }];
+  assert.deepEqual(boardsOpenToCards(boards).map((b) => b.id), ["a", "c"]);   // not a post's board either
   assert.equal(cardFabBoard(boardsOpenToCards(boards), "c"), "c");
   assert.equal(cardFabBoard(boardsOpenToCards(boards), "b"), "a");   // the board shown cannot take it
+  assert.equal(cardFabBoard(boardsOpenToCards(boards), "poste-instance"), "a");   // nor can a post's board
   assert.equal(cardFabBoard(boardsOpenToCards(boards), undefined), "a");
   assert.equal(cardFabBoard([], "a"), "");
 });
@@ -302,7 +315,7 @@ test("a board's agents are those who hold one of its posts, once each, with the 
 });
 
 test("a post's board is the core's model: the sidebar and the instance's own boards leave it out, and its cards are requests", () => {
-  const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Master de Flux", model: "poste", master: null };
+  const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Master de Flux", model: "poste", post: true, master: null };
   assert.deepEqual([boardIsPost(BOARD), boardIsPost(post)], [false, true]);
   assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.id), ["board-flux"]);   // not in the sidebar
   assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.keys), [["g b"]]);   // the shortcut stays on the first board listed

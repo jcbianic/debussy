@@ -388,7 +388,7 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 A file or a link deposited on a card, of a type its card type declares (`[[types.artifacts]]`); a file is copied where Debussy keeps
 its state (`<runtime>/media/cards/<id>/`), a link's address stays in the journal line, which is where it is written. A deposit
 replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
-**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, **captures** (a proof plan, then its screenshots; ADR 0033), or a **prototype** (ADR 0045). A **version** of a type is one deposit (one call, one or several files);
+**category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, **captures** (screenshots, each said by its key and its side; ADR 0033), or a **prototype** (ADR 0045). A **version** of a type is one deposit (one call, one or several files), except for captures, whose version is a commit of the card's branch (see *Captures*);
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
 declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*.
 _Avoid_: Attachment, deliverable, proof
@@ -415,13 +415,18 @@ answer to a question of a questionnaire deposited before, or a **note**, a line 
 _Avoid_: Mockup, demo (a demo is a kind of artifact a board may ask for, not a form)
 
 **Captures**:
-An artifact type whose form is `captures` (ADR 0033): a deposit, one version, is a **manifest** (a TOML) and the images it describes.
-The manifest is the **proof plan** the orchestrator writes with the Director: **axes** (a word and its values, the core knows none),
-**keys** (each with what to expect of its capture, `expect`, and the **configs** it is asked in, one value per axis) and a **shot** per
-image: its key, its config, its **side** (`before` or `after`) and its **ref** (the commit or branch it was taken from). The brick pairs
-the two sides of a (key, config) in each version and says what is missing. A **comment**, a line of the journal of the core's kind
-`comment`, is made on one capture and told to the orchestrator; it moves nothing. French: *captures*, *plan de preuves*, *clé*, *config*,
-*côté*, *commentaire*.
+An artifact type whose form is `captures` (ADR 0033, D2 to D4): a deposit is a **manifest** (a TOML) and the images it describes, one
+**shot** per image, each with its **key** (one word: what is shown), its **description** (one line) and its **side** (`before` or `after`),
+all three required; its **config** (one value per axis), its `expect` (what to see on it) and its **ref** (the commit or branch it was
+taken from, a label) are optional. The **axes** are declared by the board, on the artifact (the core knows none); there is no proof plan
+in the manifest: the keys are born of the shots. The **version** of a captures type is the **commit** at the head of the card's branch
+when the shots are deposited: two deposits at the same commit are one version, a new commit opens a new one, and a decision on the type
+closes it (a deposit with no known commit is refused). The brick pairs, in each version, the last shot of each (key, config, side) and
+says what is missing; the console compares the same key, config and side of two commits, or sweeps a curtain between a pair's two sides.
+A **feedback** (*retour*), a line of the journal of the core's kind `comment`, is made on one capture (so at its commit) and told to the
+orchestrator; it is a text, a verdict (`validated`, the Director's alone, for the capture's key and config at that commit), or both,
+and the Director sends several at once, all or none, told in one message. It moves nothing. French: *captures*, *clé*, *config*,
+*côté*, *commentaire*, *retour*, *valider*.
 _Avoid_: Screenshot set, proof, evidence
 
 **Questionnaire**:
@@ -493,7 +498,8 @@ What a card is doing now, in one word the core computes from its state, what it 
 the decisions he alone takes) and its assignments' sessions: *done*, *asks* (an answer from the Director), *awaits* (his verdict;
 never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
 its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
-state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
+state. A lane has one too, by the same rule (ADR 0024). The cards that *await* the Director are those whose activity is *awaits* or
+*asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous ». French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
 **Capacity**:

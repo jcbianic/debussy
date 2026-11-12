@@ -114,8 +114,8 @@ export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComp
 /** A card's page on its board: a card is created and seen there. */
 export const boardCardPath = (board: string, card: number) => `${boardPath(board)}/cards/${card}`;
 
-/** Every board's cards not archived, counted by state (GET /cards/counts, the brick's count): what the sidebar's bars draw. */
-export type BoardCounts = Schemas["CardCounts"]["boards"];
+/** Every board's cards not archived, counted by state, and those that await the Director (GET /cards/counts, the brick's count): what the sidebar draws. */
+export type BoardCounts = Schemas["CardCounts"];
 
 /** A board's cards spread by state in its columns' order (its definition's), empty states included, each placed along the flow. */
 export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: Readonly<Record<string, number>>): PipelineSegment[] {
@@ -125,31 +125,32 @@ export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: 
 }
 
 /** A post's board (ADR 0051): its definition is the core's model, and its cards are the requests made of the post. */
-export const boardIsPost = (b: Pick<BoardView, "model">): boolean => b.model === "poste";
+export const boardIsPost = (b: Pick<BoardView, "post">): boolean => b.post;
 
 /** The boards the instance defines itself: those the sidebar lists and its page edits; the posts' boards are reached from their post. */
-export const boardsOwn = <B extends Pick<BoardView, "model">>(boards: readonly B[]): B[] => boards.filter((b) => !boardIsPost(b));
+export const boardsOwn = <B extends Pick<BoardView, "post">>(boards: readonly B[]): B[] => boards.filter((b) => !boardIsPost(b));
 
 /** The boards the core gives the posts: the page of the instance's boards lists them apart, read only. */
-export const boardsOfPosts = <B extends Pick<BoardView, "model">>(boards: readonly B[]): B[] => boards.filter(boardIsPost);
+export const boardsOfPosts = <B extends Pick<BoardView, "post">>(boards: readonly B[]): B[] => boards.filter(boardIsPost);
 
 /** The words of a card on a board: a post's board holds requests, any other cards. */
-export const boardCardWord = (b: Pick<BoardView, "model">): { new: string } => ({ new: boardIsPost(b) ? "Nouvelle requête" : "Nouvelle carte" });
+export const boardCardWord = (b: Pick<BoardView, "post">): { new: string } => ({ new: boardIsPost(b) ? "Nouvelle requête" : "Nouvelle carte" });
 
 /** Why a post's board has no definition to edit: it comes from the core, the same for every post. */
 export const BOARD_POST_MODEL_TEXT = "Ce board est celui d'un poste : sa définition (états, type de requête) est celle du modèle de Debussy, la même pour tous les postes. Seuls son nom, sa description, son icône et sa couleur sont à l'instance.";
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
  * look (its icon, on a tile of its colour when it has one). Once its cards are counted (`counts`, by board id; null: not yet), a board
- * shows how many and how they are spread; a paused one, dimmed on one line with no hint (its tooltip says it), offers to resume; one whose definition no longer reads says so. The first is reached by « g b ». */
+ * shows how many and how they are spread, and how many await the Director (a warning badge); a paused one, dimmed on one line with no hint (its tooltip says it), offers to resume; one whose definition no longer reads says so. The first is reached by « g b ». */
 export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null): NavItem[] =>
   boardsOwn(boards).map((b, n) => {
-    const by = counts && !b.problem ? (counts[b.id] ?? {}) : null;
+    const by = counts && !b.problem ? (counts.boards[b.id] ?? {}) : null;
+    const waiting = counts && !b.problem && !b.paused ? (counts.awaiting[b.id] ?? 0) : 0;   // the brick leaves a paused board out: so does the console, until it is read again
     const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
     const paused = b.paused && !b.problem;   // folded to one line: « en pause », no pipeline
     const hint = b.problem ? "définition illisible" : paused ? "" : by ? `${total} carte(s)` : `board ${b.id}`;
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
-      ...(paused && { paused }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
+      ...(paused && { paused }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: waiting === 1 ? "1 carte vous attend" : `${waiting} cartes vous attendent` }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
   });
 
 /** The page of the instance's boards (asking for one, configuring each): a place to go, from its page and the palette. */
@@ -183,8 +184,9 @@ export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief
 /** An id is enough; its shape is a rule of the board, which the gateway judges. */
 export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
 export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
-/** The boards a card may be put on from anywhere (the floating button): those whose definition reads; the others have no state to be born in. */
-export const boardsOpenToCards = <B extends Pick<BoardView, "problem">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem);
+/** The boards a card may be put on from anywhere (the floating button): those whose definition reads, a post's board apart (its
+ * requests are made from its post). */
+export const boardsOpenToCards = <B extends Pick<BoardView, "problem" | "post">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem && !b.post);
 
 /** The board the floating button opens on: the one whose page is shown when it can take a card, else the first. Empty: none can. */
 export const cardFabBoard = (targets: readonly Pick<BoardView, "id">[], shown: string | undefined): string =>
