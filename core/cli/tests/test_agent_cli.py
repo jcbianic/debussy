@@ -304,6 +304,7 @@ def test_agent_costs_prints_what_a_session_costs_in_a_window_and_its_exit_codes(
     world.at = "2026-11-12T10:00:00Z"
     out = agent(world, monkeypatch, "costs", "--name", "lead", noun="agent").output.splitlines()
     assert out[2:4] == ["own $4.00  delegated $1.00", "  to reviewer  1 delegation(s)  $1.00  mean $1.00  20%"]
+    assert out[4] == "runs to solve: 0 resolved, mean 0  median 0  (0 unresolved, 2 under way)"
     assert out[0] == "lead  2 session(s), 2026-10-14 to 2026-11-12"
     assert out[1] == "mean $2.00  median $2.00  p90 $2.80"
     assert out[-2:] == ["2026-11-09  1 session(s)  $1.00", "2026-11-10  1 session(s)  $3.00"]

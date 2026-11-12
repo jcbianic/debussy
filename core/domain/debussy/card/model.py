@@ -566,3 +566,44 @@ def interventions(journal: Sequence[Entry]) -> int:
     comment, a deposit, a line of its type), but those of its life (its creation and the state it is born at, its archiving)."""
     birth = next((e.id for e in journal if e.kind == "state"), None)
     return sum(1 for e in journal if e.actor == DIRECTOR and e.kind not in LIFE and e.id != birth)
+
+
+type Part = Literal["orchestrator", "delegation", "direct"]
+PARTS: tuple[Part, ...] = get_args(Part.__value__)
+
+
+@dataclass(frozen=True)
+class Spend:
+    """What one assignment working for a card cost, its sessions and their sub-sessions together. `depth`: 0 for an assignment the card
+    owns, 1 for one its orchestrator delegated to, 2 for one that one delegated to…; None for a session given to the card by hand
+    (outside an agent), which has no agent."""
+
+    depth: int | None
+    agent: str
+    cost: float
+
+
+@dataclass(frozen=True)
+class Intervener:
+    """What an agent, in one part, cost a card: how many assignments of it, and their cost together."""
+
+    part: Part
+    agent: str
+    count: int
+    cost: float
+
+
+def part_of(depth: int | None) -> Part:
+    """The part a spend plays on a card: its orchestrator (the assignments it owns), a delegation (those below them, at any depth: the
+    masters of its board and its states are no part of it, they belong to the board), or a session given to it by hand."""
+    return "direct" if depth is None else "orchestrator" if depth == 0 else "delegation"
+
+
+def interveners(spends: Iterable[Spend]) -> list[Intervener]:
+    """The spends by part then by agent (a delegation to each agent delegated to has a line of its own), the orchestrator's first, then
+    the delegations', then the hand's; the dearest first within a part. Their costs add up to the spends'."""
+    by: dict[tuple[Part, str], list[float]] = {}
+    for s in spends:
+        by.setdefault((part_of(s.depth), s.agent), []).append(s.cost)
+    rows = [Intervener(part, agent, len(c), round(sum(c), 6)) for (part, agent), c in by.items()]
+    return sorted(rows, key=lambda i: (PARTS.index(i.part), -i.cost, i.agent))

@@ -8,6 +8,10 @@ import { duration, lasting } from "../../../../app/utils/format.ts";
 /** A job: who asked for a command, when it was asked, started and ended, how it ended, its place in line and why it waits. */
 export type QueueJob = Schemas["JobView"];
 export type QueueState = QueueJob["state"];
+/** The instance's ceilings: the cap on the jobs at once, the default timeout (seconds), the level that holds the line, where each comes from. */
+export type QueueCeilings = Schemas["QueueCeilings"];
+/** What the Director sets: any of them, or what to hand back to the environment's (`reset`: cap, timeout, hold_at). */
+export type SetQueueCeilings = Schemas["SetQueueCeilings"];
 /** What a job wrote from a byte on, and where to read from next. */
 export type QueueOutput = Schemas["OutputView"];
 
@@ -55,3 +59,10 @@ export function queueTone(j: QueueJob): Tone {
   if (j.state === "expired") return "warn";
   return j.returncode === 0 ? "ok" : "bad";
 }
+
+const SOURCE_WORDS = { ledger: "réglé ici", env: "valeur de l'environnement", default: "valeur par défaut" } as const;
+/** Where a ceiling comes from, in words. */
+export const queueSourceWords = (source: QueueCeilings["cap_source"]): string => SOURCE_WORDS[source];
+
+/** A timeout of the ceilings in minutes, as the rail's field says it (the gateway keeps seconds). */
+export const queueMinutes = (seconds: number): number => Math.round(seconds / 60);

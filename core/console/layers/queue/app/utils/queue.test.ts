@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { queueBusy, queueEnded, queueRecent, queueRemaining, queueSince, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
+import { queueBusy, queueEnded, queueMinutes, queueRecent, queueRemaining, queueSince, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "director", owner_name: "director", command: "pnpm e2e", cwd: "/w", state: "queued", requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
@@ -48,4 +48,10 @@ test("a job's tone: running is active, waiting is neutral, a failure is bad, pas
     [tones({ state: "running" }), tones({}), tones({ state: "done", returncode: 0 }), tones({ state: "done", returncode: 1 }), tones({ state: "done", lost: true }), tones({ state: "expired" }), tones({ state: "cancelled" })],
     ["active", "neutral", "ok", "bad", "bad", "warn", "neutral"],
   );
+});
+
+test("where a ceiling comes from, and a timeout in the minutes the field takes", () => {
+  assert.deepEqual((["ledger", "env", "default"] as const).map(queueSourceWords), ["réglé ici", "valeur de l'environnement", "valeur par défaut"]);
+  assert.equal(queueMinutes(1800), 30);
+  assert.equal(queueMinutes(90), 2);
 });

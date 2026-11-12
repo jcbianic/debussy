@@ -511,11 +511,35 @@ class DelegatedCosts(View):
         )
 
 
+class RunPile(View):
+    """A bar of the histogram of the runs it takes to solve a task: `count` assignments took `runs` runs."""
+
+    runs: int
+    count: int
+
+
+class RunsToSolve(View):
+    """How many runs it takes the agent to solve a task, the runs of a whole assignment from its first message to its end, over those
+    resolved (`resolved`): their mean, median and a bar per number of runs; those that ended otherwise (`unresolved`) and those under
+    way (`under_way`) are counted apart, never in the mean."""
+
+    resolved: int
+    mean: float
+    median: float
+    histogram: list[RunPile]
+    unresolved: int
+    under_way: int
+
+    @classmethod
+    def of(cls, x: d.Runs) -> RunsToSolve:
+        return cls.model_validate(x)
+
+
 class AgentCosts(View):
     """What an agent's sessions cost, as `Assignments.costs` answers it: the window it read (`since`, `until`: days; `since` empty when
     it began with the first session), the version it was filtered to (None: all), the distribution and the series; then what the agent
     cost in all: its own sessions (`own_usd`) and its delegations (`delegated_usd`, by agent delegated to in `delegations`, each tree
-    whole: what it delegated in its turn is in it)."""
+    whole: what it delegated in its turn is in it); then how many runs its assignments take to be resolved (`runs`)."""
 
     agent: str
     version: int | None = None
@@ -526,6 +550,7 @@ class AgentCosts(View):
     own_usd: float
     delegated_usd: float
     delegations: list[DelegatedCosts]
+    runs: RunsToSolve
 
 
 class AgentComparisons(View):

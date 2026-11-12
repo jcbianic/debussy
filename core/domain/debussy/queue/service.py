@@ -11,6 +11,7 @@
                                          another session is refused (NOT_YOURS), a guard against a mistake, never a boundary (ADR 0018)
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
                                          code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
+  held()                                 why the machine holds the line now (what the last pass saw), empty when it holds none or nothing waits
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
                                          then as many starts as the cap and the machine's pressure allow (read once, with the lock released)
 
@@ -124,6 +125,16 @@ class Queue:
         self.get(id)
         text, next_offset = self._executor.output(id, offset)
         return OutputView(text=text, offset=next_offset)
+
+    def held(self) -> str:
+        """Why the machine holds the line now, from what the last pass saw of it, in words; empty when no job waits or the machine lets one start.
+        The ledger and memory alone: the instance's page, which says it, is polled."""
+        with self._lock:
+            if not any(r["state"] == "queued" for r in self._store.jobs()):
+                return ""
+            now_ = self._now()
+        verdict = d.admit(d.Facts(False, 0, now_.cap, self._seen, now_.hold_at))
+        return verdict.why if isinstance(verdict, d.Held) and verdict.code == "MACHINE" else ""
 
     def cancel(self, id: int, caller: Caller = DIRECTOR) -> JobView:
         with self._lock, self._store.transaction():

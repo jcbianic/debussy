@@ -2,7 +2,8 @@
 // Orchestrator: the Observabilité page's tab File, the line of the long commands: what runs (since when, the time it has left), what waits
 // (its place, why), what ended lately (the gateway bounds it), the output of the job chosen, and « Annuler » (confirmed). The list is read
 // again every few seconds and an answer that says the same is not drawn again; the output is read when a job is chosen, when its state
-// changes, and while it runs. It alone speaks to the queue's composables; the queue/ components show.
+// changes, and while it runs. In its rail, the instance's settings: the cap, the default timeout, the level of the machine that holds the
+// line, read by everyone and set by the Director. It alone speaks to the queue's composables; the queue/ components show.
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "File" }], observability: { label: "File", order: 30 } });
 useHead({ title: "File · Observabilité" });
 const tabs = useObservabilityTabs();
@@ -15,13 +16,15 @@ const chosenId = ref<number | null>(null);
 const chosen = computed(() => jobs.value?.find((j) => j.id === chosenId.value));
 const choose = (id: number) => { chosenId.value = chosenId.value === id ? null : id; };
 const { text, failed } = useQueueOutput(chosen);
+const ceilings = useQueueCeilings();
+await ceilings.ready;
 const working = computed(() => queueWorking(jobs.value ?? []));
 const waiting = computed(() => queueWaiting(jobs.value ?? []));
 const recent = computed(() => queueRecent(jobs.value ?? []));
 </script>
 
 <template>
-  <AppPage>
+  <AppPage rail-label="File">
     <template #title>Observabilité</template>
     <template #meta><BaseMeta class="meta--fixed"><span>La file des commandes longues : ce qui tourne, ce qui attend et ce qui s'est terminé.</span></BaseMeta></template>
     <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
@@ -31,6 +34,9 @@ const recent = computed(() => queueRecent(jobs.value ?? []));
       <QueueJobs :working="working" :waiting="waiting" :now="now" :chosen="chosenId" :busy="cancelling" @choose="choose" @cancel="cancel" />
       <QueueHistory :jobs="recent" :chosen="chosenId" @choose="choose" />
       <QueueOutput :job="chosen" :text="text" :failed="failed" />
+    </template>
+    <template #rail>
+      <QueueRail :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :failure="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
     </template>
   </AppPage>
 </template>
