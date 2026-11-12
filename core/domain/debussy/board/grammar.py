@@ -78,6 +78,10 @@ whose grammar is this module's:
                                         # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
                                         # verdict (its `on`) are deposited again after it
+    axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
+                                        # optional, and only with form = "captures": the axes a capture's config gives a value on
+                                        # (words, up to 4 axes of up to 12 unique values); a capture's config then names every axis, and
+                                        # a capture is refused when it does not (default: none, and no capture carries a config)
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -182,6 +186,8 @@ from debussy.board import poste
 from debussy.board.definition import Cycle, Definition, Routine
 from debussy.board.model import (
     AWAITS,
+    AXES_MAX,
+    AXIS_VALUES_MAX,
     BOARD_MASTER,
     CAPACITY_MAX,
     COLORS,
@@ -805,7 +811,7 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
@@ -817,6 +823,9 @@ class _Reader:
         description = self.text(a.get("description", ""), f"{at}.description", one_line=False)
         if len(description) > DESCRIPTION_MAX:
             raise self.bad(f"{at}.description", f"{DESCRIPTION_MAX} caractères au plus")
+        axes = self.axes(a["axes"], f"{at}.axes") if "axes" in a else ()
+        if axes and form != "captures":
+            raise self.bad(f"{at}.axes", "des axes ne se déclarent que sur un artefact de forme captures")
         return ArtifactType(
             id,
             self.label(a.get("label"), id, f"{at}.label"),
@@ -825,7 +834,23 @@ class _Reader:
             self.flag(a, "optional", at),
             interactive,
             description=description,
+            axes=axes,
         )
+
+    def axes(self, value: Any, at: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """The axes of captures: a table, an axis (a word) a list of its values (words, unique), a few axes, a few values."""
+        table = self.table(value, at)
+        if len(table) > AXES_MAX:
+            raise self.bad(at, f"{AXES_MAX} axes au plus")
+        axes = []
+        for name, values in table.items():
+            self.word(name, f"{at}.{name}")
+            listed = [self.word(v, f"{at}.{name}") for v in self.items(values, f"{at}.{name}")]
+            if not listed or len(listed) > AXIS_VALUES_MAX:
+                raise self.bad(f"{at}.{name}", f"de 1 à {AXIS_VALUES_MAX} valeurs")
+            self.unique(listed, f"{at}.{name}")
+            axes.append((name, tuple(listed)))
+        return tuple(axes)
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
         """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the

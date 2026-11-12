@@ -64,3 +64,11 @@ test("it goes full screen, from the button or the f key; the browser's own exit 
   await Promise.resolve();
   assert.equal(root.getAttribute("data-full"), null);
 });
+
+test("it takes the focus on opening when asked, so the arrows work without a click", async () => {
+  const focused = await mount(Viewer, { autofocus: true });
+  assert.equal(document.activeElement, focused.find("[data-test=viewer]"));
+  focused.unmount();
+  const other = await mount(Viewer);
+  assert.notEqual(document.activeElement, other.find("[data-test=viewer]"));
+});
