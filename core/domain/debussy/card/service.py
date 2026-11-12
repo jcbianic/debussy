@@ -334,7 +334,8 @@ class Cards:
         """The files of the card's earlier versions dropped, each type of artifact keeping its last version (`card.prune`: a link has no
         file, and a deposit the Director commented is kept). Irreversible, so it takes a card finished or archived, and its recap. A line
         `pruned` of the journal says which, by whom and when; pruning again drops nothing and writes nothing. The files go once the line
-        is written, the lock released."""
+        is written, the lock released. A gesture free of the instance's `[archive] prune`, which only says whether the archivist is told
+        to do it by itself (ADR 0055, D4)."""
         self._own(key, caller)
         with self._lock, self._store.transaction():
             c = self._need(key)

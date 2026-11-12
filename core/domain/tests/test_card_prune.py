@@ -157,3 +157,11 @@ def test_a_session_prunes_its_own_card_alone(world, done):
     mine, other = (Caller("session", world.sessions.get(f"card-{n}").session.id) for n in (1, 2))
     assert kind_of(lambda: world.cards.prune(done, other)) == (Kind.REFUSED, "NOT_YOURS")
     assert world.cards.prune(done, mine).dropped
+
+
+def test_a_deposit_with_no_file_is_never_dropped_whatever_the_form_its_type_has_now(world, done):
+    # the board no longer declares the type `pr`: its form falls back to a file, and a link deposited then has no file to drop
+    world.define("prunes", BOARD.replace('[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n', ""))
+    got = world.cards.prune(done)
+    assert sorted(got.dropped) == sorted([world.ids["a.md"], world.ids["b.md"]])  # the two links are not among them
+    assert files(world, done) == ["c.md", "d.md"]  # and nothing failed after the line was written
