@@ -18,6 +18,8 @@ whose grammar is this module's:
     repository = "acme/livraison"       # optional: the repository its cards move forward, owner/name (default: the instance's Product)
     icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
+    self = true                         # optional: this board is the instance's own, the one that holds its repository (default: false);
+                                        # one board at most in an instance
     master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the core's); a post is an agent
                                         # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
                                         # its long form says its threshold too: { agents = <any of the three>, threshold = 60 }, in
@@ -148,6 +150,14 @@ whose grammar is this module's:
     orchestrator = "chef"               # optional: its Lane Master's post, its lanes' orchestrator (default: none; lane-orchestrator is
                                         # the core's)
 
+    [[test]]                            # optional, in order: the steps `debussy test` runs for this board's cards, the first failure stops (ADR 0052)
+    id = "pytest"                       # a word, unique among the steps (30 steps at most)
+    run = "uv run pytest --cov"         # required: the command, split like a shell would and run WITHOUT one: no pipe, no `&&`, no redirection
+                                        # (a script, or `sh -c '…'`, or one more step); never `debussy run …`, `heavy` queues it
+    cwd = "core"                        # optional: a folder of the repository, relative to its root and never above it (default: the root)
+    heavy = true                        # optional: it goes through the queue, one job per step, where the machine allows (default: false, it
+                                        # runs where `debussy test` runs). Without any `[[test]]`, `debussy test` runs its default steps
+
 Every key is known: an unknown one is a mistake, refused. A card goes only through its type's path: it is born at the board's first
 state if that is on its path, at its path's first otherwise, and enters a state from where its type, or else the board (kept to the
 path), allows. A path follows the board's order and is reached whole from its birth. A card at a state off its type's path, or that the
@@ -175,13 +185,15 @@ the board's repository on GitHub by their filters (`IssueGroup`, checked by `che
 from __future__ import annotations
 
 import json
+import posixpath
+import shlex
 import tomllib
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
 from debussy.board import poste
-from debussy.board.definition import Cycle, Definition, Routine
+from debussy.board.definition import Cycle, Definition, Routine, TestStep
 from debussy.board.model import (
     AWAITS,
     AXES_MAX,
@@ -214,8 +226,10 @@ from debussy.board.model import (
     ROLE,
     ROUTINE_QUOTAS,
     SESSION_ONLY,
+    SHELL_OPERATORS,
     STAGE_MASTER,
     TASK_MASTER,
+    TEST_STEPS_MAX,
     WATCH_POOL,
     WEIGHT_MAX,
     WORD,
@@ -397,12 +411,12 @@ class _Reader:
             raise self.bad("roles", "se déclare [agents.<id>] ; « roles » ne se lit plus")
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
-        self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "watch"})
+        self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "watch", "test"})
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
         if "model" in head:
             data, head = self.modeled(data, head)
-        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         repository = self.text(head.get("repository", ""), "board.repository")
@@ -410,6 +424,9 @@ class _Reader:
             raise self.bad("board.repository", f"un dépôt, owner/name, pas {repository!r}")
         icon = self.among(head.get("icon", DEFAULT_ICON), "board.icon", ICONS, "une icône")
         color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
+        is_self = head.get("self", False)
+        if not isinstance(is_self, bool):
+            raise self.bad("board.self", f"true ou false, pas {is_self!r}")
         cards = self.cycle(name, data, "")
         columns = self.columns(data.get("columns"), cards.states)
         master = None if head.get("master") is False else self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
@@ -422,8 +439,24 @@ class _Reader:
         )
         routines = self.routines(data.get("routines", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
+        tests = self.tests(data.get("test", []))
         return Definition(
-            name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, watch, model
+            name,
+            cards,
+            columns,
+            description,
+            master,
+            repository,
+            icon,
+            color,
+            is_self,
+            activity,
+            agents,
+            lanes,
+            routines,
+            watch,
+            model,
+            tests,
         )
 
     def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -750,6 +783,41 @@ class _Reader:
         if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
             raise self.bad("watch.pool", f"le nombre de cartes d'un task master, un entier de 1 à {POOL_MAX}, pas {pool!r}")
         return Watch(master, stalled, pool)
+
+    def tests(self, value: Any) -> tuple[TestStep, ...]:
+        raw = self.tables(value, "test")
+        if len(raw) > TEST_STEPS_MAX:
+            raise self.bad("test", f"{TEST_STEPS_MAX} étapes de test au plus, pas {len(raw)}")
+        found = tuple(self.test_step(x, f"test[{i}]") for i, x in enumerate(raw))
+        self.unique([s.id for s in found], "test")
+        return found
+
+    def test_step(self, x: dict[str, Any], at: str) -> TestStep:
+        self.keys(x, at, {"id", "run", "cwd", "heavy"})
+        id = self.word(x.get("id"), f"{at}.id")
+        text = self.text(x.get("run"), f"{at}.run", required=True)
+        try:
+            lexer = shlex.shlex(text, posix=True, punctuation_chars=True)  # `make;` is `make` and `;`: an operator is a word of its own
+            lexer.whitespace_split = True
+            argv = tuple(lexer)
+        except ValueError as e:
+            raise self.bad(f"{at}.run", f"la commande ne se découpe pas ({e}) : des guillemets mal fermés ?") from None
+        if operators := sorted(set(argv) & SHELL_OPERATORS):
+            raise self.bad(
+                f"{at}.run",
+                f"une étape se lance sans shell : « {operators[0]} » n'y a pas de sens ; un script, ou sh -c '…', ou une étape de plus",
+            )
+        if argv[:2] == ("debussy", "run"):
+            raise self.bad(f"{at}.run", "une étape lourde se met en file d'elle-même : heavy = true, pas debussy run")
+        return TestStep(id, argv, self.directory(x.get("cwd", ""), f"{at}.cwd"), self.flag(x, "heavy", at))
+
+    def directory(self, value: Any, at: str) -> str:
+        """A folder of the repository, relative to its root and never above it: normalised, empty for the root itself."""
+        text = self.text(value, at)
+        if text.startswith("/") or ".." in text.split("/"):
+            raise self.bad(at, f"un dossier du dépôt, relatif à sa racine et jamais au-dessus, pas {text!r}")
+        normal = posixpath.normpath(text) if text else ""
+        return "" if normal == "." else normal
 
     def routines(self, value: Any, cards: Cycle) -> tuple[Routine, ...]:
         raw = self.tables(value, "routines")
