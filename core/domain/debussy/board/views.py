@@ -409,6 +409,7 @@ class IssueGroupView(View):
     status: str = ""
     criteria: str = ""
     repository: str = ""  # the id of the repository it reads, the default one's when the group names none (`repositories`: the board's)
+    connected: bool = False  # it reads a connected repository, not the default one
 
     @classmethod
     def of(cls, g: d.IssueGroup, repositories: Sequence[definition.Repository] = ()) -> IssueGroupView:
@@ -422,6 +423,7 @@ class IssueGroupView(View):
             status=g.status,
             criteria=d.criteria(g),
             repository=read,
+            connected=bool(g.repository) and not any(r.id == g.repository and r.default for r in repositories),
         )
 
 

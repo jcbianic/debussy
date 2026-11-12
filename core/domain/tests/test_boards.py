@@ -1058,7 +1058,7 @@ def test_a_group_of_a_connected_repository_reads_the_issues_of_that_repository(w
     world.on_github["acme/api"] = [Issue(3, "Une route", "https://github.com/acme/api/issues/3")]
     world.boards.group("b", GroupIssues(id="front", assignee=""))
     shown = world.boards.group("b", GroupIssues(id="back", assignee="", repository="api"))
-    assert [(g.id, g.repository) for g in shown.groups] == [("front", "app"), ("back", "api")]
+    assert [(g.id, g.repository, g.connected) for g in shown.groups] == [("front", "app", False), ("back", "api", True)]
     listing = world.boards.issues("b", "back")
     assert (listing.repository, listing.group.repository, [i.ref for i in listing.issues]) == ("acme/api", "api", ["acme/api#3"])
     assert world.github_asked[-1][0] == "acme/api" and world.boards.issues("b", "front").repository == "acme/app"
