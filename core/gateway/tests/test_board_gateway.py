@@ -19,6 +19,7 @@ def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, wor
     listing = client.get("/boards").json()
     assert listing["total"] == 3 and listing["boards"][0]["id"] == "livraison"
     assert [b["model"] for b in listing["boards"]] == ["", "poste", "poste"]
+    assert [b["post"] for b in listing["boards"]] == [False, True, True]
     d = client.get("/boards/livraison").json()
     assert "file" not in d and d["definition"] == FLOW  # polled: it reads no file
     assert client.get("/boards/livraison/file").json()["status"] == "same"  # its own route
