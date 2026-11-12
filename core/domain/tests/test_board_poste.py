@@ -147,6 +147,7 @@ def test_the_pass_writes_the_three_line_file_of_each_post_that_has_none_and_regi
     assert (world.folder / "poste-master-livraison.toml").read_text() == poste.stub("Requêtes du Board Master de Livraison")
     assert boards["poste-instance"].name == "Requêtes de l'Instance Master"
     assert boards["poste-master-livraison"].model == "poste" and boards["livraison"].model == ""
+    assert {i: b.post for i, b in boards.items()} == {"livraison": False, "poste-instance": True, "poste-master-livraison": True}
 
 
 def test_the_pass_never_rewrites_a_file_that_is_there_and_makes_a_deleted_one_again(world):
@@ -219,3 +220,14 @@ def test_a_board_master_s_post_says_the_board_that_holds_its_requests_and_no_oth
     held = [(p.post, p.requests) for p in world.boards.posts() if p.scope == "board:livraison"]
     assert held == [("Board Master", "poste-master-livraison")]
     assert [p for p in world.boards.posts() if p.scope.startswith("board:poste-")] == []  # a board of post has no master, so no post
+
+
+def test_a_post_s_board_whose_definition_no_longer_reads_is_still_known_by_its_id(world):
+    world.define("poste-instance", poste.stub("Requêtes de l'Instance Master"))
+    world.define("livraison", TWO)
+    for board in ("poste-instance", "livraison"):
+        world.outdate(board, TWO + '[[decisions]]\nid = "go"\noptions = [{ id = "ok", green = true }]\n')
+    assert {b.id: (bool(b.problem), b.post) for b in world.boards.list().boards if b.id in ("poste-instance", "livraison")} == {
+        "livraison": (True, False),
+        "poste-instance": (True, True),
+    }
