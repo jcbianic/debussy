@@ -270,6 +270,9 @@ export const boardDraft = (definition: string, f: BoardFile): string => (f.statu
  * read follows the new text, a draft being edited is kept. */
 export const boardNextDraft = (draft: string, before: string | null, now: string): string => (before === null || draft === before ? now : draft);
 
+/** A preset of pace the board's file declares (ADR 0053): its id and its label. */
+export type BoardPreset = Schemas["PresetView"];
+
 /** A routine of the board and where it is (GET /boards/{id}/routines): what it declares, its last card, when it is due, what holds it back. */
 export type BoardRoutine = Schemas["RoutineState"];
 
