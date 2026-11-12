@@ -1,0 +1,60 @@
+<script setup lang="ts">
+// A card's title in its page's header, and the way to change it in place: a pencil, then a field. Enter (or the check) sends the
+// title; Escape, the cross or leaving the field leaves it as it was. It closes once the send went through (`busy` over with no
+// `failure`) and stays open, with its why, when it did not. A presenter: the page does the renaming.
+const props = defineProps<{ title: string; editable: boolean; busy: boolean; failure: string }>();
+const emit = defineEmits<{ rename: [title: string] }>();
+const root = ref<HTMLElement | null>(null);
+const pencil = ref<HTMLButtonElement | null>(null);
+const field = ref<HTMLInputElement | null>(null);
+const editing = ref(false);
+const draft = ref("");
+
+async function open() {
+  draft.value = props.title;
+  editing.value = true;
+  await nextTick();
+  field.value?.focus();
+  field.value?.select();
+}
+async function close() {
+  editing.value = false;
+  await nextTick();
+  pencil.value?.focus();
+}
+function send() {
+  const title = draft.value.trim();
+  if (props.busy) return;
+  if (!title || title === props.title) void close();
+  else emit("rename", title);
+}
+/** Leaving the editor cancels; moving from the field to its own buttons does not, nor does it while a send goes. */
+function left(e: FocusEvent) {
+  if (props.busy || (e.relatedTarget instanceof Node && root.value?.contains(e.relatedTarget))) return;
+  editing.value = false;
+}
+const typed = (e: KeyboardEvent, act: () => void) => { if (!e.isComposing) act(); };
+
+watch(() => props.busy, (now, before) => { if (before && !now && !props.failure && editing.value) void close(); });
+watch(() => props.editable, (now) => { if (!now) editing.value = false; });
+</script>
+
+<template>
+  <span ref="root" class="card-title" @focusout="left">
+    <template v-if="editing">
+      <input
+        ref="field" v-model="draft" type="text" maxlength="120" class="card-title__field" aria-label="Titre de la carte" :disabled="busy" data-test="card-title-field"
+        @keydown.enter.prevent="typed($event, send)" @keydown.esc.prevent.stop="typed($event, close)"
+      >
+      <UButton icon="i-lucide-check" size="xs" aria-label="Enregistrer le titre" :disabled="busy" data-test="card-title-save" @mousedown.prevent @click="send" />
+      <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" aria-label="Annuler" :disabled="busy" data-test="card-title-cancel" @mousedown.prevent @click="close" />
+      <span v-if="failure" class="card-title__why" role="alert">{{ failure }}</span>
+    </template>
+    <template v-else>
+      <span data-test="card-title">{{ title }}</span>
+      <button v-if="editable" ref="pencil" type="button" class="card-title__edit" aria-label="Renommer la carte" data-test="card-title-edit" @click="open">
+        <UIcon name="i-lucide-pencil" aria-hidden="true" />
+      </button>
+    </template>
+  </span>
+</template>
