@@ -31,6 +31,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     [archive]                   # optional: who archives the cards that stay finished, on every board; without it, nothing does
     agent = "nadia"             # the archivist: an agent of the function stage-master the instance (or the core) declares, told of a card finished for `after`
     after = "14d"               # optional: how long a card stays at a final state before it is told, `<n>m|h|d`, 1m to 365d (default 7d)
+    prune = true                # optional: the archivist also prunes: only the last version of each type of artifact keeps its file (default false)
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
@@ -126,6 +127,7 @@ class Archive(View):
 
     agent: str
     after: int = ARCHIVE_AFTER
+    prune: bool = False
 
 
 Group = tuple[str, tuple[str, ...]]  # a group of boards as `[[groups]]` writes it: its name ("": none) and its boards' ids, in order
@@ -280,13 +282,16 @@ def _archive(table: object, bad: Callable[[str], DomainError]) -> Archive:
     agent = table.get("agent")
     if not isinstance(agent, str) or not ID.fullmatch(agent):
         raise bad("archive.agent : l'identifiant d'un agent de l'instance est attendu, selon [a-z0-9][a-z0-9-]*")
+    prune = table.get("prune", False)
+    if not isinstance(prune, bool):
+        raise bad("archive.prune : true ou false")
     if "after" not in table:
-        return Archive(agent=agent)
+        return Archive(agent=agent, prune=prune)
     found = AFTER.fullmatch(table["after"]) if isinstance(table["after"], str) else None
     after = int(found[1]) * AFTER_UNIT[found[2]] if found else 0
     if not 1 <= after <= ARCHIVE_AFTER_MAX:
         raise bad(f'archive.after : une durée de 1m à 365d ("30m", "2h", "14d"), pas {table["after"]!r}')
-    return Archive(agent=agent, after=after)
+    return Archive(agent=agent, after=after, prune=prune)
 
 
 def debussy_version() -> str:

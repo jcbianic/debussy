@@ -31,7 +31,7 @@ export function useCardPage(id: Ref<string>) {
   // The Diff tab's commands (ADR 0031; the pages' meta declares them): the next and the previous file, with two files or more to go between.
   useCommands(() => cardActs(tab.value === CARD_DIFF_TAB && (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined));
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
-  const texts = useCardTexts(() => id.value, () => shelf.value?.versions.flatMap((v) => v.deposits) ?? []);
+  const texts = useCardTexts(() => id.value, () => shelf.value?.versions.flatMap((v) => v.deposits.filter((d) => !d.pruned)) ?? []);
   const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
   const links = useCardLinks(() => id.value, linked);
   const api = useCardsApi();

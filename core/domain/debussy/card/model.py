@@ -38,6 +38,7 @@ type EntryKind = Literal[
     "archived",
     "unarchived",
     "recap",
+    "pruned",
     "artifact",
     "decision",
     "demand",
@@ -48,7 +49,13 @@ type EntryKind = Literal[
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
-LIFE: tuple[EntryKind, ...] = ("created", "archived", "unarchived", "recap")  # lines of its life, not of its work: no intervention
+LIFE: tuple[EntryKind, ...] = (
+    "created",
+    "archived",
+    "unarchived",
+    "recap",
+    "pruned",
+)  # lines of its life, not of its work: no intervention
 
 
 @dataclass(frozen=True)
