@@ -301,3 +301,21 @@ def test_a_job_asked_with_an_empty_environment_runs_in_the_executors(world):
     world.executor.stay = True
     job = world.queue.submit(["x"], "/w", DIRECTOR, env={})
     assert world.executor.envs[job.id] is None
+
+
+# --- who may cancel a job: its owner, or the Director (declared, never proven: ADR 0018)
+
+
+def test_a_job_is_cancelled_by_its_owner_or_the_director_and_by_no_other_session(world):
+    world.executor.stay = True
+    mine = Caller("session", "ab12")
+    job = world.queue.submit(["a"], "/w", mine)
+    with pytest.raises(DomainError) as e:
+        world.queue.cancel(job.id, Caller("session", "other"))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NOT_YOURS")
+    assert world.queue.get(job.id).state == "running"  # nothing was stopped
+    assert world.queue.cancel(job.id, mine).state == "cancelled"
+    second = world.queue.submit(["b"], "/w", mine)
+    assert world.queue.cancel(second.id, DIRECTOR).state == "cancelled"  # the Director's, whoever owns it
+    third = world.queue.submit(["c"], "/w", DIRECTOR)
+    assert world.queue.cancel(third.id, Caller("engine", "sweep")).state == "cancelled"  # the engine is no session
