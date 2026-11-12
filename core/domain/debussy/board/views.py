@@ -196,11 +196,19 @@ class ArtifactTypeView(View):
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit
     interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
     description: str = ""  # what it must hold; empty: the board says nothing
+    axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
         return cls(
-            id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, interactive=a.interactive, description=a.description
+            id=a.id,
+            label=a.label,
+            group=a.group,
+            form=a.form,
+            optional=a.optional,
+            interactive=a.interactive,
+            description=a.description,
+            axes={n: list(v) for n, v in a.axes},
         )
 
 

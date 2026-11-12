@@ -649,7 +649,8 @@ def test_an_answer_to_a_question_that_is_not_asked_is_refused_and_a_batch_counts
 
 SHOTS = SELF.replace(
     '[[types.artifacts]]\nid = "demo"',
-    '[[types.artifacts]]\nid = "screens"\nlabel = "Les écrans"\ngroup = "Revue"\nform = "captures"\n\n[[types.artifacts]]\nid = "demo"',
+    '[[types.artifacts]]\nid = "screens"\nlabel = "Les écrans"\ngroup = "Revue"\nform = "captures"\n'
+    'axes = { device = ["mobile", "desktop"], theme = ["dark", "light"] }\n\n[[types.artifacts]]\nid = "demo"',
 ).replace(
     '[[states]]\nid = "framing"',
     '[[types.decisions]]\nid = "screens"\nlabel = "Les écrans"\non = ["screens"]\nby = "director"\n'
@@ -765,6 +766,9 @@ def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_p
     assert refuse(shot("a.png").replace('side = "after"\n', "")) == (Kind.INVALID, "SIDE")
     assert refuse(shot("a.png", side="avant")) == (Kind.INVALID, "SIDE")
     assert refuse(shot("a.png", config="device")) == (Kind.INVALID, "CONFIG")
+    assert refuse(shot("a.png", config="device=mobile")) == (Kind.INVALID, "CONFIG")  # every axis gets a value
+    assert refuse(shot("a.png", config="device=tablet,theme=dark")) == (Kind.INVALID, "CONFIG")
+    assert refuse(shot("a.png", config="device=mobile,theme=dark,size=big")) == (Kind.INVALID, "CONFIG")
     assert refuse(shot("a.png", ref="une branche")) == (Kind.INVALID, "REF")
     assert refuse(shot("absent.png")) == (Kind.INVALID, "SHOT")
     assert refuse(shot("a.png"), body=b"pas une image") == (Kind.INVALID, "IMAGE")
@@ -857,3 +861,30 @@ def test_a_blank_closing_word_writes_nothing_and_a_refused_batch_keeps_it_out(au
     bad = [Answer(artifact=q.id, question="mobile", option="z")]
     assert kind_of(lambda: auto.cards.answer("1", bad, DIRECTOR, closing="Un mot")) == (Kind.INVALID, "OPTION")
     assert [e.kind for e in auto.cards.get("1").journal].count("closing") == 0
+
+
+def test_a_config_is_refused_whole_with_what_is_allowed_and_whole_or_nothing(shots, tmp_path):
+    shots.commit()
+
+    def why(manifest):
+        with pytest.raises(DomainError) as e:
+            put(shots, tmp_path, manifest, ["a.png", "b.png"])
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "CONFIG")
+        return e.value.why
+
+    assert "device (mobile, desktop)" in why(shot("a.png", config="theme=dark") + shot("b.png", key="b"))
+    assert "tablet" in why(shot("a.png", config="device=tablet,theme=dark") + shot("b.png", key="b"))
+    assert "size" in why(shot("a.png", config="device=mobile,theme=dark,size=big") + shot("b.png", key="b"))
+    ok, other = shot("a.png", config="theme=dark,device=mobile"), shot("b.png", key="b", config="device=mobile")
+    assert "theme" in why(ok + other)  # one good, one short: nothing is kept
+    assert shots.cards.get("1").artifacts == []
+
+
+def test_a_config_is_refused_when_the_board_declares_no_axis(world, tmp_path):
+    world.define("self", SHOTS.replace('axes = { device = ["mobile", "desktop"], theme = ["dark", "light"] }\n', ""))
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    world.commit()
+    with pytest.raises(DomainError) as e:
+        put(world, tmp_path, shot("a.png", config="device=mobile"))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "CONFIG") and "aucun axe" in e.value.why
+    assert [x.config for x in put(world, tmp_path, shot("a.png"))] == [""]
