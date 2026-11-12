@@ -17,6 +17,7 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid, not_found, refused
 
 ID_MAX = 40
+ARCHIVED = "@archived"  # what a settled `seen` says of an archived card or lane: no state is spelled so
 # A lane's id: `lane:<id>` as an owner, and a branch's name once prefixed. It starts with a lowercase letter, a digit or `_`: not `.`
 # (git refuses a branch component that starts with one), not `-` (a command line would take it for an option).
 ID = re.compile(rf"[a-z0-9_][a-z0-9._-]{{0,{ID_MAX - 1}}}")
@@ -38,6 +39,7 @@ class LaneEntry:
     branch: str = ""
     state: str = ""
     archived_at: str | None = None
+    seen: str = ""  # settled toward the orchestrator of the lane it lands in: its state, or ARCHIVED
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,11 @@ def checked_id(text: str) -> str:
 def branch(prefix: str, id: str) -> str:
     """The branch of a lane in its board's repository, named once: `<prefix>/<id>` (its lane type's prefix, `lane` by default)."""
     return f"{prefix}/{id}"
+
+
+def at(lane: LaneEntry) -> str:
+    """Where a lane is, as the lane it lands in settles it (`seen`): its state, or ARCHIVED."""
+    return ARCHIVED if lane.archived_at is not None else lane.state
 
 
 def landing_refused(board: str, lane: LaneEntry) -> str:
@@ -167,3 +174,104 @@ def left_text(lane: LaneEntry, card: int, title: str) -> str:
         f"Ta carte {card} « {title} » sort de la lane {lane.id}. Sa branche de départ et la cible de sa PR sont de nouveau la branche par"
         f" défaut du dépôt. Relis la lane : `debussy lane show --id {lane.id}`."
     )
+
+
+# ------------------------------------------------------------------------------------------------------ the lane's orchestrator
+
+
+def owner(id: str) -> str:
+    """The owner of a lane's orchestrator, an opaque `<kind>:<ref>` to the bricks below (ADR 0024, D4)."""
+    return f"lane:{id}"
+
+
+def orchestrator(id: str) -> str:
+    """The name of a lane's orchestrator."""
+    return f"lane-{id}"
+
+
+@dataclass(frozen=True)
+class Held:
+    """A card a lane holds, as its orchestrator is told of it: its number, title and state, and whether it is archived."""
+
+    id: int
+    title: str
+    state: str
+    archived: bool = False
+
+
+def briefed(lane: LaneEntry, board: str, cards: Sequence[Held]) -> str:
+    """What a lane's orchestrator is told first: what its board says (its rules' `orchestration`: its definition, rendered as the board
+    declares it), then the facts of the lane and the commands that read and move it. The instance's policy is in its agent's
+    instructions, never here."""
+    n = lane.id
+    held = [f"- {c.id} « {c.title} », {'archivée' if c.archived else f'état `{c.state}`'}" for c in cards] or [
+        "Aucune carte pour l'instant."
+    ]
+    return "\n".join(
+        [
+            board,
+            "",
+            f"## Ta lane : {n} « {lane.title} »",
+            lane.brief or "(pas de brief : le titre dit ce qui est demandé)",
+            f"Type `{lane.type}`, état `{lane.state}` ; sa branche est `{lane.branch}` ; elle atterrit dans "
+            + (f"la lane {lane.destination}." if lane.destination else "le tronc."),
+            "Ses cartes :",
+            *held,
+            "",
+            "## Les commandes",
+            f"- La lire, avec son journal, ses cartes et où elle peut aller : `debussy lane show --id {n}`.",
+            f"- La déplacer : `debussy lane state --id {n} --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.",
+            "- Lire une carte de la lane : `debussy card show --id <n°>`.",
+        ]
+    )
+
+
+def woke_text(lane: LaneEntry, cards: Sequence[Held], settled: Sequence[tuple[str, str, str]]) -> str:
+    """What a lane's orchestrator is told by the pass, one message for all it changed: the cards (`Held`) that entered a state it is
+    woken for or were archived, and the lanes landing in its own (id, title, state or ARCHIVED). Facts only."""
+    lines = [
+        f"La carte {c.id} « {c.title} » est archivée."
+        if c.archived
+        else f"La carte {c.id} « {c.title} » est entrée dans l'état `{c.state}`."
+        for c in cards
+    ]
+    for id, title, state in settled:
+        lines.append(
+            f"La lane {id} « {title} », qui atterrit dans la tienne, est archivée."
+            if state == ARCHIVED
+            else f"La lane {id} « {title} », qui atterrit dans la tienne, est entrée dans l'état `{state}`."
+        )
+    return "\n".join([f"Dans ta lane {lane.id} :", *lines, f"Relis-la : `debussy lane show --id {lane.id}`."])
+
+
+def entered_text(lane: LaneEntry, card: Held, from_lane: str) -> str:
+    """What the lane's orchestrator is told when a card joins its lane: the card, its state, the lane it leaves by the same act."""
+    moved = f" Elle quitte la lane {from_lane}." if from_lane else ""
+    return f"La carte {card.id} « {card.title} » (état `{card.state}`) entre dans ta lane {lane.id}.{moved} Relis-la : `debussy lane show --id {lane.id}`."
+
+
+def left_lane_text(lane: LaneEntry, card: int, title: str) -> str:
+    """What the lane's orchestrator is told when a card leaves its lane."""
+    return f"La carte {card} « {title} » sort de ta lane {lane.id}. Relis-la : `debussy lane show --id {lane.id}`."
+
+
+def archived_text(lane: LaneEntry, reason: str) -> str:
+    """What the lane's orchestrator is told when the Director archives its lane: its state no longer changes."""
+    why = f" : {reason}" if reason else ""
+    return f"Le Directeur a archivé ta lane {lane.id}{why}. Son état ne change plus."
+
+
+def settle(cards: Sequence[Held], seen: dict[int, str], waking: Sequence[str]) -> tuple[list[Held], dict[int, str]]:
+    """Of the cards a lane holds, those its orchestrator is told of, and the `seen` of each card that changed (told or not). A card
+    in a state of `waking` (every state when none) or archived is told; one in another state is settled without a word, so that its
+    state is not told later as news. `seen` is each card's last settled state (ARCHIVED for an archived one, empty: never read)."""
+    told: list[Held] = []
+    changed: dict[int, str] = {}
+    for c in cards:
+        now = ARCHIVED if c.archived else c.state
+        if seen.get(c.id, "") == now:
+            continue
+        changed[c.id] = now
+        if c.archived or not waking or c.state in waking:
+            told.append(c)
+    return told, changed

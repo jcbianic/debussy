@@ -301,7 +301,7 @@ class World:
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),
         )
-        self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, clock=clock)
+        self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, self.assignments, paused=lambda: self.paused, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
@@ -393,6 +393,20 @@ class World:
         subprocess.run([*git, "init", "-q"], check=True)
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "un"], check=True)
         return path
+
+    def commit(self, message="work", card=1):
+        """A commit on the branch of card `card` (`card-<n>-work`) in the instance's repository, which it makes (with a `main` and its
+        branch) at the first call; the commit's hash."""
+        repo = self.folder.parent
+        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+        if not (repo / ".git").exists():
+            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
+            subprocess.run([*git, "checkout", "-q", "-b", f"card-{card}-work"], check=True)
+        (repo / "work.txt").write_text(message)
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-qm", message], check=True)
+        return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
         """The board `id` defined by `text`, as its author session would: its file written in the instance's folder, then the pass."""
