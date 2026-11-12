@@ -18,7 +18,7 @@ const rowAttrs = () => ({ "data-test": "agent-row" });
   <BaseTable :rows="agents" :columns="COLUMNS" :row-key="(r) => r.id" :row-attrs="rowAttrs" data-test="agents">
     <template #cell-role="{ row }">
       <NuxtLink :to="agentPath(row.id)" class="agent-name agent-link">{{ row.id }}</NuxtLink>
-      <span v-if="firstLine(row.instructions)" class="agent-title">{{ firstLine(row.instructions) }}</span>
+      <span v-if="firstLine(row.instructions)" class="agent-title agent-brief" :title="firstLine(row.instructions)">{{ firstLine(row.instructions) }}</span>
       <span v-if="row.error" class="agent-error" data-test="agent-error">{{ row.error }}</span>
     </template>
     <template #cell-function="{ row }"><span class="agent-title" data-test="agent-function">{{ row.function_name || "—" }}</span></template>

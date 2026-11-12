@@ -38,3 +38,11 @@ test("the list has a Fonction column, its label when the agent has one and « �
   assert.match(lead!.textContent!, /Orchestrateur/);
   assert.equal(scribe!.querySelector("[data-test=agent-function]")!.textContent, "—");
 });
+
+test("the Fonction column follows Agent, before who declares it, and the first line of the instructions is cut with its whole on hover", async () => {
+  const line = "Tu mènes le ticket, tu veilles sur lui tout entier et tu rends compte au Directeur de tout ce qui le retient.";
+  const { find } = await mount(Roster, { agents: [role({ id: "lead", instructions: line, function: "orchestrator", function_name: "Orchestrateur" })] });
+  const heads = [...find("[data-test=agents]")!.querySelectorAll("th")].map((h) => h.textContent!.trim());
+  assert.deepEqual(heads.slice(0, 3), ["Agent", "Fonction", "Déclaré par"]);
+  assert.equal(find(".agent-brief")!.getAttribute("title"), line);   // the cut itself is drawn by the stylesheet
+});
