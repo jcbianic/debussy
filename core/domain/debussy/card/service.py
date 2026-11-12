@@ -40,6 +40,8 @@ its verbs:
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
   run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
   switch(board, id, on, caller) a routine switched off or on again on this machine (the ledger's, never the board's file)
+  cost(key)                     what it cost and how that splits: by who worked (its orchestrator, each agent it delegated to), by model
+                                and family, by phase; each adding up to its total; from the ledger alone
   timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
                                 (work, the Director's wait, the system), what happened in each; from the ledger alone
   journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
@@ -67,7 +69,7 @@ from __future__ import annotations
 import builtins
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -112,6 +114,7 @@ from debussy.card.views import (
     CardActivity,
     CardChange,
     CardColumn,
+    CardCost,
     CardCounts,
     CardDetail,
     CardDiff,
@@ -122,6 +125,10 @@ from debussy.card.views import (
     CardView,
     Comment,
     Commented,
+    CostFamily,
+    CostModel,
+    CostPart,
+    CostPhase,
     Decide,
     Decided,
     DepositCount,
@@ -152,6 +159,19 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
+MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
+
+
+@dataclass(frozen=True)
+class _Reach:
+    """What works for a card: what each cost (`spends`), the sessions that hold the work (a tree each), and the owners they have (the
+    card, then each assignment of it and of its delegations)."""
+
+    spends: list[d.Spend]
+    sessions: list[SessionView]
+    owners: list[str]
+
+
 Awake = Callable[
     [str, str], Callable[[str, Caller], bool] | None
 ]  # (board, state) -> whom a card entering it is told to: text, caller -> told
@@ -1001,25 +1021,32 @@ class Cards:
         return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
 
     def timeline(self, key: str) -> Timeline:
-        """The card's journal told as time: its lines; the runs of the sessions it owns (its assignments' and those given it by hand) and of
-        their sub-sessions (`Sessions.tree`); and, replayed line after line, the decisions only the Director takes that its board then
-        says it awaits. Its end is now, or when it was archived. From the ledger alone: no file, no process."""
+        """The card's journal told as time: its lines; the runs of the sessions it owns (its assignments' and those given it by hand),
+        of the delegations below its orchestrator and of their sub-sessions (`Sessions.tree`); and, replayed line after line, the
+        decisions only the Director takes that its board then says it awaits. Its end is now, or when it was archived. From the ledger
+        alone: no file, no process."""
         with self._lock:
             c = self._need(key)
-            journal = self._store.journal(c.id)
-            direct = self._sessions.find(owner=f"card:{c.id}", archived=None)
-        owned = [*direct, *self._agents.owned(f"card:{c.id}").sessions]
-        runs: dict[tuple[str, int], tl.Run] = {}
-        for s in owned:
-            for x in self._sessions.tree(s.id).sessions:
-                for r in x.runs:
-                    runs[(x.id, r.n)] = tl.Run(x.id, x.name, r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
-        rules = self._rules(c)
-        t = tl.timeline(
-            journal, list(runs.values()), self._awaits(c, journal, rules), end=c.archived_at or self._clock(), live=c.archived_at is None
+        return self._told(c, self._reach(c.id).sessions)
+
+    def cost(self, key: str) -> CardCost:
+        """What the card cost and how it splits (`CardCost`): by who worked (its orchestrator, the delegations below it one line per
+        agent delegated to, the sessions given it by hand; the masters of its board and states are not imputed to it), by model (what a
+        run says each model served, else the model asked for, estimated; and by family), and by phase of its timeline (read there, not
+        computed again). Each adds up to the total. From the ledger alone: no file, no process."""
+        with self._lock:
+            c = self._need(key)
+        reach = self._reach(c.id)
+        parts = d.interveners(reach.spends)
+        by = self._sessions.by_model(reach.owners)
+        return CardCost(
+            card=c.id,
+            total_usd=round(sum(p.cost for p in parts), 6),
+            parts=[CostPart(part=p.part, agent=p.agent, count=p.count, cost_usd=p.cost) for p in parts],
+            models=[CostModel.model_validate(m) for m in by.models],
+            families=[CostFamily.model_validate(f) for f in by.families],
+            phases=[CostPhase(state=p.state, label=p.label, cost_usd=p.cost_usd) for p in self._told(c, reach.sessions).phases],
         )
-        words = self._words([c], {c.board: rules} if rules else {}).get((c.board, c.type), Words())
-        return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
 
     def works(self, agent: str) -> builtins.list[PostWork]:
         """The work of each orchestrator post `agent` holds (ADR 0042, D9), in its boards' order then its types': the post is one per
@@ -1058,6 +1085,42 @@ class Cards:
         return found
 
     # --------------------------------------------------------------------------------------------------------------- internals
+
+    def _reach(self, card: int) -> _Reach:
+        """Everything that works for a card, from the ledger alone: the sessions given to it by hand, its assignments (depth 0) and the
+        delegations below them (depth 1, 2…, each owned by an assignment of the level above), each with its sessions and their cost."""
+        owner = f"card:{card}"
+        with self._lock:
+            direct = self._sessions.find(owner=owner, archived=None)
+        spends = [d.Spend(None, "", s.tree_cost_usd) for s in direct]
+        sessions, owners, level = [*direct], [owner], [owner]
+        for depth in range(MAX_DELEGATION_DEPTH):
+            owned = self._agents.owned_by(level)
+            found = [a for o in level for a in owned[o].assignments]
+            if not found:
+                break
+            mine = [s for o in level for s in owned[o].sessions]
+            spends += [d.Spend(depth, a.role, sum(s.tree_cost_usd for s in mine if s.owner == a.key)) for a in found]
+            sessions += mine
+            level = [a.key for a in found]
+            owners += level
+        return _Reach(spends, sessions, owners)
+
+    def _told(self, c: CardEntry, owned: Sequence[SessionView]) -> Timeline:
+        """The card's timeline, told from the sessions that work for it."""
+        with self._lock:
+            journal = self._store.journal(c.id)
+        runs: dict[tuple[str, int], tl.Run] = {}
+        for s in owned:
+            for x in self._sessions.tree(s.id).sessions:
+                for r in x.runs:
+                    runs[(x.id, r.n)] = tl.Run(x.id, x.name, r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
+        rules = self._rules(c)
+        t = tl.timeline(
+            journal, list(runs.values()), self._awaits(c, journal, rules), end=c.archived_at or self._clock(), live=c.archived_at is None
+        )
+        words = self._words([c], {c.board: rules} if rules else {}).get((c.board, c.type), Words())
+        return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
 
     def _add(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None) -> CardView:
         """`c` written as a new card, in one transaction: on a board, of a type it declares (the one named, else its first), born at the
