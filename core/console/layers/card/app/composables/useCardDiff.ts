@@ -5,6 +5,7 @@ import { cardChangeKey, type CardChange } from "../utils/cards";
 export function useCardDiff(card: () => string, open: () => boolean, moved: () => unknown) {
   const api = useCardsApi();
   const files = ref<CardChange[] | null>(null);   // null: not read yet
+  const branch = ref<string | null>(null);   // the branch read, "" when the card has none; null: not read yet
   const busy = ref(false);
   const failure = ref("");
   const chosen = ref<string | null>(null);   // the key of the file the Director chose
@@ -21,7 +22,9 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
   async function read() {
     busy.value = true;
     try {
-      files.value = (await api.diff(card())).files;
+      const d = await api.diff(card());
+      files.value = d.files;
+      branch.value = d.branch;
       failure.value = "";
     } catch (e) {
       failure.value = errorText(e);
@@ -29,7 +32,7 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
       busy.value = false;
     }
   }
-  watch(card, () => { chosen.value = null; files.value = null; });
+  watch(card, () => { chosen.value = null; files.value = null; branch.value = null; });
   onMounted(() => watch(() => [card(), open(), JSON.stringify(moved())].join("|"), () => { if (open()) void read(); }, { immediate: true }));
-  return { files, busy, failure, selected, select, step };
+  return { files, branch, busy, failure, selected, select, step };
 }

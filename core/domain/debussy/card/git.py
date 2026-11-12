@@ -1,21 +1,16 @@
-"""git: what a card's branch changed, read from its board's clone: the files of `git diff origin/HEAD...<branch>`, where the branch is
-named after the card (`card-<n>` or `card-<n>-…`, the newest if several). What the card's sessions did through `Bash` leaves no
-`Edit` in their stream, but it leaves commits.
+"""git: what a card's branch changed, read from its board's clone: `git diff origin/HEAD...<branch>`, where the branch is named after
+the card (`card-<n>` or `card-<n>-…`, the newest if several). What the card's sessions did through `Bash` leaves no `Edit` in their
+stream, but it leaves commits. The text is read here and understood by `patch`.
 
-    branch_changes(repo, card)   the files its branch changed, as (path, kind, added, removed, diff), none if it has no branch
-    branch_head(repo, card)      the commit its branch is at, as (hash, date), none if it has no branch"""
+    branch_diff(repo, card)   the card's branch and its diff, three lines of context; ("", "") if it has no branch
+    branch_head(repo, card)   the commit its branch is at, as (hash, date), none if it has no branch"""
 
 from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import Literal
 
 TIMEOUT = 30
-CUT = 400  # lines of one file's diff kept, as a session's trace keeps them
-
-Kind = Literal["edit", "write"]
-Change = tuple[str, Kind, int, int, list[str]]
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -38,29 +33,7 @@ def branch_head(repo: Path, card: int) -> tuple[str, str] | None:
     return (head[0], head[1]) if len(head) == 2 else None
 
 
-def branch_changes(repo: Path, card: int) -> list[Change]:
+def branch_diff(repo: Path, card: int) -> tuple[str, str]:
     if not (branch := _branch(repo, card)):
-        return []
-    return _parse(_git(repo, "diff", "--no-color", "-U1", f"origin/HEAD...{branch}"))
-
-
-def _parse(text: str) -> list[Change]:
-    files: list[Change] = []
-    path, body = "", list[str]()
-    kind: Kind = "edit"
-
-    def close() -> None:
-        if path:
-            add, dele = sum(x.startswith("+") for x in body), sum(x.startswith("-") for x in body)
-            files.append((path, kind, add, dele, body[:CUT]))
-
-    for line in text.splitlines():
-        if line.startswith("diff --git "):
-            close()
-            path, kind, body = line.rsplit(" b/", 1)[-1], "edit", []
-        elif line.startswith("new file mode"):
-            kind = "write"
-        elif line.startswith("@@") or (body and not line.startswith(("index ", "--- ", "+++ ", "\\"))):
-            body.append(line)
-    close()
-    return files
+        return "", ""
+    return branch, _git(repo, "diff", "--no-color", "-U3", f"origin/HEAD...{branch}")

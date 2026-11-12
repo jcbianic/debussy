@@ -510,25 +510,34 @@ class CardDetail(View):
     demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
 
 
-class CardChange(View):
-    """A file one of the card's sessions changed (the session's own `ChangeView`, said with its session): its lines added and removed,
-    the run that touched it last, and its diff."""
+class DiffRow(View):
+    """A line of a file's diff, addressable: `old` and `new` are its numbers on each side (None where it has none: a hunk header has
+    neither, an addition no `old`, a removal no `new`); `text` is the line without its marker, a hunk header whole."""
 
-    session: str
-    session_name: str
+    kind: Literal["hunk", "add", "del", "ctx"]
+    old: int | None
+    new: int | None
+    text: str
+
+
+class CardChange(View):
+    """A file the card's branch changed: its lines added and removed, its rows, and whether they were cut (the first 400 are kept)."""
+
     path: str
     kind: Literal["edit", "write"]
     added: int
     removed: int
-    run: int
-    diff: list[str]
+    rows: list[DiffRow]
+    truncated: bool
 
 
 class CardDiff(View):
-    """What a card's sessions changed (`Cards.diff`): the files of its assignments' sessions, of those it owns directly and of what they
-    delegated, the oldest session first. Dearer than `get` (it reads each session's stream), so it is read apart."""
+    """What a card's branch changed (`Cards.diff`): its files, read from the clone of the card's board. `branch` is the branch read,
+    empty when the card has none (or its board or clone cannot say): then there is nothing to review. Dearer than `get` (it asks
+    `git`), so it is read apart."""
 
     card: int
+    branch: str = ""
     files: list[CardChange] = []
 
 

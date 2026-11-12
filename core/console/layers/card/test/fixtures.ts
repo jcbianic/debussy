@@ -100,8 +100,17 @@ export const CAPTURES_AT_COMMITS: CardShelf = {
     { n: 2, decision: null, validated: 0, commit: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432", commit_at: "2026-11-10T16:30:00Z", deposits: [], proofs: [paired(31, "9f8e7d6"), paired(33, "9f8e7d6", "device=desktop,theme=light"), { key: "card", label: "La page d'une carte", expect: "", config: "", validated: false, before: null, after: null }] },
   ],
 };
-/** What the card's sessions changed: two files, one by its orchestrator, one by a session it delegated to. */
+/** What the card's branch changed: an edit with two hunks' worth of context, and a new file. */
 export const CHANGES: CardChange[] = [
-  { session: "id-1", session_name: "card-1", path: "/w/core/tri.py", kind: "edit", added: 1, removed: 1, run: 1, diff: ["@@ -1 +1 @@", "-return xs", "+return sorted(xs)"] },
-  { session: "id-2", session_name: "aide", path: "notes.md", kind: "write", added: 2, removed: 0, run: 1, diff: ["+un", "+deux"] },
+  { path: "core/tri.py", kind: "edit", added: 1, removed: 1, truncated: false, rows: [
+    { kind: "hunk", old: null, new: null, text: "@@ -4,3 +4,3 @@" },
+    { kind: "ctx", old: 4, new: 4, text: "def tri(xs):" },
+    { kind: "del", old: 5, new: null, text: "    return xs" },
+    { kind: "add", old: null, new: 5, text: "    return sorted(xs)" },
+  ] },
+  { path: "notes.md", kind: "write", added: 2, removed: 0, truncated: false, rows: [
+    { kind: "hunk", old: null, new: null, text: "@@ -0,0 +1,2 @@" },
+    { kind: "add", old: null, new: 1, text: "un" },
+    { kind: "add", old: null, new: 2, text: "deux" },
+  ] },
 ];

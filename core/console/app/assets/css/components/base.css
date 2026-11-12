@@ -199,6 +199,12 @@
 .diff [data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 14%, transparent); color: var(--sk-ok); }
 .diff [data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 14%, transparent); color: var(--sk-bad); }
 .diff [data-kind="hunk"] { background: var(--sk-surface); color: var(--sk-info); }
+.diff--rows span { display: grid; grid-template-columns: 4ch 4ch minmax(0, 1fr); gap: 8px; padding: 0 10px 0 6px; }
+.diff__n { color: var(--sk-ink3); font-style: normal; text-align: right; user-select: none; }
+.diff--rows [data-kind="add"] code::before { content: "+"; margin-right: 1ch; }
+.diff--rows [data-kind="del"] code::before { content: "−"; margin-right: 1ch; }
+.diff--rows [data-kind="ctx"] code::before { content: " "; margin-right: 1ch; }
+.diff--rows code { font: inherit; }
 
 /* BaseTags: labels with a count. */
 .tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }

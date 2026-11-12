@@ -89,7 +89,7 @@ from debussy.board import (
     checked_id,
     checked_state,
 )
-from debussy.card import git
+from debussy.card import git, patch
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import stats as st
@@ -675,29 +675,11 @@ class Cards:
         )
 
     def diff(self, key: str) -> CardDiff:
-        """What the card's sessions changed: the files each one's trace says (its assignments' sessions, those it owns directly, and what they
-        delegated, at any depth), the oldest session first. Read apart from `get`: a trace reads streams and asks `git`, with the lock released."""
+        """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released."""
         with self._lock:
             c = self._need(key)
-            direct = self._sessions.find(owner=f"card:{c.id}", archived=None)
-        if c.board and (changed := git.branch_changes(Path(self._boards.workdir(c.board)), c.id)):
-            return CardDiff(
-                card=c.id,
-                files=[
-                    CardChange(session="", session_name="", path=p, kind=k, added=a, removed=r, run=0, diff=d) for p, k, a, r, d in changed
-                ],
-            )
-        level = [*direct, *self._agents.owned(f"card:{c.id}").sessions]
-        found = list(level)
-        while any(s.sub_sessions for s in level):
-            level = self._sessions.find(owners=[f"session:{s.id}" for s in level if s.sub_sessions], archived=None)
-            found += level
-        files = [
-            CardChange(session=s.id, session_name=s.name, **ch.model_dump())
-            for s in sorted({s.id: s for s in found}.values(), key=lambda s: s.started_at)
-            for ch in self._sessions.trace(s.id).changes
-        ]
-        return CardDiff(card=c.id, files=files)
+        branch, text = git.branch_diff(Path(self._boards.workdir(c.board)), c.id) if c.board else ("", "")
+        return CardDiff(card=c.id, branch=branch, files=[CardChange.model_validate(f) for f in patch.parse(text)])
 
     def artifact(self, key: str, n: str) -> ArtifactFile:
         """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""
