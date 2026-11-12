@@ -67,6 +67,9 @@ class UpkeepState(View):
     )  # where the restart and update cycle is (asked, going, done, failed), and how the last one went
     paused: bool = False  # <runtime>/PAUSE: nothing new starts
     budget_held: bool = False  # the sessions' budget is reached: what would start waits (`Sessions.capacity`)
+    queue_held: str = (
+        ""  # why the machine holds the line of long commands, in words (`Queue.held`, handed by `build.py`); empty: it holds none
+    )
     product: ProductCheck | None = None  # the Product's last check (`Keeper.product`)
     attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
 
@@ -135,11 +138,12 @@ class Upkeep:
         *,
         clock: Callable[[], str] = now,
         paused: Callable[[], bool] = lambda: False,
+        queue_held: Callable[[], str] = lambda: "",
         chance: Callable[[Sequence[str], Sequence[int]], str] = lambda ids, weights: random.choices(ids, weights)[0],
     ):
         """`chance`: how the Instance Master's post draws the agent of an assignment (default: at weighted random)."""
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
-        self._chance = chance
+        self._chance, self._queue_held = chance, queue_held
         self._cycle = Cycle(runtime, clock=clock)
 
     def state(self) -> UpkeepState:
@@ -148,6 +152,7 @@ class Upkeep:
             phase=self._cycle.phase(),
             paused=self._paused(),
             budget_held=self._sessions.capacity().budget_held,
+            queue_held=self._queue_held(),
         )
         if self._instance is None:
             return st

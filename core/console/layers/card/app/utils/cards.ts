@@ -13,6 +13,8 @@ export type CardLine = Schemas["JournalLine"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
+/** What a card cost and how that splits: by who worked, by model and family, by phase, each adding up to its total. */
+export type CardCost = Schemas["CardCost"];
 /** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
 /** A file deposited on the card. */
@@ -100,6 +102,10 @@ export const CARD_DIFF_TAB = "diff";
 /** What a card's sessions changed: the files, each with its diff, the oldest session first. */
 export type CardDiff = Schemas["CardDiff"];
 export type CardChange = Schemas["CardChange"];
+export type CardDiffRow = Schemas["DiffRow"];
+export type CardDiffComment = Schemas["DiffComment"];
+/** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
+export type CardReviewComment = Schemas["ReviewComment"] & { side: "new" | "old" };
 
 /** The tab of the conversation with the card's orchestrator. */
 export const CARD_TALK_TAB = "echange";
@@ -282,6 +288,29 @@ export const cardsListQuery = (shown: CardsShown): Record<string, string | numbe
 
 /** What tells a changed file from another: its path, unique in a branch's diff. */
 export const cardChangeKey = (c: CardChange) => c.path;
+
+/** Where a row is commented: its line on the `new` side, or on the `old` one for a line removed; a hunk's header is not commented. */
+export function cardRowSpot(r: CardDiffRow): { line: number; side: "new" | "old" } | null {
+  if (r.new != null) return { line: r.new, side: "new" };
+  return r.old != null ? { line: r.old, side: "old" } : null;
+}
+
+/** What tells a line of a file from another: `new:5`, `old:5`. */
+export const cardSpotKey = (c: { line: number; side: string }) => `${c.side}:${c.line}`;
+
+/** Where a card's queue of comments is kept in the browser (`sessionStorage`), one per card. */
+export const cardReviewStore = (card: string) => `debussy:card:${card}:review`;
+
+/** The queue read back from what was kept: the comments that are whole, none if it is not a list. */
+export function cardReviewQueue(raw: string | null): CardReviewComment[] {
+  try {
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old"));
+  } catch {
+    return [];
+  }
+}
 
 /** The Diff tab's commands (ADR 0031): the next file (j) and the previous one (k). The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
@@ -467,3 +496,14 @@ export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly 
   const option = asked?.options.find((o) => o.id === m.option)?.label ?? m.option;
   return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
 }
+
+const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { orchestrator: "Orchestrateur", delegation: "Délégation", direct: "Donnée à la main" };
+const COST_FAMILIES: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: "Autre" };
+
+/** A line of the split by who worked: its part, and the agent when there is one (several assignments of it: how many). */
+export const cardCostPartLabel = (p: CardCost["parts"][number]) => [COST_PARTS[p.part], p.agent, p.count > 1 ? `×${p.count}` : ""].filter(Boolean).join(" · ");
+/** A line of the split by model: its family, marked when the run did not say which model served it (the one asked for stands in). */
+export const cardCostFamilyLabel = (f: CardCost["families"][number]) => `${COST_FAMILIES[f.family] ?? f.family}${f.estimated ? " (estimé)" : ""}`;
+/** Each split as bars: a bar a line, as tall as its cost, its share of the total in its text. */
+export const cardCostBars = (rows: readonly { label: string; cost_usd: number }[], total: number) =>
+  rows.map((r, i) => ({ key: i, label: r.label, value: r.cost_usd, text: `${usd(r.cost_usd)} · ${total ? Math.round((r.cost_usd / total) * 100) : 0} %` }));

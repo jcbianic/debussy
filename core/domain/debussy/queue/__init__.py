@@ -39,7 +39,7 @@ from debussy.queue.model import Pressure, Terms, duration, inside_a_job
 from debussy.queue.runner import Local
 from debussy.queue.service import Queue
 from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
-from debussy.queue.views import Ceilings, JobView, OutputView, SetCeilings, Swept
+from debussy.queue.views import JobView, OutputView, QueueCeilings, SetQueueCeilings, Swept
 
 
 def wire(
@@ -60,13 +60,13 @@ __all__ = [
     "SCHEMA_V2",
     "SCHEMA_V3",
     "SCHEMA_V4",
-    "Ceilings",
     "FakeExecutor",
     "JobView",
     "OutputView",
     "Pressure",
     "Queue",
-    "SetCeilings",
+    "QueueCeilings",
+    "SetQueueCeilings",
     "Swept",
     "Terms",
     "duration",

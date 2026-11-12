@@ -18,6 +18,10 @@
     debussy card timeline --id N [--json]
         its journal told as time: a phase per state it went through, its time as work (its sessions' runs), the Director's wait (a
         decision only he takes, awaited) and system (the rest), what its runs cost, and what happened in each phase
+    debussy card cost --id N [--json]
+        what the card cost and how that splits, each way adding up to the total: by who worked (its orchestrator, each agent it
+        delegated to; the masters of its board are not imputed to it), by model and family (estimated: the model asked for, as the run did
+        not say which served it), and by phase of its timeline
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
@@ -84,6 +88,7 @@ from debussy.card import (
     AwaitingCards,
     BoardStats,
     CardActivity,
+    CardCost,
     CardDetail,
     CardListing,
     CardView,
@@ -313,6 +318,26 @@ def timeline(id: Id = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().cards.timeline(_needed(id)), as_json, text)
+
+
+@app.command()
+@guarded
+def cost(id: Id = "", as_json: Json = False) -> None:
+    """What a card cost and how that splits: by who worked, by model and by phase, each adding up to its total."""
+
+    def text(c: CardCost) -> str:
+        def line(name: str, usd: float, note: str = "") -> str:
+            return f"  {name}  ${usd:.2f}{note}"
+
+        lines = [f"card {c.card}  ${c.total_usd:.2f}", "by who worked:"]
+        lines += [line(f"{p.part} {p.agent}".strip(), p.cost_usd, f"  ({p.count})" if p.count > 1 else "") for p in c.parts]
+        lines.append("by model:")
+        lines += [line(f.family, f.cost_usd, "  (estimated)" if f.estimated else "") for f in c.families]
+        lines.append("by phase:")
+        lines += [line(p.label or "(no state)", p.cost_usd) for p in c.phases]
+        return "\n".join(lines)
+
+    output(wiring.debussy().cards.cost(_needed(id)), as_json, text)
 
 
 def split_text(x: TimeSplit) -> str:

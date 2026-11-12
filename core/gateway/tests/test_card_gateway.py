@@ -5,6 +5,7 @@ from debussy.board import Issue, Pull
 from debussy.board.model import IssueProject
 from debussy.card import Write
 from debussy.kernel.caller import Caller
+from debussy.session import Start, Tell
 
 AUTO = """
 [board]
@@ -370,6 +371,23 @@ def test_a_cards_timeline_is_read_apart(client, world):
     assert (t["card"], t["live"], [p["state"] for p in t["phases"]]) == (1, True, ["todo", "draft"])
     assert t["total_s"] == sum(t["split"].values()) and t["phases"][1]["open"]
     assert client.get("/cards/9/timeline").status_code == 404
+
+
+def test_a_cards_cost_is_read_apart_and_splits_three_ways(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    world.sessions.tell(Tell(name="aide", text="Lis.", start=Start(owner="card:1")))
+    world.agent.finish(world.sessions.get("aide").runs[0].id, cost=0.5)
+    world.sessions.sweep()
+    c = client.get("/cards/1/cost").json()
+    assert (c["card"], c["total_usd"], [(p["part"], p["cost_usd"]) for p in c["parts"]]) == (1, 0.5, [("direct", 0.5)])
+    assert (
+        sum(m["cost_usd"] for m in c["models"])
+        == sum(f["cost_usd"] for f in c["families"])
+        == sum(p["cost_usd"] for p in c["phases"])
+        == 0.5
+    )
+    assert client.get("/cards/9/cost").status_code == 404
 
 
 def test_a_demand_is_asked_as_the_director_at_creation_alone_or_with_a_decision(client, world, tmp_path):

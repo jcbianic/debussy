@@ -151,7 +151,7 @@ def build(settings: Settings | None = None) -> Debussy:
         ledger, s, sessions, assignments, cards=card.commands_on_board
     )  # a board's master is told of its cards in Card's words
     accounts = account.wire(ledger, s, sessions)
-    keeper = instance.wire(ledger, s, sessions, assignments)
+    keeper = instance.wire(ledger, s, sessions, assignments, queue_held=lambda: line.held())  # the line is wired below
     cards = card.wire(
         ledger,
         s,
@@ -162,6 +162,9 @@ def build(settings: Settings | None = None) -> Debussy:
         wake=lambda b, state: waking(boards, keeper.start, b, state),
     )  # a routine asks the quota; a request wakes its post
     machine = host.wire(ledger, s)
+    line = queue.wire(
+        ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
+    )  # the root reads the machine and the boards for it
     return Debussy(
         sessions=sessions,
         assignments=assignments,
@@ -169,9 +172,7 @@ def build(settings: Settings | None = None) -> Debussy:
         cards=cards,
         lanes=lane.wire(ledger, s, sessions, boards, cards, assignments),
         host=machine,
-        queue=queue.wire(
-            ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
-        ),  # the root reads the machine and the boards for it
+        queue=line,
         instance=keeper,
         account=accounts,
     )
