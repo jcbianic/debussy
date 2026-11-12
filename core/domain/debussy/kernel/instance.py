@@ -28,6 +28,10 @@ owns it, and its definition is a versioned file of its repository, not a table o
     threshold = 70              # session (ADR 0042, D6): a share of its model's window, in percent (default: 70)
     models = { opus = 60 }      # a model's own, over the instance's; a post's, in a board's file, over both
 
+    [archive]                   # optional: who archives the cards that stay finished, on every board; without it, nothing does
+    agent = "nadia"             # the archivist: an agent the instance (or the core) declares, told of a card finished for `after`
+    after = "14d"               # optional: how long a card stays at a final state before it is told, `<n>m|h|d`, 1m to 365d (default 7d)
+
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
     is_port(value)       whether a value is a port: an integer from 1 to 65535 (the one rule, the file's and the environment's)
@@ -110,6 +114,20 @@ class Relief(View):
         return next((t for m, t in self.models.items() if m == model or m in words), self.threshold)
 
 
+ARCHIVE_AFTER = 7 * 24 * 60  # how long a finished card waits for its archivist when the file says none, in minutes: a week
+ARCHIVE_AFTER_MAX = 365 * 24 * 60
+AFTER = re.compile(r"(\d{1,4})([mhd])")
+AFTER_UNIT = {"m": 1, "h": 60, "d": 24 * 60}  # in minutes
+
+
+class Archive(View):
+    """Who archives the cards finished on any board of the instance, and how long after they finished: the archivist, an agent the
+    instance declares, and `after`, in minutes. The kernel reads the words; that the agent exists is checked where the agents are known."""
+
+    agent: str
+    after: int = ARCHIVE_AFTER
+
+
 Group = tuple[str, tuple[str, ...]]  # a group of boards as `[[groups]]` writes it: its name ("": none) and its boards' ids, in order
 
 
@@ -124,6 +142,7 @@ class Instance(View):
     ports_written: frozenset[str] = Field(default=frozenset(), exclude=True)  # the keys `[ports]` writes: the others are the defaults
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
     relief: Relief = Field(default=Relief(), exclude=True)  # the same
+    archive: Archive | None = Field(default=None, exclude=True)  # `[archive]`: None, the instance archives no card by itself
     groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
     master: Any = Field(default=None, exclude=True)  # its Instance Master's post as written, read by the instance's module; None: unwritten
 
@@ -175,6 +194,7 @@ def read(folder: Path) -> Instance:
         ports_written=frozenset(data.get("ports", {})),
         priority=_priority(data.get("priority", {}), bad),
         relief=_relief(data.get("relief", {}), bad),
+        archive=_archive(data["archive"], bad) if "archive" in data else None,
         groups=_groups(data.get("groups", []), bad),
         master=section.get("master"),
     )
@@ -249,6 +269,24 @@ def _relief(table: object, bad: Callable[[str], DomainError]) -> Relief:
     if not isinstance(models, dict) or not all(isinstance(m, str) and m and share(t) for m, t in models.items()):
         raise bad("relief.models : une table de modèles et de leurs seuils, { opus = 60 }, chacun un entier de 1 à 100")
     return Relief(threshold=threshold, models=models)
+
+
+def _archive(table: object, bad: Callable[[str], DomainError]) -> Archive:
+    """`[archive]` read: an archivist's id, and when a finished card is told to it, a duration from a minute to a year."""
+    if not isinstance(table, dict):
+        raise bad("archive : une table est attendue, [archive]")
+    if unknown := sorted(set(table) - set(Archive.model_fields)):
+        raise bad(f"archive : clé inconnue {unknown[0]!r}, agent ou after sont attendues")
+    agent = table.get("agent")
+    if not isinstance(agent, str) or not ID.fullmatch(agent):
+        raise bad("archive.agent : l'identifiant d'un agent de l'instance est attendu, selon [a-z0-9][a-z0-9-]*")
+    if "after" not in table:
+        return Archive(agent=agent)
+    found = AFTER.fullmatch(table["after"]) if isinstance(table["after"], str) else None
+    after = int(found[1]) * AFTER_UNIT[found[2]] if found else 0
+    if not 1 <= after <= ARCHIVE_AFTER_MAX:
+        raise bad(f'archive.after : une durée de 1m à 365d ("30m", "2h", "14d"), pas {table["after"]!r}')
+    return Archive(agent=agent, after=after)
 
 
 def debussy_version() -> str:

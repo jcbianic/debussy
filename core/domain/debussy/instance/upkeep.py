@@ -235,10 +235,18 @@ class Upkeep:
     # ------------------------------------------------------------------------------------------------------------------ internals
 
     def _defined(self, folder: Path) -> Instance:
-        """The definition as its file says it now, its Instance Master's post read and checked; INVALID when either does not read."""
+        """The definition as its file says it now, its Instance Master's post and its archivist read and checked; INVALID when one does not."""
         defined = read(folder)
         self._post(defined)
+        self._archivist(defined)
         return defined
+
+    def _archivist(self, i: Instance) -> None:
+        """`[archive] agent` is an agent the instance or the core declares: told to an unknown one, a card would never be archived, and
+        nothing would say so (a message is no barrier). INVALID saying so, as the Instance Master's post does."""
+        if i.archive is not None and i.archive.agent not in self._agents.functions():
+            why = f"archive.agent : l'agent {i.archive.agent!r} n'est déclaré ni par l'instance (agents/{i.archive.agent}.toml), ni par le core"
+            raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {why}")
 
     def _post(self, i: Instance) -> Post:
         """The Instance Master's post of `i` (`[instance] master`, the core's agent when unwritten), in the grammar of a board's post,
