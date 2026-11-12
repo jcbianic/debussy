@@ -79,14 +79,17 @@ from debussy.session.views import (
     Archived,
     Capacity,
     Ceilings,
+    CostByModel,
     Detail,
     Ended,
+    FamilyCostView,
     Listing,
     MessageView,
     RateLimits,
     RateWindowView,
     Renewal,
     RunEnded,
+    RunModelView,
     RunView,
     SessionView,
     SetCeilings,
@@ -269,6 +272,7 @@ class Sessions:
         with self._lock:
             [x] = self._store.listed(id=self._need(key).id)
             runs = self._store.runs(x.entry.id)
+            served = self._store.served(r.id for r in runs)
             messages = self._store.messages(x.entry.id)
             names = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
         seen: list[StepView] = []
@@ -277,7 +281,12 @@ class Sessions:
             seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last), steps).steps]
         return Detail(
             session=SessionView.of(x),
-            runs=[RunView.model_validate(r) for r in runs],
+            runs=[
+                RunView.model_validate(r).model_copy(
+                    update={"models": [RunModelView.model_validate(m) for m in d.run_costs(r, served.get(r.id, ()), x.entry.model)]}
+                )
+                for r in runs
+            ],
             messages=[MessageView.of(m, names) for m in messages],
             steps=seen,
         )
@@ -407,6 +416,22 @@ class Sessions:
             return [
                 SessionView.of(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, archived=archived, limit=limit)
             ]
+
+    def by_model(self, owners: Sequence[str]) -> CostByModel:
+        """What the sessions these owners hold (`<kind>:<ref>`) cost, with every session below them, split by model and by family:
+        what a run says each model served, else its cost to the model its session asked for, estimated. The ledger alone: cheap."""
+        with self._lock:
+            held = tuple(self._owner(o) for o in owners if o)
+            found = self._store.runs_below(held) if held else []
+            served = self._store.served(r.id for r, _ in found)
+        shares = [c for r, asked in found for c in d.run_costs(r, served.get(r.id, ()), asked)]
+        models = d.costs_by_model(shares)
+        families = d.costs_by_model([replace(m, model=m.family) for m in models])
+        return CostByModel(
+            total_usd=round(sum(m.cost_usd for m in models), 6),
+            models=[RunModelView.model_validate(m) for m in models],
+            families=[FamilyCostView(family=f.model, cost_usd=f.cost_usd, estimated=f.estimated) for f in families],
+        )
 
     def capacity(self) -> Capacity:
         """The runs going on this host, the most that may, the messages that wait for a place, and the pause (PAUSE, read before the
@@ -689,6 +714,7 @@ class Sessions:
                 transcript=ev.transcript,
             )
             self._store.save_run(ended)
+            self._store.save_run_models(r.id, ev.summary.models)
             s = self._need(r.session)
             u = ev.trace.usage
             c = d.filled(s.context, u.used, u.window, ev.trace.init.model)

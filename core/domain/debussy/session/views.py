@@ -88,6 +88,32 @@ class ToolView(View):
     ok: bool = True
 
 
+class RunModelView(View):
+    """What a model cost of a run: its name and family (opus, sonnet, haiku, other), its cost and tokens. `estimated`: the run did not
+    say which model served it, so this is the model its session asked for."""
+
+    model: str
+    family: str
+    cost_usd: float
+    input_tokens: int = 0
+    output_tokens: int = 0
+    estimated: bool = False
+
+
+class FamilyCostView(View):
+    family: str
+    cost_usd: float
+    estimated: bool = False
+
+
+class CostByModel(View):
+    """What a set of sessions cost, with the sessions below them, split by the model that served it and by its family."""
+
+    total_usd: float
+    models: list[RunModelView]
+    families: list[FamilyCostView]
+
+
 class RunView(View):
     id: str
     n: int
@@ -98,6 +124,7 @@ class RunView(View):
     turns: int | None = None
     result: str = ""
     stop_reason: str = ""
+    models: list[RunModelView] = []  # its cost by model, the dearest first (`Sessions.get` reads it)
 
 
 class RateWindowView(View):

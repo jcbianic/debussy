@@ -120,6 +120,30 @@ def test_show_prints_the_result_and_every_run(world, cli, spawn):
     assert "--- result\nle résultat" in out and f"run 1 {t.run} done" in out
 
 
+def test_show_prints_each_run_s_cost_by_model_estimated_ones_marked(world, cli, spawn):
+    t = spawn()
+    world.agent.served(t.run, "claude-opus-5-5", 0.6)
+    world.agent.served(t.run, "claude-haiku-5-5", 0.1)
+    world.agent.finish(t.run, cost=0.7)
+    world.sessions.sweep()
+    assert "claude-opus-5-5 $0.6 claude-haiku-5-5 $0.1" in cli("session", "show", "--name", "alpha", "--runs").output
+    u = spawn("beta")
+    world.agent.finish(u.run, cost=0.2)  # no `modelUsage`: the model asked for stands in
+    world.sessions.sweep()
+    assert "~sonnet $0.2" in cli("session", "show", "--name", "beta", "--runs").output
+
+
+def test_costs_splits_what_an_owner_s_sessions_cost_by_model(world, cli, spawn):
+    t = spawn("alpha", owner="ticket:1")
+    world.agent.served(t.run, "claude-opus-5-5", 0.6)
+    world.agent.finish(t.run, cost=0.6)
+    world.sessions.sweep()
+    out = cli("session", "costs", "--owner", "ticket:1").output
+    assert "total $0.60" in out and "opus $0.60" in out and "claude-opus-5-5 $0.60" in out
+    assert json.loads(cli("session", "costs", "--owner", "ticket:1", "--json").output)["models"][0]["family"] == "opus"
+    assert cli("session", "costs").exit_code == 2
+
+
 def test_show_steps_and_json(world, cli, spawn):
     t = spawn("a")
     world.agent.say(t.run, "je travaille")
