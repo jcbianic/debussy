@@ -1,17 +1,25 @@
 <script setup lang="ts">
-// The cards that wait their turn on a board that is full, the next to start first, each a link to its card. The brick numbered them;
-// they start, in this order, when a place frees up. Presenter: it takes the cards, it draws them.
-import type { PlacedCard } from "~/utils/tile";
+// What waits on a board, whatever the reason, grouped by reason (its board is full, its start is to come, its state is full or paused,
+// a gate holds it), each card a link to its card with its place in line and since when. The brick listed and ordered them; this draws them.
+// Presenter: it takes the cards, it draws them.
+import type { BoardWaiting } from "../../utils/boards";
 
-defineProps<{ cards: PlacedCard[] }>();
+const props = defineProps<{ board: string; cards: BoardWaiting[] }>();
+const groups = computed(() => boardWaitingGroups(props.cards));
 </script>
 
 <template>
-  <ol v-if="cards.length" class="board-line" data-test="board-line">
-    <li v-for="p in cards" :key="p.card.id">
-      <span class="num">n° {{ p.activity.turn }}</span>
-      <NuxtLink :to="boardCardPath(p.card.board, p.card.id)" class="board-link">{{ p.card.title }}</NuxtLink>
-    </li>
-  </ol>
+  <div v-if="groups.length" class="board-line" data-test="board-line">
+    <section v-for="g in groups" :key="g.reason" class="board-line__group" :data-reason="g.reason">
+      <h4 class="board-line__title">{{ g.label }}</h4>
+      <ul class="board-line__cards">
+        <li v-for="w in g.cards" :key="w.card">
+          <span v-if="w.rank" class="num">n° {{ w.rank }}</span>
+          <NuxtLink :to="boardCardPath(board, w.card)" class="board-link">{{ w.title }}</NuxtLink>
+          <small v-if="w.since">depuis {{ shortTime(w.since) }}</small>
+        </li>
+      </ul>
+    </section>
+  </div>
   <p v-else class="board-none" data-test="board-line-none">Rien n'attend.</p>
 </template>
