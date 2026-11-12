@@ -46,5 +46,4 @@ Un cœur plus ancien refuse un ledger plus récent que son code (`kernel/sqlite.
 code ne copie le ledger. **Avant le premier `debussy start` du cœur qui porte la migration 54, copier `runtime/debussy.sqlite`**
 (`cp runtime/debussy.sqlite runtime/debussy.sqlite.avant-0055`) ; revenir à l'ancien cœur, c'est rétablir cette copie. La migration est
 transactionnelle : un échec laisse la base à la version d'avant. Les fichiers de board se rétablissent par `git revert` (l'ancienne
-forme, `[board] repository`, reste lisible). Le numéro 54 est celui de cette ADR au moment où elle est écrite ; le suivant libre à ce
-moment-là est le bon.
+forme, `[board] repository`, reste lisible).
