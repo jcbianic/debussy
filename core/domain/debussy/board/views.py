@@ -515,6 +515,15 @@ class Orchestration(View):
     stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
 
 
+class RepositoryView(View):
+    """One of a board's repositories (ADR 0045): its id in the board, its owner/name, what is found in it, and whether it is the default one."""
+
+    id: str
+    repository: str
+    role: str = ""
+    default: bool = False
+
+
 class BoardView(View):
     """A board: who made it and when, and its active definition as the core reads it, its look (its icon and its colour) included; or,
     when that definition no longer reads (Debussy's grammar changed since it was adopted), why (`problem`), with nothing of it but its
@@ -536,8 +545,12 @@ class BoardView(View):
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
-    repository: str = ""  # owner/name: its file's, or the instance's Product; empty: neither names one
-    product: bool = False  # the repository is the instance's Product (its file names none)
+    repositories: list[
+        RepositoryView
+    ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
+    migration: str = (
+        ""  # its file says `[board] repository`, the former form: the `[[repositories]]` to write instead; empty: nothing to migrate
+    )
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
@@ -629,8 +642,9 @@ class BoardView(View):
             preset=last.id if last else "",
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
             watch=WatchView.of(x.watch) if x.watch else None,
-            repository=x.repository or product,
-            product=not x.repository and bool(product),
+            repositories=[RepositoryView(**vars(r)) for r in x.repositories]
+            or ([RepositoryView(id="product", repository=product, default=True)] if product else []),
+            migration=x.migration,
             icon=x.icon,
             color=x.color,
             is_self=x.is_self,
@@ -829,6 +843,7 @@ class Checked(View):
     start: str
     states: list[str]
     workflow: Workflow
+    migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
 
 
 class Synced(View):

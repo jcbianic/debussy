@@ -848,7 +848,7 @@ def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world
     boards = Boards(world.store._ledger, world.sessions, world.assignments, files, product="acme/p", clock=world.clock)
     world.define("b", TWO)
     files.reads = 0
-    assert boards.get("b").board.repository == "acme/p"
+    assert [r.repository for r in boards.get("b").board.repositories] == ["acme/p"]
     rules = boards.rules("b")
     assert rules.cards.start == "todo" and [m.state for m in rules.cards.moves(Facts("todo"))] == ["done"]
     rules.cards.admit(Facts("todo"), "done")
@@ -874,7 +874,7 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
         tmp_path / "boards" / "b.toml"
     )
     b = boards.get("b")
-    assert b.board.repository == "acme/inst" and b.clone.path == str(tmp_path / "r" / "clones" / "b")
+    assert [r.repository for r in b.board.repositories] == ["acme/inst"] and b.clone.path == str(tmp_path / "r" / "clones" / "b")
     told = boards.create(NewBoard(id="c"))
     assert world.sessions.get(told.name).session.cwd == str(tmp_path)
     assert "de l'instance Inst" in world.sessions.get(told.name).messages[0].body
@@ -902,18 +902,44 @@ def test_a_board_shows_the_look_its_file_declares_or_the_default_one(world):
     assert (b.icon, b.color) == ("kanban", "")
 
 
-def test_a_boards_repository_is_the_instances_product_unless_its_file_names_one(world):
+def shown(b):
+    return [(r.id, r.repository, r.role, r.default) for r in b.repositories]
+
+
+def test_a_board_without_a_repository_reads_as_before(world):
     b = world.define("b", TWO)
-    assert (b.repository, b.product) == ("acme/produit", True)
-    b = world.define("c", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
-    assert (b.repository, b.product) == ("acme/site", False)
+    assert shown(b) == [("product", "acme/produit", "", True)] and b.migration == ""  # the Product, its file names none
     bare = Boards(world.store._ledger, world.sessions, world.assignments, None)  # no instance, no Product
-    assert (bare.get("b").board.repository, bare.get("b").board.product) == ("", False)
+    assert shown(bare.get("b").board) == []
+
+
+def test_the_board_view_lists_its_repositories_and_says_when_one_is_to_migrate(world):
+    two = (
+        TWO
+        + '[[repositories]]\nid = "app"\nrepository = "acme/app"\nrole = "l\'app"\ndefault = true\n'
+        + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
+    )
+    b = world.define("c", two)
+    assert shown(b) == [("app", "acme/app", "l'app", True), ("api", "acme/api", "", False)] and b.migration == ""
+    legacy = world.define("d", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
+    assert shown(legacy) == [("site", "acme/site", "", True)]
+    assert legacy.migration == '[[repositories]]\nid = "site"\nrepository = "acme/site"\ndefault = true\n'
+    assert world.boards.check(TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"')).migration == legacy.migration
+
+
+def test_a_legacy_board_is_told_the_text_to_write(world):
+    world.define("d", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
+    told = world.boards.tell("d", "bonjour")
+    body = world.sessions.get(told.name).messages[0].body
+    assert "[[repositories]]" in body and 'repository = "acme/site"' in body and "à migrer" in body
+    world.define("e", TWO)
+    assert "à migrer" not in world.sessions.get(world.boards.tell("e", "bonjour").name).messages[0].body
 
 
 def test_a_board_asked_for_with_its_repository_and_its_clone(world, tmp_path):
     world.boards.create(NewBoard(id="site", repository="acme/site", clone=str(tmp_path / "site")))
-    assert 'écris `repository = "acme/site"` dans `[board]`' in world.sessions.get("author-site").messages[0].body
+    assert "écris un `[[repositories]]` à `default = true`" in world.sessions.get("author-site").messages[0].body
+    assert 'repository = "acme/site"' in world.sessions.get("author-site").messages[0].body
     world.define("site", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
     c = world.boards.get("site").clone
     assert (c.path, c.designated, c.present) == (str(tmp_path / "site"), True, False)  # designated before the board existed

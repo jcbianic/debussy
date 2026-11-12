@@ -195,6 +195,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+import re
 import shlex
 import tomllib
 from collections.abc import Mapping
@@ -202,7 +203,7 @@ from dataclasses import replace
 from typing import Any
 
 from debussy.board import poste
-from debussy.board.definition import Cycle, Definition, Preset, Routine, TestStep
+from debussy.board.definition import Cycle, Definition, Preset, Repository, Routine, TestStep
 from debussy.board.model import (
     AWAITS,
     AXES_MAX,
@@ -260,6 +261,12 @@ from debussy.board.model import (
     Watch,
 )
 from debussy.kernel.errors import invalid
+
+
+def derived_id(repository: str) -> str:
+    """The id a repository named by `[board] repository` takes in `[[repositories]]`: its name, brought back to a word (`depot` if none is left)."""
+    word = re.sub(r"[^a-z0-9_-]+", "-", repository.split("/")[1].lower()).strip("-_")[:40]
+    return word or "depot"
 
 
 def parse(text: str, agents: Mapping[str, str] | None = None) -> Definition:
@@ -439,7 +446,11 @@ class _Reader:
             raise self.bad("roles", "se déclare [agents.<id>] ; « roles » ne se lit plus")
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
-        self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "presets", "watch", "test"})
+        self.keys(
+            data,
+            "",
+            {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "presets", "watch", "test", "repositories"},
+        )
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
         if "model" in head:
@@ -447,9 +458,7 @@ class _Reader:
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
-        repository = self.text(head.get("repository", ""), "board.repository")
-        if repository and not REPOSITORY.fullmatch(repository):
-            raise self.bad("board.repository", f"un dépôt, owner/name, pas {repository!r}")
+        repositories = self.repositories(data.get("repositories", []), self.repository(head.get("repository", ""), "board.repository"))
         icon = self.among(head.get("icon", DEFAULT_ICON), "board.icon", ICONS, "une icône")
         color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
         is_self = head.get("self", False)
@@ -475,7 +484,7 @@ class _Reader:
             columns,
             description,
             master,
-            repository,
+            repositories,
             icon,
             color,
             is_self,
@@ -487,6 +496,36 @@ class _Reader:
             watch,
             model,
             tests,
+            "repository" in head,
+        )
+
+    def repository(self, value: Any, at: str) -> str:
+        text = self.text(value, at)
+        if text and not REPOSITORY.fullmatch(text):
+            raise self.bad(at, f"un dépôt, owner/name, pas {text!r}")
+        return text
+
+    def repositories(self, value: Any, former: str) -> tuple[Repository, ...]:
+        """The board's repositories: `[[repositories]]`, or `[board] repository` (`former`, the form before ADR 0045) read as the default one."""
+        raw = self.tables(value, "repositories")
+        if former and raw:
+            raise self.bad("repositories", "une seule forme : [[repositories]] remplace board.repository, retirez celui-ci")
+        if former:
+            return (Repository(derived_id(former), former, "", True),)
+        found = tuple(self.connected(x, f"repositories[{i}]") for i, x in enumerate(raw))
+        self.unique([r.id for r in found], "repositories")
+        self.unique([r.repository for r in found], "repositories")
+        if found and sum(r.default for r in found) != 1:
+            raise self.bad("repositories", "un dépôt, et un seul, est par défaut (default = true)")
+        return found
+
+    def connected(self, x: dict[str, Any], at: str) -> Repository:
+        self.keys(x, at, {"id", "repository", "role", "default"})
+        repository = self.repository(x.get("repository"), f"{at}.repository")
+        if not repository:
+            raise self.bad(f"{at}.repository", "un dépôt, owner/name, est attendu")
+        return Repository(
+            self.word(x.get("id"), f"{at}.id"), repository, self.text(x.get("role", ""), f"{at}.role"), self.flag(x, "default", at)
         )
 
     def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

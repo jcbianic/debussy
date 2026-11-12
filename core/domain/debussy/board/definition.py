@@ -460,6 +460,17 @@ class TestStep:
 
 
 @dataclass(frozen=True)
+class Repository:
+    """A repository a board's cards move forward (ADR 0045): its `id` (a word, which names it in the board), `repository` (owner/name), its `role`
+    (what is found in it, one line, for the agents), and whether it is the board's `default` one."""
+
+    id: str
+    repository: str
+    role: str = ""
+    default: bool = False
+
+
+@dataclass(frozen=True)
 class Definition:
     """A board as its file declares it, checked whole: the cycle of its cards (`cards`: its states, the one a card is born in, its end
     states, its card types, the implicit one when the file gives none), its `columns`, always filled (a column per state when the file
@@ -471,7 +482,7 @@ class Definition:
     columns: tuple[Column, ...]
     description: str = ""
     master: Post | None = MASTER_POST  # its Board Master's post (ADR 0042); None: `master = false`, it has none
-    repository: str = ""  # owner/name; empty: the instance's Product
+    repositories: tuple[Repository, ...] = ()  # none: the default one is the instance's Product, which the file does not name
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
     is_self: bool = False  # the board of the instance itself (`self = true`): one at most in an instance, which the Board service holds
@@ -484,6 +495,20 @@ class Definition:
     watch: Watch | None = None  # its task masters' post, its pool and its threshold (ADR 0046); None: no task master
     model: str = ""  # the core's model its file takes (`model = "poste"`, ADR 0051); empty: it declares its own definition
     tests: tuple[TestStep, ...] = ()  # the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052); none: the default's
+    legacy_repository: bool = False  # the file says `[board] repository`, the former form, read as one default repository: to migrate
+
+    @property
+    def default_repository(self) -> str:
+        """The default repository's owner/name; empty when the file names none (the instance's Product is it)."""
+        return next((r.repository for r in self.repositories if r.default), "")
+
+    @property
+    def migration(self) -> str:
+        """What a file that says `[board] repository` is to say instead: its `[[repositories]]`; empty when it says it the new way."""
+        if not self.legacy_repository:
+            return ""
+        r = self.repositories[0]
+        return f'[[repositories]]\nid = "{r.id}"\nrepository = "{r.repository}"\ndefault = true\n'
 
     def agent(self, id: str) -> dict[str, Any] | None:
         """The table in which the board declares the agent `id`, None when it declares nothing of it."""
