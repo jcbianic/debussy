@@ -77,7 +77,15 @@ dangereuse, ses étapes lourdes passant par la file. Les étapes de test d'un bo
 livré, tranche 7a, `Boards.test_steps`), et non au grand livre comme la part d'un board (D5 bis) : celle-ci est un réglage de la machine que le Directeur retouche
 souvent, alors que les étapes changent avec le code, se relisent en PR avec le board et ne sont pas propres à une machine. Une étape se lance sans shell (ni tube, ni `&&`,
 ni redirection : un script, `sh -c '…'` ou une étape de plus), dans un dossier du dépôt jamais au-dessus de sa racine ; une étape qui commence par `debussy run` est refusée,
-`heavy = true` la met en file. Un board sans `[[test]]` laisse `debussy test` à ses étapes par défaut. **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de
+`heavy = true` la met en file. Un board sans `[[test]]` laisse `debussy test` à ses étapes par défaut.
+
+**`debussy test`** (livré, tranche 7b, `checkout.py`) : une session lit ses étapes par `Cards.home` puis `Boards.test_steps` (deux appels collés dans la CLI : Queue ne nomme ni carte ni board), le Directeur
+par `--board ID` ; à défaut d'étape déclarée, ses étapes par défaut (`default_steps`, ex-`checks`) quand la racine du dépôt est un checkout de Debussy, sinon un refus qui dit où écrire
+`[[test]]` (exit 1). Elles s'exécutent à la **racine du dépôt où la commande est lancée** (`git rev-parse --show-toplevel`), non plus au checkout où tourne Debussy : une session de carte travaille dans
+le clone de son board (`Boards.workdir`) ou dans le worktree qu'elle s'est fait, et testait sinon le mauvais arbre ; hors dépôt, le checkout de Debussy, comme avant. Une étape légère
+s'exécute là, une étape lourde (par défaut : mypy, pytest, typecheck, e2e) est **un job par étape**, en série, par la file (`debussy run`, suivi ici), y compris pour le Directeur ; sous un job (D3 bis)
+tout est en ligne. La première étape en échec arrête le reste (exit 1, avec son nom et son code : 124 expirée, 130 annulée). `--list` dit ce qui tournerait et n'exécute rien ; `--detach` dépose
+**un seul job** pour toute la suite (`debussy test` en ligne sous lui), imprime son id, et la session suit avec `debussy run wait --id N` : l'appel d'outil Bash a un délai, que la suite peut dépasser. **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de
 lancer `node --test` elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est jamais présentée comme une frontière.
 
 **D8. L'interface.** `debussy run -- <commande>` dépose, attend dans le terminal et rend la sortie en direct et le code retour de la commande

@@ -28,7 +28,7 @@ import typer.core
 from typer._click.core import Context
 
 from debussy.kernel.errors import invalid
-from debussy.queue import Ceilings, JobView, SetCeilings, duration, inside_a_job
+from debussy.queue import Ceilings, JobView, Queue, SetCeilings, duration, inside_a_job
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.common import duration as words
@@ -88,6 +88,24 @@ def _code(j: JobView) -> int:
     return j.returncode if j.returncode is not None else {"expired": 124, "cancelled": 130}.get(j.state, 1)
 
 
+def follow(queue: Queue, job: JobView) -> int:
+    """Wait for `job` here, its output as it comes, and give the code a command run here would: its own, 124 when it expired, 130 when it was
+    cancelled, 1 when it was lost. What `debussy run` and the heavy steps of `debussy test` do with a job."""
+    offset = 0
+    while job.state not in ("done", "cancelled", "expired"):
+        job = queue.wait(job.id, 1)
+        said = queue.output(job.id, offset)
+        typer.echo(said.text, nl=False)
+        offset = said.offset
+    said = queue.output(job.id, offset)  # what it wrote between the last read and its end
+    typer.echo(said.text, nl=False)
+    if job.lost:
+        typer.echo(f"job {job.id}: lost, its process is gone and left no return code", err=True)
+    elif job.state in ("expired", "cancelled"):
+        typer.echo(f"job {job.id}: {'past its timeout' if job.state == 'expired' else 'cancelled'}", err=True)
+    return _code(job)
+
+
 def _in_line(argv: list[str], detach: bool, timeout: int | None) -> int:
     """Run `argv` here, under a job: it holds the place the command would wait for, so a line of one would deadlock. Output goes straight
     through; the exit code is the command's own (127: none such, 124: past `timeout`)."""
@@ -124,19 +142,7 @@ def run(
     if detach:
         typer.echo(job.id)
         return
-    offset = 0
-    while job.state not in ("done", "cancelled", "expired"):
-        job = queue.wait(job.id, 1)
-        said = queue.output(job.id, offset)
-        typer.echo(said.text, nl=False)
-        offset = said.offset
-    said = queue.output(job.id, offset)  # what it wrote between the last read and its end
-    typer.echo(said.text, nl=False)
-    if job.lost:
-        typer.echo(f"job {job.id}: lost, its process is gone and left no return code", err=True)
-    elif job.state in ("expired", "cancelled"):
-        typer.echo(f"job {job.id}: {'past its timeout' if job.state == 'expired' else 'cancelled'}", err=True)
-    raise typer.Exit(_code(job))
+    raise typer.Exit(follow(queue, job))
 
 
 @app.command("list")
