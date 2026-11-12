@@ -37,8 +37,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   write: (id: string, body: CardWrite) => gateway<Schemas["Written"]>(`${at(id)}/journal`, { method: "POST", body }),
   /** The answer, the answers in a list or with a closing word (one send, one message), to the questions of a questionnaire deposited on it, told to its orchestrator; it moves nothing. */
   answer: (id: string, body: CardAnswer | CardAnswer[] | CardAnswers) => gateway<Schemas["Answered"]>(`${at(id)}/answers`, { method: "POST", body }),
-  /** A comment on a capture deposited on it, told to its orchestrator; it moves nothing. */
-  comment: (id: string, body: CardComment) => gateway<Schemas["Commented"]>(`${at(id)}/comments`, { method: "POST", body }),
+  /** Comments and verdicts on captures deposited on it, one or a batch, told once to its orchestrator; it moves nothing. */
+  comment: (id: string, body: CardComment | CardComment[]) => gateway<Schemas["Commented"]>(`${at(id)}/comments`, { method: "POST", body }),
   /** A deposit's file, as text (a framing, a patch). */
   text: (id: string | number, artifact: number) => gateway<string>(cardArtifactUrl(Number(id), artifact), { responseType: "text" }),
   /** What GitHub says now of the links deposited on it: read on demand, the detail never carries it. */
