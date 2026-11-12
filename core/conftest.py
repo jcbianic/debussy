@@ -268,6 +268,9 @@ class World:
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroup]] = []
         self.github_down = ""  # why GitHub refuses ("": it answers)
+        self.groups: tuple[
+            tuple[str, tuple[str, ...]], ...
+        ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         files = BoardFiles(self.folder)
         for verb in ("read", "write", "ids"):
@@ -286,6 +289,7 @@ class World:
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
             chance=lambda ids, weights: self.chance(ids, weights),
+            groups=lambda: self.groups,
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
@@ -393,6 +397,20 @@ class World:
         subprocess.run([*git, "init", "-q"], check=True)
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "un"], check=True)
         return path
+
+    def commit(self, message="work", card=1):
+        """A commit on the branch of card `card` (`card-<n>-work`) in the instance's repository, which it makes (with a `main` and its
+        branch) at the first call; the commit's hash."""
+        repo = self.folder.parent
+        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+        if not (repo / ".git").exists():
+            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
+            subprocess.run([*git, "checkout", "-q", "-b", f"card-{card}-work"], check=True)
+        (repo / "work.txt").write_text(message)
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-qm", message], check=True)
+        return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
         """The board `id` defined by `text`, as its author session would: its file written in the instance's folder, then the pass."""
