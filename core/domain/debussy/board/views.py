@@ -113,9 +113,17 @@ class NewType(BaseModel):
 
 
 class Designate(BaseModel):
-    """The path designated for a board's clone, absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
+    """The path designated for the clone of one of a board's repositories (`repository`, its id in the board; "": its default one),
+    absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
 
     path: str = ""
+    repository: str = ""
+
+
+class MakeClone(BaseModel):
+    """The clone of one of a board's repositories to make (`repository`, its id in the board; "": its default one)."""
+
+    repository: str = ""
 
 
 class HolderView(View):
