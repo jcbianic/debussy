@@ -134,7 +134,7 @@ whose grammar is this module's:
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
 
-    [[presets]]                         # optional: a named set of settings of its pace, applied at once (ADR 0053)
+    [[presets]]                         # optional: a named set of settings of its pace, applied at once (ADR 0054)
     id = "cadrage"                      # a word, unique among the presets
     label = "Cadrage"                   # optional (default: the id)
     capacity = 0                        # optional: the board's capacity (0: no limit); not named: left as it is
@@ -158,6 +158,14 @@ whose grammar is this module's:
     wake = ["integrated"]               # optional: the states of cards that wake its lanes' orchestrator (default: all)
     orchestrator = "chef"               # optional: its Lane Master's post, its lanes' orchestrator (default: none; lane-orchestrator is
                                         # the core's)
+
+    [[test]]                            # optional, in order: the steps `debussy test` runs for this board's cards, the first failure stops (ADR 0052)
+    id = "pytest"                       # a word, unique among the steps (30 steps at most)
+    run = "uv run pytest --cov"         # required: the command, split like a shell would and run WITHOUT one: no pipe, no `&&`, no redirection
+                                        # (a script, or `sh -c '…'`, or one more step); never `debussy run …`, `heavy` queues it
+    cwd = "core"                        # optional: a folder of the repository, relative to its root and never above it (default: the root)
+    heavy = true                        # optional: it goes through the queue, one job per step, where the machine allows (default: false, it
+                                        # runs where `debussy test` runs). Without any `[[test]]`, `debussy test` runs its default steps
 
 Every key is known: an unknown one is a mistake, refused. A card goes only through its type's path: it is born at the board's first
 state if that is on its path, at its path's first otherwise, and enters a state from where its type, or else the board (kept to the
@@ -186,13 +194,15 @@ the board's repository on GitHub by their filters (`IssueGroup`, checked by `che
 from __future__ import annotations
 
 import json
+import posixpath
+import shlex
 import tomllib
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
 from debussy.board import poste
-from debussy.board.definition import Cycle, Definition, Preset, Routine
+from debussy.board.definition import Cycle, Definition, Preset, Routine, TestStep
 from debussy.board.model import (
     AWAITS,
     AXES_MAX,
@@ -225,8 +235,10 @@ from debussy.board.model import (
     ROLE,
     ROUTINE_QUOTAS,
     SESSION_ONLY,
+    SHELL_OPERATORS,
     STAGE_MASTER,
     TASK_MASTER,
+    TEST_STEPS_MAX,
     WATCH_POOL,
     WEIGHT_MAX,
     WORD,
@@ -408,7 +420,7 @@ class _Reader:
             raise self.bad("roles", "se déclare [agents.<id>] ; « roles » ne se lit plus")
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_AN_AGENT.format(key="master") + ", dans [board]")
-        self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "presets", "watch"})
+        self.keys(data, "", {"board", "states", "columns", "types", "activity", "agents", "lanes", "routines", "presets", "watch", "test"})
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
         if "model" in head:
@@ -437,6 +449,7 @@ class _Reader:
         routines = self.routines(data.get("routines", []), cards)
         presets = self.presets(data.get("presets", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
+        tests = self.tests(data.get("test", []))
         return Definition(
             name,
             cards,
@@ -454,6 +467,7 @@ class _Reader:
             presets,
             watch,
             model,
+            tests,
         )
 
     def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -780,6 +794,41 @@ class _Reader:
         if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
             raise self.bad("watch.pool", f"le nombre de cartes d'un task master, un entier de 1 à {POOL_MAX}, pas {pool!r}")
         return Watch(master, stalled, pool)
+
+    def tests(self, value: Any) -> tuple[TestStep, ...]:
+        raw = self.tables(value, "test")
+        if len(raw) > TEST_STEPS_MAX:
+            raise self.bad("test", f"{TEST_STEPS_MAX} étapes de test au plus, pas {len(raw)}")
+        found = tuple(self.test_step(x, f"test[{i}]") for i, x in enumerate(raw))
+        self.unique([s.id for s in found], "test")
+        return found
+
+    def test_step(self, x: dict[str, Any], at: str) -> TestStep:
+        self.keys(x, at, {"id", "run", "cwd", "heavy"})
+        id = self.word(x.get("id"), f"{at}.id")
+        text = self.text(x.get("run"), f"{at}.run", required=True)
+        try:
+            lexer = shlex.shlex(text, posix=True, punctuation_chars=True)  # `make;` is `make` and `;`: an operator is a word of its own
+            lexer.whitespace_split = True
+            argv = tuple(lexer)
+        except ValueError as e:
+            raise self.bad(f"{at}.run", f"la commande ne se découpe pas ({e}) : des guillemets mal fermés ?") from None
+        if operators := sorted(set(argv) & SHELL_OPERATORS):
+            raise self.bad(
+                f"{at}.run",
+                f"une étape se lance sans shell : « {operators[0]} » n'y a pas de sens ; un script, ou sh -c '…', ou une étape de plus",
+            )
+        if argv[:2] == ("debussy", "run"):
+            raise self.bad(f"{at}.run", "une étape lourde se met en file d'elle-même : heavy = true, pas debussy run")
+        return TestStep(id, argv, self.directory(x.get("cwd", ""), f"{at}.cwd"), self.flag(x, "heavy", at))
+
+    def directory(self, value: Any, at: str) -> str:
+        """A folder of the repository, relative to its root and never above it: normalised, empty for the root itself."""
+        text = self.text(value, at)
+        if text.startswith("/") or ".." in text.split("/"):
+            raise self.bad(at, f"un dossier du dépôt, relatif à sa racine et jamais au-dessus, pas {text!r}")
+        normal = posixpath.normpath(text) if text else ""
+        return "" if normal == "." else normal
 
     def routines(self, value: Any, cards: Cycle) -> tuple[Routine, ...]:
         raw = self.tables(value, "routines")

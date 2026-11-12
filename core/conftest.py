@@ -25,6 +25,7 @@ from debussy.kernel.errors import not_found, refused
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.lane import Lanes
+from debussy.queue import FakeExecutor, Queue
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
 
@@ -128,6 +129,26 @@ def _audit(event: str, args: tuple[Any, ...]) -> None:
 
 
 sys.addaudithook(_audit)
+
+
+def git(repo, *args):
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+
+
+def card_branch(world, card):
+    """Gives card `card` a branch in its board's clone (the world's folder, a repository): `a.py` kept, `two` replaced by `deux` (line 2
+    of each side), and `b.py` added with `x` and `y`. Returns the repository."""
+    repo = world.folder.parent
+    git(repo, "init", "-q", "-b", "main")
+    (repo / "a.py").write_text("one\ntwo\nthree\n")
+    git(repo, "add", "."), git(repo, "commit", "-qm", "base")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    git(repo, "checkout", "-q", "-b", f"card-{card}-sujet")
+    (repo / "a.py").write_text("one\ndeux\nthree\n")
+    (repo / "b.py").write_text("x\ny\n")
+    git(repo, "add", "-A"), git(repo, "commit", "-qm", "work")
+    return repo
 
 
 @contextlib.contextmanager
@@ -308,6 +329,16 @@ class World:
         self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, self.assignments, paused=lambda: self.paused, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
+        self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
+        for verb in (
+            "start",
+            "alive",
+            "exit_code",
+            "output",
+            "stop",
+        ):  # processes and files: never with the ledger's lock held, noted when touched
+            setattr(self.executor, verb, outside(ledger, f"the queue's {verb}", getattr(self.executor, verb)))
+        self.queue = Queue(ledger, self.executor, paused=lambda: self.paused, clock=clock, sleep=lambda s: None)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.product_down = ""  # why the instance's Product does not answer ("" : it does)
@@ -322,6 +353,7 @@ class World:
             cards=self.cards,
             lanes=self.lanes,
             host=self.host,
+            queue=self.queue,
             instance=self.instance,
             account=self.accounts,
         )
@@ -385,6 +417,7 @@ class World:
             cards=self.cards,
             lanes=self.lanes,
             host=self.host,
+            queue=self.queue,
             instance=self.keeper(settings),
             account=self.accounts,
         )

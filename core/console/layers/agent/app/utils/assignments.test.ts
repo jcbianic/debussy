@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, agentProposalDecision, agentProposalMakes, agentTab, agentTabQuery, agentTabs,
-  comparedOutcomes, comparedRows, emptyLearning, toLearningRequest,
+  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, agentProposalDecision, agentProposalMakes, agentTab, agentTabQuery, agentTabs, costBars, costDays, costWindow, costWindowQuery,
+  comparedOutcomes, comparedRows, emptyLearning, toCostsQuery, toLearningRequest,
 } from "./assignments.ts";
 import type { ComparedAgent, PostComparison } from "./assignments.ts";
 
@@ -22,18 +22,19 @@ test("its view is in the URL: its assignments by default, its instructions or it
   assert.deepEqual(agentTabQuery("assignments"), {});
   assert.deepEqual(agentTabQuery("versions"), { view: "versions" });
   assert.deepEqual(agentTabs(3, 2, 1, 4, 5).map((t) => [t.id, t.label]), [
-    ["assignments", "Affectations · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
+    ["assignments", "Affectations · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["costs", "Coûts"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
     ["learning", "Apprentissage · 4"],
   ]);
 });
 
 test("a command per view, each showing it, and one that opens « Apprendre de ses affectations »", () => {
   assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [
-    ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.comparison", ["o"]], ["agent.instructions", ["i"]],
+    ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.costs", ["c"]], ["agent.window.7", ["w 7"]], ["agent.window.30", ["w 3"]],
+    ["agent.window.90", ["w 9"]], ["agent.window.all", ["w a"]], ["agent.comparison", ["o"]], ["agent.instructions", ["i"]],
     ["agent.learning", ["p"]], ["agent.learn", ["l"]],
   ]);
   const shown: string[] = [];
-  const acts = agentActs((t) => shown.push(t), () => shown.push("learn"));
+  const acts = agentActs((t) => shown.push(t), () => shown.push("learn"), (w) => shown.push(`window ${w}`));
   acts["agent.versions"]();
   acts["agent.comparison"]();
   acts["agent.instructions"]();
@@ -41,7 +42,10 @@ test("a command per view, each showing it, and one that opens « Apprendre de se
   acts["agent.learning"]();
   acts["agent.learn"]();
   acts["agent.delegations"]();
-  assert.deepEqual(shown, ["versions", "comparison", "instructions", "assignments", "learning", "learn", "delegations"]);
+  acts["agent.costs"]();
+  acts["agent.window.7"]();
+  acts["agent.window.all"]();
+  assert.deepEqual(shown, ["versions", "comparison", "instructions", "assignments", "learning", "learn", "delegations", "costs", "window 7", "window all"]);
 });
 
 test("a learning reads the assignments of its version now by default, and is sent the count only for the last ones", () => {
@@ -76,4 +80,27 @@ test("the outcomes are said in words, an unknown one as it is", () => {
   assert.equal(comparedOutcomes({ success: 2, failure: 1 }), "2 réussies · 1 échouée");
   assert.equal(comparedOutcomes({ abandon: 1 }), "1 abandon");
   assert.equal(comparedOutcomes({}), "—");
+});
+
+test("the window of the costs is in the URL, 30 days when none; the gateway is asked the first day, or none, or all", () => {
+  assert.equal(costWindow({}), "30");
+  assert.equal(costWindow({ window: "7" }), "7");
+  assert.equal(costWindow({ window: "all" }), "all");
+  assert.equal(costWindow({ window: "12" }), "30");
+  assert.deepEqual(costWindowQuery("30"), {});
+  assert.deepEqual(costWindowQuery("90"), { window: "90" });
+  const today = new Date("2026-11-12T10:00:00Z");
+  assert.deepEqual(toCostsQuery("30", today), {});
+  assert.deepEqual(toCostsQuery("7", today), { since: "2026-11-06" });
+  assert.deepEqual(toCostsQuery("90", today), { since: "2026-08-15" });
+  assert.deepEqual(toCostsQuery("all", today), { since: "" });
+});
+
+test("the bars of the costs: a range each, with its sessions, and a day each, with its dollars", () => {
+  const c = {
+    sessions: { count: 2, mean_usd: 1, median_usd: 1, p90_usd: 1, histogram: [{ low: 1, high: 2, count: 2 }] },
+    series: [{ day: "2026-11-09", sessions: 2, cost_usd: 2 }],
+  } as unknown as Parameters<typeof costBars>[0];
+  assert.deepEqual(costBars(c), [{ key: 0, label: "$1.00 à $2.00", value: 2, text: "2" }]);
+  assert.deepEqual(costDays(c), [{ key: "2026-11-09", label: "2026-11-09", value: 2, text: "$2.00 · 2 session(s)" }]);
 });

@@ -17,6 +17,7 @@ defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | nu
       <span>{{ duration(run.start, run.end, now) }}</span>
       <span v-if="run.turns">{{ run.turns }} tour{{ run.turns > 1 ? "s" : "" }}</span>
       <span v-if="run.cost !== null">{{ usd(run.cost) }}</span>
+      <span v-for="m in run.models" :key="m.model" data-test="run-model" :title="m.estimated ? 'modèle demandé : le run n\'a pas dit lequel l\'a servi' : m.model">{{ m.estimated ? "~" : "" }}{{ m.family }} {{ usd(m.cost_usd) }}</span>
       <BasePill v-if="run.live" tone="active">en cours</BasePill>
       <BasePill v-else-if="run.failed" tone="bad">échec</BasePill>
     </div>

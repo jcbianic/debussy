@@ -29,6 +29,7 @@ class _Script:
     stream: list[str] = field(default_factory=list)  # the stream-json events the run wrote, one JSON line each
     result: dict[str, Any] = field(default_factory=dict)  # what the run's `result` event says, so far
     window: int = 0
+    served: dict[str, dict[str, Any]] = field(default_factory=dict)  # what each model served says in `modelUsage`
     transcript: str | None = None
 
 
@@ -108,6 +109,11 @@ class FakeAgent:
             given[w.kind] = {"utilization": w.used, "status": w.status, **at}
         self._write(run, {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": given}})
 
+    def served(self, run: str, model: str, cost: float, *, input_tokens: int = 0, output_tokens: int = 0) -> None:
+        """What `model` served of the run, as its `result` says it in `modelUsage`: its cost and its tokens."""
+        self._runs[run].served[model] = {"costUSD": cost, "inputTokens": input_tokens, "outputTokens": output_tokens}
+        self._result(run)
+
     def spend(self, run: str, cost: float) -> None:
         self._result(run, total_cost_usd=cost)
 
@@ -136,8 +142,8 @@ class FakeAgent:
         """The run's `result` event again, with what it says so far (the parse keeps the last)."""
         r = self._runs[run]
         r.result.update(fields)
-        window = {"modelUsage": {"fake": {"contextWindow": r.window}}} if r.window else {}
-        self._write(run, {"type": "result", **r.result, **window})
+        usage = {**({"fake": {"contextWindow": r.window}} if r.window else {}), **r.served}
+        self._write(run, {"type": "result", **r.result, **({"modelUsage": usage} if usage else {})})
 
     def _register(self, launch: Launch, resumes: str | None) -> Ref:
         if self.refuse:

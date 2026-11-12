@@ -23,6 +23,8 @@ import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
+from math import isqrt
 from typing import Any, Protocol
 
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -380,3 +382,128 @@ def departments(places: Mapping[str, Place], department: Mapping[str, str]) -> l
         groups.setdefault(department.get(id, ""), []).append(id)
     chiefs = {id: p.reports_to for id, p in places.items()}
     return [(name, _forest(groups[name], chiefs)) for name in sorted(groups, key=lambda n: (n == "", n))]
+
+
+DEFAULT_DAYS = 30  # the window of an agent's costs when none is asked: the last 30 days, a point a day
+BINS = 10  # the most bars of a histogram
+
+
+def window(since: str | None, until: str | None, today: str) -> tuple[str, str]:
+    """The days (`YYYY-MM-DD`, both included) a read of costs covers: `until` (by default `today`), and `since` (by default `DEFAULT_DAYS`
+    days up to `until`; "" from the first session: the first day is then ""). INVALID when a day is none or `since` is after `until`."""
+    try:
+        last = instant(until).date() if until else instant(today).date()
+        first = instant(since).date() if since else last - timedelta(days=DEFAULT_DAYS - 1)
+    except ValueError as e:
+        raise invalid("WINDOW", f"fenêtre invalide : un jour AAAA-MM-JJ, pas {since or until!r}") from e
+    if since != "" and first > last:
+        raise invalid("WINDOW", f"fenêtre invalide : {first} est après {last}")
+    return ("" if since == "" else first.isoformat()), last.isoformat()
+
+
+def within(at: str, first: str, last: str) -> bool:
+    """Whether the stamp falls on a day of the window (`first` "": from the beginning)."""
+    day = instant(at).date().isoformat()
+    return (not first or day >= first) and day <= last
+
+
+@dataclass(frozen=True)
+class Bin:
+    """A bar of a histogram: from `low` up to `high` (included in the last bar only), and how many values fall in."""
+
+    low: float
+    high: float
+    count: int
+
+
+@dataclass(frozen=True)
+class Distribution:
+    """How the cost of a session spreads: its count, mean, median and p90 (0 when none), and a histogram of equal bars from the least to the most."""
+
+    count: int
+    mean_usd: float
+    median_usd: float
+    p90_usd: float
+    histogram: tuple[Bin, ...]
+
+
+def quantile(ordered: Sequence[float], q: float) -> float:
+    """The `q` quantile (0..1) of values in order, between its two nearest ones (the median of 1, 1, 2, 5 is 1.5)."""
+    at = (len(ordered) - 1) * q
+    low = int(at)
+    high = min(low + 1, len(ordered) - 1)
+    return ordered[low] + (ordered[high] - ordered[low]) * (at - low)
+
+
+def distribution(values: Sequence[float]) -> Distribution:
+    """The distribution of `values`: its bars are as many as the root of their number, at most `BINS`, their bounds computed here, and
+    their counts sum to the number of values."""
+    if not values:
+        return Distribution(0, 0.0, 0.0, 0.0, ())
+    ordered = sorted(values)
+    low, high = ordered[0], ordered[-1]
+    n = max(1, min(BINS, isqrt(len(ordered)))) if high > low else 1
+    width = (high - low) / n
+    counts = [0] * n
+    for v in ordered:
+        counts[min(int((v - low) / width), n - 1) if width else 0] += 1
+    return Distribution(
+        count=len(ordered),
+        mean_usd=round(sum(ordered) / len(ordered), 4),
+        median_usd=round(quantile(ordered, 0.5), 4),
+        p90_usd=round(quantile(ordered, 0.9), 4),
+        histogram=tuple(Bin(round(low + i * width, 4), round(low + (i + 1) * width, 4), c) for i, c in enumerate(counts)),
+    )
+
+
+@dataclass(frozen=True)
+class Day:
+    """A point of the series: the sessions that started on `day`, and what they cost."""
+
+    day: str
+    sessions: int
+    cost_usd: float
+
+
+def series(points: Sequence[tuple[str, float]], first: str, last: str) -> list[Day]:
+    """The sessions (`(started_at, cost)`) day by day from `first` ("": the first session's day) to `last`, a point for every day,
+    an empty one included, so that a line has no gap."""
+    spent: dict[date, list[float]] = {}
+    for at, cost in points:
+        spent.setdefault(instant(at).date(), []).append(cost)
+    if not spent:
+        return []
+    start = instant(first).date() if first else min(spent)
+    end = instant(last).date()
+    days = (end - start).days + 1
+    return [
+        Day(day=(day := start + timedelta(days=i)).isoformat(), sessions=len(got := spent.get(day, [])), cost_usd=round(sum(got), 4))
+        for i in range(days)
+    ]
+
+
+@dataclass(frozen=True)
+class Delegated:
+    """What the delegations given to one agent cost: how many, their trees' cost together, the mean, and the share of what the agent that
+    gave them cost in all (its own sessions and its delegations)."""
+
+    agent: str
+    count: int
+    cost_usd: float
+    mean_usd: float
+    share: float
+
+
+def delegated(trees: Sequence[tuple[str, float]], own_usd: float) -> list[Delegated]:
+    """The delegations (`(role, cost of its tree)`) by agent, the dearest first. A tree holds what the delegation delegated in its turn,
+    so the cost of a delegation is its tree's and a delegation below it is never added again; `own_usd` (the giver's sessions alone) is
+    the rest of the whole the share is read from."""
+    whole = own_usd + sum(cost for _, cost in trees)
+    by: dict[str, list[float]] = {}
+    for role, cost in trees:
+        by.setdefault(role, []).append(cost)
+    rows = [
+        Delegated(role, len(c), round(sum(c), 4), round(sum(c) / len(c), 4), round(sum(c) / whole, 4) if whole else 0.0)
+        for role, c in by.items()
+    ]
+    return sorted(rows, key=lambda x: (-x.cost_usd, x.agent))

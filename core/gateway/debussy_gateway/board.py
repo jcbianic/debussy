@@ -22,6 +22,9 @@ GET    /boards/{id}/routines        its routines, each where it is: its last car
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
 PUT    /boards/{id}/routines/{routine}       {on}  the routine switched on or off on this machine (the ledger's); 404 ROUTINE
 PUT    /boards/{id}/capacity        {value}  how many of its cards may work at once (0: no limit; 0 to 99, else 422), the ledger's
+GET    /boards/{id}/queue-share     how many of its jobs the queue lets run at once (0: none, only the instance's cap holds them), the ledger's
+PUT    /boards/{id}/queue-share     {value}  that share set (0 to 99, else 422; the Director's)
+GET    /boards/{id}/test            the steps `debussy test` runs for its cards (`[[test]]` in its file), in order, from its active definition alone
 POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
 POST   /boards/{id}/journal          {text}  a note in its journal, signed by the Director (201)
 PUT    /boards/{id}/clone            {path}  the path of its clone on this machine, absolute ("": Debussy's, in the runtime)
@@ -56,8 +59,11 @@ from debussy.board import (
     NewBoard,
     NewType,
     PauseView,
+    QueueShareView,
     SetCapacity,
     SetPause,
+    SetQueueShare,
+    TestStepView,
     WorkflowText,
 )
 from debussy.build import Debussy
@@ -142,6 +148,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/{id}/capacity", response_model=CapacityView)
     def set_capacity(id: str, body: SetCapacity) -> CapacityView:
         return bricks().boards.set_capacity(id, body, DIRECTOR)
+
+    @r.get("/{id}/queue-share", response_model=QueueShareView)
+    def get_queue_share(id: str) -> QueueShareView:
+        return QueueShareView(board=id, share=bricks().boards.queue_share(id))
+
+    @r.put("/{id}/queue-share", response_model=QueueShareView)
+    def set_queue_share(id: str, body: SetQueueShare) -> QueueShareView:
+        return bricks().boards.set_queue_share(id, body, DIRECTOR)
+
+    @r.get("/{id}/test", response_model=list[TestStepView])
+    def get_test_steps(id: str) -> list[TestStepView]:
+        return bricks().boards.test_steps(id)
 
     @r.put("/{id}/pause", response_model=PauseView)
     def set_pause(id: str, body: SetPause) -> PauseView:

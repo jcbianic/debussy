@@ -56,9 +56,16 @@ class SetCapacity(BaseModel):
 
 
 class ApplyPreset(BaseModel):
-    """One of a board's presets, applied (ADR 0053): its id in the board's file."""
+    """One of a board's presets, applied (ADR 0054): its id in the board's file."""
 
     preset: str = Field(min_length=1)
+
+
+class SetQueueShare(BaseModel):
+    """A board's share of the queue, set: how many of the jobs its sessions ask to run may run at once, from 0 (none: only the instance's cap)
+    to `CAPACITY_MAX`."""
+
+    value: int = Field(ge=0, le=CAPACITY_MAX)
 
 
 class Describe(BaseModel):
@@ -89,6 +96,11 @@ class CapacityView(View):
     board: str
     capacity: int = 0  # 0: no limit
     state: str = ""  # empty: the board's own
+
+
+class QueueShareView(View):
+    board: str
+    share: int = 0  # 0: none, only the instance's cap holds its jobs
 
 
 class NewType(BaseModel):
@@ -272,7 +284,7 @@ class RoutineView(View):
 
 
 class PresetView(View):
-    """A preset the board declares (ADR 0053): its id and what a person reads of it."""
+    """A preset the board declares (ADR 0054): its id and what a person reads of it."""
 
     id: str
     label: str
@@ -280,6 +292,22 @@ class PresetView(View):
     @classmethod
     def of(cls, p: definition.Preset) -> PresetView:
         return cls(id=p.id, label=p.label)
+
+
+class TestStepView(View):
+    """A step of the suite `debussy test` runs for the board (ADR 0052): its `argv`, run without a shell in `cwd` (relative to the
+    repository's root, empty: the root), through the queue when `heavy`."""
+
+    __test__ = False  # not a test of pytest's
+
+    id: str
+    argv: list[str]
+    cwd: str = ""
+    heavy: bool = False
+
+    @classmethod
+    def of(cls, s: definition.TestStep) -> TestStepView:
+        return cls(id=s.id, argv=list(s.argv), cwd=s.cwd, heavy=s.heavy)
 
 
 class WatchView(View):
@@ -520,7 +548,7 @@ class BoardView(View):
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
     paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
-    presets: list[PresetView] = []  # the sets of settings its file declares, in its order (ADR 0053)
+    presets: list[PresetView] = []  # the sets of settings its file declares, in its order (ADR 0054)
     preset: str = ""  # the last preset applied, still declared by its file; kept by the ledger; empty: none
     modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
     post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out

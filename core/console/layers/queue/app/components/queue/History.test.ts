@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { QueueJob } from "../../utils/queue.ts";
+import History from "./History.vue";
+
+const ended = (over: Partial<QueueJob>): QueueJob => ({
+  id: 1, owner: "director", owner_name: "director", command: "pnpm e2e", cwd: "/w", state: "done", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:10Z", ended_at: "2026-11-11T10:03:10Z",
+  pid: 4000, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, ...over,
+});
+
+test("each ended job says how it ended, with the tone that goes with it, and how long it ran", async () => {
+  const jobs = [ended({ id: 3, returncode: 2 }), ended({ id: 2, state: "expired", returncode: null }), ended({ id: 1 })];
+  const { findAll, find } = await mount(History, { jobs, chosen: null });
+  assert.deepEqual(findAll("[data-test=queue-ended]").map((n) => n.textContent!.trim()), ["échoué, code 2", "délai dépassé, arrêté", "terminé, code 0"]);
+  assert.deepEqual(findAll("[data-test=queue-ended]").map((n) => n.getAttribute("data-tone")), ["bad", "warn", "ok"]);
+  assert.match(find("[data-test=queue-job-1]")!.textContent!, /3 min 00 s/);
+  assert.equal(find("[data-test=queue-history-count]")!.textContent, "3");
+});
+
+test("a job cancelled before it started has no duration, and a lost one says so", async () => {
+  const { find } = await mount(History, { jobs: [ended({ id: 2, state: "cancelled", started_at: null, returncode: null }), ended({ id: 1, returncode: null, lost: true })], chosen: null });
+  assert.match(find("[data-test=queue-job-2]")!.textContent!, /annulé.*—/);
+  assert.match(find("[data-test=queue-job-1]")!.textContent!, /perdu/);
+});
+
+test("a row is chosen on a click; with nothing ended it says so", async () => {
+  const { find, emitted, set } = await mount(History, { jobs: [ended({ id: 1 })], chosen: null });
+  (find("[data-test=queue-job-1]") as HTMLElement).click();
+  assert.deepEqual(emitted.choose, [[1]]);
+  await set({ jobs: [] });
+  assert.ok(find("[data-test=queue-history-empty]"));
+});
