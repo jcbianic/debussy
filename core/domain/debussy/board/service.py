@@ -102,6 +102,7 @@ from debussy.board.views import (
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.instance import Group
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title
 from debussy.session import Attachment, Sessions, Told
@@ -155,6 +156,7 @@ class Boards:
         github: Callable[[str, d.IssueGroup], tuple[d.Issue, ...]] | None = None,
         pulls: Callable[[str], d.Pull | None] | None = None,
         chance: d.Draw = d.weighted,
+        groups: Callable[[], Sequence[Group]] = lambda: (),
         clock: Callable[[], str] = now,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
@@ -163,10 +165,11 @@ class Boards:
         what its master is told of a board's cards, in the Card brick's words (`debussy.card.commands_on_board`, handed by the composition
         root); `github`: the issues of a group in a repository, read on GitHub
         (default: `github.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`);
-        `chance`: how a post draws the agent of an assignment (default: at weighted random)."""
+        `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
+        read at each ask so that a change applies at once (default: none)."""
         self._store, self._sessions, self._agents, self._files, self._clock = BoardStore(ledger), sessions, assignments, files, clock
         self._cwd, self._instance, self._product, self._clones, self._remote = cwd, instance, product, clones_at, remote
-        self._cards, self._chance = cards, chance
+        self._cards, self._chance, self._groups = cards, chance, groups
         gh = Gh()
         self._github, self._pulls = github or gh.issues, pulls or gh.pull
         self._lock = ledger.lock
@@ -210,6 +213,7 @@ class Boards:
         x, files = _checked(text, self._agents.functions()), self._folder()
         with self._lock:
             id = self._need(key).id
+            self._one_self(id, x)
         files.write(id, text)
         with self._lock, self._store.transaction():
             b = self._need(id)
@@ -226,6 +230,7 @@ class Boards:
                 self._store.state_capacity(b.id),
                 self._store.state_pause(b.id),
                 bool(self._store.board_paused(b.id)),
+                self._place(b.id),
             )
 
     def describe(self, key: str, req: Describe, caller: Caller = DIRECTOR) -> BoardView:
@@ -601,6 +606,7 @@ class Boards:
                     continue
                 try:
                     x = _checked(text, declared)
+                    self._one_self(id, x)
                 except DomainError:
                     continue
                 if b is None:
@@ -647,7 +653,7 @@ class Boards:
         talks = _conversations(owned.assignments, b.id)
         names = self._actors(journal)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted),
+            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, self._place(b.id)),
             definition=b.definition,
             clone=_clone_view(where, designated),
             master=(a.current if (a := _live(talks)) else None),
@@ -670,22 +676,26 @@ class Boards:
         if text is None:
             return FileView(path=path, status="missing")
         problem = _problem(text)
+        if not problem:
+            try:
+                with self._lock:
+                    self._one_self(b.id, _parsed(text))
+            except DomainError as e:
+                problem = e.why
         if text == b.definition:  # a problem: the active definition no longer reads
             return FileView(path=path, status="same", problem=problem, text=text)
         return FileView(path=path, status="invalid" if problem else "changed", problem=problem, text=text)
 
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0) -> BoardListing:
-        """The boards, by id, narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
+        """The boards, in the order of the instance's groups (by id without any), narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
         `offset` skipped; `total` says how many match. `pending`: the boards being created (their author session, until the pass
         registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
         with self._lock:
-            found, known, total = (
-                self._store.listed(query=query, limit=limit, offset=offset),
-                self._store.ids(),
-                self._store.counted(query=query),
-            )
+            matching, known = self._store.listed(query=query), self._store.ids()
+            found = self._sorted(matching)[offset : offset + limit if limit else None]
+            total = len(matching)
             pending = [
                 Pending(
                     id=board,
@@ -702,8 +712,12 @@ class Boards:
             paused = {b.id: self._store.state_pause(b.id) for b in found}
             halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
         names = self._names(*found)
+        places = self._places()
         return BoardListing(
-            boards=[self._view(b, names, groups[b.id], capacities[b.id], by_state[b.id], paused[b.id], halted[b.id]) for b in found],
+            boards=[
+                self._view(b, names, groups[b.id], capacities[b.id], by_state[b.id], paused[b.id], halted[b.id], places(b.id))
+                for b in found
+            ],
             total=total,
             unloaded=self._unloaded(known),
             pending=pending,
@@ -821,14 +835,44 @@ class Boards:
         by_state: Mapping[str, int] | None = None,
         paused: Mapping[str, str] | None = None,
         halted: bool = False,
+        place: tuple[str, int] = ("", 0),
     ) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
-        `groups`, `capacity`, `by_state`, `paused` (its states') and `halted` (the board itself): what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
+        `groups`, `capacity`, `by_state`, `paused` (its states') and `halted` (the board itself), `place` (its group, `_place`): what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
         reads no ledger)."""
         problem = _problem(b.definition)
         if problem:
-            return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted)
-        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused, halted)
+            return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted, place)
+        return BoardView.of(b, _parsed(b.definition), names, self._product, groups, capacity, by_state, paused, halted, place)
+
+    def _places(self) -> Callable[[str], tuple[str, int]]:
+        """Where each board stands among the instance's groups, read once: its group's name ("" for none) and its rank. A board no group
+        names is in the one after them all; a group of no board still holds its rank."""
+        found = self._groups()
+        named = {id: (name, n) for n, (name, ids) in enumerate(found) for id in ids}
+        return lambda id: named.get(id, ("", len(found)))
+
+    def _place(self, id: str) -> tuple[str, int]:
+        return self._places()(id)
+
+    def _sorted(self, boards: builtins.list[BoardEntry]) -> builtins.list[BoardEntry]:
+        """The boards in the order the instance's groups give: by group, then in the order of its list, then by id."""
+        order = {id: n for _, ids in self._groups() for n, id in enumerate(ids)}
+        place = self._places()
+        return sorted(boards, key=lambda b: (place(b.id)[1], order.get(b.id, 0), b.id))
+
+    def _one_self(self, id: str, x: definition.Definition) -> None:
+        """Refused (INVALID) when `x`, the definition of board `id`, says `self` and another board of the instance already does: one
+        board is the instance's own. Read in the ledger, under its lock."""
+        if not x.is_self:
+            return
+        for other in self._store.listed():
+            if other.id != id and _is_self(other.definition):
+                raise invalid(
+                    "SELF",
+                    f"les boards {other.id} et {id} se disent tous deux « self » : un seul board est celui de l'instance elle-même"
+                    f" ; retirez self = true de l'un des deux (boards/{id}.toml ou boards/{other.id}.toml)",
+                )
 
     @staticmethod
     def _without_model(b: BoardEntry) -> str:
@@ -892,12 +936,22 @@ class Boards:
                 found.append(Unloaded(id=id, path=path, problem="ce nom de fichier n'est pas un id de board (minuscules, chiffres, . _ -)"))
                 continue
             try:
-                _checked(self._files.read(id) or "", self._agents.functions())
+                x = _checked(self._files.read(id) or "", self._agents.functions())
+                with self._lock:
+                    self._one_self(id, x)
             except DomainError as e:
                 found.append(Unloaded(id=id, path=path, problem=e.why))
                 continue
             found.append(Unloaded(id=id, path=path, problem="valide : la prochaine passe du moteur l'enregistre"))
         return found
+
+
+def _is_self(text: str) -> bool:
+    """Whether an active definition says `self`; one that no longer reads does not."""
+    try:
+        return _parsed(text).is_self
+    except DomainError:
+        return False
 
 
 def _clone_view(where: Path | None, designated: bool) -> CloneView:

@@ -388,3 +388,34 @@ def test_init_ships_the_meta_board_and_keeps_one_already_there(tmp_path):
     (tmp_path / "b" / "boards" / "meta.toml").write_text("# mine\n")
     kept = init(tmp_path / "b", "Acme", "acme/app", debussy="0.0.0", upstream="u")
     assert "boards/meta.toml" not in kept.files and (tmp_path / "b" / "boards" / "meta.toml").read_text() == "# mine\n"
+
+
+def test_the_groups_are_optional_and_none_by_default(tmp_path):
+    assert read(define(tmp_path)).groups == ()
+
+
+def test_the_groups_are_kept_as_written_in_the_file_s_order(tmp_path):
+    text = TOML + '[[groups]]\nname = "Inklyne"\nboards = ["a", "b"]\n[[groups]]\nboards = ["c"]\n'
+    assert read(define(tmp_path, text)).groups == (("Inklyne", ("a", "b")), ("", ("c",)))
+
+
+@pytest.mark.parametrize(
+    "groups",
+    [
+        "groups = 3",
+        "groups = [1]",
+        "[[groups]]\nboards = ['a']\nteam = 1",
+        "[[groups]]\nname = 3\nboards = ['a']",
+        "[[groups]]\nname = ' '\nboards = ['a']",
+        "[[groups]]\nname = 'X'",
+        "[[groups]]\nboards = 'a'",
+        "[[groups]]\nboards = [1]",
+        "[[groups]]\nboards = ['A b']",
+        "[[groups]]\nboards = ['a', 'a']",
+        "[[groups]]\nboards = ['a']\n[[groups]]\nboards = ['b', 'a']",
+    ],
+)
+def test_bad_groups_are_invalid_and_say_where(tmp_path, groups):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + groups + "\n" if groups.startswith("[") else groups + "\n" + TOML))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "groups" in e.value.why
