@@ -36,8 +36,9 @@ class OutputView(View):
 
 
 class Swept(View):
-    """What the pass did: jobs started, jobs that ended, of them those found lost."""
+    """What the pass did: jobs started, jobs that ended, of them those found lost, jobs expired (past their timeout)."""
 
     started: int = 0
     ended: int = 0
     lost: int = 0
+    expired: int = 0

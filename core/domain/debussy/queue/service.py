@@ -5,10 +5,15 @@
   get(id) / list()                       a job / every job: its state, its place in line and why it waits; ledger only, the console may poll
   wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
   output(id, offset)                     what the job wrote from `offset` on, read from its file (a verb of its own, not polled)
-  sweep()                                the engine's pass: the jobs that ended, the lost ones, then as many starts as the cap allows
+  cancel(id)                             a waiting job never starts; a running one has its process group stopped
+  sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
+                                         then as many starts as the cap allows
 
 A job is claimed (`running`, no pid) in one transaction, started with the ledger's lock released, then given its pid: two passes never
-start the same job. A claimed job whose start never ended (the sweeper died there) stays claimed: a known limit of this slice."""
+start the same job. A claimed job whose start never ended (the sweeper died there) is lost after `START_GRACE`. A job is marked ended
+(`cancelled`, `expired`) before its group is stopped, so that nothing reads it as lost; stopping waits up to the executor's grace (5 s)
+with the lock released, and a cancelled job's place is free during it: a known, bounded overlap. A group that survives SIGKILL is said
+by `cancel` (SURVIVORS), and by nothing in the pass."""
 
 from __future__ import annotations
 
@@ -19,7 +24,7 @@ from collections.abc import Callable, Sequence
 
 from debussy.kernel import caller as who
 from debussy.kernel.caller import Caller
-from debussy.kernel.clock import now
+from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.queue import model as d
@@ -82,10 +87,24 @@ class Queue:
         text, next_offset = self._executor.output(id, offset)
         return OutputView(text=text, offset=next_offset)
 
+    def cancel(self, id: int) -> JobView:
+        with self._lock, self._store.transaction():
+            row = self._store.get(id)
+            if row is None:
+                raise not_found("JOB", f"aucun job {id}")
+            if row["state"] not in ("queued", "running"):
+                raise refused("ENDED", f"le job {id} est déjà terminé")
+            self._store.end(id, "cancelled", self._clock(), None, was=row["state"])
+            pid = row["pid"]
+        if pid is not None and not self._executor.stop(pid):
+            raise refused("SURVIVORS", f"le groupe de processus du job {id} n'a pas disparu : arrêtez-le à la main (pid {pid})")
+        return self.get(id)
+
     def sweep(self) -> Swept:
         paused = self._paused()
         ended, lost = self._reap()
-        return Swept(started=self._start(paused), ended=ended, lost=lost)
+        expired = self._expire()
+        return Swept(started=self._start(paused), ended=ended, lost=lost, expired=expired)
 
     # --------------------------------------------------------------- internal
 
@@ -112,9 +131,16 @@ class Queue:
     def _reap(self) -> tuple[int, int]:
         """The running jobs that ended: read outside the lock (a process, a file), written in a transaction. A job that is gone with
         no return code is lost."""
+        at = self._clock()
         with self._lock:
-            running = [(r["id"], r["pid"]) for r in self._store.running() if r["pid"] is not None]
+            rows = self._store.running()
+            running = [(r["id"], r["pid"]) for r in rows if r["pid"] is not None]
+            unstarted = [r["id"] for r in rows if r["pid"] is None and seconds(r["started_at"], at) >= d.START_GRACE]
         ended, lost = 0, 0
+        for id in unstarted:  # claimed, and the start never ended
+            with self._lock, self._store.transaction():
+                self._store.end(id, "done", at, None)
+            ended, lost = ended + 1, lost + 1
         for id, pid in running:
             alive = self._executor.alive(pid)
             rc = self._executor.exit_code(id)
@@ -124,6 +150,24 @@ class Queue:
                 self._store.end(id, "done", self._clock(), rc)
             ended, lost = ended + 1, lost + (rc is None)
         return ended, lost
+
+    def _expire(self) -> int:
+        """The running jobs past their timeout: marked `expired`, then their group stopped, the lock released."""
+        at = self._clock()
+        with self._lock:
+            due = [
+                (r["id"], r["pid"])
+                for r in self._store.running()
+                if r["pid"] is not None and seconds(r["started_at"], at) >= r["timeout_s"]
+            ]
+        expired = 0
+        for id, pid in due:
+            with self._lock, self._store.transaction():
+                marked = self._store.end(id, "expired", at, None)
+            if marked:
+                self._executor.stop(pid)
+                expired += 1
+        return expired
 
     def _start(self, paused: bool) -> int:
         started = 0
@@ -142,5 +186,7 @@ class Queue:
                     self._store.end(id, "done", self._clock(), 127)
             else:
                 with self._lock, self._store.transaction():
-                    self._store.set_pid(id, pid)
+                    recorded = self._store.set_pid(id, pid)
+                if not recorded:  # cancelled while it started: nothing may run on
+                    self._executor.stop(pid)
             started += 1
