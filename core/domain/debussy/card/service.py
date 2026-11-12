@@ -46,6 +46,9 @@ its verbs:
                                 and family, by phase; each adding up to its total; from the ledger alone
   timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
                                 (work, the Director's wait, the system), what happened in each; from the ledger alone
+  recap(key, text, caller)      what a finished or archived card keeps of itself: the words, then the figures Debussy computes from its
+                                timeline and journal, a file of the media (the runtime, no repository), a line `recap` in the journal
+  recap_of(key)                 the last recap, its file read apart from `get` (which polls); None when there is none
   journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
                                 last lines, as a person reads them
   works(agent)                  the work of each orchestrator post an agent holds (ADR 0042, D9): a card type of a board, its holders,
@@ -93,7 +96,7 @@ from debussy.board import (
     checked_id,
     checked_state,
 )
-from debussy.card import git, patch
+from debussy.card import git, patch, recap
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import stats as st
@@ -139,6 +142,7 @@ from debussy.card.views import (
     LinkState,
     NewCard,
     PlacedCard,
+    RecapView,
     Released,
     ReviewComment,
     Reviewed,
@@ -163,6 +167,7 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
+RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
 
 
@@ -296,6 +301,44 @@ class Cards:
                 self._store.archive(c.id, None, at)
                 self._store.write(Entry(c.id, at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
+
+    def recap(self, key: str, text: str, caller: Caller = DIRECTOR) -> RecapView:
+        """The recap of a finished (or archived) card, written: `text`, then the figures Debussy computes (`card.recap`), kept in the
+        media, which lives in the runtime and in no repository; a line `recap` of the journal says who and when, with its first line. Each
+        one is kept, the last one stands. Read the figures and write the file with the lock released."""
+        self._own(key, caller)
+        words = checked_text(text)
+        if len(words) > RECAP_MAX:
+            raise invalid("RECAP", f"un récap d'au plus {RECAP_MAX} caractères, pas {len(words)}")
+        with self._lock:
+            c = self._need(key)
+            journal = self._store.journal(c.id)
+            rules = self._rules(c)
+        if c.archived_at is None and not (rules and rules.cards.outcome(c.state)):
+            raise refused("NOT_FINISHED", f"carte {c.id} en cours : un récap se garde d'une carte finie, ou archivée")
+        kept = self._media.write(c.id, "recap.md", recap.render(words, recap.figures(self.timeline(key), journal)).encode())
+        first = clipped_title(words.lstrip().splitlines()[0].lstrip("#")) or "récap"
+        try:
+            with self._lock, self._store.transaction():
+                c = self._need(key)
+                line = self._store.write(Entry(c.id, self._clock(), caller, "recap", first, data={"file": kept}, state=c.state))
+        except BaseException:
+            self._media.drop(c.id, kept)
+            raise
+        return RecapView.of(c.id, self._media.path(c.id, kept).read_text(encoding="utf-8"), line, self._names([caller]))
+
+    def recap_of(self, key: str) -> RecapView | None:
+        """The last recap written to the card, its file read now (apart from `get`, which polls: a file); None when it has none. Its file
+        gone is not found, as an artifact's is."""
+        with self._lock:
+            c = self._need(key)
+            line = next((e for e in reversed(self._store.journal(c.id)) if e.kind == "recap"), None)
+        if line is None:
+            return None
+        path = self._media.path(c.id, line.data["file"])
+        if not path.is_file():
+            raise not_found("RECAP", f"carte {c.id} : le fichier du récap n'est plus là ({path})")
+        return RecapView.of(c.id, _text(path), line, self._names([line.actor]))
 
     def deposit(
         self,
@@ -738,6 +781,7 @@ class Cards:
             since=j.since(journal),
             groups=j.groups(journal, w, names, awaited),
             waited=j.waited(journal, w),
+            recapped_at=next((e.at for e in reversed(journal) if e.kind == "recap"), ""),
         )
 
     def diff(self, key: str) -> CardDiff:

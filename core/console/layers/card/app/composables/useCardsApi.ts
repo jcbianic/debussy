@@ -1,7 +1,7 @@
 // The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { CardCost, CardAnswer, CardAnswers, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardJournalPage, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
+import type { CardCost, CardRecap, CardAnswer, CardAnswers, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardJournalPage, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
@@ -18,6 +18,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** Its journal told as time: a phase per state it went through, its time as work, the Director's wait and the system (dearer than
    * `detail`: it reads its sessions' runs; the page reads it when its tab is open). */
   cost: (id: string) => gateway<CardCost>(`${at(id)}/cost`),
+  /** The last recap of a finished card (a file read now, apart from `detail`, which is polled): null when it has none. */
+  recap: (id: string) => gateway<CardRecap | null>(`${at(id)}/recap`),
   timeline: (id: string) => gateway<CardTimelineView>(`${at(id)}/timeline`),
   /** A journal at a scope (a card, a board, one of its states, every card): its last lines, oldest first (cardJournalQuery). */
   journal: (query: Record<string, string | number>) => gateway<CardJournalPage>("/api/cards/journal", { query }),

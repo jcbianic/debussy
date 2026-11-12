@@ -363,3 +363,5 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-cost__rows { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .card-cost__rows li { display: flex; justify-content: space-between; gap: 8px; }
 .card-cost__rows span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }
+.card-kept { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; padding: 12px 16px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); }
+.card-kept__text { font-size: 13.5px; }

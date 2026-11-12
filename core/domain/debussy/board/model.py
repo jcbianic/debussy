@@ -72,6 +72,7 @@ CORE_KINDS = (
     "state",
     "archived",
     "unarchived",
+    "recap",
     "artifact",
     "decision",
     "demand",
