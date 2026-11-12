@@ -1595,6 +1595,7 @@ orchestrator = "card-orchestrator"
 id = "screens"
 label = "Les écrans"
 form = "captures"
+axes = { device = ["mobile", "desktop"] }
 [[states]]
 id = "review"
 label = "En revue"
@@ -2231,7 +2232,7 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
 });
 
 test("the images of a demo open in a viewer: a step to the next, zoomed, full screen, closed back to the files", async () => {
-  writeFileSync(join(instance, "boards", "demos.toml"), ECRANS.replace('name = "Écrans"', 'name = "Démos"').replace('id = "screens"\nlabel = "Les écrans"\nform = "captures"', 'id = "demo"\nlabel = "La démo"\nform = "file"'));
+  writeFileSync(join(instance, "boards", "demos.toml"), ECRANS.replace('name = "Écrans"', 'name = "Démos"').replace('id = "screens"\nlabel = "Les écrans"\nform = "captures"\naxes = { device = ["mobile", "desktop"] }', 'id = "demo"\nlabel = "La démo"\nform = "file"'));
   for (let i = 0; i < 100 && (await gateway(`/boards/demos`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo à voir", board: "demos" }) });
   const { id } = await r.json();
