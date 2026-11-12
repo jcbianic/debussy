@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import Composer from "./Composer.vue";
@@ -46,6 +46,9 @@ test("a file above the composer is signalled, and no longer once it leaves", asy
 
 // Keys: one behaviour, in the composer, for every form and conversation that uses it.
 const hint = "Entrée envoie · Maj+Entrée : nouvelle ligne";
+const win = window as unknown as Record<string, unknown>;
+const original = win.matchMedia;
+afterEach(() => { win.matchMedia = original; });   // one process runs every file: the stub leaves nothing behind
 const pointer = (fine: boolean) => { (window as unknown as Record<string, unknown>).matchMedia = (q: string) => ({ matches: q === "(pointer: fine)" && fine }); };
 const press = (el: Element, init: KeyboardEventInit & { keyCode?: number }) => {
   const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
@@ -115,4 +118,20 @@ test("optional, Enter sends an empty text; files alone send too", async () => {
 test("the area starts at its rows (its growth to eight lines is the e2e's: jsdom measures no line)", async () => {
   const { area } = await typed({ rows: 3 });
   assert.equal(area.getAttribute("rows"), "3");
+});
+
+test("a browser with no matchMedia is taken for a precise pointer: Enter sends", async () => {
+  win.matchMedia = undefined;
+  const { find, emitted } = await mount(Composer, { modelValue: "bonjour" });
+  press(find("textarea")!, {});
+  assert.equal(emitted.submit?.length, 1);
+});
+
+test("the hint describes the area, and a key held down sends once", async () => {
+  const { area, find, emitted } = await typed();
+  const id = find("[data-test=composer-hint]")?.id;
+  assert.ok(id);
+  assert.equal(area.getAttribute("aria-describedby"), id);
+  assert.equal(press(area, { repeat: true }).defaultPrevented, true);
+  assert.equal(emitted.submit, undefined);
 });
