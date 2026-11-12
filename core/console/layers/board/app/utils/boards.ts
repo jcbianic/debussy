@@ -125,16 +125,16 @@ export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: 
 }
 
 /** A post's board (ADR 0051): its definition is the core's model, and its cards are the requests made of the post. */
-export const boardIsPost = (b: Pick<BoardView, "model">): boolean => b.model === "poste";
+export const boardIsPost = (b: Pick<BoardView, "post">): boolean => b.post;
 
 /** The boards the instance defines itself: those the sidebar lists and its page edits; the posts' boards are reached from their post. */
-export const boardsOwn = <B extends Pick<BoardView, "model">>(boards: readonly B[]): B[] => boards.filter((b) => !boardIsPost(b));
+export const boardsOwn = <B extends Pick<BoardView, "post">>(boards: readonly B[]): B[] => boards.filter((b) => !boardIsPost(b));
 
 /** The boards the core gives the posts: the page of the instance's boards lists them apart, read only. */
-export const boardsOfPosts = <B extends Pick<BoardView, "model">>(boards: readonly B[]): B[] => boards.filter(boardIsPost);
+export const boardsOfPosts = <B extends Pick<BoardView, "post">>(boards: readonly B[]): B[] => boards.filter(boardIsPost);
 
 /** The words of a card on a board: a post's board holds requests, any other cards. */
-export const boardCardWord = (b: Pick<BoardView, "model">): { new: string } => ({ new: boardIsPost(b) ? "Nouvelle requête" : "Nouvelle carte" });
+export const boardCardWord = (b: Pick<BoardView, "post">): { new: string } => ({ new: boardIsPost(b) ? "Nouvelle requête" : "Nouvelle carte" });
 
 /** Why a post's board has no definition to edit: it comes from the core, the same for every post. */
 export const BOARD_POST_MODEL_TEXT = "Ce board est celui d'un poste : sa définition (états, type de requête) est celle du modèle de Debussy, la même pour tous les postes. Seuls son nom, sa description, son icône et sa couleur sont à l'instance.";
@@ -190,8 +190,9 @@ export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief
 /** An id is enough; its shape is a rule of the board, which the gateway judges. */
 export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
 export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
-/** The boards a card may be put on from anywhere (the floating button): those whose definition reads; the others have no state to be born in. */
-export const boardsOpenToCards = <B extends Pick<BoardView, "problem">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem);
+/** The boards a card may be put on from anywhere (the floating button): those whose definition reads, a post's board apart (its
+ * requests are made from its post). */
+export const boardsOpenToCards = <B extends Pick<BoardView, "problem" | "post">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem && !b.post);
 
 /** The board the floating button opens on: the one whose page is shown when it can take a card, else the first. Empty: none can. */
 export const cardFabBoard = (targets: readonly Pick<BoardView, "id">[], shown: string | undefined): string =>

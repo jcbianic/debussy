@@ -324,8 +324,9 @@ class Cards:
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
         if not files:
             raise invalid("FILE", "aucun fichier à déposer")
+        shots, head = self._captures(a, files, c)
+        files = [f for f in files if a.form != "captures" or f in shots]
         asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
-        plans, shots = self._captures(a, files)
         self._prototype(a, files)
         names: list[str] = []
         try:
@@ -341,7 +342,7 @@ class Cards:
                             self._clock(),
                             caller,
                             f.name,
-                            Deposit(a.id, n, q, token, plan=plans.get(f), shot=shots.get(f), interactive=interactive),
+                            Deposit(a.id, n, q, token, shot=shots.get(f), interactive=interactive, commit=head[0], commit_at=head[1]),
                             c.state,
                         )
                     )
@@ -362,27 +363,30 @@ class Cards:
             )
         return a.interactive == "always" or flag
 
-    def _captures(self, a: ArtifactTypeView, files: Sequence[Path]) -> tuple[dict[Path, d.Plan], dict[Path, d.Shot]]:
-        """Of the form captures, a deposit is its manifest (one TOML: the plan and the captures it describes) and those images: each file
-        is told its plan or its capture, and is checked to be an image. Of another form, nothing."""
+    def _captures(self, a: ArtifactTypeView, files: Sequence[Path], c: CardEntry) -> tuple[dict[Path, d.Shot], tuple[str, str]]:
+        """Of the form captures, a deposit is its manifest (one TOML, `[[shots]]`: not kept) and the images it describes, each checked to
+        be an image and tied to the commit its card's branch is at, read now in the board's clone with the lock released: none, the
+        deposit is refused (`COMMIT`). A capture with no `ref` is told its own: `origin/HEAD` for a before, the short commit for an
+        after. Of another form, nothing."""
         if a.form != "captures":
-            return {}, {}
+            return {}, ("", "")
         names = [f.name for f in files]
         if len(set(names)) < len(names):
             raise invalid("SHOT", "deux fichiers portent le même nom : le manifeste les désigne par leur nom")
         toml = [f for f in files if f.suffix == ".toml"]
         if len(toml) != 1:
-            raise invalid(
-                "MANIFEST",
-                f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste (le plan et ses captures), et les images",
-            )
-        m = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+            raise invalid("MANIFEST", f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
+        found = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+        d.configured(found, a.axes)
         by = {f.name: f for f in files}
-        shots = {by[n]: s for n, s in m.shots}
-        for f in shots:
-            if not d.is_image(_head(f)):
-                raise invalid("IMAGE", f"{f.name} n'est pas une image (PNG, JPEG, GIF ou WebP)")
-        return {toml[0]: m.plan}, shots
+        for n, _ in found:
+            if not d.is_image(_head(by[n])):
+                raise invalid("IMAGE", f"{n} n'est pas une image (PNG, JPEG, GIF ou WebP)")
+        head = git.branch_head(Path(self._boards.workdir(c.board)), c.id)
+        if head is None:
+            raise not_found("COMMIT", f"carte {c.id} : pas de branche à laquelle lier les captures (card-{c.id}, dans le clone du board)")
+        ref = {"before": "origin/HEAD", "after": head[0][:7]}
+        return {by[n]: replace(s, ref=s.ref or ref[s.side]) for n, s in found}, head
 
     def _prototype(self, a: ArtifactTypeView, files: Sequence[Path]) -> None:
         """Of the form prototype, a deposit is one HTML page, checked whole. Of another form, nothing."""

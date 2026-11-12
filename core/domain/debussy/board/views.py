@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.agent import Agent, AssignmentView
-from debussy.board import definition
+from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -190,11 +190,19 @@ class ArtifactTypeView(View):
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit
     interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
     description: str = ""  # what it must hold; empty: the board says nothing
+    axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
         return cls(
-            id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, interactive=a.interactive, description=a.description
+            id=a.id,
+            label=a.label,
+            group=a.group,
+            form=a.form,
+            optional=a.optional,
+            interactive=a.interactive,
+            description=a.description,
+            axes={n: list(v) for n, v in a.axes},
         )
 
 
@@ -495,6 +503,7 @@ class BoardView(View):
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
     paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
+    post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
@@ -525,6 +534,7 @@ class BoardView(View):
             paused=paused,
             group=place[0],
             group_rank=place[1],
+            post=poste.addressee(b.id) is not None,
             problem=problem,
         )
 
@@ -573,6 +583,7 @@ class BoardView(View):
             group=place[0],
             group_rank=place[1],
             model=x.model,
+            post=x.model == poste.NAME,
         )
 
 

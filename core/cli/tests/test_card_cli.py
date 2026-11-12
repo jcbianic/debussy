@@ -505,18 +505,20 @@ def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cl
     )
     cli("card", "create", "--title", "T", "--board", "auto")
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
-    plan.write_text(
-        "[[keys]]\nid = 'home'\nlabel = 'Accueil'\nexpect = 'Rien ne déborde.'\n"
-        "[[shots]]\nfile = 'a.png'\nkey = 'home'\nside = 'after'\nref = 'card-16'\n"
-    )
+    plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nref = 'card-16'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
-    r = cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))
-    assert r.exit_code == 0 and r.output.split("\n")[:2] == ["deposited 3 screens « plan.toml »", "deposited 4 screens « a.png »"]
+    deposit = lambda: cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))  # noqa: E731
+    assert deposit().exit_code == 1  # no branch of the card to tie the captures to: nothing is kept
+    world.commit()
+    r = deposit()
+    assert r.exit_code == 0 and r.output.split("\n")[:1] == ["deposited 3 screens « a.png »"]
+    assert deposit().exit_code == 0  # the same commit: the same version
+    assert [v["n"] for v in json.loads(cli("card", "show", "--id", "1", "--json").output)["groups"][-1]["types"][0]["versions"]] == [1]
     assert cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(png)).exit_code == 2  # no manifest
-    r = cli("card", "comment", "--id", "1", "--artifact", "4", "Le bandeau", "déborde.")
+    r = cli("card", "comment", "--id", "1", "--artifact", "3", "Le bandeau", "déborde.")
     assert r.exit_code == 0 and r.output.strip() == "commented Le bandeau déborde.  told to the orchestrator (queued)"
-    assert cli("card", "comment", "--id", "1", "--artifact", "3", "x").exit_code == 1  # the manifest is no capture
-    assert cli("card", "comment", "--id", "1", "--artifact", "4").exit_code == 2  # nothing to say
+    assert cli("card", "comment", "--id", "1", "--artifact", "99", "x").exit_code == 1  # no such capture
+    assert cli("card", "comment", "--id", "1", "--artifact", "3").exit_code == 2  # nothing to say
 
 
 def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):
