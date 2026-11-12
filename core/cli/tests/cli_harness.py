@@ -46,6 +46,7 @@ def cli(world: World, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Result]:
         monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy if s is None else world.debussy_for(s))
         monkeypatch.setattr(wiring, "interactive", lambda: tty)
         monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
+        monkeypatch.delenv("DEBUSSY_JOB_ID", raising=False)  # a test is not itself a job of the queue
         for k, v in (env or {}).items():
             monkeypatch.setenv(k, v)
         return run.invoke(debussy.app, list(args), input=input)

@@ -1,7 +1,7 @@
 """store: the Queue brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`): its jobs. It writes only
 its own table, `jobs`.
 
-    store.add(...)      a job, queued, with the group and the share it was born with; its id
+    store.add(...)      a job, queued, with the group, the share and the environment it was born with; its id
     store.jobs()        every job, in the order it was asked
     store.running()     the jobs that run; store.queued() those that wait, in the order they were asked
     store.get(id)       a job, or None
@@ -40,6 +40,11 @@ SCHEMA_V3 = """
     ALTER TABLE jobs ADD COLUMN group_share INTEGER NOT NULL DEFAULT 0;
 """
 
+# The environment a job was asked in, as JSON: the caller's (its PATH, its variables), which the job runs in whichever process starts it.
+SCHEMA_V4 = """
+    ALTER TABLE jobs ADD COLUMN env TEXT NOT NULL DEFAULT '{}';
+"""
+
 _CEILING_COLUMNS = {"cap": "cap", "timeout": "timeout_s", "hold_at": "hold_at"}  # what the Director names, the column that holds it
 
 
@@ -52,10 +57,13 @@ class QueueStore:
         """One write transaction on the ledger (BEGIN IMMEDIATE), kept whole or not at all."""
         return self._ledger.transaction()
 
-    def add(self, owner: str, command: str, cwd: str, requested_at: str, timeout_s: int, group: str = "", share: int = 0) -> int:
+    def add(
+        self, owner: str, command: str, cwd: str, requested_at: str, timeout_s: int, group: str = "", share: int = 0, env: str = "{}"
+    ) -> int:
         cursor = self._db.execute(
-            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share) VALUES (?, ?, ?, 'queued', ?, ?, ?, ?)",
-            (owner, command, cwd, requested_at, timeout_s, group, share),
+            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env)"
+            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
+            (owner, command, cwd, requested_at, timeout_s, group, share, env),
         )
         assert cursor.lastrowid is not None
         return cursor.lastrowid

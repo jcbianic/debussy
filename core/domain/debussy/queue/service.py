@@ -1,8 +1,8 @@
 """service: `Queue`, the deep module of the Queue brick: the long commands the instance's sessions and Director ask to run, in line
 (ADR 0052).
 
-  submit(argv, cwd, caller, timeout_s)   a job, queued (refused during the pause) with the terms of its owner's group copied on it, and the pass
-                                         at once; its view
+  submit(argv, cwd, caller, timeout_s, env)   a job, queued (refused during the pause) with the terms of its owner's group copied on it, and the pass
+                                         at once; its view. `env` is the caller's environment, kept by the ledger (never shown) and given back to the job whichever process starts it
   get(id) / list()                       a job / every job: its state, its place in line and why it waits. `list` reads the ledger alone (the console
                                          polls it) and says only the capacity; `get` also reads the machine, to say that it is what holds a job
   wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
@@ -22,6 +22,7 @@ by `cancel` (SURVIVORS), and by nothing in the pass."""
 from __future__ import annotations
 
 import builtins
+import json
 import shlex
 import sqlite3
 import time
@@ -63,7 +64,9 @@ class Queue:
             poll,
         )
 
-    def submit(self, argv: Sequence[str], cwd: str, caller: Caller, timeout_s: int | None = None) -> JobView:
+    def submit(
+        self, argv: Sequence[str], cwd: str, caller: Caller, timeout_s: int | None = None, env: Mapping[str, str] | None = None
+    ) -> JobView:
         if not argv or not argv[0]:
             raise invalid("COMMAND", "aucune commande à lancer")
         if timeout_s is not None and timeout_s < 1:
@@ -75,7 +78,16 @@ class Queue:
             verdict = d.admit(d.Facts(paused, len(self._store.running()), now_.cap))
             if isinstance(verdict, d.Refused):
                 raise refused(verdict.code, verdict.why)
-            id = self._store.add(owner, shlex.join(argv), cwd, self._clock(), timeout_s or now_.timeout_s, terms.group, terms.share)
+            id = self._store.add(
+                owner,
+                shlex.join(argv),
+                cwd,
+                self._clock(),
+                timeout_s or now_.timeout_s,
+                terms.group,
+                terms.share,
+                json.dumps(dict(env or {})),
+            )
         self.sweep()
         return self.get(id)
 
@@ -286,9 +298,9 @@ class Queue:
                         return started
                 if chosen is None or not self._store.claim(chosen["id"], self._clock()):
                     return started
-                id, command, cwd = chosen["id"], chosen["command"], chosen["cwd"]
+                id, command, cwd, env = chosen["id"], chosen["command"], chosen["cwd"], json.loads(chosen["env"]) or None
             try:
-                pid = self._executor.start(id, command, cwd)
+                pid = self._executor.start(id, command, cwd, env)
             except OSError:
                 with self._lock, self._store.transaction():
                     self._store.end(id, "done", self._clock(), 127)

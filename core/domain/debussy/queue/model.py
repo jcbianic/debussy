@@ -7,6 +7,7 @@ may start now (ADR 0052).
     TIMEOUT_*        how long a job that asks for no timeout may run, in seconds: 30 minutes by default, 1 minute to 24 hours (the job's own
                      `timeout_s` is what it was born with)
     HOLD_AT          the level of the machine from which the line holds: `warn` or `bad` (`bad` by default)
+    JOB_ENV          the variable the supervisor sets in a job's environment (its id): `inside_a_job(env)` tells a command that it runs under one
     Terms            what the owner's group asks of its jobs, as the composition root reads it: a group (a board's id) and its share
     Pressure         how loaded the machine is, as the composition root reads it for the queue: a level and, in words, what is loaded
     baseline(env)    the ceilings the code and the environment give (`DEBUSSY_QUEUE_CAP`, `_TIMEOUT`, `_HOLD_AT`), the ledger's come over them
@@ -37,6 +38,12 @@ HOLD_LEVELS = ("warn", "bad")
 HOLD_DEFAULT = "bad"
 CEILINGS = ("cap", "timeout", "hold_at")  # what the Director sets, and hands back by these names
 START_GRACE = 60
+JOB_ENV = "DEBUSSY_JOB_ID"
+
+
+def inside_a_job(env: Mapping[str, str]) -> bool:
+    """Whether a process runs under a job of the queue: a command it asks to run goes in line, since the job holds the place it would wait for."""
+    return bool(env.get(JOB_ENV))
 
 
 def duration(text: str) -> int:

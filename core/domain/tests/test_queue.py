@@ -265,12 +265,39 @@ def test_a_job_claimed_but_never_started_is_lost_after_a_minute(world):
 
 def test_a_job_cancelled_while_it_starts_is_stopped_the_moment_its_process_exists(world):
     class Racing(FakeExecutor):
-        def start(self, job, command, cwd):
+        def start(self, job, command, cwd, env):
             world.queue.cancel(job)  # someone cancels between the claim and the start
-            return super().start(job, command, cwd)
+            return super().start(job, command, cwd, env)
 
     racing = Racing()
     racing.stay = True
     queue = Queue(world.ledger, racing)
     job = queue.submit(["a"], "/w", DIRECTOR)
     assert queue.get(job.id).state == "cancelled" and racing.stopped == [5001]
+
+
+# --- the environment a job runs in is its caller's, not the process that sweeps (ADR 0052)
+
+
+def test_a_job_started_by_the_pass_of_another_process_runs_in_the_environment_of_its_caller(world):
+    world.executor.stay = True
+    world.queue.submit(["first"], "/w", DIRECTOR)
+    waiting = world.queue.submit(["second"], "/w", DIRECTOR, env={"PATH": "/session/bin", "FOO": "1"})
+    assert world.executor.envs == {1: None}  # the first came with no environment: the executor's own
+    world.executor.finish(1, 0)
+    other = Queue(world.ledger, world.executor, clock=world.clock)  # the gateway's pass, a process that never saw the caller's environment
+    assert other.sweep().started == 1
+    assert world.executor.envs[waiting.id] == {"PATH": "/session/bin", "FOO": "1"}
+
+
+def test_the_environment_of_a_job_is_kept_by_the_ledger_and_never_shown(world):
+    world.executor.stay = True
+    job = world.queue.submit(["x"], "/w", DIRECTOR, env={"TOKEN": "secret"})
+    assert "env" not in type(job).model_fields
+    assert "secret" not in job.model_dump_json() and "secret" not in world.queue.list()[0].model_dump_json()
+
+
+def test_a_job_asked_with_an_empty_environment_runs_in_the_executors(world):
+    world.executor.stay = True
+    job = world.queue.submit(["x"], "/w", DIRECTOR, env={})
+    assert world.executor.envs[job.id] is None

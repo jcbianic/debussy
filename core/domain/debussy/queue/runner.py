@@ -3,7 +3,7 @@
 `Local` runs it on this machine: a supervisor (`_supervise.py`, started by its path) in its own process group, which writes
 `<jobs>/<job>.out` (the command's output and errors) and, once, `<jobs>/<job>.rc` (its return code). A process that leaves the group
 escapes it: this is a line, not a sandbox. `stop` sends SIGTERM to the group, then SIGKILL after `grace` seconds if any member is left, and
-checks that the group is gone (a zombie of ours is reaped first). The job runs in the environment of the process that sweeps, plus DEBUSSY_JOB_ID."""
+checks that the group is gone (a zombie of ours is reaped first). The job runs in the environment it was asked in (its caller's), else the sweeping process's, plus DEBUSSY_JOB_ID."""
 
 from __future__ import annotations
 
@@ -13,15 +13,18 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Protocol
+
+from debussy.queue.model import JOB_ENV
 
 SUPERVISOR = Path(__file__).with_name("_supervise.py")
 
 
 class Executor(Protocol):
-    def start(self, job: int, command: str, cwd: str) -> int:
-        """Start the job's command, in its own process group; its pid. OSError: nothing started."""
+    def start(self, job: int, command: str, cwd: str, env: Mapping[str, str] | None) -> int:
+        """Start the job's command in `env` (None: the executor's own), in its own process group; its pid. OSError: nothing started."""
         ...
 
     def alive(self, pid: int) -> bool: ...
@@ -44,7 +47,7 @@ class Local:
         self._grace = grace
         self._procs: dict[int, subprocess.Popen[bytes]] = {}
 
-    def start(self, job: int, command: str, cwd: str) -> int:
+    def start(self, job: int, command: str, cwd: str, env: Mapping[str, str] | None) -> int:
         self._jobs.mkdir(parents=True, exist_ok=True)
         (self._jobs / f"{job}.rc").unlink(missing_ok=True)
         cfg = {"command": command, "cwd": cwd, "out": str(self._jobs / f"{job}.out"), "rc": str(self._jobs / f"{job}.rc")}
@@ -53,7 +56,7 @@ class Local:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            env={**os.environ, "DEBUSSY_JOB_ID": str(job)},
+            env={**(env if env is not None else os.environ), JOB_ENV: str(job)},
             start_new_session=True,
             close_fds=True,
         )
