@@ -512,6 +512,9 @@ class BoardView(View):
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
+    is_self: bool = False  # the board of the instance itself (its file says `self = true`)
+    group: str = ""  # the name of the group of boards it is in, from the instance's `[[groups]]`; empty: a group without a name
+    group_rank: int = 0  # where its group stands, from 0: boards listed one after the other with the same rank are one group
     model: str = ""  # the core's model its file takes (`poste`: a post's board, ADR 0051); empty: it declares its own definition
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
@@ -533,6 +536,7 @@ class BoardView(View):
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
         paused: bool = False,
+        place: tuple[str, int] = ("", 0),
     ) -> BoardView:
         return cls(
             id=b.id,
@@ -548,6 +552,8 @@ class BoardView(View):
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
+            group=place[0],
+            group_rank=place[1],
             post=poste.addressee(b.id) is not None,
             problem=problem,
         )
@@ -564,11 +570,12 @@ class BoardView(View):
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
         paused: bool = False,
+        place: tuple[str, int] = ("", 0),
         applied: str = "",
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
         groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps
-        too; `applied`: the last preset applied, which it keeps too."""
+        too; `place`: the name and the rank of its group, from the instance's file; `applied`: the last preset applied, which the ledger keeps too."""
         last = next((p for p in x.presets if p.id == applied), None)
         return cls(
             id=b.id,
@@ -598,6 +605,9 @@ class BoardView(View):
             product=not x.repository and bool(product),
             icon=x.icon,
             color=x.color,
+            is_self=x.is_self,
+            group=place[0],
+            group_rank=place[1],
             model=x.model,
             post=x.model == poste.NAME,
         )
