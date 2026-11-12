@@ -307,3 +307,17 @@ def test_a_session_that_tells_itself_makes_no_link(world):
     say(world, "lead", "note pour plus tard", session_of(lead))
     t = world.sessions.tree("lead")
     assert t.links == [] and [m.link for m in t.messages] == [None, None]
+
+
+def test_each_node_says_what_it_cost_alone_and_with_everything_below_it(world):
+    lead = say(world, "lead", "x", cwd="/w")
+    a = say(world, "a", "x", session_of(lead), cwd="/w")
+    b = say(world, "b", "x", session_of(lead), cwd="/w")
+    leaf = say(world, "leaf", "x", session_of(a), cwd="/w")
+    for told, cost in ((lead, 1.0), (a, 0.25), (b, 2.0), (leaf, 0.5)):
+        world.agent.finish(told.run, cost=cost)
+    world.sessions.sweep()
+    t = world.sessions.tree("leaf")
+    own = {s.name: (s.cost_usd, s.tree_cost_usd) for s in t.sessions}
+    assert own == {"lead": (1.0, 3.75), "a": (0.25, 0.75), "leaf": (0.5, 0.5), "b": (2.0, 2.0)}
+    assert t.sessions[0].tree_cost_usd == t.counts.cost_usd  # the root's subtree is the whole tree

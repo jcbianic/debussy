@@ -156,3 +156,19 @@ def test_the_director_talks_with_an_agent_in_conversations_shown_on_its_page(wor
     assert client.post("/agents/air/conversations", json={"text": " "}).status_code == 422
     world.paused = True
     assert client.post("/agents/air/conversations", json={"text": "x"}).status_code == 409
+
+
+def test_what_a_session_of_an_agent_costs_is_read_in_a_window_and_its_errors_map_to_http(world, client):
+    world.at = "2026-11-10T10:00:00Z"
+    told = world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    world.agent.finish(told.run, cost=2.0)
+    world.sessions.sweep()
+    world.at = "2026-11-12T10:00:00Z"
+    got = client.get("/agents/lead/costs").json()
+    assert (got["since"], got["until"], got["version"]) == ("2026-10-14", "2026-11-12", None)
+    assert (got["sessions"]["count"], got["sessions"]["mean_usd"]) == (1, 2.0) and len(got["series"]) == 30
+    assert client.get("/agents/lead/costs", params={"since": "2026-11-11"}).json()["sessions"]["count"] == 0
+    assert client.get("/agents/lead/costs", params={"since": "", "version": 1}).json()["sessions"]["count"] == 1
+    assert client.get("/agents/personne/costs").status_code == 404
+    assert client.get("/agents/lead/costs", params={"version": 9}).status_code == 404
+    assert client.get("/agents/lead/costs", params={"since": "2026-11-12", "until": "2026-11-01"}).status_code == 422
