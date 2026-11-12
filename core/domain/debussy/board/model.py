@@ -26,6 +26,10 @@ EVERY = re.compile(r"(\d{1,4})([mhd])")  # a routine's interval: a number, then 
 EVERY_UNIT = {"m": 1, "h": 60, "d": 24 * 60}  # in minutes
 EVERY_MAX = 7 * 24 * 60  # a routine's interval, in minutes: a week at most (a minute at least)
 ROUTINE_QUOTAS = ("ok", "warn")  # the levels of the account's quota a routine may ask at worst (`bad` would ask for nothing)
+TEST_STEPS_MAX = 30  # the most test steps a board declares (`[[test]]`, ADR 0052)
+SHELL_OPERATORS = frozenset(
+    {"&&", "||", "|", "|&", ";", "&", ">", ">>", "<", "<<", "2>&1", ">&", "&>", "<&"}
+)  # a step is run without a shell: these are refused
 CAPACITY_MAX = 99  # the most a board's capacity may be (`SetCapacity`), so the most places a routine may ask
 ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}  # an issue group's state, in words
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)

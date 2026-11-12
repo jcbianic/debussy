@@ -277,6 +277,22 @@ class RoutineView(View):
         return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
 
 
+class TestStepView(View):
+    """A step of the suite `debussy test` runs for the board (ADR 0052): its `argv`, run without a shell in `cwd` (relative to the
+    repository's root, empty: the root), through the queue when `heavy`."""
+
+    __test__ = False  # not a test of pytest's
+
+    id: str
+    argv: list[str]
+    cwd: str = ""
+    heavy: bool = False
+
+    @classmethod
+    def of(cls, s: definition.TestStep) -> TestStepView:
+        return cls(id=s.id, argv=list(s.argv), cwd=s.cwd, heavy=s.heavy)
+
+
 class WatchView(View):
     """The board's watch (ADR 0046): the post of its task masters, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
     card must have stood still, unexplained, to be told to one."""
