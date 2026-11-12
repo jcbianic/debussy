@@ -927,6 +927,16 @@ def test_the_board_view_lists_its_repositories_and_says_when_one_is_to_migrate(w
     assert world.boards.check(TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"')).migration == legacy.migration
 
 
+@pytest.mark.parametrize("empty", ['""', '"   "'])
+def test_an_empty_former_repository_key_reads_as_a_board_on_the_product(world, empty):
+    text = TWO.replace('name = "Deux"', f'name = "Deux"\nrepository = {empty}')
+    b = world.define("e", text)
+    assert shown(b) == [("product", "acme/produit", "", True)] and b.migration == ""
+    assert world.boards.check(text).migration == ""
+    body = world.sessions.get(world.boards.tell("e", "bonjour").name).messages[0].body
+    assert "à migrer" not in body
+
+
 def test_a_legacy_board_is_told_the_text_to_write(world):
     world.define("d", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
     told = world.boards.tell("d", "bonjour")

@@ -246,6 +246,16 @@ def test_board_create_repository_asks_for_a_default_repository(world, cli):
     assert "`default = true`" in world.sessions.get("author-site").messages[0].body
 
 
+def test_board_show_and_check_of_an_empty_former_repository_key(world, tmp_path, cli):
+    empty = LIVRAISON.replace('name = "Livraison"', 'name = "Livraison"\nrepository = ""')
+    world.define("b", empty)
+    assert "to migrate" not in cli("board", "show", "--id", "b").output
+    f = tmp_path / "b.toml"
+    f.write_text(empty)
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0 and "to migrate" not in out.output
+
+
 def test_board_check_of_a_legacy_file_says_what_to_write(world, tmp_path, cli):
     legacy = LIVRAISON.replace('name = "Livraison"', 'name = "Livraison"\nrepository = "acme/site"')
     f = tmp_path / "b.toml"

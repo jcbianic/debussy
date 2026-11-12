@@ -284,6 +284,12 @@ def test_the_former_repository_key_is_read_as_the_default_and_flagged():
     assert [r.id for r in plain.repositories] == ["app"]
 
 
+@pytest.mark.parametrize("empty", ['""', '"   "'])
+def test_an_empty_former_repository_key_names_none_and_is_nothing_to_migrate(empty):
+    d = grammar.parse(f'[board]\nname = "B"\nrepository = {empty}\n[[states]]\nid = "a"\n')
+    assert (d.repositories, d.default_repository, d.legacy_repository, d.migration) == ((), "", False, "")
+
+
 def test_both_forms_in_one_file_are_refused():
     with pytest.raises(DomainError) as e:
         grammar.parse('[board]\nname = "B"\nrepository = "acme/site"\n[[states]]\nid = "a"\n' + REPOSITORIES)

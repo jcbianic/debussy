@@ -467,7 +467,8 @@ class _Reader:
         self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
-        repositories = self.repositories(data.get("repositories", []), self.repository(head.get("repository", ""), "board.repository"))
+        former = self.repository(head.get("repository", ""), "board.repository")  # empty: the key is absent or says nothing
+        repositories = self.repositories(data.get("repositories", []), former)
         icon = self.among(head.get("icon", DEFAULT_ICON), "board.icon", ICONS, "une icône")
         color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
         is_self = head.get("self", False)
@@ -505,7 +506,7 @@ class _Reader:
             watch,
             model,
             tests,
-            "repository" in head,
+            bool(former),
         )
 
     def repository(self, value: Any, at: str) -> str:
