@@ -1671,7 +1671,7 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   await page.click("[data-test=card-config-1]");   // its before is missing
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /manque/);
   await page.click("[data-test=card-config-0]");
-  await page.click("[data-test=card-key-prev]");   // the one key: stepping stays on it
+  await page.locator("[data-test=card-captures]").press("ArrowLeft");   // the one key: no stepper is drawn, and the arrow stays on it
   await page.click("button:has-text('Superposition')");
   await page.locator("[data-test=card-overlay] img").first().waitFor();
   assert.equal(await page.locator("[data-test=card-overlay] img").count(), 2);
@@ -1682,8 +1682,8 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   await page.click("[data-test=viewer-full]");   // the whole screen, to navigate and compare there
   await page.locator("[data-test=card-captures][data-full]").waitFor();
   assert.ok(await page.evaluate(() => document.fullscreenElement?.getAttribute("data-test") === "card-captures"));
-  await page.click("[data-test=card-key-next]");   // still navigable
-  await page.click("[data-test=card-key-prev]");
+  await page.locator("[data-test=card-captures]").press("ArrowRight");   // still navigable by the arrows
+  await page.locator("[data-test=card-captures]").press("ArrowLeft");
   await page.click("[data-test=viewer-full]");   // and back
   await page.locator("[data-test=card-captures]:not([data-full])").waitFor();
   await page.fill("[data-test=card-comment-after]", "Le bandeau déborde.");

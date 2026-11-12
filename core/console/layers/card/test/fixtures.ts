@@ -88,6 +88,18 @@ export const CAPTURES: CardShelf = {
     ],
   }],
 };
+/** The same screens at two commits: the second version has the board in both its configs, both sides, and the card's key with nothing yet. */
+const paired = (id: number, ref: string, config = "device=mobile,theme=dark") => ({
+  key: "board", label: "Le board", expect: "", config,
+  before: shot(id, "before", "v5", { config }), after: shot(id + 1, "after", ref, { config }),
+});
+export const CAPTURES_AT_COMMITS: CardShelf = {
+  ...CAPTURES, count: 6,
+  versions: [
+    { ...CAPTURES.versions[0]!, commit: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", commit_at: "2026-11-09T10:00:00Z" },
+    { n: 2, decision: null, commit: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432", commit_at: "2026-11-10T16:30:00Z", deposits: [], proofs: [paired(31, "9f8e7d6"), paired(33, "9f8e7d6", "device=desktop,theme=light"), { key: "card", label: "La page d'une carte", expect: "", config: "", before: null, after: null }] },
+  ],
+};
 /** What the card's sessions changed: two files, one by its orchestrator, one by a session it delegated to. */
 export const CHANGES: CardChange[] = [
   { session: "id-1", session_name: "card-1", path: "/w/core/tri.py", kind: "edit", added: 1, removed: 1, run: 1, diff: ["@@ -1 +1 @@", "-return xs", "+return sorted(xs)"] },
