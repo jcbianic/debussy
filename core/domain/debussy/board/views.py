@@ -657,12 +657,13 @@ class BoardView(View):
 
 
 class CloneView(View):
-    """The board's clone on this machine: where it is (the path designated, or Debussy's in the instance's runtime; empty without an
+    """The clone of one of a board's repositories on this machine: where it is (the path designated, or Debussy's in the instance's runtime; empty without an
     instance), whether that path was designated, and whether a git clone is there."""
 
     path: str
     designated: bool = False
     present: bool = False
+    repository: str = ""  # the id, in the board, of the repository it is the clone of; empty: the board has none
 
 
 class FileView(View):
@@ -709,13 +710,13 @@ class BoardLineView(View):
 
 
 class BoardDetail(View):
-    """A board, the text of its active definition, its clone, and the sessions of its assignments (newest first, archived ones too, with
+    """A board, the text of its active definition, its clones, and the sessions of its assignments (newest first, archived ones too, with
     those it owns directly), its master's current session among them, and its journal, oldest first. Its file is no part of it
     (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
-    clone: CloneView
+    clones: list[CloneView]  # one per repository, the default one first
     master: SessionView | None = None  # the current session of its newest conversation not archived
     conversations: list[AssignmentView] = []  # its master's conversations, archived ones too, newest first
     sessions: list[SessionView] = []

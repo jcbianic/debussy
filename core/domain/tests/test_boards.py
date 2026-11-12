@@ -3,6 +3,7 @@ list, tell (its master), note (its journal), sync (the engine's pass over the fi
 issues: its issue groups read on GitHub)."""
 
 import sqlite3
+import subprocess
 import threading
 
 import pytest
@@ -30,6 +31,7 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     Synced,
+    clones,
     wire,
 )
 from debussy.board.github import Gh
@@ -875,7 +877,7 @@ def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(worl
         tmp_path / "boards" / "b.toml"
     )
     b = boards.get("b")
-    assert [r.repository for r in b.board.repositories] == ["acme/inst"] and b.clone.path == str(tmp_path / "r" / "clones" / "b")
+    assert [r.repository for r in b.board.repositories] == ["acme/inst"] and b.clones[0].path == str(tmp_path / "r" / "clones" / "b")
     told = boards.create(NewBoard(id="c"))
     assert world.sessions.get(told.name).session.cwd == str(tmp_path)
     assert "de l'instance Inst" in world.sessions.get(told.name).messages[0].body
@@ -969,7 +971,7 @@ def test_a_board_asked_for_with_its_repository_and_its_clone(world, tmp_path):
     assert "écris un `[[repositories]]` à `default = true`" in world.sessions.get("author-site").messages[0].body
     assert 'repository = "acme/site"' in world.sessions.get("author-site").messages[0].body
     world.define("site", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
-    c = world.boards.get("site").clone
+    c = world.boards.get("site").clones[0]
     assert (c.path, c.designated, c.present) == (str(tmp_path / "site"), True, False)  # designated before the board existed
     world.boards.create(NewBoard(id="flux", repository="acme/produit"))  # the Product: nothing to write
     assert "Son dépôt est le Product de l'instance" in world.sessions.get("author-flux").messages[0].body
@@ -985,7 +987,7 @@ def test_without_a_path_designated_debussy_clones_the_repository_in_the_instance
     world.remote("acme/produit")
     world.define("b", TWO)
     runtime = world.folder.parent / "runtime" / "clones" / "b"
-    c = world.boards.get("b").clone
+    c = world.boards.get("b").clones[0]
     assert (c.path, c.designated, c.present) == (str(runtime), False, False)
     c = world.boards.clone("b")
     assert c.present and (runtime / ".git").is_dir()
@@ -1005,17 +1007,164 @@ def test_a_path_designated_is_where_the_clone_is_made_and_undesignated_it_is_deb
     assert kind_of(lambda: world.boards.designate("z", "/x")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
+APP_API = (
+    TWO
+    + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n'
+    + '[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
+)
+
+
+def clones_of(world, board):
+    return {c.repository: c for c in world.boards.get(board).clones}
+
+
+def test_a_board_shows_a_clone_for_each_of_its_repositories_the_default_one_first(world):
+    world.define("b", APP_API)
+    runtime = world.folder.parent / "runtime" / "clones"
+    assert [(c.repository, c.path, c.designated, c.present) for c in world.boards.get("b").clones] == [
+        ("app", str(runtime / "b"), False, False),
+        ("api", str(runtime / "b+api"), False, False),
+    ]
+    world.define("c", TWO)  # no repository declared: the Product, alone
+    assert [(c.repository, c.path) for c in world.boards.get("c").clones] == [("product", str(runtime / "c"))]
+
+
+def test_a_connected_repository_is_cloned_beside_the_default_one(world):
+    world.remote("acme/app")
+    world.remote("acme/api")
+    world.define("b", APP_API)
+    runtime = world.folder.parent / "runtime" / "clones"
+    api = world.boards.clone("b", repository="api")
+    assert (api.repository, api.path, api.present) == ("api", str(runtime / "b+api"), True) and (runtime / "b+api" / ".git").is_dir()
+    assert not (runtime / "b").exists()  # the default repository's clone is its own, made apart
+    app = world.boards.clone("b")
+    assert (app.repository, app.path, app.present) == ("app", str(runtime / "b"), True)
+    assert world.boards.clone("b", repository="app") == app  # the default one, by its id
+    assert world.boards.clone("b", repository="api") == api  # already there: nothing to do
+
+
+def test_a_repository_the_board_does_not_have_is_refused(world):
+    world.define("b", APP_API)
+    assert kind_of(lambda: world.boards.clone("b", repository="web")) == (Kind.INVALID, "REPOSITORY")
+    assert kind_of(lambda: world.boards.designate("b", "/x", repository="web")) == (Kind.INVALID, "REPOSITORY")
+
+
+def test_a_failed_git_clone_of_a_connected_repository_is_refused(world):
+    world.define("b", APP_API)  # acme/api is nowhere
+    assert kind_of(lambda: world.boards.clone("b", repository="api")) == (Kind.REFUSED, "CLONE")
+
+
+def test_a_folder_made_by_debussy_for_another_repository_is_refused_not_used(world):
+    world.remote("acme/app")
+    world.define("b", APP_API)
+    app = world.boards.clone("b")
+    subprocess.run(["git", "-C", app.path, "remote", "set-url", "origin", "https://github.com/acme/autre.git"], check=True)
+    why = kind_of(lambda: world.boards.clone("b"))
+    assert why == (Kind.REFUSED, "CLONE")
+    with pytest.raises(DomainError) as e:
+        world.boards.clone("b")
+    assert "acme/autre" in e.value.why and "acme/app" in e.value.why and app.path in e.value.why
+    world.define(
+        "c", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/app"')
+    )  # the same repository, another way of writing it
+    ok = world.boards.clone("c")
+    subprocess.run(["git", "-C", ok.path, "remote", "set-url", "origin", "git@github.com:Acme/App"], check=True)
+    assert world.boards.clone("c").present  # ssh, no `.git`, another case: the same repository
+
+
+def test_the_origin_is_not_asked_of_a_path_designated_nor_when_the_board_is_read(world, tmp_path):
+    world.remote("acme/app")
+    world.define("b", APP_API)
+    mine = tmp_path / "mine"
+    subprocess.run(["git", "clone", "-q", str(world.remotes / "acme" / "app"), str(mine)], check=True)
+    subprocess.run(["git", "-C", str(mine), "remote", "set-url", "origin", "https://github.com/someone/fork.git"], check=True)
+    world.boards.designate("b", str(mine))
+    assert world.boards.clone("b").present  # a human's clone, a fork: accepted
+    runtime = world.folder.parent / "runtime" / "clones"
+    (runtime / "b+api" / ".git").mkdir(parents=True)  # a folder Debussy made, of something else: reading says nothing of it
+    assert clones_of(world, "b")["api"].present and world.boards.workdir("b") == str(mine)
+
+
+@pytest.mark.parametrize(
+    ("url", "named"),
+    [
+        ("https://github.com/acme/app.git", "acme/app"),
+        ("https://github.com/acme/app", "acme/app"),
+        ("https://user:tok@github.com/acme/app.git", "acme/app"),
+        ("git@github.com:acme/app.git", "acme/app"),
+        ("ssh://git@github.com/acme/app.git", "acme/app"),
+        ("https://github.com/acme/app/", "acme/app"),
+        ("https://github.com/acme/app.v2.git", "acme/app.v2"),
+        ("/srv/remotes/acme/app", ""),
+        ("https://gitlab.com/acme/app.git", ""),
+        ("", ""),
+    ],
+)
+def test_the_repository_an_origin_names_is_read_from_its_url(tmp_path, url, named):
+    git = ["git", "-C", str(tmp_path)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    if url:
+        subprocess.run([*git, "remote", "add", "origin", url], check=True)
+    assert clones.origin(tmp_path) == named
+
+
+def test_the_origin_of_a_folder_that_is_no_clone_is_nothing(tmp_path):
+    assert clones.origin(tmp_path / "absent") == ""
+
+
+def test_the_origin_of_a_local_path_is_not_a_refusal(world):
+    world.remote("acme/app")
+    world.define("b", APP_API)
+    world.boards.clone("b")
+    assert world.boards.clone("b").present  # the test's remote is a path: not a GitHub address, nothing to compare
+
+
+def test_designating_a_path_for_a_repository_leaves_the_default_one_alone(world, tmp_path):
+    world.define("b", APP_API)
+    world.boards.designate("b", str(tmp_path / "app"))
+    api = world.boards.designate("b", str(tmp_path / "api"), repository="api")
+    assert (api.repository, api.path, api.designated) == ("api", str(tmp_path / "api"), True)
+    got = clones_of(world, "b")
+    assert (got["app"].path, got["app"].designated) == (str(tmp_path / "app"), True)
+    assert (got["api"].path, got["api"].designated) == (str(tmp_path / "api"), True)
+    world.boards.designate("b", "", repository="api")  # undone for it alone
+    got = clones_of(world, "b")
+    assert (got["app"].designated, got["api"].designated) == (True, False)
+    assert world.boards.designate("b", "", repository="app").designated is False  # by its id, the default's
+    assert not clones_of(world, "b")["app"].designated
+
+
+def test_a_path_designated_belongs_to_the_default_repository_whatever_the_file_calls_it(world, tmp_path):
+    world.define("b", APP_API)
+    world.boards.designate("b", str(tmp_path / "x"))
+    renamed = APP_API.replace('id = "app"', 'id = "site"').replace('"acme/app"', '"acme/other"')
+    world.define("b", renamed)  # another id, another repository, still the default one
+    assert clones_of(world, "b")["site"].path == str(tmp_path / "x")
+
+
+def test_workdir_stays_the_default_repositorys_clone(world):
+    world.remote("acme/app")
+    world.remote("acme/api")
+    world.define("b", APP_API)
+    inst = str(world.folder.parent)
+    assert world.boards.workdir("b") == inst  # no clone yet: the instance's repository
+    world.boards.clone("b", repository="api")
+    assert world.boards.workdir("b") == inst  # a connected clone is not where the cards' sessions work
+    app = world.boards.clone("b")
+    assert world.boards.workdir("b") == app.path == str(world.folder.parent / "runtime" / "clones" / "b")
+
+
 def test_a_clone_is_refused_when_git_fails_and_not_found_without_a_repository_or_a_place(world, tmp_path):
     world.define("b", TWO)
     assert kind_of(lambda: world.boards.clone("b")) == (Kind.REFUSED, "CLONE")  # acme/produit is nowhere
-    assert not world.boards.get("b").clone.present
+    assert not world.boards.get("b").clones[0].present
     bare = Boards(world.store._ledger, world.sessions, world.assignments, None)
     assert kind_of(lambda: bare.clone("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")  # no instance, no Product
     product_only = Boards(world.store._ledger, world.sessions, world.assignments, None, product="acme/produit")
     assert kind_of(lambda: product_only.clone("b")) == (Kind.NOT_FOUND, "NO_INSTANCE")  # nowhere to make it
-    assert product_only.get("b").clone.path == ""
+    assert product_only.get("b").clones[0].path == ""
     bare.designate("b", str(tmp_path / "b"))
-    assert bare.get("b").clone.path == str(tmp_path / "b")
+    assert bare.get("b").clones[0].path == str(tmp_path / "b")
 
 
 def test_a_boards_clone_is_made_from_github_by_default_and_a_git_that_cannot_run_is_refused(world, monkeypatch, tmp_path):
@@ -1377,6 +1526,11 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
     ]  # left as it was
     world.remote("acme/produit")
     asked = []
+
+    def github(repo, group):
+        asked.append((repo, group.id))
+        return ()
+
     boards = Boards(
         ledger,
         world.sessions,
@@ -1385,11 +1539,11 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
         product="acme/produit",
         clones_at=tmp_path / "runtime" / "clones",
         remote=lambda repo: str(world.remotes / repo),
-        github=lambda repo, group: asked.append((repo, group.id)) or (),
+        github=github,
     )
     a, b = boards.get("a"), boards.get("b")
-    assert (a.clone.path, a.clone.designated) == ("/srv/a", True)
-    assert (b.clone.path, b.clone.designated) == (str(tmp_path / "runtime" / "clones" / "b"), False)
+    assert (a.clones[0].path, a.clones[0].designated) == ("/srv/a", True)
+    assert (b.clones[0].path, b.clones[0].designated) == (str(tmp_path / "runtime" / "clones" / "b"), False)
     assert [g.id for g in a.board.issues] == ["ouvertes"]
     assert boards.issues("a").repository == "acme/produit" and asked == [("acme/produit", "ouvertes")]
     assert boards.designate("b", "").designated is False
