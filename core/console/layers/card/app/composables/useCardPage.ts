@@ -41,6 +41,7 @@ export function useCardPage(id: Ref<string>) {
   });
   const timeline = computed(() => timed.data.value ?? null);
   const changes = computed(() => (data.value ? `${data.value.journal.length}|${data.value.sessions.map((s) => `${s.id}:${s.runs}:${s.status}`).join(",")}` : ""));
+  const recapped = useCardRecap(id, () => data.value?.recapped_at);   // read once it exists and again when a new one is written
   const costed = useCardCost(id, timing, () => changes.value);   // the cost beside the timeline: read when the tab opens and when the card moved
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
   const talk = useCardTalk(() => data.value?.orchestrator?.id ?? "", () => tab.value === CARD_TALK_TAB);
@@ -70,5 +71,5 @@ export function useCardPage(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
-  return { ...card, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data };
+  return { ...card, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }
