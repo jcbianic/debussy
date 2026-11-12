@@ -3,14 +3,15 @@
 
   submit(argv, cwd, caller, timeout_s, env)   a job, queued (refused during the pause) with the terms of its owner's group copied on it, and the pass
                                          at once; its view. `env` is the caller's environment, kept by the ledger (never shown) and given back to the job whichever process starts it
-  get(id) / list()                       a job / every job: its state, its place in line and why it waits. `list` reads the ledger alone (the console
-                                         polls it) and says only the capacity; `get` also reads the machine, to say that it is what holds a job
+  get(id) / list(history)                a job / the jobs that wait or run and the last `history` that ended (None: every one): its state, its place in line and why it waits. `list` reads the ledger alone (the console
+                                         polls it) and says the capacity and what the last pass saw of the machine; `get` reads the machine now
   wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
   output(id, offset)                     what the job wrote from `offset` on, read from its file (a verb of its own, not polled)
   cancel(id, caller)                     a waiting job never starts; a running one has its process group stopped. Its owner's or the Director's:
                                          another session is refused (NOT_YOURS), a guard against a mistake, never a boundary (ADR 0018)
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
                                          code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
+  held()                                 why the machine holds the line now (what the last pass saw), empty when it holds none or nothing waits
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
                                          then as many starts as the cap and the machine's pressure allow (read once, with the lock released)
 
@@ -38,7 +39,7 @@ from debussy.kernel.sqlite import Ledger
 from debussy.queue import model as d
 from debussy.queue.runner import Executor
 from debussy.queue.store import QueueStore
-from debussy.queue.views import Ceilings, JobView, OutputView, SetCeilings, Swept
+from debussy.queue.views import JobView, OutputView, QueueCeilings, SetQueueCeilings, Swept
 
 
 class Queue:
@@ -64,6 +65,7 @@ class Queue:
             sleep,
             poll,
         )
+        self._seen = d.Pressure()  # what the last pass saw of the machine, which `list` says without reading it
 
     def submit(
         self, argv: Sequence[str], cwd: str, caller: Caller, timeout_s: int | None = None, env: Mapping[str, str] | None = None
@@ -100,9 +102,15 @@ class Queue:
             raise not_found("JOB", f"aucun job {id}")
         return job
 
-    def list(self) -> builtins.list[JobView]:
+    def list(self, history: int | None = None) -> builtins.list[JobView]:
+        """The jobs that wait or run, and the last `history` that ended, in the order they were asked (`history` None: every one)."""
         with self._lock:
-            return self._views()
+            views = self._views(self._seen)
+        if history is None:
+            return views
+        ended = [j for j in views if j.state in d.ENDED]
+        old = {j.id for j in ended[: max(0, len(ended) - history)]}
+        return [j for j in views if j.id not in old]
 
     def wait(self, id: int, timeout: float | None = None) -> JobView:
         deadline = None if timeout is None else time.monotonic() + timeout
@@ -117,6 +125,16 @@ class Queue:
         self.get(id)
         text, next_offset = self._executor.output(id, offset)
         return OutputView(text=text, offset=next_offset)
+
+    def held(self) -> str:
+        """Why the machine holds the line now, from what the last pass saw of it, in words; empty when no job waits or the machine lets one start.
+        The ledger and memory alone: the instance's page, which says it, is polled."""
+        with self._lock:
+            if not any(r["state"] == "queued" for r in self._store.jobs()):
+                return ""
+            now_ = self._now()
+        verdict = d.admit(d.Facts(False, 0, now_.cap, self._seen, now_.hold_at))
+        return verdict.why if isinstance(verdict, d.Held) and verdict.code == "MACHINE" else ""
 
     def cancel(self, id: int, caller: Caller = DIRECTOR) -> JobView:
         with self._lock, self._store.transaction():
@@ -133,11 +151,11 @@ class Queue:
             raise refused("SURVIVORS", f"le groupe de processus du job {id} n'a pas disparu : arrêtez-le à la main (pid {pid})")
         return self.get(id)
 
-    def ceilings(self) -> Ceilings:
+    def ceilings(self) -> QueueCeilings:
         with self._lock:
             return self._ceilings()
 
-    def set_ceilings(self, req: SetCeilings, caller: Caller = DIRECTOR) -> Ceilings:
+    def set_ceilings(self, req: SetQueueCeilings, caller: Caller = DIRECTOR) -> QueueCeilings:
         """Set the cap, the default timeout, the holding level, and hand back what `reset` names. The Director's; nothing is written when
         any part of the request is refused. Lowering the cap stops no job: it holds what would start (ADR 0034, D5)."""
         d.ceilings_director_only(caller)
@@ -165,6 +183,7 @@ class Queue:
 
     def sweep(self) -> Swept:
         paused, machine = self._paused(), self._pressure()
+        self._seen = machine
         ended, lost = self._reap()
         expired = self._expire()
         return Swept(started=self._start(paused, machine), ended=ended, lost=lost, expired=expired)
@@ -181,7 +200,7 @@ class Queue:
             hold_at=row["hold_at"] if row and row["hold_at"] is not None else b.hold_at,
         )
 
-    def _ceilings(self) -> Ceilings:
+    def _ceilings(self) -> QueueCeilings:
         row, b = self._store.ceilings(), self._base
         said = {
             name: row is not None and row[column] is not None
@@ -189,7 +208,7 @@ class Queue:
         }
         now_ = self._now()
         source = {name: "ledger" if said[name] else b.source(name) for name in d.CEILINGS}
-        return Ceilings.model_validate(
+        return QueueCeilings.model_validate(
             {
                 "cap": now_.cap, "cap_source": source["cap"], "timeout_s": now_.timeout_s, "timeout_source": source["timeout"],
                 "hold_at": now_.hold_at, "hold_at_source": source["hold_at"],

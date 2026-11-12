@@ -162,9 +162,16 @@ def test_what_a_session_of_an_agent_costs_is_read_in_a_window_and_its_errors_map
     world.at = "2026-11-10T10:00:00Z"
     told = world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     world.agent.finish(told.run, cost=2.0)
+    gave = world.assignments.tell(AssignmentTell(name="review", text="x", birth=Birth(role="reviewer", owner="assignment:1")))
+    world.agent.finish(gave.run, cost=1.0)
     world.sessions.sweep()
     world.at = "2026-11-12T10:00:00Z"
     got = client.get("/agents/lead/costs").json()
+    assert (got["own_usd"], got["delegated_usd"]) == (2.0, 1.0)
+    assert got["delegations"] == [
+        {"agent": "reviewer", "agent_name": "reviewer", "count": 1, "cost_usd": 1.0, "mean_usd": 1.0, "share": 0.3333}
+    ]
+    assert got["runs"] == {"resolved": 0, "mean": 0.0, "median": 0.0, "histogram": [], "unresolved": 0, "under_way": 1}
     assert (got["since"], got["until"], got["version"]) == ("2026-10-14", "2026-11-12", None)
     assert (got["sessions"]["count"], got["sessions"]["mean_usd"]) == (1, 2.0) and len(got["series"]) == 30
     assert client.get("/agents/lead/costs", params={"since": "2026-11-11"}).json()["sessions"]["count"] == 0

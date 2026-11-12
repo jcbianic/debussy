@@ -29,7 +29,7 @@ import typer.core
 from typer._click.core import Context
 
 from debussy.kernel.errors import invalid
-from debussy.queue import Ceilings, JobView, Queue, SetCeilings, duration, inside_a_job
+from debussy.queue import JobView, Queue, QueueCeilings, SetQueueCeilings, duration, inside_a_job
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.common import duration as words
@@ -51,7 +51,7 @@ class RunGroup(typer.core.TyperGroup):
 app = typer.Typer(
     cls=RunGroup,
     invoke_without_command=True,
-    help="The line of long commands: queue one with `debussy run -- <command>`, see what waits and what ran.",
+    help="The line of long commands: queue one with `debussy run -- <command>`, see what waits and what ran. Heavy commands (the full suite, e2e, builds) go through the line, not bare; past two minutes of a tool call, `--detach`, then `debussy run wait --id N` and `debussy run output --id N`. A guard against forgetting, not a boundary: nothing stops a command from running outside it.",
 )
 
 IdOption = Annotated[int, typer.Option("--id", help="The job's id.")]
@@ -168,7 +168,7 @@ def job_output(id: IdOption, offset: Annotated[int, typer.Option(help="Read from
     typer.echo(wiring.debussy().queue.output(id, offset).text, nl=False)
 
 
-def ceilings_text(c: Ceilings) -> str:
+def ceilings_text(c: QueueCeilings) -> str:
     return (
         f"cap {c.cap} ({c.cap_source}), from {c.cap_min} to {c.cap_max}; timeout {words(c.timeout_s)} ({c.timeout_source});"
         f" hold at {c.hold_at} ({c.hold_at_source})"
@@ -196,7 +196,7 @@ def ceilings(
     if cap is None and timeout is None and hold_at is None and not reset:
         shown = queue.ceilings()
     else:
-        req = SetCeilings(cap=cap, timeout_s=None if timeout is None else duration(timeout), hold_at=hold_at, reset=reset or [])
+        req = SetQueueCeilings(cap=cap, timeout_s=None if timeout is None else duration(timeout), hold_at=hold_at, reset=reset or [])
         shown = queue.set_ceilings(req, caller_of(debussy))
     output(shown, as_json, ceilings_text)
 

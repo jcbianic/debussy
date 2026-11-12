@@ -92,6 +92,19 @@ def brief(id: str, d: Definition, cards: str = "", groups: tuple[IssueGroup, ...
     )
 
 
+# What an orchestrator is told of testing, when its board declares test steps (ADR 0052): through `debussy test`, which runs them and queues
+# the heavy ones, and `debussy run` for any other heavy command (Queue is below Board: its commands may be named here). The steps themselves are
+# not copied: `--list` says them as the file says them now. A guard against forgetting, not a boundary (ADR 0018).
+TESTING = [
+    "",
+    "## Tester",
+    "Pour lancer les tests de ce board, utilise `debussy test` : il lance les étapes que le board déclare, dans l'ordre, et s'arrête à la première qui échoue ; les étapes lourdes passent par la file de la machine. `debussy test --list` dit ce qu'il lance, sans rien lancer.",
+    "Pour toute autre commande lourde (suite e2e, build, tests complets), lance-la par `debussy run -- <commande>`, jamais directement.",
+    "Si l'appel risque de durer plus de deux minutes, ajoute `--detach` (`debussy test --detach`, `debussy run --detach -- <commande>`) puis suis le job avec `debussy run wait --id N` et `debussy run output --id N`.",
+    "Avant de lancer la suite, lance d'abord le test le plus étroit qui couvre ton changement.",
+]
+
+
 def orchestration(id: str, d: Definition, t: CardType) -> str:
     """What the orchestrator of a card of type `t` is told first, before its card, its role saying what it is (ADR 0032): not the board,
     but how to find its bearings at the start of its assignment, with two commands (`workflow` and `card_type` say what they print)."""
@@ -102,6 +115,7 @@ def orchestration(id: str, d: Definition, t: CardType) -> str:
             "Au début de ton assignation, oriente-toi avec deux commandes :",
             f"- `debussy board show --id {id} --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;",
             f"- `debussy board show --id {id} --card-type {t.id}` : le type de ta carte (`{t.id}`), ce qu'elle porte et ce que prend son journal.",
+            *(TESTING if d.tests else []),
         ]
     )
 

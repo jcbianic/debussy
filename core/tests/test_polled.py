@@ -11,6 +11,7 @@ from pathlib import Path
 
 from conftest import touching
 from debussy.card import NewCard
+from debussy.kernel.caller import DIRECTOR
 from debussy.lane import NewLane
 from debussy.session import Start, Tell
 
@@ -22,6 +23,7 @@ TOUCHING = {
     "/boards": "the files of the folder that are no board yet (`unloaded`): to become a read of its own, done when its page shows",
     "/sessions/{}/trace": "what its runs did, read from their streams: the console reads it only while a run goes",
     "/host": "the machine read now (ADR 0019): /proc, every 10 s",
+    "/queue/jobs/{}/output": "what a job wrote, read from its file: the console reads it when the job is chosen, when its state changes and while it runs",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
 }
 
@@ -90,7 +92,8 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo):
     session = world.sessions.tell(Tell(name="s", text="salut", start=Start(cwd="/w"))).session
     world.add_lane_board("l")
     lane = world.lanes.open(NewLane(id="1.8.0", board="l", title="La 1.8.0"))
-    ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session, "lanes": lane.id}
+    job = world.queue.submit(["make"], "/w", DIRECTOR)
+    ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session, "lanes": lane.id, "jobs": str(job.id)}
     polled = polled_routes()
     assert len(polled) >= 15 and set(TOUCHING) <= polled, sorted(set(TOUCHING) - polled)
     touched = {}

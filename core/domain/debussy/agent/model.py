@@ -480,3 +480,70 @@ def series(points: Sequence[tuple[str, float]], first: str, last: str) -> list[D
         Day(day=(day := start + timedelta(days=i)).isoformat(), sessions=len(got := spent.get(day, [])), cost_usd=round(sum(got), 4))
         for i in range(days)
     ]
+
+
+@dataclass(frozen=True)
+class Delegated:
+    """What the delegations given to one agent cost: how many, their trees' cost together, the mean, and the share of what the agent that
+    gave them cost in all (its own sessions and its delegations)."""
+
+    agent: str
+    count: int
+    cost_usd: float
+    mean_usd: float
+    share: float
+
+
+def delegated(trees: Sequence[tuple[str, float]], own_usd: float) -> list[Delegated]:
+    """The delegations (`(role, cost of its tree)`) by agent, the dearest first. A tree holds what the delegation delegated in its turn,
+    so the cost of a delegation is its tree's and a delegation below it is never added again; `own_usd` (the giver's sessions alone) is
+    the rest of the whole the share is read from."""
+    whole = own_usd + sum(cost for _, cost in trees)
+    by: dict[str, list[float]] = {}
+    for role, cost in trees:
+        by.setdefault(role, []).append(cost)
+    rows = [
+        Delegated(role, len(c), round(sum(c), 4), round(sum(c) / len(c), 4), round(sum(c) / whole, 4) if whole else 0.0)
+        for role, c in by.items()
+    ]
+    return sorted(rows, key=lambda x: (-x.cost_usd, x.agent))
+
+
+RESOLVED = "success"  # how the brick above says an owner's work ended well (its `OwnerWork.outcome`); any other word is a work not resolved
+
+
+@dataclass(frozen=True)
+class Pile:
+    """A bar of the runs' histogram: the assignments that took `runs` runs."""
+
+    runs: int
+    count: int
+
+
+@dataclass(frozen=True)
+class Runs:
+    """How many runs it takes to solve a task: over the assignments resolved, their number, the mean and the median of their runs and a
+    bar for each number of runs from the least to the most; the others told apart, never averaged: those not resolved (they ended
+    otherwise) and those under way."""
+
+    resolved: int
+    mean: float
+    median: float
+    histogram: tuple[Pile, ...]
+    unresolved: int
+    under_way: int
+
+
+def runs_to_solve(assignments: Sequence[tuple[str, int]]) -> Runs:
+    """The runs of whole assignments (`(outcome, runs)`, "" while under way), measured on those resolved alone: the work under way
+    is counted, never measured, so that agents compare at equal work, and a run lost or stopped is a run, it cost."""
+    solved = sorted(n for o, n in assignments if o == RESOLVED)
+    counts = Counter(solved)
+    return Runs(
+        resolved=len(solved),
+        mean=round(sum(solved) / len(solved), 4) if solved else 0.0,
+        median=round(quantile(solved, 0.5), 4) if solved else 0.0,
+        histogram=tuple(Pile(n, counts[n]) for n in range(solved[0], solved[-1] + 1)) if solved else (),
+        unresolved=sum(1 for o, _ in assignments if o and o != RESOLVED),
+        under_way=sum(1 for o, _ in assignments if not o),
+    )

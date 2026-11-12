@@ -1,7 +1,7 @@
 """queue: the Queue brick over HTTP. Each route calls `Queue` and returns its view; the Director is the caller.
 
-GET  /queue/jobs                          every job, in the order it was asked, each with its place in line and why it waits (cheap: the console
-                                          polls it, the ledger alone)
+GET  /queue/jobs?history=N                the jobs that wait or run and the last N that ended (50 by default, 500 at most), in the order they were
+                                          asked, each with its place in line and why it waits (cheap: the console polls it, the ledger alone)
 GET  /queue/jobs/{id}                     one job, its place and, from the machine's load, why it waits (it reads the machine: not for polling); 404 JOB
 GET  /queue/jobs/{id}/output?offset=N     what it wrote from byte N on, and the offset to read from next (a read of its file, the lock released:
                                           the console reads it when the job changed, not on every tick); 404 JOB
@@ -19,15 +19,15 @@ from fastapi import APIRouter, Query
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
-from debussy.queue import Ceilings, JobView, OutputView, SetCeilings
+from debussy.queue import JobView, OutputView, QueueCeilings, SetQueueCeilings
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/queue", tags=["queue"])
 
     @r.get("/jobs", response_model=list[JobView])
-    def list_jobs() -> list[JobView]:
-        return bricks().queue.list()
+    def list_jobs(history: int = Query(50, ge=0, le=500)) -> list[JobView]:
+        return bricks().queue.list(history)
 
     @r.get("/jobs/{id}", response_model=JobView)
     def get_job(id: int) -> JobView:
@@ -41,12 +41,12 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def cancel_job(id: int) -> JobView:
         return bricks().queue.cancel(id, DIRECTOR)
 
-    @r.get("/ceilings", response_model=Ceilings)
-    def queue_ceilings() -> Ceilings:
+    @r.get("/ceilings", response_model=QueueCeilings)
+    def queue_ceilings() -> QueueCeilings:
         return bricks().queue.ceilings()
 
-    @r.put("/ceilings", response_model=Ceilings)
-    def set_queue_ceilings(body: SetCeilings) -> Ceilings:
+    @r.put("/ceilings", response_model=QueueCeilings)
+    def set_queue_ceilings(body: SetQueueCeilings) -> QueueCeilings:
         return bricks().queue.set_ceilings(body, DIRECTOR)
 
     return r

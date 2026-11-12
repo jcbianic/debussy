@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { nextTick } from "vue";
+import { mount } from "../../../../../test/mount.ts";
+import type { QueueCeilings } from "../../utils/queue.ts";
+import Rail from "./Rail.vue";
+
+const ceilings = (over: Partial<QueueCeilings> = {}): QueueCeilings => ({
+  cap: 2, cap_source: "default", cap_min: 1, cap_max: 8, timeout_s: 1800, timeout_source: "default", timeout_min: 60, timeout_max: 86400, hold_at: "bad", hold_at_source: "default", ...over,
+});
+const base = { ceilings: ceilings(), busy: false, failure: "" };
+const click = (n: Element | null) => (n as HTMLElement).click();
+
+test("the cap is set one at a time within the gateway's bounds, and says where it comes from", async () => {
+  const { find, emitted, set } = await mount(Rail, base);
+  assert.equal(find("[data-test=queue-cap]")!.textContent, "2");
+  assert.equal(find("[data-test=queue-cap-source]")!.textContent, "valeur par défaut");
+  click(find("[data-test=queue-cap-more]"));
+  click(find("[data-test=queue-cap-less]"));
+  assert.deepEqual(emitted.set, [[{ cap: 3 }], [{ cap: 1 }]]);
+  await set({ ceilings: ceilings({ cap: 1 }) });
+  assert.equal(find("[data-test=queue-cap-less]")!.hasAttribute("disabled"), true);
+  await set({ ceilings: ceilings({ cap: 8 }) });
+  assert.equal(find("[data-test=queue-cap-more]")!.hasAttribute("disabled"), true);
+});
+
+test("the timeout is typed in minutes and sent in seconds, only when it is within the bounds and not the one already there", async () => {
+  const { find, emitted } = await mount(Rail, base);
+  const field = find("[data-test=queue-timeout]") as HTMLInputElement;
+  assert.equal(field.value, "30");
+  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), true);  // the one already there
+  field.value = "45";
+  field.dispatchEvent(new Event("input"));
+  await nextTick();
+  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), false);
+  click(find("[data-test=queue-timeout-apply]"));
+  assert.deepEqual(emitted.set, [[{ timeout_s: 2700 }]]);
+  field.value = "0";
+  field.dispatchEvent(new Event("input"));
+  await nextTick();
+  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), true);  // under a minute
+  field.value = "1500";
+  field.dispatchEvent(new Event("input"));
+  await nextTick();
+  assert.equal(find("[data-test=queue-timeout-apply]")!.hasAttribute("disabled"), true);  // over a day
+});
+
+test("the level that holds the line is one of two, chosen as joined buttons", async () => {
+  const { find, findAll, emitted } = await mount(Rail, base);
+  const [bad, warn] = findAll("[data-test=queue-hold] button");
+  assert.equal(bad!.getAttribute("aria-pressed"), "true");
+  click(warn!);
+  assert.deepEqual(emitted.set, [[{ hold_at: "warn" }]]);
+  assert.equal(find("[data-test=queue-hold-source]")!.textContent, "valeur par défaut");
+});
+
+test("what was set here can be handed back to the environment's, and what was not has no such button", async () => {
+  const { find, emitted, set } = await mount(Rail, base);
+  assert.equal(find("[data-test=queue-cap-reset]"), null);
+  await set({ ceilings: ceilings({ cap_source: "ledger", timeout_source: "ledger", hold_at_source: "ledger" }) });
+  click(find("[data-test=queue-cap-reset]"));
+  click(find("[data-test=queue-timeout-reset]"));
+  click(find("[data-test=queue-hold-reset]"));
+  assert.deepEqual(emitted.reset, [[["cap"]], [["timeout"]], [["hold_at"]]]);
+  assert.match(find("[data-test=queue-cap-source]")!.textContent!, /réglé ici/);
+});
+
+test("a refusal is shown, and with no reading the rail says it cannot read", async () => {
+  const { find, set } = await mount(Rail, { ...base, failure: "le plafond de la file va de 1 à 8, pas 9" });
+  assert.match(find("[data-test=queue-ceilings-failure]")!.textContent!, /va de 1 à 8/);
+  await set({ ceilings: null });
+  assert.match(find("[data-test=queue-ceilings-none]")!.textContent!, /ne se lisent pas/);
+  assert.equal(find("[data-test=queue-cap]"), null);
+});

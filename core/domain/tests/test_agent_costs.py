@@ -118,3 +118,59 @@ def test_an_agent_the_sessions_of_which_started_nothing_in_the_window_reads_zero
         with pytest.raises(DomainError) as e:
             world.assignments.costs(id)
         assert e.value.kind in ("not_found", "invalid")
+
+
+def delegate(world, name, role, to, cost, day="2026-11-10"):
+    """An assignment `name` of `role`, given by the assignment `to`, whose only session cost `cost`."""
+    world.at = f"{day}T11:00:00Z"
+    told = world.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role=role, owner=f"assignment:{to}")), DIRECTOR)
+    world.agent.finish(told.run, cost=cost)
+    world.sessions.sweep()
+
+
+def delegating(world):
+    """`lead` (assignment 1, $2) delegates to three agents: two reviews ($1, $3), a text ($5) and a test ($2) which itself has a review
+    given ($1) — a delegation whose tree is $3."""
+    lead(world, 1, "2026-11-10", 2.0)
+    delegate(world, "review-a", "reviewer", 1, 1.0)
+    delegate(world, "review-b", "reviewer", 1, 3.0)
+    delegate(world, "text", "writer", 1, 5.0)
+    delegate(world, "check", "tester", 1, 2.0)
+    delegate(world, "review-c", "reviewer", 5, 1.0)
+
+
+def test_an_agent_that_delegates_to_three_agents_reads_what_each_cost_its_trees_without_counting_twice(world):
+    delegating(world)
+    got = costs(world)
+    by = {x.agent: x for x in got.delegations}
+    assert list(by) == ["writer", "reviewer", "tester"]  # the dearest first
+    assert [(x.count, x.cost_usd, x.mean_usd) for x in by.values()] == [(1, 5.0, 5.0), (2, 4.0, 2.0), (1, 3.0, 3.0)]
+    assert (got.own_usd, got.delegated_usd) == (2.0, 12.0)
+    assert [round(x.share, 4) for x in by.values()] == [0.3571, 0.2857, 0.2143]
+    assert round(got.own_usd + got.delegated_usd, 4) == 14.0 and sum(x.cost_usd for x in got.delegations) == got.delegated_usd
+
+
+def test_a_delegation_is_counted_on_the_day_it_was_given_and_filtered_by_the_version_of_the_agent_that_gave_it(world):
+    declare(world, 'skills = ["tdd"]\n')
+    lead(world, 1, "2026-11-08", 1.0)
+    delegate(world, "old", "reviewer", 1, 5.0, "2026-09-01")
+    declare(world, 'skills = ["tdd", "pr"]\n')
+    lead(world, 2, "2026-11-09", 1.0)
+    delegate(world, "new", "writer", 3, 2.0, "2026-11-09")
+    assert [x.agent for x in costs(world).delegations] == ["writer"]
+    assert [x.agent for x in costs(world, since="").delegations] == ["reviewer", "writer"]
+    assert [x.agent for x in costs(world, since="", version=1).delegations] == ["reviewer"]
+    assert [x.agent for x in costs(world, version=1).delegations] == []
+
+
+def test_an_agent_that_delegates_to_nobody_reads_its_own_cost_alone(world):
+    lead(world, 1, "2026-11-10", 2.0)
+    got = costs(world)
+    assert (got.delegations, got.own_usd, got.delegated_usd) == ([], 2.0, 0.0)
+
+
+def test_what_an_agent_gives_to_its_own_role_is_its_own_not_a_delegation(world):
+    lead(world, 1, "2026-11-10", 2.0)
+    delegate(world, "again", "lead", 1, 3.0)
+    got = costs(world)
+    assert (got.delegations, got.own_usd) == ([], 5.0)

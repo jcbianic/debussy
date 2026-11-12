@@ -2698,6 +2698,76 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+test("on a card's page the course and the tabs stay under its compact header, in that order, from the first tab to the last", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des barres qui restent", board: "livraison" }) });
+  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await page.locator(".page-head").waitFor();
+  await page.click("[data-test=card-tab-demo]");
+  await page.locator("[data-test=card-panel]").waitFor();
+  // A wedge after the panel's content makes the page tall, whatever the window (a rule, not a node: a render of the panel would drop a node).
+  await page.addStyleTag({ content: ".card-panel::after { content: ''; display: block; height: 2000px; }" });
+  for (const [width, height] of [[1280, 800], [800, 800]]) {   // the tabs in a column, then in a row
+    await page.setViewportSize({ width, height });
+    // Scrolled again until compact: the route change of a tab may bring the page back to its top once more.
+    await page.waitForFunction(() => { scrollTo(0, document.documentElement.scrollHeight); return document.querySelector(".page").hasAttribute("data-compact"); });
+    const at = await page.evaluate(() => {
+      const top = (q) => document.querySelector(q).getBoundingClientRect().top;
+      return { head: top(".page-head"), course: top(".card-course"), courseH: document.querySelector(".card-course").offsetHeight, tabs: top(".card-tabs") };
+    });
+    assert.equal(at.head, 68, `${width}: the header is not docked under the bar`);
+    assert.equal(at.course, 68 + 56, `${width}: the course is at ${at.course}, not under the compact header`);
+    assert.equal(at.courseH, 40, `${width}: the course is ${at.courseH} px tall`);
+    assert.equal(at.tabs, 68 + 56 + 40, `${width}: the tabs are at ${at.tabs}, not under the course`);
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("on a card's Échange tab the page does not scroll: the thread alone does, and its composer stays in the window; on a window under 520 px tall the page scrolls instead", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const brief = Array.from({ length: 30 }, (_, i) => `Une ligne du brief, la ${i + 1}.`).join("\n\n");
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange qui tient", brief, board: "livraison" }) });
+  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await page.locator(".page-head").waitFor();
+  await page.click("[data-test=card-tab-talk]");
+  await page.locator("[data-test=card-tell]").waitFor();
+  for (let i = 1; i <= 6; i++) {   // a thread longer than the room it has
+    await page.fill("[data-test=card-tell]", `Message ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+    await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
+    await page.locator("[data-test=chat]", { hasText: `Message ${i} :` }).waitFor();
+  }
+  const measure = () => page.evaluate(() => ({
+    scroll: document.documentElement.scrollHeight, window: innerHeight,
+    tell: document.querySelector("[data-test=card-tell]").getBoundingClientRect().bottom,
+    thread: (({ scrollHeight, clientHeight }) => ({ scrollHeight, clientHeight }))(document.querySelector(".chat__scroll")),
+  }));
+  for (const [width, height] of [[1280, 800], [800, 800]]) {
+    await page.setViewportSize({ width, height });
+    const m = await measure();
+    assert.ok(m.scroll <= m.window, `${width}×${height}: the page is ${m.scroll} px tall in a window of ${m.window}`);
+    assert.ok(m.thread.scrollHeight > m.thread.clientHeight, `${width}×${height}: the thread does not scroll by itself`);
+    assert.ok(m.tell <= m.window, `${width}×${height}: the composer ends at ${m.tell}, out of the window`);
+    // The brief unfolded scrolls by itself, and does not push the composer out.
+    const toggle = page.locator("[data-test=card-brief] [data-test=clamp-toggle]");
+    if (await toggle.count()) {
+      await toggle.click();
+      const open = await measure();
+      assert.ok(open.scroll <= open.window && open.tell <= open.window, `${width}×${height}: the brief unfolded pushes the page or the composer out`);
+      await toggle.click();
+    }
+  }
+  // Short of room (a phone on its side): the page scrolls, and the composer is reached.
+  await page.setViewportSize({ width: 800, height: 480 });
+  const short = await measure();
+  assert.ok(short.scroll > short.window, "on a window 480 px tall the page should scroll");
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const reached = await page.evaluate(() => document.querySelector("[data-test=card-tell]").getBoundingClientRect().bottom <= innerHeight);
+  assert.ok(reached, "the composer cannot be reached on a window 480 px tall");
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("a link in the meta of a compact header is seen when Tab reaches it: the clip lifts while it holds the focus", async () => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(`${BASE}/instance`);
@@ -2777,6 +2847,43 @@ test("a card whose orchestrator rested without a word is stalled after the board
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
 });
 
+test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", async () => {
+  // a card whose orchestrator delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  mkdirSync(join(instance, "agents"), { recursive: true });   // a writer below the orchestrator in the line: it may delegate to it
+  writeFileSync(join(instance, "agents", "writer.toml"), 'reports_to = "card-orchestrator"\ninstructions = "Tu écris."\n');
+  const brief = "Livre.\nASSIGN to=writer name=cout-sous brief=Fais la partie.";
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui délègue", board: "livraison", brief }) })).json();
+  let cost;   // the card's cost has the delegate in it once its run ended
+  for (let i = 0; i < 300 && !(cost?.parts.length > 1 && cost.total_usd > 0.05); i++) {
+    cost = await (await gateway(`/cards/${id}/cost`)).json().catch(() => undefined);
+    if (!(cost?.parts.length > 1 && cost.total_usd > 0.05)) await new Promise((r) => setTimeout(r, 200));
+  }
+  await page.goto(`${BASE}/organisation/card-orchestrator?view=costs`);
+  if (page.url().includes("/login")) {   // run alone, the browser is not yet at the door's other side
+    await page.goto(`${BASE}/login#${key}`);
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+    await page.goto(`${BASE}/organisation/card-orchestrator?view=costs`);
+  }
+  await hydrated();
+  const costs = page.locator("[data-test=agent-costs]");
+  await costs.getByText("Coût moyen").first().waitFor();   // a session's cost, from the brick
+  await page.locator("[data-test=agent-delegations] [data-test=agent-delegated]", { hasText: "writer" }).waitFor();   // who it delegated to
+  await page.locator("[data-test=agent-cost-window] button", { hasText: "7 jours" }).click();
+  await page.waitForURL(/window=7/);
+  await costs.getByText("Coût moyen").first().waitFor();   // read again over the other window
+  await page.locator("[data-test=agent-runs]").waitFor();   // the runs a task takes
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await page.click("[data-test=card-tab-timeline]");
+  const split = page.locator("[data-test=card-cost]");
+  await split.locator("[data-test=card-cost-total]").waitFor();
+  assert.ok((await page.locator("[data-test=card-cost-parts] [data-test=card-cost-row]").count()) >= 2);   // the orchestrator and the agent it delegated to
+  assert.match(await page.locator("[data-test=card-cost-parts]").innerText(), /writer/);
+  assert.ok((await page.locator("[data-test=card-cost-models] [data-test=card-cost-row]").count()) >= 1);   // by model
+  assert.ok((await page.locator("[data-test=card-cost-phases] [data-test=card-cost-row]").count()) >= 1);   // by phase
+});
+
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {
   // last of the file: the agent it plays stays listed on the Organisation page; only an agent whose file writes `conversation = true` is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
@@ -2811,6 +2918,35 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.locator("[data-test=agent-talk-open]").click();
   await pick.getByRole("button", { name: `${names[1]} (archivée)` }).waitFor();
   await page.keyboard.press("Escape");
+});
+
+test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", async () => {
+  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  try {
+    assert.equal(run("sleep", "120").status, 0);
+    assert.equal(run("sleep", "121").status, 0);
+    await page.goto(`${BASE}/observability`);
+    await page.locator("[data-test=tab-File]").click();   // the tab the queue's layer declares beside Machine and Quota
+    const running = page.locator("[data-test=queue-working] [data-test=queue-job-1]");
+    const waiting = page.locator("[data-test=queue-waiting] [data-test=queue-job-2]");
+    await running.waitFor();
+    assert.match(await running.innerText(), /sleep 120/);
+    await waiting.waitFor();
+    assert.match(await waiting.innerText(), /1 job en cours sur 1 : en attente d'une place/);
+    await waiting.click();   // its output: it has not begun
+    await page.locator("[data-test=queue-output-empty]").getByText("Il n'a pas commencé.").waitFor();
+    await waiting.locator("[data-test=queue-cancel]").click();   // confirmed in a second step
+    await waiting.locator("[data-test=queue-cancel-confirm]").click();
+    const gone = page.locator("[data-test=queue-history] [data-test=queue-job-2]");
+    await gone.waitFor();
+    assert.match(await gone.innerText(), /annulé/);
+    await running.locator("[data-test=queue-cancel]").click();
+    await running.locator("[data-test=queue-cancel-confirm]").click();
+    await page.locator("[data-test=queue-history] [data-test=queue-job-1]").waitFor();   // its process group is stopped first (5 s at most)
+    assert.deepEqual((await (await gateway("/queue/jobs")).json()).map((j) => j.state), ["cancelled", "cancelled"]);
+  } finally {   // whatever the test left, a job that still runs is stopped
+    for (const id of [1, 2]) await gateway(`/queue/jobs/${id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
+  }
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

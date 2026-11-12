@@ -26,7 +26,7 @@
   agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, the
                              comparison of each post it holds, its learnings and what they proposed against its file now (a read of
                              every file, for who reports to it, and of the bricks above's: the same)
-  costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series (a read of files, never polled)
+  costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
   compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
                              version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
@@ -77,6 +77,7 @@ from debussy.agent.views import (
     ComparedAgent,
     ComparedVersion,
     CostDay,
+    DelegatedCosts,
     Delegation,
     DepartmentView,
     Learning,
@@ -85,6 +86,7 @@ from debussy.agent.views import (
     PostBox,
     PostComparison,
     PostWork,
+    RunsToSolve,
     SessionCosts,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, key
@@ -446,7 +448,8 @@ class Assignments:
 
     def costs(self, id: str, since: str | None = None, until: str | None = None, version: int | None = None) -> AgentCosts:
         """What a session of `id` costs: the mean, the median, the p90 and the histogram of the cost of its sessions, and their cost
-        day by day. A session alone (its sub-sessions and delegations are other sessions), counted whole on the day it started, in the
+        day by day, and what its delegations cost (given in the window, by the day they were born, the tree of each: its own sessions and
+        what it delegated in its turn) beside its own sessions. A session alone (its sub-sessions and delegations are other sessions), counted whole on the day it started, in the
         window `since`..`until` (days, both included; by default the last `d.DEFAULT_DAYS` days up to today, `since=""` from the first
         session), of the assignments born of `version` (`AgentVersion.number`) when given. The ledger and the files that say an agent
         exists; the lock is not held for them."""
@@ -464,7 +467,16 @@ class Assignments:
                 raise not_found("VERSION", f"pas de version {version} de l'agent {id!r}")
         with self._lock:
             sessions = self._sessions.find(owners=[_own(a) for a in held], archived=None) if held else []
+            given = self._store.listed(owners=[d.parse_owner(_own(a)) for a in held], archived=None) if held else []
+            given = [g for g in given if g.entry.role != id and d.within(g.entry.born_at, first, last)]
+            trees = self._store.measured([g.entry.id for g in given if g.entry.id is not None])
+            runs = {_own(a): 0 for a in held if d.within(a.entry.born_at, first, last)}
+            for s in self._sessions.find(owners=list(runs), archived=None) if runs else []:
+                runs[s.owner] += s.runs
+        ended = {key(d.parse_owner(o.owner)): o.outcome for w in self._works(id) for o in w.owners}
         chosen = [(s.started_at, s.cost_usd) for s in sessions if d.within(s.started_at, first, last)]
+        own = round(sum(c for _, c in chosen), 4)
+        given_trees = d.delegated([(g.entry.role, trees.get(g.entry.id or 0, (0.0, []))[0]) for g in given], own)
         return AgentCosts(
             agent=id,
             version=version,
@@ -472,6 +484,10 @@ class Assignments:
             until=last,
             sessions=SessionCosts.of(d.distribution([c for _, c in chosen])),
             series=[CostDay.of(x) for x in d.series(chosen, first, last)],
+            own_usd=own,
+            delegated_usd=round(sum(x.cost_usd for x in given_trees), 4),
+            delegations=[DelegatedCosts.of(x, known.names) for x in given_trees],
+            runs=RunsToSolve.of(d.runs_to_solve([(ended.get(key(a.entry.owner), ""), runs[_own(a)]) for a in held if _own(a) in runs])),
         )
 
     def compared(self, id: str) -> AgentComparisons:

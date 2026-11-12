@@ -12,4 +12,5 @@ def test_agents_md_asks_for_frugal_tests() -> None:
     assert "\n## Test frugally\n" in text
     section = text.split("\n## Test frugally\n", 1)[1].split("\n## ", 1)[0]
     assert "debussy host show" in section
-    assert len(section.split("\n- ")) - 1 == 7
+    assert "debussy test" in section and "debussy run -- <command>" in section and "--detach" in section and "not a boundary" in section
+    assert len(section.split("\n- ")) - 1 == 8

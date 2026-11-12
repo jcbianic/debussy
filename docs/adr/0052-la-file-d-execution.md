@@ -43,8 +43,8 @@ une place se libère, dans l'ordre d'arrivée) ; **la machine retient** (livré,
 qu'**un** job par tour. Baisser la capacité n'interrompt rien (ADR 0034 D5). Queue ne nomme pas Host : `build.py` lui remet `queue_pressure(host)`, un rappel
 `() -> Pressure` (niveau, et en mots ce qui est chargé) qui lit **le pire du CPU et de la mémoire** dans les mesures de Host, non son niveau global, qui compte aussi le swap
 (en `warn` à lui seul, d'ordinaire) et le disque : attendre ne libère ni l'un ni l'autre. Le rappel est appelé **sans le verrou du grand livre**, une fois par passe et
-par `get` ; `list`, que la console sonde, ne lit pas la machine et ne dit que la capacité (« en attente de la passe du moteur » sinon) ; `run show` dit « machine saturée :
-cpu 91 % : en attente ». Limite connue : les mesures de CPU de Host retardent d'un échantillon, d'où le job par tour à `warn`.
+par `get` ; `list`, que la console sonde, ne lit pas la machine : elle dit la capacité et **ce que la dernière passe en a vu** (celle de la passerelle, toutes les 2 s : « machine saturée : cpu 91 % : en attente »),
+et « en attente de la passe du moteur » sinon ; `run show` lit la machine à l'instant. Limite connue : les mesures de CPU de Host retardent d'un échantillon, d'où le job par tour à `warn`.
 
 **D5. Les réglages d'instance sont une ligne du grand livre** (livré, tranche 4). La table `queue_ceilings` (`id` = 1 ; `cap`, `timeout_s`, `hold_at`, nuls
 tant que rien n'est réglé) est celle de la brique Queue. Précédence de l'ADR 0049 D2 : le grand livre, puis `DEBUSSY_QUEUE_CAP`, `DEBUSSY_QUEUE_TIMEOUT`,
@@ -88,6 +88,13 @@ tout est en ligne. La première étape en échec arrête le reste (exit 1, avec 
 **un seul job** pour toute la suite (`debussy test` en ligne sous lui), imprime son id, et la session suit avec `debussy run wait --id N` : l'appel d'outil Bash a un délai, que la suite peut dépasser. **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de
 lancer `node --test` elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est jamais présentée comme une frontière.
 
+**L'adoption** (livrée, tranche 9) : aucun hook, des consignes. La section « Tester » de `orchestration()` (le brief de l'orchestrateur d'une carte, écrite seulement quand son board déclare des
+`[[test]]`) dit de passer par `debussy test`, `debussy test --list`, `debussy run -- <commande>` et, au-delà de deux minutes, `--detach` puis `debussy run wait --id N` ; elle ne copie pas les
+étapes. Board nomme les commandes de Queue, au-dessous de lui, sans plomberie : la règle des commandes d'une brique au-dessus ne le concerne pas. « Test frugally » d'`AGENTS.md` et les `--help` de
+`debussy run` et `debussy test` disent la même chose. Les étapes du board `debussy` (`docs/operating/test-steps-debussy.md`) sont à copier dans l'instance. **Limites** (ADR 0018) : rien n'empêche
+un `pnpm e2e` nu ; sans hook, aucun rappel à l'erreur, seule la consigne lue au début agit ; le texte du dépôt cible la concurrence ; les sous-sessions ne la lisent pas forcément. On saura si elle suffit
+en relevant, quelques semaines après, les pics de charge de Host contre `debussy run list` : s'il en reste sans job, **le hook revient** (son design est mis de côté, non supprimé).
+
 **D8. L'interface.** `debussy run -- <commande>` dépose, attend dans le terminal et rend la sortie en direct et le code retour de la commande
 (`--detach` rend l'id) ; `run list|show|cancel|output|ceilings`. La console liste ce qui tourne et ce qui attend, la raison de l'attente, la sortie
 (un verbe à part, `output`, hors de ce que la console sonde) et annule.
@@ -96,7 +103,18 @@ lancer `node --test` elle-même ; la file protège de l'oubli, pas d'une session
 `GET /queue/jobs/{id}` (lit aussi la charge de la machine pour dire qu'elle retient : pas fait pour être sondé), `GET /queue/jobs/{id}/output?offset=` (la lecture du fichier, le verrou relâché),
 `POST /queue/jobs/{id}/cancel`, `GET|PUT /queue/ceilings` ; et, sur les routes d'un board, `GET|PUT /boards/{id}/queue-share` et `GET /boards/{id}/test` (ses étapes de test). Elle agit comme le Directeur
 (ADR 0027) : régler est à lui, une session qui passe par la CLI est refusée (`DIRECTOR_ONLY`, 409). Annuler est au **propriétaire du job ou au Directeur** (`NOT_YOURS`, 409/exit 3, pour une autre
-session : une garde contre l'erreur, jamais une frontière, ADR 0018). La liste n'est pas bornée : elle grossit avec l'historique, une pagination ou une purge viendra avec la console.
+session : une garde contre l'erreur, jamais une frontière, ADR 0018). La liste est bornée : les jobs qui attendent ou courent et les derniers qui sont terminés (`?history=N`, 50 par défaut, 500 au plus, `Queue.list(history)`), la console demande les 20 derniers.
+
+**La console** (livrée, tranche 8b, `console/layers/queue/`) : l'onglet **File** de la page Observabilité, comme Machine et Quota (la meta `observability` de sa page) : ce qui tourne (depuis quand, le délai
+restant avant son timeout), ce qui attend (son rang et pourquoi, dit par la brique : la console ne le recalcule pas), l'historique récent, la sortie du job choisi et « Annuler » en deux étapes. La liste
+est relue toutes les 5 s (le grand livre seul, et une réponse identique n'est pas redessinée) ; la sortie, un verbe à part, est lue par son offset quand un job est choisi, quand son état change (sa fin
+apporte les dernières lignes) et tant qu'il tourne, jamais au tic d'un job qui ne tourne pas. **Le rail et l'instance** (livrés, tranche 8c) : le rail de l'onglet File lit les réglages d'instance (plafond, délai en minutes, niveau qui retient, chacun avec son origine, ses bornes lues de la
+passerelle) et le Directeur les règle ou rend la main à l'environnement ; une session ne passe pas par la console. Ce que **l'instance** dit au Directeur : une ligne `queue_held` (ton `warn`,
+sans acte) quand la machine retient la file, c'est-à-dire qu'un job attend et que la dernière passe a vu la machine au niveau qui retient (`Queue.held`, la mémoire et le grand livre, rien d'extérieur :
+la page de l'instance est sondée) ; `build.py` la lui remet (`queue_held=`), l'instance ne nomme pas Queue.
+
+Les modèles de Queue ont leur nom (`QueueCeilings`, `SetQueueCeilings`) : ceux de Session, `Ceilings`
+et `SetCeilings`, les masquaient dans le contrat OpenAPI.
 
 ## Le découpage
 

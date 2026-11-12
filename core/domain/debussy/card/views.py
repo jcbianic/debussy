@@ -25,7 +25,7 @@ from debussy.board import (
 )
 from debussy.card import stats as st
 from debussy.card import timeline as tl
-from debussy.card.model import CardEntry, issue_url
+from debussy.card.model import CardEntry, Part, issue_url
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import SessionView
@@ -891,3 +891,50 @@ class Timeline(View):
                 for p in t.phases
             ],
         )
+
+
+class CostPart(View):
+    """What an agent cost a card in one part (`orchestrator`, `delegation`, or `direct`: a session given to the card by hand, no agent):
+    how many assignments of it, and their cost with their sub-sessions' (USD)."""
+
+    part: Part
+    agent: str
+    count: int
+    cost_usd: float
+
+
+class CostModel(View):
+    """What a model cost a card (USD), and its family (opus, sonnet, haiku, other). `estimated`: a run did not say which model served it,
+    so the model its session asked for stands in."""
+
+    model: str
+    family: str
+    cost_usd: float
+    estimated: bool = False
+
+
+class CostFamily(View):
+    family: str
+    cost_usd: float
+    estimated: bool = False
+
+
+class CostPhase(View):
+    """What the runs cost in a state the card went through, as its timeline spreads them (`state` empty: before its first state)."""
+
+    state: str
+    label: str
+    cost_usd: float
+
+
+class CardCost(View):
+    """What a card cost (USD) and how it splits, three ways that each add up to `total_usd` (the orchestrator and the delegations below it,
+    the sessions given to the card by hand: the masters of its board are not imputed to it): by who worked (`parts`: one line per
+    agent, delegations to each agent delegated to apart), by model (`models`, and `families` of them), and by phase of its timeline."""
+
+    card: int
+    total_usd: float
+    parts: list[CostPart]
+    models: list[CostModel]
+    families: list[CostFamily]
+    phases: list[CostPhase]
