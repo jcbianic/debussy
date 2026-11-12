@@ -21,6 +21,7 @@ const tiles = computed(() => {
       <section><h3 class="agent-costs__head">Répartition</h3><AgentCostHistogram :costs="costs" /></section>
       <section><h3 class="agent-costs__head">Évolution</h3><AgentCostSeries :costs="costs" /></section>
       <section><h3 class="agent-costs__head">Délégations</h3><AgentCostDelegations :costs="costs" /></section>
+      <section><h3 class="agent-costs__head">Runs pour résoudre une tâche</h3><AgentRunsToSolve :costs="costs" /></section>
     </template>
   </div>
 </template>
