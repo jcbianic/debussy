@@ -318,16 +318,16 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
     )
     client.post("/cards", json={"title": "T", "board": "auto"})
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
-    plan.write_text(
-        "[[keys]]\nid = 'home'\nlabel = 'Accueil'\nexpect = 'Rien ne déborde.'\n"
-        "[[shots]]\nfile = 'a.png'\nkey = 'home'\nside = 'before'\nref = 'v5'\n"
-    )
+    plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'before'\nref = 'v5'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
-    _, shot = world.cards.deposit_set("1", "screens", [plan, png])
+    head = world.commit()
+    [shot] = world.cards.deposit_set("1", "screens", [plan, png])
     ok = client.post("/cards/1/comments", json={"artifact": shot.id, "text": "Le bandeau déborde."})
     assert ok.status_code == 200 and ok.json()["text"] == "Le bandeau déborde."
     [screens] = [t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens"]
-    [proof] = screens["versions"][0]["proofs"]
+    [version] = screens["versions"]
+    assert version["commit"] == head
+    [proof] = version["proofs"]
     assert (proof["key"], proof["before"]["ref"], proof["before"]["comments"][0]["actor"], proof["after"]) == (
         "home",
         "v5",
