@@ -166,7 +166,8 @@ def run_tests(
     ] = None,
 ) -> None:
     """Run the steps to pass before pushing, in this repository's tree: the board's (`[[test]]`), else Debussy's own. A light step runs
-    here, a heavy one goes through the queue; the first failure stops the rest (exit 1)."""
+    here, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. For a long suite
+    (a tool call has a time limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
     s = Site.of(wiring.settings())
     d = wiring.debussy()
     who = caller_of(d)

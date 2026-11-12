@@ -2877,6 +2877,43 @@ test("a card whose orchestrator rested without a word is stalled after the board
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
 });
 
+test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", async () => {
+  // a card whose orchestrator delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  mkdirSync(join(instance, "agents"), { recursive: true });   // a writer below the orchestrator in the line: it may delegate to it
+  writeFileSync(join(instance, "agents", "writer.toml"), 'reports_to = "card-orchestrator"\ninstructions = "Tu écris."\n');
+  const brief = "Livre.\nASSIGN to=writer name=cout-sous brief=Fais la partie.";
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui délègue", board: "livraison", brief }) })).json();
+  let cost;   // the card's cost has the delegate in it once its run ended
+  for (let i = 0; i < 300 && !(cost?.parts.length > 1 && cost.total_usd > 0.05); i++) {
+    cost = await (await gateway(`/cards/${id}/cost`)).json().catch(() => undefined);
+    if (!(cost?.parts.length > 1 && cost.total_usd > 0.05)) await new Promise((r) => setTimeout(r, 200));
+  }
+  await page.goto(`${BASE}/organisation/card-orchestrator?view=costs`);
+  if (page.url().includes("/login")) {   // run alone, the browser is not yet at the door's other side
+    await page.goto(`${BASE}/login#${key}`);
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+    await page.goto(`${BASE}/organisation/card-orchestrator?view=costs`);
+  }
+  await hydrated();
+  const costs = page.locator("[data-test=agent-costs]");
+  await costs.getByText("Coût moyen").first().waitFor();   // a session's cost, from the brick
+  await page.locator("[data-test=agent-delegations] [data-test=agent-delegated]", { hasText: "writer" }).waitFor();   // who it delegated to
+  await page.locator("[data-test=agent-cost-window] button", { hasText: "7 jours" }).click();
+  await page.waitForURL(/window=7/);
+  await costs.getByText("Coût moyen").first().waitFor();   // read again over the other window
+  await page.locator("[data-test=agent-runs]").waitFor();   // the runs a task takes
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await page.click("[data-test=card-tab-timeline]");
+  const split = page.locator("[data-test=card-cost]");
+  await split.locator("[data-test=card-cost-total]").waitFor();
+  assert.ok((await page.locator("[data-test=card-cost-parts] [data-test=card-cost-row]").count()) >= 2);   // the orchestrator and the agent it delegated to
+  assert.match(await page.locator("[data-test=card-cost-parts]").innerText(), /writer/);
+  assert.ok((await page.locator("[data-test=card-cost-models] [data-test=card-cost-row]").count()) >= 1);   // by model
+  assert.ok((await page.locator("[data-test=card-cost-phases] [data-test=card-cost-row]").count()) >= 1);   // by phase
+});
+
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {
   // last of the file: the agent it plays stays listed on the Organisation page; only an agent whose file writes `conversation = true` is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });

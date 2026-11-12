@@ -51,7 +51,7 @@ class RunGroup(typer.core.TyperGroup):
 app = typer.Typer(
     cls=RunGroup,
     invoke_without_command=True,
-    help="The line of long commands: queue one with `debussy run -- <command>`, see what waits and what ran.",
+    help="The line of long commands: queue one with `debussy run -- <command>`, see what waits and what ran. Heavy commands (the full suite, e2e, builds) go through the line, not bare; past two minutes of a tool call, `--detach`, then `debussy run wait --id N` and `debussy run output --id N`. A guard against forgetting, not a boundary: nothing stops a command from running outside it.",
 )
 
 IdOption = Annotated[int, typer.Option("--id", help="The job's id.")]
