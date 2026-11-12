@@ -307,8 +307,6 @@ FOR_TESTS = {
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes) and the GitHub values it plays
     "board": {
         "BoardFiles",
-        "ApplyPreset",  # the request of `apply_preset` and the view of a preset: the CLI and the gateway use them in card 47, 2/3
-        "PresetView",
         "AUTHOR_ROLE",
         "MASTER_ROLE",
         "ORCHESTRATOR_ROLE",
@@ -329,7 +327,6 @@ FOR_TESTS = {
     "instance": {"UPSTREAM", "upstream", "Phase"},  # Debussy's repository, played; a phase a test builds
 }
 VERBS_FOR_TESTS = {
-    "board": {"apply_preset"},  # ADR 0054: no edge applies a preset yet; the CLI and the gateway do in the next slice (card 47, 2/3)
     "card": {"deposit"},
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
 

@@ -432,6 +432,38 @@ def test_set_changes_a_board_s_name_description_icon_and_colour_alone(world, cli
     assert cli("board", "set", "--id", "absent", "--name", "x").exit_code == 1
 
 
+PACE = (
+    LIVRAISON
+    + '[[presets]]\nid = "framing"\nlabel = "Cadrage"\n[presets.states]\ndoing = 1\n'
+    + '[[presets]]\nid = "building"\n[presets.states]\ndoing = 0\n'
+)
+
+
+def test_a_boards_presets_are_listed_and_one_is_applied_with_the_turns_said(world, cli):
+    world.define("b", PACE)
+    listed = cli("board", "preset", "--id", "b")
+    assert listed.exit_code == 0 and listed.output.splitlines() == ["framing  « Cadrage »", "building  « building »"]
+    assert json.loads(cli("board", "preset", "--id", "b", "--json").output)["presets"] == [
+        {"id": "framing", "label": "Cadrage"},
+        {"id": "building", "label": "building"},
+    ]
+    r = cli("board", "preset", "--id", "b", "--name", "framing")
+    assert r.exit_code == 0 and r.output.strip() == "capacity b: no limit; at work: none; none in line"
+    assert json.loads(cli("board", "preset", "--id", "b", "--name", "building", "--json").output)["capacity"] == 0
+    assert cli("board", "preset", "--id", "b").output.splitlines()[1] == "building  « building »  (applied)"
+    cli("board", "capacity", "--id", "b", "--state", "doing", "--value", "2")
+    assert cli("board", "preset", "--id", "b").output.splitlines()[1].endswith("(applied, then changed)")
+
+
+def test_a_preset_that_is_unknown_or_missing_its_board_is_refused(world, cli):
+    world.define("b", PACE)
+    assert cli("board", "preset", "--id", "b", "--name", "nope").exit_code == 1
+    assert cli("board", "preset", "--id", "zz").exit_code == 1
+    assert cli("board", "preset").exit_code == 2
+    world.define("c", LIVRAISON)
+    assert cli("board", "preset", "--id", "c").output.strip() == "c: no preset"
+
+
 def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(world, cli):
     for id in ("a", "b", "c"):
         world.define(id, LIVRAISON.replace('name = "Livraison"', f'name = "Board {id}"' + ("\nself = true" if id == "b" else "")))
