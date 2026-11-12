@@ -86,6 +86,7 @@ from debussy.agent.views import (
     PostBox,
     PostComparison,
     PostWork,
+    RunsToSolve,
     SessionCosts,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, key
@@ -469,6 +470,10 @@ class Assignments:
             given = self._store.listed(owners=[d.parse_owner(_own(a)) for a in held], archived=None) if held else []
             given = [g for g in given if g.entry.role != id and d.within(g.entry.born_at, first, last)]
             trees = self._store.measured([g.entry.id for g in given if g.entry.id is not None])
+            runs = {_own(a): 0 for a in held if d.within(a.entry.born_at, first, last)}
+            for s in self._sessions.find(owners=list(runs), archived=None) if runs else []:
+                runs[s.owner] += s.runs
+        ended = {key(d.parse_owner(o.owner)): o.outcome for w in self._works(id) for o in w.owners}
         chosen = [(s.started_at, s.cost_usd) for s in sessions if d.within(s.started_at, first, last)]
         own = round(sum(c for _, c in chosen), 4)
         given_trees = d.delegated([(g.entry.role, trees.get(g.entry.id or 0, (0.0, []))[0]) for g in given], own)
@@ -482,6 +487,7 @@ class Assignments:
             own_usd=own,
             delegated_usd=round(sum(x.cost_usd for x in given_trees), 4),
             delegations=[DelegatedCosts.of(x, known.names) for x in given_trees],
+            runs=RunsToSolve.of(d.runs_to_solve([(ended.get(key(a.entry.owner), ""), runs[_own(a)]) for a in held if _own(a) in runs])),
         )
 
     def compared(self, id: str) -> AgentComparisons:

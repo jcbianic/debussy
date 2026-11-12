@@ -131,6 +131,10 @@ export const toCostsQuery = (w: CostWindow, today: Date = new Date()): Record<st
 export const costBars = (c: AgentCosts) =>
   c.sessions.histogram.map((b, i) => ({ key: i, label: `${usd(b.low)} à ${usd(b.high)}`, value: b.count, text: String(b.count) }));
 
+/** The bars of the histogram of the runs it takes to solve a task: a bar for each number of runs, with its assignments. */
+export const runBars = (c: AgentCosts) =>
+  c.runs.histogram.map((b) => ({ key: b.runs, label: `${b.runs} run(s)`, value: b.count, text: String(b.count) }));
+
 /** The bars of the series: a day each, the dollars its sessions cost. */
 export const costDays = (c: AgentCosts) =>
   c.series.map((d) => ({ key: d.day, label: d.day, value: d.cost_usd, text: `${usd(d.cost_usd)} · ${d.sessions} session(s)` }));
