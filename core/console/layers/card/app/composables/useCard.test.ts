@@ -32,6 +32,8 @@ test("the answers of a questionnaire go in one send, a list, and the card is rea
   assert.equal(await result.answer(list), true);
   assert.equal(gateway.to("POST /api/cards/1/answers").length, 1);
   assert.deepEqual(gateway.to("POST /api/cards/1/answers")[0]!.body, list);
+  assert.equal(await result.answer({ answers: list, closing: "Merci" }), true);   // with a closing word: one body, the word beside the answers
+  assert.deepEqual(gateway.to("POST /api/cards/1/answers")[1]!.body, { answers: list, closing: "Merci" });
   await settle();
   await unmount();
 });
