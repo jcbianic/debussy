@@ -479,7 +479,8 @@ What a card is doing now, in one word the core computes from its state, what it 
 the decisions he alone takes) and its assignments' sessions: *done*, *asks* (an answer from the Director), *awaits* (his verdict;
 never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running*, *queued* (a gate holds
 its orchestrator, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
-state. A lane has one too, by the same rule (ADR 0024). French: *activité*.
+state. A lane has one too, by the same rule (ADR 0024). The cards that *await* the Director are those whose activity is *awaits* or
+*asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous ». French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
 **Capacity**:

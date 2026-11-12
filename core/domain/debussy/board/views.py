@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.agent import Agent, AssignmentView
-from debussy.board import definition
+from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -512,6 +512,7 @@ class BoardView(View):
     presets: list[PresetView] = []  # the sets of settings its file declares, in its order (ADR 0053)
     preset: str = ""  # the last preset applied, still declared by its file; kept by the ledger; empty: none
     modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
+    post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
@@ -539,6 +540,7 @@ class BoardView(View):
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
+            post=poste.addressee(b.id) is not None,
             problem=problem,
         )
 
@@ -589,6 +591,7 @@ class BoardView(View):
             icon=x.icon,
             color=x.color,
             model=x.model,
+            post=x.model == poste.NAME,
         )
 
 
