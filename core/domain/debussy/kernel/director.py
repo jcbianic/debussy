@@ -7,7 +7,10 @@ Shared by the gateway, which checks them, and the CLI, which makes them; never a
     c.key()                         the key, made at first need
     c.login()                       the login set, or None
     c.set_login(name, password)     the login set, replacing the former one; a name or a password that will not do: INVALID
-    login.opens(name, password)     whether they open it"""
+    login.opens(name, password)     whether they open it
+    c.avatar()                      the Director's image (bytes and content type), or None
+    c.set_avatar(data, type)        the image kept (PNG, JPEG or WebP, `AVATAR_MAX` bytes at most), replacing the former one; else INVALID
+    c.clear_avatar()                the image removed"""
 
 from __future__ import annotations
 
@@ -23,6 +26,8 @@ from debussy.kernel.errors import invalid
 
 NAME_MAX = 60
 PASSWORD_MIN = 8
+AVATAR_MAX = 512 * 1024
+AVATAR_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}  # content type -> the file's extension
 SCRYPT = (2**15, 8, 1)  # n, r, p: about a tenth of a second, 32 MiB
 
 
@@ -76,13 +81,51 @@ class Credentials:
         self._write(self.runtime / "director.login", json.dumps({"name": login.name, "password": login.hashed}) + "\n")
         return login
 
-    def _write(self, path: Path, text: str) -> None:
+    def avatar(self) -> tuple[bytes, str] | None:
+        """The Director's image and its content type; None while there is none."""
+        for content_type, extension in AVATAR_TYPES.items():
+            try:
+                return (self.runtime / f"director.avatar.{extension}").read_bytes(), content_type
+            except OSError:
+                continue
+        return None
+
+    def set_avatar(self, data: bytes, content_type: str) -> None:
+        """The Director's image: a PNG, a JPEG or a WebP (its content type is given, and its bytes must be of that kind) of
+        `AVATAR_MAX` bytes at most. It replaces the former one, whatever its type."""
+        content_type = content_type.split(";")[0].strip().lower()
+        if content_type not in AVATAR_TYPES:
+            raise invalid("AVATAR", "image invalide : PNG, JPEG ou WebP")
+        if not data or len(data) > AVATAR_MAX:
+            raise invalid("AVATAR", f"image invalide : non vide, {AVATAR_MAX // 1024} Ko au plus")
+        if not _is(content_type, data):
+            raise invalid("AVATAR", f"image invalide : ce n'est pas un fichier {content_type}")
+        self.clear_avatar()
+        self._write(self.runtime / f"director.avatar.{AVATAR_TYPES[content_type]}", data)
+
+    def clear_avatar(self) -> None:
+        """The Director's image removed; nothing to do when there is none."""
+        for extension in AVATAR_TYPES.values():
+            (self.runtime / f"director.avatar.{extension}").unlink(missing_ok=True)
+
+    def _write(self, path: Path, content: str | bytes) -> None:
         """Written aside then put in place, readable by its user alone: the gateway never reads half a file."""
         self.runtime.mkdir(parents=True, exist_ok=True)
         aside = path.with_name(path.name + ".new")
-        with os.fdopen(os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-            f.write(text)
+        with os.fdopen(os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+            f.write(content.encode() if isinstance(content, str) else content)
         os.replace(aside, path)
+
+
+def _is(content_type: str, data: bytes) -> bool:
+    """Whether the bytes begin as a file of that type does (its signature)."""
+    match content_type:
+        case "image/png":
+            return data.startswith(b"\x89PNG\r\n\x1a\n")
+        case "image/jpeg":
+            return data.startswith(b"\xff\xd8\xff")
+        case _:
+            return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
 
 
 def _scrypt(password: str, salt: bytes, cost: tuple[int, int, int]) -> bytes:

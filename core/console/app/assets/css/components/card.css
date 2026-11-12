@@ -70,6 +70,7 @@
 .card-talk__start { display: flex; flex-direction: column; gap: 14px; }
 .card-panel__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .card-panel__head h2 { margin: 0; font-size: 17px; }
+.card-panel__description { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .card-panel__head > button { margin-left: auto; }
 .card-panel__head small { color: var(--sk-ink2); font-size: 12.5px; }
 .card-focus { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); color: var(--sk-accent); font-size: 12px; }
