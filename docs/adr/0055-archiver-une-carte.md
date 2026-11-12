@@ -29,12 +29,18 @@ par type), jamais l'agent. Le journal reste entier. Le fichier vit dans le runti
 dépôt versionné** ; une ligne `recap` du journal, genre du core, dit qui et quand ; le dernier fait foi. Distinct de la passation d'un
 master (ADR 0042, D5), qui est la mémoire d'un poste à son successeur.
 
-**D4. L'élagage des artefacts est une autre tranche, opt-in (`prune`, T4).** Ne garder que la dernière version de chaque type d'artefact
-est une suppression, irréversible, qui laisserait des commentaires du Directeur sans leur image : il n'entre pas avec le récap. S'il
-vient, c'est une clé de plus de `[archive]`, refusée sans récap, sur une carte non archivée, et qui écrit une ligne `pruned` au journal.
+**D4. L'élagage des artefacts est un opt-in, et il ne se défait pas.** Ne garder que la dernière version de chaque type d'artefact est
+une suppression : `debussy card prune` retire les fichiers des versions précédentes (un lien n'a pas de fichier et n'est jamais touché).
+Il prend une carte **finie ou archivée**, **avec son récap**, sinon il est refusé. Un dépôt reste, avec « gardé : commenté » dans la ligne
+`pruned` du journal, quand le **Directeur** l'a commenté : son commentaire parlerait d'une image qui n'est plus là. Un commentaire de
+session (ADR 0033) ne protège rien. Relancé, il ne retire rien et n'écrit rien. `[archive] prune = true` (faux par défaut) gouverne
+l'élagage **automatique** : c'est lui qui dit à l'archiviste d'élaguer. Le geste manuel, `card prune`, reste libre, que l'instance ait
+choisi l'opt-in ou non : le Directeur l'a posé ainsi, à côté de l'automatique.
 
-**D5. Le récap est écrit avant l'archivage, et la brique le tient.** Ni Session, Agent ni Board ne nomment une commande de Card : le
-texte dit à l'archiviste est écrit par Card.
+**D5. La brique exige le récap avant l'élagage ; archiver sans récap reste permis.** Le récap se garde avant tout ce qui ne se défait
+pas : `Cards.prune` le demande. `Cards.archive`, lui, n'en demande aucun, le geste manuel du Directeur devant rester possible : l'ordre
+« récap, élagage, archivage » est celui du message de l'archiviste, tenu par la brique pour ce qui est irréversible. Ni Session, Agent ni
+Board ne nomment une commande de Card : le texte dit à l'archiviste est écrit par Card.
 
 ## Ce qui n'est pas décidé
 
