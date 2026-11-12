@@ -92,6 +92,7 @@ Ton travail : mettre l'instance en place, puis la tenir à jour avec le Directeu
 
 Réponds en français, brièvement : ce que tu as fait, ce qui reste à décider par le Directeur."""
 
+STAGE_MASTER = "stage-master"  # the post the archivist holds at the final states: its agent is of that function
 INSTANCE_MASTER = "instance-master"  # the post the instance gives, its master's function (ADR 0042): the core's agent holds it
 FUNCTIONS = {INSTANCE_MASTER: "Instance Master"}  # the posts the instance gives, an agent's function among them, with its label
 CORE_AGENTS = (
@@ -242,11 +243,15 @@ class Upkeep:
         return defined
 
     def _archivist(self, i: Instance) -> None:
-        """`[archive] agent` is an agent the instance or the core declares: told to an unknown one, a card would never be archived, and
-        nothing would say so (a message is no barrier). INVALID saying so, as the Instance Master's post does."""
-        if i.archive is not None and i.archive.agent not in self._agents.functions():
-            why = f"archive.agent : l'agent {i.archive.agent!r} n'est déclaré ni par l'instance (agents/{i.archive.agent}.toml), ni par le core"
-            raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {why}")
+        """`[archive] agent` is an agent the instance or the core declares, of the function stage-master: the archivist holds that post at
+        the final states (ADR 0055), and told to an agent that cannot hold it a card would never be archived, with nothing to say so
+        (a message is no barrier). INVALID saying so, as the Instance Master's post does."""
+        if i.archive is None:
+            return
+        try:
+            read_post(i.archive.agent, "archive.agent", STAGE_MASTER, self._agents.functions())
+        except DomainError as e:
+            raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 
     def _post(self, i: Instance) -> Post:
         """The Instance Master's post of `i` (`[instance] master`, the core's agent when unwritten), in the grammar of a board's post,
