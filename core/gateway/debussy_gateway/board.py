@@ -4,7 +4,8 @@ GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most
                                      files that are no board
 POST   /boards                       {id, name?, brief?, repository?, clone?}  a board asked for (201): its author session starts in
                                      the instance's repository and writes its file; 404 NO_INSTANCE without an instance
-GET    /boards/{id}                  one board: its active definition, its clone, its master and the sessions it owns, its
+GET    /boards/{id}                  one board: its active definition (its `repositories`, one by default; `migration`, what to write
+                                     when its file says the former `[board] repository`), its clone, its master and the sessions it owns, its
                                      journal (no file: the console polls it); `problem` says why its active definition no longer
                                      reads
 GET    /boards/{id}/file             its file beside its active definition (same | changed | invalid | missing), a read of the
