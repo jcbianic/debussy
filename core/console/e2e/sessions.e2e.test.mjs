@@ -2798,11 +2798,7 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("on a short window the send button of the three conversations stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", async () => {
-  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
-  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un pied qui reste", board: "livraison" }) });
-  const card = (await made.json()).id;
+test("on a 560 px window the send button of the session page and of the board master stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", async () => {
   const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
   await page.setViewportSize({ width: 1280, height: 560 });
   // The send button of the composer `field`, whole in the window, the page itself still.
@@ -2856,24 +2852,44 @@ test("on a short window the send button of the three conversations stays in view
   await converse(talk, panel.locator("[data-test=chat]"), "Master");
   await failing(talk, "Master");
   await page.keyboard.press("Escape");
-  // A card's Échange: above the thread, its page keeps the header, the course and the tabs (about 260 px), so that 560 px leave the panel no room
-  // for a thread and a foot together (a failure's notice over three lines of text): the panel scrolls. From 700 px, the foot is in view.
-  await page.setViewportSize({ width: 1280, height: 700 });
-  await page.goto(`${BASE}/boards/livraison/cards/${card}`);
-  await page.click("[data-test=card-tab-talk]");
-  const tell = page.locator("[data-test=card-tell]");
-  await tell.waitFor();
-  await tell.fill("Premier message.");
-  await tell.press("Enter");
-  await page.locator("[data-test=chat]", { hasText: "Premier message." }).waitFor();
-  await converse(tell, page.locator("[data-test=chat]"), "Échange");
-  await failing(tell, "Échange");
   // A form's brief starts at its three lines (Enter sending it is tested with the shortcuts' session, above).
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(`${BASE}/instance/shortcuts`);
   const brief = await page.locator("[data-test=shortcuts-ask]").evaluate((el) => ({ shown: el.clientHeight, line: parseFloat(getComputedStyle(el).lineHeight) }));
   assert.ok(brief.shown >= 3 * brief.line && brief.shown < 4.5 * brief.line + 24, `the brief is ${brief.shown} px for lines of ${brief.line}`);
   errors.splice(before).forEach((e) => assert.match(e, /409/));
+});
+
+test("on a card's Échange at 560 px tall the send button stays in view, with a long thread and after a failure", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange à l'étroit", board: "livraison" }) });
+  const before = errors.length;   // the refused send below is logged by the browser: 409, expected
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await hydrated();
+  await page.click("[data-test=card-tab-talk]");
+  const tell = page.locator("[data-test=card-tell]");
+  await tell.waitFor();
+  for (let i = 1; i <= 6; i++) {
+    await tell.fill(`Échange ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+    await tell.press("Enter");
+    await page.locator("[data-test=chat]", { hasText: `Échange ${i} :` }).waitFor();
+  }
+  const inView = () => tell.evaluate((el) => { const b = el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(); return [b.top, b.bottom, innerHeight]; });
+  const [top, bottom, height] = await inView();
+  assert.ok(top >= 0 && bottom <= height, `long thread: the button is at ${top}-${bottom} in a window of ${height}`);
+  const refuse = (route) => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "REFUSED", why: "Refusé pour le test." }) }) : route.fallback();
+  await page.route("**/api/**", refuse);
+  try {
+    await tell.fill("Un message refusé.");
+    await tell.press("Enter");
+    await tell.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
+    const [t, b, h] = await inView();
+    assert.ok(t >= 0 && b <= h, `failure: the button is at ${t}-${b} in a window of ${h}`);
+  } finally { await page.unroute("**/api/**", refuse); }
+  errors.splice(before).forEach((e) => assert.match(e, /409/));
+  await page.setViewportSize({ width: 1200, height: 800 });
 });
 
 test("a link in the meta of a compact header is seen when Tab reaches it: the clip lifts while it holds the focus", async () => {
