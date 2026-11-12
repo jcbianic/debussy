@@ -34,7 +34,7 @@ _Avoid_: Backend, business layer
 
 **Brick**:
 A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session*,
-*Agent*, *Board*, *Card*, *Lane*, *Host* and *Account*. Every instance has every brick. French: *brique*.
+*Agent*, *Board*, *Card*, *Lane*, *Host*, *Queue* and *Account*. Every instance has every brick. French: *brique*.
 _Avoid_: Module, feature, plugin, domain (one brick is not the whole domain)
 
 **Edge**:
@@ -306,6 +306,27 @@ How full a session's context may get before its assignment is relieved or starts
 window: the instance's, a model's over it, a post's over both (ADR 0042). French: *seuil*.
 _Avoid_: Limit, quota (the account's), capacity (a host's, a board's)
 
+### Queue
+
+**Queue**:
+The line of the long commands an instance's sessions and its Director ask to run (`pnpm e2e`, `debussy test`, a build), as its brick holds
+it: each waits its turn, runs when a place is free, and is kept with its output and its return code. It names no brick: its owners are
+opaque keys, and it reads neither Session's runs nor Host's machine (ADR 0052). Declared, never proven: nothing stops a session from running
+a command itself (ADR 0018). French: *file*.
+_Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at once; a board's and Session's are theirs)
+
+**Job**:
+One command in the queue: who asked (its owner), the command and where it runs, its state (`queued`, `running`, `done`, `cancelled`,
+`expired`), when it was asked, started and ended, its return code. French: *travail*.
+_Avoid_: Task (a card's task master is another thing), process, run (Session's, a `claude -p`)
+
+### Test step
+
+**Test step**:
+One command of the suite `debussy test` runs for a board's cards, declared in the board's file (`[[test]]`: an id, the command, its folder in the repository, whether it is
+**heavy**), run in order, the first failure stopping the suite. A heavy step goes through the queue, as a job. French: *étape de test*.
+_Avoid_: Check (the checkout's own, in `debussy test`'s default), job (what a heavy step becomes in the queue)
+
 ### Host
 
 **Host**:
@@ -536,6 +557,21 @@ one board, fixed when it is created, and enters only a state its board admits. A
 of boards, and a board exists in an instance only. Creating one is asking an assignment (its **author**, of the core's agent `board-author`) to write its
 file in the instance's repository; the board exists once that file is there and valid. French: *board*.
 _Avoid_: Workflow, pipeline, project, kanban
+
+**Board group**:
+How an instance sets its boards in order for the Director: a list of boards, with an optional name, in the order the instance gives
+(`[[groups]]` of its `debussy.toml`). The groups come in the order of the file, the boards of a group in the order of its list;
+the boards no group names come last, together, by id. A choice of presentation, the instance's, read at each ask, which the
+console and the CLI draw and which gives a board no right (a board is in one group at most). Not an **issue group**, nor a
+department of agents. French: *groupe de boards*.
+_Avoid_: Folder, category, family, team, swimlane
+
+**Self board**:
+The board of the instance itself, the one its file declares with `self = true`: what the instance does to move its own work
+forward, as opposed to the boards that move a Product forward. Declared, never inferred (the Product is what the instance moves
+forward, not its own repository); one at most in an instance, which the Board brick holds (a second is refused, naming both). The
+console marks it with a capsule. French: *board self*.
+_Avoid_: Own board, main board, default board, home
 
 **Post board** (*Board de poste*):
 A board whose file says only `model = "poste"` (a name, and if it likes a description, an icon, a colour): its whole definition is the core's
