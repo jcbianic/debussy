@@ -296,3 +296,10 @@
 .card-recap li { padding-left: 4px; }
 .card-recap li span { display: block; color: var(--sk-ink2); font-size: 13px; }
 .card-recap li[data-open] span { color: var(--sk-human); }
+
+.card-cost { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+.card-cost__splits { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.card-cost__head { margin: 0 0 8px; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
+.card-cost__rows { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.card-cost__rows li { display: flex; justify-content: space-between; gap: 8px; }
+.card-cost__rows span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }

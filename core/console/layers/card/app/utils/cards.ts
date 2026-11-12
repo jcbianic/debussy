@@ -12,6 +12,8 @@ export type CardLine = Schemas["JournalLine"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
+/** What a card cost and how that splits: by who worked, by model and family, by phase, each adding up to its total. */
+export type CardCost = Schemas["CardCost"];
 /** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
 /** A file deposited on the card. */
@@ -452,3 +454,14 @@ export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly 
   const option = asked?.options.find((o) => o.id === m.option)?.label ?? m.option;
   return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
 }
+
+const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { orchestrator: "Orchestrateur", delegation: "Délégation", direct: "Donnée à la main" };
+const COST_FAMILIES: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: "Autre" };
+
+/** A line of the split by who worked: its part, and the agent when there is one (several assignments of it: how many). */
+export const cardCostPartLabel = (p: CardCost["parts"][number]) => [COST_PARTS[p.part], p.agent, p.count > 1 ? `×${p.count}` : ""].filter(Boolean).join(" · ");
+/** A line of the split by model: its family, marked when the run did not say which model served it (the one asked for stands in). */
+export const cardCostFamilyLabel = (f: CardCost["families"][number]) => `${COST_FAMILIES[f.family] ?? f.family}${f.estimated ? " (estimé)" : ""}`;
+/** Each split as bars: a bar a line, as tall as its cost, its share of the total in its text. */
+export const cardCostBars = (rows: readonly { label: string; cost_usd: number }[], total: number) =>
+  rows.map((r, i) => ({ key: i, label: r.label, value: r.cost_usd, text: `${usd(r.cost_usd)} · ${total ? Math.round((r.cost_usd / total) * 100) : 0} %` }));
