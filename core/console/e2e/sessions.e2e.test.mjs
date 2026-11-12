@@ -1671,7 +1671,7 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   await page.click("[data-test=card-config-1]");   // its before is missing
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /manque/);
   await page.click("[data-test=card-config-0]");
-  await page.click("[data-test=card-key-prev]");   // the one key: stepping stays on it
+  await page.locator("[data-test=card-captures]").press("ArrowLeft");   // the one key: no stepper is drawn, and the arrow stays on it
   await page.click("button:has-text('Superposition')");
   await page.locator("[data-test=card-overlay] img").first().waitFor();
   assert.equal(await page.locator("[data-test=card-overlay] img").count(), 2);
@@ -1682,13 +1682,16 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   await page.click("[data-test=viewer-full]");   // the whole screen, to navigate and compare there
   await page.locator("[data-test=card-captures][data-full]").waitFor();
   assert.ok(await page.evaluate(() => document.fullscreenElement?.getAttribute("data-test") === "card-captures"));
-  await page.click("[data-test=card-key-next]");   // still navigable
-  await page.click("[data-test=card-key-prev]");
+  await page.locator("[data-test=card-captures]").press("ArrowRight");   // still navigable by the arrows
+  await page.locator("[data-test=card-captures]").press("ArrowLeft");
   await page.click("[data-test=viewer-full]");   // and back
   await page.locator("[data-test=card-captures]:not([data-full])").waitFor();
-  await page.fill("[data-test=card-comment-after]", "Le bandeau déborde.");
-  await page.click("[data-test=card-comment-send-after]");
-  await page.locator("[data-test=card-comments-after] blockquote", { hasText: "Le bandeau déborde." }).waitFor();
+  await page.fill("[data-test=card-note]", "Le bandeau déborde.");   // queued, not sent yet
+  await page.click("[data-test=card-validate]");
+  assert.equal(await page.locator("[data-test=card-feedback-count]").innerText(), "1 retour en file");
+  await page.click("[data-test=card-feedback-send]");   // one batch, one message to the orchestrator
+  await page.locator("[data-test=card-comments]", { hasText: "Le bandeau déborde." }).waitFor();
+  await page.locator("[data-test=card-validated]").waitFor();
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "Le bandeau déborde." }).waitFor();
 });

@@ -170,9 +170,11 @@ def answered(e: Entry) -> int:
     return int(e.data.get("to") or 0)
 
 
-def commented(card: int, at: str, actor: Caller, text: str, artifact: int, state: str) -> Entry:
-    """The line of a comment on a capture (its kind: `comment`): `text`, the comment; `artifact`, the capture's line."""
-    return Entry(card, at, actor, "comment", text, data={"artifact": str(artifact)}, state=state)
+def commented(card: int, at: str, actor: Caller, text: str, artifact: int, validated: bool, state: str) -> Entry:
+    """The line of a comment on a capture (its kind: `comment`): `text` (empty on a bare verdict), `validated` its verdict;
+    `artifact`, the capture's line."""
+    data = {"artifact": str(artifact), **({"validated": "1"} if validated else {})}
+    return Entry(card, at, actor, "comment", text, data=data, state=state)
 
 
 def _plan_data(p: Plan) -> dict[str, Any]:
@@ -265,7 +267,9 @@ def _notes(lines: Iterable[Entry], names: Mapping[str, str]) -> Notes:
     for e in found:
         if e.kind == "comment":
             comments.setdefault(int(e.data["artifact"]), []).append(
-                CommentView(text=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names))
+                CommentView(
+                    text=e.text, validated=bool(e.data.get("validated")), at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
+                )
             )
     return Notes(_replies(found, names), comments)
 
@@ -409,20 +413,30 @@ def _versions(type: str, lines: Sequence[Entry], words: Words, names: Mapping[st
         elif e.kind == "decision" and out and type in words.decisions.get(chosen(e).decision, ()):
             out[-1] = out[-1].model_copy(update={"decision": taken(e, names)})
             closed = True
-    return [v.model_copy(update={"proofs": _proofs(plans.get(v.n), v.deposits)}) for v in out]
+    proofs = {v.n: _proofs(plans.get(v.n), v.deposits) for v in out}
+    return [v.model_copy(update={"proofs": proofs[v.n], "validated": sum(p.validated for p in proofs[v.n])}) for v in out]
 
 
 def _proofs(plan: Plan | None, deposits: Sequence[ArtifactView]) -> list[ProofView]:
     """What a version's captures prove, key by key and config by config, with the last capture of each side. A plan from before asks
     first (what it asks and nothing shows is missing); the keys the captures bring follow, in the order they came, each labelled and
-    told what to expect by its latest capture."""
+    told what to expect by its latest capture. A key and config are validated when a capture of theirs, on either side, holds a verdict."""
     last = {(d.key, d.config, d.side): d for d in deposits if d.side}
     latest = {(d.key, d.config): d for d in deposits if d.side}
     asked = [(k.id, c, k.label, k.expect) for k in plan.keys for c in k.configs] if plan else []
     seen = {(k, c) for k, c, _, _ in asked}
     asked += [(k, c, d.description, d.expect) for (k, c), d in latest.items() if (k, c) not in seen]
+    validated = {(d.key, d.config) for d in deposits if d.side and any(c.validated for c in d.comments)}
     return [
-        ProofView(key=k, label=label, expect=expect, config=c, before=last.get((k, c, "before")), after=last.get((k, c, "after")))
+        ProofView(
+            key=k,
+            label=label,
+            expect=expect,
+            config=c,
+            validated=(k, c) in validated,
+            before=last.get((k, c, "before")),
+            after=last.get((k, c, "after")),
+        )
         for k, c, label, expect in asked
     ]
 

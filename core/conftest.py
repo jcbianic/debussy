@@ -268,6 +268,9 @@ class World:
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroup]] = []
         self.github_down = ""  # why GitHub refuses ("": it answers)
+        self.groups: tuple[
+            tuple[str, tuple[str, ...]], ...
+        ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         files = BoardFiles(self.folder)
         for verb in ("read", "write", "ids"):
@@ -286,6 +289,7 @@ class World:
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
             chance=lambda ids, weights: self.chance(ids, weights),
+            groups=lambda: self.groups,
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept

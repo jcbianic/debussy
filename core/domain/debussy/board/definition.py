@@ -461,6 +461,7 @@ class Definition:
     repository: str = ""  # owner/name; empty: the instance's Product
     icon: str = DEFAULT_ICON
     color: str = ""  # empty: none
+    is_self: bool = False  # the board of the instance itself (`self = true`): one at most in an instance, which the Board service holds
     activity: Activity = field(default_factory=Activity)
     agents: tuple[tuple[str, dict[str, Any]], ...] = ()  # the agents it declares for its assignments, as their tables say them: read as
     # agents by the Agent brick's grammar (`rules.declared`), each completing the instance's and the core's of its id
