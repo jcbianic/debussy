@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardDefaultRepository, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, BOARD_POST_MODEL_TEXT } from "./boards.ts";
+import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, BOARD_POST_MODEL_TEXT } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -86,8 +86,6 @@ test("a board's repositories, in words: one as the repository, several each with
   const product = { id: "product", repository: "acme/p", role: "", default: true, product: true };
   assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [product] }), [{ label: "Dépôt", value: "acme/p (le Product de l'instance)", mono: true }]);
   assert.match(boardRepositoryFacts({ ...BOARD, repositories: [] })[0]!.value as string, /^aucun/);
-  assert.equal(boardDefaultRepository({ ...BOARD, repositories: [api, { ...app }] }), "acme/app");
-  assert.equal(boardDefaultRepository({ ...BOARD, repositories: [] }), "");
 });
 
 test("a board's clone, in words", () => {
@@ -130,7 +128,7 @@ test("an issue says, besides its title, whether it is closed, its labels, whom i
 });
 
 test("the arming form names its group, the board's first by default, its issue chosen among those read, and is sent with its board", () => {
-  const groups = ["backlog", "v5"].map((id) => ({ id, label: id, state: "open", assignee: "", milestone: "", status: "Todo", criteria: "ouvertes" }));
+  const groups = ["backlog", "v5"].map((id) => ({ id, label: id, state: "open", assignee: "", milestone: "", status: "Todo", criteria: "ouvertes", repository: "app", connected: false }));
   assert.equal(boardArmingGroup(groups, emptyBoardArming())?.id, "backlog");
   assert.equal(boardArmingGroup(groups, { group: "v5", issue: 0, query: "", status: null })?.id, "v5");
   assert.equal(boardArmingGroup([], emptyBoardArming()), undefined);
@@ -148,9 +146,10 @@ test("the arming form names its group, the board's first by default, its issue c
 });
 
 test("an issue group's form starts on open issues assigned to @me, is filled from a group, and says its state in words", () => {
-  assert.deepEqual(emptyBoardGroup(), { id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "" });
-  const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", criteria: "ouvertes ou fermées · milestone « v5 »" };
-  assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo" });
+  assert.deepEqual(emptyBoardGroup(), { id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" });
+  const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", criteria: "ouvertes ou fermées · milestone « v5 »", repository: "app", connected: false };
+  assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", repository: "" });
+  assert.equal(boardGroupForm({ ...g, repository: "api", connected: true }).repository, "api");
   assert.deepEqual(["open", "closed", "all", "odd"].map(boardIssueStateText), ["ouvertes", "fermées", "ouvertes ou fermées", "odd"]);
 });
 
