@@ -89,11 +89,19 @@ export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
   id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
 
-/** The board's repository in words: its own, or the instance's Product. */
-export function boardRepositoryText(b: BoardView): string {
-  if (!b.repository) return "aucun : ni son fichier ni l'instance n'en nomme";
-  return b.product ? `${b.repository} (le Product de l'instance)` : b.repository;
+/** The board's repositories as facts: one is « Dépôt »; several, each « Dépôt <id> », the default one marked, with its role. */
+export function boardRepositoryFacts(b: BoardView): { label: string; value: string; mono: boolean }[] {
+  const all = b.repositories;
+  if (!all.length) return [{ label: "Dépôt", value: "aucun : ni son fichier ni l'instance n'en nomme", mono: false }];
+  return all.map((r) => ({
+    label: all.length > 1 ? `Dépôt ${r.id}` : "Dépôt",
+    value: r.repository + (all.length > 1 && r.default ? " (par défaut)" : "") + (r.role ? ` — ${r.role}` : ""),
+    mono: true,
+  }));
 }
+
+/** The repository a board's cards move forward first (owner/name); empty when there is none. */
+export const boardDefaultRepository = (b: BoardView): string => b.repositories.find((r) => r.default)?.repository ?? "";
 
 /** The board's clone in words: who put it where it is, and whether it is made. */
 export function boardCloneText(c: BoardClone): string {

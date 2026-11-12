@@ -43,7 +43,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · config
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
     <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ BOARD_POST_MODEL_TEXT }}</BaseNotice>
     <BoardIssueGroups v-if="!boardIsPost(data.board)"
-      v-model:form="groupForm" :groups="data.board.issues" :repository="data.board.repository" :busy="grouping.busy.value" :failure="grouping.failure.value"
+      v-model:form="groupForm" :groups="data.board.issues" :repository="boardDefaultRepository(data.board)" :busy="grouping.busy.value" :failure="grouping.failure.value"
       @set="c.setGroup" @remove="c.removeGroup"
     />
     <div v-if="!boardIsPost(data.board)" class="board-configure">
