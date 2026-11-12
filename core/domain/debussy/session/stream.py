@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from debussy.kernel.clock import stamp
-from debussy.session.model import RateWindow
+from debussy.session.model import ModelUsage, RateWindow
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
 STEP_TEXT_MAX = 2000
@@ -36,6 +36,7 @@ class Summary:
     error: bool = False
     result: str = ""
     rate_limits: tuple[RateWindow, ...] = ()  # the last ones the run reported; () none yet
+    models: tuple[ModelUsage, ...] = ()  # what each model served, from the `result`'s `modelUsage`; () it did not say
 
 
 def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
@@ -99,8 +100,14 @@ def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
             summary = Summary(
                 cost=ev.get("total_cost_usd"), turns=ev.get("num_turns"), error=bool(ev.get("is_error")), result=str(ev.get("result") or "")
             )
-            models = ev.get("modelUsage") or {}
-            window = max((int(m.get("contextWindow") or 0) for m in models.values() if isinstance(m, dict)), default=0)
+            usage = {k: m for k, m in (ev.get("modelUsage") or {}).items() if isinstance(m, dict)}
+            window = max((int(m.get("contextWindow") or 0) for m in usage.values()), default=0)
+            served = tuple(
+                ModelUsage(str(k), float(m["costUSD"]), int(m.get("inputTokens") or 0), int(m.get("outputTokens") or 0))
+                for k, m in usage.items()
+                if isinstance(m.get("costUSD"), int | float)
+            )
+            summary = replace(summary, models=served)
     summary = replace(summary, rate_limits=limits)
     trace = RunTrace(says=tuple(says), calls=tuple(calls), edits=tuple(edits), init=init, usage=Usage(used, window), order="".join(order))
     return summary, steps, trace

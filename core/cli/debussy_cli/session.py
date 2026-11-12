@@ -19,6 +19,9 @@
         the family of a session: its root and every sub-session below, one line each (status, role, title, runs, cost, ↓ messages
         from the owner ↑ messages to her); --links prints each link word for word (the brick makes them); without --name, the
         declared session
+    debussy session costs --owner O… [--json]
+        what the sessions these owners hold cost, with every session below them, by model and by family (opus, sonnet, haiku,
+        other); a model the run did not say is the one its session asked for, marked ~
     debussy session annotate [--name N] --title T [--json]
         change a session's title (empty clears it), and nothing else: for the Director, its owner and the session itself;
         without --name, the declared session. Prints `annotated <name> « <title> »`
@@ -45,7 +48,7 @@ from typing import Annotated
 import typer
 
 from debussy.kernel.errors import invalid, not_found
-from debussy.session import STATUSES, Attachment, Detail, Listing, SetCeilings, Start, Tell, Trace, TrailLine, Tree, TreeNode
+from debussy.session import STATUSES, Attachment, CostByModel, Detail, Listing, SetCeilings, Start, Tell, Trace, TrailLine, Tree, TreeNode
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, declared, guarded, output, read_text
 
@@ -119,7 +122,11 @@ def show(
         if c := s.context:
             lines.append(f"context {c.used}/{c.window} ({round(c.share * 100)}%) {c.level}")
         if runs:
-            lines += [f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g}" for r in d.runs]
+            lines += [
+                f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g}"
+                + "".join(f" {'~' if m.estimated else ''}{m.model} ${m.cost_usd:g}" for m in r.models)
+                for r in d.runs
+            ]
         lines += [f"[{m.sender_name}] {m.body[:100]} ({m.state})" for m in d.messages]
         lines += [f"step {x.kind} {x.text[:100]}" for x in d.steps]
         if last and last.stop_reason:
@@ -255,6 +262,25 @@ def ceilings(
 
 @app.command()
 @guarded
+def costs(
+    owner: Annotated[list[str] | None, typer.Option("--owner", help="An owner (`<kind>:<ref>`); repeat it.")] = None,
+    as_json: Json = False,
+) -> None:
+    """What the sessions these owners hold cost, with those below them, by model and by family."""
+    if not owner:
+        raise invalid("NO_OWNER", "no owner: give --owner")
+    output(wiring.debussy().sessions.by_model(owner), as_json, costs_text)
+
+
+def costs_text(c: CostByModel) -> str:
+    lines = [f"total ${c.total_usd:.2f}"]
+    lines += [f"{f.family} ${f.cost_usd:.2f}" + (" (estimated)" if f.estimated else "") for f in c.families]
+    lines += [f"  {'~' if m.estimated else ''}{m.model} ${m.cost_usd:.2f}" for m in c.models]
+    return "\n".join(lines)
+
+
+@app.command()
+@guarded
 def tree(
     name: Name = "",
     links: Annotated[bool, typer.Option("--links", help="Also every link in full, word for word, in order.")] = False,
@@ -278,7 +304,7 @@ def tree_text(t: Tree, links: bool) -> str:
         counts = f"  ↓{t.links[s.link].down} ↑{t.links[s.link].up}" if s.link is not None else ""
         title = f"« {s.title} »" if s.title else ""
         rows.append(
-            f"{label:<{width}}  {s.status:<8} {s.role or '-':<12} {title:<32} {n} run{'s' if n > 1 else ''}  ${s.cost_usd:.2f}{counts}".rstrip()
+            f"{label:<{width}}  {s.status:<8} {s.role or '-':<12} {title:<32} {n} run{'s' if n > 1 else ''}  ${s.cost_usd:.2f} (tree ${s.tree_cost_usd:.2f}){counts}".rstrip()
         )
     c = t.counts
     rows.append(

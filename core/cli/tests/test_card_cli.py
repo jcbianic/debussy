@@ -2,6 +2,7 @@
 
 import json
 
+from conftest import card_branch
 from debussy.board import GroupIssues, Issue, Pull
 from debussy.card import TimelineRow
 from debussy.session import Start, Tell
@@ -445,6 +446,12 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     ]
     assert len(world.sessions.get("card-1").messages) == before + 1
     assert json.loads(cli("card", "answer", "--id", "1", "--batch", str(batch), "--json").output)["count"] == 2
+    closing = lambda: [e.text for e in world.cards.get("1").journal if e.kind == "closing"]  # noqa: E731
+    assert cli("card", "answer", "--id", "1", "--artifact", "3", "--question", "tri", "--option", "a", "--closing", "Merci.").exit_code == 0
+    batch.write_text(json.dumps({"answers": [{"artifact": 3, "question": "tri", "option": "c"}], "closing": "Dans le fichier."}))
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 0
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch), "--closing", "En option.").exit_code == 0  # the option wins
+    assert closing() == ["Merci.", "Dans le fichier.", "En option."]
     batch.write_text(json.dumps([{"artifact": 3, "question": "tri", "option": "z"}]))
     assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2  # all or none
     batch.write_text("{pas une liste")
@@ -499,18 +506,35 @@ def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cl
     )
     cli("card", "create", "--title", "T", "--board", "auto")
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
-    plan.write_text(
-        "[[keys]]\nid = 'home'\nlabel = 'Accueil'\nexpect = 'Rien ne déborde.'\n"
-        "[[shots]]\nfile = 'a.png'\nkey = 'home'\nside = 'after'\nref = 'card-16'\n"
-    )
+    plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nref = 'card-16'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
-    r = cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))
-    assert r.exit_code == 0 and r.output.split("\n")[:2] == ["deposited 3 screens « plan.toml »", "deposited 4 screens « a.png »"]
+    deposit = lambda: cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))  # noqa: E731
+    assert deposit().exit_code == 1  # no branch of the card to tie the captures to: nothing is kept
+    head = world.commit()
+    r = deposit()
+    assert r.exit_code == 0 and r.output.split("\n")[:1] == ["deposited 3 screens « a.png »"]
+    assert deposit().exit_code == 0  # the same commit: the same version
+    assert [v["n"] for v in json.loads(cli("card", "show", "--id", "1", "--json").output)["groups"][-1]["types"][0]["versions"]] == [1]
     assert cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(png)).exit_code == 2  # no manifest
-    r = cli("card", "comment", "--id", "1", "--artifact", "4", "Le bandeau", "déborde.")
-    assert r.exit_code == 0 and r.output.strip() == "commented Le bandeau déborde.  told to the orchestrator (queued)"
-    assert cli("card", "comment", "--id", "1", "--artifact", "3", "x").exit_code == 1  # the manifest is no capture
-    assert cli("card", "comment", "--id", "1", "--artifact", "4").exit_code == 2  # nothing to say
+    r = cli("card", "comment", "--id", "1", "--artifact", "3", "Le bandeau", "déborde.")
+    assert (
+        r.exit_code == 0
+        and r.output.strip() == "commented home (" + head[:7] + ") : « Le bandeau déborde. »  told to the orchestrator (queued)"
+    )
+    assert cli("card", "comment", "--id", "1", "--artifact", "99", "x").exit_code == 1  # no such capture
+    assert cli("card", "comment", "--id", "1", "--artifact", "3").exit_code == 2  # nothing to say
+    r = cli("card", "comment", "--id", "1", "--artifact", "3", "--validate")  # the console's caller is the Director
+    assert r.exit_code == 0 and ": validée" in r.output
+    batch = tmp_path / "batch.json"
+    batch.write_text('[{"artifact": 3, "validated": true}, {"artifact": 3, "text": "Encore"}]')
+    r = cli("card", "comment", "--id", "1", "--batch", str(batch))
+    assert r.exit_code == 0 and r.output.startswith("commented 2:")
+    batch.write_text('[{"artifact": 3}]')
+    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2  # neither a text nor a verdict
+    batch.write_text("nope")
+    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2
+    shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["groups"][-1]["types"][0]["versions"][0]
+    assert shown["validated"] == 1 and shown["proofs"][0]["validated"]
 
 
 def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):
@@ -601,3 +625,34 @@ def test_interactive_flags_a_deposit_the_board_allows_to_be_interactive(world, t
     assert cli("card", "artifact", "--id", "1", "--type", "maquette", "--file", str(page), "--interactive").exit_code == 0
     shown = cli("board", "show", "--id", "flux", "--card-type", "c").output
     assert "`maquette` Maquette (un prototype) (interactif si tu le déposes avec l'indicateur « interactive » du dépôt" in shown
+
+
+def test_a_review_comments_lines_of_the_diff_alone_or_in_a_batch_and_the_orchestrator_is_told_once(world, tmp_path, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    card_branch(world, "1")
+    before = len(world.sessions.get("card-1").messages)
+    one = cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2", "Pourquoi", "deux", "?")
+    assert one.exit_code == 0 and one.output.startswith("reviewed 1  told to the orchestrator (")
+    batch = tmp_path / "r.json"
+    batch.write_text(json.dumps([{"path": "a.py", "line": 2, "text": "Ici"}, {"path": "a.py", "line": 2, "side": "old", "text": "Là"}]))
+    assert json.loads(cli("card", "review", "--id", "1", "--batch", str(batch), "--json").output)["count"] == 2
+    assert len(world.sessions.get("card-1").messages) == before + 2  # one message for the one comment, one for the batch
+    assert "a.py:2 : Pourquoi deux ?" in cli("card", "show", "--id", "1").output
+    batch.write_text(json.dumps([{"path": "a.py", "line": 2, "text": "Ici"}, {"path": "a.py", "line": 9, "text": "Hors diff"}]))
+    assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 2  # a line outside the diff: all or none
+    batch.write_text("{pas une liste")
+    assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 2
+    assert cli("card", "review", "--id", "1", "--batch", str(batch), "--path", "a.py").exit_code == 2
+    assert cli("card", "review", "--id", "1", "--batch", str(tmp_path / "absent.json")).exit_code == 1
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2").exit_code == 2  # no text
+    assert cli("card", "review", "--id", "7", "--path", "a.py", "--line", "2", "x").exit_code == 1
+
+
+def test_the_orchestrator_of_another_card_cannot_review(world, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    cli("card", "create", "--title", "U", "--board", "ask")
+    card_branch(world, "2")
+    mine = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    assert cli("card", "review", "--id", "2", "--path", "a.py", "--line", "2", "x", env=mine).exit_code == 3

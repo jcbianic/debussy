@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { GROUPS, PR } from "../../../test/fixtures.ts";
+import { GROUPS, PR, QUESTIONS } from "../../../test/fixtures.ts";
 import Tabs from "./Tabs.vue";
 
 test("the tabs are the board's types of artifact by category, then the card's own tabs, diff and journal; the open one is marked", async () => {
@@ -87,6 +87,14 @@ test("the mark of a type asked for is read by a screen reader as it is by the ti
   const mark = find("[data-test=card-tab-demo] .card-tab__ask")!;
   assert.equal(mark.getAttribute("role"), "img");
   assert.equal(mark.getAttribute("aria-label"), mark.getAttribute("title"));
+});
+
+test("a questionnaire's tab counts the questions answered over those asked, 0 included; another type keeps its count", async () => {
+  const { find } = await mount(Tabs, { groups: [{ label: "", types: [{ ...QUESTIONS, questions: 5, answered: 3 }, { ...GROUPS[0]!.types[0]!, count: 4 }] }], active: "journal", journal: 0 });
+  assert.equal(find("[data-test=card-tab-count-questions]")!.textContent, "3/5");
+  assert.equal(find("[data-test=card-tab-count-framing]")!.textContent, "4");
+  const none = await mount(Tabs, { groups: [{ label: "", types: [{ ...QUESTIONS, questions: 5, answered: 0 }] }], active: "journal", journal: 0 });
+  assert.equal(none.find("[data-test=card-tab-count-questions]")!.textContent, "0/5");
 });
 
 test("a type's tab carries its description as its title, and none when the board says nothing", async () => {

@@ -183,6 +183,7 @@
 .seq__name { fill: var(--sk-ink); font-weight: 600; font-size: 12.5px; }
 .seq__role { fill: var(--sk-role); font: 600 10.5px var(--sk-font-mono); }
 .seq__sub { fill: var(--sk-ink2); font-size: 10.5px; }
+.seq__cost { fill: var(--sk-ink2); font: 10px var(--sk-font-mono); }
 .seq__time { fill: var(--sk-ink3); font: 10.5px var(--sk-font-mono); }
 .seq__bar { fill: color-mix(in oklab, var(--sk-role) 22%, var(--sk-surface)); stroke: var(--sk-role); }
 .seq__bar[data-open] { stroke-dasharray: 3 2; }

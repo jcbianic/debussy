@@ -19,6 +19,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.face("lead")          # the image its persona names, in the instance's repository
     assignments.persona("assignment:3")   # who speaks in a session its owner names: its agent's name, face and function, read from its file
                                   # today; None when no agent owns it
+    assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, the days' series (a session alone, whole, on the day it started)
     assignments.compared("lead")      # the agents of each post it holds compared on the post's assignments, by agent and by version (ADR 0042, D9)
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
@@ -64,6 +65,7 @@ from debussy.agent.service import Assignments
 from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
 from debussy.agent.views import (
     AgentComparisons,
+    AgentCosts,
     AgentDetail,
     AgentListing,
     AgentPersona,
@@ -118,6 +120,7 @@ __all__ = [
     "SCHEMA_V8",
     "Agent",
     "AgentComparisons",
+    "AgentCosts",
     "AgentDetail",
     "AgentListing",
     "AgentPersona",
