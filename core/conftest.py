@@ -25,6 +25,7 @@ from debussy.kernel.errors import not_found, refused
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.lane import Lanes
+from debussy.queue import FakeExecutor, Queue
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
 
@@ -268,6 +269,9 @@ class World:
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroup]] = []
         self.github_down = ""  # why GitHub refuses ("": it answers)
+        self.groups: tuple[
+            tuple[str, tuple[str, ...]], ...
+        ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         files = BoardFiles(self.folder)
         for verb in ("read", "write", "ids"):
@@ -286,6 +290,7 @@ class World:
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
             chance=lambda ids, weights: self.chance(ids, weights),
+            groups=lambda: self.groups,
             clock=clock,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
@@ -301,9 +306,11 @@ class World:
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),
         )
-        self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, clock=clock)
+        self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, self.assignments, paused=lambda: self.paused, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
+        self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
+        self.queue = Queue(ledger, self.executor, paused=lambda: self.paused, clock=clock, sleep=lambda s: None)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.product_down = ""  # why the instance's Product does not answer ("" : it does)
@@ -318,6 +325,7 @@ class World:
             cards=self.cards,
             lanes=self.lanes,
             host=self.host,
+            queue=self.queue,
             instance=self.instance,
             account=self.accounts,
         )
@@ -381,6 +389,7 @@ class World:
             cards=self.cards,
             lanes=self.lanes,
             host=self.host,
+            queue=self.queue,
             instance=self.keeper(settings),
             account=self.accounts,
         )
@@ -393,6 +402,20 @@ class World:
         subprocess.run([*git, "init", "-q"], check=True)
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "un"], check=True)
         return path
+
+    def commit(self, message="work", card=1):
+        """A commit on the branch of card `card` (`card-<n>-work`) in the instance's repository, which it makes (with a `main` and its
+        branch) at the first call; the commit's hash."""
+        repo = self.folder.parent
+        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+        if not (repo / ".git").exists():
+            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
+            subprocess.run([*git, "checkout", "-q", "-b", f"card-{card}-work"], check=True)
+        (repo / "work.txt").write_text(message)
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-qm", message], check=True)
+        return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
         """The board `id` defined by `text`, as its author session would: its file written in the instance's folder, then the pass."""

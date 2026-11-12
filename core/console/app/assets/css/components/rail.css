@@ -16,6 +16,9 @@
 .rail__link { display: flex; width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sk-radius); color: var(--sk-rail-ink2); text-decoration: none; position: relative; }
 .rail[data-collapsed] .rail__link { justify-content: center; padding: 9px 0; }
 .rail__link:hover, .rail__link[aria-current] { background: var(--sk-rail-on); color: var(--sk-rail-ink); }
+/* A group of entries (the instance's boards): a heading above its first entry, or a rule between two groups with no name. */
+.rail__heading { margin: 10px 10px 2px; font: 600 10.5px/1.2 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-rail-ink2); }
+.rail__divider { height: 1px; margin: 6px 10px; border: 0; background: var(--sk-rail-ink2); opacity: .35; }
 /* A paused entry (a board held): dimmed, on one line, with its resume button beside it. */
 .rail__row { display: flex; align-items: center; position: relative; }
 .rail__row > :first-child { flex: 1; min-width: 0; }
@@ -31,6 +34,7 @@
 .rail__text small { font-size: 12px; color: var(--sk-rail-ink2); }
 .rail__chip { flex: none; padding: 0 5px; border-radius: var(--sk-round); font: 700 10px/16px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; background: var(--sk-rail-warn); color: var(--sk-rail-bg); }
 .rail__badge { margin-left: auto; min-width: 20px; padding: 1px 6px; text-align: center; border-radius: var(--sk-round); font: 600 11px/18px var(--sk-font-mono); background: var(--sk-rail-ink); color: var(--sk-rail-bg); }
+.rail__badge[data-tone="warn"] { background: var(--sk-rail-warn); }
 .rail[data-collapsed] .rail__chip { position: absolute; bottom: -1px; right: 0; padding: 0 3px; font-size: 8px; line-height: 12px; box-shadow: 0 0 0 2px var(--sk-rail-bg); }
 .rail[data-collapsed] .rail__badge { position: absolute; top: 2px; right: 6px; margin: 0; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
 /* The pipeline: a bar, a segment per state, as wide as its cards are many; an empty state is a faint notch. */

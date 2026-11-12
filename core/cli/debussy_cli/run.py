@@ -1,0 +1,144 @@
+"""run: the Queue brick in the CLI, `debussy run`. Each verb calls `Queue` and prints its view.
+
+debussy run [--detach] [--timeout S] -- <command…>   queue the command and wait for it here: its output as it comes, then its exact
+                                                     return code (127: no such command); --detach prints the job's id instead
+debussy run list [--json]                            the jobs, in the order they were asked
+debussy run show --id N [--json]                     a job: its state, its place in line and why it waits, its instants, its return code
+debussy run output --id N [--offset B]               what the job wrote, from byte B on
+debussy run wait --id N [--timeout S]                wait for a job to end: its return code (124: still running after S seconds)
+
+A job is the caller's: a session (DEBUSSY_SESSION_ID) or the Director. The line is declared, never proven: nothing stops a command from
+running outside it (ADR 0018)."""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Annotated
+
+import typer
+import typer.core
+from typer._click.core import Context
+
+from debussy.queue import JobView
+from debussy_cli import wiring
+from debussy_cli.common import Json, caller_of, guarded, output
+
+ARGV = "debussy.run.argv"
+
+
+class RunGroup(typer.core.TyperGroup):
+    """A group whose `--` hands what follows to the command to run, so that `debussy run -- list` runs `list` and does not list."""
+
+    def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
+        if "--" in args:
+            at = args.index("--")
+            ctx.meta[ARGV] = args[at + 1 :]
+            args = args[:at]
+        return super().parse_args(ctx, args)
+
+
+app = typer.Typer(
+    cls=RunGroup,
+    invoke_without_command=True,
+    help="The line of long commands: queue one with `debussy run -- <command>`, see what waits and what ran.",
+)
+
+IdOption = Annotated[int, typer.Option("--id", help="The job's id.")]
+
+
+def job_line(j: JobView) -> str:
+    return f"{j.id}  {j.state:<8} {j.owner_name}  {j.requested_at}  {j.command}"
+
+
+def jobs_text(jobs: list[JobView]) -> str:
+    return "\n".join(job_line(j) for j in jobs) or "no job"
+
+
+def job_text(j: JobView) -> str:
+    lines = [
+        f"job {j.id}  {j.state}{'  (lost)' if j.lost else ''}",
+        f"command   {j.command}",
+        f"cwd       {j.cwd}",
+        f"owner     {j.owner_name}",
+    ]
+    lines.append(f"asked     {j.requested_at}")
+    if j.place is not None:
+        lines.append(f"place     {j.place} in line: {j.held_by}")
+    if j.started_at:
+        lines.append(f"started   {j.started_at}")
+    if j.ended_at:
+        lines.append(f"ended     {j.ended_at}")
+    if j.returncode is not None:
+        lines.append(f"return    {j.returncode}")
+    return "\n".join(lines)
+
+
+def _code(j: JobView) -> int:
+    """The exit code a finished job gives: the command's own; 1 for a lost job, which left none."""
+    return j.returncode if j.returncode is not None else 1
+
+
+@app.callback()
+@guarded
+def run(
+    ctx: typer.Context,
+    detach: Annotated[bool, typer.Option(help="Print the job's id and leave, instead of waiting for it.")] = False,
+    timeout: Annotated[int | None, typer.Option(help="The most seconds the job may run (default: 30 min).")] = None,
+) -> None:
+    """Queue `-- <command…>` and wait for it: its output as it comes, then its exact return code."""
+    if ctx.invoked_subcommand is not None:
+        return
+    argv: list[str] = ctx.meta.get(ARGV) or []
+    if not argv:
+        typer.echo(ctx.get_help())
+        raise typer.Exit(2)
+    queue = wiring.debussy().queue
+    job = queue.submit(argv, os.getcwd(), caller_of(wiring.debussy()), timeout)
+    if detach:
+        typer.echo(job.id)
+        return
+    offset = 0
+    while job.state not in ("done", "cancelled", "expired"):
+        job = queue.wait(job.id, 1)
+        said = queue.output(job.id, offset)
+        typer.echo(said.text, nl=False)
+        offset = said.offset
+    said = queue.output(job.id, offset)  # what it wrote between the last read and its end
+    typer.echo(said.text, nl=False)
+    if job.lost:
+        typer.echo(f"job {job.id}: lost, its process is gone and left no return code", err=True)
+    raise typer.Exit(_code(job))
+
+
+@app.command("list")
+@guarded
+def list_jobs(as_json: Json = False) -> None:
+    """The jobs, in the order they were asked: id, state, owner, when, command."""
+    jobs = wiring.debussy().queue.list()
+    typer.echo(json.dumps([j.model_dump() for j in jobs], indent=2) if as_json else jobs_text(jobs))
+
+
+@app.command()
+@guarded
+def show(id: IdOption, as_json: Json = False) -> None:
+    """A job: its state, its place in line and why it waits, when it was asked, started and ended, its return code."""
+    output(wiring.debussy().queue.get(id), as_json, job_text)
+
+
+@app.command("output")
+@guarded
+def job_output(id: IdOption, offset: Annotated[int, typer.Option(help="Read from this byte on.")] = 0) -> None:
+    """What the job wrote, its output and its errors together, from byte `--offset` on."""
+    typer.echo(wiring.debussy().queue.output(id, offset).text, nl=False)
+
+
+@app.command()
+@guarded
+def wait(id: IdOption, timeout: Annotated[float | None, typer.Option(help="Give up after this many seconds.")] = None) -> None:
+    """Wait for a job to end: print it, and exit with its return code (124 when it still runs after `--timeout`)."""
+    job = wiring.debussy().queue.wait(id, timeout)
+    typer.echo(job_text(job))
+    if job.state not in ("done", "cancelled", "expired"):
+        raise typer.Exit(124)
+    raise typer.Exit(_code(job))
