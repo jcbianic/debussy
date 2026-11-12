@@ -237,3 +237,14 @@ def test_the_workflow_and_a_card_type_are_served_from_the_active_definition(clie
     assert client.get("/boards/livraison/card-type", params={"type": "card"}).json() == t
     assert client.get("/boards/livraison/card-type", params={"type": "nope"}).status_code == 404
     assert client.get("/boards/nope/workflow").status_code == 404
+
+
+def test_a_preset_of_the_board_is_applied_at_once(client, world):
+    world.define("b", FLOW + '[[presets]]\nid = "slow"\nlabel = "Lent"\ncapacity = 1\n[presets.states]\ndoing = 2\n')
+    assert [(p["id"], p["label"]) for p in client.get("/boards/b").json()["board"]["presets"]] == [("slow", "Lent")]
+    r = client.put("/boards/b/preset", json={"name": "slow"})
+    assert r.status_code == 200 and (r.json()["preset"], r.json()["capacity"], r.json()["state_capacity"]) == ("slow", 1, {"doing": 2})
+    assert client.get("/boards/b").json()["board"]["preset"] == "slow"
+    assert client.put("/boards/b/preset", json={"name": "nope"}).status_code == 404
+    assert client.put("/boards/zz/preset", json={"name": "slow"}).status_code == 404
+    assert client.put("/boards/b/preset", json={"name": ""}).status_code == 422

@@ -36,6 +36,9 @@
         work and those that wait their turn; --pause holds the board (it starts no card in line and opens no routine, the cards at
         work finish, its capacity untouched) until --resume; with --state S, how many may be at that state, and --pause holds that
         state (no card is placed at it that was not there); this machine's, kept by the ledger, never in the board's file
+    debussy board preset --id ID [--name N] [--json]
+        the presets of pace the board's file declares (ADR 0054); with --name N, one applied at once: the capacity of the board and of
+        its states and the states paused that it names (the others resumed), never the board's pause; says the turns like capacity
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
@@ -66,6 +69,7 @@ import typer
 
 from debussy.board import (
     AWAITS,
+    ApplyPreset,
     BoardDetail,
     BoardLineView,
     BoardListing,
@@ -78,6 +82,7 @@ from debussy.board import (
     IssueGroups,
     NewBoard,
     NewType,
+    PresetView,
     QueueShareView,
     SetCapacity,
     SetPause,
@@ -399,6 +404,33 @@ def capacity(
         output(on.state_lines.get(state, StateLineView()), as_json, lambda x: state_line_text(key, state, x))
     else:
         output(on.turns, as_json, lambda t: turns_text(key, t))
+
+
+@app.command()
+@guarded
+def preset(
+    id: Id = "",
+    name: Annotated[str, typer.Option(help="One of the board's presets: applied at once (without: list them).")] = "",
+    as_json: Json = False,
+) -> None:
+    """List a board's presets (ADR 0054), or with `--name` apply one at once: it sets the capacity of the board and of its states and
+    the states paused that it names, never the board's pause. Says the turns, as `capacity` does."""
+    debussy = wiring.debussy()
+    key = _needed(id)
+    if not name:
+        output(debussy.boards.get(key).board, as_json, presets_text)
+        return
+    debussy.boards.apply_preset(key, ApplyPreset(preset=name), caller_of(debussy))
+    output(debussy.cards.on_board(key).turns, as_json, lambda t: turns_text(key, t))
+
+
+def preset_line(p: PresetView, b: BoardView) -> str:
+    applied = f"  (applied{', then changed' if b.modified else ''})" if p.id == b.preset else ""
+    return f"{p.id}  « {p.label} »{applied}"
+
+
+def presets_text(b: BoardView) -> str:
+    return "\n".join(preset_line(p, b) for p in b.presets) or f"{b.id}: no preset"
 
 
 def share_text(x: QueueShareView) -> str:

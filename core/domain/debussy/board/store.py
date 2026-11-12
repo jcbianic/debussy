@@ -2,7 +2,7 @@
 brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
 valid text of its file (a file edited into a mistake leaves the board on it); `board_clones`, the path designated for a board's clone,
 a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
-`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_queue_share`, how many of its jobs the queue lets run at once (ADR 0052); `board_pause`, a board paused, since when, set on this machine too; `board_issue_groups`, a board's issue groups and
+`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_queue_share`, how many of its jobs the queue lets run at once (ADR 0052); `board_pause`, a board paused, since when, set on this machine too; `board_preset`, the last preset applied to it; `board_issue_groups`, a board's issue groups and
 their filters, set on this machine too (ADR 0029), in the order they were first set; `board_journal`, the append-only journal of each
 board, each line typed and signed. The file's machinery is the kernel's `Ledger`.
 
@@ -71,6 +71,11 @@ SCHEMA_V10 = """
 # board with no row is not paused.
 SCHEMA_V9 = """
     CREATE TABLE board_pause (board TEXT PRIMARY KEY, since TEXT NOT NULL);
+"""
+
+# The last preset applied to a board (ADR 0054), by its id in the file, set on this machine too; a board with no row has had none.
+SCHEMA_V11 = """
+    CREATE TABLE board_preset (board TEXT PRIMARY KEY, preset TEXT NOT NULL);
 """
 
 # A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
@@ -171,6 +176,17 @@ class BoardStore:
             self._db.execute("INSERT OR IGNORE INTO board_pause (board, since) VALUES (?, ?)", (id, since))
         else:
             self._db.execute("DELETE FROM board_pause WHERE board=?", (id,))
+
+    def preset(self, id: str) -> str:
+        """The last preset applied to the board, or "" for none."""
+        r = self._db.execute("SELECT preset FROM board_preset WHERE board=?", (id,)).fetchone()
+        return str(r[0]) if r else ""
+
+    def set_preset(self, id: str, preset: str) -> None:
+        """`preset` the last applied to the board."""
+        self._db.execute(
+            "INSERT INTO board_preset (board, preset) VALUES (?, ?) ON CONFLICT(board) DO UPDATE SET preset=excluded.preset", (id, preset)
+        )
 
     def state_capacity(self, id: str) -> dict[str, int]:
         """How many cards the board lets be at each of its states at once, for the states that have a limit."""

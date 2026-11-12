@@ -2137,6 +2137,36 @@ test("a state's capacity is set from the chip in its column's head: the second c
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-3-its-turn.png") });
 });
 
+test("a board's preset is applied from its page: Construction then Cadrage change the states' capacities and pauses on screen", async () => {
+  writeFileSync(join(instance, "boards", "allure.toml"),
+    '[board]\nname = "Allure"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n'
+    + '[[presets]]\nid = "construction"\nlabel = "Construction"\n[presets.states]\nbuild = 0\n[presets.paused]\nstates = ["scope"]\n'
+    + '[[presets]]\nid = "cadrage"\nlabel = "Cadrage"\n[presets.states]\nscope = 0\nbuild = 1\n[presets.paused]\nstates = ["build"]\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/allure")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
+  await page.goto(`${BASE}/boards/allure`);
+  const pressed = (id) => page.locator(`[data-test=board-preset-${id}][aria-pressed=true]`);
+  const limit = async (state) => {   // a state's capacity as its popover says it
+    await page.locator(`[data-test=column-limit-${state}]`).click();
+    const value = await page.locator("[data-test=column-limit-value]").innerText();
+    await page.keyboard.press("Escape");
+    return value;
+  };
+  await page.click("[data-test=board-preset-construction]");
+  await pressed("construction").waitFor();
+  await page.locator("[data-test=column-limit-scope][data-paused]").waitFor();
+  assert.equal(await page.locator("[data-test=column-limit-build][data-paused]").count(), 0);
+  assert.equal(await limit("build"), "∞");
+  await page.click("[data-test=board-preset-cadrage]");
+  await pressed("cadrage").waitFor();
+  await page.locator("[data-test=column-limit-build][data-paused]").waitFor();
+  await page.locator("[data-test=column-limit-scope]:not([data-paused])").waitFor();   // Cadrage resumes what Construction held
+  assert.equal(await limit("build"), "1");
+  assert.equal(await page.locator("[data-test=board-presets-modified]").count(), 0);
+  await page.locator("[data-test=column-limit-build]").click();   // a setting it names moves: the page says it is modified
+  await page.click("[data-test=column-limit-more]");
+  await page.locator("[data-test=board-presets-modified]").waitFor();
+});
+
 test("a state is paused from its popover: a card that arrives waits in line, and is told its turn when the pause is lifted", async () => {
   writeFileSync(join(instance, "boards", "pause.toml"),
     '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = "card-orchestrator"\n[agents.card-orchestrator]\ninstructions = "Fais avancer la carte."\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
@@ -2845,6 +2875,43 @@ test("a card whose orchestrator rested without a word is stalled after the board
   await tile.waitFor();
   await page.waitForFunction(() => !document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 20_000 });
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
+});
+
+test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", async () => {
+  // a card whose orchestrator delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  mkdirSync(join(instance, "agents"), { recursive: true });   // a writer below the orchestrator in the line: it may delegate to it
+  writeFileSync(join(instance, "agents", "writer.toml"), 'reports_to = "card-orchestrator"\ninstructions = "Tu écris."\n');
+  const brief = "Livre.\nASSIGN to=writer name=cout-sous brief=Fais la partie.";
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui délègue", board: "livraison", brief }) })).json();
+  let cost;   // the card's cost has the delegate in it once its run ended
+  for (let i = 0; i < 300 && !(cost?.parts.length > 1 && cost.total_usd > 0.05); i++) {
+    cost = await (await gateway(`/cards/${id}/cost`)).json().catch(() => undefined);
+    if (!(cost?.parts.length > 1 && cost.total_usd > 0.05)) await new Promise((r) => setTimeout(r, 200));
+  }
+  await page.goto(`${BASE}/organisation/card-orchestrator?view=costs`);
+  if (page.url().includes("/login")) {   // run alone, the browser is not yet at the door's other side
+    await page.goto(`${BASE}/login#${key}`);
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+    await page.goto(`${BASE}/organisation/card-orchestrator?view=costs`);
+  }
+  await hydrated();
+  const costs = page.locator("[data-test=agent-costs]");
+  await costs.getByText("Coût moyen").first().waitFor();   // a session's cost, from the brick
+  await page.locator("[data-test=agent-delegations] [data-test=agent-delegated]", { hasText: "writer" }).waitFor();   // who it delegated to
+  await page.locator("[data-test=agent-cost-window] button", { hasText: "7 jours" }).click();
+  await page.waitForURL(/window=7/);
+  await costs.getByText("Coût moyen").first().waitFor();   // read again over the other window
+  await page.locator("[data-test=agent-runs]").waitFor();   // the runs a task takes
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await page.click("[data-test=card-tab-timeline]");
+  const split = page.locator("[data-test=card-cost]");
+  await split.locator("[data-test=card-cost-total]").waitFor();
+  assert.ok((await page.locator("[data-test=card-cost-parts] [data-test=card-cost-row]").count()) >= 2);   // the orchestrator and the agent it delegated to
+  assert.match(await page.locator("[data-test=card-cost-parts]").innerText(), /writer/);
+  assert.ok((await page.locator("[data-test=card-cost-models] [data-test=card-cost-row]").count()) >= 1);   // by model
+  assert.ok((await page.locator("[data-test=card-cost-phases] [data-test=card-cost-row]").count()) >= 1);   // by phase
 });
 
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {

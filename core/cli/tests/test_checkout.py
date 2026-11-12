@@ -203,3 +203,9 @@ def test_an_installed_debussy_with_no_repository_has_nothing_to_test(world, cli,
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "state")}))
     monkeypatch.chdir(tmp_path)  # not a repository
     assert cli("test").exit_code == 1 and terminal.ran == []
+
+
+def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world, cli):
+    out = " ".join(cli("test", "--help").output.split())
+    assert "board's" in out and "heavy" in out and "--list" in out and "--detach" in out and "debussy run wait --id N" in out
+    assert "debussy run -- <command>" in out  # what is heavy and no step of the board goes through the line as well
