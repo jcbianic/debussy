@@ -1,6 +1,6 @@
 """The Queue brick over HTTP: the jobs, as the brick lists them."""
 
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 
 
 def test_the_queue_lists_its_jobs_with_their_place_and_why_they_wait(client, world):
@@ -21,3 +21,98 @@ def test_the_engines_pass_starts_the_next_job(client, world):
     world.executor.finish(1, 0)
     assert world.debussy.sweep()["queue"].started == 1
     assert [j["state"] for j in client.get("/queue/jobs").json()] == ["done", "running"]
+
+
+# --- one job, its output, its cancelling, the instance's ceilings, a board's share and steps
+
+
+def test_a_job_is_read_with_its_place_and_why_it_waits_and_an_unknown_one_is_404(client, world):
+    world.executor.stay = True
+    world.queue.submit(["a"], "/w", DIRECTOR)
+    world.queue.submit(["b"], "/w", DIRECTOR)
+    job = client.get("/queue/jobs/2").json()
+    assert (job["state"], job["place"], job["held_by"], job["requested_at"]) == (
+        "queued",
+        1,
+        "1 job en cours sur 1 : en attente d'une place",
+        job["requested_at"],
+    )
+    gone = client.get("/queue/jobs/99")
+    assert gone.status_code == 404 and gone.json()["code"] == "JOB"
+
+
+def test_the_output_of_a_job_is_read_from_an_offset_by_a_verb_of_its_own(client, world):
+    world.executor.stay = True
+    world.queue.submit(["a"], "/w", DIRECTOR)
+    world.executor.say(1, "one\n")
+    first = client.get("/queue/jobs/1/output").json()
+    world.executor.say(1, "two\n")
+    rest = client.get("/queue/jobs/1/output", params={"offset": first["offset"]}).json()
+    assert (first["text"], rest["text"]) == ("one\n", "two\n")
+    assert client.get("/queue/jobs/99/output").status_code == 404
+    assert client.get("/queue/jobs/1/output", params={"offset": -1}).status_code == 422
+
+
+def test_a_job_is_cancelled_as_the_director_and_an_ended_one_is_409(client, world):
+    world.executor.stay = True
+    world.queue.submit(["a"], "/w", DIRECTOR)
+    waiting = world.queue.submit(["b"], "/w", Caller("session", "ab12"))  # the Director cancels the job of any owner
+    done = client.post(f"/queue/jobs/{waiting.id}/cancel")
+    assert done.status_code == 200 and done.json()["state"] == "cancelled"
+    again = client.post(f"/queue/jobs/{waiting.id}/cancel")
+    assert again.status_code == 409 and again.json()["code"] == "ENDED"
+    assert client.post("/queue/jobs/99/cancel").status_code == 404
+    assert client.post("/queue/jobs/1/cancel").json()["state"] == "cancelled" and world.executor.stopped
+
+
+def test_the_instances_ceilings_are_read_and_set_as_the_director_within_their_bounds(client, world):
+    c = client.get("/queue/ceilings").json()
+    assert (c["cap"], c["cap_source"], c["timeout_s"], c["hold_at"], c["cap_max"], c["timeout_min"]) == (1, "default", 1800, "bad", 8, 60)
+    put = client.put("/queue/ceilings", json={"cap": 3, "timeout_s": 600, "hold_at": "warn"})
+    assert put.status_code == 200 and (put.json()["cap"], put.json()["cap_source"], put.json()["hold_at"]) == (3, "ledger", "warn")
+    assert world.queue.ceilings().cap == 3  # the pass reads it, with no restart
+    assert client.put("/queue/ceilings", json={"reset": ["cap", "hold_at"]}).json()["cap_source"] == "default"
+
+
+def test_a_ceiling_out_of_its_bounds_or_badly_asked_is_422_and_writes_nothing(client, world):
+    for body, code in (
+        ({"cap": 9}, "CAP"),
+        ({"timeout_s": 59}, "TIMEOUT"),
+        ({"hold_at": "hot"}, "HOLD_AT"),
+        ({}, "CEILINGS"),
+        ({"cap": 2, "reset": ["cap"]}, "CEILINGS"),
+    ):
+        r = client.put("/queue/ceilings", json=body)
+        assert r.status_code == 422 and r.json()["code"] == code, body
+    assert client.put("/queue/ceilings", json={"cap": True}).status_code == 422  # not coerced to a cap of 1
+    assert client.put("/queue/ceilings", json={"cap": "two"}).status_code == 422
+    assert world.queue.ceilings().cap_source == "default"
+
+
+def test_a_boards_share_of_the_queue_and_its_test_steps_are_read_on_its_routes(client, world):
+    world.define("alpha", BOARD)
+    assert client.get("/boards/alpha/queue-share").json() == {"board": "alpha", "share": 0}
+    put = client.put("/boards/alpha/queue-share", json={"value": 2})
+    assert put.status_code == 200 and put.json() == {"board": "alpha", "share": 2}
+    assert world.boards.queue_share("alpha") == 2
+    assert client.put("/boards/alpha/queue-share", json={"value": 100}).status_code == 422
+    steps = client.get("/boards/alpha/test").json()
+    assert [(s["id"], s["argv"], s["cwd"], s["heavy"]) for s in steps] == [("pytest", ["uv", "run", "pytest"], "core", True)]
+    for path in ("/boards/nope/queue-share", "/boards/nope/test"):
+        assert client.get(path).status_code == 404
+    assert client.put("/boards/nope/queue-share", json={"value": 1}).status_code == 404
+
+
+BOARD = """
+[board]
+name = "Alpha"
+
+[[states]]
+id = "todo"
+
+[[test]]
+id = "pytest"
+run = "uv run pytest"
+cwd = "core"
+heavy = true
+"""

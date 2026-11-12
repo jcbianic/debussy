@@ -181,3 +181,13 @@ def test_under_a_job_there_is_no_detaching_and_the_timeout_still_stops_the_comma
     assert r.exit_code == 2 and "en ligne" in r.output  # refused in words: nothing to detach from
     assert cli("run", "--timeout", "1", "--", "sleep", "30", env=env).exit_code == 124
     assert world.queue.list() == []
+
+
+def test_inside_a_session_only_its_own_jobs_are_cancelled(world, cli):
+    world.executor.stay = True
+    mine = world.sessions.tell(Tell(name="mine", text="x", start=Start())).session
+    other = world.sessions.tell(Tell(name="other", text="x", start=Start())).session
+    cli("run", "--detach", "--", "a", env={"DEBUSSY_SESSION_ID": mine})
+    r = cli("run", "cancel", "--id", "1", env={"DEBUSSY_SESSION_ID": other})
+    assert r.exit_code == 3 and "NOT_YOURS" in r.output
+    assert cli("run", "cancel", "--id", "1", env={"DEBUSSY_SESSION_ID": mine}).exit_code == 0

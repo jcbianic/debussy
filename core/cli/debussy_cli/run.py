@@ -11,7 +11,8 @@ debussy run wait --id N [--timeout S]                wait for a job to end: its 
 debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--reset NAME…] [--json]
                                                      the cap on the jobs at once, the timeout a job gets when it asks for none, the
                                                      machine's level that holds the line; with an option, the Director sets them
-debussy run cancel --id N                            a waiting job never starts; a running one has its process group stopped (SIGTERM, then SIGKILL)
+debussy run cancel --id N                            a waiting job never starts; a running one has its process group stopped (SIGTERM, then SIGKILL);
+                                                     a session cancels its own jobs, the Director any
 
 A job is the caller's: a session (DEBUSSY_SESSION_ID) or the Director. The line is declared, never proven: nothing stops a command from
 running outside it (ADR 0018)."""
@@ -28,7 +29,7 @@ import typer.core
 from typer._click.core import Context
 
 from debussy.kernel.errors import invalid
-from debussy.queue import Ceilings, JobView, SetCeilings, duration, inside_a_job
+from debussy.queue import Ceilings, JobView, Queue, SetCeilings, duration, inside_a_job
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.common import duration as words
@@ -88,6 +89,24 @@ def _code(j: JobView) -> int:
     return j.returncode if j.returncode is not None else {"expired": 124, "cancelled": 130}.get(j.state, 1)
 
 
+def follow(queue: Queue, job: JobView) -> int:
+    """Wait for `job` here, its output as it comes, and give the code a command run here would: its own, 124 when it expired, 130 when it was
+    cancelled, 1 when it was lost. What `debussy run` and the heavy steps of `debussy test` do with a job."""
+    offset = 0
+    while job.state not in ("done", "cancelled", "expired"):
+        job = queue.wait(job.id, 1)
+        said = queue.output(job.id, offset)
+        typer.echo(said.text, nl=False)
+        offset = said.offset
+    said = queue.output(job.id, offset)  # what it wrote between the last read and its end
+    typer.echo(said.text, nl=False)
+    if job.lost:
+        typer.echo(f"job {job.id}: lost, its process is gone and left no return code", err=True)
+    elif job.state in ("expired", "cancelled"):
+        typer.echo(f"job {job.id}: {'past its timeout' if job.state == 'expired' else 'cancelled'}", err=True)
+    return _code(job)
+
+
 def _in_line(argv: list[str], detach: bool, timeout: int | None) -> int:
     """Run `argv` here, under a job: it holds the place the command would wait for, so a line of one would deadlock. Output goes straight
     through; the exit code is the command's own (127: none such, 124: past `timeout`)."""
@@ -124,19 +143,7 @@ def run(
     if detach:
         typer.echo(job.id)
         return
-    offset = 0
-    while job.state not in ("done", "cancelled", "expired"):
-        job = queue.wait(job.id, 1)
-        said = queue.output(job.id, offset)
-        typer.echo(said.text, nl=False)
-        offset = said.offset
-    said = queue.output(job.id, offset)  # what it wrote between the last read and its end
-    typer.echo(said.text, nl=False)
-    if job.lost:
-        typer.echo(f"job {job.id}: lost, its process is gone and left no return code", err=True)
-    elif job.state in ("expired", "cancelled"):
-        typer.echo(f"job {job.id}: {'past its timeout' if job.state == 'expired' else 'cancelled'}", err=True)
-    raise typer.Exit(_code(job))
+    raise typer.Exit(follow(queue, job))
 
 
 @app.command("list")
@@ -197,8 +204,10 @@ def ceilings(
 @app.command()
 @guarded
 def cancel(id: IdOption) -> None:
-    """Cancel a job: a waiting one never starts, a running one has its whole process group stopped (SIGTERM, then SIGKILL after 5 s)."""
-    typer.echo(job_text(wiring.debussy().queue.cancel(id)))
+    """Cancel a job: a waiting one never starts, a running one has its whole process group stopped (SIGTERM, then SIGKILL after 5 s).
+    Its owner's or the Director's: another session is refused."""
+    d = wiring.debussy()
+    typer.echo(job_text(d.queue.cancel(id, caller_of(d))))
 
 
 @app.command()

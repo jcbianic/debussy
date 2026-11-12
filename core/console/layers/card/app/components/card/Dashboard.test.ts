@@ -138,9 +138,9 @@ const FAMILY = {
   messages: [], links: [],
 };
 
-test("the talk tab switches between the conversation and the tree of the orchestrator's family; the page's width goes to the talk", async () => {
+test("the talk tab switches between the conversation and the tree of the orchestrator's family; its tabs stay in their column, as on every tab", async () => {
   const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, tree: FAMILY as never }));
-  assert.equal(find(".card-split")!.getAttribute("data-wide"), "true");
+  assert.equal(find(".card-split")!.getAttribute("data-wide"), null);
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=tree]"), null);
   (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
