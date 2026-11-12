@@ -278,7 +278,7 @@ def tree_text(t: Tree, links: bool) -> str:
         counts = f"  ↓{t.links[s.link].down} ↑{t.links[s.link].up}" if s.link is not None else ""
         title = f"« {s.title} »" if s.title else ""
         rows.append(
-            f"{label:<{width}}  {s.status:<8} {s.role or '-':<12} {title:<32} {n} run{'s' if n > 1 else ''}  ${s.cost_usd:.2f}{counts}".rstrip()
+            f"{label:<{width}}  {s.status:<8} {s.role or '-':<12} {title:<32} {n} run{'s' if n > 1 else ''}  ${s.cost_usd:.2f} (tree ${s.tree_cost_usd:.2f}){counts}".rstrip()
         )
     c = t.counts
     rows.append(
