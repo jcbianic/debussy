@@ -13,6 +13,7 @@ const links = computed(() => props.agents.flatMap((a) => {
   return from && to ? [{ id: a.id, from, to }] : [];
 }));
 const name = (id: string) => props.agents.find((a) => a.id === id)?.name || id;
+const said = (id: string) => [name(id), props.agents.find((a) => a.id === id)?.function_name].filter(Boolean).join(", ");
 </script>
 
 <template>
@@ -23,7 +24,8 @@ const name = (id: string) => props.agents.find((a) => a.id === id)?.name || id;
       {{ s.department || "Sans département" }}
     </text>
     <line v-for="l in links" :key="`k-${l.id}`" :x1="l.from.x" :y1="l.from.y" :x2="l.to.x" :y2="l.to.y" class="org-link" />
-    <NuxtLink v-for="s in drawn.stars" :key="s.id" :to="agentPath(s.id)" class="org-star" data-test="org-star">
+    <NuxtLink v-for="s in drawn.stars" :key="s.id" :to="agentPath(s.id)" class="org-star" :aria-label="said(s.id)" data-test="org-star">
+      <title>{{ said(s.id) }}</title>
       <circle :cx="s.x" :cy="s.y" r="7" />
       <text :x="s.x" :y="s.y + 20">{{ name(s.id) }}</text>
     </NuxtLink>

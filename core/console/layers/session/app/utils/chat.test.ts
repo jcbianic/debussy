@@ -93,13 +93,13 @@ test("a known tool has its icon, an unknown one a wrench", () => {
 });
 
 test("the conversation carries the persona it is given, none by default", () => {
-  const persona = { id: "lead", name: "Ravel", has_face: false, function: "" };
+  const persona = { id: "lead", name: "Ravel", has_face: false, function: "", function_name: "" };
   assert.equal(buildChat(detail([run(1)], [])).persona, null);
   assert.deepEqual(buildChat(detail([run(1)], []), null, persona).persona, persona);
 });
 
 test("a message is said by its sender's key: the Director to the right, the engine and a session to the left in a bubble of their own", () => {
-  const who = { director: { name: "jc", has_avatar: true }, agents: { s9: { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" }, s8: null } };
+  const who = { director: { name: "jc", has_avatar: true }, agents: { s9: { id: "lead", name: "Ravel", has_face: true, function: "orchestrator", function_name: "orchestrator" }, s8: null } };
   assert.deepEqual(senderSpeaker(msg("a"), who), { voice: { name: "jc", face: "/api/director/avatar", function: "" }, side: "right", bubble: "out" });
   assert.deepEqual(senderSpeaker(msg("a")).voice, { name: "Directeur", face: null, function: "" });
   assert.deepEqual(senderSpeaker(msg("a", { sender: "engine:sweep", sender_name: "engine:sweep" }), who), { voice: { name: "Moteur", face: null, function: "" }, side: "left", bubble: "other" });

@@ -29,6 +29,7 @@ const shown = computed(() => byId.value.get(chosen.value) ?? byId.value.get(prop
       <AgentBadge :agent="shown" />
       <p v-if="shown.personality">{{ shown.personality }}</p>
       <BaseFacts :facts="[
+        { label: 'Fonction', value: shown.function_name },
         { label: 'Département', value: shown.department },
         { label: 'Rend compte à', value: shown.reports_to_name || 'personne' },
         { label: 'Lui rendent compte', value: shown.reports.map((r) => r.name).join(', ') || 'personne' },

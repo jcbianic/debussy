@@ -7,7 +7,7 @@ import Roster from "./Roster.vue";
 const role = (o: Partial<AgentView>): AgentView =>
   ({
     id: "lead", declared_by: ["core"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [],
-    allowed_tools: [], disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, ...o,
+    allowed_tools: [], disallowed_tools: [], function: "", function_name: "", error: "", assignments: 0, cost_usd: 0, ...o,
   }) as AgentView;
 
 test("each role shows what it is, who declares it, its model and effort, its persona, its assignments and what they cost", async () => {
@@ -29,4 +29,12 @@ test("a role file that does not read says why, and a role nobody declares is sai
   assert.match(lead!.querySelector("[data-test=agent-error]")!.textContent!, /clé inconnue/);
   assert.match(x!.textContent!, /personne/);
   assert.equal(x!.querySelector("[data-test=agent-error]"), null);
+});
+
+test("the list has a Fonction column, its label when the agent has one and « — » when not", async () => {
+  const { find, findAll } = await mount(Roster, { agents: [role({ id: "lead", function: "orchestrator", function_name: "Orchestrateur" }), role({ id: "scribe" })] });
+  assert.match(find("[data-test=agents]")!.textContent!, /Fonction/);
+  const [lead, scribe] = findAll("[data-test=agent-row]");
+  assert.match(lead!.textContent!, /Orchestrateur/);
+  assert.equal(scribe!.querySelector("[data-test=agent-function]")!.textContent, "—");
 });
