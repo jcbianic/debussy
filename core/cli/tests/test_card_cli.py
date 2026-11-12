@@ -555,6 +555,21 @@ def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):
     assert cli("card", "timeline", "--id", "9").exit_code == 1
 
 
+def test_cost_tells_what_a_card_cost_by_who_worked_by_model_and_by_phase(world, cli):
+    world.add_board("self", "draft", "on-hold")
+    cli("card", "create", "--title", "Le tableau", "--board", "self")
+    world.sessions.tell(Tell(name="aide", text="Lis.", start=Start(owner="card:1")))
+    world.agent.finish(world.sessions.get("aide").runs[0].id, cost=0.25)
+    world.sessions.sweep()
+    out = cli("card", "cost", "--id", "1").output.splitlines()
+    assert out[0] == "card 1  $0.25" and "by who worked:" in out and "  direct  $0.25" in out
+    assert any(x.startswith("  ") and x.endswith("$0.25  (estimated)") for x in out)  # no model said what served it
+    assert out[out.index("by phase:") + 1].startswith("  draft  $")
+    got = json.loads(cli("card", "cost", "--id", "1", "--json").output)
+    assert (got["card"], got["total_usd"], [p["part"] for p in got["parts"]]) == (1, 0.25, ["direct"])
+    assert cli("card", "cost", "--id", "9").exit_code == 1
+
+
 def test_a_duration_reads_in_seconds_minutes_hours_or_days_and_a_wait_says_whether_it_is_open():
     assert [duration(s) for s in (45, 720, 3900, 183600)] == ["45s", "12m", "1h05", "2d03h"]
     wait = TimelineRow(at="2026-11-09T10:00:00Z", kind="wait", text="Validation", seconds=1500, open=True, friction=True)
