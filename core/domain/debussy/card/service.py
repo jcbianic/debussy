@@ -437,7 +437,7 @@ class Cards:
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 
     def review(self, key: str, req: ReviewComment | Sequence[ReviewComment], caller: Caller = DIRECTOR) -> Reviewed:
-        """Comments on lines of the card's diff (ADR 0052), a line of the journal each (the core's kind `comment`), all or none, then told to
+        """Comments on lines of the card's diff (ADR 0053), a line of the journal each (the core's kind `comment`), all or none, then told to
         its orchestrator in one message grouped by file, unless it reviewed itself. Each file and line must be in the diff of the card's
         branch as read now (`git`, with the lock released); a review moves nothing: no gate, no change of the card's activity."""
         self._own(key, caller)

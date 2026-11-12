@@ -1,4 +1,4 @@
-# ADR 0052 — Le commentaire de revue : un commentaire porte aussi sur une ligne du diff, envoyé en lot
+# ADR 0053 — Le commentaire de revue : un commentaire porte aussi sur une ligne du diff, envoyé en lot
 
 **Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Vient de la carte 42 (« Evolution Affichage Diff ») : le
 Directeur lit le diff de la branche d'une carte et veut le commenter, ligne par ligne, avant d'envoyer le tout d'un coup. Cette décision
