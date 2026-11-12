@@ -2,6 +2,7 @@
 list, tell (its master), note (its journal), sync (the engine's pass over the files), and what the Card brick asks (rules, workdir,
 issues: its issue groups read on GitHub)."""
 
+import sqlite3
 import threading
 
 import pytest
@@ -1339,6 +1340,90 @@ def test_a_ledger_before_the_pause_gets_its_table_and_its_boards_run(tmp_path):
     ledger = open_ledger(path)
     assert ledger.version == len(MIGRATIONS)
     assert BoardStore(ledger).board_paused("any") == ""
+
+
+def _ledger_before_the_repository_clones(path):
+    """A real ledger as it was before `board_repository_clones`, with two boards: `a` has a path designated for its clone and an issue
+    group, `b` has neither; and `board_clones` rows for boards that are no board's (a path is designated before the board exists)."""
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V12)])
+    assert old.version == MIGRATIONS.index(board_brick.SCHEMA_V12)
+    for id in ("a", "b"):
+        old.db.execute(
+            "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind) VALUES (?, ?, ?, 't', 't', 'director')",
+            (id, id.upper(), TWO),
+        )
+    old.db.execute("INSERT INTO board_clones (board, path) VALUES ('a', '/srv/a'), ('later', '/srv/later')")
+    old.db.execute("INSERT INTO board_issue_groups (board, id, label, state) VALUES ('a', 'ouvertes', 'Ouvertes', 'open')")
+    old.db.commit()
+    return old
+
+
+def _rows(ledger, sql):
+    return [tuple(r) for r in ledger.db.execute(sql).fetchall()]
+
+
+def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the_default_repositorys(world, tmp_path):
+    path = tmp_path / "d.sqlite"
+    _ledger_before_the_repository_clones(path)
+    ledger = open_ledger(path)
+    assert ledger.version == len(MIGRATIONS)
+    assert _rows(ledger, "SELECT board, repository, path FROM board_repository_clones ORDER BY board") == [
+        ("a", "", "/srv/a"),
+        ("later", "", "/srv/later"),
+    ]
+    assert _rows(ledger, "SELECT board, path FROM board_clones ORDER BY board") == [
+        ("a", "/srv/a"),
+        ("later", "/srv/later"),
+    ]  # left as it was
+    world.remote("acme/produit")
+    asked = []
+    boards = Boards(
+        ledger,
+        world.sessions,
+        world.assignments,
+        None,
+        product="acme/produit",
+        clones_at=tmp_path / "runtime" / "clones",
+        remote=lambda repo: str(world.remotes / repo),
+        github=lambda repo, group: asked.append((repo, group.id)) or (),
+    )
+    a, b = boards.get("a"), boards.get("b")
+    assert (a.clone.path, a.clone.designated) == ("/srv/a", True)
+    assert (b.clone.path, b.clone.designated) == (str(tmp_path / "runtime" / "clones" / "b"), False)
+    assert [g.id for g in a.board.issues] == ["ouvertes"]
+    assert boards.issues("a").repository == "acme/produit" and asked == [("acme/produit", "ouvertes")]
+    assert boards.designate("b", "").designated is False
+    cloned = boards.clone("b")  # made where it was going to be, the default repository's folder
+    assert cloned.present and (tmp_path / "runtime" / "clones" / "b" / ".git").is_dir()
+    assert BoardStore(ledger).clone("later") == "/srv/later"  # designated before its board existed: still there for it
+
+
+def test_opening_the_migrated_ledger_again_changes_nothing(tmp_path):
+    path = tmp_path / "d.sqlite"
+    _ledger_before_the_repository_clones(path)
+    tables = "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+    once = open_ledger(path)
+    first = [(_rows(once, f"SELECT * FROM {t}")) for t in ("board_repository_clones", "board_clones", "board_issue_groups", "boards")]
+    shape, version = _rows(once, tables), once.version
+    del once
+    twice = open_ledger(path)
+    assert (twice.version, _rows(twice, tables)) == (version, shape)
+    assert [
+        (_rows(twice, f"SELECT * FROM {t}")) for t in ("board_repository_clones", "board_clones", "board_issue_groups", "boards")
+    ] == first
+
+
+def test_a_failing_repository_clones_migration_leaves_the_file_at_the_version_before(tmp_path):
+    path = tmp_path / "d.sqlite"
+    before = MIGRATIONS.index(board_brick.SCHEMA_V12)
+    _ledger_before_the_repository_clones(path)
+    broken = (*MIGRATIONS[:before], board_brick.SCHEMA_V12 + " BOGUS;")
+    with pytest.raises(sqlite3.Error):
+        Ledger(path, broken)
+    after = Ledger(path, MIGRATIONS[:before])
+    assert after.version == before
+    assert not _rows(after, "SELECT 1 FROM sqlite_master WHERE name='board_repository_clones'")
+    assert _rows(after, "SELECT board, path FROM board_clones ORDER BY board") == [("a", "/srv/a"), ("later", "/srv/later")]
 
 
 def test_a_board_without_a_type_takes_no_card_and_its_master_is_asked_for_one(world):

@@ -69,6 +69,7 @@ MIGRATIONS: tuple[str, ...] = (
     queue.SCHEMA_V4,  # 51. jobs.env: the environment a job was asked in, given back to it when it starts (ADR 0052)
     session.SCHEMA_V10,  # 52. run_models: what each model served of a run, written when it ends
     board.SCHEMA_V11,  # 53. board_preset: the last preset applied to a board, this machine's (ADR 0054)
+    board.SCHEMA_V12,  # 54. board_repository_clones: the path designated for a board's clone, by repository; board_clones' rows taken over (ADR 0055)
 )
 
 
