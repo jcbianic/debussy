@@ -328,8 +328,9 @@ class Cards:
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
         if not files:
             raise invalid("FILE", "aucun fichier à déposer")
+        shots, head = self._captures(a, files, c)
+        files = [f for f in files if a.form != "captures" or f in shots]
         asked = [d.questionnaire(_text(f)) if a.form == "questionnaire" else () for f in files]
-        plans, shots = self._captures(a, files)
         self._prototype(a, files)
         names: list[str] = []
         try:
@@ -345,7 +346,7 @@ class Cards:
                             self._clock(),
                             caller,
                             f.name,
-                            Deposit(a.id, n, q, token, plan=plans.get(f), shot=shots.get(f), interactive=interactive),
+                            Deposit(a.id, n, q, token, shot=shots.get(f), interactive=interactive, commit=head[0], commit_at=head[1]),
                             c.state,
                         )
                     )
@@ -366,27 +367,30 @@ class Cards:
             )
         return a.interactive == "always" or flag
 
-    def _captures(self, a: ArtifactTypeView, files: Sequence[Path]) -> tuple[dict[Path, d.Plan], dict[Path, d.Shot]]:
-        """Of the form captures, a deposit is its manifest (one TOML: the plan and the captures it describes) and those images: each file
-        is told its plan or its capture, and is checked to be an image. Of another form, nothing."""
+    def _captures(self, a: ArtifactTypeView, files: Sequence[Path], c: CardEntry) -> tuple[dict[Path, d.Shot], tuple[str, str]]:
+        """Of the form captures, a deposit is its manifest (one TOML, `[[shots]]`: not kept) and the images it describes, each checked to
+        be an image and tied to the commit its card's branch is at, read now in the board's clone with the lock released: none, the
+        deposit is refused (`COMMIT`). A capture with no `ref` is told its own: `origin/HEAD` for a before, the short commit for an
+        after. Of another form, nothing."""
         if a.form != "captures":
-            return {}, {}
+            return {}, ("", "")
         names = [f.name for f in files]
         if len(set(names)) < len(names):
             raise invalid("SHOT", "deux fichiers portent le même nom : le manifeste les désigne par leur nom")
         toml = [f for f in files if f.suffix == ".toml"]
         if len(toml) != 1:
-            raise invalid(
-                "MANIFEST",
-                f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste (le plan et ses captures), et les images",
-            )
-        m = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+            raise invalid("MANIFEST", f"{a.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
+        found = d.manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+        d.configured(found, a.axes)
         by = {f.name: f for f in files}
-        shots = {by[n]: s for n, s in m.shots}
-        for f in shots:
-            if not d.is_image(_head(f)):
-                raise invalid("IMAGE", f"{f.name} n'est pas une image (PNG, JPEG, GIF ou WebP)")
-        return {toml[0]: m.plan}, shots
+        for n, _ in found:
+            if not d.is_image(_head(by[n])):
+                raise invalid("IMAGE", f"{n} n'est pas une image (PNG, JPEG, GIF ou WebP)")
+        head = git.branch_head(Path(self._boards.workdir(c.board)), c.id)
+        if head is None:
+            raise not_found("COMMIT", f"carte {c.id} : pas de branche à laquelle lier les captures (card-{c.id}, dans le clone du board)")
+        ref = {"before": "origin/HEAD", "after": head[0][:7]}
+        return {by[n]: replace(s, ref=s.ref or ref[s.side]) for n, s in found}, head
 
     def _prototype(self, a: ArtifactTypeView, files: Sequence[Path]) -> None:
         """Of the form prototype, a deposit is one HTML page, checked whole. Of another form, nothing."""
@@ -396,21 +400,41 @@ class Cards:
             raise invalid("PROTOTYPE", f"{a.label} : un prototype est un seul fichier .html")
         d.prototype(files[0].name, _head(files[0], d.PROTOTYPE_MAX + 1))
 
-    def comment(self, key: str, req: Comment, caller: Caller = DIRECTOR) -> Commented:
-        """A comment on a capture deposited on the card, written in the journal (the core's kind `comment`); then told to its
-        orchestrator, unless it commented itself. A comment moves nothing."""
+    def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
+        """Comments on captures deposited on the card (a text, a verdict `validated`, or both; the Director alone gives a verdict),
+        written in the journal, a line each, all or none, then told to its orchestrator in one message that sums them up, unless it
+        commented itself. A verdict holds for its capture's commit; a comment moves nothing."""
         self._own(key, caller)
-        text = req.text.strip()
-        if len(text) > d.TEXT_MAX:
-            raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
+        batch = [req] if isinstance(req, Comment) else list(req)
+        if not batch:
+            raise invalid("COMMENT", "un envoi de retours en porte au moins un")
+        for r in batch:
+            if len(r.text.strip()) > d.TEXT_MAX:
+                raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
+            if not r.text.strip() and not r.validated:
+                raise invalid("COMMENT", "un retour porte un texte, un verdict, ou les deux")
+            if r.validated and caller.kind != "director":
+                raise refused("NOT_YOURS", "seul le Directeur valide une clé et sa config")
         with self._lock, self._store.transaction():
             c = self._live(key)
-            e = self._store.entry(c.id, req.artifact)
-            if e is None or e.kind != "artifact" or j.deposited(e).shot is None:
-                raise not_found("CAPTURE", f"carte {c.id} : pas de capture à la ligne {req.artifact}")
-            self._store.write(j.commented(c.id, self._clock(), caller, text, req.artifact, c.state))
-        told, why = self._tell_orchestrator(c, f"Commentaire sur une capture de ta carte {c.id} « {c.title} » ({e.text}) :\n{text}", caller)
-        return Commented(text=text, told=told, why=why)
+            said: list[str] = []
+            entries = []
+            for r in batch:
+                e = self._store.entry(c.id, r.artifact)
+                dep = j.deposited(e) if e is not None and e.kind == "artifact" else None
+                x = dep.shot if dep else None
+                if dep is None or x is None:
+                    raise not_found("CAPTURE", f"carte {c.id} : pas de capture à la ligne {r.artifact}")
+                text = r.text.strip()
+                verdict = ", ".join(w for w in ("validée" if r.validated else "", f"« {text} »" if text else "") if w)
+                where = " · ".join(w for w in (x.key, x.config) if w)
+                said.append(f"{where} ({dep.commit[:7] or 'sans commit'}) : {verdict}")
+                entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, r.validated, c.state))
+            for e in entries:
+                self._store.write(e)
+        body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
+        told, why = self._tell_orchestrator(c, body, caller)
+        return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 
     def review(self, key: str, req: ReviewComment | Sequence[ReviewComment], caller: Caller = DIRECTOR) -> Reviewed:
         """Comments on lines of the card's diff (ADR 0052), a line of the journal each (the core's kind `comment`), all or none, then told to
@@ -440,7 +464,7 @@ class Cards:
         with self._lock, self._store.transaction():
             c = self._live(key)
             for _, spot, text in found:
-                self._store.write(j.commented(c.id, self._clock(), caller, text, spot, c.state))
+                self._store.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state))
         found.sort(key=lambda f: f[0])
         message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in found])
         told, why = self._tell_orchestrator(c, message, caller)
