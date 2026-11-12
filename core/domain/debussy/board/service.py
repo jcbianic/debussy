@@ -15,7 +15,8 @@
                             (`board:<id>` owns it, role `board-master`); by default the newest not archived, born if there is none
   ask_type(key, req, caller)   a card type asked of the board: its master is told to write it in the board's file
   note(key, text, caller)   a line of its journal in the words of who writes it (its master, the Director)
-  designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
+  designate(key, path, caller, repository)   the path of the clone of one of its repositories (its id; "": the default one) on this machine
+                            ("": none, Debussy's in the instance's runtime)
   set_pause(key, req, caller)   the board paused or resumed (ADR 0048), or one of its states (ADR 0037), kept by the ledger; paused(key)
                             and state_pause(key) read them
   test_steps(board)                the steps `debussy test` runs for the board's cards (`[[test]]`, ADR 0052), none when it declares none
@@ -24,7 +25,8 @@
                             limit); capacity(key) and state_capacity(key) read them
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
-  clone(key, caller)        its clone made where it belongs, if none is there: `git clone` of its repository (its file's, or the Product)
+  clone(key, caller, repository)   a repository's clone made where it belongs, if none is there: `git clone` of it (its file's, or the Product);
+                            a folder Debussy made for another repository is refused
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside;
                             a relief of its posts at its threshold, with messages waiting, relieved (ADR 0042, D5)
 

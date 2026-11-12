@@ -1,6 +1,6 @@
 """store: the Board brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
 brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
-valid text of its file (a file edited into a mistake leaves the board on it); `board_clones`, the path designated for a board's clone,
+valid text of its file (a file edited into a mistake leaves the board on it); `board_repository_clones`, the path designated for the clone of a board's repository (`''` its default one; `board_clones` is no longer read nor written),
 a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
 `board_capacity`, how many cards a board lets work at once, set on this machine too; `board_queue_share`, how many of its jobs the queue lets run at once (ADR 0052); `board_pause`, a board paused, since when, set on this machine too; `board_preset`, the last preset applied to it; `board_issue_groups`, a board's issue groups and
 their filters, set on this machine too (ADR 0029), in the order they were first set; `board_journal`, the append-only journal of each

@@ -619,8 +619,9 @@ not archived at most. French: *armer*.
 _Avoid_: Import, sync, Go, launch
 
 **Clone**:
-A git copy of a board's repository on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a path
-of that machine, kept in the ledger, not in the board's file), or made by Debussy in the instance's runtime (`<runtime>/clones/<id>`).
+A git copy of one of a board's repositories on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a
+path of that machine, kept in the ledger by repository, not in the board's file), or made by Debussy in the instance's runtime:
+`<runtime>/clones/<board>` for the default repository, `<runtime>/clones/<board>+<id>` for a connected one (ADR 0055).
 French: *clone*.
 _Avoid_: Checkout, workspace (a session's), worktree
 
