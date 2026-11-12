@@ -782,7 +782,7 @@ class Cards:
             since=j.since(journal),
             groups=j.groups(journal, w, names, awaited),
             waited=j.waited(journal, w),
-            recapped_at=line.at if (line := _last_recap(journal)) else "",
+            recapped_at=last.at if (last := _last_recap(journal)) else "",
         )
 
     def diff(self, key: str) -> CardDiff:
