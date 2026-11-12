@@ -5,49 +5,67 @@ par une clef, une config et un statut (avant / après) […] chaque clef aura un
 c'est l'orchestrateur, avec le Directeur, qui dépose les preuves à déposer […] et commenter une des captures. On définit ici la grammaire
 de l'artefact de type capture, pas ce qu'il doit faire », puis, devant la grammaire seule : « je pensais plus à ce que tu me montres les
 écrans de consultation dans la console ». Amende l'ADR 0022 (une forme de plus) et l'ADR 0025 (un genre de ligne du core de plus, comme
-`reply`).
+`reply`). **Amendé** (carte 34) : D2, D3 et D4 ci-dessous — la version est un commit, la clé, la description et le côté sont obligatoires, le
+board déclare les axes, le manifeste n'a plus de plan de preuves.
 
 ## Le contexte
 
 Un artefact de forme `file` est montré tel quel : une capture est une image dans une liste. Rien ne dit de quel écran elle est, dans
 quelle configuration, si c'est l'avant ou l'après, ni ce qu'on doit y voir ; et personne ne dit à l'avance quelles preuves rapporter.
-Un dépôt est une version (plusieurs `--file` d'un appel, #315). La console ne peut ni passer d'un écran à l'autre, ni apparier avant et
+Un dépôt était une version (plusieurs `--file` d'un appel, #315) : pour des captures, chaque dépôt en ouvrait une, sans que rien dise qu'il complétait le précédent (D2). La console ne peut ni passer d'un écran à l'autre, ni apparier avant et
 après, ni dire ce qui manque : ce sont des règles du domaine (ADR 0016), à calculer dans la brique.
 
 ## Les décisions
 
 **D1. Une forme `captures`.** Un type d'artefact peut déclarer `form = "captures"` (avec `file` et `questionnaire`).
 
-**D2. Un dépôt de captures : un manifeste et ses images, une version.** Un fichier TOML, le manifeste, et les images qu'il décrit, déposés
-d'un seul appel. Le manifeste est le plan de preuves que l'orchestrateur écrit avec le Directeur : `[axes]` facultatif (un axe est un
-mot, ses valeurs des mots : le core n'en connaît aucun), des `[[keys]]` (`id`, `label`, `expect`: ce qu'on doit voir sur la capture,
-`configs`: les combinaisons attendues, chacune une valeur par axe, `axe=valeur,…`; sans axes, une config vide) et un `[[shots]]` par
-image (`file`, `key`, `config`, `side`: `before` ou `after`, `ref`: le commit ou la branche dont elle est tirée, obligatoire : c'est elle
-que la superposition affiche). Un manifeste sans `[[shots]]` pose le plan seul : tout manque, et cela se voit.
+**D2. Un dépôt de captures : un manifeste et ses images ; la version est un commit.** Un fichier TOML, le manifeste, et les images qu'il
+décrit, déposés d'un seul appel : un `[[shots]]` par image (`file`, `key`: un mot, `description`: une ligne, 120 au plus, `side`: `before`
+ou `after`, tous obligatoires ; `config`, `expect`: ce qu'on doit y voir, et `ref`: le commit ou la branche dont elle est tirée, un
+libellé, facultatifs). Il n'y a plus de plan de preuves : ni `[axes]` ni `[[keys]]` (refusés, `PLAN`, avec le renvoi au board) ; les clés
+naissent des captures, et ce qui manque à voir n'est que ce que l'appariement montre (un côté absent). La **version** d'un type de captures
+est le **commit** de la branche de la carte au dépôt, lu par la brique Card dans le clone du board : deux dépôts au même commit sont la
+même version, un commit nouveau en ouvre une, une décision sur le type la ferme. Un commit introuvable refuse le dépôt (`COMMIT`) : une
+version sans commit recréerait « un dépôt, une version ». Les dépôts d'avant, sans commit, gardent leur règle (un jeton, une version).
 
-**D3. Lu et vérifié au dépôt, tout ou rien.** Une erreur est refusée avec sa place et son code (`PLAN`, `KEY`, `CONFIG`, `SIDE`, `REF`,
-`SHOT`, `MANIFEST`, `IMAGE`) : une clé ou une config que le plan ne demande pas, un côté ou une ref mal formé, une image que le
-manifeste ne décrit pas (ou qu'il décrit deux fois), un fichier qui n'est pas une image (reconnue à ses premiers octets : PNG, JPEG, GIF,
-WebP), plusieurs manifestes. La config est gardée canonique (par nom d'axe). Chaque ligne du journal garde sa part : le manifeste son plan,
-une image sa clé, sa config, son côté et sa ref.
+**D3. Lu et vérifié au dépôt, tout ou rien ; les axes sont ceux du board.** Le board déclare, sur l'artefact de forme `captures`, ses
+`axes` (un axe est un mot, ses valeurs des mots uniques ; les combinaisons sont leur produit). Une erreur est refusée avec sa place et son
+code (`CONFIG`, `SHOT`, `MANIFEST`, `IMAGE`, `COMMIT`, `PLAN`) : une config quand le board ne déclare aucun axe, ou qui ne donne pas une valeur
+à chaque axe, ou qui en nomme un inconnu ; une clé, une description ou un côté manquant ou mal formé ; une image que le manifeste ne décrit
+pas (ou qu'il décrit deux fois) ; un fichier qui n'est pas une image (reconnue à ses premiers octets : PNG, JPEG, GIF, WebP) ; plusieurs
+manifestes ; un manifeste sans `[[shots]]`. La config est gardée canonique (par nom d'axe). Chaque ligne du journal garde sa part : une
+image sa clé, sa description, sa config, son côté, sa ref, son commit et sa date.
 
-**D4. La brique calcule l'appariement.** Chaque version d'un type de captures rend ses `proofs` : pour chaque clé du plan et chaque config
-qu'il demande, la clé, son explication, la dernière capture `before` et la dernière `after` (une capture absente est `None` : ce qui
-manque). La console ne fait que le dessiner.
+**D4. La brique calcule l'appariement, et rend le commit.** Chaque version d'un type de captures rend son commit (hash complet et date) et
+ses `proofs` : pour chaque clé et chaque config déposées, la dernière capture `before` et la dernière `after` de la version (une capture
+absente est `None` : ce qui manque). La console ne fait que le dessiner.
 
-**D5. Un commentaire porte sur une capture.** `debussy card comment --id N --artifact L "…"` (`POST /cards/{id}/comments`) écrit une ligne
-du genre `comment`, signé, sur la capture entière (sa ligne), et le dit à l'orchestrateur, comme une réponse (ADR 0025, D3). `comment`
-est un genre du core, qu'un type de carte ne peut pas déclarer ; il ne déplace rien. Ses commentaires sont dans la vue de la capture.
+**D5. Un retour porte sur une capture : un texte, un verdict, ou les deux.** `debussy card comment --id N --artifact L [--validate] "…"`
+(`POST /cards/{id}/comments`) écrit une ligne du genre `comment`, signée, sur la capture désignée (sa ligne) : un texte, un verdict
+`validated`, ou les deux. `comment` est un genre du core, qu'un type de carte ne peut pas déclarer ; il ne déplace rien et n'ouvre aucune
+condition (un avis, comme ADR 0045, D7). Le **Directeur seul** pose un verdict (`NOT_YOURS` sinon) ; un texte reste ouvert à qui l'écrivait.
+La capture porte déjà son commit, sa clé et sa config : un retour est donc **à un commit** (un commit nouveau repart sans validation) et
+la console désigne, pour une clé et une config, la capture « après » (à défaut, « avant »). Un verdict : `validated` seul ; un refus
+s'exprime par un texte. Les retours s'envoient **en lot**, tout ou rien (`--batch`, ou une liste au gateway), comme les réponses d'un
+questionnaire : une ligne chacun, puis **un seul message** à l'orchestrateur, qui les récapitule (clé, config, commit, verdict, texte).
+La brique rend, par clé et config, `validated` (au commit de la version) et, par version, combien le sont ; la console dessine une file des
+retours (valider, commenter une config, un compteur, **Envoyer** : un lot), perdue à un rechargement comme les brouillons d'un
+questionnaire ; ce qui a été envoyé est montré, non éditable.
 
-**D6. La console consulte.** La page d'un type de captures est une consultation : les clés du plan à un clic (flèches du clavier), les
-configs de la clé, ce qu'il faut y attendre, les deux côtés côte à côte ou superposés (l'après sur l'avant, seul ou mélangé), chacun
-sous un bandeau de sa couleur qui dit sa ref, un zoom par paliers, un commentaire sous chaque côté.
+**D6. La console consulte.** La page d'un type de captures est une consultation : le cadre a le focus à l'ouverture (flèches du clavier
+d'emblée) et compte les clés (n / N) ; la version se choisit par son commit (hash court, date), et la clé et la config sont gardées d'une
+version à l'autre ; les configs de la clé, ce qu'il faut y attendre, les deux côtés côte à côte, superposés (l'après sur l'avant, seul ou
+mélangé) ou balayés (un rideau glissé sur les deux, grisé quand un côté manque), ou, entre commits, la même clé, config et côté de deux
+versions ; chacun sous un bandeau de sa couleur qui dit sa ref, un zoom par paliers, un commentaire sous chaque côté. La console ne calcule
+rien : elle dessine ce que la brique rend.
 
 ## Options écartées
 
 - Une capture déposée seule avec ses métadonnées en options (`--key`, `--side`…) : un dépôt est une version, un appel par capture
   éclaterait la version ; le manifeste dit tout d'un coup, et se relit.
 - Des métadonnées libres dans le fichier (EXIF, nom) : rien ne les vérifie.
-- Des axes fixés dans le core (mobile/desktop, fr/en, dark/light) : ce sont les besoins d'un board.
+- Des axes fixés dans le core (mobile/desktop, fr/en, dark/light) : ce sont les besoins d'un board, qui les déclare (D3).
+- Un plan de preuves dans le manifeste, dépôt après dépôt : il ne vivait que dans son dépôt, et deux dépôts d'un même travail donnaient deux
+  versions à moitié vides (D2).
 - Que la console déduise l'appariement et les preuves manquantes : une règle du domaine (ADR 0016).
 - Annoter une zone de l'image : le commentaire porte sur la capture entière ; une zone attend sa seconde utilisation.
