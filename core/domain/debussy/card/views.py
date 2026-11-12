@@ -192,7 +192,7 @@ class Commented(View):
 
 
 class ReviewComment(BaseModel):
-    """A comment on one line of the card's diff (ADR 0052): the file, the line's number on a side (`new`: what was added or kept;
+    """A comment on one line of the card's diff (ADR 0053): the file, the line's number on a side (`new`: what was added or kept;
     `old`: what was removed), and the comment."""
 
     path: str = Field(min_length=1)

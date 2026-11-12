@@ -461,7 +461,7 @@ def test_a_cards_diff_is_what_its_branch_changed_in_numbered_rows(act):
     assert not files["keep.txt"].truncated
 
 
-# ---- the review: comments on lines of the diff (ADR 0052)
+# ---- the review: comments on lines of the diff (ADR 0053)
 
 
 def kinded(fn):
