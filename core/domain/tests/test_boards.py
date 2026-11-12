@@ -1072,7 +1072,10 @@ def test_a_folder_made_by_debussy_for_another_repository_is_refused_not_used(wor
     assert world.boards.clone("c").present  # ssh, no `.git`, another case: the same repository
 
 
-def test_the_origin_is_not_asked_of_a_path_designated_nor_when_the_board_is_read(world, tmp_path):
+def test_the_origin_is_not_asked_of_a_path_designated_nor_when_the_board_is_read(world, tmp_path, monkeypatch):
+    asked = []
+    origin = clones.origin
+    monkeypatch.setattr(clones, "origin", lambda path: asked.append(path) or origin(path))
     world.remote("acme/app")
     world.define("b", APP_API)
     mine = tmp_path / "mine"
@@ -1080,9 +1083,17 @@ def test_the_origin_is_not_asked_of_a_path_designated_nor_when_the_board_is_read
     subprocess.run(["git", "-C", str(mine), "remote", "set-url", "origin", "https://github.com/someone/fork.git"], check=True)
     world.boards.designate("b", str(mine))
     assert world.boards.clone("b").present  # a human's clone, a fork: accepted
-    runtime = world.folder.parent / "runtime" / "clones"
-    (runtime / "b+api" / ".git").mkdir(parents=True)  # a folder Debussy made, of something else: reading says nothing of it
-    assert clones_of(world, "b")["api"].present and world.boards.workdir("b") == str(mine)
+    assert asked == []  # a path designated is not asked
+    api = world.folder.parent / "runtime" / "clones" / "b+api"  # a folder Debussy made, a clone of another repository
+    api.mkdir(parents=True)
+    subprocess.run(["git", "-C", str(api), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(api), "remote", "add", "origin", "https://github.com/acme/autre.git"], check=True)
+    assert clones.origin(api) == "acme/autre"
+    asked.clear()
+    assert clones_of(world, "b")["api"].present and world.boards.workdir("b") == str(mine)  # reading says nothing of it
+    assert asked == []
+    assert kind_of(lambda: world.boards.clone("b", repository="api")) == (Kind.REFUSED, "CLONE")  # cloning does
+    assert asked == [api]
 
 
 @pytest.mark.parametrize(
