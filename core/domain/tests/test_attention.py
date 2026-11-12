@@ -13,6 +13,7 @@ from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.settings import Settings
+from debussy.queue import Pressure
 from debussy.session import SetCeilings, Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
@@ -54,6 +55,23 @@ def test_a_reached_budget_waits_for_the_director(world, demo, tmp_path):
     assert (a.tone, a.act, a.text) == ("warn", "", "Budget atteint : rien de nouveau ne démarre")
     world.sessions.set_ceilings(SetCeilings(no_budget=True), DIRECTOR)
     assert "budget" not in kinds(k)  # the gate opened: the line goes
+
+
+def test_a_line_held_by_the_machine_waits_for_the_director_with_nothing_to_press(world, demo, tmp_path):
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    world.pressure = Pressure("bad", "cpu 91 %")
+    world.queue.submit(["pnpm", "e2e"], "/w", DIRECTOR)  # the pass saw the machine bad: the job waits
+    [a] = [a for a in k.state().attention if a.kind == "queue_held"]
+    assert (a.tone, a.act, a.text, a.detail) == (
+        "warn",
+        "",
+        "La file des commandes longues est retenue par la machine",
+        "machine saturée : cpu 91 % : en attente",
+    )
+    world.pressure = Pressure()
+    world.queue.sweep()
+    assert "queue_held" not in kinds(k)  # the machine let the job start: the line goes
 
 
 def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo, tmp_path):
@@ -114,6 +132,7 @@ def test_a_dev_instance_is_behind_by_commits():
         cycle=Phase(),
         paused=False,
         budget_held=False,
+        queue_held="",
         update=u,
         product=None,
     )[:1]

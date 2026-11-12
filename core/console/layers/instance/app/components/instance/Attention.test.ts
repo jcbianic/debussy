@@ -48,6 +48,14 @@ test("nothing waits: it says so", async () => {
   assert.equal(find(".pill"), null);
 });
 
+test("a line held by the machine is a warning line, with the reason the queue gave and nothing to press", async () => {
+  const held: Item = { kind: "queue_held", tone: "warn", text: "La file des commandes longues est retenue par la machine", detail: "machine saturée : cpu 91 % : en attente", act: "", session: "", session_name: "" };
+  const { find } = await mount(Attention, { items: [held], busy: "" });
+  assert.equal(find("[data-test=attention-queue_held]")!.getAttribute("data-tone"), "warn");
+  assert.match(find("[data-test=attention-queue_held]")!.textContent ?? "", /retenue par la machine.*cpu 91 %/);
+  assert.equal(find("[data-test=attention-queue_held] button"), null);
+});
+
 test("a reached budget is a warning line with nothing to press: the Director lifts it in the Sessions' rail", async () => {
   const budget: Item = { kind: "budget", tone: "warn", text: "Budget atteint : rien de nouveau ne démarre", detail: "dépensé = runs terminés", act: "", session: "", session_name: "" };
   const { find } = await mount(Attention, { items: [budget], busy: "" });

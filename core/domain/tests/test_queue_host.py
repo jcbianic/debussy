@@ -135,3 +135,26 @@ def test_the_polled_list_says_what_the_last_pass_saw_of_the_machine_without_read
     machine.now = OK
     q.sweep()  # the next pass sees it ok: the job starts, and nothing says the machine holds it any more
     assert q.list()[0].state == "running" and q.list()[0].held_by == ""
+
+
+def test_the_line_says_when_the_machine_holds_it_from_the_last_pass_and_only_while_a_job_waits(world):
+    machine = Machine()
+    q = queue(world, machine)
+    assert q.held() == ""  # nothing waits
+    machine.now = BAD
+    q.submit(["a"], "/w", DIRECTOR)
+    assert q.held() == "machine saturée : cpu 91 % : en attente"
+    machine.now = Pressure("warn", "cpu 60 %")
+    q.sweep()
+    assert q.held() == ""  # at warn the line holds at bad: the job started, and nothing is held
+    reads = machine.reads
+    q.held()
+    assert machine.reads == reads  # it reads no machine: the instance's page polls it
+
+
+def test_a_line_that_holds_at_warn_is_held_at_warn(world):
+    machine = Machine()
+    machine.now = WARN
+    q = queue(world, machine, DEBUSSY_QUEUE_HOLD_AT="warn")
+    q.submit(["a"], "/w", DIRECTOR)
+    assert q.held() == "machine saturée : cpu 60 % : en attente"
