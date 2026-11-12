@@ -57,7 +57,7 @@ def test_with_a_cap_of_one_the_second_job_waits_its_turn_and_starts_when_the_fir
 
 
 def test_with_a_cap_of_two_two_run_and_the_third_waits(world):
-    queue = Queue(world.ledger, world.executor, cap=2)
+    queue = Queue(world.ledger, world.executor, env={"DEBUSSY_QUEUE_CAP": "2"})
     world.executor.stay = True
     states = [queue.submit(["x"], "/w", DIRECTOR).state for _ in range(3)]
     assert states == ["running", "running", "queued"]
@@ -159,7 +159,7 @@ def test_a_state_the_model_does_not_name_is_refused_by_the_table():
         )
 
 
-# --- cancelling, the timeout, and a start that never ended (ADR 0051, D6)
+# --- cancelling, the timeout, and a start that never ended (ADR 0052, D6)
 
 
 def test_a_job_that_waits_and_is_cancelled_never_starts(world):
@@ -226,7 +226,7 @@ def test_the_timeout_is_the_jobs_own_and_defaults_to_thirty_minutes(world):
     world.at = "2026-11-11T10:29:59Z"
     world.queue.sweep()
     assert world.queue.get(short.id).state == "expired"
-    queue = Queue(world.ledger, world.executor, cap=2, clock=lambda: world.at)
+    queue = Queue(world.ledger, world.executor, env={"DEBUSSY_QUEUE_CAP": "2"}, clock=lambda: world.at)
     world.at = "2026-11-11T11:00:00Z"
     default = queue.submit(["b"], "/w", DIRECTOR)
     world.at = "2026-11-11T11:29:59Z"

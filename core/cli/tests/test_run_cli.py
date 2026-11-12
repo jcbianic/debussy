@@ -2,6 +2,8 @@
 
 import json
 
+from debussy.session import Start, Tell
+
 
 def test_a_command_run_here_prints_its_output_and_exits_with_its_return_code(world, cli):
     world.executor.answers["make"] = ("built\n", 0)
@@ -117,3 +119,42 @@ def test_a_command_run_here_that_is_cancelled_or_expires_says_so_and_exits_130_o
     world.queue._sleep = lambda s: setattr(world, "at", "2026-11-11T11:00:00Z")
     r = cli("run", "--timeout", "60", "--", "y")
     assert (r.exit_code, "past its timeout" in r.output) == (124, True)
+
+
+def test_ceilings_are_read_set_and_handed_back_with_their_exit_codes(world, cli):
+    assert cli("run", "ceilings").output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default)"
+    set_ = cli("run", "ceilings", "--cap", "2", "--timeout", "45m", "--hold-at", "warn")
+    assert set_.exit_code == 0
+    assert set_.output.strip() == "cap 2 (ledger), from 1 to 8; timeout 45m (ledger); hold at warn (ledger)"
+    assert world.queue.ceilings().cap == 2
+    assert cli("run", "ceilings", "--timeout", "30s").exit_code == 2  # under a minute
+    assert cli("run", "ceilings", "--cap", "9").exit_code == 2
+    assert cli("run", "ceilings", "--hold-at", "hot").exit_code == 2
+    assert cli("run", "ceilings", "--timeout", "soon").exit_code == 2
+    both = cli("run", "ceilings", "--cap", "3", "--reset", "cap")
+    assert both.exit_code == 2 and "CEILINGS" in both.output
+    assert world.queue.ceilings().cap == 2  # none of those wrote anything
+    back = cli("run", "ceilings", "--reset", "cap", "--reset", "timeout", "--reset", "hold_at")
+    assert back.output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default)"
+
+
+def test_ceilings_as_json(world, cli):
+    out = json.loads(cli("run", "ceilings", "--cap", "3", "--json").output)
+    assert (out["cap"], out["cap_source"], out["timeout_s"], out["hold_at"], out["cap_max"]) == (3, "ledger", 1800, "bad", 8)
+
+
+def test_inside_a_session_setting_a_ceiling_is_refused_and_reading_is_open(world, cli):
+    t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
+    env = {"DEBUSSY_SESSION_ID": t.session}
+    r = cli("run", "ceilings", "--cap", "2", env=env)
+    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
+    assert cli("run", "ceilings", env=env).exit_code == 0
+    assert world.queue.ceilings().cap_source == "default"
+
+
+def test_a_command_run_here_takes_the_timeout_of_the_ceilings_unless_it_asks_for_its_own(world, cli):
+    world.executor.stay = True
+    cli("run", "ceilings", "--timeout", "10m")
+    cli("run", "--detach", "--", "a")
+    cli("run", "--detach", "--timeout", "90", "--", "b")
+    assert [j.timeout_s for j in world.queue.list()] == [600, 90]

@@ -1,0 +1,127 @@
+"""The Queue brick's ceilings (ADR 0052): the cap on the jobs running at once, the timeout a job gets when it asks for none, and the level
+of the machine that holds the line. The ledger's value, else the environment's, else the code's; the Director sets, anyone reads."""
+
+import sqlite3
+
+import pytest
+
+from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.errors import DomainError, Kind
+from debussy.queue import Queue, SetCeilings
+
+
+def queue(world, **env):
+    return Queue(world.ledger, world.executor, clock=world.clock, env=env)
+
+
+def test_the_ceilings_are_the_codes_until_something_is_set(world):
+    c = world.queue.ceilings()
+    assert (c.cap, c.cap_source, c.timeout_s, c.timeout_source, c.hold_at, c.hold_at_source) == (
+        1,
+        "default",
+        1800,
+        "default",
+        "bad",
+        "default",
+    )
+    assert (c.cap_min, c.cap_max, c.timeout_min, c.timeout_max) == (1, 8, 60, 86400)
+
+
+def test_the_environment_gives_the_starting_values_and_the_ledger_overrides_them(world):
+    q = queue(world, DEBUSSY_QUEUE_CAP="2", DEBUSSY_QUEUE_TIMEOUT="10m", DEBUSSY_QUEUE_HOLD_AT="warn")
+    c = q.ceilings()
+    assert (c.cap, c.cap_source, c.timeout_s, c.timeout_source, c.hold_at, c.hold_at_source) == (2, "env", 600, "env", "warn", "env")
+    c = q.set_ceilings(SetCeilings(cap=5, timeout_s=3600, hold_at="bad"), DIRECTOR)
+    assert (c.cap, c.cap_source, c.timeout_s, c.timeout_source, c.hold_at, c.hold_at_source) == (
+        5,
+        "ledger",
+        3600,
+        "ledger",
+        "bad",
+        "ledger",
+    )
+    c = q.set_ceilings(SetCeilings(reset=["cap", "hold_at"]), DIRECTOR)  # handed back: the environment's again, the timeout stays
+    assert (c.cap, c.cap_source, c.timeout_s, c.timeout_source, c.hold_at, c.hold_at_source) == (2, "env", 3600, "ledger", "warn", "env")
+
+
+def test_the_ceilings_set_on_one_queue_are_read_by_another_on_the_same_ledger(world):
+    world.queue.set_ceilings(SetCeilings(cap=3), DIRECTOR)
+    assert queue(world).ceilings().cap == 3  # the gateway sets, the CLI reads: no restart
+
+
+def test_the_cap_the_director_sets_is_the_one_the_pass_reads(world):
+    world.executor.stay = True
+    world.queue.set_ceilings(SetCeilings(cap=2), DIRECTOR)
+    states = [world.queue.submit(["x"], "/w", DIRECTOR).state for _ in range(3)]
+    assert states == ["running", "running", "queued"]
+    assert world.queue.get(3).held_by == "2 jobs en cours sur 2 : en attente d'une place"
+    world.queue.set_ceilings(SetCeilings(cap=1), DIRECTOR)  # lowering stops no job: it holds what would start
+    assert [j.state for j in world.queue.list()] == ["running", "running", "queued"]
+    world.executor.finish(1, 0)
+    assert world.queue.sweep().started == 0  # one runs, the cap is one
+    world.executor.finish(2, 0)
+    assert world.queue.sweep().started == 1
+    world.queue.set_ceilings(SetCeilings(cap=3), DIRECTOR)
+    world.queue.submit(["y"], "/w", DIRECTOR)
+    world.queue.submit(["z"], "/w", DIRECTOR)
+    assert [j.state for j in world.queue.list()][2:] == ["running", "running", "running"]
+
+
+def test_a_job_that_asks_for_no_timeout_gets_the_ceilings_and_keeps_it(world):
+    world.executor.stay = True
+    world.queue.set_ceilings(SetCeilings(cap=3, timeout_s=600), DIRECTOR)
+    first = world.queue.submit(["a"], "/w", DIRECTOR)
+    own = world.queue.submit(["b"], "/w", DIRECTOR, timeout_s=90)
+    world.queue.set_ceilings(SetCeilings(timeout_s=7200), DIRECTOR)
+    assert (first.timeout_s, own.timeout_s) == (600, 90)
+    assert world.queue.get(first.id).timeout_s == 600  # the job keeps what it was born with
+    assert world.queue.submit(["c"], "/w", DIRECTOR).timeout_s == 7200
+    world.queue.set_ceilings(SetCeilings(reset=["timeout"]), DIRECTOR)
+    assert world.queue.submit(["d"], "/w", DIRECTOR).timeout_s == 1800
+
+
+def test_the_level_that_holds_the_line_is_stored_and_read_and_holds_nothing_yet(world):
+    world.queue.set_ceilings(SetCeilings(hold_at="warn"), DIRECTOR)
+    assert world.queue.ceilings().hold_at == "warn"
+    assert world.queue.submit(["x"], "/w", DIRECTOR).state == "running"  # the gate on the machine's level is the next slice
+
+
+@pytest.mark.parametrize("caller", [Caller("session", "ab12")])
+def test_only_the_director_sets_and_a_refusal_writes_nothing(world, caller):
+    with pytest.raises(DomainError) as e:
+        world.queue.set_ceilings(SetCeilings(cap=4), caller)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert world.queue.ceilings().cap_source == "default"
+    assert world.queue.set_ceilings(SetCeilings(cap=4), engine("sweep")).cap == 4  # the engine is not a session
+
+
+@pytest.mark.parametrize(
+    ("req", "code"),
+    [
+        (SetCeilings(), "CEILINGS"),  # nothing to set
+        (SetCeilings(cap=0), "CAP"),
+        (SetCeilings(cap=9), "CAP"),
+        (SetCeilings(timeout_s=59), "TIMEOUT"),
+        (SetCeilings(timeout_s=86401), "TIMEOUT"),
+        (SetCeilings(hold_at="hot"), "HOLD_AT"),
+        (SetCeilings(cap=2, reset=["cap"]), "CEILINGS"),  # set and handed back
+        (SetCeilings(reset=["speed"]), "CEILINGS"),
+    ],
+)
+def test_what_is_set_badly_is_refused_in_words_and_writes_nothing(world, req, code):
+    with pytest.raises(DomainError) as e:
+        world.queue.set_ceilings(req, DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, code)
+    assert world.queue.ceilings().cap_source == "default"
+
+
+def test_a_set_that_fails_halfway_writes_nothing(world):
+    with pytest.raises(DomainError):
+        world.queue.set_ceilings(SetCeilings(cap=3, hold_at="hot"), DIRECTOR)
+    assert world.queue.ceilings().cap == 1
+
+
+def test_the_table_is_the_hard_bound(world):
+    for column, bad in (("cap", 9), ("cap", 0), ("timeout_s", 59), ("timeout_s", 86401), ("hold_at", "'hot'")):
+        with pytest.raises(sqlite3.IntegrityError):
+            world.ledger.db.execute(f"INSERT INTO queue_ceilings (id, {column}) VALUES (1, {bad})")

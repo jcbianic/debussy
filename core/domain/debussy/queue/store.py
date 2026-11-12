@@ -6,6 +6,7 @@ its own table, `jobs`.
     store.running()     the jobs that run; store.next_queued() the first that waits
     store.get(id)       a job, or None
     store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid) (False: it is no longer running)
+    store.ceilings()    the ceilings the Director set (a row of `queue_ceilings`, or None); store.set_ceiling(name, value|None)
     store.end(id, state, at, rc, was=)   a job that was `running` (or `queued`) ended, once: False when it was not"""
 
 from __future__ import annotations
@@ -26,6 +27,16 @@ SCHEMA_V1 = """
       timeout_s INTEGER NOT NULL);
 """
 
+# The instance's ceilings: one row, a column each, null for what was not set (the environment's, else the code's). The bounds are
+# `model.CAP_*`, `TIMEOUT_*` and `HOLD_LEVELS`, written twice: these constraints are the hard ones (a migration is never rewritten).
+SCHEMA_V2 = """
+    CREATE TABLE queue_ceilings (
+      id INTEGER PRIMARY KEY CHECK (id = 1), cap INTEGER CHECK (cap BETWEEN 1 AND 8),
+      timeout_s INTEGER CHECK (timeout_s BETWEEN 60 AND 86400), hold_at TEXT CHECK (hold_at IN ('warn', 'bad')));
+"""
+
+_CEILING_COLUMNS = {"cap": "cap", "timeout": "timeout_s", "hold_at": "hold_at"}  # what the Director names, the column that holds it
+
 
 class QueueStore:
     def __init__(self, ledger: Ledger):
@@ -43,6 +54,16 @@ class QueueStore:
         )
         assert cursor.lastrowid is not None
         return cursor.lastrowid
+
+    def ceilings(self) -> sqlite3.Row | None:
+        row: sqlite3.Row | None = self._db.execute("SELECT * FROM queue_ceilings WHERE id = 1").fetchone()
+        return row
+
+    def set_ceiling(self, name: str, value: int | str | None) -> None:
+        column = _CEILING_COLUMNS[name]  # a name of `model.CEILINGS`: never the caller's text in the SQL
+        self._db.execute(
+            f"INSERT INTO queue_ceilings (id, {column}) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET {column} = excluded.{column}", (value,)
+        )
 
     def get(self, id: int) -> sqlite3.Row | None:
         row: sqlite3.Row | None = self._db.execute("SELECT * FROM jobs WHERE id = ?", (id,)).fetchone()

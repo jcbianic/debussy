@@ -6,6 +6,9 @@ debussy run list [--json]                            the jobs, in the order they
 debussy run show --id N [--json]                     a job: its state, its place in line and why it waits, its instants, its return code
 debussy run output --id N [--offset B]               what the job wrote, from byte B on
 debussy run wait --id N [--timeout S]                wait for a job to end: its return code (124: still running after S seconds)
+debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--reset NAME…] [--json]
+                                                     the cap on the jobs at once, the timeout a job gets when it asks for none, the
+                                                     machine's level that holds the line; with an option, the Director sets them
 debussy run cancel --id N                            a waiting job never starts; a running one has its process group stopped (SIGTERM, then SIGKILL)
 
 A job is the caller's: a session (DEBUSSY_SESSION_ID) or the Director. The line is declared, never proven: nothing stops a command from
@@ -21,9 +24,10 @@ import typer
 import typer.core
 from typer._click.core import Context
 
-from debussy.queue import JobView
+from debussy.queue import Ceilings, JobView, SetCeilings, duration
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
+from debussy_cli.common import duration as words
 
 ARGV = "debussy.run.argv"
 
@@ -134,6 +138,39 @@ def show(id: IdOption, as_json: Json = False) -> None:
 def job_output(id: IdOption, offset: Annotated[int, typer.Option(help="Read from this byte on.")] = 0) -> None:
     """What the job wrote, its output and its errors together, from byte `--offset` on."""
     typer.echo(wiring.debussy().queue.output(id, offset).text, nl=False)
+
+
+def ceilings_text(c: Ceilings) -> str:
+    return (
+        f"cap {c.cap} ({c.cap_source}), from {c.cap_min} to {c.cap_max}; timeout {words(c.timeout_s)} ({c.timeout_source});"
+        f" hold at {c.hold_at} ({c.hold_at_source})"
+    )
+
+
+@app.command()
+@guarded
+def ceilings(
+    cap: Annotated[int | None, typer.Option("--cap", help="Set the most jobs running at once (1 to 8).")] = None,
+    timeout: Annotated[
+        str | None, typer.Option("--timeout", help="Set the timeout of a job that asks for none: 90, 90s, 45m, 2h (1 min to 24 h).")
+    ] = None,
+    hold_at: Annotated[
+        str | None, typer.Option("--hold-at", help="Set the machine's level from which the line holds: warn or bad.")
+    ] = None,
+    reset: Annotated[
+        list[str] | None, typer.Option("--reset", help="Hand a ceiling back to the environment's, else the code's: cap, timeout, hold_at.")
+    ] = None,
+    as_json: Json = False,
+) -> None:
+    """The ceilings of the line (the cap, the default timeout, the holding level); with an option, the Director sets them."""
+    debussy = wiring.debussy()
+    queue = debussy.queue
+    if cap is None and timeout is None and hold_at is None and not reset:
+        shown = queue.ceilings()
+    else:
+        req = SetCeilings(cap=cap, timeout_s=None if timeout is None else duration(timeout), hold_at=hold_at, reset=reset or [])
+        shown = queue.set_ceilings(req, caller_of(debussy))
+    output(shown, as_json, ceilings_text)
 
 
 @app.command()

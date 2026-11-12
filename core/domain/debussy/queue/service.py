@@ -6,6 +6,8 @@
   wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
   output(id, offset)                     what the job wrote from `offset` on, read from its file (a verb of its own, not polled)
   cancel(id)                             a waiting job never starts; a running one has its process group stopped
+  ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
+                                         code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
                                          then as many starts as the cap allows
 
@@ -20,17 +22,17 @@ from __future__ import annotations
 import builtins
 import shlex
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from debussy.kernel import caller as who
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.queue import model as d
 from debussy.queue.runner import Executor
 from debussy.queue.store import QueueStore
-from debussy.queue.views import JobView, OutputView, Swept
+from debussy.queue.views import Ceilings, JobView, OutputView, SetCeilings, Swept
 
 
 class Queue:
@@ -39,13 +41,13 @@ class Queue:
         ledger: Ledger,
         executor: Executor,
         *,
-        cap: int = d.CAP_DEFAULT,
+        env: Mapping[str, str] | None = None,
         paused: Callable[[], bool] = lambda: False,
         clock: Callable[[], str] = now,
         sleep: Callable[[float], None] = time.sleep,
         poll: float = 0.5,
     ):
-        self._store, self._lock, self._executor, self._cap = QueueStore(ledger), ledger.lock, executor, cap
+        self._store, self._lock, self._executor, self._base = QueueStore(ledger), ledger.lock, executor, d.baseline(env or {})
         self._paused, self._clock, self._sleep, self._poll = paused, clock, sleep, poll
 
     def submit(self, argv: Sequence[str], cwd: str, caller: Caller, timeout_s: int | None = None) -> JobView:
@@ -55,10 +57,11 @@ class Queue:
             raise invalid("TIMEOUT", "le délai est d'au moins une seconde")
         paused = self._paused()
         with self._lock, self._store.transaction():
-            verdict = d.admit(d.Facts(paused, len(self._store.running()), self._cap))
+            now_ = self._now()
+            verdict = d.admit(d.Facts(paused, len(self._store.running()), now_.cap))
             if isinstance(verdict, d.Refused):
                 raise refused(verdict.code, verdict.why)
-            id = self._store.add(who.key(caller), shlex.join(argv), cwd, self._clock(), timeout_s or d.TIMEOUT_DEFAULT)
+            id = self._store.add(who.key(caller), shlex.join(argv), cwd, self._clock(), timeout_s or now_.timeout_s)
         self.sweep()
         return self.get(id)
 
@@ -100,6 +103,36 @@ class Queue:
             raise refused("SURVIVORS", f"le groupe de processus du job {id} n'a pas disparu : arrêtez-le à la main (pid {pid})")
         return self.get(id)
 
+    def ceilings(self) -> Ceilings:
+        with self._lock:
+            return self._ceilings()
+
+    def set_ceilings(self, req: SetCeilings, caller: Caller = DIRECTOR) -> Ceilings:
+        """Set the cap, the default timeout, the holding level, and hand back what `reset` names. The Director's; nothing is written when
+        any part of the request is refused. Lowering the cap stops no job: it holds what would start (ADR 0034, D5)."""
+        d.ceilings_director_only(caller)
+        sets = {
+            name: value
+            for name, value in (
+                ("cap", None if req.cap is None else d.checked_cap(req.cap)),
+                ("timeout", None if req.timeout_s is None else d.checked_timeout(req.timeout_s)),
+                ("hold_at", None if req.hold_at is None else d.checked_hold_at(req.hold_at)),
+            )
+            if value is not None
+        }
+        if unknown := [name for name in req.reset if name not in d.CEILINGS]:
+            raise invalid("CEILINGS", f"à rendre : {', '.join(d.CEILINGS)}, pas {', '.join(unknown)}")
+        if both := sorted(set(sets) & set(req.reset)):
+            raise invalid("CEILINGS", f"un plafond se règle ou se rend, pas les deux : {', '.join(both)}")
+        if not (sets or req.reset):
+            raise invalid("CEILINGS", "un plafond à régler : cap, timeout_s ou hold_at, ou à rendre avec reset")
+        with self._lock, self._store.transaction():
+            for name, value in sets.items():
+                self._store.set_ceiling(name, value)
+            for name in req.reset:
+                self._store.set_ceiling(name, None)
+            return self._ceilings()
+
     def sweep(self) -> Swept:
         paused = self._paused()
         ended, lost = self._reap()
@@ -108,11 +141,36 @@ class Queue:
 
     # --------------------------------------------------------------- internal
 
+    def _now(self) -> d.Baseline:
+        """The ceilings in force: the ledger's where the Director set one, else the environment's, else the code's. Inside the lock."""
+        row = self._store.ceilings()
+        b = self._base
+        return d.Baseline(
+            cap=row["cap"] if row and row["cap"] is not None else b.cap,
+            timeout_s=row["timeout_s"] if row and row["timeout_s"] is not None else b.timeout_s,
+            hold_at=row["hold_at"] if row and row["hold_at"] is not None else b.hold_at,
+        )
+
+    def _ceilings(self) -> Ceilings:
+        row, b = self._store.ceilings(), self._base
+        said = {
+            name: row is not None and row[column] is not None
+            for name, column in (("cap", "cap"), ("timeout", "timeout_s"), ("hold_at", "hold_at"))
+        }
+        now_ = self._now()
+        source = {name: "ledger" if said[name] else b.source(name) for name in d.CEILINGS}
+        return Ceilings.model_validate(
+            {
+                "cap": now_.cap, "cap_source": source["cap"], "timeout_s": now_.timeout_s, "timeout_source": source["timeout"],
+                "hold_at": now_.hold_at, "hold_at_source": source["hold_at"],
+            }
+        )  # fmt: skip
+
     def _views(self) -> builtins.list[JobView]:
         """Every job as its view, the lock held: a waiting job knows its place and, from the cap, why it waits."""
         rows = self._store.jobs()
         running = sum(r["state"] == "running" for r in rows)
-        verdict = d.admit(d.Facts(False, running, self._cap))
+        verdict = d.admit(d.Facts(False, running, self._now().cap))
         why = verdict.why if isinstance(verdict, d.Held) else "en attente de la passe du moteur"
         waiting = [r["id"] for r in rows if r["state"] == "queued"]
         return [
@@ -173,7 +231,7 @@ class Queue:
         started = 0
         while True:
             with self._lock, self._store.transaction():
-                if not isinstance(d.admit(d.Facts(paused, len(self._store.running()), self._cap)), d.Go):
+                if not isinstance(d.admit(d.Facts(paused, len(self._store.running()), self._now().cap)), d.Go):
                     return started
                 row = self._store.next_queued()
                 if row is None or not self._store.claim(row["id"], self._clock()):
