@@ -5,7 +5,7 @@ below is the one `prompts` gives the session that writes a board.
 A **board** says what its cards' states mean: which states exist and in what order, which one a card is born in, whence a card may
 enter each and what must hold for it to enter, how the console groups them in columns, its **card types** (what a card of each type
 carries: its types of artifact, its **decisions**, the kinds of line of its journal, the **post** of the **orchestrator** it is given,
-the agent that makes it move forward), the **repository** its cards move forward (the instance's Product unless it names another), its look
+the agent that makes it move forward), the **repositories** its cards move forward (one by default: the instance's Product unless it names others), its look
 (an icon and a colour, to tell it apart at a glance), the post of its **master**, the agent it owns that watches over it as a whole, the
 **agents** it declares or completes for its assignments (ADR 0032), which of its states are **end states**, how it weighs its cards' **activity** (ADR 0023),
 the cycle of its **lanes** (ADR 0024), the bodies of work its cards are grouped into, and its **routines** (ADR 0041), the cards it opens
@@ -15,7 +15,6 @@ whose grammar is this module's:
     [board]
     name = "Livraison"                  # required: what the console shows
     description = "…"                   # optional
-    repository = "acme/livraison"       # optional: the repository its cards move forward, owner/name (default: the instance's Product)
     icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
     self = true                         # optional: this board is the instance's own, the one that holds its repository (default: false);
@@ -133,6 +132,16 @@ whose grammar is this module's:
     [routines.when]                     # optional: what must hold for it to open one, all of it (default: always)
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
+
+    [[repositories]]                    # optional: the repositories its cards move forward (ADR 0055); none: the instance's Product alone
+    id = "app"                          # a word, unique in the board
+    repository = "acme/app"             # owner/name, one each
+    role = "the mobile app"             # optional: what is found in it, one line, for the agents
+    default = true                      # exactly one of them: the one its cards move forward first, and its lanes'
+    [[repositories]]
+    id = "api"
+    repository = "acme/api"             # (the former `repository = "owner/name"` in [board] is still read, as the default one alone, and
+                                        # said to be migrated; with `[[repositories]]` in one file, refused)
 
     [[presets]]                         # optional: a named set of settings of its pace, applied at once (ADR 0054)
     id = "cadrage"                      # a word, unique among the presets
@@ -506,7 +515,7 @@ class _Reader:
         return text
 
     def repositories(self, value: Any, former: str) -> tuple[Repository, ...]:
-        """The board's repositories: `[[repositories]]`, or `[board] repository` (`former`, the form before ADR 0045) read as the default one."""
+        """The board's repositories: `[[repositories]]`, or `[board] repository` (`former`, the form before ADR 0055) read as the default one."""
         raw = self.tables(value, "repositories")
         if former and raw:
             raise self.bad("repositories", "une seule forme : [[repositories]] remplace board.repository, retirez celui-ci")

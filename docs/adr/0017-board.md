@@ -121,7 +121,7 @@ La liste des boards et la configuration de chacun sont des pages de l'instance (
 définition, et dans le rail ses états, son master et les sessions qui le configurent). La liste des cartes n'en crée plus ; elle
 deviendra l'exploration des types de carte, quand ils seront conçus. Une carte sans board reste vue parmi les cartes.
 
-**A6. Un board a un dépôt et un clone** (le Directeur, 2026-11-09 : « le Product par défaut, on peut désigner un chemin »). Son
+**A6. Un board a un dépôt et un clone** (amendé par l'ADR 0055 : un board a des dépôts, un par défaut ; ce qui suit vaut pour le dépôt par défaut) (le Directeur, 2026-11-09 : « le Product par défaut, on peut désigner un chemin »). Son
 dépôt est celui que ses cartes font avancer : le Product de l'instance par défaut, un autre s'il le nomme (`repository =
 "owner/name"` dans `[board]`, que la session d'auteur écrit quand le Directeur en donne un à la création). Son clone est une copie
 git de ce dépôt sur la machine : au chemin désigné pour lui (à la création, ou sur sa configuration), sinon Debussy le fait dans le

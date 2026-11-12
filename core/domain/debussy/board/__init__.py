@@ -1,6 +1,6 @@
 """board: the Board brick. A board says what its cards' states mean: its states, in order, the one a card is born in, whence a card
 may enter each and what it takes (its conditions), its columns, its card types (what each card carries: artifacts, decisions, journal
-kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repository its cards move forward (the instance's Product by default), its look (an icon and a colour,
+kinds, an orchestrator), the cycle of its lanes (ADR 0024), the repositories its cards move forward (one by default, the instance's Product when its file names none: ADR 0055), its look (an icon and a colour,
 to tell it apart), and its master, the agent it owns that watches over it. Its definition is a TOML file of the instance (`boards/<id>.toml`, the grammar is
 `grammar`'s): an agent writes it when the Director asks for a board, and the Director edits it; the ledger keeps that the board exists,
 its active definition, the last valid text of its file, the path designated for its **clone**, a git clone of its repository on

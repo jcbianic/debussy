@@ -516,7 +516,7 @@ class Orchestration(View):
 
 
 class RepositoryView(View):
-    """One of a board's repositories (ADR 0045): its id in the board, its owner/name, what is found in it, and whether it is the default one."""
+    """One of a board's repositories (ADR 0055): its id in the board, its owner/name, what is found in it, and whether it is the default one."""
 
     id: str
     repository: str
