@@ -329,6 +329,8 @@
 .clamp__toggle:hover { color: var(--sk-ink); }
 
 /* BaseComposer bound to files: the button and the chips of the files waiting. */
+/* The area grows to eight lines, but never past a fifth of a short window: the thread and the foot keep their room. */
+.composer__area textarea { max-height: max(6.5rem, 20dvh); }
 .composer__hint { color: var(--sk-ink3); font-size: 11.5px; }
 .composer__files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .form-stack[data-drop] { outline: 2px dashed var(--sk-accent); outline-offset: 6px; border-radius: var(--sk-radius); }   /* a file above a composer that takes files */

@@ -1798,7 +1798,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await expected(422, "/api/instance/shortcuts");
   // a session of the instance on its shortcuts: told the console's commands and their keys, then what the Director writes
   await page.locator("[data-test=shortcuts-ask]").fill("g p pour le board produit");
-  await page.getByRole("button", { name: "Ouvrir la session" }).click();
+  await page.locator("[data-test=shortcuts-ask]").press("Enter");   // Enter sends a brief too
   await page.waitForURL(/\/sessions\/[0-9a-f-]{36}$/);
   await said("Les commandes de la console, et leurs touches").first().waitFor({ timeout: 20000 });
   await said("g p pour le board produit").first().waitFor();
@@ -2796,6 +2796,84 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
   const reached = await page.evaluate(() => document.querySelector("[data-test=card-tell]").getBoundingClientRect().bottom <= innerHeight);
   assert.ok(reached, "the composer cannot be reached on a window 480 px tall");
   await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("on a short window the send button of the three conversations stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un pied qui reste", board: "livraison" }) });
+  const card = (await made.json()).id;
+  const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
+  await page.setViewportSize({ width: 1280, height: 560 });
+  // The send button of the composer `field`, whole in the window, the page itself still.
+  const inView = async (field, what) => {
+    const at = await field.evaluate((el) => ({ button: el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(), window: innerHeight }));
+    assert.ok(at.button.top >= 0 && at.button.bottom <= at.window, `${what}: the button is at ${at.button.top}-${at.button.bottom} in a window of ${at.window}`);
+  };
+  // Enter sends (once the thread is long), Shift+Enter breaks the line and sends nothing; the button is in view at each step.
+  const converse = async (field, thread, what) => {
+    for (let i = 1; i <= 6; i++) {
+      await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+      await field.press("Enter");
+      await thread.getByText(`${what} ${i} :`).first().waitFor();
+      assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
+    }
+    await inView(field, `${what}, long thread`);
+    await field.fill("une ligne");
+    await field.press("Shift+Enter");
+    assert.equal(await field.inputValue(), "une ligne\n", `${what}: Shift+Enter does not break the line`);
+    await thread.getByText("une ligne").waitFor({ state: "detached", timeout: 500 }).catch(() => {});
+    assert.equal(await thread.getByText("une ligne", { exact: true }).count(), 0, `${what}: Shift+Enter sent`);
+    await field.fill(Array.from({ length: 14 }, (_, i) => `ligne ${i + 1}`).join("\n"));   // more than eight lines: the area stops growing, and scrolls
+    const area = await field.evaluate((el) => ({ shown: el.clientHeight, whole: el.scrollHeight, line: parseFloat(getComputedStyle(el).lineHeight) }));
+    assert.ok(area.whole > area.shown && area.shown <= 8 * area.line + 40, `${what}: the area is ${area.shown} px for ${area.whole} px of text`);
+    await inView(field, `${what}, 14 lines`);
+    await field.fill("");
+  };
+  // A failing send: its notice grows the foot, the button stays in view.
+  const failing = async (field, what) => {
+    const refuse = (route) => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "REFUSED", why: "Refusé pour le test." }) }) : route.fallback();
+    await page.route("**/api/**", refuse);
+    await field.fill("Un message refusé.");
+    await field.press("Enter");
+    await field.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
+    await inView(field, `${what}, failure`);
+    await page.unroute("**/api/**", refuse);
+  };
+  // The session's page.
+  await page.goto(`${BASE}/sessions/demo`);
+  const message = page.locator("[data-test=message]");
+  await message.waitFor();
+  await converse(message, page.locator("[data-test=chat]"), "Page");
+  await failing(message, "Page");
+  // The board's master, in its panel.
+  await page.goto(`${BASE}/boards/flux`);
+  await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
+  await page.locator("[data-test=board-master-pill]").click();
+  const panel = page.locator("[role=dialog]");
+  const talk = panel.locator("[data-test=board-talk]");
+  await talk.waitFor();
+  await converse(talk, panel.locator("[data-test=chat]"), "Master");
+  await failing(talk, "Master");
+  await page.keyboard.press("Escape");
+  // A card's Échange: above the thread, its page keeps the header, the course and the tabs (about 260 px), so that 560 px leave the panel no room
+  // for a thread and a foot together (a failure's notice over three lines of text): the panel scrolls. From 700 px, the foot is in view.
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.goto(`${BASE}/boards/livraison/cards/${card}`);
+  await page.click("[data-test=card-tab-talk]");
+  const tell = page.locator("[data-test=card-tell]");
+  await tell.waitFor();
+  await tell.fill("Premier message.");
+  await tell.press("Enter");
+  await page.locator("[data-test=chat]", { hasText: "Premier message." }).waitFor();
+  await converse(tell, page.locator("[data-test=chat]"), "Échange");
+  await failing(tell, "Échange");
+  // A form's brief starts at its three lines (Enter sending it is tested with the shortcuts' session, above).
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${BASE}/instance/shortcuts`);
+  const brief = await page.locator("[data-test=shortcuts-ask]").evaluate((el) => ({ shown: el.clientHeight, line: parseFloat(getComputedStyle(el).lineHeight) }));
+  assert.ok(brief.shown >= 3 * brief.line && brief.shown < 4.5 * brief.line + 24, `the brief is ${brief.shown} px for lines of ${brief.line}`);
+  errors.splice(before).forEach((e) => assert.match(e, /409/));
 });
 
 test("a link in the meta of a compact header is seen when Tab reaches it: the clip lifts while it holds the focus", async () => {

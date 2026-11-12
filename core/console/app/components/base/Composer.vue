@@ -36,7 +36,7 @@ const onKeydown = (e: KeyboardEvent) => {
         <UButton size="xs" color="neutral" variant="link" icon="i-lucide-x" :aria-label="`Retirer ${f.name}`" data-test="chip-remove" @click="files = files.filter((_, j) => j !== i)" />
       </BasePill>
     </div>
-    <UTextarea v-model="text" class="field-wide" autoresize :maxrows="8" :rows="rows" :placeholder="placeholder" :aria-keyshortcuts="fine ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" @keydown="onKeydown" />
+    <UTextarea v-model="text" class="field-wide composer__area" autoresize :maxrows="8" :rows="rows" :placeholder="placeholder" :aria-keyshortcuts="fine ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" @keydown="onKeydown" />
     <small v-if="fine" class="composer__hint" data-test="composer-hint">Entrée envoie · Maj+Entrée : nouvelle ligne</small>
     <BaseNotice v-if="failure" tone="bad">{{ failure }}</BaseNotice>
     <UButton type="submit" :label="label" :icon="icon" :loading="busy" :disabled="!canSend" />
