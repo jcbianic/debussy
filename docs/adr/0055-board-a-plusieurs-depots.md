@@ -40,10 +40,15 @@ ssh, `.git` facultatif, sans la casse) à celui du fichier, et refuse (`CLONE`, 
 ni `workdir`, que la console sonde, ne lisent `git` ; ni un chemin désigné, dont le clone est celui d'un humain (origine ssh, fork). Une
 origine qui n'est pas une adresse GitHub lisible est acceptée.
 
+**D7. Un groupe d'issues nomme son dépôt ; on ne lit pas d'issues hors d'un groupe.** `board_issue_groups.repository` vaut `''` pour le dépôt par
+défaut (comme D5 : un rôle), sinon l'id d'un dépôt du board. `Boards.issues` lit le dépôt du groupe ; `board group --repository` refuse un id qui
+n'est pas un dépôt du board (`invalid`), et un groupe dont le dépôt a quitté le fichier est refusé à la lecture (`invalid`). Les groupes déjà là
+prennent `''` : même lecture qu'avant, rien n'est réécrit. Un dépôt connecté qui change d'id perd ses groupes (clé = id), comme son chemin désigné.
+
 ## Retour arrière
 
 Un cœur plus ancien refuse un ledger plus récent que son code (`kernel/sqlite.py`) : il ne tourne pas sur la base migrée. Rien dans le
-code ne copie le ledger. **Avant le premier `debussy start` du cœur qui porte la migration 54, copier `runtime/debussy.sqlite`**
-(`cp runtime/debussy.sqlite runtime/debussy.sqlite.avant-0055`) ; revenir à l'ancien cœur, c'est rétablir cette copie. La migration est
+code ne copie le ledger. **Avant le premier `debussy start` du cœur qui porte les migrations 54 et 55 (`board_repository_clones`, puis `board_issue_groups.repository`), copier `runtime/debussy.sqlite`**
+(`cp runtime/debussy.sqlite runtime/debussy.sqlite.avant-0055`) ; revenir à l'ancien cœur, c'est rétablir cette copie. Chaque migration est
 transactionnelle : un échec laisse la base à la version d'avant. Les fichiers de board se rétablissent par `git revert` (l'ancienne
 forme, `[board] repository`, reste lisible).
