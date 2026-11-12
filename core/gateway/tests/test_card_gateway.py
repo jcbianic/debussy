@@ -457,3 +457,15 @@ def test_a_finished_card_s_recap_is_served_apart_from_the_card_null_when_it_has_
     assert got["text"].startswith("Ce qui a été fait.") and "## Chiffres" in got["text"] and got["by"] == "director"
     assert client.get(f"/cards/{n}").json()["recapped_at"] == got["at"]
     assert client.get("/cards/99/recap").status_code == 404
+
+
+def test_a_finished_card_is_pruned_once_it_has_a_recap_and_the_route_says_what_left(client, world):
+    world.define(
+        "prunes", '[board]\nname = "P"\n[[states]]\nid = "build"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "work"\n'
+    )
+    n = str(world.cards.create(NewCard(title="Une carte", board="prunes")).id)
+    world.cards.set_state(n, "done")
+    assert client.post(f"/cards/{n}/prune").status_code == 409  # no recap
+    world.cards.recap(n, "Fait.")
+    assert client.post(f"/cards/{n}/prune").json() == {"card": int(n), "dropped": [], "kept": []}
+    assert client.post("/cards/99/prune").status_code == 404

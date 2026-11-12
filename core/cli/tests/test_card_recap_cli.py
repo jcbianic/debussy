@@ -53,3 +53,17 @@ def test_a_session_signs_the_recap_it_writes(world, cli, tmp_path):
     me = world.sessions.tell(Tell(name="archiviste", text="x", start=Start())).session  # held to no card: it may write on this one
     cli("card", "recap", "--id", "1", "--file", str(f), env={"DEBUSSY_SESSION_ID": me})
     assert json.loads(cli("card", "recap", "--id", "1", "--show", "--json").output)["by"] == me
+
+
+def test_prune_drops_the_files_of_earlier_versions_once_there_is_a_recap(world, cli, tmp_path):
+    finished(world, cli)
+    for name in ("a.md", "b.md"):  # no artifact type on this board: the verb still speaks, with nothing to drop
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    assert cli("card", "prune", "--id", "1").exit_code == 3  # no recap yet
+    f = tmp_path / "recap.md"
+    f.write_text("Fait.", encoding="utf-8")
+    cli("card", "recap", "--id", "1", "--file", str(f))
+    r = cli("card", "prune", "--id", "1")
+    assert r.exit_code == 0 and r.output.strip() == "pruned 1: 0 file(s) dropped, 0 kept"
+    assert json.loads(cli("card", "prune", "--id", "1", "--json").output) == {"card": 1, "dropped": [], "kept": []}
+    assert cli("card", "prune").exit_code == 2 and cli("card", "prune", "--id", "9").exit_code == 1

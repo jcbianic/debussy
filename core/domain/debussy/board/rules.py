@@ -303,7 +303,11 @@ class CycleRules:
             if not (self._archive and s.end):
                 return None
             return Orchestration(
-                role=self._archive.agent, brief=prompts.archivist(self._board, self._x), after=self._archive.after, archiving=True
+                role=self._archive.agent,
+                brief=prompts.archivist(self._board, self._x),
+                after=self._archive.after,
+                archiving=True,
+                pruning=self._archive.prune,
             )
         brief, role = prompts.stage(self._board, self._x, state), s.master.draw(self._chance)
         return Orchestration(

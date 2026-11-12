@@ -33,6 +33,10 @@
     debussy card recap --id N --file F | --show [--json]
         the recap of a finished (or archived) card: the file F, the words of whoever archives it, kept by Debussy with the figures it
         computes (cost, time, runs, artifacts) after them; the last one stands. --show: print the last one instead
+    debussy card prune --id N [--json]
+        the files of the card's earlier versions dropped, each type of artifact keeping its last (a link, and a deposit the Director
+        commented, stay): irreversible, so only after its recap (exit 3 otherwise); unarchiving does not bring a file back. A manual
+        gesture, free whatever the instance's `[archive] prune` says: that opt-in only tells the archivist to do it by itself
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
     debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--interactive] [--json]
@@ -480,6 +484,19 @@ def recap(
         assert file is not None
         done = debussy.cards.recap(_needed(id), read_text(file), caller_of(debussy))
         output(done, as_json, lambda r: f"recapped {r.card} « {r.text.splitlines()[0]} »")
+
+
+@app.command()
+@guarded
+def prune(id: Id = "", as_json: Json = False) -> None:
+    """Drop the files of a finished card's earlier versions, keeping the last of each type; irreversible, it needs the card's recap.
+    A manual gesture: `[archive] prune` only tells the archivist to prune by itself, it does not allow or forbid this."""
+    debussy = wiring.debussy()
+    output(
+        debussy.cards.prune(_needed(id), caller_of(debussy)),
+        as_json,
+        lambda p: f"pruned {p.card}: {len(p.dropped)} file(s) dropped, {len(p.kept)} kept",
+    )
 
 
 @app.command()

@@ -407,13 +407,20 @@ def test_the_archive_table_names_the_archivist_and_how_long_a_finished_card_wait
         "[archive]\nagent = 'nadia'\nafter = '0m'",
         "[archive]\nagent = 'nadia'\nafter = '366d'",
         "[archive]\nagent = 'nadia'\nafter = '7 days'",
-        "[archive]\nagent = 'nadia'\nprune = true",  # an unknown key: the pruning is another card's
+        "[archive]\nagent = 'nadia'\nprune = 'yes'",
+        "[archive]\nagent = 'nadia'\nprune = 1",
+        "[archive]\nagent = 'nadia'\nkeep = true",  # an unknown key
     ],
 )
 def test_a_bad_archive_is_invalid_and_says_where(tmp_path, table):
     with pytest.raises(DomainError) as e:
         read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "archive" in e.value.why
+
+
+def test_pruning_is_opt_in_and_a_boolean(tmp_path):
+    off, on = (read(define(tmp_path, TOML + f'[archive]\nagent = "nadia"\n{more}')).archive for more in ("", "prune = true\n"))
+    assert off is not None and on is not None and (off.prune, on.prune) == (False, True)
 
 
 def test_the_archive_is_the_engine_s_not_the_console_s(tmp_path):

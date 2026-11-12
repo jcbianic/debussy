@@ -46,6 +46,9 @@ function closeViewer(version: number) {
       <div v-else class="card-version__files">
         <template v-for="d in v.deposits" :key="d.id">
         <CardLink v-if="shelf.form === 'link'" :link="d" :read="links?.[d.id]" />
+        <figure v-else-if="d.pruned" class="card-file" data-pruned data-test="card-file-pruned">
+          <figcaption>{{ d.name }} · fichier retiré par l'élagage</figcaption>
+        </figure>
         <figure v-else class="card-file" :data-wide="cardArtifactIsText(d) || shelf.form === 'prototype' || undefined">
           <button v-if="cardArtifactIsImage(d)" type="button" class="card-file__open" aria-label="Agrandir l'image" data-test="card-image-open" @click="viewing = { ...viewing, [v.n]: images(v.deposits).indexOf(d) }">
             <img :src="cardArtifactUrl(card, d.id)" :alt="d.name" loading="lazy">
