@@ -16,6 +16,10 @@ owns it, and its definition is a versioned file of its repository, not a table o
     boards    = ["self", "libon"]
     states    = ["landing", "build"]
 
+    [[groups]]                  # optional, as many as you like, in the order the console shows them: how the instance's boards are grouped
+    name = "Inklyne"            # optional: without one, the group has no heading
+    boards = ["inklyne", "inklyne-studio"]   # the boards' ids, in this order; a board in one group only; an id no board has is left out
+
     [ports]                     # optional: where `debussy start` listens, on 127.0.0.1, each a number from 1 to 65535 and the two apart
     gateway = 3251              # default 3151
     console = 3250              # default 3150; an option of `debussy start`, then DEBUSSY_GATEWAY_PORT and DEBUSSY_CONSOLE_PORT, come first
@@ -106,6 +110,9 @@ class Relief(View):
         return next((t for m, t in self.models.items() if m == model or m in words), self.threshold)
 
 
+Group = tuple[str, tuple[str, ...]]  # a group of boards as `[[groups]]` writes it: its name ("": none) and its boards' ids, in order
+
+
 class Instance(View):
     folder: Path
     id: str
@@ -117,6 +124,7 @@ class Instance(View):
     ports_written: frozenset[str] = Field(default=frozenset(), exclude=True)  # the keys `[ports]` writes: the others are the defaults
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
     relief: Relief = Field(default=Relief(), exclude=True)  # the same
+    groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
     master: Any = Field(default=None, exclude=True)  # its Instance Master's post as written, read by the instance's module; None: unwritten
 
 
@@ -167,6 +175,7 @@ def read(folder: Path) -> Instance:
         ports_written=frozenset(data.get("ports", {})),
         priority=_priority(data.get("priority", {}), bad),
         relief=_relief(data.get("relief", {}), bad),
+        groups=_groups(data.get("groups", []), bad),
         master=section.get("master"),
     )
 
@@ -202,6 +211,27 @@ def _priority(table: object, bad: Callable[[str], DomainError]) -> Priority:
         if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words) or len(set(words)) != len(words):
             raise bad(f"priority.{name} : une liste de mots, sans doublon, du plus urgent au moins urgent")
     return Priority(**{name: tuple(words) for name, words in table.items()})
+
+
+def _groups(tables: object, bad: Callable[[str], DomainError]) -> tuple[Group, ...]:
+    """`[[groups]]` read: each a table with an optional `name` and its `boards`, ids named once in the whole file."""
+    if not isinstance(tables, list) or not all(isinstance(t, dict) for t in tables):
+        raise bad("groups : une liste de tables est attendue, [[groups]]")
+    groups, seen = [], set()
+    for n, table in enumerate(tables, 1):
+        if unknown := sorted(set(table) - {"name", "boards"}):
+            raise bad(f"groups {n} : clé inconnue {unknown[0]!r}, name ou boards sont attendues")
+        name = table.get("name", "")
+        if not isinstance(name, str) or ("name" in table and not name.strip()):
+            raise bad(f"groups {n}.name : un texte non vide est attendu")
+        ids = table.get("boards")
+        if not isinstance(ids, list) or not all(isinstance(i, str) and ID.fullmatch(i) for i in ids):
+            raise bad(f"groups {n}.boards : une liste d'identifiants de boards est attendue")
+        if again := next((i for i in ids if i in seen or ids.count(i) > 1), None):
+            raise bad(f"groups {n}.boards : le board {again!r} est nommé deux fois")
+        seen.update(ids)
+        groups.append((name.strip(), tuple(ids)))
+    return tuple(groups)
 
 
 def _relief(table: object, bad: Callable[[str], DomainError]) -> Relief:

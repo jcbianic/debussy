@@ -18,6 +18,8 @@ whose grammar is this module's:
     repository = "acme/livraison"       # optional: the repository its cards move forward, owner/name (default: the instance's Product)
     icon = "truck"                      # optional: its icon, one of ICONS (default: kanban)
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
+    self = true                         # optional: this board is the instance's own, the one that holds its repository (default: false);
+                                        # one board at most in an instance
     master = { chef = 2, sous-chef = 1 } # optional: its Board Master's post (default: board-master, the core's); a post is an agent
                                         # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
                                         # its long form says its threshold too: { agents = <any of the three>, threshold = 60 }, in
@@ -76,6 +78,10 @@ whose grammar is this module's:
                                         # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
                                         # verdict (its `on`) are deposited again after it
+    axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
+                                        # optional, and only with form = "captures": the axes a capture's config gives a value on
+                                        # (words, up to 4 axes of up to 12 unique values); a capture's config then names every axis, and
+                                        # a capture is refused when it does not (default: none, and no capture carries a config)
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -190,6 +196,8 @@ from debussy.board import poste
 from debussy.board.definition import Cycle, Definition, Routine, TestStep
 from debussy.board.model import (
     AWAITS,
+    AXES_MAX,
+    AXIS_VALUES_MAX,
     BOARD_MASTER,
     CAPACITY_MAX,
     COLORS,
@@ -408,7 +416,7 @@ class _Reader:
         model = head["model"] if isinstance(head.get("model"), str) else ""
         if "model" in head:
             data, head = self.modeled(data, head)
-        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "master"})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", "master"})
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
         repository = self.text(head.get("repository", ""), "board.repository")
@@ -416,6 +424,9 @@ class _Reader:
             raise self.bad("board.repository", f"un dépôt, owner/name, pas {repository!r}")
         icon = self.among(head.get("icon", DEFAULT_ICON), "board.icon", ICONS, "une icône")
         color = self.among(head["color"], "board.color", COLORS, "une couleur") if "color" in head else ""
+        is_self = head.get("self", False)
+        if not isinstance(is_self, bool):
+            raise self.bad("board.self", f"true ou false, pas {is_self!r}")
         cards = self.cycle(name, data, "")
         columns = self.columns(data.get("columns"), cards.states)
         master = None if head.get("master") is False else self.post(head.get("master", MASTER_ROLE), "board.master", BOARD_MASTER)
@@ -430,7 +441,22 @@ class _Reader:
         watch = self.watch(data["watch"]) if "watch" in data else None
         tests = self.tests(data.get("test", []))
         return Definition(
-            name, cards, columns, description, master, repository, icon, color, activity, agents, lanes, routines, watch, model, tests
+            name,
+            cards,
+            columns,
+            description,
+            master,
+            repository,
+            icon,
+            color,
+            is_self,
+            activity,
+            agents,
+            lanes,
+            routines,
+            watch,
+            model,
+            tests,
         )
 
     def modeled(self, data: dict[str, Any], head: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -848,7 +874,7 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description"})
+        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes"})
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
@@ -860,6 +886,9 @@ class _Reader:
         description = self.text(a.get("description", ""), f"{at}.description", one_line=False)
         if len(description) > DESCRIPTION_MAX:
             raise self.bad(f"{at}.description", f"{DESCRIPTION_MAX} caractères au plus")
+        axes = self.axes(a["axes"], f"{at}.axes") if "axes" in a else ()
+        if axes and form != "captures":
+            raise self.bad(f"{at}.axes", "des axes ne se déclarent que sur un artefact de forme captures")
         return ArtifactType(
             id,
             self.label(a.get("label"), id, f"{at}.label"),
@@ -868,7 +897,23 @@ class _Reader:
             self.flag(a, "optional", at),
             interactive,
             description=description,
+            axes=axes,
         )
+
+    def axes(self, value: Any, at: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """The axes of captures: a table, an axis (a word) a list of its values (words, unique), a few axes, a few values."""
+        table = self.table(value, at)
+        if len(table) > AXES_MAX:
+            raise self.bad(at, f"{AXES_MAX} axes au plus")
+        axes = []
+        for name, values in table.items():
+            self.word(name, f"{at}.{name}")
+            listed = [self.word(v, f"{at}.{name}") for v in self.items(values, f"{at}.{name}")]
+            if not listed or len(listed) > AXIS_VALUES_MAX:
+                raise self.bad(f"{at}.{name}", f"de 1 à {AXIS_VALUES_MAX} valeurs")
+            self.unique(listed, f"{at}.{name}")
+            axes.append((name, tuple(listed)))
+        return tuple(axes)
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
         """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the

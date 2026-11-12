@@ -114,10 +114,10 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
 
 def test_the_cards_of_every_board_are_counted_by_state(client, world):
     world.add_board("self", "todo", "draft")
-    assert client.get("/cards/counts").json() == {"boards": {}}
+    assert client.get("/cards/counts").json() == {"boards": {}, "awaiting": {}}
     client.post("/cards", json={"title": "Un", "board": "self"})
     client.post("/cards", json={"title": "Deux", "board": "self"})
-    assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}}
+    assert client.get("/cards/counts").json() == {"boards": {"self": {"todo": 2}}, "awaiting": {}}
 
 
 def test_a_journal_is_read_at_a_scope(client, world):
@@ -192,6 +192,10 @@ def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
     assert client.post("/cards/1/answers", json=[mine, {**mine, "option": "z"}]).status_code == 422  # one is wrong: none is written
     assert client.post("/cards/1/answers", json=[]).status_code == 422
     assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "reply"]) == 3
+    closed = client.post("/cards/1/answers", json={"answers": [mine], "closing": "Voilà."})
+    assert closed.status_code == 200 and closed.json()["count"] == 1
+    assert [e["text"] for e in client.get("/cards/1").json()["journal"] if e["kind"] == "closing"] == ["Voilà."]
+    assert client.post("/cards/1/answers", json={"answers": []}).status_code == 422
 
 
 def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(client, world, tmp_path):
@@ -314,16 +318,16 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
     )
     client.post("/cards", json={"title": "T", "board": "auto"})
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
-    plan.write_text(
-        "[[keys]]\nid = 'home'\nlabel = 'Accueil'\nexpect = 'Rien ne déborde.'\n"
-        "[[shots]]\nfile = 'a.png'\nkey = 'home'\nside = 'before'\nref = 'v5'\n"
-    )
+    plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'before'\nref = 'v5'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
-    _, shot = world.cards.deposit_set("1", "screens", [plan, png])
+    head = world.commit()
+    [shot] = world.cards.deposit_set("1", "screens", [plan, png])
     ok = client.post("/cards/1/comments", json={"artifact": shot.id, "text": "Le bandeau déborde."})
-    assert ok.status_code == 200 and ok.json()["text"] == "Le bandeau déborde."
+    assert ok.status_code == 200 and ok.json()["text"].endswith("« Le bandeau déborde. »")
     [screens] = [t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens"]
-    [proof] = screens["versions"][0]["proofs"]
+    [version] = screens["versions"]
+    assert version["commit"] == head
+    [proof] = version["proofs"]
     assert (proof["key"], proof["before"]["ref"], proof["before"]["comments"][0]["actor"], proof["after"]) == (
         "home",
         "v5",
@@ -331,6 +335,14 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
         None,
     )
     assert client.post("/cards/1/comments", json={"artifact": 99, "text": "x"}).status_code == 404
+    batch = client.post("/cards/1/comments", json=[{"artifact": shot.id, "validated": True}, {"artifact": shot.id, "text": "Vu"}])
+    assert batch.status_code == 200 and batch.json()["count"] == 2
+    assert (
+        client.post("/cards/1/comments", json=[{"artifact": shot.id, "validated": True}, {"artifact": 99, "text": "x"}]).status_code == 404
+    )
+    assert client.post("/cards/1/comments", json=[{"artifact": shot.id}]).status_code == 422  # neither a text nor a verdict
+    [version] = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens")["versions"]
+    assert version["validated"] == 1 and version["proofs"][0]["validated"] and len(version["proofs"][0]["before"]["comments"]) == 3
 
 
 def test_a_cards_diff_is_what_its_sessions_changed(client, world):
