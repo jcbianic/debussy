@@ -95,6 +95,8 @@ def deposit(card: int, at: str, actor: Caller, name: str, d: Deposit, state: str
         data["url"] = d.url
     if d.set:
         data["set"] = d.set
+    if d.interactive:
+        data["interactive"] = "1"
     if d.questions:
         data["questions"] = json.dumps([_question_data(q) for q in d.questions], ensure_ascii=False)
     if d.plan:
@@ -124,6 +126,11 @@ def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -
     return Entry(card, at, actor, "reply", text, data=data, state=state)
 
 
+def closing(card: int, at: str, actor: Caller, text: str, state: str) -> Entry:
+    """The line of the closing word that comes with a batch of answers (its kind: `closing`): `text`, the word."""
+    return Entry(card, at, actor, "closing", text, state=state)
+
+
 def written(card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str) -> Entry:
     """The line of a kind its card's type declares: `text`; `to`, the place of the line it answers (0: none)."""
     return Entry(card, at, actor, kind, text, data={"to": str(to)} if to else {}, state=state)
@@ -142,6 +149,7 @@ def deposited(e: Entry) -> Deposit:
         url=x.get("url", ""),
         plan=plan,
         shot=shot,
+        interactive=bool(x.get("interactive")),
         commit=x.get("commit", ""),
         commit_at=x.get("commit_at", ""),
     )
@@ -210,7 +218,28 @@ def facts(state: str, lines: Iterable[Entry], type: str = "") -> Facts:
     found = list(lines)
     deposits, decisions, demands = fold(found)
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
-    return Facts(state=state, type=type, deposits=deposits, decisions=decisions, demands=demands, lines=placed)
+    at, open_ = _interactive(found, deposits)
+    return Facts(
+        state=state, type=type, deposits=deposits, decisions=decisions, demands=demands, lines=placed, interactive_at=at, unresolved=open_
+    )
+
+
+def _interactive(lines: Sequence[Entry], deposits: Mapping[str, int]) -> tuple[int, tuple[str, ...]]:
+    """What suspends a verdict: the place of the last interactive deposit, and the types whose last deposit is interactive and not
+    answered yet. A questionnaire is answered when each question it asks has an answer; any other deposit, when a line that answers
+    (an answer to a question, a `prototype-answer`) comes after it."""
+    flagged = {e.id: e for e in lines if e.kind == "artifact" and e.id is not None and e.data.get("interactive")}
+    replies = [e.id for e in lines if e.id is not None and e.kind in ("reply", "prototype-answer")]
+    chosen = {n: options_chosen(lines, n) for n in flagged}
+    open_: list[str] = []
+    for type, n in deposits.items():
+        if (e := flagged.get(n)) is None:
+            continue
+        questions = deposited(e).questions
+        waits = any(q.id not in chosen[n] for q in applicable(questions, chosen[n])) if questions else not any(r > n for r in replies)
+        if waits:
+            open_.append(type)
+    return max(flagged, default=0), tuple(open_)
 
 
 def artifacts(lines: Iterable[Entry], words: Words, names: Mapping[str, str] | None = None) -> list[ArtifactView]:
@@ -327,7 +356,7 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
     """A card's artifacts by category (its board's `group`, in the order it first comes) and type (in the board's order; a type it no
     longer declares, after), every type it declares even with nothing deposited, but an optional one, which comes with its first deposit
     (a category left with no type is omitted): each with its versions, whether a decision awaited is taken on it, and how many questions
-    of its current version are open."""
+    of its current version are asked, answered and open."""
     found = list(lines)
     notes = _notes(found, names)
     asked = {t for x in awaited for t in x.on}
@@ -341,7 +370,7 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
         a = declared.get(t)
         versions = _versions(t, found, words, names, notes)
         current = versions[-1] if versions and versions[-1].decision is None else None
-        open = sum(1 for d in current.deposits for q in d.questions if q.asked and q.answer is None) if current else 0
+        posed = [q for d in current.deposits for q in d.questions if q.asked] if current else []
         count = sum(len(v.deposits) for v in versions)
         if a and a.optional and not count:
             continue
@@ -349,9 +378,12 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
             type=t,
             label=a.label if a else t,
             form=a.form if a else "file",
+            description=a.description if a else "",
             count=count,
             awaited=t in asked,
-            open=open,
+            open=sum(1 for q in posed if q.answer is None),
+            questions=len(posed),
+            answered=sum(1 for q in posed if q.answer is not None),
             versions=versions,
         )
         by.setdefault(a.group if a else "", []).append(shelf)

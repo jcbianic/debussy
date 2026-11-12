@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.agent import Agent, AssignmentView
-from debussy.board import definition
+from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -53,6 +53,16 @@ class SetCapacity(BaseModel):
 
     value: int = Field(ge=0, le=CAPACITY_MAX)
     state: str = ""  # empty: the board's own capacity
+
+
+class Describe(BaseModel):
+    """What the Director changes of a board's own words: its name, its description, its icon, its colour; what is not given stays as it
+    is, an empty icon or colour goes back to its default."""
+
+    name: str | None = Field(default=None, min_length=1)
+    description: str | None = None
+    icon: str | None = None
+    color: str | None = None
 
 
 class SetPause(BaseModel):
@@ -119,6 +129,7 @@ class StateView(View):
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
     master: PostView | None = None  # its Stage Master's post (ADR 0040, 0042); None: none
+    demandable: list[str] = []  # the artifact types the Director may demand for entering it (ADR 0044, D4); empty: none
 
     @classmethod
     def of(cls, s: d.State, x: definition.Cycle) -> StateView:
@@ -131,6 +142,7 @@ class StateView(View):
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
             master=PostView.of(s.master) if s.master else None,
+            demandable=list(s.demandable),
         )
 
 
@@ -144,10 +156,11 @@ class MoveView(View):
 
 
 class StepView(View):
-    """A state of a card's board, as a step a demand may aim at: its id and its label."""
+    """A state of a card's board, as a step a demand may aim at: its id, its label and the artifact types that may be demanded for it."""
 
     state: str
     label: str
+    demandable: list[str] = []
 
 
 class RetypeView(View):
@@ -175,11 +188,22 @@ class ArtifactTypeView(View):
     group: str = ""  # the category the console files it under; empty: none
     form: str = "file"  # file, questionnaire, link or captures
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit
+    interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
+    description: str = ""  # what it must hold; empty: the board says nothing
     axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
-        return cls(id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, axes={n: list(v) for n, v in a.axes})
+        return cls(
+            id=a.id,
+            label=a.label,
+            group=a.group,
+            form=a.form,
+            optional=a.optional,
+            interactive=a.interactive,
+            description=a.description,
+            axes={n: list(v) for n, v in a.axes},
+        )
 
 
 class OptionView(View):
@@ -413,6 +437,7 @@ class Asked(View):
     label: str
     required: list[str]
     optional: list[str]
+    briefs: list[str] = []  # what each type asked that has a description must hold, a line each: « Label » : description
 
 
 class DemandedView(View):
@@ -427,6 +452,7 @@ class DemandedView(View):
     deposited: bool
     missing: bool
     always: bool
+    description: str = ""  # what the type must hold (its board's)
 
 
 class Orchestration(View):
@@ -461,7 +487,7 @@ class BoardView(View):
     columns: list[ColumnView]
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     issues: list[IssueGroupView] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from
-    master: PostView = PostView.of(d.MASTER_POST)
+    master: PostView | None = PostView.of(d.MASTER_POST)  # its Board Master's post; None: it has none (`master = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
@@ -469,10 +495,12 @@ class BoardView(View):
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
+    model: str = ""  # the core's model its file takes (`poste`: a post's board, ADR 0051); empty: it declares its own definition
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
     paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
+    post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
@@ -500,6 +528,7 @@ class BoardView(View):
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
+            post=poste.addressee(b.id) is not None,
             problem=problem,
         )
 
@@ -535,7 +564,7 @@ class BoardView(View):
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
-            master=PostView.of(x.master),
+            master=PostView.of(x.master) if x.master else None,
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
             watch=WatchView.of(x.watch) if x.watch else None,
@@ -543,6 +572,8 @@ class BoardView(View):
             product=not x.repository and bool(product),
             icon=x.icon,
             color=x.color,
+            model=x.model,
+            post=x.model == poste.NAME,
         )
 
 
@@ -746,7 +777,9 @@ class Synced(View):
 
 
 class BoardLimits(View):
-    """The most a caller may type where the console asks it, the rules' own numbers: a board's id. The gateway serves them, so the
+    """The most a caller may type where the console asks it, the rules' own numbers and choices: a board's id, its icons and its colours. The gateway serves them, so the
     console never copies them."""
 
     id: int = d.ID_MAX
+    icons: list[str] = list(d.ICONS)  # those a board may take for its icon (Lucide's names)
+    colors: list[str] = list(d.COLORS)  # those a board may take for its colour

@@ -18,7 +18,7 @@ import pytest
 from debussy import account, instance
 from debussy.agent import Assignments
 from debussy.board import FUNCTIONS, BoardFiles, Boards, Issue, IssueGroup, Pull
-from debussy.build import Debussy
+from debussy.build import Debussy, waking
 from debussy.card import Cards, commands_on_board
 from debussy.host import Host, Reading
 from debussy.kernel.errors import not_found, refused
@@ -262,6 +262,7 @@ class World:
             works=lambda id: self.cards.works(id),
             clock=clock,
         )
+        self.instance_subjects: list[str] = []  # what the Instance Master was told: the World's instance runs bare, it starts nothing
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
@@ -298,8 +299,9 @@ class World:
             clock=clock,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
+            wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),
         )
-        self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, clock=clock)
+        self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, self.assignments, paused=lambda: self.paused, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes

@@ -29,10 +29,10 @@ const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim(
 /** What an element's children say, one by one (icons say nothing). */
 const parts = (el: Element | null) => [...(el?.children ?? [])].map((c) => text(c)).filter(Boolean);
 
-test("a card that asks says it in a band of its own, with no verdict's look, and offers to answer on its page", async () => {
+test("a card that asks says it in its band, as it is the Director's turn, and offers to answer on its page", async () => {
   const { find } = await mount(CardTile, props(placed({ word: "asks", orchestrator: "id-12", orchestrator_name: "card-12" })));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "asks");
-  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Questions", "depuis 12 min"]);
+  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Réponse attendue", "depuis 12 min"]);
   assert.equal(find("[data-test=board-card-message]")!.getAttribute("data-kind"), "asks");
   assert.equal(find("[data-test=board-answer]")!.getAttribute("href"), "/boards/self/cards/12");
   assert.equal(text(find("[data-test=board-answer]")), "Répondre");
@@ -44,7 +44,7 @@ test("a card that awaits the Director says it in its band, since when, late or n
   const { find, findAll } = await mount(CardTile, props(placed({ word: "awaits", late: true, stalled: false, orchestrator: "id-12", orchestrator_name: "card-12", cost_usd: 0.38 }, { awaited: [FRAMING] })));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "awaits");
   assert.equal(find("[data-test=board-card]")!.hasAttribute("data-late"), true);
-  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["À toi", "en retard", "depuis 12 min"]);
+  assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Verdict attendu", "en retard", "depuis 12 min"]);
   const message = find("[data-test=board-card-message]")!;
   assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["awaits", "attend : Verdict de cadrage"]);
   assert.equal(find("[data-test=board-decide]")!.getAttribute("href"), "/boards/self/cards/12");
@@ -67,10 +67,11 @@ test("a card stalled says so in its band: the brick computed it, the tile only d
 
 test("a card that awaits only a line waiting for the Director's answer says which, under its title, and offers to answer on its page", async () => {
   const line = { id: 14, kind: "question", label: "Question au Directeur", by: "director", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }] };
-  const { find } = await mount(CardTile, props(placed({ word: "awaits" }, { waiting: [line] })));
+  const { find } = await mount(CardTile, props(placed({ word: "asks" }, { waiting: [line] })));
   const message = find("[data-test=board-card-message]")!;
-  assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["awaits", "attend : Question au Directeur"]);
-  assert.equal(text(find("[data-test=board-decide]")), "Trancher");
+  assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["asks", "attend : Question au Directeur"]);
+  assert.equal(text(find("[data-test=board-card-band] b")), "Réponse attendue");
+  assert.equal(text(find("[data-test=board-answer]")), "Répondre");   // a reply is asked: the foot says to answer, not to judge
 });
 
 test("a card whose orchestrator failed points to its session and offers to relaunch it; one without, to start it", async () => {
@@ -124,7 +125,7 @@ test("folded, a card is one line: its title and its signals; it unfolds, and fol
   const folded = await mount(CardTile, props(placed({ word: "awaits", orchestrator: "id-12", orchestrator_name: "card-12", cost_usd: 0.38 }), { folded: true }));
   assert.equal(folded.find("[data-test=board-card]")!.hasAttribute("data-folded"), true);
   assert.equal(text(folded.find(".cardtile__title")), "Le tableau des sessions");
-  assert.equal(folded.find(".cardtile__pip")!.getAttribute("aria-label"), "À toi");
+  assert.equal(folded.find(".cardtile__pip")!.getAttribute("aria-label"), "Verdict attendu");
   assert.equal(text(folded.find("[data-test=board-card-signals]")), "$0.38");
   assert.equal(folded.find(".cardtile__foot"), null);
   (folded.find("[aria-expanded=false]") as HTMLButtonElement).click();

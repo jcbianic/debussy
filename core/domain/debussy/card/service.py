@@ -92,6 +92,7 @@ from debussy.board import (
 from debussy.card import git
 from debussy.card import journal as j
 from debussy.card import model as d
+from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words
 from debussy.card.model import CardEntry, Choice, Deposit, Entry, Reply, applicable
@@ -107,6 +108,7 @@ from debussy.card.views import (
     Ask,
     AwaitingCard,
     AwaitingCards,
+    BoardStats,
     CardActivity,
     CardChange,
     CardColumn,
@@ -135,6 +137,9 @@ from debussy.card.views import (
     StateLineView,
     Timeline,
     TurnsView,
+    WaitingCard,
+    WaitingCards,
+    WaitReason,
     Write,
     Written,
 )
@@ -147,6 +152,9 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
+Awake = Callable[
+    [str, str], Callable[[str, Caller], bool] | None
+]  # (board, state) -> whom a card entering it is told to: text, caller -> told
 
 
 class Cards:
@@ -161,10 +169,13 @@ class Cards:
         clock: Callable[[], str] = now,
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
+        wake: Awake = lambda board, state: None,
     ):
         """`media`: where the cards' artifacts are kept (`<runtime>/media/cards`); `paused`: whether Debussy is paused (what a routine
         waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
-        composition root: Card names no Account)."""
+        composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
+        composition root's: Card names no post)."""
+        self._wake = wake
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)
@@ -215,6 +226,7 @@ class Cards:
         if c.board and c.state != state:
             self._announce(c.board, caller)
             self._stage(c.board, caller)
+            self._wakes(c.board, caller)
         return self._view(moved)
 
     def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
@@ -262,32 +274,50 @@ class Cards:
             return self._view(self._need(key))
 
     def deposit(
-        self, key: str, type: str, file: Path | None = None, caller: Caller = DIRECTOR, *, url: str = "", title: str = ""
+        self,
+        key: str,
+        type: str,
+        file: Path | None = None,
+        caller: Caller = DIRECTOR,
+        *,
+        url: str = "",
+        title: str = "",
+        interactive: bool = False,
     ) -> ArtifactView:
         """One file, or one link, deposited: a version of its type (see `deposit_set`)."""
-        return self.deposit_set(key, type, [file] if file else [], caller, url=url, title=title)[0]
+        return self.deposit_set(key, type, [file] if file else [], caller, url=url, title=title, interactive=interactive)[0]
 
     def deposit_set(
-        self, key: str, type: str, files: Sequence[Path], caller: Caller = DIRECTOR, *, url: str = "", title: str = ""
+        self,
+        key: str,
+        type: str,
+        files: Sequence[Path],
+        caller: Caller = DIRECTOR,
+        *,
+        url: str = "",
+        title: str = "",
+        interactive: bool = False,
     ) -> list[ArtifactView]:
         """`files`, or the link `url`, deposited on the card as artifacts of `type`, which its board declares: one version of that type.
         The type's form says which: a link takes an address (https, `URL_MAX` characters at most) and a title for its line (default:
         the address), the other forms files. Each file is copied into the media (with the lock released), then all are written in the
         journal, or none. A deposit replaces nothing; the last version of a type is the one the card shows. A questionnaire is read and
-        checked first: its questions go into its line."""
+        checked first: its questions go into its line. `interactive`: the deposit suspends the verdict until it is answered, which its
+        type allows (`interactive` optional or always; an always type is interactive with no flag), or it is refused."""
         self._own(key, caller)
         with self._lock:
             c = self._live(key)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = self._boards.rules(c.board).cards.artifact(Facts(type=c.type), type)
+        interactive = self._interactive(a, interactive)
         if a.form == "link":
             if files or not url.strip():
                 raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
             address = _checked_url(url)
             with self._lock, self._store.transaction():
                 c = self._live(key)
-                what = Deposit(a.id, "", url=address, set=uuid4().hex[:8])
+                what = Deposit(a.id, "", url=address, set=uuid4().hex[:8], interactive=interactive)
                 e = self._store.write(j.deposit(c.id, self._clock(), caller, checked_title(title) or address, what, c.state))
             return j.artifacts([e], Words(types=(a,)), self._names([caller]))
         if url.strip() or title.strip():
@@ -312,7 +342,7 @@ class Cards:
                             self._clock(),
                             caller,
                             f.name,
-                            Deposit(a.id, n, q, token, shot=shots.get(f), commit=head[0], commit_at=head[1]),
+                            Deposit(a.id, n, q, token, shot=shots.get(f), interactive=interactive, commit=head[0], commit_at=head[1]),
                             c.state,
                         )
                     )
@@ -323,6 +353,15 @@ class Cards:
                 self._media.drop(c.id, n)
             raise
         return j.artifacts(lines, Words(types=(a,)), self._names([caller]))
+
+    def _interactive(self, a: ArtifactTypeView, flag: bool) -> bool:
+        """Whether a deposit of type `a` is interactive: always for an `always` type, when flagged for an `optional` one, and the flag is
+        refused on a type that is never interactive."""
+        if flag and a.interactive == "never":
+            raise invalid(
+                "INTERACTIVE", f"« {a.label} » n'est pas interactif : le board ne le déclare pas (interactive = optional ou always)"
+            )
+        return a.interactive == "always" or flag
 
     def _captures(self, a: ArtifactTypeView, files: Sequence[Path], c: CardEntry) -> tuple[dict[Path, d.Shot], tuple[str, str]]:
         """Of the form captures, a deposit is its manifest (one TOML, `[[shots]]`: not kept) and the images it describes, each checked to
@@ -433,7 +472,7 @@ class Cards:
         step = cycle.demand(facts, req.to.strip(), req.required, req.optional)
         labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
         words = [f"« {labels[a]} » (obligatoire)" for a in step.required] + [f"« {labels[a]} » (facultatif)" for a in step.optional]
-        text = f"pour « {step.label} » : {', '.join(words)}"
+        text = "\n".join([f"pour « {step.label} » : {', '.join(words)}", *step.briefs])
         return self._store.write(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
 
     def write(self, key: str, req: Write, caller: Caller = DIRECTOR) -> Written:
@@ -455,10 +494,11 @@ class Cards:
         words = self._words([c], {c.board: rules})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
-    def answer(self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR) -> Answered:
+    def answer(self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR, closing: str = "") -> Answered:
         """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
         answer, valid for any question), written in the journal, a line each, all or none, then told to its orchestrator in one
-        message, unless it answered itself. The last answer to a question counts; an answer moves nothing."""
+        message, unless it answered itself. A `closing` word (not blank) is written after them, a line of its own, and ends that message.
+        The last answer to a question counts; an answer moves nothing."""
         self._own(key, caller)
         batch = [req] if isinstance(req, Answer) else list(req)
         if not batch:
@@ -477,6 +517,9 @@ class Cards:
                 entries.append(
                     j.answer(c.id, self._clock(), caller, text, Reply(a.artifact, a.question, a.option, a.note.strip()), c.state)
                 )
+            word = closing.strip()
+            if word:
+                entries.append(j.closing(c.id, self._clock(), caller, word, c.state))
             for e in entries:
                 self._store.write(e)
         texts = [t for t, _ in said]
@@ -485,6 +528,8 @@ class Cards:
         else:
             lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
             body = f"Réponses sur ta carte {c.id} « {c.title} » :\n" + "\n".join(lines)
+        if word:
+            body += f"\nMessage du Directeur : {word}"
         told, why = self._tell_orchestrator(c, body, caller)
         return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
 
@@ -702,6 +747,8 @@ class Cards:
         with self._lock:
             found = self._store.listed(board=board, query=query, ids=only, limit=0 if only is not None else 500)
             total = self._store.counted(board=board, query=query, ids=only)
+            ended = [s.id for s in rules.cards.states if rules.cards.outcome(s.id)]
+            open_cards = self._store.open_count(board, ended)
             weighed = self._store.weighed((c.id for c in found), (*j.WEIGHED, *rules.cards.weighed))
             said = self._store.progress(c.id for c in found)
             names = self._names(c.requester for c in found)
@@ -767,7 +814,7 @@ class Cards:
         in_line = {
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
-        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, turns=shown, state_lines=in_line)
+        return CardsOnBoard(board=board, columns=columns, strays=strays, total=total, open=open_cards, turns=shown, state_lines=in_line)
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], rules: Rules) -> dict[int, str]:
         """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""
@@ -797,6 +844,7 @@ class Cards:
             opened += self._open_due(board, rules)
             self._announce(board, engine("sweep"))
             self._stage(board, engine("sweep"))
+            self._wakes(board, engine("sweep"))
             self._watch(board, engine("sweep"))
         return Released(started=started, opened=opened)
 
@@ -826,31 +874,91 @@ class Cards:
         return self._routine(board, r, rules)
 
     def counts(self) -> CardCounts:
-        """How many cards not archived each board has, by state: cheap, from the ledger alone (the console's sidebar polls it)."""
+        """How many cards not archived each board has, by state, and how many of them await the Director: cheap, from the ledger alone
+        (the console's sidebar polls it)."""
         with self._lock:
             rows = self._store.counts()
         boards: dict[str, dict[str, int]] = {}
         for board, state, n in rows:
             boards.setdefault(board, {})[state] = n
-        return CardCounts(boards=boards)
+        awaiting: dict[str, int] = {}
+        for a in self.awaiting().cards:
+            awaiting[a.card.board] = awaiting.get(a.card.board, 0) + 1
+        return CardCounts(boards=boards, awaiting=awaiting)
 
     def awaiting(self) -> AwaitingCards:
-        """The cards not archived that await the Director, on every board that has some, the longest wait first: each board's own
-        reading of its cards (`on_board`), so what is listed is what the boards show as `awaits`. Cheap, from the ledger alone: the
+        """The cards not archived that wait for the Director, on every board that has some: those that `asks` an answer first, then
+        those that `awaits` a verdict, the longest wait first in each, on a board that is not paused. Each board's own reading of its
+        cards (`on_board`), so what is listed, and counted by `counts`, is what the boards show as `asks` and `awaits`. Cheap, from the ledger alone: the
         console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
         with self._lock:
             boards = self._store.boards()
         waits: builtins.list[AwaitingCard] = []
         for board in boards:
             try:
+                if self._boards.paused(board):
+                    continue
                 on = self.on_board(board)
             except DomainError:
                 continue
             placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
             waits += [
-                AwaitingCard(card=p.card, since=p.activity.since, late=p.activity.late) for p in placed if p.activity.word == "awaits"
+                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late)
+                for p in placed
+                if p.activity.word in ("asks", "awaits")
             ]
-        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.since, a.card.id)))
+        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.word != "asks", a.since, a.card.id)))
+
+    def stats(self, board: str) -> BoardStats:
+        """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
+        the runs of the sessions they own and of their sub-sessions, read as the clock says now. From the ledger alone: no file, no
+        process; the console reads it when its fold opens and on a slow tick, never with the cards."""
+        rules = self._boards.rules(board)
+        with self._lock:
+            found = self._store.listed(board=board, archived=None)
+            owners = [f"card:{c.id}" for c in found]
+            direct = self._sessions.find(owners=owners, archived=None) if owners else []
+        assignments = self._agents.owned_by(owners)
+        seen: builtins.list[st.Seen] = []
+        runs: builtins.list[tuple[str, float]] = []
+        for c in found:
+            o = f"card:{c.id}"
+            mine: dict[tuple[str, int], tuple[str, float]] = {}
+            for s in [*(s for s in direct if s.owner == o), *assignments[o].sessions]:
+                for x in self._sessions.tree(s.id).sessions:
+                    mine.update({(x.id, r.n): (r.started_at, r.cost_usd or 0.0) for r in x.runs})
+            outcome = rules.cards.outcome(c.state)
+            if c.archived_at and not outcome:
+                continue  # put aside before its end: neither delivered nor failed, nor under way
+            runs.extend(mine.values())
+            seen.append(st.Seen(outcome, c.created_at, c.state_at, round(sum(cost for _, cost in mine.values()), 6)))
+        return BoardStats.of(board, st.tally(seen, runs, self._clock()))
+
+    def waiting(self, board: str) -> WaitingCards:
+        """What waits on the board, every card not archived (the 500 newest) whose activity is `queued` or `unstarted`, each with its
+        reason: the board's queue (`capacity`, or `paused` when the board is), a full or paused state's line, a gate of Session on its
+        orchestrator, or a start the next pass gives it. Read by `on_board` without a search, so the board page's search never narrows
+        it; from the ledger alone, the console polls it."""
+        on = self.on_board(board)
+        full = set(on.turns.queue)
+        waits: builtins.list[WaitingCard] = []
+        for p in (*(p for col in on.columns for s in col.states for p in s.cards), *on.strays):
+            a = p.activity
+            if a.word not in ("queued", "unstarted"):
+                continue
+            reason: WaitReason
+            if a.paused or (p.card.id in full and on.turns.paused):
+                reason = "paused"
+            elif p.card.id in full:
+                reason = "capacity"
+            elif a.turn:
+                reason = "state"
+            else:
+                reason = "start" if a.word == "unstarted" else "gate"
+            waits.append(WaitingCard(card=p.card.id, title=p.card.title, reason=reason, rank=a.turn, since=a.since))
+        return WaitingCards(
+            board=board, cards=sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
+        )
 
     def journal(
         self, *, card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100
@@ -1170,6 +1278,27 @@ class Cards:
                 f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
                 o,
                 caller,
+            ):
+                continue
+            with self._lock:
+                self._store.set_stage_told(c.id, (c.state, c.state_at))
+
+    def _wakes(self, board: str, caller: Caller) -> None:
+        """Each card that entered a state that wakes someone (`wake`: a post, for the request that enters its board's `cadrage`) is told
+        to them once per entry, in the order they entered, with how to read it. A message, never a barrier; one that could not be told
+        (the pause) is told by a later pass."""
+        with self._lock:
+            live = self._store.listed(board=board)
+            told = self._store.stage_told(c.id for c in live)
+        tellers: dict[str, Callable[[str, Caller], bool] | None] = {}
+        for c in sorted(live, key=lambda c: (c.state_at, c.id)):
+            if told.get(c.id) == (c.state, c.state_at):
+                continue
+            if c.state not in tellers:
+                tellers[c.state] = self._wake(board, c.state)
+            tell = tellers[c.state]
+            if tell is None or not tell(
+                f"La requête {c.id} « {c.title} » t'attend sur le board {board}. Relis-la : `debussy card show --id {c.id}`.", caller
             ):
                 continue
             with self._lock:

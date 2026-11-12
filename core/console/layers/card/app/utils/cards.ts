@@ -12,7 +12,7 @@ export type CardLine = Schemas["JournalLine"];
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
-/** A card that awaits the Director, since when; the brick lists them, the longest wait first. */
+/** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
@@ -65,6 +65,8 @@ export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
+/** The answers of a questionnaire sent at once, with the Director's closing word for the orchestrator (absent when there is none). */
+export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
 /** A comment on a capture: the capture (its line in the journal) and the text. */
@@ -131,13 +133,6 @@ export function cardDefaultTab(groups: readonly CardGroup[], unread = false): st
   const asked = cardAnswerAwaited(groups)[0] ?? prototype ?? shelves.find((s) => s.awaited && s.count > 0);
   if (!asked && unread) return CARD_TALK_TAB;
   return (asked ?? deposited[0])?.type ?? CARD_JOURNAL_TAB;
-}
-
-/** The cards that await the Director in the order he is led through them: those that await an answer first (they unblock verdicts),
- *  then those that await a verdict, each group by the longest wait. `answering` says which card awaits an answer. */
-export function cardAwaitingOrder(cards: readonly CardAwaiting[], answering: (a: CardAwaiting) => boolean): CardAwaiting[] {
-  const rank = (a: CardAwaiting) => (answering(a) ? 0 : 1);
-  return [...cards].sort((a, b) => rank(a) - rank(b) || a.since.localeCompare(b.since) || a.card.id - b.card.id);
 }
 
 /** The tab `?vue=` asks for when the card has it, else `fallback` (by default the card's default tab). */

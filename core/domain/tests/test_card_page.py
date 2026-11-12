@@ -417,11 +417,12 @@ def rest(w):
 def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_answered(auto, tmp_path):
     assert auto.cards.get("1").activity.word != "asks"
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
-    assert auto.cards.get("1").activity.word == "running"  # its orchestrator works: the answers will go to its queue
+    assert auto.cards.get("1").activity.word == "asks"  # a reply is due even while its orchestrator works
     rest(auto)
     for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):  # the card's page and its board's
         assert (read().word, read().since, read().late) == ("asks", q.at, False)
-    assert auto.cards.awaiting().cards == []  # a questionnaire is no verdict: the Director's queue is the verdicts'
+    assert [a.card.id for a in auto.cards.awaiting().cards] == [1]  # the Director owes an answer: the card is in his queue (ADR 0023, D16)
+    assert auto.cards.counts().awaiting == {"self": 1}  # and on its board's badge
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word == "asks"  # one question is still open
@@ -431,11 +432,15 @@ def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_an
     assert auto.cards.get("1").moves == placed_card(auto).moves  # it gates no move: only its activity says it waited
 
 
-def test_open_questions_do_not_hide_a_decision_the_director_alone_takes(auto, tmp_path):
-    deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+def test_open_questions_come_before_the_verdict_and_the_verdict_is_awaited_after_the_last_answer(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     deposit(auto, "framing", tmp_path, "framing.md")
     rest(auto)
-    assert placed_card(auto).activity.word == "awaits"  # the verdict comes first, the questions wait behind it
+    assert placed_card(auto).activity.word == "asks"  # the answers come first, the verdict waits for the last
+    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
+    rest(auto)
+    assert placed_card(auto).activity.word == "awaits"
 
 
 def test_only_the_current_version_of_a_questionnaire_makes_the_card_ask(auto, tmp_path):
@@ -816,6 +821,46 @@ def test_a_comment_is_refused_with_why(shots, tmp_path):
     assert kind_of(lambda: comment(text="x" * 301)) == (Kind.INVALID, "TEXT")
     shots.cards.archive("1", DIRECTOR, "fini")
     assert kind_of(lambda: comment()) == (Kind.REFUSED, "ARCHIVED")
+
+
+# ---- questionnaires: the count of a type's questions, and the closing word of a batch of answers
+
+
+def test_a_type_counts_the_questions_asked_and_those_answered_a_free_answer_included(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
+    count = lambda: (shelves(auto)["questions"].questions, shelves(auto)["questions"].answered)  # noqa: E731
+    assert count() == (2, 0)  # `why` follows `drop`: not asked yet
+    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    assert count() == (2, 1)
+    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Le mien."), DIRECTOR)
+    assert count() == (2, 2)
+    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
+    assert count() == (3, 2)  # `why` is asked now, and open
+
+
+def test_a_closing_word_is_a_line_of_its_own_and_ends_the_one_message_to_the_orchestrator(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+    sent = [Answer(artifact=q.id, question="mobile", option="keep"), Answer(artifact=q.id, question="default", note="Le mien.")]
+    before = len(auto.sessions.get("card-1").messages)
+    told = auto.cards.answer("1", sent, DIRECTOR, closing="  Merci, allez-y.  ")
+    assert told.count == 2
+    assert [(e.kind, e.text) for e in auto.cards.get("1").journal[-3:]] == [
+        ("reply", "Sur mobile, garder la colonne Activité ? : La garder"),
+        ("reply", "Quel tri par défaut ? : Le mien."),
+        ("closing", "Merci, allez-y."),
+    ]
+    messages = auto.sessions.get("card-1").messages
+    assert len(messages) == before + 1 and "\nMessage du Directeur : Merci, allez-y.\n" in messages[-1].body
+
+
+def test_a_blank_closing_word_writes_nothing_and_a_refused_batch_keeps_it_out(auto, tmp_path):
+    q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
+    auto.cards.answer("1", [Answer(artifact=q.id, question="mobile", option="keep")], DIRECTOR, closing="  \n")
+    assert auto.cards.get("1").journal[-1].kind == "reply"
+    assert "Message du Directeur" not in auto.sessions.get("card-1").messages[-1].body
+    bad = [Answer(artifact=q.id, question="mobile", option="z")]
+    assert kind_of(lambda: auto.cards.answer("1", bad, DIRECTOR, closing="Un mot")) == (Kind.INVALID, "OPTION")
+    assert [e.kind for e in auto.cards.get("1").journal].count("closing") == 0
 
 
 def test_a_config_is_refused_whole_with_what_is_allowed_and_whole_or_nothing(shots, tmp_path):
