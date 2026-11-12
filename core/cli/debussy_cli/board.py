@@ -136,7 +136,14 @@ def board_text(b: BoardView) -> str:
     if b.activity.first != AWAITS or b.activity.late:
         late = f", late after {b.activity.late} min awaiting the Director" if b.activity.late else ""
         lines.append(f"activity: {b.activity.first} first{late}")
-    lines.append(f"repository {b.repository or 'none'}" + (" (the instance's Product)" if b.product else ""))
+    lines += [
+        f"repository {r.id} {r.repository}" + (" (default)" if r.default else "") + (f": {r.role}" if r.role else "")
+        for r in b.repositories
+    ]
+    if not b.repositories:
+        lines.append("repository none")
+    if b.migration:
+        lines.append(migration_text(b.migration))
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
@@ -190,7 +197,12 @@ def create(
     name: Annotated[str, typer.Option(help="Its name (default: the id).")] = "",
     brief: Annotated[str, typer.Option(help="What the board is for: its states, what it takes to enter them…")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
-    repository: Annotated[str, typer.Option(help="The repository its cards move forward, owner/name (default: the Product).")] = "",
+    repository: Annotated[
+        str,
+        typer.Option(
+            help="The repository its cards move forward, owner/name (default: the Product); its file gets it as its default `[[repositories]]`."
+        ),
+    ] = "",
     clone: Annotated[str, typer.Option(help="The path of its clone, absolute (default: Debussy's, in the runtime).")] = "",
     as_json: Json = False,
 ) -> None:
@@ -202,6 +214,11 @@ def create(
     output(told, as_json, lambda t: f"creating {req.id.strip()}: {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
 
 
+def migration_text(migration: str) -> str:
+    """What a file that still says `[board] repository` is to say instead."""
+    return f"to migrate: replace `repository` in [board] with\n{migration.rstrip()}"
+
+
 @app.command()
 @guarded
 def check(file: File = None, as_json: Json = False) -> None:
@@ -209,7 +226,13 @@ def check(file: File = None, as_json: Json = False) -> None:
     if file is None:
         raise invalid("FILE", "give --file")
     text = read_text(file)
-    output(wiring.debussy().boards.check(text), as_json, lambda c: f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})")
+    output(
+        wiring.debussy().boards.check(text),
+        as_json,
+        lambda c: (
+            f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})" + (f"\n{migration_text(c.migration)}" if c.migration else "")
+        ),
+    )
 
 
 @app.command()
