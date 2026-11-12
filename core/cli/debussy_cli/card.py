@@ -30,6 +30,13 @@
         the card's type becomes T, one its board declares whose path holds the card's state (exit 3 otherwise); the journal says so
     debussy card archive --id N [--reason R] [--json]
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
+    debussy card recap --id N --file F | --show [--json]
+        the recap of a finished (or archived) card: the file F, the words of whoever archives it, kept by Debussy with the figures it
+        computes (cost, time, runs, artifacts) after them; the last one stands. --show: print the last one instead
+    debussy card prune --id N [--json]
+        the files of the card's earlier versions dropped, each type of artifact keeping its last (a link, and a deposit the Director
+        commented, stay): irreversible, so only after its recap (exit 3 otherwise); unarchiving does not bring a file back. A manual
+        gesture, free whatever the instance's `[archive] prune` says: that opt-in only tells the archivist to do it by itself
     debussy card unarchive --id N [--reason R] [--json]
         back in the lists and on its board, at its state, which may change again; the journal says who and why
     debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--interactive] [--json]
@@ -107,7 +114,7 @@ from debussy.card import (
     Write,
     Written,
 )
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
 
@@ -452,6 +459,44 @@ def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
     """Archive a card: out of the default lists and off its board, kept with its journal, which says who and why."""
     debussy = wiring.debussy()
     output(debussy.cards.archive(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"archived {c.id} « {c.title} »")
+
+
+@app.command()
+@guarded
+def recap(
+    id: Id = "",
+    file: Annotated[
+        Path | None, typer.Option("--file", help="The recap's words, a text file: Debussy adds its figures after them.")
+    ] = None,
+    show: Annotated[bool, typer.Option("--show", help="Print the last recap instead of writing one.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Write the recap of a finished card from a file, Debussy adding its figures; or print the last one (--show)."""
+    if show == (file is not None):
+        raise invalid("RECAP", "give --file to write a recap, or --show to read the last one")
+    debussy = wiring.debussy()
+    if show:
+        last = debussy.cards.recap_of(_needed(id))
+        if last is None:
+            raise not_found("RECAP", f"card {id} has no recap")
+        output(last, as_json, lambda r: r.text)
+    else:
+        assert file is not None
+        done = debussy.cards.recap(_needed(id), read_text(file), caller_of(debussy))
+        output(done, as_json, lambda r: f"recapped {r.card} « {r.text.splitlines()[0]} »")
+
+
+@app.command()
+@guarded
+def prune(id: Id = "", as_json: Json = False) -> None:
+    """Drop the files of a finished card's earlier versions, keeping the last of each type; irreversible, it needs the card's recap.
+    A manual gesture: `[archive] prune` only tells the archivist to prune by itself, it does not allow or forbid this."""
+    debussy = wiring.debussy()
+    output(
+        debussy.cards.prune(_needed(id), caller_of(debussy)),
+        as_json,
+        lambda p: f"pruned {p.card}: {len(p.dropped)} file(s) dropped, {len(p.kept)} kept",
+    )
 
 
 @app.command()

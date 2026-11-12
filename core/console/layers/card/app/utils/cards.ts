@@ -15,6 +15,7 @@ export type CardDetail = Schemas["CardDetail"];
 export type CardListing = Schemas["CardListing"];
 /** What a card cost and how that splits: by who worked, by model and family, by phase, each adding up to its total. */
 export type CardCost = Schemas["CardCost"];
+export type CardRecap = Schemas["RecapView"];
 /** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
 /** A file deposited on the card. */
@@ -226,6 +227,8 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
   if (l.kind === "created") return `a créé la carte « ${l.text} »`;
   if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
+  if (l.kind === "recap") return `a écrit le récap : ${l.text}`;
+  if (l.kind === "pruned") return `a élagué les anciennes versions : ${l.text}`;
   if (l.kind === "artifact") return `a déposé « ${l.text} »`;
   if (l.kind === "decision") return `a décidé : ${l.text}`;
   if (l.kind === "reply") return `a répondu : ${l.text}`;
@@ -238,7 +241,7 @@ export function cardLineText(l: Pick<CardLine, "kind" | "text"> & Partial<Pick<C
 const LINE_ICONS: Record<CardLine["kind"], string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
   archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes",
+  type: "i-lucide-shapes", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors",
 };
 /** A line's icon, by its kind. */
 export const cardLineIcon = (l: Pick<CardLine, "kind">) => LINE_ICONS[l.kind] ?? "i-lucide-dot";

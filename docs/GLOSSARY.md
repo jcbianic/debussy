@@ -304,6 +304,12 @@ new one, its agent drawn again. The one that leaves writes its **handover** in i
 next. A conversation of a board's master is one (ADR 0039, 0042). French: *relève*, *passation*.
 _Avoid_: Shift, rotation (the whole of them), term
 
+**Recap**:
+What a finished card keeps of itself: the words its archivist wrote, then the figures Debussy computed (cost, time, runs, artifacts),
+a file of the runtime and of no repository; the last one written stands (ADR 0055). Not the **handover** of a relief, which is a
+master's memory for its successor. French: *récap*.
+_Avoid_: Summary, report, post-mortem (what the archivist does, not what is kept)
+
 **Threshold**:
 How full a session's context may get before its assignment is relieved or starts a new session, as a share of its model's context
 window: the instance's, a model's over it, a post's over both (ADR 0042). French: *seuil*.
