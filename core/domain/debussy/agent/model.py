@@ -480,3 +480,30 @@ def series(points: Sequence[tuple[str, float]], first: str, last: str) -> list[D
         Day(day=(day := start + timedelta(days=i)).isoformat(), sessions=len(got := spent.get(day, [])), cost_usd=round(sum(got), 4))
         for i in range(days)
     ]
+
+
+@dataclass(frozen=True)
+class Delegated:
+    """What the delegations given to one agent cost: how many, their trees' cost together, the mean, and the share of what the agent that
+    gave them cost in all (its own sessions and its delegations)."""
+
+    agent: str
+    count: int
+    cost_usd: float
+    mean_usd: float
+    share: float
+
+
+def delegated(trees: Sequence[tuple[str, float]], own_usd: float) -> list[Delegated]:
+    """The delegations (`(role, cost of its tree)`) by agent, the dearest first. A tree holds what the delegation delegated in its turn,
+    so the cost of a delegation is its tree's and a delegation below it is never added again; `own_usd` (the giver's sessions alone) is
+    the rest of the whole the share is read from."""
+    whole = own_usd + sum(cost for _, cost in trees)
+    by: dict[str, list[float]] = {}
+    for role, cost in trees:
+        by.setdefault(role, []).append(cost)
+    rows = [
+        Delegated(role, len(c), round(sum(c), 4), round(sum(c) / len(c), 4), round(sum(c) / whole, 4) if whole else 0.0)
+        for role, c in by.items()
+    ]
+    return sorted(rows, key=lambda x: (-x.cost_usd, x.agent))

@@ -1,0 +1,30 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { AgentCosts } from "../../utils/assignments.ts";
+import CostDelegations from "./CostDelegations.vue";
+
+const costs = (delegations: object[]) => ({
+  own_usd: 2, delegated_usd: 12, delegations,
+}) as unknown as AgentCosts;
+const given = [
+  { agent: "writer", agent_name: "Rédactrice", count: 1, cost_usd: 5, mean_usd: 5, share: 0.3571 },
+  { agent: "reviewer", agent_name: "reviewer", count: 2, cost_usd: 4, mean_usd: 2, share: 0.2857 },
+  { agent: "tester", agent_name: "tester", count: 1, cost_usd: 3, mean_usd: 3, share: 0.2143 },
+];
+
+test("an agent a row, with how many, the cost, the mean and the share, each opening the agent's page", async () => {
+  const { findAll } = await mount(CostDelegations, { costs: costs(given) });
+  const rows = findAll("[data-test=agent-delegated]");
+  assert.deepEqual(rows.map((r) => r.querySelector("a")!.getAttribute("href")), ["/organisation/writer", "/organisation/reviewer", "/organisation/tester"]);
+  assert.match(rows[0]!.textContent!, /Rédactrice.*1.*\$5\.00.*\$5\.00.*36 %/);
+  assert.match(rows[1]!.textContent!, /reviewer.*2.*\$4\.00.*\$2\.00.*29 %/);
+});
+
+test("the own cost is told apart from the delegated one, and no delegation says so", async () => {
+  const { find } = await mount(CostDelegations, { costs: costs(given) });
+  assert.match(find(".tiles")!.textContent!, /Propre\$2\.00[\s\S]*Délégué\$12\.00/);
+  const none = await mount(CostDelegations, { costs: costs([]) });
+  assert.match(none.find("[data-test=agent-delegations]")!.textContent!, /Aucune délégation/);
+  assert.equal(none.find("table"), null);
+});
