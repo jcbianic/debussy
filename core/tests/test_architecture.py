@@ -318,7 +318,6 @@ FOR_TESTS = {
         "Issue",
         "IssueGroup",
         "Pull",
-        "TestStepView",  # what `Boards.test_steps` answers: the CLI's `debussy test` reads it in the slice after (ADR 0052)
     },
     "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
     "lane": set(),
@@ -329,7 +328,6 @@ FOR_TESTS = {
 }
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
-    "board": {"test_steps"},  # the CLI's `debussy test` reads it in the slice after (ADR 0052)
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
 
 
