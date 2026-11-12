@@ -40,7 +40,7 @@ app = typer.Typer(
 app.command()(start.start)
 app.command()(start.stop)
 app.add_typer(checkout.update_app, name="update")
-app.command()(checkout.test)
+app.command("test")(checkout.run_tests)
 app.add_typer(session.app, name="session")
 app.add_typer(agent.app, name="assignment")
 app.add_typer(agent.agents, name="agent")
