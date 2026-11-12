@@ -2,11 +2,12 @@
 
 `start` registers the job. By default the job ends at once with what `answers` says of its command (output, return code; ("", 0) when
 it says nothing); with `stay` set it keeps running until the test plays its end (`finish`), or makes its process vanish with no return
-code (`vanish`: a lost job). `refuse`, when set, makes the next starts raise OSError. `started` lists the jobs started, in order; `stopped` the pids stopped, and
+code (`vanish`: a lost job). `refuse`, when set, makes the next starts raise OSError. `started` lists the jobs started, in order, `envs` the environment each was started in (None: the executor's own); `stopped` the pids stopped, and
 `stubborn` makes `stop` say that a process survived."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 
@@ -28,14 +29,16 @@ class FakeExecutor:
         self.stay = False
         self.refuse = ""
         self.started: list[int] = []
+        self.envs: dict[int, dict[str, str] | None] = {}
         self.stopped: list[int] = []
         self.stubborn = False
 
-    def start(self, job: int, command: str, cwd: str) -> int:
+    def start(self, job: int, command: str, cwd: str, env: Mapping[str, str] | None) -> int:
         if self.refuse:
             raise OSError(self.refuse)
         self._pid += 1
         self.started.append(job)
+        self.envs[job] = None if env is None else dict(env)
         self._pids[self._pid] = job
         self._jobs[job] = _Job(command, cwd)
         if not self.stay:

@@ -323,6 +323,13 @@ One command in the queue: who asked (its owner), the command and where it runs, 
 `expired`), when it was asked, started and ended, its return code. French: *travail*.
 _Avoid_: Task (a card's task master is another thing), process, run (Session's, a `claude -p`)
 
+### Test step
+
+**Test step**:
+One command of the suite `debussy test` runs for a board's cards, declared in the board's file (`[[test]]`: an id, the command, its folder in the repository, whether it is
+**heavy**), run in order, the first failure stopping the suite. A heavy step goes through the queue, as a job. French: *étape de test*.
+_Avoid_: Check (the checkout's own, in `debussy test`'s default), job (what a heavy step becomes in the queue)
+
 ### Host
 
 **Host**:

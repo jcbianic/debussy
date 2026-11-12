@@ -5,7 +5,7 @@ Its interface is this package, and nothing else may be imported from outside the
 another brick, an extension):
 
     from debussy.queue import Queue
-    queue.submit(["pnpm", "e2e"], cwd, caller)   # JobView: queued, or already running
+    queue.submit(["pnpm", "e2e"], cwd, caller, env=os.environ)   # JobView: queued, or already running; the job runs in that environment
     queue.get(id); queue.list()                  # JobView: its state, its place in line, why it waits, its return code
     queue.wait(id, timeout)                      # the pass until the job ends (or `timeout` seconds): its JobView
     queue.output(id, offset)                     # what it wrote from `offset` on
@@ -13,11 +13,12 @@ another brick, an extension):
     queue.ceilings(); queue.set_ceilings(req, caller)   # the cap, the default timeout, the holding level: the Director's to set
     queue.sweep()                                # the engine's pass: ends, lost ones, expired ones, starts (Swept)
 
+    inside_a_job(env)       whether a process runs under a job: what it asks to run goes in line
     duration(text)          a duration in seconds, from `90`, `90s`, `5m`, `2h`
     Pressure                how loaded the machine is (a level, what is loaded): the composition root reads it for the queue
     Terms                   what an owner's group asks (a group, its share): the composition root reads them for the queue
     wire(ledger, settings, pressure=, terms_for=)   the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
-    SCHEMA_V1…V3            its tables (jobs, and the group's terms on them; the ceilings), entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…V4            its tables (jobs, and the group's terms on them; the ceilings), entries of the one ledger's migrations (`debussy.schema`)
 
 DEBUSSY_QUEUE_CAP       the most jobs running at once (default: 1, from 1 to 8)
 DEBUSSY_QUEUE_TIMEOUT   the timeout of a job that asks for none, in seconds or `45m` (default: 30 minutes, 1 minute to 24 hours)
@@ -34,10 +35,10 @@ from collections.abc import Callable
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue.fake import FakeExecutor
-from debussy.queue.model import Pressure, Terms, duration
+from debussy.queue.model import Pressure, Terms, duration, inside_a_job
 from debussy.queue.runner import Local
 from debussy.queue.service import Queue
-from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
 from debussy.queue.views import Ceilings, JobView, SetCeilings, Swept
 
 
@@ -58,6 +59,7 @@ __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",
+    "SCHEMA_V4",
     "Ceilings",
     "FakeExecutor",
     "JobView",
@@ -67,5 +69,6 @@ __all__ = [
     "Swept",
     "Terms",
     "duration",
+    "inside_a_job",
     "wire",
 ]

@@ -55,6 +55,26 @@ def test_a_job_is_a_process_group_of_its_own_and_one_killed_with_no_return_code_
     assert (lost.state, lost.returncode, lost.lost) == ("done", None, True)
 
 
+def test_a_job_started_by_another_queue_runs_in_the_environment_its_caller_had(tmp_path):
+    ledger = open_ledger(":memory:")
+    q = wire(ledger, Settings(home=None, runtime=tmp_path))
+    blocker = q.submit(["sleep", "30"], str(tmp_path), DIRECTOR)  # holds the only place
+    env = {"PATH": os.environ["PATH"], "FROM_THE_CALLER": "yes"}
+    job = q.submit(
+        [sys.executable, "-c", "import os; print(os.environ['FROM_THE_CALLER'], os.environ['DEBUSSY_JOB_ID'])"],
+        str(tmp_path),
+        DIRECTOR,
+        env=env,
+    )
+    assert q.get(job.id).state == "queued"
+    q.cancel(blocker.id)
+    other = wire(ledger, Settings(home=None, runtime=tmp_path))  # the pass of another process: its own environment has no FROM_THE_CALLER
+    assert "FROM_THE_CALLER" not in os.environ
+    done = other.wait(job.id, timeout=30)
+    assert (done.state, done.returncode) == ("done", 0)
+    assert other.output(job.id).text.split() == ["yes", str(job.id)]
+
+
 # --- a real tree: a parent, a child that ignores SIGTERM, and a grandchild, all in the job's group
 
 TREE = """
