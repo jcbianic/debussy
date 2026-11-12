@@ -3000,6 +3000,16 @@ test("on a 560 px window the send button of the session page and of the board ma
       assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
     }
     await inView(field, `${what}, long thread`);
+    // Away from the latest message, « Plus récent » is in the window, clickable (nothing above it) and clear of the foot.
+    await page.locator(".chat__scroll").first().evaluate((e) => { e.scrollTop = 0; });
+    const down = page.locator(".chat__down");
+    await down.waitFor({ timeout: 5000 });
+    const seen = await down.evaluate((el) => {
+      const b = el.getBoundingClientRect(), foot = document.querySelector(".chat__footer").getBoundingClientRect();
+      return { top: b.top, bottom: b.bottom, foot: foot.top, window: innerHeight, hit: el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)) };
+    });
+    assert.ok(seen.top >= 0 && seen.bottom <= seen.foot && seen.hit, `${what}: « Plus récent » at ${seen.top}-${seen.bottom}, the foot at ${seen.foot}, reachable ${seen.hit}`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `${what}-down.png`) });   // for a demo, not a check
     await field.fill("une ligne");
     await field.press("Shift+Enter");
     assert.equal(await field.inputValue(), "une ligne\n", `${what}: Shift+Enter does not break the line`);
