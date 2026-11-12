@@ -15,8 +15,9 @@ another brick, an extension):
 
     duration(text)          a duration in seconds, from `90`, `90s`, `5m`, `2h`
     Pressure                how loaded the machine is (a level, what is loaded): the composition root reads it for the queue
-    wire(ledger, settings, pressure=)   the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
-    SCHEMA_V1, SCHEMA_V2    its tables (jobs; the ceilings), entries of the one ledger's migrations (`debussy.schema`)
+    Terms                   what an owner's group asks (a group, its share): the composition root reads them for the queue
+    wire(ledger, settings, pressure=, terms_for=)   the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
+    SCHEMA_V1…V3            its tables (jobs, and the group's terms on them; the ceilings), entries of the one ledger's migrations (`debussy.schema`)
 
 DEBUSSY_QUEUE_CAP       the most jobs running at once (default: 1, from 1 to 8)
 DEBUSSY_QUEUE_TIMEOUT   the timeout of a job that asks for none, in seconds or `45m` (default: 30 minutes, 1 minute to 24 hours)
@@ -24,7 +25,7 @@ DEBUSSY_QUEUE_HOLD_AT   the machine's level from which the line holds, `warn` or
 
 Behind it, the brick's own files: model.py (the states, the bounds, the admission: pure), views.py (pure), store.py (its table),
 service.py (`Queue`), runner.py + _supervise.py (the real executor, a supervisor per job in its own process group), fake.py (the
-executor of tests). Refusals are `kernel.errors.DomainError`s. The board's share is the slice after."""
+executor of tests). Refusals are `kernel.errors.DomainError`s. The terms are the board's share, set in the ledger by Board (ADR 0052)."""
 
 from __future__ import annotations
 
@@ -33,17 +34,38 @@ from collections.abc import Callable
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue.fake import FakeExecutor
-from debussy.queue.model import Pressure, duration
+from debussy.queue.model import Pressure, Terms, duration
 from debussy.queue.runner import Local
 from debussy.queue.service import Queue
-from debussy.queue.store import SCHEMA_V1, SCHEMA_V2
+from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.queue.views import Ceilings, JobView, SetCeilings, Swept
 
 
-def wire(ledger: Ledger, settings: Settings, *, pressure: Callable[[], Pressure] = Pressure) -> Queue:
+def wire(
+    ledger: Ledger,
+    settings: Settings,
+    *,
+    pressure: Callable[[], Pressure] = Pressure,
+    terms_for: Callable[[str], Terms] = lambda owner: Terms(),
+) -> Queue:
     """The brick on the ledger and on this machine; its variables are read from `settings.env` (refused outside their bounds). `pressure`: how
-    loaded the machine is, which the composition root reads for it (the queue names no brick); unloaded when none is given."""
-    return Queue(ledger, Local(settings.runtime / "jobs"), env=settings.env, paused=settings.paused, pressure=pressure)
+    loaded the machine is and `terms_for` what an owner's group asks, which the composition root reads for it (the queue names no brick):
+    unloaded and no group when none is given."""
+    return Queue(ledger, Local(settings.runtime / "jobs"), env=settings.env, paused=settings.paused, pressure=pressure, terms_for=terms_for)
 
 
-__all__ = ["SCHEMA_V1", "SCHEMA_V2", "Ceilings", "FakeExecutor", "JobView", "Pressure", "Queue", "SetCeilings", "Swept", "duration", "wire"]
+__all__ = [
+    "SCHEMA_V1",
+    "SCHEMA_V2",
+    "SCHEMA_V3",
+    "Ceilings",
+    "FakeExecutor",
+    "JobView",
+    "Pressure",
+    "Queue",
+    "SetCeilings",
+    "Swept",
+    "Terms",
+    "duration",
+    "wire",
+]

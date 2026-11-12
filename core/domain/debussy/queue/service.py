@@ -1,7 +1,8 @@
 """service: `Queue`, the deep module of the Queue brick: the long commands the instance's sessions and Director ask to run, in line
 (ADR 0052).
 
-  submit(argv, cwd, caller, timeout_s)   a job, queued (refused during the pause) and the pass at once; its view
+  submit(argv, cwd, caller, timeout_s)   a job, queued (refused during the pause) with the terms of its owner's group copied on it, and the pass
+                                         at once; its view
   get(id) / list()                       a job / every job: its state, its place in line and why it waits. `list` reads the ledger alone (the console
                                          polls it) and says only the capacity; `get` also reads the machine, to say that it is what holds a job
   wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
@@ -22,7 +23,9 @@ from __future__ import annotations
 
 import builtins
 import shlex
+import sqlite3
 import time
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 
 from debussy.kernel import caller as who
@@ -45,25 +48,34 @@ class Queue:
         env: Mapping[str, str] | None = None,
         paused: Callable[[], bool] = lambda: False,
         pressure: Callable[[], d.Pressure] = d.Pressure,
+        terms_for: Callable[[str], d.Terms] = lambda owner: d.Terms(),
         clock: Callable[[], str] = now,
         sleep: Callable[[float], None] = time.sleep,
         poll: float = 0.5,
     ):
         self._store, self._lock, self._executor, self._base = QueueStore(ledger), ledger.lock, executor, d.baseline(env or {})
-        self._paused, self._pressure, self._clock, self._sleep, self._poll = paused, pressure, clock, sleep, poll
+        self._paused, self._pressure, self._terms_for, self._clock, self._sleep, self._poll = (
+            paused,
+            pressure,
+            terms_for,
+            clock,
+            sleep,
+            poll,
+        )
 
     def submit(self, argv: Sequence[str], cwd: str, caller: Caller, timeout_s: int | None = None) -> JobView:
         if not argv or not argv[0]:
             raise invalid("COMMAND", "aucune commande à lancer")
         if timeout_s is not None and timeout_s < 1:
             raise invalid("TIMEOUT", "le délai est d'au moins une seconde")
-        paused = self._paused()
+        paused, owner = self._paused(), who.key(caller)
+        terms = self._terms_for(owner)  # what the owner's group asks, read outside the ledger's lock, kept on the job
         with self._lock, self._store.transaction():
             now_ = self._now()
             verdict = d.admit(d.Facts(paused, len(self._store.running()), now_.cap))
             if isinstance(verdict, d.Refused):
                 raise refused(verdict.code, verdict.why)
-            id = self._store.add(who.key(caller), shlex.join(argv), cwd, self._clock(), timeout_s or now_.timeout_s)
+            id = self._store.add(owner, shlex.join(argv), cwd, self._clock(), timeout_s or now_.timeout_s, terms.group, terms.share)
         self.sweep()
         return self.get(id)
 
@@ -172,18 +184,33 @@ class Queue:
     def _views(self, machine: d.Pressure | None = None) -> builtins.list[JobView]:
         """Every job as its view, the lock held: a waiting job knows its place and, from the cap and the `machine` it is given, why it waits."""
         rows = self._store.jobs()
-        running = sum(r["state"] == "running" for r in rows)
+        running = [r for r in rows if r["state"] == "running"]
+        by_group = Counter(r["group_key"] for r in running if r["group_key"])
         now_ = self._now()
-        verdict = d.admit(d.Facts(False, running, now_.cap, machine or d.Pressure(), now_.hold_at))
-        why = verdict.why if isinstance(verdict, d.Held) else "en attente de la passe du moteur"
         waiting = [r["id"] for r in rows if r["state"] == "queued"]
+
+        def why(r: sqlite3.Row) -> str:
+            facts = d.Facts(
+                False,
+                len(running),
+                now_.cap,
+                machine or d.Pressure(),
+                now_.hold_at,
+                0,
+                r["group_key"],
+                by_group[r["group_key"]],
+                r["group_share"],
+            )
+            verdict = d.admit(facts)
+            return verdict.why if isinstance(verdict, d.Held) else "en attente de la passe du moteur"
+
         return [
             JobView.model_validate(
                 {
                     **dict(r),
                     "owner_name": r["owner"],
                     "place": waiting.index(r["id"]) + 1 if r["state"] == "queued" else None,
-                    "held_by": why if r["state"] == "queued" else "",
+                    "held_by": why(r) if r["state"] == "queued" else "",
                     "lost": r["state"] == "done" and r["returncode"] is None,
                 }
             )
@@ -235,13 +262,31 @@ class Queue:
         started = 0
         while True:
             with self._lock, self._store.transaction():
-                now_ = self._now()
-                if not isinstance(d.admit(d.Facts(paused, len(self._store.running()), now_.cap, machine, now_.hold_at, started)), d.Go):
+                now_, running = self._now(), self._store.running()
+                by_group = Counter(r["group_key"] for r in running if r["group_key"])
+                chosen = None
+                for row in self._store.queued():  # in the order they were asked; one held by its group's share lets the ones behind pass
+                    verdict = d.admit(
+                        d.Facts(
+                            paused,
+                            len(running),
+                            now_.cap,
+                            machine,
+                            now_.hold_at,
+                            started,
+                            row["group_key"],
+                            by_group[row["group_key"]],
+                            row["group_share"],
+                        )
+                    )
+                    if isinstance(verdict, d.Go):
+                        chosen = row
+                        break
+                    if not (isinstance(verdict, d.Held) and verdict.code == "GROUP"):
+                        return started
+                if chosen is None or not self._store.claim(chosen["id"], self._clock()):
                     return started
-                row = self._store.next_queued()
-                if row is None or not self._store.claim(row["id"], self._clock()):
-                    return started
-                id, command, cwd = row["id"], row["command"], row["cwd"]
+                id, command, cwd = chosen["id"], chosen["command"], chosen["cwd"]
             try:
                 pid = self._executor.start(id, command, cwd)
             except OSError:

@@ -26,6 +26,8 @@ class JobView(View):
     pid: int | None
     returncode: int | None
     timeout_s: int
+    group_key: str  # the group it was born in (a board's id; empty: none) and the share of the jobs running at once that group had
+    group_share: int
     place: int | None  # a job that waits: its place in line, 1 the next to start
     held_by: str  # a job that waits: why, in words
     lost: bool  # it ended with no return code: its supervisor vanished
