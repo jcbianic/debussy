@@ -5,6 +5,7 @@
 const props = defineProps<{ title: string; editable: boolean; busy: boolean; failure: string }>();
 const emit = defineEmits<{ rename: [title: string] }>();
 const root = ref<HTMLElement | null>(null);
+const editor = ref<HTMLElement | null>(null);
 const pencil = ref<HTMLButtonElement | null>(null);
 const field = ref<HTMLInputElement | null>(null);
 const editing = ref(false);
@@ -28,9 +29,10 @@ function send() {
   if (!title || title === props.title) void close();
   else emit("rename", title);
 }
-/** Leaving the editor cancels; moving from the field to its own buttons does not, nor does it while a send goes. */
+/** Leaving the editor cancels; moving from the field to its own buttons does not, nor does it while a send goes. The pencil, removed
+ *  as the editor opens, loses its focus too: that is no leaving. */
 function left(e: FocusEvent) {
-  if (props.busy || (e.relatedTarget instanceof Node && root.value?.contains(e.relatedTarget))) return;
+  if (props.busy || !editor.value?.contains(e.target as Node) || (e.relatedTarget instanceof Node && root.value?.contains(e.relatedTarget))) return;
   editing.value = false;
 }
 const typed = (e: KeyboardEvent, act: () => void) => { if (!e.isComposing) act(); };
@@ -41,7 +43,7 @@ watch(() => props.editable, (now) => { if (!now) editing.value = false; });
 
 <template>
   <span ref="root" class="card-title" @focusout="left">
-    <template v-if="editing">
+    <span v-if="editing" ref="editor" class="card-title__editor">
       <input
         ref="field" v-model="draft" type="text" maxlength="120" class="card-title__field" aria-label="Titre de la carte" :disabled="busy" data-test="card-title-field"
         @keydown.enter.prevent="typed($event, send)" @keydown.esc.prevent.stop="typed($event, close)"
@@ -49,7 +51,7 @@ watch(() => props.editable, (now) => { if (!now) editing.value = false; });
       <UButton icon="i-lucide-check" size="xs" aria-label="Enregistrer le titre" :disabled="busy" data-test="card-title-save" @mousedown.prevent @click="send" />
       <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" aria-label="Annuler" :disabled="busy" data-test="card-title-cancel" @mousedown.prevent @click="close" />
       <span v-if="failure" class="card-title__why" role="alert">{{ failure }}</span>
-    </template>
+    </span>
     <template v-else>
       <span data-test="card-title">{{ title }}</span>
       <button v-if="editable" ref="pencil" type="button" class="card-title__edit" aria-label="Renommer la carte" data-test="card-title-edit" @click="open">

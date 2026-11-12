@@ -78,6 +78,9 @@ test("losing the focus cancels, but not when it moves to the save or cancel butt
   let input = await edit(m);
   input.value = "Autre";
   input.dispatchEvent(new Event("input"));
+  m.find(".card-title")!.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+  await nextTick();
+  assert.notEqual(field(m), null, "the pencil, removed as the editor opens, loses its focus: that is not leaving the editor");
   input.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: button(m, "Enregistrer le titre") }));
   await nextTick();
   assert.notEqual(field(m), null, "the focus went to a button of the editor");
