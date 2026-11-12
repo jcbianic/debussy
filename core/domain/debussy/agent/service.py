@@ -101,6 +101,7 @@ class Assignments:
         agents: Path | None = None,
         core: Sequence[Agent] = (),
         functions: Sequence[str] = (),
+        labels: Mapping[str, str] | None = None,
         posts: Callable[[], Sequence[AgentPost]] = lambda: (),
         works: Callable[[str], Sequence[PostWork]] = lambda id: (),
         relief: Relief | None = None,
@@ -108,12 +109,12 @@ class Assignments:
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `core`: the agents the bricks above declare in their code, the ones `agents()` lists first; `functions`: the words of the posts
-        the bricks above give, one of which an agent's function is (ADR 0042, D4); `posts`: every post they give and the agents who hold
+        the bricks above give, one of which an agent's function is (ADR 0042, D4); `labels`: what a person reads for each of them (a word with none is read as itself); `posts`: every post they give and the agents who hold
         it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
         holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._core, self._functions, self._posts, self._relief = {r.id: r for r in core}, tuple(functions), posts, relief or Relief()
-        self._works = works
+        self._works, self._labels = works, dict(labels or {})
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -379,7 +380,7 @@ class Assignments:
                 DepartmentView(department=name, agents=[Placed(id=id, depth=n) for id, n in placed])
                 for name, placed in d.departments(known.places, known.department)
             ],
-            posts=PostBox.boxes(posts, known.names),
+            posts=PostBox.boxes(posts, known.names, self._labels),
         )
 
     def agent(self, id: str) -> AgentDetail:
@@ -491,7 +492,7 @@ class Assignments:
         with self._lock:
             role = self._need(owner).entry.role
         core, mine, _ = self._declarations(role)
-        return AgentPersona.of(role, core, mine)
+        return AgentPersona.of(role, core, mine, self._labels)
 
     def get(self, key: str) -> AssignmentDetail:
         with self._lock:
@@ -653,7 +654,7 @@ class Assignments:
         """Every agent the core or the instance declares, or an assignment plays (`played`), as declared, and the line they make (a read of
         every file: who reports to an agent is written in the others')."""
         ids = sorted({*self._core, *self._files(), *played})
-        return _Organisation({id: self._declarations(id) for id in ids})
+        return _Organisation({id: self._declarations(id) for id in ids}, self._labels)
 
     def _declared(self, birth: Birth | None) -> Agent | None:
         """The role a birth gives, read before the lock (a file): the core's declaration completed by the instance's, then by the brick
@@ -745,8 +746,8 @@ class Assignments:
 class _Organisation:
     """The agents known, each as the core and the instance declare it, and their places in the line (`model.line`)."""
 
-    def __init__(self, declared: dict[str, tuple[Agent | None, Agent | None, str]]):
-        self.declared = declared
+    def __init__(self, declared: dict[str, tuple[Agent | None, Agent | None, str]], labels: Mapping[str, str]):
+        self.declared, self.labels = declared, labels
         agents = {id: (core or Agent(id)).over(mine) for id, (core, mine, _) in declared.items()}
         self.places = d.line({id: a.reports_to or "" for id, a in agents.items()})
         self.department = {id: a.department or "" for id, a in agents.items()}
@@ -755,7 +756,7 @@ class _Organisation:
     def view(self, id: str, held: Sequence[Listed]) -> AgentView:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost, and its place in the line."""
         core, mine, error = self.declared[id]
-        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self.names)
+        return AgentView.of(id, core, mine, error, len(held), sum(x.cost_usd for x in held), self.places[id], self.names, self.labels)
 
 
 def _live(talks: Sequence[AssignmentView]) -> AssignmentView | None:

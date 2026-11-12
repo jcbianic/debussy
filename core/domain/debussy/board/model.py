@@ -45,13 +45,13 @@ BOARD_MASTER, LANE_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
     "task-master",
     "orchestrator",
 )
-FUNCTIONS = (
-    BOARD_MASTER,
-    LANE_MASTER,
-    STAGE_MASTER,
-    TASK_MASTER,
-    ORCHESTRATOR,
-)  # the posts a board gives, an agent's function among them (ADR 0042)
+FUNCTIONS = {
+    BOARD_MASTER: "Board Master",
+    LANE_MASTER: "Lane Master",
+    STAGE_MASTER: "Stage Master",
+    TASK_MASTER: "Task Master",
+    ORCHESTRATOR: "Orchestrateur",
+}  # the posts a board gives, an agent's function among them (ADR 0042), each with the label a person reads
 CORE_AGENTS = {
     MASTER_ROLE: BOARD_MASTER,
     AUTHOR_ROLE: "",  # no post: the board's author is born to write its file

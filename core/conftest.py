@@ -253,11 +253,13 @@ class World:
             new_id=lambda: f"id-{next(ids):04d}",
         )
         functions = (*FUNCTIONS, *instance.FUNCTIONS)
+        labels = {**FUNCTIONS, **instance.FUNCTIONS}
         self.assignments = Assignments(
             ledger,
             self.sessions,
             agents=self.folder.parent / "agents",
             functions=functions,
+            labels=labels,
             posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
             clock=clock,
