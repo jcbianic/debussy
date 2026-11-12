@@ -89,13 +89,13 @@ export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
   id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
 
-/** The board's repositories as facts: one is « Dépôt »; several, each « Dépôt <id> », the default one marked, with its role. */
+/** The board's repositories as facts: one is « Dépôt »; several, each « Dépôt <id> », the default one marked, with its role; the Product said. */
 export function boardRepositoryFacts(b: BoardView): { label: string; value: string; mono: boolean }[] {
   const all = b.repositories;
   if (!all.length) return [{ label: "Dépôt", value: "aucun : ni son fichier ni l'instance n'en nomme", mono: false }];
   return all.map((r) => ({
     label: all.length > 1 ? `Dépôt ${r.id}` : "Dépôt",
-    value: r.repository + (all.length > 1 && r.default ? " (par défaut)" : "") + (r.role ? ` — ${r.role}` : ""),
+    value: r.repository + (r.product ? " (le Product de l'instance)" : "") + (all.length > 1 && r.default ? " (par défaut)" : "") + (r.role ? ` — ${r.role}` : ""),
     mono: true,
   }));
 }

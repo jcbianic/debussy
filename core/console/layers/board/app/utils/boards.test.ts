@@ -7,7 +7,7 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true }], migration: "", problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
 
@@ -76,13 +76,15 @@ test("a board whose cards await the Director wears their number as a warning bad
 });
 
 test("a board's repositories, in words: one as the repository, several each with its id and its role", () => {
-  const app = { id: "app", repository: "acme/app", role: "l'app mobile", default: true };
-  const api = { id: "api", repository: "acme/api", role: "", default: false };
+  const app = { id: "app", repository: "acme/app", role: "l'app mobile", default: true, product: false };
+  const api = { id: "api", repository: "acme/api", role: "", default: false, product: false };
   assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [app] }), [{ label: "Dépôt", value: "acme/app — l'app mobile", mono: true }]);
   assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [app, api] }), [
     { label: "Dépôt app", value: "acme/app (par défaut) — l'app mobile", mono: true },
     { label: "Dépôt api", value: "acme/api", mono: true },
   ]);
+  const product = { id: "product", repository: "acme/p", role: "", default: true, product: true };
+  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [product] }), [{ label: "Dépôt", value: "acme/p (le Product de l'instance)", mono: true }]);
   assert.match(boardRepositoryFacts({ ...BOARD, repositories: [] })[0]!.value as string, /^aucun/);
   assert.equal(boardDefaultRepository({ ...BOARD, repositories: [api, { ...app }] }), "acme/app");
   assert.equal(boardDefaultRepository({ ...BOARD, repositories: [] }), "");

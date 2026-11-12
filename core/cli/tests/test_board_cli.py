@@ -209,7 +209,7 @@ def test_a_boards_repository_and_its_clone(world, tmp_path, cli):
     world.remote("acme/produit")
     world.define("b", LIVRAISON)
     shown = cli("board", "show", "--id", "b").output
-    assert "repository product acme/produit (default)" in shown and "(Debussy's): not cloned yet" in shown
+    assert "repository acme/produit (the instance's Product)" in shown and "(Debussy's): not cloned yet" in shown
     r = cli("board", "designate", "--id", "b", "--path", str(tmp_path / "b"))
     assert r.exit_code == 0 and r.output.strip() == f"clone {tmp_path / 'b'} (designated): not cloned yet"
     assert cli("board", "designate", "--id", "b", "--path", "relatif").exit_code == 2

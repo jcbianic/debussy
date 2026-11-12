@@ -105,7 +105,7 @@ def test_a_board_says_its_repositories(client, world):
     world.define("b", FLOW + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
     world.define("c", FLOW.replace('name = "Flux"', 'name = "Flux"\nrepository = "acme/site"', 1))
     b = client.get("/boards/b").json()["board"]
-    assert b["repositories"] == [{"id": "app", "repository": "acme/app", "role": "", "default": True}] and b["migration"] == ""
+    assert b["repositories"] == [{"id": "app", "repository": "acme/app", "role": "", "default": True, "product": False}] and b["migration"] == ""
     c = client.get("/boards/c").json()["board"]
     assert c["repositories"][0]["repository"] == "acme/site" and "[[repositories]]" in c["migration"]
 

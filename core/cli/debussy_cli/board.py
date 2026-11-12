@@ -137,7 +137,9 @@ def board_text(b: BoardView) -> str:
         late = f", late after {b.activity.late} min awaiting the Director" if b.activity.late else ""
         lines.append(f"activity: {b.activity.first} first{late}")
     lines += [
-        f"repository {r.id} {r.repository}" + (" (default)" if r.default else "") + (f": {r.role}" if r.role else "")
+        f"repository {r.repository} (the instance's Product)"
+        if r.product
+        else f"repository {r.id} {r.repository}" + (" (default)" if r.default else "") + (f": {r.role}" if r.role else "")
         for r in b.repositories
     ]
     if not b.repositories:

@@ -11,13 +11,13 @@ const board = (repositories: BoardView["repositories"], migration = ""): BoardVi
   master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 },
   repositories, migration, problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 });
-const repo = (id: string, repository: string, isDefault = false, role = "") => ({ id, repository, role, default: isDefault });
+const repo = (id: string, repository: string, isDefault = false, role = "", product = false) => ({ id, repository, role, default: isDefault, product });
 const clone = (path: string, present = false, designated = false): BoardClone => ({ path, present, designated });
-const props = (more = {}) => ({ board: board([repo("product", "acme/p", true)]), clone: clone("/r/clones/b"), busy: false, failure: "", path: "", ...more });
+const props = (more = {}) => ({ board: board([repo("product", "acme/p", true, "", true)]), clone: clone("/r/clones/b"), busy: false, failure: "", path: "", ...more });
 
 test("the repository and the clone are said in words, and a clone not made yet can be made", async () => {
   const { find, emitted } = await mount(Repository, props());
-  assert.match(find("[data-test=board-repository]")!.textContent!, /Dépôtacme\/p/);
+  assert.match(find("[data-test=board-repository]")!.textContent!, /Dépôtacme\/p \(le Product de l'instance\)/);
   assert.equal(find("[data-test=board-clone]")!.textContent, "celui de Debussy, dans le runtime de l'instance — pas encore cloné");
   (find("[data-test=board-clone-make]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.clone, [[]]);

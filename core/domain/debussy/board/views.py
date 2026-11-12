@@ -522,6 +522,7 @@ class RepositoryView(View):
     repository: str
     role: str = ""
     default: bool = False
+    product: bool = False  # the instance's Product, which a file that names no repository gets as its default one
 
 
 class BoardView(View):
@@ -643,7 +644,7 @@ class BoardView(View):
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
             watch=WatchView.of(x.watch) if x.watch else None,
             repositories=[RepositoryView(**vars(r)) for r in x.repositories]
-            or ([RepositoryView(id="product", repository=product, default=True)] if product else []),
+            or ([RepositoryView(id="product", repository=product, default=True, product=True)] if product else []),
             migration=x.migration,
             icon=x.icon,
             color=x.color,

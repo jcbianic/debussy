@@ -909,6 +909,9 @@ def shown(b):
 def test_a_board_without_a_repository_reads_as_before(world):
     b = world.define("b", TWO)
     assert shown(b) == [("product", "acme/produit", "", True)] and b.migration == ""  # the Product, its file names none
+    assert [r.product for r in b.repositories] == [True]
+    declared = world.define("p", TWO + '[[repositories]]\nid = "product"\nrepository = "acme/autre"\ndefault = true\n')
+    assert [r.product for r in declared.repositories] == [False]  # an id says nothing: only a file that names none gets the Product
     bare = Boards(world.store._ledger, world.sessions, world.assignments, None)  # no instance, no Product
     assert shown(bare.get("b").board) == []
 
