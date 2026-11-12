@@ -2,13 +2,17 @@
 // The captures of a card: a version (a commit of its branch, the newest first, said by its short hash and its date), its keys one click
 // or an arrow apart, the configs of the key chosen, and its two sides: side by side, stacked (the after over the before, shown alone or
 // blended), swept (a curtain slid over both) or, between commits, the same key and config of two versions. Each side carries a band of
-// its own colour with its ref (the commit or the branch it was taken from). The key and the config stay when the version changes. A
-// capture is commented, a comment being told to the orchestrator; what is missing is said. It is drawn in a BaseViewer (zoom, full
+// its own colour with its ref (the commit or the branch it was taken from). The key and the config stay when the version changes. The
+// Director's feedback (validate a key and config, comment a config) is queued here, counted, and sent as one batch; what was sent is shown,
+// not editable; what is missing is said. It is drawn in a BaseViewer (zoom, full
 // screen, the focus on opening, « n / N » and ← → from key to key). The brick pairs the sides and gives the commits: this only draws.
 import type { CardComment, CardProof, CardShelf, CardVersion } from "../../utils/cards";
 
 const props = defineProps<{ shelf: CardShelf; card: number; busy: boolean; failure: string }>();
-const emit = defineEmits<{ comment: [c: CardComment] }>();
+const emit = defineEmits<{ comment: [batch: CardComment[]] }>();
+
+/** What the Director queued for a key and config: the capture it is given on (the after, else the before), a verdict, a text. */
+type Draft = { artifact: number; validated: boolean; text: string };
 
 type Mode = "side" | "overlay" | "sweep" | "commits";
 const MIXES = [{ id: "before", label: "Avant" }, { id: "blend", label: "Mélange" }, { id: "after", label: "Après" }] as const;
@@ -22,7 +26,7 @@ const mode = ref<Mode>("side");
 const mix = ref<"before" | "blend" | "after">("blend");
 const side = ref<"before" | "after">("after");
 const sweep = ref(50);
-const notes = ref<Record<number, string>>({});
+const queue = ref<Record<string, Draft>>({});
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
 const current = computed(() => versions.value.find((v) => v.n === version.value) ?? versions.value[0]);
 const other = computed(() => versions.value.find((v) => v.n === against.value && v !== current.value) ?? versions.value.find((v) => v !== current.value));
@@ -55,12 +59,24 @@ function step(by: 1 | -1) {
   const next = keys.value[(i + by + keys.value.length) % keys.value.length];
   if (next) pick(next.key);
 }
-function send(artifact: number) {
-  const text = (notes.value[artifact] ?? "").trim();
-  if (!text) return;
-  emit("comment", { artifact, text });
-  notes.value = { ...notes.value, [artifact]: "" };
+const draftId = (p: CardProof) => `${p.key}|${p.config}`;
+const target = (p?: CardProof) => (p?.after ?? p?.before)?.id;
+const draft = computed(() => (proof.value && queue.value[draftId(proof.value)]) || { artifact: 0, validated: false, text: "" });
+const queued = computed(() => Object.values(queue.value).filter((d) => d.validated || d.text.trim()));
+/** Changes the draft of the proof shown: the queue holds a draft for each key and config touched. */
+function patch(more: Partial<Draft>) {
+  const p = proof.value;
+  const artifact = target(p);
+  if (!p || !artifact) return;
+  queue.value = { ...queue.value, [draftId(p)]: { ...draft.value, artifact, ...more } };
 }
+function send() {
+  if (!queued.value.length) return;
+  emit("comment", queued.value.map((d) => ({ artifact: d.artifact, text: d.text.trim(), validated: d.validated })));
+}
+// The page sends the batch; the queue empties once it went through, and stays when it was refused.
+watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) queue.value = {}; });
+const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments ?? []).map((c) => ({ ...c, side: s.label }))));
 </script>
 
 <template>
@@ -89,7 +105,7 @@ function send(artifact: number) {
       <p v-if="open?.expect" class="card-captures__expect" data-test="card-expect"><UIcon name="i-lucide-eye" /> <span><b>À attendre</b> : {{ open.expect }}</span></p>
 
       <div v-if="open && open.proofs.length > 1" class="card-captures__configs" role="group" aria-label="Configurations">
-        <button v-for="(p, i) in open.proofs" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-test="`card-config-${i}`" @click="config = p.config">{{ cardConfigText(p.config) }}</button>
+        <button v-for="(p, i) in open.proofs" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-validated="p.validated || undefined" :data-test="`card-config-${i}`" @click="config = p.config">{{ cardConfigText(p.config) }}</button>
       </div>
 
       <div v-if="proof" class="card-shots" :data-mode="shown" :data-mix="mix" data-test="card-shots">
@@ -116,14 +132,21 @@ function send(artifact: number) {
         </div>
       </div>
 
-      <section v-for="s in SIDES.filter((x) => proof?.[x.id])" :key="s.id" class="card-comments" :data-test="`card-comments-${s.id}`">
-        <h3>Commentaires · {{ s.label.toLowerCase() }}</h3>
-        <blockquote v-for="(c, i) in proof![s.id]!.comments" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} — {{ c.text }}</blockquote>
+      <section v-if="proof" class="card-feedback" data-test="card-feedback">
+        <p v-if="proof.validated" class="card-feedback__done" data-test="card-validated"><UIcon name="i-lucide-check" /> Validée à ce commit</p>
+        <blockquote v-if="sent.length" class="card-comments" data-test="card-comments">
+          <p v-for="(c, i) in sent" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — {{ c.validated ? "validée" : "" }}{{ c.validated && c.text ? " · " : "" }}{{ c.text }}</p>
+        </blockquote>
         <div class="card-comments__new">
-          <UTextarea v-model="notes[proof![s.id]!.id]" class="field-wide" :rows="1" placeholder="Commenter cette capture (dit à l'orchestrateur)" :data-test="`card-comment-${s.id}`" />
-          <UButton size="sm" label="Commenter" :disabled="!(notes[proof![s.id]!.id] ?? '').trim()" :loading="busy" :data-test="`card-comment-send-${s.id}`" @click="send(proof![s.id]!.id)" />
+          <UTextarea :model-value="draft.text" class="field-wide" :rows="1" placeholder="Commenter cette config (dit à l'orchestrateur)" data-test="card-note" @update:model-value="patch({ text: $event })" />
+          <UButton size="sm" :label="draft.validated ? 'Validée (retirer)' : 'Valider'" :variant="draft.validated ? 'solid' : 'outline'" :aria-pressed="draft.validated" :disabled="!target(proof)" data-test="card-validate" @click="patch({ validated: !draft.validated })" />
         </div>
       </section>
+      <footer class="card-queue" data-test="card-queue">
+        <span data-test="card-validated-count">Validées {{ current?.validated ?? 0 }} / {{ current?.proofs.length ?? 0 }}</span>
+        <span data-test="card-feedback-count">{{ queued.length }} retour{{ queued.length > 1 ? "s" : "" }} en file</span>
+        <UButton size="sm" :label="`Envoyer (${queued.length})`" :disabled="!queued.length" :loading="busy" data-test="card-feedback-send" @click="send" />
+      </footer>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     </template>
   </BaseViewer>

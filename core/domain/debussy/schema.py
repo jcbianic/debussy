@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, instance, lane, session
+from debussy import account, agent, board, card, host, instance, lane, queue, session
 from debussy.kernel.sqlite import Ledger
 
 MIGRATIONS: tuple[str, ...] = (
@@ -62,7 +62,12 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
     session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
     lane.SCHEMA_V4,  # 46. lanes.seen: the last state of a lane settled toward the orchestrator of the lane it lands in
-    session.SCHEMA_V10,  # 47. run_models: what each model served of a run, written when it ends
+    queue.SCHEMA_V1,  # 47. jobs: the long commands asked to run, in line (ADR 0052)
+    queue.SCHEMA_V2,  # 48. queue_ceilings: the cap, the default timeout and the holding level, the Director's to set (ADR 0052)
+    board.SCHEMA_V10,  # 49. board_queue_share: how many of a board's jobs the queue lets run at once, this machine's (ADR 0052)
+    queue.SCHEMA_V3,  # 50. jobs.group_share: the share of its group's jobs running at once that a job was born with (ADR 0052)
+    queue.SCHEMA_V4,  # 51. jobs.env: the environment a job was asked in, given back to it when it starts (ADR 0052)
+    session.SCHEMA_V10,  # 52. run_models: what each model served of a run, written when it ends
 )
 
 

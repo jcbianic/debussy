@@ -9,21 +9,34 @@
                            (`<runtime>/UPDATE`, as the console's « Mettre à jour » does): that one pulls, syncs and builds the next
                            console aside while it runs, then stops a second or so, switches, and runs again on the new code.
     debussy update         short for `debussy update apply`
-    debussy test     every check to pass before pushing, in order, the first failure stops the rest: ruff (lint, format),
-                     lint-imports, mypy, pytest with its coverage floor, then the console's lint, tests, types and its end-to-end run.
+    debussy test     the steps to pass before pushing, in order, the first failure stops the rest, in the tree of the repository it is run in.
+                     The steps are the caller's board's (`[[test]]` in `boards/<id>.toml`: a session of a board's cards, or `--board ID`), else
+                     Debussy's own in a checkout of Debussy: ruff (lint, format), lint-imports, mypy, pytest with its coverage floor, then the
+                     console's lint, tests, types and its end-to-end run. A light step runs here; a heavy one is a job of the queue
+                     (`debussy run`), one per step, waited for here, in line when this runs under a job. `--list` says what would run and runs
+                     nothing; `--detach` queues one job for the whole suite and prints its id (`debussy run wait --id N`).
 
-`apply` and `test` print what they run as it runs; a failure exits 1. `update_steps` and `checks` are pure: they say what runs."""
+`apply` prints what it runs as it runs, `test` too; a failure exits 1. `update_steps`, `steps_for` and `default_steps` are pure: they say what runs."""
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
+from debussy.board import TestStepView
 from debussy.instance import UpdateCheck
+from debussy.kernel.errors import DomainError, invalid
+from debussy.queue import inside_a_job
 from debussy_cli import stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
+from debussy_cli.run import follow
 from debussy_cli.stack import Command, Site
 
 
@@ -53,21 +66,47 @@ def update_steps(s: Site) -> list[Command]:
     return [*pull_steps(s), stack.install_step(s), stack.build_step(s)]
 
 
-def checks(s: Site) -> list[Command]:
-    core, console = a_checkout(s, "TEST") / "core", s.console_dir
-    first = [] if (console / "node_modules").is_dir() else [stack.install_step(s)]
+@dataclass(frozen=True)
+class Step:
+    """One step of `debussy test`: what to run, where, and whether it is heavy (a job of the queue) or light (run here)."""
+
+    id: str
+    argv: tuple[str, ...]
+    cwd: Path
+    heavy: bool = False
+
+
+def default_steps(root: Path) -> list[Step]:
+    """Debussy's own steps in the checkout `root`: what to pass before pushing. Heavy: mypy, pytest, the console's types and its end-to-end
+    run (the one that opens Chromium); light: the rest, each a single quick process."""
+    core, console = root / "core", root / "core" / "console"
+    first = [] if (console / "node_modules").is_dir() else [Step("install", ("pnpm", "install", "--frozen-lockfile"), console)]
     return [
         *first,
-        Command("ruff", ("uv", "run", "ruff", "check"), core),
-        Command("format", ("uv", "run", "ruff", "format", "--check"), core),
-        Command("imports", ("uv", "run", "lint-imports"), core),
-        Command("mypy", ("uv", "run", "mypy"), core),
-        Command("pytest", ("uv", "run", "pytest", "--cov"), core),
-        Command("lint", ("pnpm", "lint"), console),
-        Command("test", ("pnpm", "test"), console),
-        Command("typecheck", ("pnpm", "typecheck"), console),  # generates the gateway's types first
-        Command("e2e", ("pnpm", "e2e"), console),
+        Step("ruff", ("uv", "run", "ruff", "check"), core),
+        Step("format", ("uv", "run", "ruff", "format", "--check"), core),
+        Step("imports", ("uv", "run", "lint-imports"), core),
+        Step("mypy", ("uv", "run", "mypy"), core, True),
+        Step("pytest", ("uv", "run", "pytest", "--cov"), core, True),
+        Step("lint", ("pnpm", "lint"), console),
+        Step("test", ("pnpm", "test"), console),
+        Step("typecheck", ("pnpm", "typecheck"), console, True),  # generates the gateway's types first
+        Step("e2e", ("pnpm", "e2e"), console, True),
     ]
+
+
+def steps_for(declared: Sequence[TestStepView], root: Path) -> list[Step] | None:
+    """The steps to run in the repository at `root`: those the board declares, else Debussy's own when `root` is a checkout of Debussy, else
+    None: nothing says what to run."""
+    if declared:
+        return [Step(x.id, tuple(x.argv), root / x.cwd, x.heavy) for x in declared]
+    return default_steps(root) if (root / "core" / "cli" / "debussy_cli").is_dir() else None
+
+
+def repository(s: Site) -> Path | None:
+    """The root of the repository this runs in (a card's session works in its own tree, not in Debussy's clone), else Debussy's checkout."""
+    done = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
+    return Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else s.home
 
 
 update_app = typer.Typer(
@@ -116,12 +155,77 @@ def apply() -> None:
 
 
 @guarded
-def test() -> None:
-    """Run every check to pass before pushing (lint, imports, types, tests, the console's, end to end); the first failure stops."""
+def run_tests(
+    board: Annotated[str, typer.Option(help="The board whose test steps to run (a session reads its own board's).")] = "",
+    list_steps: Annotated[bool, typer.Option("--list", help="Say what would run, light or heavy, and run nothing.")] = False,
+    detach: Annotated[
+        bool, typer.Option(help="Queue one job for the whole suite, print its id and leave (`debussy run wait --id N`).")
+    ] = False,
+    timeout: Annotated[
+        int | None, typer.Option(help="The most seconds each heavy step, or the detached suite, may run (default: the line's).")
+    ] = None,
+) -> None:
+    """Run the steps to pass before pushing, in this repository's tree: the board's (`[[test]]`), else Debussy's own. A light step runs
+    here, a heavy one goes through the queue; the first failure stops the rest (exit 1)."""
     s = Site.of(wiring.settings())
-    steps = checks(s)
-    _run("TEST", s, steps)
-    typer.echo(f"all {len(steps)} checks passed")
+    d = wiring.debussy()
+    who = caller_of(d)
+    if not board and who.kind == "session":
+        board = _board_of(d, who.ref)
+    root = repository(s)
+    declared = d.boards.test_steps(board) if board else []
+    steps = steps_for(declared, root) if root else None
+    if steps is None:
+        typer.echo(
+            f"TEST: this board declares no test step (boards/{board}.toml, [[test]]), and this is not Debussy's checkout"
+            if board
+            else "TEST: no board to take the steps from (--board ID) and this is not Debussy's checkout",
+            err=True,
+        )
+        raise typer.Exit(1)
+    if list_steps:
+        for x in steps:
+            typer.echo(f"{x.id:<10}{'heavy' if x.heavy else 'light':<6}{' '.join(x.argv)}  ({x.cwd})")
+        return
+    queued = not inside_a_job(os.environ)
+    if detach:
+        if not queued:
+            raise invalid("INLINE", "dans un job, une commande s'exécute en ligne : il n'y a rien à détacher, pas de --detach")
+        job = d.queue.submit(["debussy", "test", *(["--board", board] if board else [])], os.getcwd(), who, timeout, os.environ)
+        typer.echo(job.id)
+        return
+    for x in steps:
+        failed = _step(s, d, who, x, timeout) if queued else _line(s, x)
+        if failed:
+            typer.echo(f"TEST: {failed}", err=True)
+            raise typer.Exit(1)
+    typer.echo(f"all {len(steps)} steps passed")
+
+
+def _board_of(d, session: str) -> str:  # type: ignore[no-untyped-def]
+    """The board a session works for, through Card's home (its card's, or the board whose master it is): empty when it has none."""
+    try:
+        return str(d.cards.home(session).board)
+    except DomainError:
+        return ""
+
+
+def _line(s: Site, x: Step) -> str:
+    """Run a step here, on the terminal; why it failed, empty when it passed."""
+    try:
+        wiring.stack(s).run([Command(x.id, x.argv, x.cwd)], logged=False)
+    except stack.StartError as e:
+        return str(e)
+    return ""
+
+
+def _step(s: Site, d, who, x: Step, timeout: int | None) -> str:  # type: ignore[no-untyped-def]
+    """A light step runs here; a heavy one is a job of the queue, waited for here. Why it failed, empty when it passed."""
+    if not x.heavy:
+        return _line(s, x)
+    typer.echo(f"{x.id}… (queue)")
+    code = follow(d.queue, d.queue.submit(list(x.argv), str(x.cwd), who, timeout, os.environ))
+    return f"{x.id} failed (exit {code})" if code else ""
 
 
 def _run(verb: str, s: Site, steps: list[Command]) -> None:

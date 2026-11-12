@@ -1,0 +1,154 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ref } from "vue";
+import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { CHANGES } from "../../test/fixtures.ts";
+import { cardChangeKey } from "../utils/cards.ts";
+import { useCardDiff } from "./useCardDiff.ts";
+
+startEach(import.meta.url);
+
+const read = (files: typeof CHANGES) => gateway.on("GET /api/cards/42/diff", { card: 42, branch: files.length ? "card-42" : "", files });
+const keyOf = (i: number) => cardChangeKey(CHANGES[i]!);
+
+test("the first file is open by default, a choice replaces it, and the steps stop at the ends", async () => {
+  read(CHANGES);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  assert.equal(result.selected.value?.path, "core/tri.py");
+  result.step(-1);
+  assert.equal(result.selected.value?.path, "core/tri.py");
+  result.step(1);
+  assert.equal(result.selected.value?.path, "notes.md");
+  result.step(1);
+  assert.equal(result.selected.value?.path, "notes.md");
+  result.select(keyOf(0));
+  assert.equal(result.selected.value?.path, "core/tri.py");
+  await unmount();
+});
+
+test("the chosen file stays open when the diff is read again while it is there, else the first is", async () => {
+  read(CHANGES);
+  const moved = ref(0);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => moved.value));
+  await tick(0);
+  result.select(keyOf(1));
+  moved.value = 1;
+  await tick(0);
+  assert.equal(gateway.to("GET /api/cards/42/diff").length, 2);
+  assert.equal(result.selected.value?.path, "notes.md");
+  read([CHANGES[0]!]);
+  moved.value = 2;
+  await tick(0);
+  assert.equal(result.selected.value?.path, "core/tri.py");
+  await unmount();
+});
+
+test("nothing is chosen while nothing is read, and another card starts again from its first file", async () => {
+  read(CHANGES);
+  gateway.on("GET /api/cards/43/diff", { card: 43, branch: "card-43", files: [CHANGES[1]!, CHANGES[0]!] });
+  const id = ref("42");
+  const open = ref(false);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => id.value, () => open.value, () => 0));
+  await tick(0);
+  const path = () => result.selected.value?.path;
+  assert.equal(result.selected.value, null);
+  assert.equal(gateway.calls.length, 0, "another tab is open");
+  open.value = true;
+  await tick(0);
+  result.select(keyOf(1));
+  id.value = "43";
+  await tick(0);
+  assert.equal(path(), "notes.md");  
+  result.select(keyOf(0));
+  id.value = "42";
+  await tick(0);
+  assert.equal(path(), "core/tri.py", "card 42 again: its first, not the choice made on 43");
+  await unmount();
+});
+
+test("the branch read is kept, empty when the card has none", async () => {
+  read([]);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  assert.equal(result.branch.value, "");
+  assert.deepEqual(result.files.value, []);
+  await unmount();
+});
+
+const C1 = { path: "core/tri.py", line: 5, side: "new" as const, text: "un" };
+const C2 = { path: "notes.md", line: 1, side: "new" as const, text: "deux" };
+const store = new Map<string, string>();
+Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+  getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); },
+} });
+const queued = (card = "42") => JSON.parse(store.get(`debussy:card:${card}:review`) ?? "[]");
+
+test("queuing, rewording and taking back comments asks the gateway for nothing, and sessionStorage keeps them for this card alone", async () => {
+  store.clear();
+  read(CHANGES);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  result.enqueue(C1);
+  result.enqueue(C2);
+  result.enqueue({ ...C2, line: 2 });
+  result.amend(1, "deux bis");
+  result.discard(2);
+  await tick(0);
+  assert.deepEqual(result.queue.value.map((c) => c.text), ["un", "deux bis"]);
+  assert.deepEqual(queued().map((c: { text: string }) => c.text), ["un", "deux bis"]);
+  assert.deepEqual(queued("43"), []);
+  assert.equal(gateway.calls.filter((c) => c.method !== "GET").length, 0, "nothing before « Envoyer »");
+  await unmount();
+});
+
+test("a queue kept by a reload is read back, and another card starts with its own", async () => {
+  store.clear();
+  store.set("debussy:card:42:review", JSON.stringify([C1, { nope: 1 }]));
+  store.set("debussy:card:43:review", "not json");
+  read(CHANGES);
+  gateway.on("GET /api/cards/43/diff", { card: 43, branch: "card-43", files: CHANGES });
+  const id = ref("42");
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => id.value, () => true, () => 0));
+  await tick(0);
+  assert.deepEqual(result.queue.value, [C1]);
+  id.value = "43";
+  await tick(0);
+  assert.deepEqual(result.queue.value, []);
+  assert.deepEqual(queued("42"), [C1]);
+  await unmount();
+});
+
+test("sending puts the whole queue in one request, then empties it and the storage, and reads the diff again", async () => {
+  store.clear();
+  read(CHANGES);
+  gateway.on("POST /api/cards/42/review", { count: 2, told: "ok", why: "" });
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  result.enqueue(C1);
+  result.enqueue(C2);
+  assert.equal(await result.send(), true);
+  await tick(0);
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[C1, C2]]);
+  assert.deepEqual(result.queue.value, []);
+  assert.equal(store.has("debussy:card:42:review"), false);
+  assert.equal(gateway.to("GET /api/cards/42/diff").length, 2);
+  await unmount();
+});
+
+test("a refused batch keeps the queue and its storage and says why; an empty queue sends nothing", async () => {
+  store.clear();
+  read(CHANGES);
+  gateway.on("POST /api/cards/42/review", () => { throw gateway.failure(422, "Le fichier n'est pas dans le diff"); });
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  assert.equal(await result.send(), false);
+  assert.equal(gateway.to("POST /api/cards/42/review").length, 0);
+  result.enqueue(C1);
+  assert.equal(await result.send(), false);
+  await tick(0);
+  assert.match(result.sendFailure.value, /pas dans le diff/);
+  assert.deepEqual(result.queue.value, [C1]);
+  assert.deepEqual(queued(), [C1]);
+  await unmount();
+});

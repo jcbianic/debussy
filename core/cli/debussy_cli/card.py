@@ -49,6 +49,11 @@
         a line of a kind its type declares written to its journal; told to its orchestrator. A kind that answers another (card show
         lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--closing TEXT] [--json]
+    debussy card review --id N --path P --line L [--side new|old] TEXT... [--json]
+    debussy card review --id N --batch FILE [--json]
+        a comment on a line of the diff of the card's branch (--side old: a removed line), or several in one go (--batch: a JSON file, a
+        list of {path, line, side, text}), all or none, as the diff shows them now; the orchestrator is told once, in one message, and
+        nothing moves
     debussy card answer --id N --batch FILE [--closing TEXT] [--json]
         an answer to a question of the questionnaire deposited at line L of its journal (an option, a note, or both: a note alone is a
         free answer), or several in one go (--batch: a JSON file, a list of {artifact, question, option, note} or {answers, closing}), all or none, a
@@ -93,6 +98,8 @@ from debussy.card import (
     Decided,
     JournalPage,
     NewCard,
+    ReviewComment,
+    Reviewed,
     Timeline,
     TimelineRow,
     TimeSplit,
@@ -605,19 +612,66 @@ def answer(
 
 @app.command()
 @guarded
+def review(
+    text: Annotated[list[str] | None, typer.Argument(help="The comment (words joined), with --path and --line.")] = None,
+    id: Id = "",
+    path: Annotated[str, typer.Option("--path", help="The file of the diff of the card's branch.")] = "",
+    line: Annotated[int, typer.Option("--line", min=0, help="The line's number on its side (card diff shows the rows).")] = 0,
+    side: Annotated[str, typer.Option("--side", help="new: a line added or kept (default); old: a line removed.")] = "new",
+    batch: Annotated[
+        Path | None, typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {path, line, side, text}.")
+    ] = None,
+    as_json: Json = False,
+) -> None:
+    """Comment lines of the diff of a card's branch (one, or a --batch), all or none; the orchestrator is told once, and nothing moves."""
+    req: ReviewComment | list[ReviewComment]
+    if batch is not None:
+        if text or path or line:
+            raise invalid("BATCH", "--batch : seul, les commentaires sont dans le fichier")
+        try:
+            req = TypeAdapter(list[ReviewComment]).validate_json(read_text(batch))
+        except ValidationError as e:
+            raise invalid("BATCH", f"--batch : une liste JSON de {{path, line, side, text}} : {e.errors()[0]['msg']}") from None
+    else:
+        req = ReviewComment.model_validate({"path": path, "line": line, "side": side, "text": " ".join(text or [])})
+    debussy = wiring.debussy()
+
+    def lines(x: Reviewed) -> str:
+        told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
+        return f"reviewed {x.count}" + (f"  {told}" if told else "")
+
+    output(debussy.cards.review(_needed(id), req, caller_of(debussy)), as_json, lines)
+
+
+@app.command()
+@guarded
 def comment(
     text: Annotated[list[str] | None, typer.Argument(help="The comment (words joined).")] = None,
     id: Id = "",
     artifact: Annotated[int, typer.Option("--artifact", help="The capture: its line in the card's journal (card show lists it).")] = 0,
+    validate: Annotated[
+        bool, typer.Option("--validate", help="Validate the capture's key and config at its commit (the Director alone).")
+    ] = False,
+    batch: Annotated[
+        Path | None, typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, validated}.")
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment a capture deposited on a card; it is told to its orchestrator, and moves nothing."""
-    req = Comment.model_validate({"artifact": artifact, "text": " ".join(text or [])})
+    """Comment a capture deposited on a card, and validate it (a text, --validate, or both; one, or a --batch); the orchestrator is told once, and nothing moves."""
+    req: Comment | list[Comment]
+    if batch is not None:
+        try:
+            req = TypeAdapter(list[Comment]).validate_json(read_text(batch))
+        except ValidationError as e:
+            raise invalid("BATCH", f"--batch : une liste JSON de {{artifact, text, validated}} : {e.errors()[0]['msg']}") from None
+    else:
+        req = Comment.model_validate({"artifact": artifact, "text": " ".join(text or []), "validated": validate})
     debussy = wiring.debussy()
 
     def line(x: Commented) -> str:
         told = f"told to the orchestrator ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
-        return f"commented {x.text}" + (f"  {told}" if told else "")
+        head = f"commented {x.text}" if x.count == 1 else "\n".join([f"commented {x.count}:", *(f"  {t}" for t in x.text.split("\n"))])
+        return head + (f"  {told}" if told and x.count == 1 else f"\n{told}" if told else "")
 
     output(debussy.cards.comment(_needed(id), req, caller_of(debussy)), as_json, line)
 

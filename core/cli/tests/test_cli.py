@@ -550,23 +550,7 @@ def test_update_steps_never_rewrite_a_lockfile_and_build_for_the_gateway(monkeyp
     assert "--frozen-lockfile" in install.argv and build.env == {"CONSOLE_CORE_URL": s.gateway_url}
 
 
-def test_test_runs_every_check_in_order_on_the_terminal(tmp_path, verb, FakeStack):
-    (tmp_path / "core" / "console" / "node_modules").mkdir(parents=True)
-    fake = FakeStack()
-    r = verb(fake, "test")
-    names = ["ruff", "format", "imports", "mypy", "pytest", "lint", "test", "typecheck", "e2e"]
-    assert r.exit_code == 0 and fake.calls == [("run, to the terminal", names)] and "all 9 checks passed" in r.output
-
-
-def test_test_installs_the_console_first_when_it_was_never_installed(verb, FakeStack):
-    fake = FakeStack()
-    verb(fake, "test")
-    assert fake.calls[0][1][0] == "install"
-
-
-def test_a_failing_check_is_exit_1_and_named(verb, FakeStack):
-    r = verb(FakeStack(fail="mypy failed (exit 1)"), "test")
-    assert r.exit_code == 1 and "TEST: mypy failed (exit 1)" in r.output
+# `debussy test`'s steps, their precedence, the queue and its failures: cli/tests/test_checkout.py
 
 
 def test_the_help_lists_the_verbs_of_no_brick(cli):
@@ -839,7 +823,6 @@ def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_checkout
     assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
     r = installed_verb(FakeStack(), "update", "apply")
     assert r.exit_code == 1 and "installed, not checked out" in r.output
-    assert installed_verb(FakeStack(), "test").exit_code == 1
 
 
 # ---- creating an instance: `debussy instance init`, and `debussy start` where there is none
