@@ -2,16 +2,19 @@
 // A frame to look at images: zoom by steps, the browser's full screen (Escape leaves it), and, when there are several, a step to the
 // previous or the next one. Keys: ← → step, + - 0 zoom, f full screen. It knows nothing of what it shows: the default slot draws the
 // stage and is given the zoom (`data-zoom` on the frame sizes every `img` in it), `bar` adds its own controls to the bar. A step is told
-// to its user (`step`), who holds which one is shown.
+// to its user (`step`), who holds which one is shown. With `autofocus` the frame takes the focus on opening, so the arrows work at once.
 
-const props = withDefaults(defineProps<{ count?: number; index?: number }>(), { count: 0, index: 0 });
+const props = withDefaults(defineProps<{ count?: number; index?: number; autofocus?: boolean }>(), { count: 0, index: 0, autofocus: false });
 const emit = defineEmits<{ step: [by: 1 | -1] }>();
 
 const zoom = ref<number>(VIEWER_ZOOMS[0]);
 const root = ref<HTMLElement | null>(null);
 const full = ref(false);
 const onFull = () => { full.value = document.fullscreenElement === root.value; };
-onMounted(() => document.addEventListener("fullscreenchange", onFull));
+onMounted(() => {
+  document.addEventListener("fullscreenchange", onFull);
+  if (props.autofocus) root.value?.focus();
+});
 onBeforeUnmount(() => document.removeEventListener("fullscreenchange", onFull));
 /** Takes the frame to the whole screen, or gives it back. */
 function toggleFull() {

@@ -65,10 +65,12 @@ export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
+/** The answers of a questionnaire sent at once, with the Director's closing word for the orchestrator (absent when there is none). */
+export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
-/** A comment on a capture: the capture (its line in the journal) and the text. */
-export type CardComment = { artifact: number; text: string };
+/** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
+export type CardComment = { artifact: number; text: string; validated?: boolean };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };

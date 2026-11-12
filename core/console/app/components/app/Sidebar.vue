@@ -28,7 +28,11 @@ watch(() => props.brand.logo, () => { broken.value = false; });
     </div>
 
     <nav class="rail__nav" aria-label="Navigation">
-      <AppRailLink v-for="item in items" :key="item.id" :item="item" :path="path" :collapsed="collapsed" @resume="$emit('resume', $event)" />
+      <template v-for="item in items" :key="item.id">
+        <p v-if="item.heading && !collapsed" class="rail__heading" :data-test="`nav-${item.id}-heading`">{{ item.heading }}</p>
+        <hr v-else-if="item.heading || item.divider" class="rail__divider" :data-test="`nav-${item.id}-divider`">
+        <AppRailLink :item="item" :path="path" :collapsed="collapsed" @resume="$emit('resume', $event)" />
+      </template>
     </nav>
 
     <div v-if="$slots.foot" class="rail__foot"><slot name="foot" /></div>
