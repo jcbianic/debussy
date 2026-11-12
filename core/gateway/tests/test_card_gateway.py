@@ -1,5 +1,6 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
+from conftest import card_branch
 from debussy.board import Issue, Pull
 from debussy.board.model import IssueProject
 from debussy.card import Write
@@ -323,7 +324,7 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
     head = world.commit()
     [shot] = world.cards.deposit_set("1", "screens", [plan, png])
     ok = client.post("/cards/1/comments", json={"artifact": shot.id, "text": "Le bandeau déborde."})
-    assert ok.status_code == 200 and ok.json()["text"] == "Le bandeau déborde."
+    assert ok.status_code == 200 and ok.json()["text"].endswith("« Le bandeau déborde. »")
     [screens] = [t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens"]
     [version] = screens["versions"]
     assert version["commit"] == head
@@ -335,15 +336,21 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
         None,
     )
     assert client.post("/cards/1/comments", json={"artifact": 99, "text": "x"}).status_code == 404
+    batch = client.post("/cards/1/comments", json=[{"artifact": shot.id, "validated": True}, {"artifact": shot.id, "text": "Vu"}])
+    assert batch.status_code == 200 and batch.json()["count"] == 2
+    assert (
+        client.post("/cards/1/comments", json=[{"artifact": shot.id, "validated": True}, {"artifact": 99, "text": "x"}]).status_code == 404
+    )
+    assert client.post("/cards/1/comments", json=[{"artifact": shot.id}]).status_code == 422  # neither a text nor a verdict
+    [version] = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens")["versions"]
+    assert version["validated"] == 1 and version["proofs"][0]["validated"] and len(version["proofs"][0]["before"]["comments"]) == 3
 
 
-def test_a_cards_diff_is_what_its_sessions_changed(client, world):
+def test_a_card_without_a_branch_has_an_empty_diff_whatever_its_sessions_edited(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
-    assert client.get("/cards/1/diff").json() == {"card": 1, "files": []}
     world.agent.edit(world.sessions.get("card-1").runs[-1].id, "/w/a.py", "x\n", "y\n")
-    [f] = client.get("/cards/1/diff").json()["files"]
-    assert (f["session_name"], f["path"], f["added"], f["removed"]) == ("card-1", "/w/a.py", 1, 1) and f["diff"][-2:] == ["-x", "+y"]
+    assert client.get("/cards/1/diff").json() == {"card": 1, "branch": "", "files": []}
     assert client.get("/cards/9/diff").status_code == 404
 
 
@@ -391,3 +398,30 @@ def test_a_demand_refused_is_404_422_or_409(client, world):
     assert client.post("/cards", json={"title": "U", "board": "auto", "ask": {"required": ["plan"]}}).status_code == 422
     client.post("/cards/1/archive")
     assert client.post("/cards/1/demand", json={"required": ["demo"]}).status_code == 409
+
+
+def test_a_review_is_one_route_for_one_comment_or_a_list_and_the_diff_shows_them(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    card_branch(world, "1")
+    one = client.post("/cards/1/review", json={"path": "a.py", "line": 2, "text": "Pourquoi ?"})
+    assert one.status_code == 200 and one.json()["count"] == 1
+    both = client.post(
+        "/cards/1/review", json=[{"path": "a.py", "line": 2, "side": "old", "text": "Avant"}, {"path": "b.py", "line": 1, "text": "Ok"}]
+    )
+    assert both.json()["count"] == 2
+    [a, b] = client.get("/cards/1/diff").json()["files"]
+    assert [(c["line"], c["side"], c["text"], c["actor"], c["outdated"]) for c in a["comments"]] == [
+        (2, "new", "Pourquoi ?", "director", False),
+        (2, "old", "Avant", "director", False),
+    ]
+    assert [c["text"] for c in b["comments"]] == ["Ok"]
+    assert (
+        client.post("/cards/1/review", json=[{"path": "a.py", "line": 2, "text": "x"}, {"path": "zz", "line": 1, "text": "x"}]).status_code
+        == 422
+    )
+    assert client.post("/cards/1/review", json={"path": "a.py", "line": 99, "text": "x"}).status_code == 422
+    assert client.post("/cards/1/review", json=[]).status_code == 422
+    assert client.post("/cards/1/review", json={"path": "a.py", "line": 0, "text": "x"}).status_code == 422
+    assert client.post("/cards/9/review", json={"path": "a.py", "line": 2, "text": "x"}).status_code == 404
+    assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "comment"]) == 3

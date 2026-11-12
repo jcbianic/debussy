@@ -1425,16 +1425,20 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
   assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
-  // Its Diff tab: what its orchestrator's run changed (the fake `claude` edits notes.md and writes new.txt), each file folded into its diff.
+  // Its Diff tab: the diff is its branch's alone, and this card has none (its orchestrator's edits are no diff): nothing to review.
   await page.click("[data-test=card-tab-diff]");
-  await page.locator("[data-test=card-change]", { hasText: "notes.md" }).waitFor();
-  assert.match(await page.locator("[data-test=card-changes]").innerText(), /new\.txt/);
-  await page.locator("[data-test=card-change] button", { hasText: "notes.md" }).click();
-  await page.locator("[data-test=card-changes] pre.diff [data-kind=add]").first().waitFor();   // the diff, tinted
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-diff-tab.png") });   // for a demo, not a check
+  await page.locator("[data-test=card-changes]").getByText("Pas de branche : rien à relire.").waitFor();
+  assert.equal(await page.locator("[data-test=card-change]").count(), 0);
   // Its Échange tab: the conversation with its orchestrator, in the panel, and a message told from it appears in the thread.
   await page.click("[data-test=card-tab-talk]");
   await page.locator("[data-test=thread]").waitFor();
+  {   // as on every tab: the tabs stacked in a column, the panel at their right
+    const talk = (await page.locator("[data-test=card-tab-talk]").boundingBox());
+    const diff = (await page.locator("[data-test=card-tab-diff]").boundingBox());
+    const panel = (await page.locator("[data-test=card-panel]").boundingBox());
+    assert.ok(diff.y > talk.y, "the tabs are stacked");
+    assert.ok(panel.x >= talk.x + talk.width, "the panel is at the right of the tabs");
+  }
   assert.equal(await page.locator("[data-test=card-tell]").count(), 1);   // told here, no longer from the rail
   await page.fill("[data-test=card-tell]", "Où en es-tu, orchestrateur ?");
   await page.getByRole("button", { name: "Dire à l'orchestrateur" }).click();
@@ -1686,9 +1690,12 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   await page.locator("[data-test=card-captures]").press("ArrowLeft");
   await page.click("[data-test=viewer-full]");   // and back
   await page.locator("[data-test=card-captures]:not([data-full])").waitFor();
-  await page.fill("[data-test=card-comment-after]", "Le bandeau déborde.");
-  await page.click("[data-test=card-comment-send-after]");
-  await page.locator("[data-test=card-comments-after] blockquote", { hasText: "Le bandeau déborde." }).waitFor();
+  await page.fill("[data-test=card-note]", "Le bandeau déborde.");   // queued, not sent yet
+  await page.click("[data-test=card-validate]");
+  assert.equal(await page.locator("[data-test=card-feedback-count]").innerText(), "1 retour en file");
+  await page.click("[data-test=card-feedback-send]");   // one batch, one message to the orchestrator
+  await page.locator("[data-test=card-comments]", { hasText: "Le bandeau déborde." }).waitFor();
+  await page.locator("[data-test=card-validated]").waitFor();
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=card-journal] li", { hasText: "Le bandeau déborde." }).waitFor();
 });
@@ -2804,6 +2811,35 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.locator("[data-test=agent-talk-open]").click();
   await pick.getByRole("button", { name: `${names[1]} (archivée)` }).waitFor();
   await page.keyboard.press("Escape");
+});
+
+test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", async () => {
+  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  try {
+    assert.equal(run("sleep", "120").status, 0);
+    assert.equal(run("sleep", "121").status, 0);
+    await page.goto(`${BASE}/observability`);
+    await page.locator("[data-test=tab-File]").click();   // the tab the queue's layer declares beside Machine and Quota
+    const running = page.locator("[data-test=queue-working] [data-test=queue-job-1]");
+    const waiting = page.locator("[data-test=queue-waiting] [data-test=queue-job-2]");
+    await running.waitFor();
+    assert.match(await running.innerText(), /sleep 120/);
+    await waiting.waitFor();
+    assert.match(await waiting.innerText(), /1 job en cours sur 1 : en attente d'une place/);
+    await waiting.click();   // its output: it has not begun
+    await page.locator("[data-test=queue-output-empty]").getByText("Il n'a pas commencé.").waitFor();
+    await waiting.locator("[data-test=queue-cancel]").click();   // confirmed in a second step
+    await waiting.locator("[data-test=queue-cancel-confirm]").click();
+    const gone = page.locator("[data-test=queue-history] [data-test=queue-job-2]");
+    await gone.waitFor();
+    assert.match(await gone.innerText(), /annulé/);
+    await running.locator("[data-test=queue-cancel]").click();
+    await running.locator("[data-test=queue-cancel-confirm]").click();
+    await page.locator("[data-test=queue-history] [data-test=queue-job-1]").waitFor();   // its process group is stopped first (5 s at most)
+    assert.deepEqual((await (await gateway("/queue/jobs")).json()).map((j) => j.state), ["cancelled", "cancelled"]);
+  } finally {   // whatever the test left, a job that still runs is stopped
+    for (const id of [1, 2]) await gateway(`/queue/jobs/${id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
+  }
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));

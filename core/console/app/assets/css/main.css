@@ -36,6 +36,7 @@
 @import "./components/card.css";
 @import "./components/lane.css";
 @import "./components/host.css";
+@import "./components/queue.css";
 @import "./components/instance.css";
 @import "./components/account.css";
 @import "./components/capacity.css";
