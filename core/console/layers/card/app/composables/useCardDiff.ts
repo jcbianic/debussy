@@ -1,6 +1,7 @@
 // What a card changed, and the file of it that is open on the right, read when its Diff tab is open and read again when the card moved (a run ended, a cost came in, its
-// journal grew), never on a tick: a diff asks the sessions' streams and `git`, which the console does not poll.
-import { cardChangeKey, type CardChange } from "../utils/cards";
+// journal grew), never on a tick: a diff asks the sessions' streams and `git`, which the console does not poll. And the Director's review: the comments
+// on lines are queued here, kept in `sessionStorage` per card, and nothing is asked of the gateway until `send` puts them all in one batch.
+import { cardChangeKey, cardReviewQueue, cardReviewStore, type CardChange, type CardReviewComment } from "../utils/cards";
 
 export function useCardDiff(card: () => string, open: () => boolean, moved: () => unknown) {
   const api = useCardsApi();
@@ -19,6 +20,25 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
     const to = all[Math.min(all.length - 1, Math.max(0, i + by))];
     if (to) chosen.value = cardChangeKey(to);
   };
+  const queue = ref<CardReviewComment[]>([]);   // the comments to send, in the order they were made
+  const sending = useAct();
+  const load = () => { try { queue.value = cardReviewQueue(globalThis.sessionStorage?.getItem(cardReviewStore(card())) ?? null); } catch { queue.value = []; } };
+  const keep = () => {
+    try {
+      if (queue.value.length) globalThis.sessionStorage?.setItem(cardReviewStore(card()), JSON.stringify(queue.value));
+      else globalThis.sessionStorage?.removeItem(cardReviewStore(card()));
+    } catch { /* a browser that keeps nothing: the queue lives as long as the page */ }
+  };
+  const enqueue = (c: CardReviewComment) => { queue.value = [...queue.value, c]; };
+  const amend = (i: number, text: string) => { queue.value = queue.value.map((c, j) => (j === i ? { ...c, text } : c)); };
+  const discard = (i: number) => { queue.value = queue.value.filter((_, j) => j !== i); };
+  /** The whole queue in one request; sent, it is emptied and the diff read again (the comments come back under their lines), else it is kept and `sending.failure` says why. */
+  const send = async () => {
+    if (!queue.value.length) return false;
+    const done = await sending.run(async () => { await api.review(card(), queue.value); });
+    if (done) { queue.value = []; await read(); }
+    return done;
+  };
   async function read() {
     busy.value = true;
     try {
@@ -32,7 +52,9 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
       busy.value = false;
     }
   }
-  watch(card, () => { chosen.value = null; files.value = null; branch.value = null; });
+  watch(card, () => { chosen.value = null; files.value = null; branch.value = null; load(); });
+  watch(queue, keep, { deep: true });
+  onMounted(load);
   onMounted(() => watch(() => [card(), open(), JSON.stringify(moved())].join("|"), () => { if (open()) void read(); }, { immediate: true }));
-  return { files, branch, busy, failure, selected, select, step };
+  return { files, branch, busy, failure, selected, select, step, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
 }

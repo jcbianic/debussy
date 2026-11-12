@@ -100,6 +100,10 @@ export const CARD_DIFF_TAB = "diff";
 /** What a card's sessions changed: the files, each with its diff, the oldest session first. */
 export type CardDiff = Schemas["CardDiff"];
 export type CardChange = Schemas["CardChange"];
+export type CardDiffRow = Schemas["DiffRow"];
+export type CardDiffComment = Schemas["DiffComment"];
+/** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
+export type CardReviewComment = Schemas["ReviewComment"] & { side: "new" | "old" };
 
 /** The tab of the conversation with the card's orchestrator. */
 export const CARD_TALK_TAB = "echange";
@@ -282,6 +286,29 @@ export const cardsListQuery = (shown: CardsShown): Record<string, string | numbe
 
 /** What tells a changed file from another: its path, unique in a branch's diff. */
 export const cardChangeKey = (c: CardChange) => c.path;
+
+/** Where a row is commented: its line on the `new` side, or on the `old` one for a line removed; a hunk's header is not commented. */
+export function cardRowSpot(r: CardDiffRow): { line: number; side: "new" | "old" } | null {
+  if (r.new != null) return { line: r.new, side: "new" };
+  return r.old != null ? { line: r.old, side: "old" } : null;
+}
+
+/** What tells a line of a file from another: `new:5`, `old:5`. */
+export const cardSpotKey = (c: { line: number; side: string }) => `${c.side}:${c.line}`;
+
+/** Where a card's queue of comments is kept in the browser (`sessionStorage`), one per card. */
+export const cardReviewStore = (card: string) => `debussy:card:${card}:review`;
+
+/** The queue read back from what was kept: the comments that are whole, none if it is not a list. */
+export function cardReviewQueue(raw: string | null): CardReviewComment[] {
+  try {
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old"));
+  } catch {
+    return [];
+  }
+}
 
 /** The Diff tab's commands (ADR 0031): the next file (j) and the previous one (k). The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
