@@ -1,6 +1,11 @@
 // The gateway's relay for the Queue brick: a function per route, no rule. The shapes are in utils/queue.ts.
-import type { QueueJob } from "../utils/queue.ts";
+import type { QueueJob, QueueOutput } from "../utils/queue.ts";
 
 export const useQueueApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
-  jobs: () => gateway<QueueJob[]>("/api/queue/jobs"),
+  /** The jobs that wait or run and the last `history` that ended: the ledger alone, cheap. */
+  jobs: (history: number) => gateway<QueueJob[]>("/api/queue/jobs", { query: { history } }),
+  /** What a job wrote from byte `offset` on: a read of its file, when the job changed, not on every tick. */
+  output: (id: number, offset: number) => gateway<QueueOutput>(`/api/queue/jobs/${id}/output`, { query: { offset } }),
+  /** A waiting job never starts; a running one has its whole process group stopped. */
+  cancel: (id: number) => gateway<QueueJob>(`/api/queue/jobs/${id}/cancel`, { method: "POST" }),
 });

@@ -6,7 +6,7 @@ import Run from "./Run.vue";
 
 const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [] };
 const run = (more: Partial<ChatRun> = {}): ChatRun => ({
-  n: 2, id: "r2", status: "done", live: false, failed: false, start: "2026-11-08T14:29:00Z", end: "2026-11-08T14:31:00Z", cost: 0.64, turns: 14,
+  n: 2, id: "r2", status: "done", live: false, failed: false, start: "2026-11-08T14:29:00Z", end: "2026-11-08T14:31:00Z", cost: 0.64, models: [], turns: 14,
   asked: [asked], steps: [{ say: "je lis", tool: null }], result: "C'est **fait**.", ...more,
 });
 const now = Date.parse("2026-11-08T15:00:00Z");
@@ -17,6 +17,18 @@ test("a run says its number, how long, its turns and its cost, and marks what it
   assert.equal(find("[data-run]")?.getAttribute("data-run"), "2");
   assert.equal(find(".chat__said [data-test=bubble]")?.textContent, "Vas-y.");
   assert.match(find(".chat__seen")?.textContent ?? "", /director · 08\/11 14:29 · lu par ce run/);
+});
+
+test("a run says what each model cost of it, a model it did not name marked as estimated", async () => {
+  const models = [
+    { model: "claude-opus-5-5", family: "opus", cost_usd: 0.5, input_tokens: 9, output_tokens: 4, estimated: false },
+    { model: "sonnet", family: "sonnet", cost_usd: 0.14, input_tokens: 0, output_tokens: 0, estimated: true },
+  ];
+  const { findAll } = await mount(Run, { session: "s", run: run({ models }), now });
+  const shown = findAll("[data-test=run-model]");
+  assert.deepEqual(shown.map((m) => m.textContent), ["opus $0.50", "~sonnet $0.14"]);
+  assert.equal(shown[1]?.getAttribute("title"), "modèle demandé : le run n'a pas dit lequel l'a servi");
+  assert.equal(shown[0]?.getAttribute("title"), "claude-opus-5-5");
 });
 
 test("the agent's answer is drawn as markdown in its bubble, what it did folded beside its name", async () => {

@@ -6,7 +6,7 @@ import TreeView from "./TreeView.vue";
 import type { Tree } from "../../utils/sessionTree.ts";
 
 const T = (sec: number) => `2026-11-08T10:00:${String(sec).padStart(2, "0")}Z`;
-const node = (id: string, o: object = {}) => ({ id, name: id, title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: T(0), ended_at: null, cost_usd: 0, runs: [], link: null, ...o });
+const node = (id: string, o: object = {}) => ({ id, name: id, title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: T(0), ended_at: null, cost_usd: 0, tree_cost_usd: 0, runs: [], link: null, ...o });
 const FLAT = { root: "lead", focus: "lead", partial: false, counts: { sessions: 1, runs: 0, running: 0, cost_usd: 0 }, sessions: [node("lead")], messages: [], links: [] } as unknown as Tree;
 const FAMILY = {
   ...FLAT, sessions: [node("lead"), node("ia", { owner: "lead", owner_name: "lead", depth: 1, link: 0 })],

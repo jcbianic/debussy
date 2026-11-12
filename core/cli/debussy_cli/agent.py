@@ -14,6 +14,9 @@
         assignment owns; refused (3) out of the line. Prints `<outcome> <name> run <n>`
     debussy agent compare --name ID [--json]
         the agents of each post it holds compared on the post's assignments, by agent and by version, always with their number
+    debussy agent costs --name ID [--since DAY] [--until DAY] [--all] [--version N] [--json]
+        what a session of an agent costs: mean, median, p90, histogram and the days' series, by default over the last 30 days;
+        its own cost and its delegations' (by agent delegated to: how many, cost, mean, share)
     debussy agent learn --name ID [--among version|last|all] [--last N] [--json]
         the Director asks an agent to learn from its assignments: a learning born, an assignment of `hr` that reads them
     debussy agent talk --id ID [--conversation N] [--new] [--json] TEXT…
@@ -37,6 +40,7 @@ import typer
 
 from debussy.agent import (
     AgentComparisons,
+    AgentCosts,
     AgentDetail,
     AgentListing,
     AgentProposal,
@@ -207,6 +211,38 @@ def delegate(
     req = Delegation(to=to, text=" ".join(text or []), brief=brief, name=name, title=title)
     told = debussy.assignments.delegate(req, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@agents.command("costs")
+@guarded
+def costs_agent(
+    name: AgentId = "",
+    since: Annotated[str, typer.Option(help="The first day (YYYY-MM-DD) of the window; by default 30 days before --until.")] = "",
+    until: Annotated[str, typer.Option(help="The last day (YYYY-MM-DD) of the window; by default today.")] = "",
+    every: Annotated[bool, typer.Option("--all", help="From its first session, whatever --since.")] = False,
+    version: Annotated[int | None, typer.Option(min=1, help="Only the assignments born of this version of the agent (agent show).")] = None,
+    as_json: Json = False,
+) -> None:
+    """What a session of an agent costs, a session alone counted whole on the day it started, in a window of days: how many, the mean,
+    the median and the p90 of their cost, the histogram of it (each bar from-to, how many) and the cost day by day; then what its own
+    sessions cost and what its delegations cost (the tree of each, by agent delegated to: how many, the cost, the mean, the share of
+    what the agent cost in all)."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+
+    def text(c: AgentCosts) -> str:
+        s = c.sessions
+        window = f"{c.since or 'the first session'} to {c.until}" + (f"  version {c.version}" if c.version else "")
+        lines = [f"{c.agent}  {s.count} session(s), {window}", f"mean ${s.mean_usd:.2f}  median ${s.median_usd:.2f}  p90 ${s.p90_usd:.2f}"]
+        lines.append(f"own ${c.own_usd:.2f}  delegated ${c.delegated_usd:.2f}")
+        lines += [
+            f"  to {x.agent}  {x.count} delegation(s)  ${x.cost_usd:.2f}  mean ${x.mean_usd:.2f}  {x.share:.0%}" for x in c.delegations
+        ]
+        lines += [f"  ${b.low:.2f} to ${b.high:.2f}  {b.count}" for b in s.histogram]
+        return "\n".join([*lines, *[f"{x.day}  {x.sessions} session(s)  ${x.cost_usd:.2f}" for x in c.series if x.sessions]])
+
+    asked = wiring.debussy().assignments.costs(name, "" if every else since or None, until or None, version)
+    output(asked, as_json, text)
 
 
 @agents.command("compare")

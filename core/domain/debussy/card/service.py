@@ -22,6 +22,8 @@ its verbs:
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
   decide(key, req, caller)      a decision its board declares taken on the card, written in the journal and told to its orchestrator
   comment(key, req, caller)     a comment on a capture deposited on the card, written in the journal and told to its orchestrator
+  review(key, req, caller)      comments on lines of the card's branch diff, a line of the journal each, all or none, told to its
+                                orchestrator in one message; it moves nothing
   answer(key, req, caller)      an answer, or a batch of them, to questions of a questionnaire deposited on the card, a line each in the
                                 journal, told to its orchestrator in one message; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
@@ -89,7 +91,7 @@ from debussy.board import (
     checked_id,
     checked_state,
 )
-from debussy.card import git
+from debussy.card import git, patch
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card import stats as st
@@ -131,6 +133,8 @@ from debussy.card.views import (
     NewCard,
     PlacedCard,
     Released,
+    ReviewComment,
+    Reviewed,
     Routines,
     RoutineState,
     SessionHome,
@@ -432,6 +436,48 @@ class Cards:
         told, why = self._tell_orchestrator(c, body, caller)
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 
+    def review(self, key: str, req: ReviewComment | Sequence[ReviewComment], caller: Caller = DIRECTOR) -> Reviewed:
+        """Comments on lines of the card's diff (ADR 0053), a line of the journal each (the core's kind `comment`), all or none, then told to
+        its orchestrator in one message grouped by file, unless it reviewed itself. Each file and line must be in the diff of the card's
+        branch as read now (`git`, with the lock released); a review moves nothing: no gate, no change of the card's activity."""
+        self._own(key, caller)
+        batch = [req] if isinstance(req, ReviewComment) else list(req)
+        if not batch:
+            raise invalid("REVIEW", "un lot de revue porte au moins un commentaire")
+        if len(batch) > d.REVIEW_MAX:
+            raise invalid("REVIEW", f"un lot de revue : {d.REVIEW_MAX} commentaires au plus, pas {len(batch)}")
+        with self._lock:
+            c = self._live(key)
+        branch, files, commit = self._branch(c)
+        if not branch:
+            raise invalid("DIFF_FILE", f"carte {c.id} : pas de branche, rien à relire")
+        found = []  # each comment with its place in the diff, and where it stands in the batch
+        for n, x in enumerate(batch, 1):
+            text = x.text.strip()
+            if not text or len(text) > d.TEXT_MAX:
+                raise invalid("TEXT", f"commentaire {n} : un texte de 1 à {d.TEXT_MAX} caractères")
+            if x.path not in {f.path for f in files}:
+                raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}")
+            if (at := patch.locate(files, x.path, x.side, x.line)) is None:
+                raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas de ligne {x.line} ({x.side}) dans le diff de la branche")
+            found.append((at, j.Spot(x.path, x.line, x.side, at[1].text[: d.TEXT_MAX], commit), text))
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            for _, spot, text in found:
+                self._store.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state))
+        found.sort(key=lambda f: f[0])
+        message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in found])
+        told, why = self._tell_orchestrator(c, message, caller)
+        return Reviewed(count=len(found), told=told, why=why)
+
+    def _branch(self, c: CardEntry) -> tuple[str, list[patch.FilePatch], str]:
+        """The card's branch, its files as it changed them and its last commit, read now from the board's clone (empty: no branch)."""
+        if not c.board:
+            return "", [], ""
+        repo = Path(self._boards.workdir(c.board))
+        branch, text = git.branch_diff(repo, c.id)
+        return branch, patch.parse(text), git.head(repo, branch) if branch else ""
+
     def links(self, key: str) -> CardLinks:
         """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
         GitHub says now of it, read on demand with the lock released (`Boards.pull`): a link it cannot say anything of (not a pull
@@ -675,29 +721,18 @@ class Cards:
         )
 
     def diff(self, key: str) -> CardDiff:
-        """What the card's sessions changed: the files each one's trace says (its assignments' sessions, those it owns directly, and what they
-        delegated, at any depth), the oldest session first. Read apart from `get`: a trace reads streams and asks `git`, with the lock released."""
+        """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released."""
         with self._lock:
             c = self._need(key)
-            direct = self._sessions.find(owner=f"card:{c.id}", archived=None)
-        if c.board and (changed := git.branch_changes(Path(self._boards.workdir(c.board)), c.id)):
-            return CardDiff(
-                card=c.id,
-                files=[
-                    CardChange(session="", session_name="", path=p, kind=k, added=a, removed=r, run=0, diff=d) for p, k, a, r, d in changed
-                ],
-            )
-        level = [*direct, *self._agents.owned(f"card:{c.id}").sessions]
-        found = list(level)
-        while any(s.sub_sessions for s in level):
-            level = self._sessions.find(owners=[f"session:{s.id}" for s in level if s.sub_sessions], archived=None)
-            found += level
-        files = [
-            CardChange(session=s.id, session_name=s.name, **ch.model_dump())
-            for s in sorted({s.id: s for s in found}.values(), key=lambda s: s.started_at)
-            for ch in self._sessions.trace(s.id).changes
-        ]
-        return CardDiff(card=c.id, files=files)
+        branch, files, _ = self._branch(c)
+        with self._lock:
+            journal = self._store.journal(c.id)
+            reviewed = j.reviews(journal, files, self._names(e.actor for e in journal))
+        return CardDiff(
+            card=c.id,
+            branch=branch,
+            files=[CardChange.model_validate({**vars(f), "comments": reviewed[f.path]}) for f in files],
+        )
 
     def artifact(self, key: str, n: str) -> ArtifactFile:
         """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""

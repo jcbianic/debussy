@@ -1,6 +1,6 @@
 // The gateway's relay for the Agent brick: a function per route, no rule. The shapes are in utils/assignments.ts. Only the brick's other
 // composables call it; the pages go through them.
-import type { AgentDetail, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
+import type { AgentCosts, AgentDetail, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
 import type { Schemas } from "~/utils/gateway.gen";
 
 export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -10,6 +10,8 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   agents: () => gateway<AgentListing>("/api/agents"),
   /** One agent, its assignments and its versions: its file is read, so it is read once, never polled. */
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
+  /** What a session of the agent costs over a window (`since`, `until`: days; none: its last 30 days): on demand, when its window changes. */
+  costs: (id: string, query: Record<string, string> = {}) => gateway<AgentCosts>(`/api/agents/${encodeURIComponent(id)}/costs`, { query }),
   /** The Director asks it to learn from the assignments `body` chooses: a learning born (409: nothing to read). */
   learn: (id: string, body: Learning) => gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/learn`, { method: "POST", body }),
   /** A message from the Director to the agent, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */

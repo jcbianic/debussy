@@ -94,9 +94,12 @@ def test_the_console_polls_the_list_without_reading_the_machine(world):
     q.submit(["a"], "/w", DIRECTOR)
     q.submit(["b"], "/w", DIRECTOR)
     reads = machine.reads
-    assert [j.held_by for j in q.list()][1] == "en attente de la passe du moteur"  # list: the ledger alone, no reading
+    assert [j.held_by for j in q.list()][
+        1
+    ] == "machine saturée : cpu 91 % : en attente"  # list: the ledger and what the pass saw, no reading
     assert machine.reads == reads
-    assert q.get(2).held_by == "machine saturée : cpu 91 % : en attente"  # show reads it
+    machine.now = Pressure("bad", "cpu 95 %")
+    assert q.get(2).held_by == "machine saturée : cpu 95 % : en attente"  # show reads it now
 
 
 def test_the_machine_is_read_from_host_the_worst_of_the_cpu_and_the_memory_and_nothing_else(world):
@@ -119,3 +122,16 @@ def test_a_world_whose_queue_reads_the_hosts_measures_holds_a_job_while_the_cpu_
     assert q.submit(["a"], "/w", DIRECTOR).held_by == "machine saturée : cpu 90 % : en attente"
     world.machine = Reading(at="", cores=4, load=0.4)
     assert q.sweep().started == 1
+
+
+def test_the_polled_list_says_what_the_last_pass_saw_of_the_machine_without_reading_it(world):
+    machine = Machine()
+    q = queue(world, machine)
+    machine.now = BAD
+    q.submit(["a"], "/w", DIRECTOR)  # the pass read the machine, bad: the job waits
+    reads = machine.reads
+    assert q.list()[0].held_by == "machine saturée : cpu 91 % : en attente"  # the pass's reading, kept: the console polls this
+    assert machine.reads == reads
+    machine.now = OK
+    q.sweep()  # the next pass sees it ok: the job starts, and nothing says the machine holds it any more
+    assert q.list()[0].state == "running" and q.list()[0].held_by == ""

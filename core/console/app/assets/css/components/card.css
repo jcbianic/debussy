@@ -41,12 +41,21 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 
 /* CardTabs: its tabs by category, beside the open one's panel; under 900 px, a row above it. */
 .card-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
-.card-changes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.card-changes .disclosure__label { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
-.card-changes__name { display: flex; flex-direction: column; min-width: 0; }
-.card-changes__name b, .card-changes__name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-changes__name small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; }
-.card-changes__by { color: var(--sk-ink3); font-size: 11px; font-weight: 400; }
+.card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card-changes__cols { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.card-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.card-changed { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-changed:hover { background: var(--sk-raised); }
+.card-changed[aria-current] { background: var(--sk-raised); color: var(--sk-ink); }
+.card-changed__name { display: flex; flex-direction: column; min-width: 0; }
+.card-changed__name b, .card-changed__name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-changed__name small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; }
+.card-changed__n { font-size: 11.5px; }
+.card-diff { min-width: 0; }
+.card-diff__head { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.card-diff__head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.card-diff__cut { margin: 0 0 8px; color: var(--sk-warn); font-size: 11.5px; }
+@media (max-width: 1100px) { .card-changes__cols { grid-template-columns: minmax(0, 1fr); } .card-files { max-height: 200px; overflow-y: auto; } }
 .card-add { color: var(--sk-ok); font-style: normal; }
 .card-del { color: var(--sk-bad); font-style: normal; }
 .card-tabs { position: sticky; top: calc(var(--sk-card-stick) + var(--sk-card-course-h)); z-index: 8; display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - var(--sk-card-stick) - var(--sk-card-course-h) - 16px); overflow-y: auto; }
@@ -326,3 +335,25 @@ html:has(.card-dash) { --sk-card-stick: calc(var(--sk-dock) + 56px); --sk-card-c
 .card-recap li { padding-left: 4px; }
 .card-recap li span { display: block; color: var(--sk-ink2); font-size: 13px; }
 .card-recap li[data-open] span { color: var(--sk-human); }
+
+/* The review of the diff: the margin's « + », the field under a line, the notes, the queue. */
+.card-changed__badge { grid-column: 2; justify-self: end; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--sk-accent); color: var(--sk-on-accent); font-size: 11px; line-height: 18px; text-align: center; }
+.diff__gut { display: flex; align-items: center; justify-content: center; }
+.card-diff__add { visibility: hidden; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; line-height: 1; cursor: pointer; }
+.diff--rows [data-kind]:hover .card-diff__add, .card-diff__add:focus-visible { visibility: visible; }
+.diff--rows [data-open] { outline: 1px solid var(--sk-accent); }
+.card-notes { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 8px 3ch; background: var(--sk-surface); border-block: 1px solid var(--sk-line); white-space: normal; }
+.card-note { margin: 0; padding: 6px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); font-size: 12.5px; color: var(--sk-ink); }
+.card-note[data-queued] { border-style: dashed; }
+.card-note small { display: block; color: var(--sk-ink3); }
+.card-composer { display: flex; flex-direction: column; gap: 6px; }
+.card-composer__text { width: 100%; min-height: 60px; padding: 6px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; resize: vertical; }
+.card-composer__row, .card-review-queue__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-composer__row small { color: var(--sk-ink3); }
+.card-composer__go:disabled { opacity: .5; cursor: default; }
+.card-review-queue { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sk-line); font-size: 12.5px; }
+.card-review-queue h3 { margin: 0; font-size: 13px; }
+.card-review-queue ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.card-review-queue li { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; border-bottom: 1px dashed var(--sk-line); }
+.card-review-queue code { color: var(--sk-ink3); font-size: 11.5px; }
+.card-review-queue__none { margin: 0; color: var(--sk-ink3); }
