@@ -2,7 +2,7 @@
 brick's dataclasses. It writes only its own tables: `boards`, that a board exists, who made it, and its **active definition**, the last
 valid text of its file (a file edited into a mistake leaves the board on it); `board_clones`, the path designated for a board's clone,
 a path of this machine (kept out of the versioned file, and designated as the board is asked for, before it exists);
-`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_pause`, a board paused, since when, set on this machine too; `board_issue_groups`, a board's issue groups and
+`board_capacity`, how many cards a board lets work at once, set on this machine too; `board_queue_share`, how many of its jobs the queue lets run at once (ADR 0052); `board_pause`, a board paused, since when, set on this machine too; `board_issue_groups`, a board's issue groups and
 their filters, set on this machine too (ADR 0029), in the order they were first set; `board_journal`, the append-only journal of each
 board, each line typed and signed. The file's machinery is the kernel's `Ledger`.
 
@@ -59,6 +59,12 @@ SCHEMA_V8 = """
 
 SCHEMA_V7 = """
     CREATE TABLE board_state_pause (board TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, state));
+"""
+
+# A board's share of the queue (ADR 0052): how many of the jobs its sessions ask to run may run at once, set on this machine too, as its capacity
+# is; a board with no row has no share (only the instance's cap holds its jobs).
+SCHEMA_V10 = """
+    CREATE TABLE board_queue_share (board TEXT PRIMARY KEY, share INTEGER NOT NULL CHECK (share > 0));
 """
 
 # A board's pause (ADR 0048): since when it starts no card nor routine, set on this machine too, beside its capacity, which it leaves as it is; a
@@ -139,6 +145,20 @@ class BoardStore:
             )
         else:
             self._db.execute("DELETE FROM board_capacity WHERE board=?", (id,))
+
+    def queue_share(self, id: str) -> int:
+        """How many of the board's jobs the queue lets run at once, or 0 for no share."""
+        r = self._db.execute("SELECT share FROM board_queue_share WHERE board=?", (id,)).fetchone()
+        return int(r[0]) if r else 0
+
+    def set_queue_share(self, id: str, n: int) -> None:
+        """The board's share of the queue at `n`; 0 lifts it."""
+        if n:
+            self._db.execute(
+                "INSERT INTO board_queue_share (board, share) VALUES (?, ?) ON CONFLICT(board) DO UPDATE SET share=excluded.share", (id, n)
+            )
+        else:
+            self._db.execute("DELETE FROM board_queue_share WHERE board=?", (id,))
 
     def board_paused(self, id: str) -> str:
         """Since when the board is paused (a time of the clock), or "" when it is not."""
