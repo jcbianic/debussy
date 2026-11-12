@@ -1049,6 +1049,59 @@ def test_a_repository_the_board_does_not_have_is_refused(world):
     assert kind_of(lambda: world.boards.designate("b", "/x", repository="web")) == (Kind.INVALID, "REPOSITORY")
 
 
+def groups_of(world, board):
+    return {g.id: g for g in world.boards.get(board).board.issues}
+
+
+def test_a_group_of_a_connected_repository_reads_the_issues_of_that_repository(world):
+    world.define("b", APP_API)
+    world.on_github["acme/api"] = [Issue(3, "Une route", "https://github.com/acme/api/issues/3")]
+    world.boards.group("b", GroupIssues(id="front", assignee=""))
+    shown = world.boards.group("b", GroupIssues(id="back", assignee="", repository="api"))
+    assert [(g.id, g.repository) for g in shown.groups] == [("front", "app"), ("back", "api")]
+    listing = world.boards.issues("b", "back")
+    assert (listing.repository, listing.group.repository, [i.ref for i in listing.issues]) == ("acme/api", "api", ["acme/api#3"])
+    assert world.github_asked[-1][0] == "acme/api" and world.boards.issues("b", "front").repository == "acme/app"
+    assert world.boards.issues("b").group.id == "front"  # a group with no repository: the first, on the default one
+
+
+def test_a_group_names_the_default_repository_as_a_role_not_as_an_id(world):
+    world.define("b", APP_API)
+    world.boards.group("b", GroupIssues(id="g", repository="app"))  # the default's id: kept as '' (the default one)
+    assert BoardStore(world.store._ledger).groups("b")[0].repository == ""
+    renamed = APP_API.replace('id = "app"', 'id = "site"').replace('"acme/app"', '"acme/other"')
+    world.define("b", renamed)  # the default one renamed and changed: the group follows it
+    listing = world.boards.issues("b", "g")
+    assert (listing.repository, listing.group.repository) == ("acme/other", "site")
+
+
+def test_a_group_for_a_repository_the_board_does_not_have_is_refused(world):
+    world.define("b", APP_API)
+    assert kind_of(lambda: world.boards.group("b", GroupIssues(id="g", repository="web"))) == (Kind.INVALID, "REPOSITORY")
+    assert kind_of(lambda: world.boards.group("b", GroupIssues(id="g", repository="Deux mots"))) == (Kind.INVALID, "REPOSITORY")
+    assert not BoardStore(world.store._ledger).groups("b")
+
+
+def test_a_group_whose_repository_left_the_file_is_refused_not_read_elsewhere(world):
+    world.define("b", APP_API)
+    world.boards.group("b", GroupIssues(id="back", repository="api"))
+    world.define("b", TWO + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
+    world.github_asked.clear()
+    with pytest.raises(DomainError) as e:
+        world.boards.issues("b", "back")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "REPOSITORY") and "le dépôt api n'est plus dans le board" in e.value.why
+    assert world.github_asked == []
+    assert world.boards.get("b").board.issues[0].repository == "api"  # the console still shows it, to be set again or removed
+
+
+def test_a_group_set_again_takes_its_new_repository_and_keeps_its_place(world):
+    world.define("b", APP_API)
+    world.boards.group("b", GroupIssues(id="one"))
+    world.boards.group("b", GroupIssues(id="two"))
+    again = world.boards.group("b", GroupIssues(id="one", repository="api"))
+    assert [(g.id, g.repository) for g in again.groups] == [("one", "api"), ("two", "app")]
+
+
 def test_a_failed_git_clone_of_a_connected_repository_is_refused(world):
     world.define("b", APP_API)  # acme/api is nowhere
     assert kind_of(lambda: world.boards.clone("b", repository="api")) == (Kind.REFUSED, "CLONE")
@@ -1589,6 +1642,87 @@ def test_a_failing_repository_clones_migration_leaves_the_file_at_the_version_be
     assert after.version == before
     assert not _rows(after, "SELECT 1 FROM sqlite_master WHERE name='board_repository_clones'")
     assert _rows(after, "SELECT board, path FROM board_clones ORDER BY board") == [("a", "/srv/a"), ("later", "/srv/later")]
+
+
+GROUP_FIELDS = "SELECT board, id, label, state, assignee, milestone, status FROM board_issue_groups ORDER BY board, rowid"
+
+
+def _ledger_before_the_groups_name_a_repository(path):
+    """A real ledger as it was before `board_issue_groups.repository`: two boards, `a` with two groups (one with every filter) and `b`
+    with one."""
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V13)])
+    assert old.version == MIGRATIONS.index(board_brick.SCHEMA_V13)
+    for id in ("a", "b"):
+        old.db.execute(
+            "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind) VALUES (?, ?, ?, 't', 't', 'director')",
+            (id, id.upper(), TWO),
+        )
+    old.db.execute(
+        "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone, status) VALUES"
+        " ('a', 'tout', 'Tout filtré', 'closed', 'octocat', 'v5', 'In progress'), ('a', 'ouvertes', 'Ouvertes', 'open', '@me', '', ''),"
+        " ('b', 'ouvertes', 'Ouvertes', 'all', '', '', '')"
+    )
+    old.db.commit()
+    return old
+
+
+def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_as_before(world, tmp_path):
+    path = tmp_path / "d.sqlite"
+    old = _ledger_before_the_groups_name_a_repository(path)
+    before = [tuple(r) for r in old.db.execute(GROUP_FIELDS).fetchall()]
+    del old
+    ledger = open_ledger(path)
+    assert ledger.version == len(MIGRATIONS)
+    assert [tuple(r) for r in ledger.db.execute(GROUP_FIELDS).fetchall()] == before  # every filter intact
+    assert _rows(ledger, "SELECT board, id, repository FROM board_issue_groups ORDER BY board, rowid") == [
+        ("a", "tout", ""),
+        ("a", "ouvertes", ""),
+        ("b", "ouvertes", ""),
+    ]
+    asked = []
+
+    def github(repo, group):
+        asked.append((repo, group))
+        return ()
+
+    boards = Boards(ledger, world.sessions, world.assignments, None, product="acme/produit", github=github)
+    full = boards.issues("a", "tout")
+    assert (full.repository, full.group.state, full.group.assignee, full.group.milestone, full.group.status) == (
+        "acme/produit",
+        "closed",
+        "octocat",
+        "v5",
+        "In progress",
+    )
+    assert asked[0][0] == "acme/produit" and asked[0][1].milestone == "v5"
+    assert boards.issues("b").repository == "acme/produit" and boards.issues("a").group.id == "tout"  # the first is the default group
+
+
+def test_opening_the_ledger_whose_groups_were_migrated_again_changes_nothing(tmp_path):
+    path = tmp_path / "d.sqlite"
+    _ledger_before_the_groups_name_a_repository(path)
+    once = open_ledger(path)
+    tables = ("board_issue_groups", "board_repository_clones", "boards")
+    first = [_rows(once, f"SELECT * FROM {t}") for t in tables]
+    shape, version = _rows(once, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"), once.version
+    del once
+    twice = open_ledger(path)
+    assert (twice.version, _rows(twice, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")) == (version, shape)
+    assert [_rows(twice, f"SELECT * FROM {t}") for t in tables] == first
+
+
+def test_a_failing_group_repository_migration_leaves_the_file_at_the_version_before(tmp_path):
+    path = tmp_path / "d.sqlite"
+    before = MIGRATIONS.index(board_brick.SCHEMA_V13)
+    _ledger_before_the_groups_name_a_repository(path)
+    with pytest.raises(sqlite3.Error):
+        Ledger(path, (*MIGRATIONS[:before], board_brick.SCHEMA_V13 + " BOGUS;"))
+    after = Ledger(path, MIGRATIONS[:before])
+    assert after.version == before
+    assert [r[1] for r in after.db.execute("PRAGMA table_info(board_issue_groups)").fetchall()] == [
+        "board", "id", "label", "state", "assignee", "milestone", "status",
+    ]  # fmt: skip
+    assert len(_rows(after, GROUP_FIELDS)) == 3
 
 
 def test_a_board_without_a_type_takes_no_card_and_its_master_is_asked_for_one(world):

@@ -70,6 +70,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V10,  # 52. run_models: what each model served of a run, written when it ends
     board.SCHEMA_V11,  # 53. board_preset: the last preset applied to a board, this machine's (ADR 0054)
     board.SCHEMA_V12,  # 54. board_repository_clones: the path designated for a board's clone, by repository; board_clones' rows taken over (ADR 0055)
+    board.SCHEMA_V13,  # 55. board_issue_groups.repository: the repository an issue group reads, the default one when empty (ADR 0055)
 )
 
 

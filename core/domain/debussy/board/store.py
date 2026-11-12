@@ -87,6 +87,12 @@ SCHEMA_V12 = """
     INSERT OR IGNORE INTO board_repository_clones (board, repository, path) SELECT board, '', path FROM board_clones;
 """
 
+# The repository an issue group reads (ADR 0055), by its id in the board, set on this machine too: '' is the board's default repository, a role and
+# not an id, as in `board_repository_clones`, so that a group follows the default one if its file renames it. The groups there were are the default's.
+SCHEMA_V13 = """
+    ALTER TABLE board_issue_groups ADD COLUMN repository TEXT NOT NULL DEFAULT '';
+"""
+
 # A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
 # before it are given theirs, signed by who registered them, when they did.
 SCHEMA_V5 = """
@@ -227,16 +233,16 @@ class BoardStore:
 
     def groups(self, board: str) -> list[IssueGroup]:
         """The board's issue groups, in the order they were first set: the first is the default."""
-        sql = "SELECT id, label, state, assignee, milestone, status FROM board_issue_groups WHERE board=? ORDER BY rowid"
+        sql = "SELECT id, label, state, assignee, milestone, status, repository FROM board_issue_groups WHERE board=? ORDER BY rowid"
         return [IssueGroup(*r) for r in self._db.execute(sql, (board,))]
 
     def set_group(self, board: str, g: IssueGroup) -> None:
         """The board's group `g.id` set to `g`: a new one comes last, one set again keeps its place."""
         self._db.execute(
-            "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone, status) VALUES (?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone, status, repository) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT(board, id) DO UPDATE SET label=excluded.label, state=excluded.state, assignee=excluded.assignee,"
-            " milestone=excluded.milestone, status=excluded.status",
-            (board, g.id, g.label, g.state, g.assignee, g.milestone, g.status),
+            " milestone=excluded.milestone, status=excluded.status, repository=excluded.repository",
+            (board, g.id, g.label, g.state, g.assignee, g.milestone, g.status, g.repository),
         )
 
     def drop_group(self, board: str, id: str) -> bool:
