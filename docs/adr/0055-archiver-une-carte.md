@@ -1,0 +1,41 @@
+# ADR 0055 — Archiver une carte : ce qu'on en garde, et qui l'archive
+
+**Statut** : proposé (2026-11-12), décisions du Directeur au grill de la carte 63. Le cadrage et le plan parlaient d'un « 0050 » :
+ce numéro était pris (la conversation avec un agent) ; 0055 est le premier libre. Amende l'ADR 0040 (voir son amendement).
+
+## Contexte
+
+Une carte finie reste sur son board, repliée, avec toutes ses sessions, tous ses artefacts et tout son journal. `Cards.archive` existe
+mais personne ne le fait. Le Directeur veut que l'instance range les cartes finies toute seule et qu'il en reste l'essentiel, lisible.
+
+## Les décisions
+
+**D1. Une table d'instance, `[archive]`, opt-in.** `debussy.toml` dit `agent` (l'archiviste) et `after` (le délai passé à un état de
+fin avant qu'il soit prévenu : `<n>m|h|d`, de 1 minute à 365 jours, 7 jours par défaut ; une grammaire à elle, `master_after` s'arrêtant
+à 7 jours). Sans la table, rien ne change. Elle vaut pour **tous les boards** de l'instance, pas pour Meta seul. L'archiviste est un
+agent que l'instance (ou le core) déclare, de la fonction `stage-master` ; un autre est refusé à la lecture du fichier, car le message
+à un agent qui ne peut tenir le poste serait avalé en silence.
+
+**D2. L'archiviste tient d'office le poste de stage master des états de fin.** Aucun balayage nouveau ni table : la passe de
+`Cards.sweep` qui prévient les stage masters (ADR 0040) prévient l'archiviste d'une carte restée `after` à un état de fin, une fois par
+entrée. Un état de fin qui nomme son propre `master` garde le sien : l'état dit plus que l'instance. Succès et échec sont traités
+pareil. Au rattrapage (toutes les cartes déjà finies, à l'écriture de `[archive]`), au plus **3 cartes par passe**, les plus anciennes
+d'abord : une constante de Card, pas une option. Pas de relance d'une carte prévenue et jamais archivée : l'archivage est idempotent,
+la carte reste repliée à son état.
+
+**D3. Ce qu'on garde : le journal, un récap et ses chiffres.** Le **récap** est écrit par l'archiviste (`debussy card recap`) : ses
+mots, puis un bloc de chiffres que Debussy calcule (coût, durée, temps en travail, attente du Directeur et système, runs, artefacts
+par type), jamais l'agent. Le journal reste entier. Le fichier vit dans le runtime (`<runtime>/media/cards/<id>/`), **hors de tout
+dépôt versionné** ; une ligne `recap` du journal, genre du core, dit qui et quand ; le dernier fait foi. Distinct de la passation d'un
+master (ADR 0042, D5), qui est la mémoire d'un poste à son successeur.
+
+**D4. L'élagage des artefacts est une autre tranche, opt-in (`prune`, T4).** Ne garder que la dernière version de chaque type d'artefact
+est une suppression, irréversible, qui laisserait des commentaires du Directeur sans leur image : il n'entre pas avec le récap. S'il
+vient, c'est une clé de plus de `[archive]`, refusée sans récap, sur une carte non archivée, et qui écrit une ligne `pruned` au journal.
+
+**D5. Le récap est écrit avant l'archivage, et la brique le tient.** Ni Session, Agent ni Board ne nomment une commande de Card : le
+texte dit à l'archiviste est écrit par Card.
+
+## Ce qui n'est pas décidé
+
+L'élagage (D4) ; la note d'un sujet de l'instance master ; le board Meta de mauricio ; une relance d'une carte prévenue et non archivée.

@@ -29,7 +29,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     models = { opus = 60 }      # a model's own, over the instance's; a post's, in a board's file, over both
 
     [archive]                   # optional: who archives the cards that stay finished, on every board; without it, nothing does
-    agent = "nadia"             # the archivist: an agent the instance (or the core) declares, told of a card finished for `after`
+    agent = "nadia"             # the archivist: an agent of the function stage-master the instance (or the core) declares, told of a card finished for `after`
     after = "14d"               # optional: how long a card stays at a final state before it is told, `<n>m|h|d`, 1m to 365d (default 7d)
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None

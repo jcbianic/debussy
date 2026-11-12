@@ -285,5 +285,8 @@ def test_an_archivist_the_instance_does_not_declare_does_not_read_for_it_would_n
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "archive.agent" in e.value.why
 
 
-def test_an_archivist_the_instance_declares_reads_whatever_its_function(world, tmp_path):
-    assert archived(world, tmp_path, "nadia").state().problem == ""
+def test_an_archivist_must_be_of_the_function_stage_master_as_the_post_it_holds_asks(world, tmp_path):
+    kept = archived(world, tmp_path, "nadia")  # declared, but of no function
+    assert "archive.agent : l'agent 'nadia' n'est pas de la fonction stage-master (la sienne : aucune)" in kept.state().problem
+    (world.folder.parent / "agents" / "nadia.toml").write_text('function = "stage-master"\n')
+    assert kept.state().problem == ""
