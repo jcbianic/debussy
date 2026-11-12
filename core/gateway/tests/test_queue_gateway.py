@@ -116,3 +116,12 @@ run = "uv run pytest"
 cwd = "core"
 heavy = true
 """
+
+
+def test_the_polled_list_is_bounded_to_the_last_ended_jobs(client, world):
+    for _ in range(3):
+        world.queue.submit(["x"], "/w", DIRECTOR)
+        world.queue.sweep()
+    assert [j["id"] for j in client.get("/queue/jobs").json()] == [1, 2, 3]
+    assert [j["id"] for j in client.get("/queue/jobs", params={"history": 1}).json()] == [3]
+    assert client.get("/queue/jobs", params={"history": 501}).status_code == 422
