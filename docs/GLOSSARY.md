@@ -34,7 +34,7 @@ _Avoid_: Backend, business layer
 
 **Brick**:
 A part of the domain with its own words, rules and share of the ledger, that the Director names as one thing: *Session*,
-*Agent*, *Board*, *Card*, *Lane*, *Host* and *Account*. Every instance has every brick. French: *brique*.
+*Agent*, *Board*, *Card*, *Lane*, *Host*, *Queue* and *Account*. Every instance has every brick. French: *brique*.
 _Avoid_: Module, feature, plugin, domain (one brick is not the whole domain)
 
 **Edge**:
@@ -305,6 +305,27 @@ _Avoid_: Shift, rotation (the whole of them), term
 How full a session's context may get before its assignment is relieved or starts a new session, as a share of its model's context
 window: the instance's, a model's over it, a post's over both (ADR 0042). French: *seuil*.
 _Avoid_: Limit, quota (the account's), capacity (a host's, a board's)
+
+### Queue
+
+**Queue**:
+The line of the long commands an instance's sessions and its Director ask to run (`pnpm e2e`, `debussy test`, a build), as its brick holds
+it: each waits its turn, runs when a place is free, and is kept with its output and its return code. It names no brick: its owners are
+opaque keys, and it reads neither Session's runs nor Host's machine (ADR 0052). Declared, never proven: nothing stops a session from running
+a command itself (ADR 0018). French: *file*.
+_Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at once; a board's and Session's are theirs)
+
+**Job**:
+One command in the queue: who asked (its owner), the command and where it runs, its state (`queued`, `running`, `done`, `cancelled`,
+`expired`), when it was asked, started and ended, its return code. French: *travail*.
+_Avoid_: Task (a card's task master is another thing), process, run (Session's, a `claude -p`)
+
+### Test step
+
+**Test step**:
+One command of the suite `debussy test` runs for a board's cards, declared in the board's file (`[[test]]`: an id, the command, its folder in the repository, whether it is
+**heavy**), run in order, the first failure stopping the suite. A heavy step goes through the queue, as a job. French: *étape de test*.
+_Avoid_: Check (the checkout's own, in `debussy test`'s default), job (what a heavy step becomes in the queue)
 
 ### Host
 

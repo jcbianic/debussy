@@ -25,6 +25,7 @@ from debussy.kernel.errors import not_found, refused
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.lane import Lanes
+from debussy.queue import FakeExecutor, Queue
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, Sessions
 
@@ -308,6 +309,8 @@ class World:
         self.lanes = Lanes(ledger, self.sessions, self.boards, self.cards, self.assignments, paused=lambda: self.paused, clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)  # what the fake machine says, at whatever instant it is read
         self.host = Host(ledger, outside(ledger, "the machine", lambda at: dataclasses.replace(self.machine, at=at)), clock=clock)
+        self.executor = FakeExecutor()  # what runs the queue's jobs: they end at once, unless `stay`
+        self.queue = Queue(ledger, self.executor, paused=lambda: self.paused, clock=clock, sleep=lambda s: None)
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.product_down = ""  # why the instance's Product does not answer ("" : it does)
@@ -322,6 +325,7 @@ class World:
             cards=self.cards,
             lanes=self.lanes,
             host=self.host,
+            queue=self.queue,
             instance=self.instance,
             account=self.accounts,
         )
@@ -385,6 +389,7 @@ class World:
             cards=self.cards,
             lanes=self.lanes,
             host=self.host,
+            queue=self.queue,
             instance=self.keeper(settings),
             account=self.accounts,
         )

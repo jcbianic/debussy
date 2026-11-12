@@ -18,6 +18,8 @@
   designate(key, path, caller)   the path of its clone on this machine ("": none, Debussy's in the instance's runtime)
   set_pause(key, req, caller)   the board paused or resumed (ADR 0048), or one of its states (ADR 0037), kept by the ledger; paused(key)
                             and state_pause(key) read them
+  test_steps(board)                the steps `debussy test` runs for the board's cards (`[[test]]`, ADR 0052), none when it declares none
+  set_queue_share(key, req, caller)  how many of its jobs the queue lets run at once, the Director's (0: none); queue_share(key) reads it
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
                             limit); capacity(key) and state_capacity(key) read them
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
@@ -87,9 +89,12 @@ from debussy.board.views import (
     NewType,
     PauseView,
     Pending,
+    QueueShareView,
     SetCapacity,
     SetPause,
+    SetQueueShare,
     Synced,
+    TestStepView,
     Unloaded,
     Workflow,
     WorkflowText,
@@ -430,6 +435,22 @@ class Boards:
                 self._store.set_capacity(b.id, req.value)
         return CapacityView(board=b.id, capacity=req.value, state=req.state)
 
+    def set_queue_share(self, key: str, req: SetQueueShare, caller: Caller = DIRECTOR) -> QueueShareView:
+        """How many of the jobs the board's sessions ask the queue to run may run at once: 0 lifts it. Kept by the ledger, the machine's, not
+        the file's (ADR 0034, D1; ADR 0052), and the Director's to set: a session that tries is refused, a guard against a mistake, never a
+        boundary (ADR 0018). The queue is told it by the composition root, which Board does not call."""
+        if caller.kind == "session":
+            raise refused("DIRECTOR_ONLY", "seul le Directeur règle la part de la file d'un board")
+        with self._lock, self._store.transaction():
+            b = self._need(key)
+            self._store.set_queue_share(b.id, req.value)
+        return QueueShareView(board=b.id, share=req.value)
+
+    def queue_share(self, key: str) -> int:
+        """How many of the board's jobs the queue lets run at once; 0: none. What `build.py` hands the queue."""
+        with self._lock:
+            return self._store.queue_share(self._need(key).id)
+
     def capacity(self, key: str) -> int:
         """How many of the board's cards may work at once; 0: no limit. What the Card brick holds its cards to."""
         with self._lock:
@@ -708,6 +729,11 @@ class Boards:
         no longer reads."""
         id, x = self._active(board)
         return Rules.of(id, x, self._chance)
+
+    def test_steps(self, board: str) -> builtins.list[TestStepView]:
+        """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger
+        alone; none when it declares none (the caller's default steps hold). Refused as `rules` is when the definition no longer reads."""
+        return [TestStepView.of(s) for s in self._active(board)[1].tests]
 
     def _active(self, board: str) -> tuple[str, definition.Definition]:
         """The board's id and its active definition, read from the ledger alone; refused as `rules` is."""
