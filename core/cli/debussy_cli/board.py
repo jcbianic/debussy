@@ -16,8 +16,9 @@
     debussy board file --id ID [--json]
         its file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
-        the boards, by id (`unreadable`: its active definition no longer reads), then the files of the folder that are no board
-        yet, and why
+        the boards in the order of the instance's `[[groups]]` (by id without any; each row says its group `[name]` and `(self)` for
+        the instance's own board; `unreadable`: its active definition no longer reads), then the files of the folder that are no
+        board yet, and why
     debussy board edit --id ID --file F [--json]
         the board's definition becomes F's text: checked whole, written to its file and adopted; a mistake is refused (exit 2) with
         its place, and nothing changes
@@ -113,6 +114,10 @@ def board_text(b: BoardView) -> str:
     if b.description:
         lines.append(b.description)
     lines.append(f"icon {b.icon}, " + (f"color {b.color}" if b.color else "no color"))
+    if b.is_self:
+        lines.append("the instance's own board (self)")
+    if b.group:
+        lines.append(f"group {b.group}")
     lines += ["states (* where a card is born, ← whence it may come, (end) where it is done):", *(state_line(s) for s in b.states)]
     if [c.states for c in b.columns] != [[s.id] for s in b.states]:
         lines += [f"column {c.id} « {c.label} »: {', '.join(c.states)}" for c in b.columns]
@@ -257,11 +262,16 @@ def list_(
     offset: Annotated[int, typer.Option(min=0, help="Skip the first N boards.")] = 0,
     as_json: Json = False,
 ) -> None:
-    """The boards, by id, and the files that are no board yet."""
+    """The boards, in the instance's order of groups (by id without any), and the files that are no board yet."""
 
     def row(b: BoardView) -> str:
         shape = "unreadable" if b.problem else f"{len(b.states)} state(s)"
-        return f"{b.id:<20} {shape:>11}  {b.name}" + (f"  [model {b.model}]" if b.model else "")
+        return (
+            f"{b.id:<20} {shape:>11}  {b.name}"
+            + (f"  [{b.group}]" if b.group else "")
+            + ("  (self)" if b.is_self else "")
+            + (f"  [model {b.model}]" if b.model else "")
+        )
 
     def text(listing: BoardListing) -> str:
         rows = [row(b) for b in listing.boards]
