@@ -88,6 +88,13 @@ tout est en ligne. La première étape en échec arrête le reste (exit 1, avec 
 **un seul job** pour toute la suite (`debussy test` en ligne sous lui), imprime son id, et la session suit avec `debussy run wait --id N` : l'appel d'outil Bash a un délai, que la suite peut dépasser. **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de
 lancer `node --test` elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est jamais présentée comme une frontière.
 
+**L'adoption** (livrée, tranche 9) : aucun hook, des consignes. La section « Tester » de `orchestration()` (le brief de l'orchestrateur d'une carte, écrite seulement quand son board déclare des
+`[[test]]`) dit de passer par `debussy test`, `debussy test --list`, `debussy run -- <commande>` et, au-delà de deux minutes, `--detach` puis `debussy run wait --id N` ; elle ne copie pas les
+étapes. Board nomme les commandes de Queue, au-dessous de lui, sans plomberie : la règle des commandes d'une brique au-dessus ne le concerne pas. « Test frugally » d'`AGENTS.md` et les `--help` de
+`debussy run` et `debussy test` disent la même chose. Les étapes du board `debussy` (`docs/operating/test-steps-debussy.md`) sont à copier dans l'instance. **Limites** (ADR 0018) : rien n'empêche
+un `pnpm e2e` nu ; sans hook, aucun rappel à l'erreur, seule la consigne lue au début agit ; le texte du dépôt cible la concurrence ; les sous-sessions ne la lisent pas forcément. On saura si elle suffit
+en relevant, quelques semaines après, les pics de charge de Host contre `debussy run list` : s'il en reste sans job, **le hook revient** (son design est mis de côté, non supprimé).
+
 **D8. L'interface.** `debussy run -- <commande>` dépose, attend dans le terminal et rend la sortie en direct et le code retour de la commande
 (`--detach` rend l'id) ; `run list|show|cancel|output|ceilings`. La console liste ce qui tourne et ce qui attend, la raison de l'attente, la sortie
 (un verbe à part, `output`, hors de ce que la console sonde) et annule.
