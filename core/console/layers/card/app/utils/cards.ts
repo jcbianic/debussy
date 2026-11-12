@@ -3,6 +3,7 @@
 // shows as it is, without giving it a meaning: its board admits or refuses a state (in the domain); the card carries the judgement
 // (its moves), and the console greys out a refused state.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { PageCommands } from "~/utils/keys";
 import { lasting, shortTime, usd } from "../../../../app/utils/format.ts";
 
 export type CardView = Schemas["CardView"];
@@ -278,6 +279,20 @@ export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (s
 /** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
   shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
+
+/** What tells a changed file from another: the same path may come from two sessions. */
+export const cardChangeKey = (c: CardChange) => `${c.session}:${c.path}`;
+
+/** The Diff tab's commands (ADR 0031): the next file (j) and the previous one (k). The page declares them in its meta and gives them their acts. */
+export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
+  { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
+  { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
+] };
+
+/** Their acts: those of the Diff tab, and only with two files or more to go between (`step` takes 1 or −1). */
+export const cardActs = (step?: (by: number) => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)),
+});
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */
 export function cardFileName(path: string): { name: string; dir: string } {

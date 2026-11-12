@@ -1425,11 +1425,11 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
   assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
-  // Its Diff tab: what its orchestrator's run changed (the fake `claude` edits notes.md and writes new.txt), each file folded into its diff.
+  // Its Diff tab: what its orchestrator's run changed (the fake `claude` edits notes.md and writes new.txt): the files on the left, the open one's diff on the right.
   await page.click("[data-test=card-tab-diff]");
   await page.locator("[data-test=card-change]", { hasText: "notes.md" }).waitFor();
   assert.match(await page.locator("[data-test=card-changes]").innerText(), /new\.txt/);
-  await page.locator("[data-test=card-change] button", { hasText: "notes.md" }).click();
+  await page.locator("[data-test=card-change]", { hasText: "notes.md" }).click();
   await page.locator("[data-test=card-changes] pre.diff [data-kind=add]").first().waitFor();   // the diff, tinted
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-diff-tab.png") });   // for a demo, not a check
   // Its Échange tab: the conversation with its orchestrator, in the panel, and a message told from it appears in the thread.
