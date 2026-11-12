@@ -273,6 +273,22 @@ class Cards:
         self._tell_orchestrator(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
         return self._view(c)
 
+    def rename(self, key: str, title: str, caller: Caller = DIRECTOR) -> CardView:
+        """The card's title becomes `title`, one line (as at its creation); the journal keeps the old one in its `renamed` line, and its
+        `created` line is never rewritten. The title is a label: nothing is derived from it. Told to its orchestrator, unless it renamed it."""
+        self._own(key, caller)
+        title = checked_title(title, required=True)
+        with self._lock, self._store.transaction():
+            c = self._live(key)
+            if c.title == title:
+                return self._view(c)
+            at = self._clock()
+            self._store.set_title(c.id, title, at)
+            self._store.write(Entry(c.id, at, caller, "renamed", title, data={"from": c.title}, state=c.state))
+            old, c = c.title, self._need(key)
+        self._tell_orchestrator(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
+        return self._view(c)
+
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
         Idempotent: the first archiving stays. Nothing is stopped: its assignments and their sessions stay its own."""

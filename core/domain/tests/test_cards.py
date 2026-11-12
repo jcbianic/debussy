@@ -7,6 +7,7 @@ from conftest import touching
 from debussy import card as card_brick
 from debussy.board import BoardFiles, Boards, NewBoard
 from debussy.card import Cards, NewCard
+from debussy.card.model import Entry, interventions
 from debussy.card.store import CardStore
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -538,6 +539,49 @@ def test_a_cards_type_changes_while_its_state_is_on_the_new_path_and_the_journal
     world.cards.archive(c)
     assert kind_of(lambda: world.cards.set_type(c, "evolution")) == (Kind.REFUSED, "ARCHIVED")
     assert world.cards.get(c).retypes == []
+
+
+def test_a_card_is_renamed_and_the_journal_says_who_from_what_and_to_what(world):
+    c = str(card(world, "Idée vague").id)
+    before = world.cards.get(c).card.updated_at
+    assert world.cards.rename(c, "  Un titre précis ", Caller("session", "id-0001")).title == "Un titre précis"
+    d = world.cards.get(c)
+    assert d.card.title == "Un titre précis" and d.card.updated_at >= before
+    assert [e.title for e in world.cards.list(query="précis").cards] == ["Un titre précis"]
+    assert world.cards.list(query="vague").total == 0
+    assert [(e.kind, e.actor, e.text) for e in d.journal] == [
+        ("created", "director", "Idée vague"),
+        ("renamed", "id-0001", "Un titre précis"),
+    ]
+    renamed = CardStore(world.ledger).journal(int(c))[-1]  # the old title is kept in its data, for whoever reads it
+    assert (renamed.kind, renamed.data, renamed.state) == ("renamed", {"from": "Idée vague"}, "")
+
+
+def test_renaming_to_the_same_title_writes_nothing(world):
+    c = str(card(world, "Un titre").id)
+    world.cards.rename(c, "Autre")
+    n = len(world.cards.get(c).journal)
+    assert world.cards.rename(c, " Autre ").title == "Autre"
+    assert len(world.cards.get(c).journal) == n
+
+
+def test_a_title_is_refused_as_at_creation_and_an_archived_or_unknown_card_is_not_renamed(world):
+    c = str(card(world).id)
+    for bad in ("", "  ", "x" * 121, "deux\nlignes"):
+        assert kind_of(lambda bad=bad: world.cards.rename(c, bad)) == (Kind.INVALID, "TITLE")
+    assert kind_of(lambda: world.cards.rename("99", "Autre")) == (Kind.NOT_FOUND, "UNKNOWN")
+    world.cards.archive(c)
+    assert kind_of(lambda: world.cards.rename(c, "Autre")) == (Kind.REFUSED, "ARCHIVED")
+
+
+def test_a_card_at_an_end_state_or_off_its_board_is_renamed_and_a_rename_is_no_intervention(world):
+    world.add_board("self", "draft", "shipped")
+    c = str(card(world, board="self").id)
+    world.cards.set_state(c, "shipped")
+    assert world.cards.rename(c, "Livrée").title == "Livrée"
+    loose = str(card(world).id)
+    assert world.cards.rename(loose, "Libre").title == "Libre"
+    assert interventions([Entry(1, "t", DIRECTOR, "renamed", "x")]) == 0
 
 
 def test_a_card_at_an_end_state_says_how_it_finished(world):
