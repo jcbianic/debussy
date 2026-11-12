@@ -3,6 +3,7 @@
 // shows as it is, without giving it a meaning: its board admits or refuses a state (in the domain); the card carries the judgement
 // (its moves), and the console greys out a refused state.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { PageCommands } from "~/utils/keys";
 import { lasting, shortTime, usd } from "../../../../app/utils/format.ts";
 
 export type CardView = Schemas["CardView"];
@@ -65,10 +66,12 @@ export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
+/** The answers of a questionnaire sent at once, with the Director's closing word for the orchestrator (absent when there is none). */
+export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
-/** A comment on a capture: the capture (its line in the journal) and the text. */
-export type CardComment = { artifact: number; text: string };
+/** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
+export type CardComment = { artifact: number; text: string; validated?: boolean };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -97,6 +100,10 @@ export const CARD_DIFF_TAB = "diff";
 /** What a card's sessions changed: the files, each with its diff, the oldest session first. */
 export type CardDiff = Schemas["CardDiff"];
 export type CardChange = Schemas["CardChange"];
+export type CardDiffRow = Schemas["DiffRow"];
+export type CardDiffComment = Schemas["DiffComment"];
+/** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
+export type CardReviewComment = Schemas["ReviewComment"] & { side: "new" | "old" };
 
 /** The tab of the conversation with the card's orchestrator. */
 export const CARD_TALK_TAB = "echange";
@@ -276,6 +283,43 @@ export const cardsShownQuery = (shown: CardsShown): Record<string, string> => (s
 /** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
   shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
+
+/** What tells a changed file from another: its path, unique in a branch's diff. */
+export const cardChangeKey = (c: CardChange) => c.path;
+
+/** Where a row is commented: its line on the `new` side, or on the `old` one for a line removed; a hunk's header is not commented. */
+export function cardRowSpot(r: CardDiffRow): { line: number; side: "new" | "old" } | null {
+  if (r.new != null) return { line: r.new, side: "new" };
+  return r.old != null ? { line: r.old, side: "old" } : null;
+}
+
+/** What tells a line of a file from another: `new:5`, `old:5`. */
+export const cardSpotKey = (c: { line: number; side: string }) => `${c.side}:${c.line}`;
+
+/** Where a card's queue of comments is kept in the browser (`sessionStorage`), one per card. */
+export const cardReviewStore = (card: string) => `debussy:card:${card}:review`;
+
+/** The queue read back from what was kept: the comments that are whole, none if it is not a list. */
+export function cardReviewQueue(raw: string | null): CardReviewComment[] {
+  try {
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old"));
+  } catch {
+    return [];
+  }
+}
+
+/** The Diff tab's commands (ADR 0031): the next file (j) and the previous one (k). The page declares them in its meta and gives them their acts. */
+export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
+  { id: "card.diff.next", label: "Fichier suivant, dans le diff", icon: "i-lucide-chevron-down", keys: ["j"] },
+  { id: "card.diff.previous", label: "Fichier précédent, dans le diff", icon: "i-lucide-chevron-up", keys: ["k"] },
+] };
+
+/** Their acts: those of the Diff tab, and only with two files or more to go between (`step` takes 1 or −1). */
+export const cardActs = (step?: (by: number) => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)),
+});
 
 /** A changed file's path as it is drawn: its name, and the folder it is in. */
 export function cardFileName(path: string): { name: string; dir: string } {

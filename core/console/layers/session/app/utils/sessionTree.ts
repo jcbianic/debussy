@@ -3,6 +3,7 @@
 // and the results of its runs) are made by the brick (`tree.links`): the console only shows them, and itself groups only what was said outside
 // any link (the Director, a sister, someone from elsewhere). Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
+import { usd } from "../../../../app/utils/format.ts";
 
 export type TreeRun = Schemas["TreeRun"];
 export type TreeNode = Schemas["TreeNode"];
@@ -23,15 +24,18 @@ export function roleHue(role: string): string {
   return String(1 + (h % ROLE_HUES));
 }
 
+/** What a session cost alone, and what its tree cost when that is more (a session with nothing below it says one figure). */
+const nodeCost = (s: TreeNode): string => (s.tree_cost_usd > s.cost_usd ? `${usd(s.cost_usd)} · sous-arbre ${usd(s.tree_cost_usd)}` : usd(s.cost_usd));
+
 /** The colour slot of a party: the Director keeps its own, a session or an outsider takes its role's. */
 const partyHue = (p: Party | undefined): string => (p?.id === DIRECTOR ? "director" : roleHue(p?.role ?? ""));
 
 /** Who speaks or is spoken to: the Director, a session of the tree, or someone outside the tree (their name, without a role). */
-export interface Party { id: string; name: string; role: string; title: string; inTree: boolean }
+export interface Party { id: string; name: string; role: string; title: string; inTree: boolean; cost?: string }
 
 export function partiesOf(tree: Tree): Map<string, Party> {
   const out = new Map<string, Party>([[DIRECTOR, { id: DIRECTOR, name: "Directeur", role: "", title: "console", inTree: false }]]);
-  for (const s of tree.sessions) out.set(s.id, { id: s.id, name: s.name, role: s.role, title: s.title, inTree: true });
+  for (const s of tree.sessions) out.set(s.id, { id: s.id, name: s.name, role: s.role, title: s.title, inTree: true, cost: nodeCost(s) });
   for (const m of tree.messages) if (!out.has(m.sender)) out.set(m.sender, { id: m.sender, name: m.sender_name, role: "", title: "hors de l'arbre", inTree: false });
   return out;
 }
@@ -151,7 +155,7 @@ const PANEL = 380 + 16;   // the panel and the space between it and the diagram 
 /** The diagram's room in a tree of this width (0: unknown, before the first measure). */
 export const sequenceWidth = (treeWidth: number) => (treeWidth >= BESIDE_MIN ? treeWidth - PANEL : treeWidth);
 
-export interface Column { id: string; name: string; role: string; hue: string; title: string; head: string; x: number }
+export interface Column { id: string; name: string; role: string; hue: string; title: string; head: string; cost: string; x: number }
 /** `labelX`: a run's label is on the left of its bar, since the arrows' labels start from its right. */
 export interface Bar { session: string; n: number; x: number; y1: number; y2: number; open: boolean; label: string; labelX: number }
 export interface Arrow {
@@ -193,7 +197,7 @@ export function sequence(tree: Tree, pairs: Pair[], now?: number, width?: number
 
   const columns = ids.map((id): Column => {
     const p = who.get(id)!;
-    return { id, name: p.name, role: p.role, hue: partyHue(p), title: p.title, head: truncate(p.title, Math.floor((colWidth - 24) / 6.4)), x: cx(id) };
+    return { id, name: p.name, role: p.role, hue: partyHue(p), title: p.title, head: truncate(p.title, Math.floor((colWidth - 24) / 6.4)), cost: p.cost ?? "", x: cx(id) };
   });
   const bars = tree.sessions.flatMap((s) =>
     s.runs.map((r): Bar => {

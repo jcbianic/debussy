@@ -50,16 +50,16 @@ test("an archived card awaits nothing, and a card with no board has no course to
   assert.equal(find("[data-test=card-course]"), null);
 });
 
-test("a captures type's tab draws its captures, not its files, and a comment on one is passed on", async () => {
+test("a captures type's tab draws its captures, not its files, and feedback on one is passed on as a batch", async () => {
   const { find, emitted } = await mount(Dashboard, props({ tab: "screens", detail: detail({ groups: [{ label: "", types: [CAPTURES] }] }) }));
   assert.ok(find("[data-test=card-captures]"));
   assert.equal(find("[data-test=card-versions]"), null);
-  const note = find("[data-test=card-comment-before]") as HTMLTextAreaElement;
+  const note = find("[data-test=card-note]") as HTMLTextAreaElement;
   note.value = "Trop sombre.";
   note.dispatchEvent(new Event("input"));
   await Promise.resolve();
-  (find("[data-test=card-comment-send-before]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.comment, [[{ artifact: 21, text: "Trop sombre." }]]);
+  (find("[data-test=card-feedback-send]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.comment, [[[{ artifact: 22, text: "Trop sombre.", validated: false }]]]);
 });
 
 test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
@@ -138,9 +138,9 @@ const FAMILY = {
   messages: [], links: [],
 };
 
-test("the talk tab switches between the conversation and the tree of the orchestrator's family; the page's width goes to the talk", async () => {
+test("the talk tab switches between the conversation and the tree of the orchestrator's family; its tabs stay in their column, as on every tab", async () => {
   const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, tree: FAMILY as never }));
-  assert.equal(find(".card-split")!.getAttribute("data-wide"), "true");
+  assert.equal(find(".card-split")!.getAttribute("data-wide"), null);
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=tree]"), null);
   (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();

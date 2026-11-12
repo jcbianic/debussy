@@ -24,12 +24,13 @@ another brick, an extension):
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
-    cards.deposit_set("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # a captures version: its manifest, its images
+    cards.deposit_set("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
     cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
+    cards.review("12", [ReviewComment(path="a.py", line=3, text="Pourquoi ?")], caller)   # comments on lines of the diff, told in one message
     cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
-    cards.diff("12")                               # the files its sessions changed (and what they delegated), each with its diff
+    cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)
     cards.home("card-12")                          # where a session belongs: its card and board, or its board (a master), or nothing
     cards.write("12", Write(kind="answer", text="…", to=9), caller)    # a kind that answers another names the line it answers (ADR 0024 D13)
     cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
@@ -73,6 +74,7 @@ from debussy.card.store import (
 from debussy.card.views import (
     Answer,
     Answered,
+    Answers,
     Arm,
     ArmableIssue,
     ArmableIssues,
@@ -94,6 +96,8 @@ from debussy.card.views import (
     JournalPage,
     NewCard,
     Released,
+    ReviewComment,
+    Reviewed,
     Routines,
     RoutineState,
     SessionHome,
@@ -147,6 +151,7 @@ __all__ = [
     "SCHEMA_V11",
     "Answer",
     "Answered",
+    "Answers",
     "Arm",
     "ArmableIssue",
     "ArmableIssues",
@@ -169,6 +174,8 @@ __all__ = [
     "JournalPage",
     "NewCard",
     "Released",
+    "ReviewComment",
+    "Reviewed",
     "RoutineState",
     "Routines",
     "SessionHome",

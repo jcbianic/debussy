@@ -5,9 +5,11 @@ journal; relaunching it. Through the interface, on an in-memory ledger shared wi
 import subprocess
 
 import pytest
+from pydantic import ValidationError
 
-from conftest import touching
-from debussy.card import Decide, NewCard
+from conftest import card_branch, touching
+from debussy.board import SetPause
+from debussy.card import Decide, NewCard, ReviewComment
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import SetCeilings, Start, Tell
@@ -378,18 +380,14 @@ def test_an_archived_card_awaits_no_one(act, tmp_path):
     assert act.cards.awaiting().cards == []
 
 
-# ---- the diff: what its sessions changed
+# ---- the diff: what its branch changed, and nothing else
 
 
-def test_a_cards_diff_gathers_the_files_its_orchestrator_and_what_it_delegated_changed(act):
+def test_a_card_without_a_branch_has_no_diff_whatever_its_sessions_edited(act):
     c = new(act)
     act.agent.edit(act.sessions.get("card-1").runs[-1].id, "/w/a.py", "x\n", "y\nz\n")
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
-    act.agent.edit(helper.run, "/w/b.py", "", "n\n")
     d = act.cards.diff(c)
-    assert d.card == int(c)
-    assert [(f.session_name, f.path, f.added, f.removed) for f in d.files] == [("card-1", "/w/a.py", 2, 1), ("aide", "/w/b.py", 1, 0)]
-    assert d.files[0].diff[-3:] == ["-x", "+y", "+z"] and d.files[1].session == helper.session
+    assert (d.card, d.branch, d.files) == (int(c), "", [])
 
 
 # ---- the home: where a session belongs
@@ -423,8 +421,7 @@ def test_a_session_of_a_board_not_registered_belongs_to_nothing(act):
     assert act.cards.home(s.session).model_dump() == {"card": 0, "card_title": "", "board": "", "board_name": ""}
 
 
-def test_a_card_that_changed_nothing_has_an_empty_diff_and_an_unknown_card_has_none(act):
-    assert act.cards.diff(new(act)).files == []
+def test_an_unknown_card_has_no_diff(act):
     with pytest.raises(DomainError) as e:
         act.cards.diff("99")
     assert e.value.kind is Kind.NOT_FOUND
@@ -434,7 +431,7 @@ def _git(where, *args):
     subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
 
 
-def test_a_cards_diff_is_what_its_branch_changed_even_when_its_sessions_edited_through_bash(act):
+def test_a_cards_diff_is_what_its_branch_changed_in_numbered_rows(act):
     c = new(act)
     repo = act.folder.parent
     _git(repo, "init", "-q", "-b", "main")
@@ -445,16 +442,174 @@ def test_a_cards_diff_is_what_its_branch_changed_even_when_its_sessions_edited_t
         _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD"),
         _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
     )
-    assert act.cards.diff(c).files == []  # no branch named after the card: its sessions' edits, none here
+    assert act.cards.diff(c).branch == ""  # no branch named after the card: nothing to review
     _git(repo, "checkout", "-q", "-b", f"card-{c}-sujet")
     (repo / "keep.txt").write_text("a\nb\n")
     (repo / "new.py").write_text("print(1)\n")
     (repo / "gone.txt").unlink()
     _git(repo, "add", "-A"), _git(repo, "commit", "-qm", "work")
-    files = {f.path: f for f in act.cards.diff(c).files}
+    d = act.cards.diff(c)
+    files = {f.path: f for f in d.files}
+    assert d.branch == f"card-{c}-sujet"
     assert {p: (f.kind, f.added, f.removed) for p, f in files.items()} == {
         "keep.txt": ("edit", 1, 0),
         "new.py": ("write", 1, 0),
         "gone.txt": ("edit", 0, 1),
     }
-    assert files["keep.txt"].diff == ["@@ -1 +1,2 @@", " a", "+b"] and files["keep.txt"].session == ""
+    rows = [(r.kind, r.old, r.new, r.text) for r in files["keep.txt"].rows]
+    assert rows == [("hunk", None, None, "@@ -1 +1,2 @@"), ("ctx", 1, 1, "a"), ("add", None, 2, "b")]
+    assert not files["keep.txt"].truncated
+
+
+# ---- the review: comments on lines of the diff (ADR 0053)
+
+
+def kinded(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+@pytest.fixture
+def reviewed(world):
+    """Card 1 on a branch that changed `a.py` (a line kept, one removed, one added) and added `b.py`; the repository, and the card."""
+    world.define("act", ACT)
+    c = new(world)
+    repo = card_branch(world, c)
+    world.repo = repo
+    return world, c
+
+
+def rc(path="a.py", line=2, text="Pourquoi ?", side="new"):
+    return ReviewComment(path=path, line=line, text=text, side=side)
+
+
+def comments(w, c):
+    return [e for e in w.cards.get(c).journal if e.kind == "comment"]
+
+
+def test_a_review_is_a_line_each_and_one_message_grouped_by_file_in_the_diffs_order(reviewed):
+    w, c = reviewed
+    batch = [rc("b.py", 2, "Et y ?"), rc("a.py", 2, " Pourquoi ? "), rc("a.py", 2, "Ancienne ligne", "old")]
+    r = w.cards.review(c, batch, DIRECTOR)
+    assert (r.count, r.told) == (3, "queued")
+    assert [e.text for e in comments(w, c)] == ["b.py:2 : Et y ?", "a.py:2 : Pourquoi ?", "a.py:2 : Ancienne ligne"]
+    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue de ta carte")]
+    lines = m.body.split("\n")
+    assert lines[0].startswith("Revue de ta carte 1 « Un tableau », sur la branche card-1-sujet (")
+    assert lines[1:4] == [
+        "- `a.py:2` (ligne supprimée) : Ancienne ligne",
+        "- `a.py:2` : Pourquoi ?",
+        "- `b.py:2` : Et y ?",
+    ]
+
+
+def test_a_review_changes_neither_the_state_nor_the_activity_and_is_shown_with_its_file(reviewed):
+    w, c = reviewed
+    before = w.cards.get(c)
+    w.cards.review(c, rc(), DIRECTOR)
+    after = w.cards.get(c)
+    assert (after.card.state, after.activity) == (before.card.state, before.activity)
+    [a, b] = w.cards.diff(c).files
+    assert b.comments == []
+    [x] = a.comments
+    assert (x.line, x.side, x.text, x.actor_name, x.anchor, x.outdated) == (2, "new", "Pourquoi ?", "director", "deux", False)
+
+
+def test_a_comment_whose_line_moved_with_the_branch_is_shown_outdated(reviewed):
+    w, c = reviewed
+    w.cards.review(c, rc(), DIRECTOR)
+    (w.repo / "a.py").write_text("one\nTROIS\nthree\n")
+    _git(w.repo, "commit", "-qam", "again")
+    [x] = w.cards.diff(c).files[0].comments
+    assert x.outdated
+
+
+def test_a_review_is_refused_whole_for_a_file_or_a_line_outside_the_diff(reviewed):
+    w, c = reviewed
+    assert kinded(lambda: w.cards.review(c, [rc(), rc("zz.py")], DIRECTOR)) == (Kind.INVALID, "DIFF_FILE")
+    assert kinded(lambda: w.cards.review(c, [rc(), rc(line=9)], DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")
+    assert kinded(lambda: w.cards.review(c, [rc(), rc(line=1, side="old")], DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")  # kept, not removed
+    assert comments(w, c) == []  # the valid one of each refused batch was not written either
+    assert w.cards.review(c, rc(line=2, side="old"), DIRECTOR).count == 1  # `two`, removed: a line of the old side
+
+
+def test_a_batch_has_a_ceiling_a_text_limit_and_is_not_empty(reviewed):
+    w, c = reviewed
+    assert kinded(lambda: w.cards.review(c, [rc()] * 101, DIRECTOR)) == (Kind.INVALID, "REVIEW")
+    assert kinded(lambda: w.cards.review(c, [], DIRECTOR)) == (Kind.INVALID, "REVIEW")
+    assert kinded(lambda: w.cards.review(c, rc(text="x" * 301), DIRECTOR)) == (Kind.INVALID, "TEXT")
+    assert kinded(lambda: w.cards.review(c, rc(text="  "), DIRECTOR)) == (Kind.INVALID, "TEXT")
+    assert w.cards.review(c, [rc()] * 100, DIRECTOR).count == 100
+    with pytest.raises(ValidationError):
+        ReviewComment(path="a.py", line=0, text="x")
+
+
+def test_a_card_without_a_branch_is_refused_and_an_archived_one_too(act):
+    w, c = act, new(act)
+    assert kinded(lambda: w.cards.review(c, rc(), DIRECTOR)) == (Kind.INVALID, "DIFF_FILE")
+    w.cards.archive(c, DIRECTOR, "fini")
+    assert kinded(lambda: w.cards.review(c, rc(), DIRECTOR)) == (Kind.REFUSED, "ARCHIVED")
+
+
+def test_the_orchestrator_reviewing_is_not_told_its_own_review(reviewed):
+    w, c = reviewed
+    assert w.cards.review(c, rc(), ORCHESTRATOR).told == ""
+
+
+# ---- how many cards await the Director, by board (the sidebar's badge)
+
+
+def test_counts_tell_how_many_cards_await_the_director_on_each_board(act, tmp_path):
+    act.define("act2", ACT)
+    a, b, quiet, failed, archived, other = (new(act), new(act), new(act), new(act), new(act), new(act, board="act2"))
+    for c in (a, b, archived, other):
+        deposit(act, c, tmp_path)
+    end_run(act, "card-4", rc=1, error=True)  # `failed` is not waiting for the Director
+    act.cards.archive(archived, DIRECTOR, "en double")
+    counts = act.cards.counts()
+    assert counts.awaiting == {"act": 2, "act2": 1}
+    assert int(quiet) not in [x.card.id for x in act.cards.awaiting().cards] and int(failed) not in [
+        x.card.id for x in act.cards.awaiting().cards
+    ]
+
+
+def test_a_board_with_no_card_awaiting_the_director_is_absent_from_the_counts(act):
+    new(act)
+    assert act.cards.counts().awaiting == {}
+
+
+def test_a_board_that_no_longer_reads_has_no_badge_and_no_error(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    act.outdate("act", ACT + '[[decisions]]\nid = "go"\n')
+    assert act.cards.counts().awaiting == {}
+
+
+def test_a_paused_board_has_no_badge_and_lists_no_card_until_it_resumes(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    act.boards.set_pause("act", SetPause(paused=True))
+    assert act.cards.counts().awaiting == {} and act.cards.awaiting().cards == []
+    act.boards.set_pause("act", SetPause(paused=False))
+    assert act.cards.counts().awaiting == {"act": 1} and [a.card.id for a in act.cards.awaiting().cards] == [int(c)]
+
+
+def test_the_pause_of_a_state_or_of_debussy_removes_no_badge(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    act.boards.set_pause("act", SetPause(state="framing", paused=True))
+    act.paused = True
+    assert act.cards.counts().awaiting == {"act": 1}
+    act.paused = False
+
+
+def test_the_counts_and_the_list_of_cards_that_await_agree_on_every_board(act, tmp_path):
+    act.define("act2", ACT)
+    for c in (new(act), new(act), new(act, board="act2")):
+        deposit(act, c, tmp_path)
+    new(act)
+    counts = act.cards.counts().awaiting
+    listed = act.cards.awaiting().cards
+    for board in ("act", "act2"):
+        assert counts.get(board, 0) == len([a for a in listed if a.card.board == board])

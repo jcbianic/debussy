@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from debussy.agent import Agent, AssignmentView
-from debussy.board import definition
+from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, BoardLine, LineKind
 from debussy.kernel.caller import key, shown
@@ -202,11 +202,19 @@ class ArtifactTypeView(View):
     optional: bool = False  # a card may never carry it: its page shows it from the first deposit
     interactive: str = "never"  # never, optional or always: whether a deposit of it suspends the verdict until it is answered
     description: str = ""  # what it must hold; empty: the board says nothing
+    axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
 
     @classmethod
     def of(cls, a: d.ArtifactType) -> ArtifactTypeView:
         return cls(
-            id=a.id, label=a.label, group=a.group, form=a.form, optional=a.optional, interactive=a.interactive, description=a.description
+            id=a.id,
+            label=a.label,
+            group=a.group,
+            form=a.form,
+            optional=a.optional,
+            interactive=a.interactive,
+            description=a.description,
+            axes={n: list(v) for n, v in a.axes},
         )
 
 
@@ -515,11 +523,15 @@ class BoardView(View):
     product: bool = False  # the repository is the instance's Product (its file names none)
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
+    is_self: bool = False  # the board of the instance itself (its file says `self = true`)
+    group: str = ""  # the name of the group of boards it is in, from the instance's `[[groups]]`; empty: a group without a name
+    group_rank: int = 0  # where its group stands, from 0: boards listed one after the other with the same rank are one group
     model: str = ""  # the core's model its file takes (`poste`: a post's board, ADR 0051); empty: it declares its own definition
     capacity: int = 0  # how many of its cards may work at once, kept by the ledger; 0: no limit
     state_capacity: dict[str, int] = {}  # how many may be at a state at once, by state, for those with a limit; kept by the ledger
     state_pause: dict[str, str] = {}  # the states that are paused, by state, with since when; kept by the ledger
     paused: bool = False  # the board is paused (ADR 0048): it starts no card in line, opens no routine; kept by the ledger
+    post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
 
     @classmethod
@@ -532,6 +544,7 @@ class BoardView(View):
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
         paused: bool = False,
+        place: tuple[str, int] = ("", 0),
     ) -> BoardView:
         return cls(
             id=b.id,
@@ -547,6 +560,9 @@ class BoardView(View):
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
+            group=place[0],
+            group_rank=place[1],
+            post=poste.addressee(b.id) is not None,
             problem=problem,
         )
 
@@ -562,9 +578,10 @@ class BoardView(View):
         state_capacity: Mapping[str, int] | None = None,
         state_pause: Mapping[str, str] | None = None,
         paused: bool = False,
+        place: tuple[str, int] = ("", 0),
     ) -> BoardView:
         """`names`: the names of the sessions among its parties (`Sessions.names`); `product`: the instance's; `groups`: its issue
-        groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps too."""
+        groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps too; `place`: the name and the rank of its group, from the instance's file."""
         return cls(
             id=b.id,
             name=x.name,
@@ -590,7 +607,11 @@ class BoardView(View):
             product=not x.repository and bool(product),
             icon=x.icon,
             color=x.color,
+            is_self=x.is_self,
+            group=place[0],
+            group_rank=place[1],
             model=x.model,
+            post=x.model == poste.NAME,
         )
 
 

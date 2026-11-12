@@ -67,6 +67,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V10,  # 49. board_queue_share: how many of a board's jobs the queue lets run at once, this machine's (ADR 0052)
     queue.SCHEMA_V3,  # 50. jobs.group_share: the share of its group's jobs running at once that a job was born with (ADR 0052)
     queue.SCHEMA_V4,  # 51. jobs.env: the environment a job was asked in, given back to it when it starts (ADR 0052)
+    session.SCHEMA_V10,  # 52. run_models: what each model served of a run, written when it ends
 )
 
 

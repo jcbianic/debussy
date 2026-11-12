@@ -72,6 +72,7 @@ def assemble(
         for m in messages
         if m.session in seen
     ]
+    below = _subtree_costs(order, children)
     nodes = [
         TreeNode(
             id=s.id,
@@ -86,6 +87,7 @@ def assemble(
             started_at=s.started_at,
             ended_at=s.ended_at,
             cost_usd=s.cost_usd,
+            tree_cost_usd=below[s.id],
             runs=[TreeRun.model_validate(r) for r in by_session.get(s.id, ())],
             link=link_of[frozenset((s.owner.ref, s.id))] if depth > 0 else None,
         )
@@ -99,6 +101,15 @@ def assemble(
         cost_usd=sum(n.cost_usd for n in nodes),
     )
     return Tree(root=root, focus=focus, sessions=nodes, messages=said, links=links, counts=counts, partial=partial)
+
+
+def _subtree_costs(order: Sequence[tuple[SessionEntry, int]], children: Mapping[str, Sequence[SessionEntry]]) -> dict[str, float]:
+    """What each session of the tree and everything below it cost: its own cost and its sub-sessions' (the depth-first order, read
+    backwards, meets every child before its owner)."""
+    total: dict[str, float] = {}
+    for s, _ in reversed(order):
+        total[s.id] = s.cost_usd + sum(total[c.id] for c in children.get(s.id, ()) if c.id in total)
+    return total
 
 
 def _link(owner: str, owner_name: str, sub: str, said: Sequence[TreeMessage], runs: Sequence[Run], index: int) -> TreeLink:

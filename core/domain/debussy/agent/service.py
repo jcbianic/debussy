@@ -26,6 +26,7 @@
   agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, the
                              comparison of each post it holds, its learnings and what they proposed against its file now (a read of
                              every file, for who reports to it, and of the bricks above's: the same)
+  costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
   compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
                              version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
@@ -60,6 +61,7 @@ from debussy.agent.store import AssignmentStore
 from debussy.agent.views import (
     AgentAssignment,
     AgentComparisons,
+    AgentCosts,
     AgentDetail,
     AgentListing,
     AgentPersona,
@@ -74,6 +76,8 @@ from debussy.agent.views import (
     Birth,
     ComparedAgent,
     ComparedVersion,
+    CostDay,
+    DelegatedCosts,
     Delegation,
     DepartmentView,
     Learning,
@@ -82,6 +86,8 @@ from debussy.agent.views import (
     PostBox,
     PostComparison,
     PostWork,
+    RunsToSolve,
+    SessionCosts,
 )
 from debussy.kernel.caller import DIRECTOR, Caller, key
 from debussy.kernel.clock import now
@@ -400,11 +406,7 @@ class Assignments:
         known = self._organisation({*played, id})
         core, mine, error = known.declared[id]
         posts = [p for p in self._posts() if p.agent == id]
-        if core is None and mine is None and not error and not held and not posts:
-            raise not_found(
-                "UNKNOWN",
-                f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue, il ne tient aucun poste",
-            )
+        self._known(id, known, held, posts)
         of: dict[str, list[SessionView]] = {}
         for s in (*sessions, *theirs):
             of.setdefault(s.owner, []).append(s)
@@ -433,6 +435,59 @@ class Assignments:
             conversations=talks,
             conversation=_live(talks),
             proposals=[*self._proposals(id, proposed, {x.id: x for x in learnings})],
+        )
+
+    def _known(self, id: str, known: _Organisation, held: Sequence[Listed], posts: Sequence[AgentPost]) -> None:
+        """NOT_FOUND unless the core or the instance declares `id`, an assignment plays it or it holds a post."""
+        core, mine, error = known.declared[id]
+        if core is None and mine is None and not error and not held and not posts:
+            raise not_found(
+                "UNKNOWN",
+                f"pas d'agent {id!r} : ni le core ni l'instance ne le déclarent, aucune affectation ne le joue, il ne tient aucun poste",
+            )
+
+    def costs(self, id: str, since: str | None = None, until: str | None = None, version: int | None = None) -> AgentCosts:
+        """What a session of `id` costs: the mean, the median, the p90 and the histogram of the cost of its sessions, and their cost
+        day by day, and what its delegations cost (given in the window, by the day they were born, the tree of each: its own sessions and
+        what it delegated in its turn) beside its own sessions. A session alone (its sub-sessions and delegations are other sessions), counted whole on the day it started, in the
+        window `since`..`until` (days, both included; by default the last `d.DEFAULT_DAYS` days up to today, `since=""` from the first
+        session), of the assignments born of `version` (`AgentVersion.number`) when given. The ledger and the files that say an agent
+        exists; the lock is not held for them."""
+        d.checked_agent(id)
+        first, last = d.window(since, until, self._clock())
+        with self._lock:
+            held = self._store.listed(role=id, archived=None)
+            played = set(self._store.roles())
+        known = self._organisation({*played, id})
+        self._known(id, known, held, [p for p in self._posts() if p.agent == id])
+        if version is not None:
+            number = {a.entry.id: v.number for v in d.versions(held) for a in v.assignments}
+            held = [a for a in held if number[a.entry.id] == version]
+            if not held:
+                raise not_found("VERSION", f"pas de version {version} de l'agent {id!r}")
+        with self._lock:
+            sessions = self._sessions.find(owners=[_own(a) for a in held], archived=None) if held else []
+            given = self._store.listed(owners=[d.parse_owner(_own(a)) for a in held], archived=None) if held else []
+            given = [g for g in given if g.entry.role != id and d.within(g.entry.born_at, first, last)]
+            trees = self._store.measured([g.entry.id for g in given if g.entry.id is not None])
+            runs = {_own(a): 0 for a in held if d.within(a.entry.born_at, first, last)}
+            for s in self._sessions.find(owners=list(runs), archived=None) if runs else []:
+                runs[s.owner] += s.runs
+        ended = {key(d.parse_owner(o.owner)): o.outcome for w in self._works(id) for o in w.owners}
+        chosen = [(s.started_at, s.cost_usd) for s in sessions if d.within(s.started_at, first, last)]
+        own = round(sum(c for _, c in chosen), 4)
+        given_trees = d.delegated([(g.entry.role, trees.get(g.entry.id or 0, (0.0, []))[0]) for g in given], own)
+        return AgentCosts(
+            agent=id,
+            version=version,
+            since=first,
+            until=last,
+            sessions=SessionCosts.of(d.distribution([c for _, c in chosen])),
+            series=[CostDay.of(x) for x in d.series(chosen, first, last)],
+            own_usd=own,
+            delegated_usd=round(sum(x.cost_usd for x in given_trees), 4),
+            delegations=[DelegatedCosts.of(x, known.names) for x in given_trees],
+            runs=RunsToSolve.of(d.runs_to_solve([(ended.get(key(a.entry.owner), ""), runs[_own(a)]) for a in held if _own(a) in runs])),
         )
 
     def compared(self, id: str) -> AgentComparisons:
