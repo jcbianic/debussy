@@ -40,9 +40,17 @@ image sa clé, sa description, sa config, son côté, sa ref, son commit et sa d
 ses `proofs` : pour chaque clé et chaque config déposées, la dernière capture `before` et la dernière `after` de la version (une capture
 absente est `None` : ce qui manque). La console ne fait que le dessiner.
 
-**D5. Un commentaire porte sur une capture.** `debussy card comment --id N --artifact L "…"` (`POST /cards/{id}/comments`) écrit une ligne
-du genre `comment`, signé, sur la capture entière (sa ligne), et le dit à l'orchestrateur, comme une réponse (ADR 0025, D3). `comment`
-est un genre du core, qu'un type de carte ne peut pas déclarer ; il ne déplace rien. Ses commentaires sont dans la vue de la capture.
+**D5. Un retour porte sur une capture : un texte, un verdict, ou les deux.** `debussy card comment --id N --artifact L [--validate] "…"`
+(`POST /cards/{id}/comments`) écrit une ligne du genre `comment`, signée, sur la capture désignée (sa ligne) : un texte, un verdict
+`validated`, ou les deux. `comment` est un genre du core, qu'un type de carte ne peut pas déclarer ; il ne déplace rien et n'ouvre aucune
+condition (un avis, comme ADR 0045, D7). Le **Directeur seul** pose un verdict (`NOT_YOURS` sinon) ; un texte reste ouvert à qui l'écrivait.
+La capture porte déjà son commit, sa clé et sa config : un retour est donc **à un commit** (un commit nouveau repart sans validation) et
+la console désigne, pour une clé et une config, la capture « après » (à défaut, « avant »). Un verdict : `validated` seul ; un refus
+s'exprime par un texte. Les retours s'envoient **en lot**, tout ou rien (`--batch`, ou une liste au gateway), comme les réponses d'un
+questionnaire : une ligne chacun, puis **un seul message** à l'orchestrateur, qui les récapitule (clé, config, commit, verdict, texte).
+La brique rend, par clé et config, `validated` (au commit de la version) et, par version, combien le sont ; la console dessine une file des
+retours (valider, commenter une config, un compteur, **Envoyer** : un lot), perdue à un rechargement comme les brouillons d'un
+questionnaire ; ce qui a été envoyé est montré, non éditable.
 
 **D6. La console consulte.** La page d'un type de captures est une consultation : le cadre a le focus à l'ouverture (flèches du clavier
 d'emblée) et compte les clés (n / N) ; la version se choisit par son commit (hash court, date), et la clé et la config sont gardées d'une

@@ -396,21 +396,41 @@ class Cards:
             raise invalid("PROTOTYPE", f"{a.label} : un prototype est un seul fichier .html")
         d.prototype(files[0].name, _head(files[0], d.PROTOTYPE_MAX + 1))
 
-    def comment(self, key: str, req: Comment, caller: Caller = DIRECTOR) -> Commented:
-        """A comment on a capture deposited on the card, written in the journal (the core's kind `comment`); then told to its
-        orchestrator, unless it commented itself. A comment moves nothing."""
+    def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
+        """Comments on captures deposited on the card (a text, a verdict `validated`, or both; the Director alone gives a verdict),
+        written in the journal, a line each, all or none, then told to its orchestrator in one message that sums them up, unless it
+        commented itself. A verdict holds for its capture's commit; a comment moves nothing."""
         self._own(key, caller)
-        text = req.text.strip()
-        if len(text) > d.TEXT_MAX:
-            raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
+        batch = [req] if isinstance(req, Comment) else list(req)
+        if not batch:
+            raise invalid("COMMENT", "un envoi de retours en porte au moins un")
+        for r in batch:
+            if len(r.text.strip()) > d.TEXT_MAX:
+                raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
+            if not r.text.strip() and not r.validated:
+                raise invalid("COMMENT", "un retour porte un texte, un verdict, ou les deux")
+            if r.validated and caller.kind != "director":
+                raise refused("NOT_YOURS", "seul le Directeur valide une clé et sa config")
         with self._lock, self._store.transaction():
             c = self._live(key)
-            e = self._store.entry(c.id, req.artifact)
-            if e is None or e.kind != "artifact" or j.deposited(e).shot is None:
-                raise not_found("CAPTURE", f"carte {c.id} : pas de capture à la ligne {req.artifact}")
-            self._store.write(j.commented(c.id, self._clock(), caller, text, req.artifact, c.state))
-        told, why = self._tell_orchestrator(c, f"Commentaire sur une capture de ta carte {c.id} « {c.title} » ({e.text}) :\n{text}", caller)
-        return Commented(text=text, told=told, why=why)
+            said: list[str] = []
+            entries = []
+            for r in batch:
+                e = self._store.entry(c.id, r.artifact)
+                dep = j.deposited(e) if e is not None and e.kind == "artifact" else None
+                x = dep.shot if dep else None
+                if dep is None or x is None:
+                    raise not_found("CAPTURE", f"carte {c.id} : pas de capture à la ligne {r.artifact}")
+                text = r.text.strip()
+                verdict = ", ".join(w for w in ("validée" if r.validated else "", f"« {text} »" if text else "") if w)
+                where = " · ".join(w for w in (x.key, x.config) if w)
+                said.append(f"{where} ({dep.commit[:7] or 'sans commit'}) : {verdict}")
+                entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, r.validated, c.state))
+            for e in entries:
+                self._store.write(e)
+        body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
+        told, why = self._tell_orchestrator(c, body, caller)
+        return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 
     def links(self, key: str) -> CardLinks:
         """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what

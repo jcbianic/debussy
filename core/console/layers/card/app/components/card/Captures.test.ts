@@ -68,17 +68,61 @@ test("zoom steps in and out with the buttons and the keys, and goes back to 100 
   assert.equal(level(), "100 %");
 });
 
-test("a capture is commented, with its comments shown; a blank comment is not sent", async () => {
-  const { find, emitted } = await mount(Captures, props);
-  assert.match(find("[data-test=card-comments-after]")!.textContent!, /director · .* — Le bandeau déborde\./);
-  const send = find("[data-test=card-comment-send-before]") as HTMLButtonElement;
-  assert.equal(send.disabled, true);
-  const note = find("[data-test=card-comment-before]") as HTMLTextAreaElement;
-  note.value = " Trop sombre. ";
-  note.dispatchEvent(new Event("input"));
+const type = async (el: Element | null, value: string) => {
+  (el as HTMLTextAreaElement).value = value;
+  el!.dispatchEvent(new Event("input"));
   await Promise.resolve();
-  click(find("[data-test=card-comment-send-before]"));
-  assert.deepEqual(emitted.comment, [[{ artifact: 21, text: "Trop sombre." }]]);
+};
+const sendButton = (find: (s: string) => Element | null) => find("[data-test=card-feedback-send]") as HTMLButtonElement;
+
+test("a config is validated or commented into a queue, counted, and Send emits one batch, then the queue empties once sent", async () => {
+  const { find, findAll, emitted, set } = await mount(Captures, props);
+  assert.equal(sendButton(find).disabled, true);
+  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^0\b/);
+  click(find("[data-test=card-validate]"));
+  await type(find("[data-test=card-note]"), " Trop sombre. ");
+  click(findAll(".card-config")[1]!); // another config of the key: its own draft, on its only capture (the after, line 23)
+  await Promise.resolve();
+  await type(find("[data-test=card-note]"), "Le bandeau manque.");
+  click(find("[data-test=card-key-card]"));
+  await Promise.resolve();
+  assert.equal((find("[data-test=card-validate]") as HTMLButtonElement).disabled, true); // no capture to give a verdict on
+  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^2\b/);
+  click(sendButton(find));
+  assert.deepEqual(emitted.comment, [[[{ artifact: 22, text: "Trop sombre.", validated: true }, { artifact: 23, text: "Le bandeau manque.", validated: false }]]]);
+  assert.equal(emitted.comment!.length, 1);
+  await set({ busy: true });
+  await set({ busy: false });
+  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^0\b/);
+  assert.equal(sendButton(find).disabled, true);
+});
+
+test("a refused send keeps the queue, and a validated draft can be taken back", async () => {
+  const { find, emitted, set } = await mount(Captures, props);
+  click(find("[data-test=card-validate]"));
+  click(find("[data-test=card-validate]"));
+  await Promise.resolve();
+  assert.equal(sendButton(find).disabled, true);
+  click(find("[data-test=card-validate]"));
+  await Promise.resolve();
+  click(sendButton(find));
+  await set({ busy: true });
+  await set({ busy: false, failure: "refusé" });
+  assert.equal(emitted.comment!.length, 1);
+  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^1\b/);
+});
+
+test("what was sent is shown, not editable: a validated state, the version's count, and the comments of both sides", async () => {
+  const shelf = structuredClone(CAPTURES);
+  const v = shelf.versions[0]!;
+  v.validated = 1;
+  v.proofs[0]!.validated = true;
+  v.proofs[0]!.after!.comments = [{ text: "Le bandeau déborde.", validated: false, at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director" }];
+  const { find } = await mount(Captures, { ...props, shelf });
+  assert.match(find("[data-test=card-validated]")!.textContent!, /validée/i);
+  assert.match(find("[data-test=card-validated-count]")!.textContent!, /1 \/ 3/);
+  assert.match(find("[data-test=card-comments]")!.textContent!, /director · .* — Le bandeau déborde\./);
+  assert.equal(find("[data-test=card-comments] textarea"), null);
 });
 
 test("with no capture deposited it says so, and a refusal is shown", async () => {
