@@ -51,8 +51,10 @@
     debussy board clone --id ID [--repository RID] [--json]
         the clone of the board's repository (--repository: its id; default: the default one) made where it belongs, if no git clone is
         there: `git clone` of it (exit 3 when git fails, or when the folder Debussy made is a clone of another repository)
-    debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S] [--json]
-        one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of its repository by their
+    debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S]
+                        [--repository RID] [--json]
+        one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of one of its repositories (--repository:
+        its id in the board; default: the default one; exit 2 for one it does not have) by their
         filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
     debussy board ungroup --id ID --group G [--json]
         one of the board's issue groups removed
@@ -82,6 +84,7 @@ from debussy.board import (
     FileView,
     GroupIssues,
     IssueGroups,
+    IssueGroupView,
     NewBoard,
     NewType,
     PresetView,
@@ -148,7 +151,7 @@ def board_text(b: BoardView) -> str:
         lines.append("repository none")
     if b.migration:
         lines.append(migration_text(b.migration))
-    lines += [f"issue group {g.id} « {g.label} »: {g.criteria}" for g in b.issues]
+    lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
         agents = ", ".join(h.agent for h in b.watch.master.agents)
@@ -160,8 +163,13 @@ def board_text(b: BoardView) -> str:
     return "\n".join(lines)
 
 
+def group_repository(g: IssueGroupView) -> str:
+    """Whose issues a group reads, said when it is not the default repository's."""
+    return f" (repository {g.repository})" if g.connected else ""
+
+
 def groups_text(x: IssueGroups) -> str:
-    return "\n".join([f"{g.id} « {g.label} »: {g.criteria}" for g in x.groups] or [f"{x.board}: no issue group"])
+    return "\n".join([f"{g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in x.groups] or [f"{x.board}: no issue group"])
 
 
 def type_lines(t: CardTypeView) -> list[str]:
@@ -588,11 +596,22 @@ def group(
     status: Annotated[
         str, typer.Option(help="The status their GitHub Project gives them, shown first in the arming dialog (default: none).")
     ] = "",
+    repository: Annotated[
+        str, typer.Option(help="The id of the board's repository whose issues it reads (default: the default one).")
+    ] = "",
     as_json: Json = False,
 ) -> None:
     """Set one of a board's issue groups (a new one, or its filters): a card may be armed from its issues."""
     req = GroupIssues.model_validate(
-        {"id": group, "label": label, "state": state, "assignee": assignee, "milestone": milestone, "status": status}
+        {
+            "id": group,
+            "label": label,
+            "state": state,
+            "assignee": assignee,
+            "milestone": milestone,
+            "status": status,
+            "repository": repository,
+        }
     )
     debussy = wiring.debussy()
     output(debussy.boards.group(_needed(id), req, caller_of(debussy)), as_json, groups_text)
