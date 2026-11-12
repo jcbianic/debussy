@@ -1,7 +1,8 @@
 """patch: what `git diff` says, read into files and numbered rows, pure. A line of a diff is addressable by its number: `old` for what
 was removed or kept, `new` for what was added or kept, read from the `@@ -a,b +c,d @@` header of its hunk.
 
-    parse(text)   the files of a diff as `FilePatch` (path, kind, added, removed, rows, truncated), in the order git gives them"""
+    parse(text)   the files of a diff as `FilePatch` (path, kind, added, removed, rows, truncated), in the order git gives them
+    locate(files, path, side, line)   the place and the row a line of a file is, on one side: what a comment is made on"""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ CUT = 400  # rows of one file kept; `truncated` says the rest was dropped
 
 Kind = Literal["edit", "write"]
 RowKind = Literal["hunk", "add", "del", "ctx"]
+Side = Literal["new", "old"]
 HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
@@ -69,3 +71,15 @@ def parse(text: str) -> list[FilePatch]:
                 old, new = old + 1, new + 1
     close()
     return files
+
+
+def locate(files: list[FilePatch], path: str, side: Side, line: int) -> tuple[tuple[int, int], Row] | None:
+    """The row of `path` that is line `line` on `side` and its place (the file's, then the row's, in the diff's order), or None: the
+    new side holds what was added or kept, the old side what was removed."""
+    for i, f in enumerate(files):
+        if f.path != path:
+            continue
+        for k, r in enumerate(f.rows):
+            if (side == "new" and r.kind in ("add", "ctx") and r.new == line) or (side == "old" and r.kind == "del" and r.old == line):
+                return (i, k), r
+    return None

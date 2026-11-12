@@ -26,6 +26,7 @@ another brick, an extension):
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its orchestrator
     cards.deposit_set("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
     cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
+    cards.review("12", [ReviewComment(path="a.py", line=3, text="Pourquoi ?")], caller)   # comments on lines of the diff, told in one message
     cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
@@ -95,6 +96,8 @@ from debussy.card.views import (
     JournalPage,
     NewCard,
     Released,
+    ReviewComment,
+    Reviewed,
     Routines,
     RoutineState,
     SessionHome,
@@ -171,6 +174,8 @@ __all__ = [
     "JournalPage",
     "NewCard",
     "Released",
+    "ReviewComment",
+    "Reviewed",
     "RoutineState",
     "Routines",
     "SessionHome",

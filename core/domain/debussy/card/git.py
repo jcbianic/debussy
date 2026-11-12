@@ -3,6 +3,7 @@ the card (`card-<n>` or `card-<n>-…`, the newest if several). What the card's 
 stream, but it leaves commits. The text is read here and understood by `patch`.
 
     branch_diff(repo, card)   the card's branch and its diff, three lines of context; ("", "") if it has no branch
+    head(repo, branch)        the short id of the branch's last commit; empty if git cannot say
     branch_head(repo, card)   the commit its branch is at, as (hash, date), none if it has no branch"""
 
 from __future__ import annotations
@@ -37,3 +38,7 @@ def branch_diff(repo: Path, card: int) -> tuple[str, str]:
     if not (branch := _branch(repo, card)):
         return "", ""
     return branch, _git(repo, "diff", "--no-color", "-U3", f"origin/HEAD...{branch}")
+
+
+def head(repo: Path, branch: str) -> str:
+    return _git(repo, "rev-parse", "--short", branch).strip()
