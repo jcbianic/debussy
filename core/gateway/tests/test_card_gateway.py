@@ -3,7 +3,7 @@
 from conftest import card_branch
 from debussy.board import Issue, Pull
 from debussy.board.model import IssueProject
-from debussy.card import Write
+from debussy.card import NewCard, Write
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
 
@@ -456,3 +456,29 @@ def test_a_review_is_one_route_for_one_comment_or_a_list_and_the_diff_shows_them
     assert client.post("/cards/1/review", json={"path": "a.py", "line": 0, "text": "x"}).status_code == 422
     assert client.post("/cards/9/review", json={"path": "a.py", "line": 2, "text": "x"}).status_code == 404
     assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "comment"]) == 3
+
+
+def test_a_finished_card_s_recap_is_served_apart_from_the_card_null_when_it_has_none(client, world):
+    world.define(
+        "recaps", '[board]\nname = "R"\n[[states]]\nid = "build"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "work"\n'
+    )
+    n = str(world.cards.create(NewCard(title="Une carte", board="recaps")).id)
+    assert client.get(f"/cards/{n}/recap").json() is None and client.get(f"/cards/{n}").json()["recapped_at"] == ""
+    world.cards.set_state(n, "done")
+    world.cards.recap(n, "Ce qui a été fait.")
+    got = client.get(f"/cards/{n}/recap").json()
+    assert got["text"].startswith("Ce qui a été fait.") and "## Chiffres" in got["text"] and got["by"] == "director"
+    assert client.get(f"/cards/{n}").json()["recapped_at"] == got["at"]
+    assert client.get("/cards/99/recap").status_code == 404
+
+
+def test_a_finished_card_is_pruned_once_it_has_a_recap_and_the_route_says_what_left(client, world):
+    world.define(
+        "prunes", '[board]\nname = "P"\n[[states]]\nid = "build"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "work"\n'
+    )
+    n = str(world.cards.create(NewCard(title="Une carte", board="prunes")).id)
+    world.cards.set_state(n, "done")
+    assert client.post(f"/cards/{n}/prune").status_code == 409  # no recap
+    world.cards.recap(n, "Fait.")
+    assert client.post(f"/cards/{n}/prune").json() == {"card": int(n), "dropped": [], "kept": []}
+    assert client.post("/cards/99/prune").status_code == 404

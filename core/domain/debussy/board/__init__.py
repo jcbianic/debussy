@@ -211,6 +211,7 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, assignments: As
         product=inst.product or "",
         clones_at=settings.runtime / "clones",
         groups=lambda: _groups_of(inst.folder),
+        archive=lambda: inst.archive,
         cards=cards,
         github=gh.issues,
         pulls=gh.pull,
