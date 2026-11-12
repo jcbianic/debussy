@@ -3,24 +3,27 @@
 // personality), its permissions, its function and the posts it holds; its views, chosen in its header and kept in the URL, a
 // command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
 // delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its learning (what its learnings proposed, against its
-// file now, and the learnings themselves). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
+// file now, and the learnings themselves), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
 // it. « Converser » opens the Director's conversations with it in a panel (ADR 0050). It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
-import { AGENT_COMMANDS, type AgentTab } from "../../utils/assignments";
+import { AGENT_COMMANDS, COST_WINDOWS, costWindow, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 definePageMeta({ crumbs: [{ label: "Organisation", to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
 const route = useRoute();
 const router = useRouter();
 const id = computed(() => String(route.params.id));
 const tab = computed(() => agentTab(route.query));
-const showTab = (t: AgentTab) => router.replace({ query: agentTabQuery(t) });
+const period = computed(() => costWindow(route.query));
+const showTab = (t: AgentTab) => router.replace({ query: { ...agentTabQuery(t), ...(t === "costs" ? costWindowQuery(period.value) : {}) } });
+const showWindow = (w: CostWindow) => router.replace({ query: { ...agentTabQuery("costs"), ...costWindowQuery(w) } });
 const { ready, data, error, refresh } = useAgent(id);
 const learning = useAgentLearning(id, async () => { await refresh(); showTab("learning"); });
 const decision = useAgentDecision(id, refresh);
 const talk = useAgentConversation(data, refresh);
+const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
 const now = useNow();
 await ready;
-useCommands(() => agentActs(showTab, () => { learning.open.value = true; }));
+useCommands(() => agentActs(showTab, () => { learning.open.value = true; }, showWindow));
 const tabs = computed(() =>
   agentTabs(
     data.value?.assignments.length ?? 0, data.value?.versions.length ?? 0, data.value?.comparisons.length ?? 0,
@@ -53,6 +56,11 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template v-else-if="tab === 'versions'">
       <AgentVersions v-if="data.versions.length" :versions="data.versions" />
       <BaseEmpty v-else>Pas encore de version : une version naît avec une affectation.</BaseEmpty>
+    </template>
+    <template v-else-if="tab === 'costs'">
+      <div class="agent-costs__window"><BaseSegmented :model-value="period" :options="COST_WINDOWS" label="Fenêtre des coûts" data-test="agent-cost-window" @update:model-value="showWindow" /></div>
+      <AgentCosts v-if="costs.data.value" :costs="costs.data.value" />
+      <BaseNotice v-else-if="costs.error.value" tone="bad" icon="i-lucide-unplug">Impossible de lire les coûts de cet agent.</BaseNotice>
     </template>
     <template v-else-if="tab === 'comparison'">
       <AgentComparison v-if="data.comparisons.length" :comparisons="data.comparisons" :agent="data.agent.id" />

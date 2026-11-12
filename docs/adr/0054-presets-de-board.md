@@ -1,8 +1,8 @@
-# ADR 0053 — Les presets d'un board : un jeu nommé de réglages d'allure, posé d'un coup
+# ADR 0054 — Les presets d'un board : un jeu nommé de réglages d'allure, posé d'un coup
 
 **Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Vient de la carte 47 : passer de « je cadre » à « je
 construis » coûte plusieurs gestes (capacité du board, capacité de chaque état, pause de chaque état) et il faut se souvenir de ce
-qu'on a changé pour revenir en arrière. Le numéro 0052 était déjà pris par deux branches ouvertes, d'où 0053. Ne change ni la file de
+qu'on a changé pour revenir en arrière. Les numéros 0052 et 0053 étaient déjà pris, d'où 0054. Ne change ni la file de
 la brique Card (ADR 0034, 0036, 0037) ni la pause du board (ADR 0048).
 
 ## Les décisions

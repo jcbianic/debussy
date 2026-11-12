@@ -3,6 +3,7 @@
 // an agent given to an owner, played by sessions (ADR 0042): the console shows its current session through the Session brick's components.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
+import { usd } from "../../../../app/utils/format.ts";
 
 export type AssignmentView = Schemas["AssignmentView"];
 export type AssignmentListing = Schemas["AssignmentListing"];
@@ -10,6 +11,7 @@ export type AgentListing = Schemas["AgentListing"];
 export type AgentView = AgentListing["agents"][number];   // a view nested in the listing: the schema has no name of its own for it in the console's use
 export type AgentDetail = Schemas["AgentDetail"];
 export type AgentPost = Schemas["AgentPost"];
+export type AgentCosts = Schemas["AgentCosts"];
 export type AgentAssignment = AgentDetail["assignments"][number];
 export type AgentVersion = AgentDetail["versions"][number];
 export type AgentProposal = AgentDetail["proposals"][number];
@@ -22,8 +24,8 @@ export type ComparedAgent = Schemas["ComparedAgent"];
 /** An agent's page, by its id. */
 export const agentPath = (id: string) => `/organisation/${encodeURIComponent(id)}`;
 
-export type AgentTab = "assignments" | "delegations" | "versions" | "comparison" | "instructions" | "learning";
-const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "comparison", "instructions", "learning"];
+export type AgentTab = "assignments" | "delegations" | "versions" | "costs" | "comparison" | "instructions" | "learning";
+const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "costs", "comparison", "instructions", "learning"];
 type AgentQuery = Record<string, string | (string | null)[] | null | undefined>;
 const first = (v: AgentQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
 
@@ -40,6 +42,7 @@ export const agentTabs = (
   { id: "assignments", label: `Affectations · ${assignments}`, hint: "chacune avec la version de l'agent dont elle est née" },
   { id: "delegations", label: `Délégations · ${delegations}`, hint: "celles que ses affectations ont données, celles qu'il a reçues" },
   { id: "versions", label: `Versions · ${versions}`, hint: "ce que l'agent était à la naissance de ses affectations" },
+  { id: "costs", label: "Coûts", hint: "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution" },
   { id: "comparison", label: `Comparaison · ${posts}`, hint: "les agents de chacun de ses postes, comparés sur les affectations du poste" },
   { id: "instructions", label: "Instructions", hint: "ce qu'est l'agent, ajouté au prompt système de Claude Code" },
   { id: "learning", label: `Apprentissage · ${proposals}`, hint: "ce que ses relectures ont proposé, contre son fichier d'aujourd'hui" },
@@ -50,13 +53,20 @@ export const AGENT_COMMANDS: PageCommands = { page: "Agent", list: [
   { id: "agent.assignments", label: "Affectations", icon: "i-lucide-briefcase", keys: ["a"] },
   { id: "agent.delegations", label: "Délégations", icon: "i-lucide-git-fork", keys: ["d"] },
   { id: "agent.versions", label: "Versions", icon: "i-lucide-history", keys: ["v"] },
+  { id: "agent.costs", label: "Coûts", icon: "i-lucide-chart-column", keys: ["c"] },
+  { id: "agent.window.7", label: "Coûts : 7 jours", icon: "i-lucide-calendar-range", keys: ["w 7"] },
+  { id: "agent.window.30", label: "Coûts : 30 jours", icon: "i-lucide-calendar-range", keys: ["w 3"] },
+  { id: "agent.window.90", label: "Coûts : 90 jours", icon: "i-lucide-calendar-range", keys: ["w 9"] },
+  { id: "agent.window.all", label: "Coûts : tout", icon: "i-lucide-calendar-range", keys: ["w a"] },
   { id: "agent.comparison", label: "Comparaison", icon: "i-lucide-scale", keys: ["o"] },
   { id: "agent.instructions", label: "Instructions", icon: "i-lucide-scroll-text", keys: ["i"] },
   { id: "agent.learning", label: "Apprentissage", icon: "i-lucide-graduation-cap", keys: ["p"] },
   { id: "agent.learn", label: "Apprendre de ses affectations", icon: "i-lucide-sparkles", keys: ["l"] },
 ] };
 
-export const agentActs = (show: (t: AgentTab) => void, learn: () => void) => ({
+export const agentActs = (show: (t: AgentTab) => void, learn: () => void, window: (w: CostWindow) => void) => ({
+  "agent.costs": () => show("costs"), "agent.window.7": () => window("7"), "agent.window.30": () => window("30"), "agent.window.90": () => window("90"),
+  "agent.window.all": () => window("all"),
   "agent.assignments": () => show("assignments"), "agent.delegations": () => show("delegations"), "agent.versions": () => show("versions"), "agent.comparison": () => show("comparison"),
   "agent.instructions": () => show("instructions"), "agent.learning": () => show("learning"), "agent.learn": learn,
 });
@@ -97,3 +107,30 @@ const OUTCOMES: Record<string, [string, string]> = { success: ["réussie", "réu
 /** How the finished assignments ended, in words: « 2 réussies · 1 échouée »; an outcome the console does not know, as the brick above says it. */
 export const comparedOutcomes = (outcomes: Record<string, number>): string =>
   Object.entries(outcomes).map(([o, n]) => `${n} ${OUTCOMES[o]?.[n > 1 ? 1 : 0] ?? o}`).join(" · ") || "—";
+
+/** The windows an agent's costs are read over, by the days they take: 30 is the brick's own, "all" starts at the first session. */
+export type CostWindow = "7" | "30" | "90" | "all";
+export const COST_WINDOWS: { id: CostWindow; label: string }[] = [
+  { id: "7", label: "7 jours" }, { id: "30", label: "30 jours" }, { id: "90", label: "90 jours" }, { id: "all", label: "Tout" },
+];
+
+/** The window the URL asks for; none, or an odd one, is 30 days. */
+export const costWindow = (query: AgentQuery): CostWindow => COST_WINDOWS.find((w) => w.id === first(query.window))?.id ?? "30";
+
+/** What goes into the URL: nothing for 30 days. */
+export const costWindowQuery = (w: CostWindow): Record<string, string> => (w === "30" ? {} : { window: w });
+
+/** What the gateway is asked for a window ending today: nothing for 30 days (its own), the first day for 7 or 90, an empty one for all. */
+export const toCostsQuery = (w: CostWindow, today: Date = new Date()): Record<string, string> => {
+  if (w === "30") return {};
+  if (w === "all") return { since: "" };
+  return { since: new Date(today.getTime() - (Number(w) - 1) * 86_400_000).toISOString().slice(0, 10) };
+};
+
+/** The bars of the histogram of what a session costs: each from-to in dollars, with its number of sessions. */
+export const costBars = (c: AgentCosts) =>
+  c.sessions.histogram.map((b, i) => ({ key: i, label: `${usd(b.low)} à ${usd(b.high)}`, value: b.count, text: String(b.count) }));
+
+/** The bars of the series: a day each, the dollars its sessions cost. */
+export const costDays = (c: AgentCosts) =>
+  c.series.map((d) => ({ key: d.day, label: d.day, value: d.cost_usd, text: `${usd(d.cost_usd)} · ${d.sessions} session(s)` }));

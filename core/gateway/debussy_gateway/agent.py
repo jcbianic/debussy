@@ -11,6 +11,9 @@ GET  /agents                                                every agent declared
 GET  /agents/{id}                                           one agent: its identity, its assignments each with its version, its versions,
                                                             the comparison of each post it holds, its learnings and what they proposed:
                                                             a read of its file, which the console reads once
+GET  /agents/{id}/costs?since=&until=&version=              what a session of it costs: mean, median, p90, histogram, the days' series,
+                                                            over the last 30 days unless `since`/`until` (days) say otherwise (`since=`
+                                                            empty: from the first session); the console reads it when its window changes
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): a learning born; 409 when there is nothing to read
 POST /agents/{id}/conversations                             the Director says something to the agent, in one of its conversations
@@ -32,7 +35,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from debussy.agent import AgentDetail, AgentListing, AgentPersona, AgentProposal, AssignmentDetail, AssignmentListing, Learning
+from debussy.agent import AgentCosts, AgentDetail, AgentListing, AgentPersona, AgentProposal, AssignmentDetail, AssignmentListing, Learning
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
@@ -74,6 +77,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/agents/{id}", response_model=AgentDetail)
     def get_agent(id: str) -> AgentDetail:
         return bricks().assignments.agent(id)
+
+    @r.get("/agents/{id}/costs", response_model=AgentCosts)
+    def agent_costs(id: str, since: str | None = None, until: str | None = None, version: int | None = Query(None, ge=1)) -> AgentCosts:
+        return bricks().assignments.costs(id, since, until, version)
 
     @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
     def learn(id: str, body: Learning) -> Told:
