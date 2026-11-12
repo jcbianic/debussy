@@ -18,7 +18,7 @@ const props = defineProps<{
 const who = defineModel<CardJournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
-const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [c: CardComment]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; file: [key: string] }>();
+const emit = defineEmits<{ tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; file: [key: string] }>();
 const talkView = ref<"chat" | "tree">("chat");
 const TALK_VIEWS = [{ id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "L'orchestrateur et ses sous-sessions" }];
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
@@ -54,7 +54,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </header>
           <p v-if="shelf.description && !shelf.count" class="card-panel__description" data-test="card-description">{{ shelf.description }}</p>
           <CardQuestionnaire v-if="shelf.form === 'questionnaire'" :shelf="shelf" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
-          <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(c) => emit('comment', c)" />
+          <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
           <template v-else>
             <template v-if="shelf.form === 'prototype'">
               <CardPrototypeProposal v-if="proposal" :text="cardPrototypeProposal(proposal, detail.groups)" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />

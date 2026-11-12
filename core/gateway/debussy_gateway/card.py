@@ -25,7 +25,7 @@ POST   /cards/{id}/type                         {to}  its type becomes `to`, one
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
-POST   /cards/{id}/comments                     {artifact, text}  a comment on a capture of it, told to its orchestrator
+POST   /cards/{id}/comments                     {artifact, text, validated} or a list of them: comments on captures of it (a verdict is the Director's), told once
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}, a list of them, or {answers, closing?}  answers to questions of a
                                                  questionnaire on it, a journal line each (all or none), told to its orchestrator in one
                                                  message, a closing word at its end; an option, a note or both: a note alone is a free answer; it moves nothing
@@ -205,7 +205,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.answer(id, body, DIRECTOR)
 
     @r.post("/{id}/comments", response_model=Commented)
-    def comment_card(id: str, body: Comment) -> Commented:
+    def comment_card(id: str, body: Comment | list[Comment]) -> Commented:
         return bricks().cards.comment(id, body, DIRECTOR)
 
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
