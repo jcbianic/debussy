@@ -940,6 +940,20 @@ def test_an_empty_former_repository_key_reads_as_a_board_on_the_product(world, e
     assert "à migrer" not in body
 
 
+def test_a_definition_stored_in_the_former_form_reads_as_before_and_is_flagged(world):
+    plain = TWO + '[[types]]\nid = "card"\nlabel = "Carte"\n'
+    before = world.define("old", plain)
+    legacy = plain.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"')
+    world.outdate("old", legacy)  # what a ledger from before the lot holds: the former form, never read by this grammar's pass
+    restarted = Boards(world.store._ledger, world.sessions, world.assignments, world.folder, product="acme/produit", clock=world.clock)
+    after = restarted.get("old").board
+    for field in ("states", "columns", "types", "start"):
+        assert getattr(after, field) == getattr(before, field)
+    assert shown(after) == [("site", "acme/site", "", True)]
+    assert after.migration == '[[repositories]]\nid = "site"\nrepository = "acme/site"\ndefault = true\n'
+    assert restarted.rules("old").cards.start == "todo"
+
+
 def test_a_legacy_board_is_told_the_text_to_write(world):
     world.define("d", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
     told = world.boards.tell("d", "bonjour")
