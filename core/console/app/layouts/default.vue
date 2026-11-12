@@ -78,7 +78,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
                  :palette-keys="commandKbds(bound, 'palette')" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools>
-          <SessionCapacityCard :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
+          <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
           <InstanceMasterPill v-model="master.draft.value" :sessions="master.sessions.value" :persona="master.persona.value" :busy="master.starting.value"
