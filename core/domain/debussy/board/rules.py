@@ -32,6 +32,7 @@ from debussy.board.views import (
     WaitingView,
 )
 from debussy.kernel.errors import DomainError, invalid, refused
+from debussy.kernel.instance import Archive
 
 
 def core_agent(id: str) -> Agent | None:
@@ -77,10 +78,13 @@ class CycleRules:
         cycle: definition.Cycle,
         briefed: Callable[[str, definition.Definition, d.CardType], str] = prompts.orchestration,
         chance: d.Draw = d.weighted,
+        archive: Archive | None = None,
     ):
         """`board`: the board's id; `x`: its definition, which an orchestrator's brief describes; `cycle`: the cycle judged; `briefed`:
-        what the orchestrator of a type of this cycle is told first; `chance`: how a post draws the agent of an assignment."""
+        what the orchestrator of a type of this cycle is told first; `chance`: how a post draws the agent of an assignment; `archive`:
+        the instance's `[archive]`, whose archivist holds the stage master's post at the final states that name none (ADR 0055)."""
         self._board, self._x, self._cycle, self._briefed, self._chance = board, x, cycle, briefed, chance
+        self._archive = archive
 
     @property
     def board_name(self) -> str:
@@ -290,10 +294,17 @@ class CycleRules:
 
     def stage(self, state: str) -> Orchestration | None:
         """What the stage master of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
-        or is not the board's (ADR 0040). Where it works is no rule: the board's `workdir`."""
+        or is not the board's (ADR 0040). A final state that names none has the instance's archivist, when it declares one, told after
+        `[archive] after` (ADR 0055); a state that names its own keeps it. Where it works is no rule: the board's `workdir`."""
         s = next((s for s in self._cycle.states if s.id == state), None)
-        if s is None or s.master is None:
+        if s is None:
             return None
+        if s.master is None:
+            if not (self._archive and s.end):
+                return None
+            return Orchestration(
+                role=self._archive.agent, brief=prompts.archivist(self._board, self._x), after=self._archive.after, archiving=True
+            )
         brief, role = prompts.stage(self._board, self._x, state), s.master.draw(self._chance)
         return Orchestration(
             role=role,
@@ -334,11 +345,11 @@ class Rules:
     routines: list[RoutineView] = field(default_factory=list)
 
     @classmethod
-    def of(cls, board: str, x: definition.Definition, chance: d.Draw = d.weighted) -> Rules:
-        """`chance`: how its posts draw the agent of an assignment."""
+    def of(cls, board: str, x: definition.Definition, chance: d.Draw = d.weighted, archive: Archive | None = None) -> Rules:
+        """`chance`: how its posts draw the agent of an assignment; `archive`: the instance's, for its cards' final states."""
         return cls(
             columns=[ColumnView.of(c) for c in x.columns],
-            cards=CycleRules(board, x, x.cards, chance=chance),
+            cards=CycleRules(board, x, x.cards, chance=chance, archive=archive),
             lanes=CycleRules(board, x, x.lanes, prompts.lane_orchestration, chance),
             routines=[RoutineView.of(y) for y in x.routines],
         )

@@ -167,6 +167,7 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
+ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0055)
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
 
@@ -950,6 +951,7 @@ class Cards:
         opens its card (ADR 0041). A board that has cards or declares routines is passed over. Idempotent."""
         started: list[int] = []
         opened: list[int] = []
+        archivable = ARCHIVED_PER_PASS  # what is left of this pass for the archivist, across the boards
         with self._lock:
             boards = self._store.boards()
         for board in sorted({*boards, *self._boards.routined()}):
@@ -963,7 +965,7 @@ class Cards:
                     started.append(id)
             opened += self._open_due(board, rules)
             self._announce(board, engine("sweep"))
-            self._stage(board, engine("sweep"))
+            archivable -= self._stage(board, engine("sweep"), archivable)
             self._wakes(board, engine("sweep"))
             self._watch(board, engine("sweep"))
         return Released(started=started, opened=opened)
@@ -1411,20 +1413,24 @@ class Cards:
                         with self._lock:
                             self._store.set_in_line(id, None)
 
-    def _stage(self, board: str, caller: Caller) -> None:
+    def _stage(self, board: str, caller: Caller, archivable: int = ARCHIVED_PER_PASS) -> int:
         """Each card that entered a state naming a stage master is told to it once per entry, in the order they entered: the master is an
-        agent the board owns, born on the first, in the board's workdir (when its state says `master_after`, once the card has stayed that long). A message, never a barrier; one that could not be told (the
-        pause) is told by a later pass."""
+        agent the board owns, born on the first, in the board's workdir (when its state says `master_after`, once the card has stayed that
+        long). A final state that names none has the instance's archivist (ADR 0055), told at most `archivable` cards; how many it was told.
+        A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:
             rules = self._boards.rules(board)
         except DomainError:
-            return
+            return 0
+        archived = 0
         with self._lock:
             live = self._store.listed(board=board)
             told = self._store.stage_told(c.id for c in live)
         for c in sorted(live, key=lambda c: (c.state_at, c.id)):
             o = rules.cards.stage(c.state)
             if o is None or told.get(c.id) == (c.state, c.state_at) or (o.after and shifted(c.state_at, o.after * 60) > self._clock()):
+                continue
+            if o.archiving and archived >= archivable:
                 continue
             with self._lock:
                 came = [e.text for e in self._store.journal(c.id) if e.kind == "state"]
@@ -1437,14 +1443,16 @@ class Cards:
             if not self._tell_agent(
                 board,
                 f"stage-{board}-{c.state}",
-                f"Stage master de l'état {c.state} du board {board}",
-                f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
+                f"{'Archiviste' if o.archiving else 'Stage master'} de l'état {c.state} du board {board}",
+                _archiving(c, rules.cards.outcome(c.state)) if o.archiving else f"{text}\nRelis-la : `debussy card show --id {c.id}`.",
                 o,
                 caller,
             ):
                 continue
+            archived += o.archiving
             with self._lock:
                 self._store.set_stage_told(c.id, (c.state, c.state_at))
+        return archived
 
     def _wakes(self, board: str, caller: Caller) -> None:
         """Each card that entered a state that wakes someone (`wake`: a post, for the request that enters its board's `cadrage`) is told
@@ -1689,6 +1697,18 @@ class Cards:
 
 
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
+
+
+def _archiving(c: CardEntry, outcome: str) -> str:
+    """What the archivist is told of a card that stayed at a final state: the card, and the three things to do, in order (ADR 0055)."""
+    how = "livrée" if outcome == "success" else "fermée sans être livrée"
+    return (
+        f"La carte {c.id} « {c.title} » est {how} : elle est restée à l'état `{c.state}` depuis {c.state_at}. À toi de la ranger :\n"
+        f"1. relis-la : `debussy card show --id {c.id}` et `debussy card timeline --id {c.id}` ;\n"
+        f"2. écris son récap (ce qui a été demandé, fait, ce qui a surpris, ce qui se retient) dans un fichier, puis"
+        f" `debussy card recap --id {c.id} --file <fichier>` : Debussy y ajoute ses chiffres, n'en écris aucun ;\n"
+        f'3. archive-la : `debussy card archive --id {c.id} --reason "<pourquoi>"`.'
+    )
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:
