@@ -2798,100 +2798,6 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("on a 560 px window the send button of the session page and of the board master stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", async () => {
-  const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
-  await page.setViewportSize({ width: 1280, height: 560 });
-  // The send button of the composer `field`, whole in the window, the page itself still.
-  const inView = async (field, what) => {
-    const at = await field.evaluate((el) => ({ button: el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(), window: innerHeight }));
-    assert.ok(at.button.top >= 0 && at.button.bottom <= at.window, `${what}: the button is at ${at.button.top}-${at.button.bottom} in a window of ${at.window}`);
-  };
-  // Enter sends (once the thread is long), Shift+Enter breaks the line and sends nothing; the button is in view at each step.
-  const converse = async (field, thread, what) => {
-    for (let i = 1; i <= 6; i++) {
-      await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
-      await field.press("Enter");
-      await thread.getByText(`${what} ${i} :`).first().waitFor();
-      assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
-    }
-    await inView(field, `${what}, long thread`);
-    await field.fill("une ligne");
-    await field.press("Shift+Enter");
-    assert.equal(await field.inputValue(), "une ligne\n", `${what}: Shift+Enter does not break the line`);
-    await thread.getByText("une ligne").waitFor({ state: "detached", timeout: 500 }).catch(() => {});
-    assert.equal(await thread.getByText("une ligne", { exact: true }).count(), 0, `${what}: Shift+Enter sent`);
-    await field.fill(Array.from({ length: 14 }, (_, i) => `ligne ${i + 1}`).join("\n"));   // more than eight lines: the area stops growing, and scrolls
-    const area = await field.evaluate((el) => ({ shown: el.clientHeight, whole: el.scrollHeight, line: parseFloat(getComputedStyle(el).lineHeight) }));
-    assert.ok(area.whole > area.shown && area.shown <= 8 * area.line + 40, `${what}: the area is ${area.shown} px for ${area.whole} px of text`);
-    await inView(field, `${what}, 14 lines`);
-    await field.fill("");
-  };
-  // A failing send: its notice grows the foot, the button stays in view.
-  const failing = async (field, what) => {
-    const refuse = (route) => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "REFUSED", why: "Refusé pour le test." }) }) : route.fallback();
-    await page.route("**/api/**", refuse);
-    await field.fill("Un message refusé.");
-    await field.press("Enter");
-    await field.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
-    await inView(field, `${what}, failure`);
-    await page.unroute("**/api/**", refuse);
-  };
-  // The session's page.
-  await page.goto(`${BASE}/sessions/demo`);
-  const message = page.locator("[data-test=message]");
-  await message.waitFor();
-  await converse(message, page.locator("[data-test=chat]"), "Page");
-  await failing(message, "Page");
-  // The board's master, in its panel.
-  await page.goto(`${BASE}/boards/flux`);
-  await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
-  await page.locator("[data-test=board-master-pill]").click();
-  const panel = page.locator("[role=dialog]");
-  const talk = panel.locator("[data-test=board-talk]");
-  await talk.waitFor();
-  await converse(talk, panel.locator("[data-test=chat]"), "Master");
-  await failing(talk, "Master");
-  await page.keyboard.press("Escape");
-  // A form's brief starts at its three lines (Enter sending it is tested with the shortcuts' session, above).
-  await page.setViewportSize({ width: 1200, height: 800 });
-  await page.goto(`${BASE}/instance/shortcuts`);
-  const brief = await page.locator("[data-test=shortcuts-ask]").evaluate((el) => ({ shown: el.clientHeight, line: parseFloat(getComputedStyle(el).lineHeight) }));
-  assert.ok(brief.shown >= 3 * brief.line && brief.shown < 4.5 * brief.line + 24, `the brief is ${brief.shown} px for lines of ${brief.line}`);
-  errors.splice(before).forEach((e) => assert.match(e, /409/));
-});
-
-test("on a card's Échange at 560 px tall the send button stays in view, with a long thread and after a failure", async () => {
-  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
-  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange à l'étroit", board: "livraison" }) });
-  const before = errors.length;   // the refused send below is logged by the browser: 409, expected
-  await page.setViewportSize({ width: 1280, height: 560 });
-  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
-  await hydrated();
-  await page.click("[data-test=card-tab-talk]");
-  const tell = page.locator("[data-test=card-tell]");
-  await tell.waitFor();
-  for (let i = 1; i <= 6; i++) {
-    await tell.fill(`Échange ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
-    await tell.press("Enter");
-    await page.locator("[data-test=chat]", { hasText: `Échange ${i} :` }).waitFor();
-  }
-  const inView = () => tell.evaluate((el) => { const b = el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(); return [b.top, b.bottom, innerHeight]; });
-  const [top, bottom, height] = await inView();
-  assert.ok(top >= 0 && bottom <= height, `long thread: the button is at ${top}-${bottom} in a window of ${height}`);
-  const refuse = (route) => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "REFUSED", why: "Refusé pour le test." }) }) : route.fallback();
-  await page.route("**/api/**", refuse);
-  try {
-    await tell.fill("Un message refusé.");
-    await tell.press("Enter");
-    await tell.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
-    const [t, b, h] = await inView();
-    assert.ok(t >= 0 && b <= h, `failure: the button is at ${t}-${b} in a window of ${h}`);
-  } finally { await page.unroute("**/api/**", refuse); }
-  errors.splice(before).forEach((e) => assert.match(e, /409/));
-  await page.setViewportSize({ width: 1200, height: 800 });
-});
-
 test("a link in the meta of a compact header is seen when Tab reaches it: the clip lifts while it holds the focus", async () => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(`${BASE}/instance`);
@@ -3071,6 +2977,121 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
   } finally {   // whatever the test left, a job that still runs is stopped
     for (const id of [1, 2]) await gateway(`/queue/jobs/${id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
   }
+});
+
+test("on a 560 px window the send button of the session page and of the board master stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", async () => {
+  const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
+  await page.setViewportSize({ width: 1280, height: 560 });
+  // The send button of the composer `field`, whole in the window.
+  const inView = async (field, what) => {
+    const at = await field.evaluate((el) => ({ button: el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(), window: innerHeight }));
+    assert.ok(at.button.top >= 0 && at.button.bottom <= at.window, `${what}: the button is at ${at.button.top}-${at.button.bottom} in a window of ${at.window}`);
+  };
+  // Enter sends (once the thread is long), Shift+Enter breaks the line and sends nothing; the button is in view at each step.
+  let posts = 0;
+  const count = (r) => { if (r.method() === "POST" && r.url().includes("/api/")) posts++; };
+  page.on("request", count);
+  const converse = async (field, thread, what) => {
+    posts = 0;
+    for (let i = 1; i <= 6; i++) {
+      await field.fill(`${what} ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+      await field.press("Enter");
+      await thread.getByText(`${what} ${i} :`).first().waitFor();
+      assert.equal(await field.inputValue(), "", `${what}: Enter leaves the text in the area`);
+    }
+    await inView(field, `${what}, long thread`);
+    await field.fill("une ligne");
+    await field.press("Shift+Enter");
+    assert.equal(await field.inputValue(), "une ligne\n", `${what}: Shift+Enter does not break the line`);
+    await field.fill(Array.from({ length: 14 }, (_, i) => `ligne ${i + 1}`).join("\n"));   // more than eight lines: the area stops growing, and scrolls
+    const area = await field.evaluate((el) => ({ shown: el.clientHeight, whole: el.scrollHeight, line: parseFloat(getComputedStyle(el).lineHeight) }));
+    assert.ok(area.whole > area.shown && area.shown <= 8 * area.line + 40, `${what}: the area is ${area.shown} px for ${area.whole} px of text`);
+    await inView(field, `${what}, 14 lines`);
+    await field.fill("");
+    assert.equal(posts, 6, `${what}: ${posts} requests went out for six sends, Shift+Enter sent`);
+  };
+  // A failing send: its notice grows the foot, the button stays in view.
+  const failing = async (field, what) => {
+    const refuse = (route) => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "REFUSED", why: "Refusé pour le test." }) }) : route.fallback();
+    await page.route("**/api/**", refuse);
+    try {
+      await field.fill("Un message refusé.");
+      await field.press("Enter");
+      await field.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
+      await inView(field, `${what}, failure`);
+    } finally { await page.unroute("**/api/**", refuse); }
+  };
+  // The session's page.
+  await page.goto(`${BASE}/sessions/demo`);
+  const message = page.locator("[data-test=message]");
+  await message.waitFor();
+  await converse(message, page.locator("[data-test=chat]"), "Page");
+  await failing(message, "Page");
+  // The board's master, in its panel.
+  await page.goto(`${BASE}/boards/flux`);
+  await page.locator("[data-test=board-master-pill] [data-test=status]").waitFor();
+  await page.locator("[data-test=board-master-pill]").click();
+  const panel = page.locator("[role=dialog]");
+  const talk = panel.locator("[data-test=board-talk]");
+  await talk.waitFor();
+  await converse(talk, panel.locator("[data-test=chat]"), "Master");
+  await failing(talk, "Master");
+  await page.keyboard.press("Escape");
+  // A form's brief starts at its three lines (Enter sending it is tested with the shortcuts' session, above).
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${BASE}/instance/shortcuts`);
+  const brief = await page.locator("[data-test=shortcuts-ask]").evaluate((el) => ({ shown: el.clientHeight, line: parseFloat(getComputedStyle(el).lineHeight) }));
+  assert.ok(brief.shown >= 3 * brief.line && brief.shown < 4.5 * brief.line + 24, `the brief is ${brief.shown} px for lines of ${brief.line}`);
+  page.off("request", count);
+  errors.splice(before).forEach((e) => assert.match(e, /409/));
+});
+
+test("on a card's Échange at 560 px tall the send button stays in view, with a long thread and after a failure", async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange à l'étroit", board: "livraison" }) });
+  const before = errors.length;   // the refused send below is logged by the browser: 409, expected
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await hydrated();
+  await page.click("[data-test=card-tab-talk]");
+  const tell = page.locator("[data-test=card-tell]");
+  await tell.waitFor();
+  for (let i = 1; i <= 6; i++) {
+    await tell.fill(`Échange ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
+    await tell.press("Enter");
+    await page.locator("[data-test=chat]", { hasText: `Échange ${i} :` }).waitFor();
+  }
+  const inView = () => tell.evaluate((el) => { const b = el.closest("form").querySelector("button[type=submit]").getBoundingClientRect(); return [b.top, b.bottom, innerHeight]; });
+  const [top, bottom, height] = await inView();
+  assert.ok(top >= 0 && bottom <= height, `long thread: the button is at ${top}-${bottom} in a window of ${height}`);
+  const refuse = (route) => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "REFUSED", why: "Refusé pour le test." }) }) : route.fallback();
+  await page.route("**/api/**", refuse);
+  try {
+    await tell.fill("Un message refusé.");
+    await tell.press("Enter");
+    await tell.locator("xpath=ancestor::form").locator("[role=alert]").waitFor();
+    const [t, b, h] = await inView();
+    assert.ok(t >= 0 && b <= h, `failure: the button is at ${t}-${b} in a window of ${h}`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-560.png") });   // for a demo, not a check
+  } finally { await page.unroute("**/api/**", refuse); }
+  errors.splice(before).forEach((e) => assert.match(e, /409/));
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("on an 800 px window the composer's area grows with the lines typed", async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/sessions/demo`);
+  const message = page.locator("[data-test=message]");
+  await message.waitFor();
+  await hydrated();
+  const height = () => message.evaluate((el) => el.clientHeight);
+  const start = await height();
+  await message.fill(Array.from({ length: 6 }, (_, i) => `ligne ${i + 1}`).join("\n"));
+  await page.waitForFunction(([el, from]) => el.clientHeight > from, [await message.elementHandle(), start]);
+  assert.ok((await height()) > start);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "composer-grows.png") });   // for a demo, not a check
+  await message.fill("");
 });
 
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
