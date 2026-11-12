@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { cleanEnv } from "./env.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
@@ -66,7 +67,7 @@ before(async () => {
   execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
-    ...process.env, DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
+    ...cleanEnv(process.env), DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream,
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
@@ -1594,6 +1595,7 @@ orchestrator = "card-orchestrator"
 id = "screens"
 label = "Les écrans"
 form = "captures"
+axes = { device = ["mobile", "desktop"] }
 [[states]]
 id = "review"
 label = "En revue"
@@ -1616,33 +1618,27 @@ function solid(w, h, [r, g, b]) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w); ihdr.writeUInt32BE(h, 4); ihdr.set([8, 2, 0, 0, 0], 8);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
 }
-const MANIFEST = `[axes]
-device = ["mobile", "desktop"]
-[[keys]]
-id = "board"
-label = "Le board"
-expect = "La colonne Activité tient sans déborder."
-configs = ["device=mobile", "device=desktop"]
-[[keys]]
-id = "card"
-label = "La carte"
-expect = "Le bandeau de verdict reste visible."
-configs = ["device=desktop"]
-[[shots]]
+const MANIFEST = `[[shots]]
 file = "avant-mobile.png"
 key = "board"
+description = "Le board, sur mobile"
+expect = "La colonne Activité tient sans déborder."
 config = "device=mobile"
 side = "before"
 ref = "v5"
 [[shots]]
 file = "apres-mobile.png"
 key = "board"
+description = "Le board, sur mobile"
+expect = "La colonne Activité tient sans déborder."
 config = "device=mobile"
 side = "after"
 ref = "card-8"
 [[shots]]
 file = "apres-desktop.png"
 key = "board"
+description = "Le board, sur grand écran"
+expect = "La colonne Activité tient sans déborder."
 config = "device=desktop"
 side = "after"
 ref = "card-8"
@@ -1656,24 +1652,26 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   const files = ["avant-mobile.png", "apres-mobile.png", "apres-desktop.png"].map((n) => { const f = join(tmp, n); writeFileSync(f, PIXEL); return f; });
   const manifest = join(tmp, "manifeste.toml");
   writeFileSync(manifest, MANIFEST);
-  const deposit = debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f]));
+  const put = () => debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f]));
+  assert.equal(put().status, 1);   // the card's branch is not there: a version is a commit, none to tie the captures to
+  // The board has no clone here: its cards work in the instance's folder, which gets a repository and the card's branch.
+  execFileSync("git", ["init", "-q"], { cwd: instance });
+  const tree = execFileSync("git", ["hash-object", "-t", "tree", "-w", "--stdin"], { cwd: instance, input: "", encoding: "utf8" }).trim();
+  const commit = execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "commit-tree", tree, "-m", "the card's work"], { cwd: instance, encoding: "utf8" }).trim();
+  execFileSync("git", ["update-ref", `refs/heads/card-${id}`, commit], { cwd: instance });
+  const deposit = put();
   assert.equal(deposit.status, 0, deposit.stderr);
-  const refused = join(tmp, "refuse.toml");
-  writeFileSync(refused, MANIFEST.replace('config = "device=mobile"\nside = "before"', 'config = "device=tablet"\nside = "before"'));
-  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", refused, ...files.flatMap((f) => ["--file", f])).status, 2);   // not an axis value
   await page.goto(`${BASE}/boards/ecrans/cards/${id}?vue=screens`);
   await page.locator("[data-test=card-captures]").waitFor();
   assert.match(await page.locator("[data-test=card-expect]").innerText(), /La colonne Activité tient sans déborder/);
-  assert.match(await page.locator("[data-test=card-key-board]").innerText(), /Le board\s+1\/2/);   // one config of two is paired
+  assert.match(await page.locator("[data-test=card-key-board]").innerText(), /Le board, sur mobile\s+1\/2/);   // the key is told by the description of its captures; one config of two is paired
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /Avant\s+v5/);
   assert.match(await page.locator("[data-test=card-band-after]").innerText(), /Après\s+card-8/);
   assert.equal(await page.locator("[data-test=card-shot-before] img").count(), 1);
   await page.click("[data-test=card-config-1]");   // its before is missing
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /manque/);
   await page.click("[data-test=card-config-0]");
-  await page.click("[data-test=card-key-card]");   // a key none of whose captures is deposited
-  assert.match(await page.locator("[data-test=card-expect]").innerText(), /Le bandeau de verdict/);
-  await page.click("[data-test=card-key-prev]");
+  await page.locator("[data-test=card-captures]").press("ArrowLeft");   // the one key: no stepper is drawn, and the arrow stays on it
   await page.click("button:has-text('Superposition')");
   await page.locator("[data-test=card-overlay] img").first().waitFor();
   assert.equal(await page.locator("[data-test=card-overlay] img").count(), 2);
@@ -1684,8 +1682,8 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   await page.click("[data-test=viewer-full]");   // the whole screen, to navigate and compare there
   await page.locator("[data-test=card-captures][data-full]").waitFor();
   assert.ok(await page.evaluate(() => document.fullscreenElement?.getAttribute("data-test") === "card-captures"));
-  await page.click("[data-test=card-key-next]");   // still navigable
-  await page.click("[data-test=card-key-prev]");
+  await page.locator("[data-test=card-captures]").press("ArrowRight");   // still navigable by the arrows
+  await page.locator("[data-test=card-captures]").press("ArrowLeft");
   await page.click("[data-test=viewer-full]");   // and back
   await page.locator("[data-test=card-captures]:not([data-full])").waitFor();
   await page.fill("[data-test=card-comment-after]", "Le bandeau déborde.");
@@ -1990,12 +1988,12 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
 
 test("the header's capacity card shows the runs over the cap on any page, and its popover sets the cap", async () => {
   for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs
-  await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the card gives way to the crumbs
+  await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the pill gives way to the crumbs
   await page.goto(`${BASE}/account`);   // a page that is not the Sessions'
-  const card = page.locator("[data-test=capacity-pill]");
-  await card.waitFor();
-  assert.match(await card.getAttribute("title"), /0 session\(s\) en cours sur 4/);
-  await card.click();
+  const pill = page.locator("[data-test=capacity-pill]");
+  await pill.waitFor();
+  assert.match(await pill.getAttribute("title"), /0 session\(s\) en cours sur 4/);
+  await pill.click();
   const cap = page.locator("[data-test=capacity-cap]");
   assert.equal((await cap.innerText()).trim(), "4");
   await page.click("[data-test=capacity-more]");
@@ -2204,7 +2202,7 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
 });
 
 test("the images of a demo open in a viewer: a step to the next, zoomed, full screen, closed back to the files", async () => {
-  writeFileSync(join(instance, "boards", "demos.toml"), ECRANS.replace('name = "Écrans"', 'name = "Démos"').replace('id = "screens"\nlabel = "Les écrans"\nform = "captures"', 'id = "demo"\nlabel = "La démo"\nform = "file"'));
+  writeFileSync(join(instance, "boards", "demos.toml"), ECRANS.replace('name = "Écrans"', 'name = "Démos"').replace('id = "screens"\nlabel = "Les écrans"\nform = "captures"\naxes = { device = ["mobile", "desktop"] }', 'id = "demo"\nlabel = "La démo"\nform = "file"'));
   for (let i = 0; i < 100 && (await gateway(`/boards/demos`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo à voir", board: "demos" }) });
   const { id } = await r.json();
