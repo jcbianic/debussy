@@ -1,6 +1,6 @@
 // A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, else the one it opens on: what a decision awaits, else the talk if its orchestrator said what is not read, `useCardSeen`), the state put forward
 // on its course (its journal then shows what was written while the card was there), its journal, the texts of the open tab's
-// deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time), which only
+// deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time) and the split of its cost, which only
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
 // session's run starts or ends, and every 10 s while the card goes on; and the conversation with its orchestrator, read while its tab is open. Both card pages orchestrate through here; the dashboard draws.
 export function useCardPage(id: Ref<string>) {
@@ -41,6 +41,7 @@ export function useCardPage(id: Ref<string>) {
   });
   const timeline = computed(() => timed.data.value ?? null);
   const changes = computed(() => (data.value ? `${data.value.journal.length}|${data.value.sessions.map((s) => `${s.id}:${s.runs}:${s.status}`).join(",")}` : ""));
+  const costed = useCardCost(id, timing, () => changes.value);   // the cost beside the timeline: read when the tab opens and when the card moved
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
   const talk = useCardTalk(() => data.value?.orchestrator?.id ?? "", () => tab.value === CARD_TALK_TAB);
   /** Told to its orchestrator, its conversation is read again (the first message makes it born: the card is read again, which names it). */
@@ -69,5 +70,5 @@ export function useCardPage(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
-  return { ...card, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline };
+  return { ...card, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data };
 }
