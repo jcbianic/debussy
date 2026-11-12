@@ -105,7 +105,7 @@ AZERTY) :
 | Observabilité | `go.observability` | `g o` |
 | Instance | `go.instance` | `g i` |
 | Compte | `go.account` | `g c` |
-| Les onglets d'Observabilité, les autres boards, les boards de l'instance, les raccourcis | `go.…` | — (la palette) |
+| Les autres onglets d'Observabilité, les autres boards, les boards de l'instance, les raccourcis | `go.…` | — (la palette) |
 | Session : la conversation, l'arbre | `session.chat`, `session.tree` | `c`, `a` |
 | Session, dans l'arbre : le lien suivant, le précédent | `session.link.next`, `session.link.previous` | `j`, `k` |
 | Sessions : la page suivante, la précédente | `sessions.page.next`, `sessions.page.previous` | `n`, `p` |
