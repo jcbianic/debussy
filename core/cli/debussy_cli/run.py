@@ -11,7 +11,8 @@ debussy run wait --id N [--timeout S]                wait for a job to end: its 
 debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--reset NAME…] [--json]
                                                      the cap on the jobs at once, the timeout a job gets when it asks for none, the
                                                      machine's level that holds the line; with an option, the Director sets them
-debussy run cancel --id N                            a waiting job never starts; a running one has its process group stopped (SIGTERM, then SIGKILL)
+debussy run cancel --id N                            a waiting job never starts; a running one has its process group stopped (SIGTERM, then SIGKILL);
+                                                     a session cancels its own jobs, the Director any
 
 A job is the caller's: a session (DEBUSSY_SESSION_ID) or the Director. The line is declared, never proven: nothing stops a command from
 running outside it (ADR 0018)."""
@@ -203,8 +204,10 @@ def ceilings(
 @app.command()
 @guarded
 def cancel(id: IdOption) -> None:
-    """Cancel a job: a waiting one never starts, a running one has its whole process group stopped (SIGTERM, then SIGKILL after 5 s)."""
-    typer.echo(job_text(wiring.debussy().queue.cancel(id)))
+    """Cancel a job: a waiting one never starts, a running one has its whole process group stopped (SIGTERM, then SIGKILL after 5 s).
+    Its owner's or the Director's: another session is refused."""
+    d = wiring.debussy()
+    typer.echo(job_text(d.queue.cancel(id, caller_of(d))))
 
 
 @app.command()
