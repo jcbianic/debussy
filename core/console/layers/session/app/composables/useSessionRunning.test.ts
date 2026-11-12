@@ -7,7 +7,7 @@ startEach(import.meta.url);
 
 const listing = (running: number) => ({ capacity: { running, cap: 4, waiting: 0, paused: false } });
 
-test("the runs going are null until read, then the capacity's, whatever page is shown", async () => {
+test("the runs going are null until read, then the capacity's", async () => {
   gateway.on("GET /api/sessions", () => listing(0));
   const { result, unmount } = await mountComposable(() => useSessionRunning());
   await tick(0);

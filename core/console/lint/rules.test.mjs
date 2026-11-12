@@ -41,29 +41,29 @@ test("a component that fetches, navigates or calls a brick's composable is refus
 
 test("a presenter with props and emits passes; a page may orchestrate", async () => {
   assert.deepEqual(await eslintRules("layers/session/app/components/session/Good.vue", vue("defineProps<{ name: string }>();\ndefineEmits<{ go: [] }>();", "<button @click=\"$emit('go')\">{{ name }}</button>")), []);
-  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("const { listing } = useSessionList();\nawait navigateTo('/');", "<AppPage><p>{{ listing }}</p></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("const { listing } = useSessionList();\nawait navigateTo('/');", "<AppPage><p>{{ listing }}</p></AppPage>")), []);
 });
 
 test("a brick's page draws itself in <AppPage>, never in its own frame", async () => {
   for (const template of ['<div class="page"><p>x</p></div>', "<AppPage><BasePageHeader><template #title>x</template></BasePageHeader></AppPage>"]) {
-    assert.ok((await eslintRules("layers/session/app/pages/sessions/bad.vue", vue("", template))).includes("vue/no-restricted-syntax"), template);
+    assert.ok((await eslintRules("layers/session/app/pages/observability/sessions/bad.vue", vue("", template))).includes("vue/no-restricted-syntax"), template);
   }
-  assert.ok((await eslintRules("layers/session/app/pages/sessions/bad.vue", vue("", '<AppPage v-if="a"><p>x</p></AppPage>\n  <div v-else />'))).includes("vue/no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>x</template><p>y</p><template #rail><p>z</p></template></AppPage>\n  <AppPage v-else />')), []);
+  assert.ok((await eslintRules("layers/session/app/pages/observability/sessions/bad.vue", vue("", '<AppPage v-if="a"><p>x</p></AppPage>\n  <div v-else />'))).includes("vue/no-restricted-syntax"));
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>x</template><p>y</p><template #rail><p>z</p></template></AppPage>\n  <AppPage v-else />')), []);
 });
 
 test("a brick binds no key of its own: it declares its commands, the layout binds the one keymap", async () => {
   const binds = "defineShortcuts({ c: () => undefined });";
-  for (const path of ["layers/session/app/pages/sessions/bad.vue", "layers/session/app/components/session/Bad.vue", "app/components/app/Bad.vue"]) {
+  for (const path of ["layers/session/app/pages/observability/sessions/bad.vue", "layers/session/app/components/session/Bad.vue", "app/components/app/Bad.vue"]) {
     assert.ok((await eslintRules(path, vue(binds))).includes("no-restricted-syntax"), path);
   }
   assert.ok((await eslintRules("layers/session/app/composables/useBad.ts", `export const useBad = () => ${binds}\n`)).includes("no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("layers/session/app/pages/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>x</p></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>x</p></AppPage>")), []);
 });
 
 test("the shell names no brick, except the layout", async () => {
   assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => useSessionList();\n")).includes("no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useSessionNav()];", "<div><p>{{ bricks }}</p><slot /></div>")), []);
+  assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav()];", "<div><p>{{ bricks }}</p><slot /></div>")), []);
 });
 
 test("a layer imports nothing from another layer, the shell nothing from a layer", async () => {
@@ -119,7 +119,7 @@ test("a session's page is built by sessionPath alone: a link by its name, in a t
 test("a layer calls neither the composable nor the component of another layer, which Nuxt's auto-imports let through without an import", async () => {
   for (const [path, script, template] of [
     ["layers/board/app/pages/boards/bad.vue", "const journal = useCardJournal();", "<AppPage />"],
-    ["layers/session/app/pages/sessions/bad.vue", "const boards = useBoardList();", "<AppPage />"],
+    ["layers/session/app/pages/observability/sessions/bad.vue", "const boards = useBoardList();", "<AppPage />"],
     ["layers/board/app/components/board/Bad.vue", "", "<CardJournal />"],
     ["layers/card/app/components/card/Bad.vue", "", '<host-chart :period="p" />'],
     ["layers/instance/app/pages/instance/bad.vue", "", "<AppPage><AccountQuota /></AppPage>"],
@@ -139,7 +139,7 @@ test("a layer's own composables and components, the shell's and the base's, are 
   assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const b = useBoard(ref('x'));\nconst folds = useBoardFolds();", "<AppPage><p>{{ b }}{{ folds }}</p><BoardRail /><BaseColumns /><BaseFold title='x' /><UButton /><NuxtLink to='/' /></AppPage>")), []);
   assert.deepEqual(await eslintRules("layers/card/app/composables/useGood.ts", "export const useGood = () => useCardsApi();\n"), []);   // « Cards… » is the card layer's own
   assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const n = useCardinality();\nconst h = useHostname();", "<AppPage><p>{{ n }}{{ h }}</p><LazyBoardRail /></AppPage>")), []);   // only a name that is a layer's, up to a plural, is its
-  assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useSessionNav(), useBoardNav()];", "<div><AccountLink /><p>{{ bricks }}</p><slot /></div>")), []);   // the rule is for layers/: the layout, the shell's composition root, composes the bricks
+  assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav(), useAgentNav()];", "<div><AccountLink /><p>{{ bricks }}</p><slot /></div>")), []);   // the rule is for layers/: the layout, the shell's composition root, composes the bricks
 });
 
 test("the session layer's components may be drawn by any layer: a session is shown only through them", async () => {
