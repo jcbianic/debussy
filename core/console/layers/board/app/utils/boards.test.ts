@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, BOARD_POST_MODEL_TEXT } from "./boards.ts";
+import { boardRecentConversations, boardAgents, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryText, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, BOARD_POST_MODEL_TEXT } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], watch: null, repository: "acme/p", product: true, problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repository: "", product: false, problem: "decisions : se déclare dans un type de carte" };
 
@@ -289,6 +289,20 @@ test("a column's limit is drawn for a state the board knows and works at, never 
   assert.equal(boardLimitedState(states, "review"), undefined);
 });
 
+test("the sidebar groups the boards: a heading for a named group, a divider between unnamed ones, a tag on the self board", () => {
+  const at = (id: string, group: string, group_rank: number, is_self = false): BoardView => ({ ...BOARD, id, name: id, group, group_rank, is_self });
+  const items = boardNavItems([at("a", "Inklyne", 0), at("b", "Inklyne", 0), at("c", "", 1), at("d", "", 2, true), at("e", "Autre", 3)]);
+  assert.deepEqual(items.map((i) => [i.id, i.heading, i.divider, i.tag]), [
+    ["board-a", "Inklyne", undefined, undefined],   // the first group opens with its heading
+    ["board-b", undefined, undefined, undefined],   // the same group: nothing between
+    ["board-c", undefined, true, undefined],        // an unnamed group: a divider
+    ["board-d", undefined, true, "self"],           // another unnamed group, kept apart from its neighbour: a divider; the self board's tag
+    ["board-e", "Autre", undefined, undefined],     // a heading is separation enough
+  ]);
+  assert.deepEqual(boardNavItems([at("a", "", 0), at("b", "", 0)]).map((i) => [i.heading, i.divider]), [[undefined, undefined], [undefined, undefined]]);   // no groups: as before
+  assert.equal(boardSelfTag, "self");
+});
+
 const conversation = (name: string, born_at: string, archived = false) => ({ name, born_at, archived }) as BoardConversation;
 
 test("the rail lists a board's three most recent conversations that are not archived, in the order the brick gave them", () => {
@@ -342,4 +356,10 @@ test("a board's look form starts from its words, needs a name, and is sent trimm
   assert.equal(canSetBoardLook(form), true);
   assert.equal(canSetBoardLook({ ...form, name: "  " }), false);
   assert.deepEqual(toBoardLookRequest({ ...form, name: " Autre ", description: " Dit. " }), { name: "Autre", description: "Dit.", icon: "kanban", color: "blue" });
+});
+
+test("a post's board between two groups does not break them: the groups are read among the boards the sidebar shows", () => {
+  const at = (id: string, group: string, group_rank: number, post = false): BoardView => ({ ...BOARD, id, name: id, group, group_rank, post });
+  const items = boardNavItems([at("a", "G", 0), at("poste-x", "", 1, true), at("b", "G", 0)]);
+  assert.deepEqual(items.map((i) => [i.id, i.heading, i.divider]), [["board-a", "G", undefined], ["board-b", undefined, undefined]]);
 });

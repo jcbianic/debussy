@@ -1,0 +1,300 @@
+"""service: `Queue`, the deep module of the Queue brick: the long commands the instance's sessions and Director ask to run, in line
+(ADR 0052).
+
+  submit(argv, cwd, caller, timeout_s)   a job, queued (refused during the pause) with the terms of its owner's group copied on it, and the pass
+                                         at once; its view
+  get(id) / list()                       a job / every job: its state, its place in line and why it waits. `list` reads the ledger alone (the console
+                                         polls it) and says only the capacity; `get` also reads the machine, to say that it is what holds a job
+  wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
+  output(id, offset)                     what the job wrote from `offset` on, read from its file (a verb of its own, not polled)
+  cancel(id)                             a waiting job never starts; a running one has its process group stopped
+  ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
+                                         code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
+  sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
+                                         then as many starts as the cap and the machine's pressure allow (read once, with the lock released)
+
+A job is claimed (`running`, no pid) in one transaction, started with the ledger's lock released, then given its pid: two passes never
+start the same job. A claimed job whose start never ended (the sweeper died there) is lost after `START_GRACE`. A job is marked ended
+(`cancelled`, `expired`) before its group is stopped, so that nothing reads it as lost; stopping waits up to the executor's grace (5 s)
+with the lock released, and a cancelled job's place is free during it: a known, bounded overlap. A group that survives SIGKILL is said
+by `cancel` (SURVIVORS), and by nothing in the pass."""
+
+from __future__ import annotations
+
+import builtins
+import shlex
+import sqlite3
+import time
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+
+from debussy.kernel import caller as who
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import now, seconds
+from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.sqlite import Ledger
+from debussy.queue import model as d
+from debussy.queue.runner import Executor
+from debussy.queue.store import QueueStore
+from debussy.queue.views import Ceilings, JobView, OutputView, SetCeilings, Swept
+
+
+class Queue:
+    def __init__(
+        self,
+        ledger: Ledger,
+        executor: Executor,
+        *,
+        env: Mapping[str, str] | None = None,
+        paused: Callable[[], bool] = lambda: False,
+        pressure: Callable[[], d.Pressure] = d.Pressure,
+        terms_for: Callable[[str], d.Terms] = lambda owner: d.Terms(),
+        clock: Callable[[], str] = now,
+        sleep: Callable[[float], None] = time.sleep,
+        poll: float = 0.5,
+    ):
+        self._store, self._lock, self._executor, self._base = QueueStore(ledger), ledger.lock, executor, d.baseline(env or {})
+        self._paused, self._pressure, self._terms_for, self._clock, self._sleep, self._poll = (
+            paused,
+            pressure,
+            terms_for,
+            clock,
+            sleep,
+            poll,
+        )
+
+    def submit(self, argv: Sequence[str], cwd: str, caller: Caller, timeout_s: int | None = None) -> JobView:
+        if not argv or not argv[0]:
+            raise invalid("COMMAND", "aucune commande à lancer")
+        if timeout_s is not None and timeout_s < 1:
+            raise invalid("TIMEOUT", "le délai est d'au moins une seconde")
+        paused, owner = self._paused(), who.key(caller)
+        terms = self._terms_for(owner)  # what the owner's group asks, read outside the ledger's lock, kept on the job
+        with self._lock, self._store.transaction():
+            now_ = self._now()
+            verdict = d.admit(d.Facts(paused, len(self._store.running()), now_.cap))
+            if isinstance(verdict, d.Refused):
+                raise refused(verdict.code, verdict.why)
+            id = self._store.add(owner, shlex.join(argv), cwd, self._clock(), timeout_s or now_.timeout_s, terms.group, terms.share)
+        self.sweep()
+        return self.get(id)
+
+    def get(self, id: int) -> JobView:
+        machine = self._pressure()  # the machine is read outside the ledger's lock
+        with self._lock:
+            job = next((j for j in self._views(machine) if j.id == id), None)
+        if job is None:
+            raise not_found("JOB", f"aucun job {id}")
+        return job
+
+    def list(self) -> builtins.list[JobView]:
+        with self._lock:
+            return self._views()
+
+    def wait(self, id: int, timeout: float | None = None) -> JobView:
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            self.sweep()
+            job = self.get(id)
+            if job.state in d.ENDED or (deadline is not None and time.monotonic() >= deadline):
+                return job
+            self._sleep(self._poll)
+
+    def output(self, id: int, offset: int = 0) -> OutputView:
+        self.get(id)
+        text, next_offset = self._executor.output(id, offset)
+        return OutputView(text=text, offset=next_offset)
+
+    def cancel(self, id: int) -> JobView:
+        with self._lock, self._store.transaction():
+            row = self._store.get(id)
+            if row is None:
+                raise not_found("JOB", f"aucun job {id}")
+            if row["state"] not in ("queued", "running"):
+                raise refused("ENDED", f"le job {id} est déjà terminé")
+            self._store.end(id, "cancelled", self._clock(), None, was=row["state"])
+            pid = row["pid"]
+        if pid is not None and not self._executor.stop(pid):
+            raise refused("SURVIVORS", f"le groupe de processus du job {id} n'a pas disparu : arrêtez-le à la main (pid {pid})")
+        return self.get(id)
+
+    def ceilings(self) -> Ceilings:
+        with self._lock:
+            return self._ceilings()
+
+    def set_ceilings(self, req: SetCeilings, caller: Caller = DIRECTOR) -> Ceilings:
+        """Set the cap, the default timeout, the holding level, and hand back what `reset` names. The Director's; nothing is written when
+        any part of the request is refused. Lowering the cap stops no job: it holds what would start (ADR 0034, D5)."""
+        d.ceilings_director_only(caller)
+        sets = {
+            name: value
+            for name, value in (
+                ("cap", None if req.cap is None else d.checked_cap(req.cap)),
+                ("timeout", None if req.timeout_s is None else d.checked_timeout(req.timeout_s)),
+                ("hold_at", None if req.hold_at is None else d.checked_hold_at(req.hold_at)),
+            )
+            if value is not None
+        }
+        if unknown := [name for name in req.reset if name not in d.CEILINGS]:
+            raise invalid("CEILINGS", f"à rendre : {', '.join(d.CEILINGS)}, pas {', '.join(unknown)}")
+        if both := sorted(set(sets) & set(req.reset)):
+            raise invalid("CEILINGS", f"un plafond se règle ou se rend, pas les deux : {', '.join(both)}")
+        if not (sets or req.reset):
+            raise invalid("CEILINGS", "un plafond à régler : cap, timeout_s ou hold_at, ou à rendre avec reset")
+        with self._lock, self._store.transaction():
+            for name, value in sets.items():
+                self._store.set_ceiling(name, value)
+            for name in req.reset:
+                self._store.set_ceiling(name, None)
+            return self._ceilings()
+
+    def sweep(self) -> Swept:
+        paused, machine = self._paused(), self._pressure()
+        ended, lost = self._reap()
+        expired = self._expire()
+        return Swept(started=self._start(paused, machine), ended=ended, lost=lost, expired=expired)
+
+    # --------------------------------------------------------------- internal
+
+    def _now(self) -> d.Baseline:
+        """The ceilings in force: the ledger's where the Director set one, else the environment's, else the code's. Inside the lock."""
+        row = self._store.ceilings()
+        b = self._base
+        return d.Baseline(
+            cap=row["cap"] if row and row["cap"] is not None else b.cap,
+            timeout_s=row["timeout_s"] if row and row["timeout_s"] is not None else b.timeout_s,
+            hold_at=row["hold_at"] if row and row["hold_at"] is not None else b.hold_at,
+        )
+
+    def _ceilings(self) -> Ceilings:
+        row, b = self._store.ceilings(), self._base
+        said = {
+            name: row is not None and row[column] is not None
+            for name, column in (("cap", "cap"), ("timeout", "timeout_s"), ("hold_at", "hold_at"))
+        }
+        now_ = self._now()
+        source = {name: "ledger" if said[name] else b.source(name) for name in d.CEILINGS}
+        return Ceilings.model_validate(
+            {
+                "cap": now_.cap, "cap_source": source["cap"], "timeout_s": now_.timeout_s, "timeout_source": source["timeout"],
+                "hold_at": now_.hold_at, "hold_at_source": source["hold_at"],
+            }
+        )  # fmt: skip
+
+    def _views(self, machine: d.Pressure | None = None) -> builtins.list[JobView]:
+        """Every job as its view, the lock held: a waiting job knows its place and, from the cap and the `machine` it is given, why it waits."""
+        rows = self._store.jobs()
+        running = [r for r in rows if r["state"] == "running"]
+        by_group = Counter(r["group_key"] for r in running if r["group_key"])
+        now_ = self._now()
+        waiting = [r["id"] for r in rows if r["state"] == "queued"]
+
+        def why(r: sqlite3.Row) -> str:
+            facts = d.Facts(
+                False,
+                len(running),
+                now_.cap,
+                machine or d.Pressure(),
+                now_.hold_at,
+                0,
+                r["group_key"],
+                by_group[r["group_key"]],
+                r["group_share"],
+            )
+            verdict = d.admit(facts)
+            return verdict.why if isinstance(verdict, d.Held) else "en attente de la passe du moteur"
+
+        return [
+            JobView.model_validate(
+                {
+                    **dict(r),
+                    "owner_name": r["owner"],
+                    "place": waiting.index(r["id"]) + 1 if r["state"] == "queued" else None,
+                    "held_by": why(r) if r["state"] == "queued" else "",
+                    "lost": r["state"] == "done" and r["returncode"] is None,
+                }
+            )
+            for r in rows
+        ]
+
+    def _reap(self) -> tuple[int, int]:
+        """The running jobs that ended: read outside the lock (a process, a file), written in a transaction. A job that is gone with
+        no return code is lost."""
+        at = self._clock()
+        with self._lock:
+            rows = self._store.running()
+            running = [(r["id"], r["pid"]) for r in rows if r["pid"] is not None]
+            unstarted = [r["id"] for r in rows if r["pid"] is None and seconds(r["started_at"], at) >= d.START_GRACE]
+        ended, lost = 0, 0
+        for id in unstarted:  # claimed, and the start never ended
+            with self._lock, self._store.transaction():
+                self._store.end(id, "done", at, None)
+            ended, lost = ended + 1, lost + 1
+        for id, pid in running:
+            alive = self._executor.alive(pid)
+            rc = self._executor.exit_code(id)
+            if alive and rc is None:
+                continue
+            with self._lock, self._store.transaction():
+                self._store.end(id, "done", self._clock(), rc)
+            ended, lost = ended + 1, lost + (rc is None)
+        return ended, lost
+
+    def _expire(self) -> int:
+        """The running jobs past their timeout: marked `expired`, then their group stopped, the lock released."""
+        at = self._clock()
+        with self._lock:
+            due = [
+                (r["id"], r["pid"])
+                for r in self._store.running()
+                if r["pid"] is not None and seconds(r["started_at"], at) >= r["timeout_s"]
+            ]
+        expired = 0
+        for id, pid in due:
+            with self._lock, self._store.transaction():
+                marked = self._store.end(id, "expired", at, None)
+            if marked:
+                self._executor.stop(pid)
+                expired += 1
+        return expired
+
+    def _start(self, paused: bool, machine: d.Pressure) -> int:
+        started = 0
+        while True:
+            with self._lock, self._store.transaction():
+                now_, running = self._now(), self._store.running()
+                by_group = Counter(r["group_key"] for r in running if r["group_key"])
+                chosen = None
+                for row in self._store.queued():  # in the order they were asked; one held by its group's share lets the ones behind pass
+                    verdict = d.admit(
+                        d.Facts(
+                            paused,
+                            len(running),
+                            now_.cap,
+                            machine,
+                            now_.hold_at,
+                            started,
+                            row["group_key"],
+                            by_group[row["group_key"]],
+                            row["group_share"],
+                        )
+                    )
+                    if isinstance(verdict, d.Go):
+                        chosen = row
+                        break
+                    if not (isinstance(verdict, d.Held) and verdict.code == "GROUP"):
+                        return started
+                if chosen is None or not self._store.claim(chosen["id"], self._clock()):
+                    return started
+                id, command, cwd = chosen["id"], chosen["command"], chosen["cwd"]
+            try:
+                pid = self._executor.start(id, command, cwd)
+            except OSError:
+                with self._lock, self._store.transaction():
+                    self._store.end(id, "done", self._clock(), 127)
+            else:
+                with self._lock, self._store.transaction():
+                    recorded = self._store.set_pid(id, pid)
+                if not recorded:  # cancelled while it started: nothing may run on
+                    self._executor.stop(pid)
+            started += 1

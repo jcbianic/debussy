@@ -1,0 +1,71 @@
+"""queue: the Queue brick, the line of the long commands the instance's sessions ask to run (ADR 0052): a job, its owner, its state,
+its place in line. It names no other brick, and reads none (Session's runs are not its jobs): its owners are opaque keys.
+
+Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
+another brick, an extension):
+
+    from debussy.queue import Queue
+    queue.submit(["pnpm", "e2e"], cwd, caller)   # JobView: queued, or already running
+    queue.get(id); queue.list()                  # JobView: its state, its place in line, why it waits, its return code
+    queue.wait(id, timeout)                      # the pass until the job ends (or `timeout` seconds): its JobView
+    queue.output(id, offset)                     # what it wrote from `offset` on
+    queue.cancel(id)                             # a waiting job never starts; a running one has its group stopped
+    queue.ceilings(); queue.set_ceilings(req, caller)   # the cap, the default timeout, the holding level: the Director's to set
+    queue.sweep()                                # the engine's pass: ends, lost ones, expired ones, starts (Swept)
+
+    duration(text)          a duration in seconds, from `90`, `90s`, `5m`, `2h`
+    Pressure                how loaded the machine is (a level, what is loaded): the composition root reads it for the queue
+    Terms                   what an owner's group asks (a group, its share): the composition root reads them for the queue
+    wire(ledger, settings, pressure=, terms_for=)   the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
+    SCHEMA_V1…V3            its tables (jobs, and the group's terms on them; the ceilings), entries of the one ledger's migrations (`debussy.schema`)
+
+DEBUSSY_QUEUE_CAP       the most jobs running at once (default: 1, from 1 to 8)
+DEBUSSY_QUEUE_TIMEOUT   the timeout of a job that asks for none, in seconds or `45m` (default: 30 minutes, 1 minute to 24 hours)
+DEBUSSY_QUEUE_HOLD_AT   the machine's level from which the line holds, `warn` or `bad` (default: bad). The ledger's ceilings come over these.
+
+Behind it, the brick's own files: model.py (the states, the bounds, the admission: pure), views.py (pure), store.py (its table),
+service.py (`Queue`), runner.py + _supervise.py (the real executor, a supervisor per job in its own process group), fake.py (the
+executor of tests). Refusals are `kernel.errors.DomainError`s. The terms are the board's share, set in the ledger by Board (ADR 0052)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from debussy.kernel.settings import Settings
+from debussy.kernel.sqlite import Ledger
+from debussy.queue.fake import FakeExecutor
+from debussy.queue.model import Pressure, Terms, duration
+from debussy.queue.runner import Local
+from debussy.queue.service import Queue
+from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
+from debussy.queue.views import Ceilings, JobView, SetCeilings, Swept
+
+
+def wire(
+    ledger: Ledger,
+    settings: Settings,
+    *,
+    pressure: Callable[[], Pressure] = Pressure,
+    terms_for: Callable[[str], Terms] = lambda owner: Terms(),
+) -> Queue:
+    """The brick on the ledger and on this machine; its variables are read from `settings.env` (refused outside their bounds). `pressure`: how
+    loaded the machine is and `terms_for` what an owner's group asks, which the composition root reads for it (the queue names no brick):
+    unloaded and no group when none is given."""
+    return Queue(ledger, Local(settings.runtime / "jobs"), env=settings.env, paused=settings.paused, pressure=pressure, terms_for=terms_for)
+
+
+__all__ = [
+    "SCHEMA_V1",
+    "SCHEMA_V2",
+    "SCHEMA_V3",
+    "Ceilings",
+    "FakeExecutor",
+    "JobView",
+    "Pressure",
+    "Queue",
+    "SetCeilings",
+    "Swept",
+    "Terms",
+    "duration",
+    "wire",
+]

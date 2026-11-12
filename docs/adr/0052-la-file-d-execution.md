@@ -1,0 +1,85 @@
+# ADR 0052 — La file d'exécution : une brique pour les commandes longues
+
+**Statut** : proposé (2026-11-11), cadrage de la carte 23 validé par le Directeur (« Go », et « `debussy test` me semble une bonne approche »), amendé par ses réponses : hook `PreToolUse`, capacité par défaut et délai configurables, seuil `warn` de Host configurable.
+Ce premier jet n'en livre que le squelette ; chaque décision ci-dessous est livrée par la tranche qui l'écrit. S'appuie sur l'ADR 0014 (les
+briques et leurs quatre places), l'ADR 0016 (une brique ne nomme que celles au-dessous d'elle), l'ADR 0017 (A9 : ce qu'une brique dit d'une autre
+lui est remis par `build.py`), l'ADR 0018 (l'identité est déclarée, jamais prouvée), l'ADR 0019 (Host), l'ADR 0034 (D5 : baisser ne coupe personne)
+et l'ADR 0049 (les plafonds, leur précédence).
+
+## Le problème
+
+Plusieurs sessions, d'une ou de plusieurs instances, lancent à la fois des commandes lourdes (`node --test` des e2e, une quinzaine de
+`chrome-headless-shell`, `debussy test`, des builds) : la charge monte à ~29 et chaque exécution ralentit les autres. La porte `CAPACITY` de
+Session (ADR 0049) plafonne les runs de `claude -p`, pas les commandes que ces runs lancent dans leur shell ; le niveau de Host n'est lu par
+aucune porte.
+
+## Les décisions
+
+**D1. Une brique, `Queue` (« la file »), pas un outil.** La file est partagée par toute l'instance, survit aux sessions qui l'appellent, a un état
+durable (en attente, en cours, terminée, annulée, expirée), une sortie, un code retour et un historique que la console montre ; elle demande une
+table, un ordre de service et une passe : un contexte borné (ADR 0014). Un verrou de fichier ne dirait ni qui attend ni depuis quand, et ne tuerait
+pas l'arbre d'un job annulé. Elle vit aux quatre places : `domain/debussy/queue/`, `debussy run`, `/queue`, `console/layers/queue/`.
+
+**D2. Au niveau de Session, sans nommer aucune brique.** Comme Host (ADR 0019), la file est au pied de l'empilement : ses propriétaires sont des
+clés opaques (`session:<id>`, `director`, ADR 0016) et elle ne lit pas les runs de Session. Elle lira le niveau de Host sans le nommer : `build.py`
+lui remettra un rappel `Callable[[], Level]` (même recette que `commands_on_board`, ADR 0017 A9), si bien que le contrat des couches ne gagne
+aucune arête. (Écarté : la placer au-dessus de Host, une arête de plus.)
+
+**D3. Le job.** Une ligne de `jobs` : propriétaire, commande, répertoire, état, instants de dépôt, de départ et de fin, pid, code retour, délai. Un
+job est exécuté par un superviseur dans son propre groupe de processus, sa sortie écrite dans `<runtime>/jobs/<id>.out`. Le propriétaire est
+l'appelant dérivé (`DEBUSSY_SESSION_ID`, sinon le Directeur). Livré : la table (`SCHEMA_V1`, avec `group_key` et `timeout_s` pour la suite), les états (`model.STATES`), `Queue.list()` (tranche 1) ; `submit`, `get`, `wait`, `output`, la passe, le superviseur et `debussy run` (tranche 2).
+
+**D4. Admission, pure** comme `session.gates.admit` (`queue/model.py`). Le PAUSE refuse ; la **capacité** retient (le job est gardé, la passe le démarre quand
+une place se libère, dans l'ordre d'arrivée) ; **la machine retient** (livré, tranche 5) : un niveau au moins égal à `hold_at` (réglage d'instance, `bad` par défaut ;
+`warn` le fait retenir dès `warn`) garde le job en attente, jamais un job qui court n'est interrompu ; à `warn`, quand la file retient à `bad`, la passe ne démarre
+qu'**un** job par tour. Baisser la capacité n'interrompt rien (ADR 0034 D5). Queue ne nomme pas Host : `build.py` lui remet `queue_pressure(host)`, un rappel
+`() -> Pressure` (niveau, et en mots ce qui est chargé) qui lit **le pire du CPU et de la mémoire** dans les mesures de Host, non son niveau global, qui compte aussi le swap
+(en `warn` à lui seul, d'ordinaire) et le disque : attendre ne libère ni l'un ni l'autre. Le rappel est appelé **sans le verrou du grand livre**, une fois par passe et
+par `get` ; `list`, que la console sonde, ne lit pas la machine et ne dit que la capacité (« en attente de la passe du moteur » sinon) ; `run show` dit « machine saturée :
+cpu 91 % : en attente ». Limite connue : les mesures de CPU de Host retardent d'un échantillon, d'où le job par tour à `warn`.
+
+**D5. Les réglages d'instance sont une ligne du grand livre** (livré, tranche 4). La table `queue_ceilings` (`id` = 1 ; `cap`, `timeout_s`, `hold_at`, nuls
+tant que rien n'est réglé) est celle de la brique Queue. Précédence de l'ADR 0049 D2 : le grand livre, puis `DEBUSSY_QUEUE_CAP`, `DEBUSSY_QUEUE_TIMEOUT`,
+`DEBUSSY_QUEUE_HOLD_AT`, puis le code : **cap 1** (de 1 à 8), **délai 30 min** (de 1 min à 24 h, `45m` ou des secondes), **niveau qui retient `bad`**
+(`warn` ou `bad`). Une variable hors de ses bornes fait refuser le démarrage et se nomme. `Ceilings` dit d'où vient chaque valeur (`ledger`, `env`,
+`default`) et les bornes ; rendre la main (`reset`) remet une valeur à l'environnement. Le Directeur règle (`DIRECTOR_ONLY`, exit 3), tout le monde lit
+(ADR 0049 D3) : `debussy run ceilings [--cap N] [--timeout D] [--hold-at warn|bad] [--reset NAME]`. Les bornes sont écrites deux fois, dans `model.py`
+(le domaine, qui valide avant d'écrire) et dans les contraintes SQL de la migration (la borne dure). Baisser le plafond n'interrompt rien (ADR 0034 D5).
+`hold_at` n'est que stocké et lu : la porte du niveau de Host est la tranche 5. Ce que le board peut déclarer par-dessus (une part, un délai, un seuil)
+est la tranche 6 ; le délai d'un job reste borné par son seul `--timeout` (au moins une seconde), non par un plafond d'instance.
+
+**D5 bis. La part d'un board est dans le grand livre** (livré, tranche 6), non dans `boards/<id>.toml` : comme la capacité d'un board (ADR 0034 D1), le Directeur la
+retouche souvent et le fichier est versionné. Board détient le réglage (table `board_queue_share`, `Boards.set_queue_share` / `queue_share`, `debussy board queue-share`,
+le Directeur seul, de 0 à 99, 0 pour rien) ; Queue ne lit aucun board : `build.py` lui remet `queue_terms(cards, boards)`, un rappel `owner -> Terms(group, share)` composé de
+Session et de Card (`Cards.home` : la carte, ou le board dont le maître est la session) et de Board (la part). Les termes sont **copiés sur le job au dépôt** (`group_key` et
+`group_share`, `SCHEMA_V3`) : un job garde ceux de son dépôt, et le callback est appelé sans le verrou du grand livre. La passe retient un job dont le groupe a atteint sa
+part, **en plus** du plafond d'instance (qui parle d'abord : une part au-dessus du plafond ne le dépasse jamais) ; un job ainsi retenu ne bloque pas ceux qui le suivent
+(un autre board, un propriétaire sans board), qui passent. Un propriétaire sans board, le Directeur ou une session inconnue n'ont que le plafond d'instance.
+
+**D6. Délai : celui du job** (`timeout_s`, que `--timeout` fixe ; à défaut, le réglage d'instance de D5, copié sur la ligne au dépôt : un job garde le sien). À l'échéance le job est `expired` ; à l'annulation comme à
+l'échéance, SIGTERM au groupe, puis SIGKILL après un répit de 5 s s'il reste des survivants, et la disparition du groupe est vérifiée. Un
+processus qui quitte le groupe (`setsid`) échappe : la file n'est pas un bac à sable. Livré (tranche 3) : le délai est celui du job (`timeout_s`) ; un job
+en attente annulé ne démarre jamais ; un job marqué `cancelled` ou `expired` avant que son groupe soit arrêté (jamais lu comme perdu), sa place libre
+pendant le répit (chevauchement borné) ; un job réservé dont le démarrage n'aboutit pas est perdu après une minute.
+
+**D7. Contraindre les sessions : la consigne, un hook `PreToolUse` sur `Bash`, et `debussy test` / l'e2e qui se mettent eux-mêmes en file** quand
+`DEBUSSY_SESSION_ID` est posé : la voie la plus courte devient la voie sûre. Le hook (sa pose par le runner, ce qu'il fait d'une commande lourde : la mettre en file à la place de la session en réécrivant la commande, à vérifier) : précisé dans les tranches
+suivantes ; filtrer des chaînes de commande se contourne (`sh -c`, un script), il reste donc un garde-fou. **Déclarée, jamais prouvée** (ADR 0018) : rien n'empêche une session de lancer `node --test`
+elle-même ; la file protège de l'oubli, pas d'une session hostile, et n'est jamais présentée comme une frontière.
+
+**D8. L'interface.** `debussy run -- <commande>` dépose, attend dans le terminal et rend la sortie en direct et le code retour de la commande
+(`--detach` rend l'id) ; `run list|show|cancel|output|ceilings`. La console liste ce qui tourne et ce qui attend, la raison de l'attente, la sortie
+(un verbe à part, `output`, hors de ce que la console sonde) et annule.
+
+## Le découpage
+
+1. Le squelette, cette ADR et les mots *Job* et *File* du glossaire (livré ici). 2. Le cœur : modèle, `submit`/`get`, la passe, le superviseur,
+`run --` bloquant. 3. L'annulation et le délai. 4. La capacité et le délai configurables. 5. La porte du niveau machine. 6. La part d'un board (grand livre). 7. La passerelle et la console. 8. L'adoption :
+consignes, `debussy test` et l'e2e par la file.
+
+## Écarté
+
+- Un outil sans état (verrou fichier, pidfile) : ni file visible, ni ordre garanti, ni historique.
+- Étendre Session : elle ne porte que les runs de Claude (ADR 0013).
+- Un outil restreint (`--disallowedTools`) : le hook suffit.
+- Hors périmètre : les priorités entre jobs, plusieurs files, plusieurs machines, des limites de CPU ou de mémoire par job.

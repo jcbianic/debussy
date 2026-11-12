@@ -2,11 +2,14 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, lanes=…, host=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, lanes=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
     debussy.instance.about()  # which Debussy runs, for which instance; its versions, its session, its restart (`debussy.instance`)
     debussy.account.show()    # the Claude Code account the sessions run under; its login, its logout, its quota, the one expected (`debussy.account`)
     init_ledger()            # the ledger created and migrated (`debussy start`)
+
+`queue_pressure(host)`: how loaded the machine is, as the queue reads it (the worst of the CPU and the memory). `queue_terms(cards, boards)`: what
+an owner's board asks of its jobs (its id, its share of the queue).
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
 
@@ -16,13 +19,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, instance, lane, session
+from debussy import account, agent, board, card, host, instance, lane, queue, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
+from debussy.queue import Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
 
 
@@ -30,7 +34,7 @@ from debussy.schema import open_ledger
 class Debussy:
     """The bricks, wired on one ledger (`sessions`; `assignments` above them: a role held for an owner, played by sessions; `boards` above
     both: a board owns its master; `cards` above them: a card owns its orchestrator and asks its board which state it may enter; `lanes`
-    above the cards: a lane asks its board which state it may be born in; `host` beside the sessions: the machine they run on; `account`
+    above the cards: a lane asks its board which state it may be born in; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
     above them: the Claude Code account they run under, and its quota), and the instance they run for (`debussy.instance`: what runs, its versions, its subjects, its restart)."""
 
     sessions: session.Sessions
@@ -39,6 +43,7 @@ class Debussy:
     cards: card.Cards
     lanes: lane.Lanes
     host: Host
+    queue: Queue
     instance: instance.Keeper
     account: account.Accounts
 
@@ -78,7 +83,7 @@ class Debussy:
         """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
         return self.assignments.renewal(owner, role)
 
-    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | lane.Woken | Sampled | QuotaSampled]:
+    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | lane.Woken | Sampled | QuotaSampled | Swept]:
         """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
         (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
@@ -87,9 +92,45 @@ class Debussy:
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
             "host": self.host.sample(),
+            "queue": self.queue.sweep(),
             "quota": self.account.sample(),
             "lanes": self.lanes.sweep(),  # the last: it reads the cards the others moved
         }
+
+
+LEVELS = ("ok", "warn", "bad")
+LOADED = {"cpu": "cpu", "mem": "mémoire"}  # the measures whose load a job's wait can relieve, as the queue says them
+
+
+def queue_pressure(machine: Host) -> Callable[[], Pressure]:
+    """How loaded the machine is, for the queue (which names no Host): the worst of the CPU and the memory, not the host's level, which
+    counts the swap and the disk too: a job's waiting frees neither. Read from Host's measures at each ask."""
+
+    def pressure() -> Pressure:
+        loaded = [m for m in machine.now().measures if m.key in LOADED]
+        worst = max(loaded, key=lambda m: (LEVELS.index(m.level), m.pct), default=None)
+        if worst is None or worst.level == "ok":
+            return Pressure("ok", "")
+        return Pressure(worst.level, f"{LOADED[worst.key]} {worst.pct:.0f} %")
+
+    return pressure
+
+
+def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Terms]:
+    """What an owner's board asks of its jobs, for the queue (which names no board): the board its session works for, through Card's home
+    (the card it belongs to, or the board whose master it is), and that board's share of the queue, which Board keeps. The Director, an
+    engine entry, a session of no board or one that does not exist: no group."""
+
+    def terms(owner: str) -> Terms:
+        if ":" in owner or owner in ("director", "external"):  # a session is its bare id: any other party is no session's
+            return Terms()
+        try:
+            home = cards.home(owner)
+        except DomainError:
+            return Terms()
+        return Terms(home.board, boards.queue_share(home.board)) if home.board else Terms()
+
+    return terms
 
 
 def build(settings: Settings | None = None) -> Debussy:
@@ -120,13 +161,17 @@ def build(settings: Settings | None = None) -> Debussy:
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
     )  # a routine asks the quota; a request wakes its post
+    machine = host.wire(ledger, s)
     return Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
         cards=cards,
         lanes=lane.wire(ledger, s, sessions, boards, cards, assignments),
-        host=host.wire(ledger, s),
+        host=machine,
+        queue=queue.wire(
+            ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
+        ),  # the root reads the machine and the boards for it
         instance=keeper,
         account=accounts,
     )
