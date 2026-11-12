@@ -20,6 +20,8 @@ GET    /cards/board/{board}/issues?group=       the issues of one of its groups,
                                                  each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 GET    /cards/{id}/cost                         what it cost and how that splits: by who worked, by model and family, by phase; the ledger alone
+GET    /cards/{id}/recap                        its last recap, a file read now (a read of its own, never polled): the archivist's words then Debussy's
+                                                 figures; null when it has none
 GET    /cards/{id}/timeline                     its journal told as time: a phase per state, its time as work, wait and system
 POST   /cards/{id}/state                        {to}  its state becomes `to`, a word; 409 on an archived card
 POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
@@ -73,6 +75,7 @@ from debussy.card import (
     Decided,
     JournalPage,
     NewCard,
+    RecapView,
     ReviewComment,
     Reviewed,
     SessionHome,
@@ -181,6 +184,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/timeline", response_model=Timeline)
     def card_timeline(id: str) -> Timeline:
         return bricks().cards.timeline(id)
+
+    @r.get("/{id}/recap", response_model=RecapView | None)
+    def card_recap(id: str) -> RecapView | None:
+        return bricks().cards.recap_of(id)
 
     @r.get("/{id}/cost", response_model=CardCost)
     def card_cost(id: str) -> CardCost:

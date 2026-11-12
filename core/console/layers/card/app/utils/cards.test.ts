@@ -18,6 +18,8 @@ test("a journal line says what happened", () => {
   assert.equal(cardLineText({ kind: "archived", text: "" }), "a archivé la carte");
   assert.equal(cardLineText({ kind: "archived", text: "en double" }), "a archivé la carte : en double");
   assert.equal(cardLineText({ kind: "unarchived", text: "" }), "a désarchivé la carte");
+  assert.equal(cardLineText({ kind: "recap", text: "Ce qui a été fait." }), "a écrit le récap : Ce qui a été fait.");
+  assert.equal(cardLineIcon({ kind: "recap" }), "i-lucide-scroll-text");
   assert.equal(cardLineText({ kind: "unarchived", text: "pas en double" }), "a désarchivé la carte : pas en double");
   assert.equal(cardLineText({ kind: "artifact", text: "demo.gif" }), "a déposé « demo.gif »");
   assert.equal(cardLineText({ kind: "decision", text: "Validation : Corriger" }), "a décidé : Validation : Corriger");
