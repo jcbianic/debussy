@@ -705,6 +705,27 @@ def test_an_id_is_a_word_for_a_file_and_an_owner():
         assert e.value.kind == Kind.INVALID and e.value.code == "ID"
 
 
+BRIEF_BEFORE_ADR_0055 = (
+    "## Le board « B » (`b`)\nUn board.\n\nSes états, dans l'ordre :\n- `todo` todo (une carte y naît)\n"
+    "- `done` done (une carte y a fini, réussie) ; depuis todo\n\n"
+    "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :\n"
+    "- `t` Type : todo → done\n\nCARDS\n"
+    "Le board lui-même et son journal : `debussy board show --id b` ; ce que tu constates ou décides pour le board, "
+    'note-le à son journal : `debussy board note --id b "…"`.\n\n'
+    "Après ta première réponse, donne un titre à cette conversation, en quelques mots sur une ligne : "
+    '`debussy session annotate --title "…"`. Retitre-la quand le sujet change.'
+)
+
+
+def test_the_brief_of_a_board_not_to_migrate_is_what_it_was_before_the_repositories():
+    body = '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\nend = "success"\n[[types]]\nid = "t"\nlabel = "Type"\n'
+    for head in ("", 'repository = ""\n'):
+        d = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{head}{body}')
+        assert prompts.brief("b", d, cards="CARDS") == BRIEF_BEFORE_ADR_0055
+    declared = grammar.parse(f'[board]\nname = "B"\ndescription = "Un board."\n{body}' + REPOSITORIES)
+    assert prompts.brief("b", declared, cards="CARDS") == BRIEF_BEFORE_ADR_0055
+
+
 def test_the_master_is_briefed_on_its_board_its_role_saying_what_it_is():
     text = prompts.brief("livraison", grammar.parse(FULL), cards="Ses cartes : `debussy card list --board livraison`.")
     assert text.startswith("## Le board « Livraison » (`livraison`)") and "Veille sur la livraison." not in text
