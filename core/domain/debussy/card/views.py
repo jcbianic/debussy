@@ -175,16 +175,18 @@ class Written(View):
 
 
 class Comment(BaseModel):
-    """A comment on a capture deposited on a card (its line in the journal)."""
+    """A comment on a capture deposited on a card (its line in the journal): a text, a verdict (`validated`, the Director's alone), or both."""
 
     artifact: int
-    text: str = Field(min_length=1)
+    text: str = ""
+    validated: bool = False
 
 
 class Commented(View):
-    """A comment written in the journal, and what telling the card's orchestrator came to (as `Answered`)."""
+    """Comments written in the journal (one line each: what each says, per capture), and what telling the card's orchestrator came to (as `Answered`)."""
 
     text: str
+    count: int = 1
     told: str = ""
     why: str = ""
 
@@ -256,9 +258,10 @@ class QuestionView(View):
 
 
 class CommentView(View):
-    """A comment on a capture: its text, when and by whom."""
+    """A comment on a capture: its text (empty on a bare verdict), whether it validates the capture's key and config, when and by whom."""
 
     text: str
+    validated: bool = False
     at: str
     actor: str
     actor_name: str
@@ -267,7 +270,7 @@ class CommentView(View):
 class ArtifactView(View):
     """A file deposited on a card (`journal.artifacts`): its place in the journal (`id`, what fetches it), its type and the type's label
     on the board, the name it was deposited with (a link's title), its address when it is a link, when and by whom; a questionnaire's
-    questions, each with its last answer; a proof plan (`plan`), or a capture: its key, config, side and ref, and the comments on it."""
+    questions, each with its last answer; a proof plan (`plan`), or a capture: its key, description, config, side, what to expect, ref, the commit it is tied to (and its date), and the comments on it."""
 
     id: int
     type: str
@@ -283,17 +286,22 @@ class ArtifactView(View):
     config: str = ""
     side: str = ""
     ref: str = ""
+    description: str = ""
+    expect: str = ""
+    commit: str = ""
+    commit_at: str = ""
     comments: list[CommentView] = []
 
 
 class ProofView(View):
-    """What a proof plan asks, for one key in one config, and what a version holds of it: the key's label and what to expect of the
-    capture, its config (`axis=value,…`), the last capture of each side (None: missing)."""
+    """What a version proves, for one key in one config: the key's label (the description of its latest capture) and what to expect of
+    it, its config (`axis=value,…`), the last capture of each side (None: missing), and whether the Director validated it at this commit."""
 
     key: str
     label: str
     expect: str
     config: str = ""
+    validated: bool = False
     before: ArtifactView | None = None
     after: ArtifactView | None = None
 
@@ -320,7 +328,12 @@ class VersionView(View):
     n: int
     deposits: list[ArtifactView]
     decision: DecisionTaken | None = None
-    proofs: list[ProofView] = []  # captures: what the plan in force asks, each with its two sides (a missing side is None)
+    commit: str = ""  # captures: the commit the version is (full hash) and its date; empty on a version from before
+    commit_at: str = ""
+    validated: int = 0  # captures: how many of its keys and configs the Director validated at this commit
+    proofs: list[
+        ProofView
+    ] = []  # captures: what the version proves, key by key and config by config, each with its two sides (a missing side is None)
 
 
 class ArtifactsOfType(View):

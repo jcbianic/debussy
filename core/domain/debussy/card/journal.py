@@ -108,6 +108,7 @@ def deposit(card: int, at: str, actor: Caller, name: str, d: Deposit, state: str
         data["plan"] = json.dumps(_plan_data(d.plan), ensure_ascii=False)
     if d.shot:
         data.update(key=d.shot.key, config=d.shot.config, side=d.shot.side, ref=d.shot.ref)
+        data.update(description=d.shot.description, expect=d.shot.expect, commit=d.commit, commit_at=d.commit_at)
     return Entry(card, at, actor, "artifact", name, data=data, state=state)
 
 
@@ -144,7 +145,7 @@ def deposited(e: Entry) -> Deposit:
     questions = tuple(_question_of(q) for q in json.loads(e.data.get("questions", "[]")))
     x = e.data
     plan = _plan_of(json.loads(x["plan"])) if "plan" in x else None
-    shot = Shot(x["key"], x["config"], x["side"], x["ref"]) if "key" in x else None
+    shot = Shot(x["key"], x.get("description", ""), x["side"], x["config"], x.get("expect", ""), x["ref"]) if "key" in x else None
     return Deposit(
         type=x["type"],
         file=x["file"],
@@ -154,6 +155,8 @@ def deposited(e: Entry) -> Deposit:
         plan=plan,
         shot=shot,
         interactive=bool(x.get("interactive")),
+        commit=x.get("commit", ""),
+        commit_at=x.get("commit_at", ""),
     )
 
 
@@ -184,13 +187,17 @@ class Spot:
     commit: str
 
 
-def commented(card: int, at: str, actor: Caller, text: str, target: int | Spot, state: str) -> Entry:
-    """The line of a comment (its kind: `comment`): `text`, the comment; `target`, the line of the capture it is made on, or the line of
-    the diff (a line of the diff reads `path:line : comment`, its comment alone in `comment`)."""
-    if isinstance(target, int):
-        return Entry(card, at, actor, "comment", text, data={"artifact": str(target)}, state=state)
-    data = {"path": target.path, "line": str(target.line), "side": target.side, "anchor": target.anchor, "commit": target.commit}
-    return Entry(card, at, actor, "comment", f"{target.path}:{target.line} : {text}", data={**data, "comment": text}, state=state)
+def commented(card: int, at: str, actor: Caller, text: str, artifact: int, validated: bool, state: str) -> Entry:
+    """The line of a comment on a capture (its kind: `comment`): `text` (empty on a bare verdict), `validated` its verdict;
+    `artifact`, the capture's line."""
+    data = {"artifact": str(artifact), **({"validated": "1"} if validated else {})}
+    return Entry(card, at, actor, "comment", text, data=data, state=state)
+
+
+def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:
+    """The line of a comment on a line of the diff (its kind: `comment`): it reads `path:line : comment`, its comment alone in `comment`."""
+    data = {"path": spot.path, "line": str(spot.line), "side": spot.side, "anchor": spot.anchor, "commit": spot.commit}
+    return Entry(card, at, actor, "comment", f"{spot.path}:{spot.line} : {text}", data={**data, "comment": text}, state=state)
 
 
 def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[str, str]) -> dict[str, list[DiffComment]]:
@@ -316,7 +323,9 @@ def _notes(lines: Iterable[Entry], names: Mapping[str, str]) -> Notes:
     for e in found:
         if e.kind == "comment" and "artifact" in e.data:
             comments.setdefault(int(e.data["artifact"]), []).append(
-                CommentView(text=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names))
+                CommentView(
+                    text=e.text, validated=bool(e.data.get("validated")), at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names)
+                )
             )
     return Notes(_replies(found, names), comments)
 
@@ -341,7 +350,7 @@ def _artifact(e: Entry, words: Words, names: Mapping[str, str], notes: Notes) ->
         for q in d.questions
     ]
     label = words.artifacts.get(d.type, d.type)
-    shot = d.shot or Shot("", side="")
+    shot = d.shot or Shot("", "", "")
     return ArtifactView(
         id=n,
         type=d.type,
@@ -357,6 +366,10 @@ def _artifact(e: Entry, words: Words, names: Mapping[str, str], notes: Notes) ->
         config=shot.config,
         side=shot.side,
         ref=shot.ref,
+        description=shot.description,
+        expect=shot.expect,
+        commit=d.commit,
+        commit_at=d.commit_at,
         comments=notes.comments.get(n, []),
     )
 
@@ -438,33 +451,49 @@ def groups(lines: Iterable[Entry], words: Words, names: Mapping[str, str], await
 
 
 def _versions(type: str, lines: Sequence[Entry], words: Words, names: Mapping[str, str], notes: Notes) -> list[VersionView]:
+    """The versions of a type: its deposits since the last decision taken on it. A capture tied to a commit joins the version open
+    only at the same commit (two deposits at one commit are one version, a new commit opens another); any other deposit joins it when
+    it shares the token of the last (a line from before has none: it joins, as it always did)."""
     out: list[VersionView] = []
-    closed, last = True, ""
-    plans: dict[int, Plan] = {}  # the plan of a version: its manifest's
+    closed, last, commit = True, "", ""
+    plans: dict[int, Plan] = {}  # the plan of a version from before: its manifest's
     for e in lines:
         if e.kind == "artifact" and (d := deposited(e)).type == type:
-            if closed or (d.set and d.set != last):
-                out.append(VersionView(n=len(out) + 1, deposits=[]))
+            if closed or (d.commit and d.commit != commit) or (not d.commit and d.set and d.set != last):
+                out.append(VersionView(n=len(out) + 1, deposits=[], commit=d.commit, commit_at=d.commit_at))
                 closed = False
-            last = d.set
+            last, commit = d.set, d.commit
             out[-1].deposits.append(_artifact(e, words, names, notes))
             if d.plan:
                 plans[len(out)] = d.plan
         elif e.kind == "decision" and out and type in words.decisions.get(chosen(e).decision, ()):
             out[-1] = out[-1].model_copy(update={"decision": taken(e, names)})
             closed = True
-    return [v.model_copy(update={"proofs": _proofs(plans[v.n], v.deposits)}) if v.n in plans else v for v in out]
+    proofs = {v.n: _proofs(plans.get(v.n), v.deposits) for v in out}
+    return [v.model_copy(update={"proofs": proofs[v.n], "validated": sum(p.validated for p in proofs[v.n])}) for v in out]
 
 
-def _proofs(plan: Plan, deposits: Sequence[ArtifactView]) -> list[ProofView]:
-    """What the plan asks, key by key and config by config, with the last capture of each side among `deposits`."""
+def _proofs(plan: Plan | None, deposits: Sequence[ArtifactView]) -> list[ProofView]:
+    """What a version's captures prove, key by key and config by config, with the last capture of each side. A plan from before asks
+    first (what it asks and nothing shows is missing); the keys the captures bring follow, in the order they came, each labelled and
+    told what to expect by its latest capture. A key and config are validated when a capture of theirs, on either side, holds a verdict."""
     last = {(d.key, d.config, d.side): d for d in deposits if d.side}
+    latest = {(d.key, d.config): d for d in deposits if d.side}
+    asked = [(k.id, c, k.label, k.expect) for k in plan.keys for c in k.configs] if plan else []
+    seen = {(k, c) for k, c, _, _ in asked}
+    asked += [(k, c, d.description, d.expect) for (k, c), d in latest.items() if (k, c) not in seen]
+    validated = {(d.key, d.config) for d in deposits if d.side and any(c.validated for c in d.comments)}
     return [
         ProofView(
-            key=k.id, label=k.label, expect=k.expect, config=c, before=last.get((k.id, c, "before")), after=last.get((k.id, c, "after"))
+            key=k,
+            label=label,
+            expect=expect,
+            config=c,
+            validated=(k, c) in validated,
+            before=last.get((k, c, "before")),
+            after=last.get((k, c, "after")),
         )
-        for k in plan.keys
-        for c in k.configs
+        for k, c, label, expect in asked
     ]
 
 
