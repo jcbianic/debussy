@@ -316,7 +316,8 @@ class Cards:
             rules = self._rules(c)
         if c.archived_at is None and not (rules and rules.cards.outcome(c.state)):
             raise refused("NOT_FINISHED", f"carte {c.id} en cours : un récap se garde d'une carte finie, ou archivée")
-        kept = self._media.write(c.id, "recap.md", recap.render(words, recap.figures(self.timeline(key), journal)).encode())
+        rendered = recap.render(words, recap.figures(self.timeline(key), journal))
+        kept = self._media.write(c.id, "recap.md", rendered.encode())
         first = clipped_title(words.lstrip().splitlines()[0].lstrip("#")) or "récap"
         try:
             with self._lock, self._store.transaction():
@@ -325,14 +326,14 @@ class Cards:
         except BaseException:
             self._media.drop(c.id, kept)
             raise
-        return RecapView.of(c.id, self._media.path(c.id, kept).read_text(encoding="utf-8"), line, self._names([caller]))
+        return RecapView.of(c.id, rendered, line, self._names([caller]))
 
     def recap_of(self, key: str) -> RecapView | None:
         """The last recap written to the card, its file read now (apart from `get`, which polls: a file); None when it has none. Its file
         gone is not found, as an artifact's is."""
         with self._lock:
             c = self._need(key)
-            line = next((e for e in reversed(self._store.journal(c.id)) if e.kind == "recap"), None)
+            line = _last_recap(self._store.journal(c.id))
         if line is None:
             return None
         path = self._media.path(c.id, line.data["file"])
@@ -781,7 +782,7 @@ class Cards:
             since=j.since(journal),
             groups=j.groups(journal, w, names, awaited),
             waited=j.waited(journal, w),
-            recapped_at=next((e.at for e in reversed(journal) if e.kind == "recap"), ""),
+            recapped_at=line.at if (line := _last_recap(journal)) else "",
         )
 
     def diff(self, key: str) -> CardDiff:
@@ -1688,6 +1689,11 @@ class Cards:
 
 
 JOURNAL_MAX = 500  # the most lines a page of a journal holds
+
+
+def _last_recap(journal: Sequence[Entry]) -> Entry | None:
+    """The last line of a journal that keeps a recap: a line `recap` with its file (one without is no recap)."""
+    return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
 
 
 def _head(file: Path, size: int = 12) -> bytes:

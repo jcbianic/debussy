@@ -34,7 +34,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
 <template>
   <div class="card-dash" data-test="card-dashboard">
     <BaseClamp v-if="detail.card.brief" class="card-brief" data-test="card-brief"><BaseMarkdown :text="detail.card.brief" /></BaseClamp>
-    <CardRecapText v-if="recap" :recap="recap" />
+    <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
     <p class="card-totals num" data-test="card-totals">
       <span>Temps <b>{{ lasting(age) }}</b></span>

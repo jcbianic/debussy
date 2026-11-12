@@ -8,7 +8,7 @@ defineProps<{ recap: CardRecap }>();
 
 <template>
   <section class="card-kept" data-test="card-recap">
-    <p class="timeline__title">Ce qu'on en garde · <small data-test="card-recap-by">{{ recap.by_name }} · {{ shortTime(recap.at) }}</small></p>
+    <p class="card-kept__title">Ce qu'on en garde · <small data-test="card-recap-by">{{ recap.by_name }} · {{ shortTime(recap.at) }}</small></p>
     <div class="card-kept__text" data-test="card-recap-text"><BaseMarkdown :text="recap.text" /></div>
   </section>
 </template>

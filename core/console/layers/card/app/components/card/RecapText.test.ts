@@ -13,6 +13,12 @@ test("the recap draws the archivist's words and Debussy's figures as markdown, a
   assert.deepEqual(findAll("[data-test=card-recap-text] li").map((li) => li.textContent), ["coût : 1,50 $", "runs : 3"]);
 });
 
+test("the title is the component's own, not another's", async () => {
+  const { find } = await mount(RecapText, { recap: recap("x") });
+  assert.ok(find(".card-kept__title"));
+  assert.equal(find(".timeline__title"), null);
+});
+
 test("what the recap says cannot run: a script in it is text", async () => {
   const { find } = await mount(RecapText, { recap: recap("<script>alert(1)</script>") });
   assert.equal(find("[data-test=card-recap-text] script"), null);

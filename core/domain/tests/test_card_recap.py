@@ -161,3 +161,12 @@ def test_a_session_signs_its_own_recap_and_writes_on_its_own_card_alone(world, d
     assert world.cards.recap(done, "Par l'orchestrateur.", mine).by == mine.ref
     assert kind_of(lambda: world.cards.recap(done, "Pas la mienne.", other)) == (Kind.REFUSED, "NOT_YOURS")
     assert [e.actor for e in world.cards.journal(card=done).lines if e.kind == "recap"] == [mine.ref]
+
+
+def test_a_recap_line_without_a_file_is_no_recap_it_neither_breaks_the_read_nor_counts(world, done):
+    from debussy.card.model import Entry
+
+    world.cards._store.write(Entry(1, "2026-11-08T11:00:00Z", DIRECTOR, "recap", "écrit à la main"))  # a line of before, or by hand
+    assert world.cards.recap_of(done) is None and world.cards.get(done).recapped_at == ""
+    world.cards.recap(done, "Le vrai.")
+    assert world.cards.recap_of(done).text.startswith("Le vrai.") and world.cards.get(done).recapped_at != "2026-11-08T11:00:00Z"
