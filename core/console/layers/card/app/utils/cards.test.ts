@@ -81,8 +81,8 @@ test("a time spent is said short", () => {
 });
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
-  type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0,
-  versions: ids.length ? [{ n: 1, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", comments: [] })) }] : [],
+  type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0, questions: 0, answered: 0,
+  versions: ids.length ? [{ n: 1, validated: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [] })), commit: "", commit_at: "" }] : [],
   ...more,
 });
 const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
@@ -102,7 +102,7 @@ test("a card's page opens on what waits for the Director, else on what was depos
 });
 
 test("a prototype with no answer opens the page on the prototype, and an answer awaited puts it before a verdict awaited", () => {
-  const proto = (decision: boolean) => shelf("proto", [4], { form: "prototype", versions: [{ n: 1, proofs: [], decision: decision ? ({} as never) : null, deposits: shelf("proto", [4]).versions[0]!.deposits }] });
+  const proto = (decision: boolean) => shelf("proto", [4], { form: "prototype", versions: [{ n: 1, validated: 0, proofs: [], commit: "", commit_at: "", decision: decision ? ({} as never) : null, deposits: shelf("proto", [4]).versions[0]!.deposits }] });
   assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(false))), "proto");
   assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(true))), "proto");   // deposited last, as before
   assert.equal(cardDefaultTab(groups(shelf("demo", [7]), shelf("framing", [3], { awaited: true }), proto(false))), "proto");
@@ -138,7 +138,7 @@ test("a type the board refuses says why, and where a card stands is said in word
 });
 
 test("a version's proofs are grouped by key in the plan's order, a config is read as words, and the zoom steps stop at its ends", () => {
-  const p = (key: string, config: string, both: boolean) => ({ key, label: key, expect: "e", config, before: both ? ({ id: 1 } as never) : null, after: both ? ({ id: 2 } as never) : null });
+  const p = (key: string, config: string, both: boolean) => ({ key, label: key, expect: "e", config, validated: false, before: both ? ({ id: 1 } as never) : null, after: both ? ({ id: 2 } as never) : null });
   const proofs = [p("a", "d=m,t=dark", true), p("b", "", false), p("a", "d=x,t=light", false)];
   const keys = cardCaptureKeys(proofs);
   assert.deepEqual(keys.map((k) => [k.key, k.proofs.length]), [["a", 2], ["b", 1]]);
