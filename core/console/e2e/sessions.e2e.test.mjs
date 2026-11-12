@@ -180,6 +180,7 @@ test("the old address of the sessions redirects, its query with it, and so does 
   await page.fill("[data-test=director-password]", "un mot de passe");
   await page.click("[data-test=director-give]");
   await page.waitForURL(/\/observability\/sessions\/demo\?view=tree$/);
+  await page.getByText("Session introuvable : demo").waitFor();   // its reads, refused, are all in before it is said
   errors.splice(before).forEach((e) => assert.match(e, /40[14]/));   // the reads refused at the door, the session that does not exist
 });
 
@@ -1845,11 +1846,15 @@ test("the header's card opens the machine's measures, and leads to its page", as
   await page.locator("[data-test=host-pop]").waitFor({ state: "detached" });   // the popover closes once it led there
 });
 
-test("Observabilité opens on its tab Machine: the measures now and their history, which the pass began", async () => {
-  await page.goto(`${BASE}/observability/sessions`);
+test("Observabilité opens on its first tab, the Sessions; its tab Machine shows the measures now and their history, which the pass began", async () => {
+  await page.goto(`${BASE}/instance`);
   await page.click("#rail nav a:has-text('Observabilité')");
-  await page.waitForURL(/\/observability\/host$/);   // the page leads to its first tab
+  await page.waitForURL(/\/observability\/sessions$/);   // the page leads to its first tab
+  assert.equal(await page.locator("[data-test=tab-Sessions]").getAttribute("aria-current"), "page");
+  await page.click("[data-test=tab-Machine]");
+  await page.waitForURL(/\/observability\/host$/);
   assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
+  await page.locator("[data-test=tab-count-Sessions]").waitFor();   // its badge is on every tab
   await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
